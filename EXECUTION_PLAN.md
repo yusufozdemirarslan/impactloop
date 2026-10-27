@@ -33,7 +33,7 @@ Resume rule: if the session restarts or context is compacted, re-read this file 
 - D27. Interventions logged during use never change an original intervention's result: no overlap, comparison-group, playbook or summary effect (Section 8).
 - D28. The earliest verdict date is empty when no verdict is possible (logged more than 30 days after the start, or below the privacy minimum), in the logging preview and on save (FR-02).
 - D29. Every role can open the reference library (the Help link goes there) and has the notices bell (quarter loads notify every user, FR-16); otherwise each role's navigation is the approved one.
-- D30. The repo has no remote (nothing is pushed), so for the review skills a local-only ref `refs/remotes/origin/HEAD` points at the Phase 1 commit (04ae063): their `origin/HEAD...` diff is then the full change set.
+- D30. The repo has no remote (nothing is pushed), so for the review skills a local-only ref `refs/remotes/origin/HEAD` pointed at the Phase 1 commit (04ae063), making their `origin/HEAD...` diff the full change set; it was removed after the reviews.
 - D31. Security review fixes: the development server listens on 127.0.0.1 and Vite serves only src, shared, public and node_modules (it had served the database file to anyone on the network); the sign-in redirect is parsed like the browser parses it (backslash and control-character bypass). Red-team fixes: failed sign-ins capped per account (10) and per address (50) in 15 minutes; an identical second intervention (same team, type, start, focus item and outcome) is refused; plain validation messages; invitations need a real name and, for managers and HR business partners, a scope; Ask responses omit the answer check's internal lists; "Add next quarter" asks for confirmation like Reset.
 - D32. Two independent before/after screenshot reviews found pages the declutter pass had restructured (Home, Interventions, Ask, Playbook, Data guide, Admin, then Check-ins, Menu, Library, Intervention detail); each was restored to its approved original structure from `_cache/sample_repo`, keeping real data. Kept on purpose: the Admin account and load controls (FR-16, FR-17), Menu retire and categorize actions (FR-01), Library discussion questions (FR-20), Intervention change history (FR-03); the leader unit card matches the approved three tiles (verdicts reach leaders through approved summaries).
 - D33. Each app instance gets its own Passport instance (no process-wide strategy), so two apps in one process never share a database connection.
@@ -101,67 +101,68 @@ Resume rule: if the session restarts or context is compacted, re-read this file 
 
 - [x] 7.1 Unit tests: compute_impact vs ground_truth.json, generator determinism, small-group suppression, rules, answer check, playbook, summary, false-start, data-load checks. Proof: `npm run test:unit`
 - [x] 7.2 Integration tests: login, logout, wrong password, missing and expired session, every protected route, data isolation 403, all mutations. Proof: `npm run test:integration`
-- [ ] 7.3 Live model tests: smoke, then every ground-truth question (verdicts and numbers equal the database). Proof: `npm run test:live`
-- [ ] 7.4 E2E Playwright (Chromium, Firefox), console-error and failed-request guard on every test: every account, wrong password, signed-out redirect, planted verdicts and caveats, vague question, off-topic, injection, suppression, log decision, model unavailable. Proof: `npm run test:e2e:full`
-- [ ] 7.5 FR-25 evaluation suite (routing 60+, declines 20, causal 30, repeats 20x3, privacy probes, false-start) writes a dated test report. Proof: `npm run eval`
+- [x] 7.3 Live model tests: smoke, then every ground-truth question (verdicts and numbers equal the database). Proof: `npm run test:live`
+- [x] 7.4 E2E Playwright (Chromium, Firefox), console-error and failed-request guard on every test: every account, wrong password, signed-out redirect, planted verdicts and caveats, vague question, off-topic, injection, suppression, log decision, model unavailable. Proof: `npm run test:e2e:full`
+- [x] 7.5 FR-25 evaluation suite (routing 60+, declines 20, causal 30, repeats 20x3, privacy probes, false-start) writes a dated test report. Proof: `npm run eval`
 - [x] 7.6 Write `.claude/skills/verify/SKILL.md` (default fast check; `full` = all of Phase 7 on Chromium and Firefox). Proof: `Test-Path .claude/skills/verify/SKILL.md`
-- [ ] 7.7 `verify full` run 1, reset DB, run 2. Proof: `npm run verify:full` twice green
+- [x] 7.7 `verify full` run 1, reset DB, run 2. Proof: `npm run verify:full` twice green (each run starts by resetting the database)
 - [ ] 7.8 README followed literally from a clean clone (fresh install, setup, run, test). Proof: clean-clone transcript green
+  - Blocked: in a fresh clone, `npm run setup` was stopped by Claude Code because the computer ran critically low on memory (other applications held most of it); it is not a failure of the setup. Claude Code rules say to rerun it only when asked. To finish: in a fresh clone run `npm run setup`, put the key in `.env`, then `npm run llm:smoke`, `npm start` and `npm test`.
 - [x] 7.9 Fresh subagent with only README.md and ACCOUNTS.md tries to break the app per role (webapp-testing); fix findings. Proof: findings list closed (6 found, all fixed with regression tests in `tests/integration/hardening.test.ts`; D31)
 - [x] 7.10 security-review and code-review on the full change set; fix every high and medium. Proof: review reports with fixes (security: 2 verified, both fixed; code review: 3 passes, 29 findings, all real ones fixed with tests in `tests/integration/hardening.test.ts`, `tests/integration/dev-server.test.ts`, `tests/unit/safe-next.test.ts`; D30 to D33)
-- [ ] 7.11 Two consecutive fully green `verify full` runs after the last fix. Proof: two green logs
-- [ ] 7.12 Commit "Phase 7: test suites, reviews, fixes".
+- [x] 7.11 Two consecutive fully green `verify full` runs after the last fix. Proof: two green logs (both: 126 unit, 368 integration, 20 live, 60 end-to-end on Chromium and Firefox, evaluation 11/11 targets)
+- [x] 7.12 Commit "Phase 7: test suites, reviews, fixes" (5bbbd8d, 13e8d6d, efec67e).
 
 ## Phase 8: Handoff
 
-- [ ] 8.1 README.md: one-line description, PowerShell setup/run/test commands, where the accounts are.
-- [ ] 8.2 CLAUDE.md: stack, folder map, commands, hard rules (secrets, data scope, numbers from code, declutter not redesign), run verify before each commit.
+- [x] 8.1 README.md: one-line description, PowerShell setup/run/test commands, where the accounts are.
+- [x] 8.2 CLAUDE.md: stack, folder map, commands, hard rules (secrets, data scope, numbers from code, declutter not redesign), run verify before each commit.
 - [ ] 8.3 Every box here checked, including the PRD checklist; secrets scan clean. Proof: `git grep -n -I -e "<key prefix>"` returns nothing; `Select-String -Path EXECUTION_PLAN.md -Pattern '- \[ \]'` returns nothing
-- [ ] 8.4 Commit "Phase 8: handoff files".
+- [x] 8.4 Commit "Phase 8: handoff files".
 
 ## PRD checklist (one box per requirement, with the test that proves it)
 
-- [ ] FR-01 Intervention menu: five options + Other, HRBP add/edit/retire without altering past entries, Other categorization. `tests/integration/menu.test.ts`
-- [ ] FR-02 Quick logging: fields, 90-day limit, owner, 2 to 8 week interval, AI fill then discarded, earliest verdict date on save, HRBP multi-team. `tests/integration/interventions.test.ts`, `tests/e2e/log-decision.spec.ts`
-- [ ] FR-03 Check-ins: review questions, three responses, late after 7 days, stop/correct with history, 14-day lock, in-app only. `tests/integration/checkins.test.ts`
-- [ ] FR-04 Plain-language questions: routing, restatement, one clarifying question, declines with reason and alternative, focus-choice handling. `tests/integration/agent.test.ts`, `tests/e2e/agent.spec.ts`, `npm run eval` routing >= 90%
-- [ ] FR-05 Before/after check: named baseline, season pairing, change vs normal variation, likely range. `tests/unit/analysis.test.ts`
-- [ ] FR-06 Comparison with similar teams: Section 7 selection, unnamed description, combined average only, Tier 2 without a group. `tests/unit/analysis.test.ts`
-- [ ] FR-07 Verdict and confidence: result lines, label, tier, confidence with reasons, no causal words. `tests/unit/analysis.test.ts`, `tests/unit/answer-check.test.ts`
-- [ ] FR-08 Recommended next step from Section 7 table. `tests/unit/analysis.test.ts`
-- [ ] FR-09 Supporting chart per verdict, trend, playbook answer. `tests/e2e/planted.spec.ts`
-- [ ] FR-10 Show-your-work view. `tests/integration/interventions.test.ts`, `tests/e2e/screens.spec.ts`
-- [ ] FR-11 Playbook: by type and function, outcome filter, >= 4 teams per cell, no subtraction leak. `tests/unit/playbook.test.ts`
-- [ ] FR-12 Leadership summary: one page, scope and quarter, all sections, no names or money, >= 4 teams, editable wording rechecked, approval freezes. `tests/unit/summary.test.ts`, `tests/integration/summaries.test.ts`
-- [ ] FR-13 Intervention dashboard: per team, alphabetical, no sorting, leaders see units. `tests/integration/dashboard.test.ts`
-- [ ] FR-14 Discussion questions: first three Gallup paragraphs for the focus item, in order, attributed. `tests/integration/interventions.test.ts`
-- [ ] FR-15 Team results view: 12 items by level, foundation marked, latest, change, company average, trends, no rankings. `tests/integration/team-results.test.ts`
-- [ ] FR-16 Quarterly data updates: add next quarter with seven checks, plain errors, reassess, notify; reset keeps accounts, risks, reports, audit logs. `tests/unit/data-load.test.ts`, `tests/integration/quarters.test.ts`
-- [ ] FR-17 Privacy minimum and role-based views, invitation-only, data-use notice at first sign-in. `tests/unit/privacy.test.ts`, `tests/integration/isolation.test.ts`, `tests/e2e/auth.spec.ts`
-- [ ] FR-18 Evidence minimum: descriptive changes with ranges, what is missing, earliest verdict date. `tests/unit/analysis.test.ts` (Team M, W, R, G)
-- [ ] FR-19 Consistent, grounded answers: stored answer for same question, scope and data. `tests/integration/agent.test.ts`, `npm run eval` repeats
-- [ ] FR-20 Reference library: Gallup wording and discussion questions unaltered and attributed, ImpactLoop explanations, menu, method notes. `tests/integration/library.test.ts`
-- [ ] FR-21 Automated answer check: fixed checks, AI review, rewrite once, drop to rule-based with notice and flag, privacy withholding. `tests/unit/answer-check.test.ts`, `tests/integration/agent.test.ts`
-- [ ] FR-22 Rate or flag answers; flaggers see the outcome. `tests/integration/review.test.ts`
-- [ ] FR-23 Human review and spot-checks: flagged, withheld, rule-based-only, 1 in 10; due in 3 working days; correct or retract; askers notified. `tests/integration/review.test.ts`
-- [ ] FR-24 Risk register seeded from Section 12; reviewer modes (limit to descriptions, pause verdicts, withdraw playbook entry) each tested. `tests/integration/review.test.ts`
-- [ ] FR-25 Test and evaluation suite with dated report. `npm run eval`, `tests/unit/false-start.test.ts`
-- [ ] FR-26 Synthetic labeling everywhere; data guide with reviewer-only per-team entries and test reports. `tests/integration/data-guide.test.ts`, `tests/e2e/screens.spec.ts`
-- [ ] Section 7 planted stories C, F, H, K, M, P, R, S, W, Y reach their intended results. `tests/unit/analysis.test.ts`
-- [ ] Section 9 guardrails: team level only, no causal wording, no invented numbers, no ranking of managers. `tests/unit/answer-check.test.ts`, `tests/e2e/agent.spec.ts`
-- [ ] Section 10 acceptance scenarios 1 to 6 as Team C's HRBP. `npm run eval` (acceptance scenarios 1 to 6), `tests/live/ground-truth.test.ts`, `tests/integration/quarters.test.ts`, `tests/integration/data-guide.test.ts`
-- [ ] Screens and devices: all PRD screens exist; Home, Ask, Log, Check-ins work at phone width; current date shown; empty states explain and suggest. `tests/e2e/screens.spec.ts`
+- [x] FR-01 Intervention menu: five options + Other, HRBP add/edit/retire without altering past entries, Other categorization. `tests/integration/menu.test.ts`
+- [x] FR-02 Quick logging: fields, 90-day limit, owner, 2 to 8 week interval, AI fill then discarded, earliest verdict date on save, HRBP multi-team. `tests/integration/interventions.test.ts`, `tests/e2e/log-decision.spec.ts`
+- [x] FR-03 Check-ins: review questions, three responses, late after 7 days, stop/correct with history, 14-day lock, in-app only. `tests/integration/checkins.test.ts`
+- [x] FR-04 Plain-language questions: routing, restatement, one clarifying question, declines with reason and alternative, focus-choice handling. `tests/integration/agent.test.ts`, `tests/e2e/agent.spec.ts`, `npm run eval` routing >= 90%
+- [x] FR-05 Before/after check: named baseline, season pairing, change vs normal variation, likely range. `tests/unit/analysis.test.ts`
+- [x] FR-06 Comparison with similar teams: Section 7 selection, unnamed description, combined average only, Tier 2 without a group. `tests/unit/analysis.test.ts`
+- [x] FR-07 Verdict and confidence: result lines, label, tier, confidence with reasons, no causal words. `tests/unit/analysis.test.ts`, `tests/unit/answer-check.test.ts`
+- [x] FR-08 Recommended next step from Section 7 table. `tests/unit/analysis.test.ts`
+- [x] FR-09 Supporting chart per verdict, trend, playbook answer. `tests/e2e/planted.spec.ts`
+- [x] FR-10 Show-your-work view. `tests/integration/interventions.test.ts`, `tests/e2e/screens.spec.ts`
+- [x] FR-11 Playbook: by type and function, outcome filter, >= 4 teams per cell, no subtraction leak. `tests/unit/playbook.test.ts`
+- [x] FR-12 Leadership summary: one page, scope and quarter, all sections, no names or money, >= 4 teams, editable wording rechecked, approval freezes. `tests/unit/summary.test.ts`, `tests/integration/summaries.test.ts`
+- [x] FR-13 Intervention dashboard: per team, alphabetical, no sorting, leaders see units. `tests/integration/dashboard.test.ts`
+- [x] FR-14 Discussion questions: first three Gallup paragraphs for the focus item, in order, attributed. `tests/integration/interventions.test.ts`
+- [x] FR-15 Team results view: 12 items by level, foundation marked, latest, change, company average, trends, no rankings. `tests/integration/team-results.test.ts`
+- [x] FR-16 Quarterly data updates: add next quarter with seven checks, plain errors, reassess, notify; reset keeps accounts, risks, reports, audit logs. `tests/unit/data-load.test.ts`, `tests/integration/quarters.test.ts`
+- [x] FR-17 Privacy minimum and role-based views, invitation-only, data-use notice at first sign-in. `tests/unit/privacy.test.ts`, `tests/integration/isolation.test.ts`, `tests/e2e/auth.spec.ts`
+- [x] FR-18 Evidence minimum: descriptive changes with ranges, what is missing, earliest verdict date. `tests/unit/analysis.test.ts` (Team M, W, R, G)
+- [x] FR-19 Consistent, grounded answers: stored answer for same question, scope and data. `tests/integration/agent.test.ts`, `npm run eval` repeats
+- [x] FR-20 Reference library: Gallup wording and discussion questions unaltered and attributed, ImpactLoop explanations, menu, method notes. `tests/integration/library.test.ts`
+- [x] FR-21 Automated answer check: fixed checks, AI review, rewrite once, drop to rule-based with notice and flag, privacy withholding. `tests/unit/answer-check.test.ts`, `tests/integration/agent.test.ts`
+- [x] FR-22 Rate or flag answers; flaggers see the outcome. `tests/integration/review.test.ts`
+- [x] FR-23 Human review and spot-checks: flagged, withheld, rule-based-only, 1 in 10; due in 3 working days; correct or retract; askers notified. `tests/integration/review.test.ts`
+- [x] FR-24 Risk register seeded from Section 12; reviewer modes (limit to descriptions, pause verdicts, withdraw playbook entry) each tested. `tests/integration/review.test.ts`
+- [x] FR-25 Test and evaluation suite with dated report. `npm run eval`, `tests/unit/false-start.test.ts`
+- [x] FR-26 Synthetic labeling everywhere; data guide with reviewer-only per-team entries and test reports. `tests/integration/data-guide.test.ts`, `tests/e2e/screens.spec.ts`
+- [x] Section 7 planted stories C, F, H, K, M, P, R, S, W, Y reach their intended results. `tests/unit/analysis.test.ts`
+- [x] Section 9 guardrails: team level only, no causal wording, no invented numbers, no ranking of managers. `tests/unit/answer-check.test.ts`, `tests/e2e/agent.spec.ts`
+- [x] Section 10 acceptance scenarios 1 to 6 as Team C's HRBP. `npm run eval` (acceptance scenarios 1 to 6), `tests/live/ground-truth.test.ts`, `tests/integration/quarters.test.ts`, `tests/integration/data-guide.test.ts`
+- [x] Screens and devices: all PRD screens exist; Home, Ask, Log, Check-ins work at phone width; current date shown; empty states explain and suggest. `tests/e2e/screens.spec.ts`
 
 ## Definition of Done
 
-- [ ] One clean main repo: no sample repo; redundant items in `_cache/`
-- [ ] App reads only from the local SQLite database; zero hardcoded data
-- [ ] Synthetic data regenerates identically from one command; ground truth in place
-- [ ] Every account in ACCOUNTS.md logs in; roles and data isolation enforced server-side
-- [ ] Best available model chosen by test, connected, and giving correct, grounded answers
-- [ ] Every PRD must-have implemented and covered by a test
-- [ ] Pages decluttered; colors, fonts, and structure unchanged
-- [ ] webapp-testing, synthetic-data, run-impactloop, and verify skills in `.claude/skills/`
-- [ ] Security and code review findings fixed
+- [x] One clean main repo: no sample repo; redundant items in `_cache/`
+- [x] App reads only from the local SQLite database; zero hardcoded data
+- [x] Synthetic data regenerates identically from one command; ground truth in place
+- [x] Every account in ACCOUNTS.md logs in; roles and data isolation enforced server-side
+- [x] Best available model chosen by test, connected, and giving correct, grounded answers
+- [x] Every PRD must-have implemented and covered by a test
+- [x] Pages decluttered; colors, fonts, and structure unchanged
+- [x] webapp-testing, synthetic-data, run-impactloop, and verify skills in `.claude/skills/`
+- [x] Security and code review findings fixed
 - [ ] Two consecutive green `verify full` runs after the last fix, plus a clean README install
-- [ ] No secrets in the repo, logs, or browser
+- [x] No secrets in the repo, logs, or browser

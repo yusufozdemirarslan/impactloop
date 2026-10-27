@@ -47,6 +47,8 @@ export class LlmError extends Error {
     readonly kind: LlmErrorKind,
     message: string,
     readonly status?: number,
+    /** How long the service asked us to wait before trying again (rate limits). */
+    readonly retryAfterMs?: number,
   ) {
     super(message)
   }
@@ -80,14 +82,16 @@ export class AzureLlm implements LlmClient {
     const models = req.model ? [req.model] : [this.primary, this.fallback].filter((m, i, a) => m && a.indexOf(m) === i)
     let last: LlmError | undefined
     for (const model of models) {
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (let attempt = 0; ; attempt++) {
         try {
           return await this.call(model, req)
         } catch (e) {
           last = e instanceof LlmError ? e : new LlmError('network', 'The AI service could not be reached.')
           if (last.kind === 'auth' || last.kind === 'config' || last.kind === 'filtered') throw last
-          if (!RETRYABLE.includes(last.kind) || attempt === 1) break
-          await sleep(last.kind === 'rate' ? 2500 : 800)
+          // A rate limit waits as long as the service asks (1 to 20 s) and tries up to three more times;
+          // other passing failures (timeout, server error, empty reply, network) retry once.
+          if (!RETRYABLE.includes(last.kind) || attempt >= (last.kind === 'rate' ? 3 : 1)) break
+          await sleep(last.kind === 'rate' ? Math.min(20_000, Math.max(1000, last.retryAfterMs ?? 2000 * 2 ** attempt)) : 800)
         }
       }
     }
@@ -107,7 +111,8 @@ export class AzureLlm implements LlmClient {
       const code = (json.error as { code?: string } | undefined)?.code
       const kind: LlmErrorKind = code === 'content_filter' ? 'filtered' : res.status === 401 || res.status === 403 ? 'auth' : res.status === 429 ? 'rate' : res.status >= 500 ? 'server' : 'bad_request'
       const msg = ((json.error as { message?: string } | undefined)?.message ?? '').slice(0, 200)
-      throw new LlmError(kind, `AI service error ${res.status}${msg ? `: ${msg}` : ''}`, res.status)
+      const retryAfterMs = Number(res.headers.get('retry-after-ms')) || Number(res.headers.get('retry-after')) * 1000 || undefined
+      throw new LlmError(kind, `AI service error ${res.status}${msg ? `: ${msg}` : ''}`, res.status, retryAfterMs)
     }
     return json
   }

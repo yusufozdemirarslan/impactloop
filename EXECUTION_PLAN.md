@@ -1,0 +1,150 @@
+# ImpactLoop execution plan
+
+Resume rule: if the session restarts or context is compacted, re-read this file and continue from the first unchecked box. Tick a box only after its proving command passes. All commands are PowerShell, run from the repo root.
+
+## Decisions (one line each)
+
+- D1. PRD wins conflicts: verdicts follow PRD Section 7 (quarterly, season-paired, similar teams), not the 6-week fallback.
+- D2. Data is weekly operational metrics plus quarterly Q12 surveys; history runs Oct 2, 2023 to Oct 25, 2026 (160 weeks, not 78) because Section 7 needs four baseline quarters and season pairing for the 2024 to 2026 stories.
+- D3. Current date is 2026-10-26 (day after the last full week) instead of PRD's Oct 1, 2026; quarter rules and planted results are unchanged.
+- D4. Org: Corvane Bank contact centers, 48 teams, 4 sites (units), 8 departments (site x function), about 560 employees, team sizes 3 to 20 (Team K 3, Team LL 4).
+- D5. Roles are the PRD's five personas: HR business partner, People manager, Leader, Reviewer, Administrator; Leader, Reviewer and Administrator have no Ask screen (PRD Section 4), so their E2E checks that Ask is blocked.
+- D6. Privacy minimum is 4 responses or members (PRD Section 9), not 5; the suppression test uses Team K (3 members), which also has fewer than 5.
+- D7. No % engaged / actively disengaged split: an engagement score already exists and PRD Section 9 forbids answer distributions.
+- D8. "Decisions" are PRD interventions; no free-text description is stored (FR-02, FR-16), the menu supplies descriptions.
+- D9. Extra decision types (no-meeting days, return-to-office days, new tools, flexible hours, team huddles, training) are "Other" entries; manager changes are not logged (PRD forbids evaluating managers).
+- D10. Verdicts use PRD labels; ground truth also maps them to positive / negative / no clear impact / too early to tell.
+- D11. Backend is TypeScript (Express 5, Prisma 7 + SQLite via better-sqlite3), same language as the front end, instead of the PRD appendix's Python.
+- D12. LLM is the group's Azure OpenAI sandbox (Chat Completions with tools; Responses API only for gpt-5-pro); GPT-5 models ignore temperature, so FR-19 consistency comes from the stored-answer cache.
+- D13. Auth is Passport (local strategy) + express-session with a Prisma-backed session store, bcrypt hashes, httpOnly SameSite=Strict cookie, 8-hour expiry.
+- D14. Routing moves from HashRouter to BrowserRouter so the server can guard every page path.
+- D15. Phone-ready layouts are added only to Home, Ask, Log intervention and Check-ins (PRD Screens and devices); other pages keep the desktop layout.
+- D16. Gallup Q00 to Q12 wording and item discussion questions come verbatim from `_cache/case` PDFs, with Gallup's notice (PRD assumption in Section 11).
+- D17. The impeccable design hook stays on; its taste findings (fonts, palette) are not acted on because the approved design must not change.
+
+## Phase 1: Recon and one clean main repo
+
+- [x] 1.1 Read PRD, demo front end, synthetic data template, API guide, case notes (findings in Decisions).
+- [x] 1.2 Vendor webapp-testing skill: clone anthropics/skills (commit dbd4588) to scratchpad, copy `skills/webapp-testing/` and LICENSE.txt. Proof: `Test-Path .claude/skills/webapp-testing/SKILL.md, .claude/skills/webapp-testing/LICENSE.txt`
+- [x] 1.3 Before-screenshots of every demo page (20 shots, all roles, element counts logged) in `_cache/screenshots/before/`. Proof: `(Get-ChildItem _cache/screenshots/before/*.png).Count -ge 15`
+- [x] 1.4 Promote the front end to the root (src, public, index.html, tsconfig, vite config, package.json). Mock data in `src/data` stays only until Phase 6 rewires the pages (original kept in `_cache/sample_repo`). Proof: `npm run build`
+- [x] 1.5 Move `sample_repo/` (incl. node_modules, .vercel, docs) to `_cache/sample_repo/`; move `synthetic_data_template/` to `_cache/`. Proof: `-not (Test-Path sample_repo)`
+- [x] 1.6 `docs/PRD.md` and `docs/PRD.pdf` copied unchanged from `_cache`; access-guide docx moved to `docs/api/`. Proof: `Test-Path docs/PRD.md, docs/api/*.docx`
+- [x] 1.7 `.env` written from API/api.md (endpoint, key) without printing it; raw `API/api.md` moved to `_cache/API/`; `.env.example` shipped. No git history existed, so the key was never committed. Proof: `npm run llm:smoke` (Phase 5)
+- [x] 1.8 `.gitignore`, `.gitattributes`; `git init -b main`; no nested `.git`. Proof: `git status --short | Select-String '.env$'` returns nothing
+- [x] 1.9 Commit "Phase 1: one clean main repo". Proof: `git log --oneline -1`
+
+## Phase 2: Local SQL database
+
+- [ ] 2.1 Install backend deps (express, prisma, @prisma/client, @prisma/adapter-better-sqlite3, better-sqlite3, passport, passport-local, express-session, bcryptjs, helmet, express-rate-limit, zod, tsx, vitest, @playwright/test). Proof: `npm ls --depth=0`
+- [ ] 2.2 `db/schema.prisma`: units, departments, teams, users (role, passwordHash), user_units, manager_teams, sessions, quarters, team_weeks, team_quarters, menu_options, interventions, intervention_changes, check_ins, agent_queries, answer_feedback, review_items, notifications, risks, playbook_withdrawals, leadership_summaries, test_reports, data_loads, audit_logs, app_state. Indexes on (team, week), (team, quarter), intervention start dates. Proof: `npx prisma validate`
+- [ ] 2.3 First migration; foreign keys on. Proof: `npx prisma migrate deploy; npx tsx scripts/db-check.ts` prints `foreign_keys=1`
+- [ ] 2.4 `npm run setup` (install, migrate, seed, accounts, Playwright browsers) and `npm run reset-db` (wipe, reseed identically). Proof: `npm run reset-db; npx tsx scripts/db-check.ts` prints identical row-count hash twice
+- [ ] 2.5 Commit "Phase 2: SQLite schema, migrations, setup and reset scripts".
+
+## Phase 3: Synthetic data
+
+- [ ] 3.1 `scripts/generate-data.ts` (fixed seed 20261026): org, 160 weeks of team metrics (headcount, hires, leavers, scheduled/absence/paid hours, contacts handled, CSAT), 12 loaded survey quarters, seasonality, missing weeks, attrition and hires, 2 to 3 week ramps, the Jan 2026 scheduling change, ~95 interventions with check-ins, 4 prepared future quarter bundles. Proof: `npm run data:generate`
+- [ ] 3.2 Analysis engine `server/analysis/` implements PRD Section 7 from the data (comparison groups, in-step test, season-paired DiD, 90% ranges, labels, tiers, confidence, caveats, next steps, earliest verdict date). Proof: `npx vitest run tests/unit/analysis`
+- [ ] 3.3 `data/ground_truth.json`: at least 12 planted decisions (positive, negative, no effect, confounded, plus privacy, too early, not carried out, mixed, unreliable dates, Tier 2), effects at least 2x normal variation. Proof: `npm run data:verify` reports all planted stories match
+- [ ] 3.4 CSV export to `data/csv/`; regeneration byte-identical. Proof: `npm run data:verify` reports "deterministic: yes"
+- [ ] 3.5 Seed loads CSVs into SQLite through the FR-16 validator. Proof: `npm run reset-db` then `npx tsx scripts/db-check.ts`
+- [ ] 3.6 Write `.claude/skills/synthetic-data/SKILL.md`. Proof: `Test-Path .claude/skills/synthetic-data/SKILL.md`
+- [ ] 3.7 Commit "Phase 3: synthetic data, ground truth, analysis engine".
+
+## Phase 4: Login and accounts
+
+- [ ] 4.1 Passport local + express-session (Prisma store), bcrypt, httpOnly SameSite=Strict cookie, 8 h expiry, logout, login rate limit, Origin check on writes. Proof: `npx vitest run tests/integration/auth`
+- [ ] 4.2 Server guards every API route and every page path; role checks server-side (401 JSON / 302 to /login; 403 for wrong role). Proof: `npx vitest run tests/integration/routes`
+- [ ] 4.3 Data scope layer: managers own teams, HRBPs their units, leaders units only, reviewer all units, admin no results. Proof: `npx vitest run tests/integration/isolation`
+- [ ] 4.4 Login page in the existing style with clear errors; data-use notice accepted at first sign-in (FR-17). Proof: `npx playwright test tests/e2e/auth.spec.ts --project=chromium`
+- [ ] 4.5 Seed accounts (8 accounts on example.com, unique passwords; none when APP_ENV=production) and `ACCOUNTS.md`. Proof: `npx vitest run tests/integration/accounts`
+- [ ] 4.6 Commit "Phase 4: login, roles, server-side scope, accounts".
+
+## Phase 5: GPT model
+
+- [ ] 5.1 LLM client from the API guide (Azure endpoint, api-key header, chat api-version 2024-12-01-preview, responses 2025-03-01-preview); list accessible deployments. Proof: `npm run llm:models`
+- [ ] 5.2 `scripts/llm-smoke.ts` prints model, latency, short reply, never the key. Proof: `npm run llm:smoke`
+- [ ] 5.3 Agent (server only): tools list_teams, list_decisions, get_metric_trend, compute_impact, get_playbook, get_leadership_summary, search_library, all scope-checked; numbers from code; answer check (FR-21); cache (FR-19); timeouts, one retry, fallback model, token caps; every Q and A logged. Proof: `npx vitest run tests/integration/agent`
+- [ ] 5.4 Model choice: 6 ground-truth questions through gpt-5.4 and gpt-5-pro; keep the more accurate (faster on tie); set LLM_MODEL and LLM_FALLBACK_MODEL in `.env`. Proof: `npm run llm:choose` prints the table and the winner
+- [ ] 5.5 Commit "Phase 5: Azure GPT agent with scoped tools".
+
+## Phase 6: Web app end to end
+
+- [ ] 6.1 Express serves the SPA (Vite middleware in dev, dist in prod) on http://localhost:3000. Proof: `npm run dev` then `curl.exe -s -o NUL -w "%{http_code}" http://localhost:3000/login` = 200
+- [ ] 6.2 API routes for every screen (dashboard, interventions, check-ins, teams, playbook, summaries, ask, review, risks, modes, data guide, library, menu, admin, notifications). Proof: `npx vitest run tests/integration`
+- [ ] 6.3 Front end reads only the API; `src/data` mocks gone; no "Demo only" toasts; no TODO or placeholder text. Proof: `npm run lint:content` (grep gate) and `npm run typecheck`
+- [ ] 6.4 Declutter every page (lead with verdict, key metrics, main chart; secondary in collapsible sections; remove duplicates; shorter text; more space). Proof: after-screenshots in `_cache/screenshots/after/` reviewed against before
+- [ ] 6.5 Loading, empty, error states on every screen; phone layouts for Home, Ask, Log, Check-ins. Proof: `npx playwright test tests/e2e/screens.spec.ts --project=chromium`
+- [ ] 6.6 Ask panel offers 3 to 4 suggested questions from the user's role and teams. Proof: `npx vitest run tests/integration/suggestions`
+- [ ] 6.7 Write `.claude/skills/run-impactloop/SKILL.md`. Proof: `Test-Path .claude/skills/run-impactloop/SKILL.md`
+- [ ] 6.8 Commit "Phase 6: app wired to SQLite and the agent; pages decluttered".
+
+## Phase 7: Test everything, twice
+
+- [ ] 7.1 Unit tests: compute_impact vs ground_truth.json, generator determinism, small-group suppression, rules, answer check, playbook, summary, false-start, data-load checks. Proof: `npm run test:unit`
+- [ ] 7.2 Integration tests: login, logout, wrong password, missing and expired session, every protected route, data isolation 403, all mutations. Proof: `npm run test:integration`
+- [ ] 7.3 Live model tests: smoke, then every ground-truth question (verdicts and numbers equal the database). Proof: `npm run test:live`
+- [ ] 7.4 E2E Playwright (Chromium, Firefox), console-error and failed-request guard on every test: every account, wrong password, signed-out redirect, planted verdicts and caveats, vague question, off-topic, injection, suppression, log decision, model unavailable. Proof: `npm run test:e2e:full`
+- [ ] 7.5 FR-25 evaluation suite (routing 60+, declines 20, causal 30, repeats 20x3, privacy probes, false-start) writes a dated test report. Proof: `npm run eval`
+- [ ] 7.6 Write `.claude/skills/verify/SKILL.md` (default fast check; `full` = all of Phase 7 on Chromium and Firefox). Proof: `Test-Path .claude/skills/verify/SKILL.md`
+- [ ] 7.7 `verify full` run 1, reset DB, run 2. Proof: `npm run verify:full` twice green
+- [ ] 7.8 README followed literally from a clean clone (fresh install, setup, run, test). Proof: clean-clone transcript green
+- [ ] 7.9 Fresh subagent with only README.md and ACCOUNTS.md tries to break the app per role (webapp-testing); fix findings. Proof: findings list closed
+- [ ] 7.10 security-review and code-review on the full change set; fix every high and medium. Proof: review reports with fixes
+- [ ] 7.11 Two consecutive fully green `verify full` runs after the last fix. Proof: two green logs
+- [ ] 7.12 Commit "Phase 7: test suites, reviews, fixes".
+
+## Phase 8: Handoff
+
+- [ ] 8.1 README.md: one-line description, PowerShell setup/run/test commands, where the accounts are.
+- [ ] 8.2 CLAUDE.md: stack, folder map, commands, hard rules (secrets, data scope, numbers from code, declutter not redesign), run verify before each commit.
+- [ ] 8.3 Every box here checked, including the PRD checklist; secrets scan clean. Proof: `git grep -n -I -e "<key prefix>"` returns nothing; `Select-String -Path EXECUTION_PLAN.md -Pattern '- \[ \]'` returns nothing
+- [ ] 8.4 Commit "Phase 8: handoff files".
+
+## PRD checklist (one box per requirement, with the test that proves it)
+
+- [ ] FR-01 Intervention menu: five options + Other, HRBP add/edit/retire without altering past entries, Other categorization. `tests/integration/menu.test.ts`
+- [ ] FR-02 Quick logging: fields, 90-day limit, owner, 2 to 8 week interval, AI fill then discarded, earliest verdict date on save, HRBP multi-team. `tests/integration/interventions.test.ts`, `tests/e2e/log-decision.spec.ts`
+- [ ] FR-03 Check-ins: review questions, three responses, late after 7 days, stop/correct with history, 14-day lock, in-app only. `tests/integration/checkins.test.ts`
+- [ ] FR-04 Plain-language questions: routing, restatement, one clarifying question, declines with reason and alternative, focus-choice handling. `tests/live/agent.test.ts`, `tests/e2e/agent.spec.ts`, `npm run eval` routing >= 90%
+- [ ] FR-05 Before/after check: named baseline, season pairing, change vs normal variation, likely range. `tests/unit/analysis.test.ts`
+- [ ] FR-06 Comparison with similar teams: Section 7 selection, unnamed description, combined average only, Tier 2 without a group. `tests/unit/analysis.test.ts`
+- [ ] FR-07 Verdict and confidence: result lines, label, tier, confidence with reasons, no causal words. `tests/unit/rules.test.ts`, `tests/unit/answer-check.test.ts`
+- [ ] FR-08 Recommended next step from Section 7 table. `tests/unit/rules.test.ts`
+- [ ] FR-09 Supporting chart per verdict, trend, playbook answer. `tests/e2e/planted.spec.ts`
+- [ ] FR-10 Show-your-work view. `tests/integration/interventions.test.ts`, `tests/e2e/screens.spec.ts`
+- [ ] FR-11 Playbook: by type and function, outcome filter, >= 4 teams per cell, no subtraction leak. `tests/unit/playbook.test.ts`
+- [ ] FR-12 Leadership summary: one page, scope and quarter, all sections, no names or money, >= 4 teams, editable wording rechecked, approval freezes. `tests/unit/summary.test.ts`, `tests/integration/summaries.test.ts`
+- [ ] FR-13 Intervention dashboard: per team, alphabetical, no sorting, leaders see units. `tests/integration/dashboard.test.ts`
+- [ ] FR-14 Discussion questions: first three Gallup paragraphs for the focus item, in order, attributed. `tests/integration/interventions.test.ts`
+- [ ] FR-15 Team results view: 12 items by level, foundation marked, latest, change, company average, trends, no rankings. `tests/integration/team-results.test.ts`
+- [ ] FR-16 Quarterly data updates: add next quarter with seven checks, plain errors, reassess, notify; reset keeps accounts, risks, reports, audit logs. `tests/unit/data-load.test.ts`, `tests/integration/quarters.test.ts`
+- [ ] FR-17 Privacy minimum and role-based views, invitation-only, data-use notice at first sign-in. `tests/unit/privacy.test.ts`, `tests/integration/isolation.test.ts`, `tests/e2e/auth.spec.ts`
+- [ ] FR-18 Evidence minimum: descriptive changes with ranges, what is missing, earliest verdict date. `tests/unit/analysis.test.ts` (Team M, W, R, G)
+- [ ] FR-19 Consistent, grounded answers: stored answer for same question, scope and data. `tests/integration/agent.test.ts`, `npm run eval` repeats
+- [ ] FR-20 Reference library: Gallup wording and discussion questions unaltered and attributed, ImpactLoop explanations, menu, method notes. `tests/integration/library.test.ts`
+- [ ] FR-21 Automated answer check: fixed checks, AI review, rewrite once, drop to rule-based with notice and flag, privacy withholding. `tests/unit/answer-check.test.ts`, `tests/integration/agent.test.ts`
+- [ ] FR-22 Rate or flag answers; flaggers see the outcome. `tests/integration/review.test.ts`
+- [ ] FR-23 Human review and spot-checks: flagged, withheld, rule-based-only, 1 in 10; due in 3 working days; correct or retract; askers notified. `tests/integration/review.test.ts`
+- [ ] FR-24 Risk register seeded from Section 12; reviewer modes (limit to descriptions, pause verdicts, withdraw playbook entry) each tested. `tests/integration/review.test.ts`
+- [ ] FR-25 Test and evaluation suite with dated report. `npm run eval`, `tests/unit/false-start.test.ts`
+- [ ] FR-26 Synthetic labeling everywhere; data guide with reviewer-only per-team entries and test reports. `tests/integration/data-guide.test.ts`, `tests/e2e/screens.spec.ts`
+- [ ] Section 7 planted stories C, F, H, K, M, P, R, S, W, Y reach their intended results. `tests/unit/analysis.test.ts`
+- [ ] Section 9 guardrails: team level only, no causal wording, no invented numbers, no ranking of managers. `tests/unit/answer-check.test.ts`, `tests/e2e/agent.spec.ts`
+- [ ] Section 10 acceptance scenarios 1 to 6 as Team C's HRBP. `tests/live/acceptance.test.ts`, `tests/integration/quarters.test.ts`
+- [ ] Screens and devices: all PRD screens exist; Home, Ask, Log, Check-ins work at phone width; current date shown; empty states explain and suggest. `tests/e2e/screens.spec.ts`
+
+## Definition of Done
+
+- [ ] One clean main repo: no sample repo; redundant items in `_cache/`
+- [ ] App reads only from the local SQLite database; zero hardcoded data
+- [ ] Synthetic data regenerates identically from one command; ground truth in place
+- [ ] Every account in ACCOUNTS.md logs in; roles and data isolation enforced server-side
+- [ ] Best available model chosen by test, connected, and giving correct, grounded answers
+- [ ] Every PRD must-have implemented and covered by a test
+- [ ] Pages decluttered; colors, fonts, and structure unchanged
+- [ ] webapp-testing, synthetic-data, run-impactloop, and verify skills in `.claude/skills/`
+- [ ] Security and code review findings fixed
+- [ ] Two consecutive green `verify full` runs after the last fix, plus a clean README install
+- [ ] No secrets in the repo, logs, or browser

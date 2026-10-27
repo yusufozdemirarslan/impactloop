@@ -1,0 +1,43 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+generated/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Local databases
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Test and tool output
+test-results/
+playwright-report/
+blob-report/
+coverage/
+reports/
+.vite/
+*.log
+
+# Redundant material kept out of the repo
+_cache/
+
+# Local tool state
+.claude/settings.local.json
+.impeccable/hook.cache.json
+.impeccable/config.local.json
+.vercel/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini

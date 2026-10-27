@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="ImpactLoop">
+  <rect width="32" height="32" rx="7" fill="#00754a"/>
+  <g transform="translate(4 4)">
+    <path d="M17.66 6.34A8 8 0 1 0 20 12" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M17.2 12.4h5.6L20 8.6z" fill="#ffffff"/>
+    <circle cx="12" cy="12" r="2.4" fill="#ffffff"/>
+  </g>
+</svg>

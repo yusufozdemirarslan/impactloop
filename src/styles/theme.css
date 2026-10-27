@@ -1,0 +1,64 @@
+/*
+ * ImpactLoop design tokens.
+ * Every color, font, radius and shadow used in the app is defined here once.
+ * Components reference these through Tailwind utilities (bg-brand, text-ink, ...)
+ * or through var(--color-*) in chart code. See docs/design-system.md.
+ */
+@import 'tailwindcss';
+
+@theme {
+  /* Typography */
+  --font-sans: 'Inter Variable', Arial, Helvetica, system-ui, sans-serif;
+  --font-serif: 'Source Serif 4 Variable', Charter, 'Bitstream Charter', Cambria, serif;
+
+  /* Neutrals (text) */
+  --color-ink: #2b2b2b;
+  --color-ink-soft: #404040;
+  --color-muted: #666666;
+
+  /* Neutrals (lines and surfaces) */
+  --color-subtle: #929292;
+  --color-line: #e0e0e0;
+  --color-line-strong: #bbbbbb;
+  --color-canvas: #ffffff;
+  --color-surface: #f1f1f1;
+  --color-surface-raised: #f7f7f7;
+  --color-utility: #1a1a1a;
+  --color-on-dark: #ffffff;
+  --color-on-dark-muted: #c9c9c9;
+
+  /* Brand greens */
+  --color-brand: #009d4e;
+  --color-brand-strong: #00754a;
+  --color-brand-hover: #006030;
+  --color-brand-deep: #004623;
+  --color-brand-night: #001e0f;
+  --color-brand-tint: #f0f8f0;
+
+  /* Status */
+  --color-danger: #c61717;
+  --color-danger-tint: #f4e2e2;
+  --color-caution: #8a4b00;
+  --color-caution-tint: #fcead9;
+  --color-info: #652292;
+  --color-info-tint: #ebdcec;
+
+  /* Charts */
+  --color-chart-team: #00754a;
+  --color-chart-comparison: #404040;
+  --color-chart-baseline: #929292;
+  --color-chart-grid: #e0e0e0;
+  --color-chart-improve: #009d4e;
+  --color-chart-neutral: #bbbbbb;
+  --color-chart-mixed: #d98a2b;
+  --color-chart-decline: #c61717;
+
+  /* Shape and depth */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --shadow-card: 0 0 10px rgba(0, 0, 0, 0.1);
+  --shadow-pop: 0 0 10px 0 rgba(0, 0, 0, 0.2);
+
+  /* Layout */
+  --container-page: 1232px;
+}

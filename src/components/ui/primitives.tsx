@@ -1,0 +1,211 @@
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { Link } from 'react-router'
+import { ArrowRight, EyeOff } from 'lucide-react'
+
+export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
+
+export function Eyebrow({ children, className, tone = 'muted' }: { children: ReactNode; className?: string; tone?: 'muted' | 'brand' | 'light' }) {
+  return (
+    <p
+      className={cx(
+        'eyebrow',
+        tone === 'brand' && '!text-brand-strong',
+        tone === 'light' && '!text-on-dark-muted',
+        className,
+      )}
+    >
+      {children}
+    </p>
+  )
+}
+
+export function Card({ children, className, as: As = 'section' }: { children: ReactNode; className?: string; as?: 'section' | 'div' | 'article' }) {
+  return <As className={cx('rounded-sm border border-line bg-canvas', className)}>{children}</As>
+}
+
+export function CardHeader({ eyebrow, title, action, className }: { eyebrow?: ReactNode; title: ReactNode; action?: ReactNode; className?: string }) {
+  return (
+    <div className={cx('flex items-start justify-between gap-4 border-b border-line px-6 py-4', className)}>
+      <div className="min-w-0">
+        {eyebrow && <Eyebrow className="mb-1">{eyebrow}</Eyebrow>}
+        <h2 className="font-serif text-[20px] leading-tight text-ink">{title}</h2>
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
+  )
+}
+
+type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'inverse'
+const btnClasses: Record<BtnVariant, string> = {
+  primary: 'bg-brand-strong text-on-dark hover:bg-brand-hover border-brand-strong',
+  secondary: 'bg-canvas text-ink border-line-strong hover:border-ink-soft',
+  ghost: 'bg-transparent text-brand-strong border-transparent hover:bg-brand-tint',
+  inverse: 'bg-canvas text-brand-deep border-canvas hover:bg-brand-tint',
+}
+
+export function Button({
+  variant = 'primary',
+  size = 'md',
+  className,
+  children,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: 'sm' | 'md' | 'lg' }) {
+  return (
+    <button
+      type="button"
+      {...rest}
+      className={cx(
+        'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        size === 'sm' && 'h-8 px-3 text-[13px]',
+        size === 'md' && 'h-10 px-4 text-sm',
+        size === 'lg' && 'h-12 px-6 text-[15px]',
+        btnClasses[variant],
+        className,
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+export function ButtonLink({ to, variant = 'primary', size = 'md', children, className }: { to: string; variant?: BtnVariant; size?: 'sm' | 'md' | 'lg'; children: ReactNode; className?: string }) {
+  return (
+    <Link
+      to={to}
+      className={cx(
+        'inline-flex items-center justify-center gap-2 rounded-sm border font-semibold no-underline transition-colors hover:no-underline',
+        size === 'sm' && 'h-8 px-3 text-[13px]',
+        size === 'md' && 'h-10 px-4 text-sm',
+        size === 'lg' && 'h-12 px-6 text-[15px]',
+        btnClasses[variant],
+        className,
+      )}
+    >
+      {children}
+    </Link>
+  )
+}
+
+export function TextLink({ to, children, className }: { to: string; children: ReactNode; className?: string }) {
+  return (
+    <Link to={to} className={cx('inline-flex items-center gap-1 text-sm font-semibold text-brand-strong', className)}>
+      {children}
+      <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+    </Link>
+  )
+}
+
+type ChipTone = 'neutral' | 'brand' | 'danger' | 'caution' | 'info' | 'outline' | 'dark'
+const chipTones: Record<ChipTone, string> = {
+  neutral: 'bg-surface text-ink-soft border-transparent',
+  brand: 'bg-brand-tint text-brand-strong border-transparent',
+  danger: 'bg-danger-tint text-danger border-transparent',
+  caution: 'bg-caution-tint text-caution border-transparent',
+  info: 'bg-info-tint text-info border-transparent',
+  outline: 'bg-canvas text-ink-soft border-line-strong',
+  dark: 'bg-ink text-on-dark border-transparent',
+}
+
+export function Chip({ tone = 'neutral', children, className, icon }: { tone?: ChipTone; children: ReactNode; className?: string; icon?: ReactNode }) {
+  return (
+    <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-sm border px-2 py-0.5 text-[12px] font-semibold leading-5', chipTones[tone], className)}>
+      {icon}
+      {children}
+    </span>
+  )
+}
+
+export function PageHeader({ eyebrow, title, description, actions }: { eyebrow: string; title: string; description?: ReactNode; actions?: ReactNode }) {
+  return (
+    <header className="flex flex-wrap items-end justify-between gap-6 pb-8 pt-10">
+      <div className="max-w-3xl">
+        <Eyebrow tone="brand" className="mb-2">
+          {eyebrow}
+        </Eyebrow>
+        <h1 className="font-serif text-[40px] font-normal leading-[1.1] tracking-[-0.01em]">{title}</h1>
+        {description && <p className="mt-3 text-[17px] leading-relaxed text-ink-soft">{description}</p>}
+      </div>
+      {actions && <div className="no-print flex flex-wrap items-center gap-3">{actions}</div>}
+    </header>
+  )
+}
+
+export function StatTile({ label, value, sub, link, linkText }: { label: string; value: ReactNode; sub: ReactNode; link?: string; linkText?: string }) {
+  return (
+    <div className="flex flex-col border-t-[3px] border-ink pt-4">
+      <Eyebrow>{label}</Eyebrow>
+      <p className="tabular mt-2 font-serif text-[52px] font-light leading-none text-ink">{value}</p>
+      <p className="mt-2 min-h-[42px] text-sm leading-snug text-ink-soft">{sub}</p>
+      {link && linkText && <TextLink to={link} className="mt-2">{linkText}</TextLink>}
+    </div>
+  )
+}
+
+export function Tabs<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[]; label: string }) {
+  return (
+    <div role="tablist" aria-label={label} className="flex flex-wrap gap-6 border-b border-line">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          role="tab"
+          aria-selected={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={cx(
+            '-mb-px border-b-[3px] pb-3 pt-1 text-sm font-semibold transition-colors',
+            value === o.value ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink',
+          )}
+        >
+          {o.label}
+          {o.count !== undefined && <span className="ml-1.5 font-normal text-muted">{o.count}</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function Select({ label, value, onChange, options, className }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; className?: string }) {
+  return (
+    <label className={cx('flex flex-col gap-1 text-[13px] font-semibold text-ink-soft', className)}>
+      {label}
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-10 rounded-sm border border-line-strong bg-canvas px-3 text-sm font-normal text-ink focus:border-brand-strong"
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+export function SuppressedPanel({ teamName, compact = false }: { teamName: string; compact?: boolean }) {
+  return (
+    <div className={cx('flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised', compact ? 'p-4' : 'p-6')}>
+      <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
+      <div>
+        <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
+        <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+          {teamName} has fewer than 4 members, so its survey results, outcomes, and response rate are excluded from every view and calculation, including totals.
+          The team can still log interventions and record check-ins.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+export function KeyValue({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-[12px] font-semibold uppercase tracking-[0.06em] text-muted">{label}</dt>
+      <dd className="mt-1 text-sm text-ink">{children}</dd>
+    </div>
+  )
+}
+
+export function Container({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cx('mx-auto w-full max-w-page px-6 xl:px-10', className)}>{children}</div>
+}

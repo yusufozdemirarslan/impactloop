@@ -119,3 +119,14 @@ export const REVIEW_QUESTIONS = ['Did we complete the actions we said we would?'
 export const BANNED_PHRASES = ['caused', 'proved', 'because of', 'due to', 'led to', 'drove', 'resulted in']
 
 export const SYNTHETIC_NOTICE = 'Synthetic data: a fictional bank’s contact centers with no real employees.'
+
+/** The seven checks every quarterly data load runs (FR-16), in order. */
+export const LOAD_CHECKS = [
+  'Required fields present',
+  'Valid values',
+  'Responses within headcount',
+  'Known teams',
+  'Quarter order',
+  'Synthetic marker',
+  'No person-level fields or free text',
+] as const

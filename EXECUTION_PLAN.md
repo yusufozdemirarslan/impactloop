@@ -32,6 +32,11 @@ Resume rule: if the session restarts or context is compacted, re-read this file 
 - D26. Below the privacy minimum no number appears anywhere, headcount included (Team K shows "fewer than 4 members").
 - D27. Interventions logged during use never change an original intervention's result: no overlap, comparison-group, playbook or summary effect (Section 8).
 - D28. The earliest verdict date is empty when no verdict is possible (logged more than 30 days after the start, or below the privacy minimum), in the logging preview and on save (FR-02).
+- D29. Every role can open the reference library (the Help link goes there) and has the notices bell (quarter loads notify every user, FR-16); otherwise each role's navigation is the approved one.
+- D30. The repo has no remote (nothing is pushed), so for the review skills a local-only ref `refs/remotes/origin/HEAD` points at the Phase 1 commit (04ae063): their `origin/HEAD...` diff is then the full change set.
+- D31. Security review fixes: the development server listens on 127.0.0.1 and Vite serves only src, shared, public and node_modules (it had served the database file to anyone on the network); the sign-in redirect is parsed like the browser parses it (backslash and control-character bypass). Red-team fixes: failed sign-ins capped per account (10) and per address (50) in 15 minutes; an identical second intervention (same team, type, start, focus item and outcome) is refused; plain validation messages; invitations need a real name and, for managers and HR business partners, a scope; Ask responses omit the answer check's internal lists; "Add next quarter" asks for confirmation like Reset.
+- D32. Two independent before/after screenshot reviews found pages the declutter pass had restructured (Home, Interventions, Ask, Playbook, Data guide, Admin, then Check-ins, Menu, Library, Intervention detail); each was restored to its approved original structure from `_cache/sample_repo`, keeping real data. Kept on purpose: the Admin account and load controls (FR-16, FR-17), Menu retire and categorize actions (FR-01), Library discussion questions (FR-20), Intervention change history (FR-03); the leader unit card matches the approved three tiles (verdicts reach leaders through approved summaries).
+- D33. Each app instance gets its own Passport instance (no process-wide strategy), so two apps in one process never share a database connection.
 
 ## Phase 1: Recon and one clean main repo
 
@@ -86,24 +91,24 @@ Resume rule: if the session restarts or context is compacted, re-read this file 
 - [x] 6.1 Express serves the SPA (Vite middleware in dev, dist in prod) on http://localhost:3000. Proof: `npm run dev` then `curl.exe -s -o NUL -w "%{http_code}" http://localhost:3000/login` = 200
 - [x] 6.2 API routes for every screen (dashboard, interventions, check-ins, teams, playbook, summaries, ask, review, risks, modes, data guide, library, menu, admin, notifications). Proof: `npx vitest run tests/integration`
 - [x] 6.3 Front end reads only the API; `src/data` mocks gone; no "Demo only" toasts; no TODO or placeholder text. Proof: `npm run lint:content` (grep gate) and `npm run typecheck`
-- [ ] 6.4 Declutter every page (lead with verdict, key metrics, main chart; secondary in collapsible sections; remove duplicates; shorter text; more space). Proof: after-screenshots in `_cache/screenshots/after/` reviewed against before
+- [x] 6.4 Declutter every page (lead with verdict, key metrics, main chart; secondary in collapsible sections; remove duplicates; shorter text; more space). Proof: after-screenshots in `_cache/screenshots/after/` reviewed against before by three independent reviews (D32): same palette (pixel check), fonts, components and structure; no redesign or broken layout
 - [x] 6.5 Loading, empty, error states on every screen; phone layouts for Home, Ask, Log, Check-ins. Proof: `npx playwright test tests/e2e/screens.spec.ts --project=chromium`
 - [x] 6.6 Ask panel offers 3 to 4 suggested questions from the user's role and teams. Proof: `npx vitest run tests/integration/agent -t "suggested questions"`
 - [x] 6.7 Write `.claude/skills/run-impactloop/SKILL.md`. Proof: `Test-Path .claude/skills/run-impactloop/SKILL.md`
-- [ ] 6.8 Commit "Phase 6: app wired to SQLite and the agent; pages decluttered".
+- [x] 6.8 Commit "Phase 6: app wired to SQLite and the agent; pages decluttered" (06cbad6, then the restored structure with the Phase 7 fixes).
 
 ## Phase 7: Test everything, twice
 
-- [ ] 7.1 Unit tests: compute_impact vs ground_truth.json, generator determinism, small-group suppression, rules, answer check, playbook, summary, false-start, data-load checks. Proof: `npm run test:unit`
-- [ ] 7.2 Integration tests: login, logout, wrong password, missing and expired session, every protected route, data isolation 403, all mutations. Proof: `npm run test:integration`
+- [x] 7.1 Unit tests: compute_impact vs ground_truth.json, generator determinism, small-group suppression, rules, answer check, playbook, summary, false-start, data-load checks. Proof: `npm run test:unit`
+- [x] 7.2 Integration tests: login, logout, wrong password, missing and expired session, every protected route, data isolation 403, all mutations. Proof: `npm run test:integration`
 - [ ] 7.3 Live model tests: smoke, then every ground-truth question (verdicts and numbers equal the database). Proof: `npm run test:live`
 - [ ] 7.4 E2E Playwright (Chromium, Firefox), console-error and failed-request guard on every test: every account, wrong password, signed-out redirect, planted verdicts and caveats, vague question, off-topic, injection, suppression, log decision, model unavailable. Proof: `npm run test:e2e:full`
 - [ ] 7.5 FR-25 evaluation suite (routing 60+, declines 20, causal 30, repeats 20x3, privacy probes, false-start) writes a dated test report. Proof: `npm run eval`
-- [ ] 7.6 Write `.claude/skills/verify/SKILL.md` (default fast check; `full` = all of Phase 7 on Chromium and Firefox). Proof: `Test-Path .claude/skills/verify/SKILL.md`
+- [x] 7.6 Write `.claude/skills/verify/SKILL.md` (default fast check; `full` = all of Phase 7 on Chromium and Firefox). Proof: `Test-Path .claude/skills/verify/SKILL.md`
 - [ ] 7.7 `verify full` run 1, reset DB, run 2. Proof: `npm run verify:full` twice green
 - [ ] 7.8 README followed literally from a clean clone (fresh install, setup, run, test). Proof: clean-clone transcript green
-- [ ] 7.9 Fresh subagent with only README.md and ACCOUNTS.md tries to break the app per role (webapp-testing); fix findings. Proof: findings list closed
-- [ ] 7.10 security-review and code-review on the full change set; fix every high and medium. Proof: review reports with fixes
+- [x] 7.9 Fresh subagent with only README.md and ACCOUNTS.md tries to break the app per role (webapp-testing); fix findings. Proof: findings list closed (6 found, all fixed with regression tests in `tests/integration/hardening.test.ts`; D31)
+- [x] 7.10 security-review and code-review on the full change set; fix every high and medium. Proof: review reports with fixes (security: 2 verified, both fixed; code review: 3 passes, 29 findings, all real ones fixed with tests in `tests/integration/hardening.test.ts`, `tests/integration/dev-server.test.ts`, `tests/unit/safe-next.test.ts`; D30 to D33)
 - [ ] 7.11 Two consecutive fully green `verify full` runs after the last fix. Proof: two green logs
 - [ ] 7.12 Commit "Phase 7: test suites, reviews, fixes".
 
@@ -119,11 +124,11 @@ Resume rule: if the session restarts or context is compacted, re-read this file 
 - [ ] FR-01 Intervention menu: five options + Other, HRBP add/edit/retire without altering past entries, Other categorization. `tests/integration/menu.test.ts`
 - [ ] FR-02 Quick logging: fields, 90-day limit, owner, 2 to 8 week interval, AI fill then discarded, earliest verdict date on save, HRBP multi-team. `tests/integration/interventions.test.ts`, `tests/e2e/log-decision.spec.ts`
 - [ ] FR-03 Check-ins: review questions, three responses, late after 7 days, stop/correct with history, 14-day lock, in-app only. `tests/integration/checkins.test.ts`
-- [ ] FR-04 Plain-language questions: routing, restatement, one clarifying question, declines with reason and alternative, focus-choice handling. `tests/live/agent.test.ts`, `tests/e2e/agent.spec.ts`, `npm run eval` routing >= 90%
+- [ ] FR-04 Plain-language questions: routing, restatement, one clarifying question, declines with reason and alternative, focus-choice handling. `tests/integration/agent.test.ts`, `tests/e2e/agent.spec.ts`, `npm run eval` routing >= 90%
 - [ ] FR-05 Before/after check: named baseline, season pairing, change vs normal variation, likely range. `tests/unit/analysis.test.ts`
 - [ ] FR-06 Comparison with similar teams: Section 7 selection, unnamed description, combined average only, Tier 2 without a group. `tests/unit/analysis.test.ts`
-- [ ] FR-07 Verdict and confidence: result lines, label, tier, confidence with reasons, no causal words. `tests/unit/rules.test.ts`, `tests/unit/answer-check.test.ts`
-- [ ] FR-08 Recommended next step from Section 7 table. `tests/unit/rules.test.ts`
+- [ ] FR-07 Verdict and confidence: result lines, label, tier, confidence with reasons, no causal words. `tests/unit/analysis.test.ts`, `tests/unit/answer-check.test.ts`
+- [ ] FR-08 Recommended next step from Section 7 table. `tests/unit/analysis.test.ts`
 - [ ] FR-09 Supporting chart per verdict, trend, playbook answer. `tests/e2e/planted.spec.ts`
 - [ ] FR-10 Show-your-work view. `tests/integration/interventions.test.ts`, `tests/e2e/screens.spec.ts`
 - [ ] FR-11 Playbook: by type and function, outcome filter, >= 4 teams per cell, no subtraction leak. `tests/unit/playbook.test.ts`
@@ -144,7 +149,7 @@ Resume rule: if the session restarts or context is compacted, re-read this file 
 - [ ] FR-26 Synthetic labeling everywhere; data guide with reviewer-only per-team entries and test reports. `tests/integration/data-guide.test.ts`, `tests/e2e/screens.spec.ts`
 - [ ] Section 7 planted stories C, F, H, K, M, P, R, S, W, Y reach their intended results. `tests/unit/analysis.test.ts`
 - [ ] Section 9 guardrails: team level only, no causal wording, no invented numbers, no ranking of managers. `tests/unit/answer-check.test.ts`, `tests/e2e/agent.spec.ts`
-- [ ] Section 10 acceptance scenarios 1 to 6 as Team C's HRBP. `tests/live/acceptance.test.ts`, `tests/integration/quarters.test.ts`
+- [ ] Section 10 acceptance scenarios 1 to 6 as Team C's HRBP. `npm run eval` (acceptance scenarios 1 to 6), `tests/live/ground-truth.test.ts`, `tests/integration/quarters.test.ts`, `tests/integration/data-guide.test.ts`
 - [ ] Screens and devices: all PRD screens exist; Home, Ask, Log, Check-ins work at phone width; current date shown; empty states explain and suggest. `tests/e2e/screens.spec.ts`
 
 ## Definition of Done

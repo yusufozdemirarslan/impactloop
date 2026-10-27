@@ -11,7 +11,9 @@ const db = createDb(cfg.databaseUrl)
 const server = createServer()
 const { app } = await createApp({ db, cfg, mode, httpServer: server })
 server.on('request', app)
-server.listen(cfg.port, () => {
+// Development serves source files through Vite, so it listens on this computer only (HOST overrides).
+const host = process.env.HOST ?? (mode === 'dev' ? '127.0.0.1' : undefined)
+server.listen(cfg.port, host, () => {
   console.log(`ImpactLoop (${mode === 'prod' ? 'production build' : 'development'}) running at http://localhost:${cfg.port}`)
   if (!cfg.azureKey) console.log('GW_AZURE_OPENAI_KEY is not set: Ask is paused; every other screen works.')
 })

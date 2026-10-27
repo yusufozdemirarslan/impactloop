@@ -1,8 +1,10 @@
 import { Link } from 'react-router'
 import { ArrowRight, EyeOff } from 'lucide-react'
-import { VERDICT_LABELS, type ResultState, type ShownAssessment, type TeamsDto } from '../types'
+import { useState } from 'react'
+import { FUNCTIONS, VERDICT_LABELS, type ResultState, type ShownAssessment, type TeamsDto } from '../types'
 import { useApi } from '../lib/api'
-import { Chip, Container, Eyebrow, PageHeader } from '../components/ui/primitives'
+import { Button, Chip, Container, Eyebrow, PageHeader, Select } from '../components/ui/primitives'
+import { useAuth } from '../components/layout/AuthContext'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { VerdictBadge } from '../components/ui/verdict'
 
@@ -11,26 +13,59 @@ type TeamCardData = TeamsDto['teams'][number]
 /** Team results (FR-15) entry point: one card per team, alphabetical, never ranked or compared. */
 export default function TeamsPage() {
   const state = useApi<TeamsDto>('/teams')
+  const { user } = useAuth()
+  const [unit, setUnit] = useState('all')
+  const [fn, setFn] = useState('all')
   return (
     <Loadable state={state} label="Loading teams">
-      {(d) => (
-        <Container>
-          <PageHeader
-            eyebrow="Team results"
-            title="Teams at a glance"
-            description={`Latest results for ${d.latestQuarter}, listed alphabetically and never ranked. Open a team for its items, trends and verdicts.`}
-          />
-          {d.teams.length === 0 ? (
-            <EmptyState title="No teams in your scope" text="Your account has no teams assigned yet. Ask an administrator to assign your teams." />
-          ) : (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {d.teams.map((t) => (
-                <TeamCard key={t.team.id} t={t} />
-              ))}
-            </div>
-          )}
-        </Container>
-      )}
+      {(d) => {
+        const units = [...new Map(d.teams.map((t) => [t.team.unitId, t.team.unitName])).entries()]
+        const shown = d.teams.filter((t) => (unit === 'all' || t.team.unitId === unit) && (fn === 'all' || t.team.function === fn))
+        return (
+          <Container>
+            <PageHeader
+              eyebrow="Team results"
+              title="Teams at a glance"
+              description={`Latest results for ${d.latestQuarter}, listed alphabetically and never ranked. Open a team for its items, trends and verdicts.`}
+              actions={
+                d.teams.length > 0 && (
+                  <div className="flex flex-wrap gap-4">
+                    {user.role === 'hrbp' && units.length > 1 && (
+                      <Select label="Unit" value={unit} onChange={setUnit} options={[{ value: 'all', label: 'All units' }, ...units.map(([id, name]) => ({ value: id, label: name }))]} className="w-44" />
+                    )}
+                    <Select label="Function" value={fn} onChange={setFn} options={[{ value: 'all', label: 'All functions' }, ...FUNCTIONS.map((f) => ({ value: f, label: f }))]} className="w-56" />
+                  </div>
+                )
+              }
+            />
+            {d.teams.length === 0 ? (
+              <EmptyState title="No teams in your scope" text="Your account has no teams assigned yet. Ask an administrator to assign your teams." />
+            ) : shown.length === 0 ? (
+              <EmptyState
+                title="No teams match these filters"
+                text="Choose another unit or function to see its teams."
+                action={
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setUnit('all')
+                      setFn('all')
+                    }}
+                  >
+                    Show all teams
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {shown.map((t) => (
+                  <TeamCard key={t.team.id} t={t} />
+                ))}
+              </div>
+            )}
+          </Container>
+        )
+      }}
     </Loadable>
   )
 }
@@ -42,9 +77,7 @@ function TeamCard({ t }: { t: TeamCardData }) {
       to={`/teams/${team.id}`}
       className="group flex flex-col rounded-sm border border-line bg-canvas p-5 text-ink no-underline transition-shadow hover:no-underline hover:shadow-card"
     >
-      <Eyebrow>
-        {team.unitName} · {team.function}
-      </Eyebrow>
+      <Eyebrow>{team.function}</Eyebrow>
       <div className="mt-1 flex items-start justify-between gap-3">
         <h2 className="font-serif text-[24px] leading-tight">{team.name}</h2>
         <ArrowRight className="mt-1.5 h-4 w-4 shrink-0 text-brand-strong transition-transform group-hover:translate-x-0.5" aria-hidden />

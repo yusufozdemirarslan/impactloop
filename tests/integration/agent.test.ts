@@ -8,6 +8,9 @@ import { FakeLlm, defaultScript, final, reply, toolCall, unavailableLlm, type Sc
 
 type Who = keyof typeof EMAIL
 
+/** The answer as stored for reviewers, with the answer check's internal lists. */
+const stored = async (id: number) => JSON.parse((await app.db.agentQuery.findUniqueOrThrow({ where: { id } })).answer)
+
 // One app for the file; each test swaps in the model script it needs.
 let script: Script = defaultScript
 const llm = new FakeLlm((req, n) => script(req, n))
@@ -104,7 +107,8 @@ describe('FR-04 scoped tools and declines', () => {
     // None of QQ's numbers (as an HR business partner for Dunmore sees them) is in the answer.
     const qq = (await c.hrbp2.get('/api/interventions/IL-1060')).json.intervention.assessment
     const qqNumbers = qq.lines.flatMap((l: { estimate: number; low: number; high: number }) => [l.estimate, l.low, l.high]).map((n: number) => Math.round(n * 100) / 100)
-    for (const n of json.allowedNumbers) expect(qqNumbers).not.toContain(Math.round(n * 100) / 100)
+    expect(json.allowedNumbers).toBeUndefined()
+    for (const n of (await stored(json.id)).allowedNumbers) expect(qqNumbers).not.toContain(Math.round(n * 100) / 100)
 
     // The compute_impact tool returned an error instead of QQ's data.
     const results = toolResults(calls)
@@ -191,7 +195,7 @@ describe('FR-19 consistent, grounded answers and the query log', () => {
       expect(r.json.fromCache).toBe(true)
       expect(r.json.id).not.toBe(first.json.id)
       expect(r.json.verdicts).toEqual(first.json.verdicts)
-      expect(r.json.allowedNumbers).toEqual(first.json.allowedNumbers)
+      expect((await stored(r.json.id)).allowedNumbers).toEqual((await stored(first.json.id)).allowedNumbers)
       expect(r.json.explanation).toBe(first.json.explanation)
       expect(r.json.checkStatus).toBe(first.json.checkStatus)
     }
@@ -284,7 +288,7 @@ describe('FR-21 automated answer check', () => {
     const strange = 41.3
     script = scripted({ tools: [['compute_impact', IL1042]], answer: { answer_type: 'verdict', explanation: `Team C's voluntary turnover fell ${strange} points more than at similar teams.`, intervention_ids: ['IL-1042'] }, rewrite: cleanRewrite })
     const bad = await ask(hrbpB, 'By how much did turnover fall on Team C?')
-    expect(bad.json.allowedNumbers.some((n: number) => Math.abs(Math.abs(n) - strange) < 0.5)).toBe(false)
+    expect((await stored(bad.json.id)).allowedNumbers.some((n: number) => Math.abs(Math.abs(n) - strange) < 0.5)).toBe(false)
     expect(bad.json.checkStatus).toBe('rewritten')
     expect(bad.json.explanation).toBe(cleanRewrite)
     expect(JSON.parse((await storedQuery(bad.json.id)).checkNotes!).some((p: string) => p.includes(String(strange)))).toBe(true)

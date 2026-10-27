@@ -5,7 +5,7 @@ import { ChevronRight, PenLine } from 'lucide-react'
 import type { MetaDto, PlaybookDto, ReviewItemDto, RiskDto } from '../types'
 import { ROLE_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
-import { formatShortDate } from '../lib/format'
+import { formatShortDate, shortDay } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader, Select, Tabs } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
@@ -35,7 +35,6 @@ const LEVEL_STYLE: Record<string, string> = { High: 'text-danger', Medium: 'text
 const INPUT = 'rounded-sm border border-line-strong bg-canvas px-3 text-sm font-normal text-ink focus:border-brand-strong'
 
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
-const shortDay = (iso: string) => formatShortDate(iso.slice(0, 10))
 
 export default function ReviewQueuePage() {
   const [tab, setTab] = useState<Tab>('queue')

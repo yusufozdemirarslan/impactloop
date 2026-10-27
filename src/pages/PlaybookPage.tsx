@@ -1,9 +1,9 @@
-import { useState } from 'react'
-import { EyeOff } from 'lucide-react'
-import { VERDICT_LABELS, measureName, type FunctionName, type PlaybookCell, type PlaybookDto, type VerdictLabel } from '../types'
+import { useState, type ReactNode } from 'react'
+import { EyeOff, PauseCircle } from 'lucide-react'
+import { FUNCTIONS, PLAYBOOK_MIN, VERDICT_LABELS, measureName, type FunctionName, type PlaybookCell, type PlaybookDto, type VerdictLabel } from '../types'
 import { useApi } from '../lib/api'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Container, PageHeader, Select, cx } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Container, Eyebrow, PageHeader, Select, Tabs, cx } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { VerdictBars } from '../components/charts/charts'
 
@@ -17,9 +17,15 @@ const SWATCH: Record<VerdictLabel, string> = {
   Decline: 'bg-chart-decline',
 }
 
-/** FR-11: verdicts by intervention type and function, filterable by intended outcome. Never ranked or totaled across cells. */
+type MenuEntry = PlaybookDto['menu'][number]
+
+/** Verdicts inside one shown cell (never added across cells). */
+const verdictsIn = (c: PlaybookCell) => VERDICT_LABELS.reduce((n, l) => n + c.counts[l], 0)
+
+/** FR-11: verdicts by intervention type and function, filterable by intended outcome. Types keep menu order: never ranked or totaled across cells. */
 export default function PlaybookPage() {
   const { meta } = useAuth()
+  const [fn, setFn] = useState<FunctionName>('Customer service')
   const [outcome, setOutcome] = useState('all')
   return (
     <>
@@ -38,150 +44,214 @@ export default function PlaybookPage() {
             />
           }
         />
+        <Tabs label="Function" value={fn} onChange={setFn} options={FUNCTIONS.map((f) => ({ value: f, label: f }))} />
       </Container>
       {/* Keyed by outcome so a slower, older response can never replace the newer one. */}
-      <PlaybookResults key={outcome} outcome={outcome} onShowAll={() => setOutcome('all')} />
+      <PlaybookResults key={outcome} outcome={outcome} fn={fn} onShowAll={() => setOutcome('all')} />
     </>
   )
 }
 
-function PlaybookResults({ outcome, onShowAll }: { outcome: string; onShowAll: () => void }) {
+function PlaybookResults({ outcome, fn, onShowAll }: { outcome: string; fn: FunctionName; onShowAll: () => void }) {
   const state = useApi<PlaybookDto>(`/playbook?outcome=${encodeURIComponent(outcome)}`)
   return (
     <Loadable state={state} label="Loading the playbook">
       {(p) => (
-        <Container className="pb-16">
-          <Playbook p={p} onShowAll={onShowAll} />
+        <Container className="pb-16 pt-8">
+          <Playbook p={p} fn={fn} onShowAll={onShowAll} />
         </Container>
       )}
     </Loadable>
   )
 }
 
-function Playbook({ p, onShowAll }: { p: PlaybookDto; onShowAll: () => void }) {
+function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onShowAll: () => void }) {
   const { meta } = useAuth()
-  const filtered = p.outcome !== 'all'
-  const outcomeLabel = meta.outcomes.find((o) => o.id === p.outcome)?.intendedOutcome ?? p.outcome
   if (!p.cells.length)
     return <EmptyState title="No playbook results yet" text="Results appear once intervention types have verdicts. Log interventions and record check-ins so verdicts can follow." />
 
-  // Types and functions keep the server's fixed menu order: nothing here is ranked.
+  const filtered = p.outcome !== 'all'
+  const outcomeLabel = meta.outcomes.find((o) => o.id === p.outcome)?.intendedOutcome ?? p.outcome
+  // Types keep the server's menu order everywhere on this page: nothing is ranked or sorted by results.
   const types = [...new Set(p.cells.map((c) => c.type))]
-  const functions = [...new Set(p.cells.map((c) => c.function))]
-  const cellOf = (type: string, fn: string) => p.cells.find((c) => c.type === type && c.function === fn)
-  const reasonOf = (c: PlaybookCell) => p.withdrawals.find((w) => w.type === c.type && w.function === c.function)?.reason
-  // One bar per shown cell; counts are never added across cells, so hidden cells stay hidden.
-  const bars = functions.flatMap((fn) => p.cells.filter((c) => c.function === fn && !c.suppressed)).map((c) => ({ name: `${c.type} (${SHORT_FUNCTION[c.function] ?? c.function})`, ...c.counts }))
+  const cellOf = (type: string, f: FunctionName) => p.cells.find((c) => c.type === type && c.function === f)
+  const rows = types.map((type) => ({ type, cell: cellOf(type, fn) }))
+  const shown = rows.flatMap(({ cell }) => (cell && !cell.suppressed ? [cell] : []))
+  // One bar per shown type in this function; hidden cells stay out of the chart.
+  const bars = shown.map((c) => ({ name: c.type, ...c.counts }))
+  const tooFew = !p.paused && rows.some(({ cell }) => !cell || (cell.suppressed && !cell.withdrawn))
 
   return (
-    <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start">
-      <Card>
-        <CardHeader eyebrow={filtered ? `Intended outcome: ${outcomeLabel}` : undefined} title="Results by type and function" />
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[600px] text-left text-sm">
-            <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
-              <tr>
-                <th scope="col" className="px-6 py-2.5 font-semibold">
-                  Intervention type
-                </th>
-                {functions.map((fn) => (
-                  <th key={fn} scope="col" className="px-4 py-2.5 font-semibold last:pr-6">
-                    {fn}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {types.map((type) => {
-                const m = meta.menu.find((x) => x.type === type)
-                return (
-                  <tr key={type} className="align-top">
-                    <th scope="row" className="px-6 py-4 text-left font-normal">
-                      <span className="block font-serif text-[18px] leading-tight text-ink">{type}</span>
-                      {m && (
-                        <span className="mt-1 block text-[12px] text-muted">
-                          {m.focusItem} · {measureName(m.outcome)}
-                        </span>
-                      )}
-                    </th>
-                    {functions.map((fn) => {
-                      const c = cellOf(type, fn)
-                      return (
-                        <td key={fn} className="px-4 py-4 last:pr-6">
-                          {c ? <CellResult c={c} reason={reasonOf(c)} /> : <span className="text-muted">—</span>}
-                        </td>
-                      )
-                    })}
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-        <p className="border-t border-line px-6 py-3 text-[12px] leading-relaxed text-muted">
-          A cell needs verdicts from at least 4 teams; smaller cells show &ldquo;Too few teams&rdquo;, and no total reveals them. &ldquo;Other&rdquo; entries join once an HR business partner
-          categorizes them. Interventions logged during use are not included.
-        </p>
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_420px]">
+      <Card className="flex flex-col">
+        <CardHeader eyebrow={`In menu order · ${fn}`} title="Intervention types" />
+        {p.paused ? (
+          <div className="flex items-start gap-3 border-b border-line bg-surface-raised px-6 py-4">
+            <PauseCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
+            <p className="text-[13px] text-ink-soft">
+              <strong className="font-semibold text-ink">Verdicts are paused by reviewers.</strong> No counts are shown until reviewers resume them.
+            </p>
+          </div>
+        ) : (
+          !shown.length && (
+            <div className="border-b border-line px-6 py-5">
+              <p className="text-sm text-ink-soft">
+                {filtered
+                  ? `No intervention type aimed at ${outcomeLabel.toLowerCase()} has verdicts from at least ${PLAYBOOK_MIN} teams in this function yet. Try another function or outcome.`
+                  : `No intervention type has verdicts from at least ${PLAYBOOK_MIN} teams in this function yet. Try another function.`}
+              </p>
+              {filtered && (
+                <Button variant="secondary" size="sm" className="mt-3" onClick={onShowAll}>
+                  Show all intended outcomes
+                </Button>
+              )}
+            </div>
+          )
+        )}
+        <ol className="divide-y divide-line">
+          {rows.map(({ type, cell }, i) => (
+            <TypeRow
+              key={type}
+              n={i + 1}
+              type={type}
+              menu={p.menu.find((m) => m.type === type)}
+              cell={cell}
+              paused={p.paused}
+              reason={p.withdrawals.find((w) => w.type === type && w.function === fn)?.reason}
+            />
+          ))}
+        </ol>
+        {tooFew && (
+          <p className="mt-auto flex items-start gap-2 border-t border-line bg-surface-raised px-6 py-4 text-[13px] text-ink-soft">
+            <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
+            <span>
+              <strong className="font-semibold text-ink">Too few teams:</strong> verdicts from fewer than {PLAYBOOK_MIN} teams. Counts are hidden, and no total reveals them by
+              subtraction.
+            </span>
+          </p>
+        )}
       </Card>
 
-      <Card className="p-6">
-        <p className="text-sm font-semibold text-ink">Verdict counts by type</p>
-        <p className="mt-0.5 text-[12px] text-muted">One bar per shown cell; counts are never added across cells.</p>
-        <div className="mt-4">
+      <div className="space-y-8">
+        <Card className="p-6">
+          <h2 className="mb-3 font-sans text-sm font-semibold text-ink">Verdict counts by type · {fn}</h2>
           {bars.length ? (
-            <VerdictBars data={bars} height={Math.max(140, bars.length * 44)} />
+            // Axis plus a fixed band per type, so one bar is as thick as five.
+            <VerdictBars data={bars} height={34 + bars.length * 37} />
           ) : (
-            <EmptyState
-              title="No cell has enough teams yet"
-              text={
-                filtered
-                  ? `No intervention type aimed at ${outcomeLabel.toLowerCase()} has verdicts from at least 4 teams in one function yet.`
-                  : 'No intervention type has verdicts from at least 4 teams in one function yet. Cells fill in as quarters arrive.'
-              }
-              action={
-                filtered ? (
-                  <Button variant="secondary" size="sm" onClick={onShowAll}>
-                    Show all intended outcomes
-                  </Button>
-                ) : undefined
-              }
-            />
+            <p className="text-sm text-ink-soft">{p.paused ? 'No counts while verdicts are paused.' : `No type has verdicts from at least ${PLAYBOOK_MIN} teams in this function yet.`}</p>
           )}
-        </div>
-      </Card>
+        </Card>
+        {/* While verdicts are paused every cell is hidden, so the overview has nothing to show. */}
+        {!p.paused && <AllCells types={types} cellOf={cellOf} />}
+      </div>
     </div>
   )
 }
 
-function CellResult({ c, reason }: { c: PlaybookCell; reason?: string }) {
-  if (c.suppressed)
-    return (
-      <div className="text-[13px] text-muted">
-        <p className="flex items-center gap-1.5">
-          <EyeOff className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          {c.withdrawn ? 'Withdrawn by reviewers' : 'Too few teams'}
-        </p>
-        {c.withdrawn && reason && <p className="mt-1 text-[12px]">{reason}</p>}
-      </div>
-    )
-  const verdicts = VERDICT_LABELS.reduce((n, l) => n + c.counts[l], 0)
+function TypeRow({ n, type, menu, cell, paused, reason }: { n: number; type: string; menu?: MenuEntry; cell?: PlaybookCell; paused: boolean; reason?: string }) {
+  const shown = !!cell && !cell.suppressed
   return (
-    <div>
-      <p className="text-[13px] text-ink-soft">
-        <span className="tabular font-semibold text-ink">{verdicts}</span> verdict{verdicts === 1 ? '' : 's'} from <span className="tabular font-semibold text-ink">{c.teams}</span> teams
+    <li className="grid grid-cols-[44px_minmax(0,1fr)] gap-3 px-6 py-5 sm:grid-cols-[56px_minmax(0,1fr)] sm:gap-4">
+      <span aria-hidden className={cx('font-serif text-[30px] font-light leading-none sm:text-[36px]', shown ? 'text-brand-strong' : 'text-subtle')}>
+        {String(n).padStart(2, '0')}
+      </span>
+      <div className="min-w-0">
+        {menu && (
+          <Eyebrow>
+            {menu.focusItem} · {measureName(menu.outcome)}
+          </Eyebrow>
+        )}
+        <h3 className="mt-1 font-serif text-[22px] leading-tight text-ink">{type}</h3>
+        {cell && !cell.suppressed ? (
+          <Counts c={cell} />
+        ) : cell?.withdrawn ? (
+          <>
+            <Hidden>Withdrawn by reviewers</Hidden>
+            {reason && <p className="mt-1 text-[12px] text-muted">{reason}</p>}
+          </>
+        ) : paused ? null : (
+          <Hidden>Too few teams</Hidden>
+        )}
+      </div>
+    </li>
+  )
+}
+
+function Hidden({ children }: { children: ReactNode }) {
+  return (
+    <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-muted">
+      <EyeOff className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      {children}
+    </p>
+  )
+}
+
+function Counts({ c }: { c: PlaybookCell }) {
+  const total = verdictsIn(c)
+  const labels = VERDICT_LABELS.filter((l) => c.counts[l] > 0)
+  return (
+    <>
+      <p className="mt-1 text-sm text-ink-soft">
+        <strong className="tabular font-semibold text-ink">
+          {c.counts['Meaningful improvement']} of {total}
+        </strong>{' '}
+        verdicts showed a meaningful improvement · {c.teams} teams · {c.tier3} at Tier 3, {c.tier2} at Tier 2
+        {c.overlaps ? ` · ${c.overlaps} with overlapping interventions` : ''}
       </p>
-      <ul className="mt-2 space-y-1">
-        {VERDICT_LABELS.filter((l) => c.counts[l] > 0).map((l) => (
-          <li key={l} className="flex items-center gap-2 text-[13px] text-ink">
-            <span className={cx('h-2.5 w-2.5 shrink-0 rounded-[1px]', SWATCH[l])} aria-hidden />
-            <span className="tabular font-semibold">{c.counts[l]}</span>
-            {l}
-          </li>
+      {/* The line under the bar gives the same counts as text. */}
+      <div className="mt-3 flex h-2.5 overflow-hidden rounded-[1px]" aria-hidden>
+        {labels.map((l) => (
+          <span key={l} className={cx('border-r border-canvas last:border-0', SWATCH[l])} style={{ width: `${(c.counts[l] / total) * 100}%` }} />
         ))}
-      </ul>
-      <p className="mt-2 text-[12px] text-muted">
-        {c.tier3} at Tier 3, {c.tier2} at Tier 2{c.overlaps ? ` · ${c.overlaps} with overlapping interventions` : ''}
+      </div>
+      <p className="tabular mt-1.5 text-[12px] text-muted">{labels.map((l) => `${c.counts[l]} ${l.toLowerCase()}`).join(' · ')}</p>
+    </>
+  )
+}
+
+function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f: FunctionName) => PlaybookCell | undefined }) {
+  return (
+    <Card>
+      <CardHeader eyebrow="All cells" title="Meaningful improvement by type and function" />
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-[13px]">
+          <thead className="border-b border-line text-[11px] uppercase tracking-[0.06em] text-muted">
+            <tr>
+              <th scope="col" className="py-2 pl-6 pr-2 font-semibold">
+                Type
+              </th>
+              {FUNCTIONS.map((f) => (
+                <th key={f} scope="col" className="px-2 py-2 font-semibold last:pr-6">
+                  <span aria-hidden>{SHORT_FUNCTION[f]}</span>
+                  <span className="sr-only">{f}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {types.map((type) => (
+              <tr key={type}>
+                <th scope="row" className="py-2.5 pl-6 pr-2 text-left font-semibold text-ink">
+                  {type}
+                </th>
+                {FUNCTIONS.map((f) => {
+                  const c = cellOf(type, f)
+                  return (
+                    <td key={f} className="tabular px-2 py-2.5 text-ink-soft last:pr-6">
+                      {c && !c.suppressed ? `${c.counts['Meaningful improvement']} of ${verdictsIn(c)}` : <span className="text-muted">{c?.withdrawn ? 'Withdrawn' : 'Too few teams'}</span>}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="border-t border-line px-6 py-3 text-[12px] leading-relaxed text-muted">
+        Cells need verdicts from at least {PLAYBOOK_MIN} teams. &ldquo;Other&rdquo; entries join only after an HR business partner categorizes them. Interventions logged during use are not
+        included.
       </p>
-    </div>
+    </Card>
   )
 }

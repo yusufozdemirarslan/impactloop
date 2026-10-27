@@ -4,7 +4,7 @@ import { AlertCircle, ArrowRight, Ban, ChevronDown, CircleHelp, ClipboardCheck, 
 import { screenForPath } from '../../shared/access'
 import type { DashboardDto, ShownAssessment, ShownIntervention, TeamDashboardDto, UnitDashboardDto } from '../types'
 import { useApi } from '../lib/api'
-import { formatShortDate, pct } from '../lib/format'
+import { formatShortDate, pct, plural } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, ButtonLink, Card, CardHeader, Chip, Container, Eyebrow, PageHeader, StatTile, TextLink } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
@@ -14,7 +14,6 @@ type TeamRow = TeamDashboardDto['rows'][number]
 type Notice = TeamDashboardDto['notices'][number]
 type Unit = UnitDashboardDto['units'][number]
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** Home (FR-13): notices, latest results and the team dashboard; leaders see units only. */
 export default function HomePage() {
@@ -26,13 +25,13 @@ export default function HomePage() {
   )
 }
 
-/** A compact dark band: one line and one action. */
+/** A compact dark band: the heading on the left and its action on the right (stacked on phones). */
 function Band({ label, title, to, cta }: { label: string; title: string; to: string; cta: string }) {
   return (
     <section aria-label={label} className="mt-14 bg-brand-deep text-on-dark">
-      <Container className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-7">
-        <h2 className="font-serif text-[24px] font-light leading-snug !text-on-dark sm:text-[28px]">{title}</h2>
-        <ButtonLink to={to} variant="inverse">
+      <Container className="grid grid-cols-1 items-center gap-x-10 gap-y-4 py-7 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <h2 className="max-w-3xl font-serif text-[24px] font-light leading-snug !text-on-dark sm:text-[28px]">{title}</h2>
+        <ButtonLink to={to} variant="inverse" className="justify-self-start">
           {cta} <ArrowRight className="h-4 w-4" aria-hidden />
         </ButtonLink>
       </Container>
@@ -54,14 +53,14 @@ function WorkHome({ d }: { d: TeamDashboardDto }) {
           title={isHrbp ? 'Interventions across your units' : 'Your teams’ interventions'}
           description={`Verdicts and follow-through as of the ${d.latestQuarter} results.`}
         />
-        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[1fr_1.6fr]">
-          <NeedsAttention notices={d.notices} />
-          <LatestResults recent={d.recent} />
-        </div>
+        <KpiTiles d={d} paused={paused} />
       </Container>
       {user.canAsk && <Band label="Ask ImpactLoop" title="Did your last intervention make a difference?" to="/ask" cta="Ask a question" />}
-      <Container className="pt-14">
-        <KpiTiles d={d} paused={paused} />
+      <Container className="grid grid-cols-1 gap-8 pt-14 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <LatestResults recent={d.recent} />
+        <NeedsAttention notices={d.notices} />
+      </Container>
+      <Container>
         <TeamTable d={d} title={isHrbp ? 'Every team in your units' : 'Your teams'} />
       </Container>
     </>
@@ -136,7 +135,7 @@ function LatestResults({ recent }: { recent: ShownIntervention[] }) {
   const { user } = useAuth()
   return (
     <Card>
-      <CardHeader eyebrow="Latest results" title="Recent interventions" action={<TextLink to="/interventions">View all</TextLink>} />
+      <CardHeader eyebrow="Latest results" title="Recent interventions" action={<TextLink to="/interventions">All interventions</TextLink>} />
       {recent.length === 0 ? (
         <EmptyState
           className="m-6"
@@ -173,13 +172,14 @@ function ResultRow({ iv }: { iv: ShownIntervention }) {
           </div>
           <p className="mt-1.5 text-[13px] text-ink-soft">Next step: {a.nextStep}</p>
         </div>
-        {a.confidence ? (
-          <div className="sm:text-right">
+        <div className="sm:text-right">
+          {a.confidence ? (
             <ConfidenceMeter confidence={a.confidence} />
-          </div>
-        ) : (
-          a.earliestVerdictDate && <p className="text-[12px] text-muted sm:text-right">Earliest verdict {formatShortDate(a.earliestVerdictDate)}</p>
-        )}
+          ) : (
+            a.earliestVerdictDate && <p className="text-[12px] text-muted">Earliest verdict {formatShortDate(a.earliestVerdictDate)}</p>
+          )}
+          <p className="mt-1 text-[12px] text-muted">Started {formatShortDate(iv.startDate)}</p>
+        </div>
       </Link>
     </li>
   )
@@ -233,7 +233,7 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
           <span className="eyebrow mb-1 block">Intervention dashboard</span>
           <span className="block font-serif text-[20px] leading-tight text-ink">{title}</span>
           <span className="mt-1 block text-[13px] text-muted">
-            {plural(rows.length, 'team')} · Listed alphabetically; teams are never ranked.
+            {plural(rows.length, 'team')} · Listed alphabetically. Teams cannot be sorted, ranked, or scored.
           </span>
         </span>
         <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-strong">
@@ -335,7 +335,7 @@ function LatestBadge({ latest }: { latest: NonNullable<TeamRow['latest']> }) {
 // ---------------------------------------------------------------- leaders: units only
 
 function LeaderHome({ d }: { d: UnitDashboardDto }) {
-  const { user, meta } = useAuth()
+  const { user } = useAuth()
   return (
     <>
       <Container>
@@ -349,7 +349,7 @@ function LeaderHome({ d }: { d: UnitDashboardDto }) {
         ) : (
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
             {d.units.map((u) => (
-              <UnitCard key={u.unitId} u={u} paused={meta.modes.pauseVerdicts} />
+              <UnitCard key={u.unitId} u={u} />
             ))}
           </div>
         )}
@@ -359,7 +359,7 @@ function LeaderHome({ d }: { d: UnitDashboardDto }) {
   )
 }
 
-function UnitCard({ u, paused }: { u: Unit; paused: boolean }) {
+function UnitCard({ u }: { u: Unit }) {
   const noneYet = <span className="text-[28px] text-muted">None yet</span>
   return (
     <Card className="p-6 sm:p-8">
@@ -374,23 +374,15 @@ function UnitCard({ u, paused }: { u: Unit; paused: boolean }) {
           </p>
         </div>
       ) : (
-        <>
-          <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-3">
-            <StatTile label="Teams" value={u.teamsWithInterventions} sub={`of ${u.teams} with an intervention logged`} />
-            <StatTile label="Check-ins on time" value={u.onTimeShare === null ? noneYet : pct(u.onTimeShare)} sub={u.onTimeShare === null ? 'No check-ins recorded yet' : 'of recorded check-ins'} />
-            <StatTile
-              label="Carried out"
-              value={u.carriedOutShare === null ? noneYet : pct(u.carriedOutShare)}
-              sub={u.carriedOutShare === null ? 'No interventions assessed yet' : 'of assessed interventions'}
-            />
-          </div>
-          {!paused && (
-            <div className="mt-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-line pt-4 text-sm">
-              <span className="text-ink-soft">Teams with a meaningful improvement</span>
-              <span className="tabular font-semibold text-ink">{u.improvementTeams ?? 'Not shown: fewer than 4 teams'}</span>
-            </div>
-          )}
-        </>
+        <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-3">
+          <StatTile label="Teams" value={u.teamsWithInterventions} sub={`of ${u.teams} with an intervention logged`} />
+          <StatTile label="Check-ins on time" value={u.onTimeShare === null ? noneYet : pct(u.onTimeShare)} sub={u.onTimeShare === null ? 'No check-ins recorded yet' : 'of recorded check-ins'} />
+          <StatTile
+            label="Carried out"
+            value={u.carriedOutShare === null ? noneYet : pct(u.carriedOutShare)}
+            sub={u.carriedOutShare === null ? 'No interventions assessed yet' : 'of assessed interventions'}
+          />
+        </div>
       )}
     </Card>
   )

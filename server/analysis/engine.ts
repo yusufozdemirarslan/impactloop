@@ -330,7 +330,7 @@ export class Engine {
     const loggedDelay = daysBetween(iv.assessedStartDate, iv.loggedDate)
     const completion = this.completionOf(ivCheckIns, plan.after)
     const avgMembers = this.panel.averageMembers(team.id)
-    const privacyBlocked = avgMembers < PRIVACY_MIN
+    const privacyBlocked = this.panel.belowMinimum(team.id)
     const membersIn = (qs: string[]) => mean(qs.map((q) => this.panel.cell(team.id, q)?.members ?? NaN).filter((x) => !Number.isNaN(x)))
     const resized = baselineUsed.length > 0 && afterUsed.length > 0 && (membersIn(afterUsed) > 1.5 * membersIn(baselineUsed) || membersIn(afterUsed) < 0.5 * membersIn(baselineUsed))
     const stopped = !!iv.stoppedDate && iv.stoppedDate <= this.currentDate

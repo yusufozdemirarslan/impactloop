@@ -6,7 +6,7 @@ import { AlertCircle, CheckCircle2, Download, FilePlus2, Lock, PenLine, Printer 
 import type { Confidence, SummariesDto, SummaryDto, VerdictLabel, Wording } from '../types'
 import { outcomeDef, VERDICT_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
-import { formatChange, formatDate, formatShortDate, pct } from '../lib/format'
+import { andList, formatChange, formatDate, pct, shortDay } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, ButtonLink, Chip, Container, cx, Eyebrow, PageHeader, Select } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
@@ -41,9 +41,7 @@ const LINK_BUTTON =
   'inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-line-strong bg-canvas px-4 text-sm font-semibold text-ink no-underline transition-colors hover:border-ink-soft hover:no-underline'
 
 const day = (iso: string | null) => (iso ? formatDate(iso.slice(0, 10)) : '')
-const shortDay = (iso: string | null) => (iso ? formatShortDate(iso.slice(0, 10)) : '')
 const countWords = (t: string) => t.split(/\s+/).filter(Boolean).length
-const andList = (xs: string[]) => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 const capitalize = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 const problemsOf = (e: unknown): string[] => (e instanceof ApiError && Array.isArray(e.body.problems) ? e.body.problems.filter((p): p is string => typeof p === 'string') : [])

@@ -3,11 +3,9 @@ import { useSearchParams } from 'react-router'
 import { AlertCircle, Loader2 } from 'lucide-react'
 import type { MeDto } from '../types'
 import { api, ApiError } from '../lib/api'
+import { safeNext } from '../lib/safeNext'
 import { Wordmark } from '../components/layout/Logo'
 import { Button, Eyebrow } from '../components/ui/primitives'
-
-/** Only same-site paths are allowed as a destination after sign-in. */
-export const safeNext = (next: string | null, fallback: string) => (next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') ? next : fallback)
 
 export default function LoginPage() {
   const [params] = useSearchParams()
@@ -23,7 +21,7 @@ export default function LoginPage() {
     setBusy(true)
     try {
       const { user } = await api<MeDto>('/auth/login', { body: { email: email.trim(), password } })
-      const next = safeNext(params.get('next'), user.home)
+      const next = safeNext(params.get('next'), user.home, window.location.origin)
       window.location.assign(user.noticeAccepted ? next : `/welcome?next=${encodeURIComponent(next)}`)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'The server could not be reached. Try again.')

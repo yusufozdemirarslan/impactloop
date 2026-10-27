@@ -1,24 +1,35 @@
 import { Link, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
-import type { InterventionsDto, ShownIntervention } from '../types'
+import { measureName, type InterventionsDto, type ShownIntervention } from '../types'
 import { useApi } from '../lib/api'
-import { formatShortDate } from '../lib/format'
+import { formatShortDate, plural } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Card, Chip, Container, PageHeader, Tabs } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, Container, PageHeader, Select, Tabs } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
-import { TierBadge, VerdictBadge } from '../components/ui/verdict'
+import { ConfidenceMeter, TierBadge, VerdictBadge } from '../components/ui/verdict'
 
-type Tab = 'all' | 'active' | 'final' | 'stopped'
-type Status = ShownIntervention['status']
+type View = 'all' | 'verdicts' | 'waiting' | 'attention' | 'ended'
 
-const TABS: { value: Tab; label: string; status?: Status; empty?: { title: string; text: string } }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'active', label: 'Active', status: 'Active', empty: { title: 'No active interventions', text: 'Every intervention has stopped or reached its final verdict.' } },
-  { value: 'final', label: 'Final verdict', status: 'Final verdict', empty: { title: 'No final verdicts yet', text: 'A final verdict arrives with the fourth after quarter.' } },
-  { value: 'stopped', label: 'Stopped', status: 'Stopped', empty: { title: 'No stopped interventions', text: 'No team has stopped an intervention.' } },
+const VIEWS: { value: View; label: string; empty: { title: string; text: string } }[] = [
+  { value: 'all', label: 'All', empty: { title: 'No interventions match these filters', text: 'Pick another intervention type.' } },
+  { value: 'verdicts', label: 'With a verdict', empty: { title: 'No verdicts yet', text: 'None of these interventions has a verdict yet.' } },
+  { value: 'waiting', label: 'No verdict yet', empty: { title: 'Nothing waiting for a verdict', text: 'Each of these interventions has a verdict, has stopped, or needs attention.' } },
+  { value: 'attention', label: 'Needs attention', empty: { title: 'Nothing needs attention', text: 'No check-ins are overdue, and none is marked not carried out or completion unknown.' } },
+  { value: 'ended', label: 'Stopped or final', empty: { title: 'Nothing stopped or final', text: 'None of these interventions has stopped or reached its final verdict, which arrives with the fourth after quarter.' } },
 ]
 
-const inTab = (t: (typeof TABS)[number], iv: ShownIntervention) => !t.status || iv.status === t.status
+const WAITING: string[] = ['descriptive', 'not-reportable', 'unreliable']
+const ATTENTION: string[] = ['completion-unknown', 'not-carried-out']
+
+function inView(iv: ShownIntervention, v: View) {
+  const a = iv.assessment
+  if (v === 'verdicts') return a.state === 'verdict' && !a.paused
+  // While reviewers pause verdicts, results show without a label, so they count as waiting.
+  if (v === 'waiting') return WAITING.includes(a.state) || (a.state === 'verdict' && !!a.paused)
+  if (v === 'attention') return ATTENTION.includes(a.state) || iv.overdue > 0
+  if (v === 'ended') return iv.status !== 'Active'
+  return true
+}
 
 export default function InterventionsPage() {
   const state = useApi<InterventionsDto>('/interventions')
@@ -30,11 +41,31 @@ export default function InterventionsPage() {
 }
 
 function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
-  const { user } = useAuth()
+  const { user, meta } = useAuth()
+  const isHrbp = user.role === 'hrbp'
   const [params, setParams] = useSearchParams()
-  const tab = TABS.find((t) => t.value === params.get('status')) ?? TABS[0]
-  const setTab = (v: Tab) => setParams(v === 'all' ? {} : { status: v }, { replace: true })
-  const shown = rows.filter((iv) => inTab(tab, iv))
+
+  // Filter options come from the list itself: units by name, types in menu order with "Other" last.
+  const units = [...new Set(rows.map((iv) => iv.unitName))].sort((x, y) => x.localeCompare(y))
+  const menuOrder = new Map(meta.menu.map((m, i) => [m.type, i]))
+  const rank = (t: string) => (t === 'Other' ? Number.MAX_SAFE_INTEGER : (menuOrder.get(t) ?? menuOrder.size))
+  const types = [...new Set(rows.map((iv) => iv.type))].sort((x, y) => rank(x) - rank(y) || x.localeCompare(y))
+
+  const view = VIEWS.find((v) => v.value === params.get('view')) ?? VIEWS[0]
+  const unit = (isHrbp && units.find((u) => u === params.get('unit'))) || 'all'
+  const type = types.find((t) => t === params.get('type')) ?? 'all'
+  const setParam = (key: 'view' | 'unit' | 'type', value: string) => {
+    // Build on the live URL: the router's copy can lag a render behind a quick second change.
+    const next = new URLSearchParams(window.location.search)
+    if (value === 'all') next.delete(key)
+    else next.set(key, value)
+    setParams(next, { replace: true })
+  }
+
+  const filtered = rows.filter((iv) => (unit === 'all' || iv.unitName === unit) && (type === 'all' || iv.type === type))
+  const shown = filtered.filter((iv) => inView(iv, view.value))
+  const emptyText = view.value === 'all' && isHrbp ? 'Pick another unit or intervention type.' : view.empty.text
+
   return (
     <Container>
       <PageHeader
@@ -52,7 +83,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
       {rows.length === 0 ? (
         <EmptyState
           title="No interventions logged yet"
-          text="Interventions your teams log appear here with their current result and next step."
+          text="Interventions your teams log appear here with whether they were carried out and their current result."
           action={
             user.screens.includes('log') ? (
               <ButtonLink to="/log" size="sm">
@@ -63,14 +94,33 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
         />
       ) : (
         <>
-          <Tabs label="Status" value={tab.value} onChange={setTab} options={TABS.map((t) => ({ value: t.value, label: t.label, count: rows.filter((iv) => inTab(t, iv)).length }))} />
-          {shown.length === 0 && tab.empty ? (
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <Tabs
+              label="Result filter"
+              value={view.value}
+              onChange={(v) => setParam('view', v)}
+              options={VIEWS.map((v) => ({ value: v.value, label: v.label, count: filtered.filter((iv) => inView(iv, v.value)).length }))}
+            />
+            <div className="flex flex-wrap gap-4 pb-2">
+              {isHrbp && (
+                <Select label="Unit" value={unit} onChange={(v) => setParam('unit', v)} options={[{ value: 'all', label: 'All units' }, ...units.map((u) => ({ value: u, label: u }))]} className="w-48" />
+              )}
+              <Select
+                label="Intervention type"
+                value={type}
+                onChange={(v) => setParam('type', v)}
+                options={[{ value: 'all', label: 'All types' }, ...types.map((t) => ({ value: t, label: t }))]}
+                className="w-56"
+              />
+            </div>
+          </div>
+          {shown.length === 0 ? (
             <EmptyState
               className="mt-6"
-              title={tab.empty.title}
-              text={tab.empty.text}
+              title={view.empty.title}
+              text={emptyText}
               action={
-                <Button variant="secondary" size="sm" onClick={() => setTab('all')}>
+                <Button variant="secondary" size="sm" onClick={() => setParams({}, { replace: true })}>
                   Show all interventions
                 </Button>
               }
@@ -78,7 +128,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
           ) : (
             <Card className="mt-6">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] text-left text-sm">
+                <table className="w-full min-w-[960px] text-left text-sm">
                   <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
                     <tr>
                       <th scope="col" className="px-6 py-3 font-semibold">
@@ -88,41 +138,68 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                         Intervention
                       </th>
                       <th scope="col" className="px-3 py-3 font-semibold">
+                        Focus item · intended outcome
+                      </th>
+                      <th scope="col" className="px-3 py-3 font-semibold">
                         Started
+                      </th>
+                      <th scope="col" className="px-3 py-3 font-semibold">
+                        Carried out?
                       </th>
                       <th scope="col" className="px-3 py-3 font-semibold">
                         Current result
                       </th>
-                      <th scope="col" className="px-6 py-3 font-semibold">
-                        Next step
+                      <th scope="col" className="hidden px-6 py-3 font-semibold xl:table-cell">
+                        Confidence
                       </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
                     {shown.map((iv) => (
                       <tr key={iv.id} className="align-top hover:bg-surface-raised">
-                        <td className="whitespace-nowrap px-6 py-4 font-semibold text-ink">{iv.teamName}</td>
+                        <td className="px-6 py-4">
+                          <span className="whitespace-nowrap font-semibold text-ink">{iv.teamName}</span>
+                          <div className="text-[12px] text-muted">{iv.unitName}</div>
+                        </td>
                         <td className="px-3 py-4">
                           <Link to={`/interventions/${iv.id}`} className="font-semibold">
                             {iv.typeLabel}
                           </Link>
-                          {tab.value === 'all' && iv.status === 'Final verdict' && <div className="text-[12px] text-muted">Final verdict</div>}
+                          <div className="text-[12px] text-muted">
+                            {iv.id} · {iv.status}
+                          </div>
+                        </td>
+                        <td className="px-3 py-4 text-ink-soft">
+                          {measureName(iv.focusItem)}
+                          <div className="text-[13px]">{measureName(iv.outcome)}</div>
+                        </td>
+                        <td className="tabular px-3 py-4 text-ink-soft">
+                          <span className="whitespace-nowrap">{formatShortDate(iv.startDate)}</span>
+                          {iv.loggedDate !== iv.startDate && <div className="text-[12px] text-muted">Logged {formatShortDate(iv.loggedDate)}</div>}
+                        </td>
+                        <td className="px-3 py-4 text-ink-soft">
+                          {iv.status === 'Stopped' ? 'Stopped by the team' : iv.assessment.completion}
                           {iv.overdue > 0 && (
-                            <div className="mt-1.5">
-                              <Chip tone="caution">
-                                {iv.overdue} check-in{iv.overdue === 1 ? '' : 's'} overdue
-                              </Chip>
+                            <div className="text-[12px] font-semibold text-caution">
+                              {plural(iv.overdue, 'check-in')} overdue
                             </div>
                           )}
                         </td>
-                        <td className="tabular whitespace-nowrap px-3 py-4 text-ink-soft">{formatShortDate(iv.startDate)}</td>
                         <td className="px-3 py-4">
                           <VerdictBadge a={iv.assessment} size="sm" />
                           <div className="mt-1">
                             <TierBadge a={iv.assessment} />
                           </div>
+                          {/* Narrower screens fold the confidence column in here, so it always shows with the verdict. */}
+                          {iv.assessment.confidence && (
+                            <div className="mt-1.5 xl:hidden">
+                              <ConfidenceMeter confidence={iv.assessment.confidence} />
+                            </div>
+                          )}
                         </td>
-                        <td className="px-6 py-4 text-[13px] leading-snug text-ink-soft">{iv.assessment.nextStep}</td>
+                        <td className="hidden px-6 py-4 xl:table-cell">
+                          {iv.assessment.confidence ? <ConfidenceMeter confidence={iv.assessment.confidence} /> : <span className="text-[12px] text-muted">No verdict</span>}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

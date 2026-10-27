@@ -5,7 +5,7 @@ import rateLimit from 'express-rate-limit'
 import { z } from 'zod'
 import { ITEM_IDS, OUTCOME_IDS, OWNERS } from '../../shared/domain'
 import { requireRole } from '../auth'
-import { AskError, ask, suggestions } from '../agent/agent'
+import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
 import { LlmError } from '../agent/llm'
 import type { Services } from '../services'
 import { userOf } from '../services'
@@ -38,7 +38,7 @@ export function askRoutes(s: Services) {
       turns: rows.map((q) => {
         const a = JSON.parse(q.answer)
         if (q.correctedExplanation) a.explanation = q.correctedExplanation
-        return { ...a, id: q.id, conversationId: q.conversationId, question: q.question, fromCache: q.fromCache, latencyMs: q.latencyMs, retracted: q.retracted }
+        return { ...publicAnswer(a), id: q.id, conversationId: q.conversationId, question: q.question, fromCache: q.fromCache, latencyMs: q.latencyMs, retracted: q.retracted }
       }),
     })
   })

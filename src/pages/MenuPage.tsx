@@ -5,7 +5,7 @@ import { measureName, type MenuDto } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, Chip, Container, cx, PageHeader } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, cx, PageHeader } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -14,6 +14,8 @@ type Entry = MenuDto['uncategorized'][number]
 
 const labelCls = 'block text-[13px] font-semibold text-ink-soft'
 const control = 'mt-1 w-full rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong sm:text-sm'
+/** The table's row actions (Edit, Retire, Restore) share one quiet text style. */
+const rowAction = 'text-[13px] font-semibold text-brand-strong hover:underline disabled:cursor-not-allowed disabled:opacity-50'
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
 function Alert({ children }: { children: ReactNode }) {
@@ -45,48 +47,46 @@ export default function MenuPage() {
         <PageHeader
           eyebrow="Intervention menu"
           title="The options teams log from"
-          description="Teams log one of these options, or “Other” with a short name. Adding, editing, or retiring an option never changes past entries."
+          description="Teams log one of these options or “Other.” Options are team-wide and never change the survey. Adding, editing, or retiring an option never alters past entries."
           actions={
-            canEdit ? (
-              state.data &&
-              !adding && (
-                <Button onClick={() => setAdding(true)}>
-                  <Plus className="h-4 w-4" aria-hidden /> Add option
-                </Button>
-              )
-            ) : (
-              <Chip tone="outline">Read only</Chip>
-            )
+            canEdit && state.data && !adding ? (
+              <Button onClick={() => setAdding(true)}>
+                <Plus className="h-4 w-4" aria-hidden /> Add option
+              </Button>
+            ) : null
           }
         />
       </Container>
       <Loadable state={state} label="Loading the menu">
         {(data) => (
-          <Container className="space-y-12">
-            {canEdit && adding && (
-              <Card className="p-5 sm:p-6">
-                <h2 className="mb-4 font-serif text-[22px] leading-tight">Add an option</h2>
-                <OptionForm
-                  taken={data.menu.map((m) => m.type)}
-                  onCancel={() => setAdding(false)}
-                  onSaved={(message) => {
-                    setAdding(false)
-                    menuChanged(message)
-                  }}
-                />
-              </Card>
-            )}
-            <Options menu={data.menu} canEdit={canEdit} onChanged={menuChanged} onAdd={() => setAdding(true)} />
-            {canEdit && (
-              <Uncategorized
-                entries={data.uncategorized}
-                menu={data.menu}
-                onChanged={(message) => {
-                  toast(message)
-                  state.reload()
-                }}
-              />
-            )}
+          <Container className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="min-w-0 space-y-8">
+              {canEdit && adding && (
+                <Card>
+                  <CardHeader title="Add an option" />
+                  <div className="p-5 sm:p-6">
+                    <OptionForm
+                      taken={data.menu.map((m) => m.type)}
+                      onCancel={() => setAdding(false)}
+                      onSaved={(message) => {
+                        setAdding(false)
+                        menuChanged(message)
+                      }}
+                    />
+                  </div>
+                </Card>
+              )}
+              <Options menu={data.menu} canEdit={canEdit} onChanged={menuChanged} onAdd={() => setAdding(true)} />
+            </div>
+            <OtherEntries
+              entries={data.uncategorized}
+              menu={data.menu}
+              canEdit={canEdit}
+              onChanged={(message) => {
+                toast(message)
+                state.reload()
+              }}
+            />
           </Container>
         )}
       </Loadable>
@@ -132,7 +132,7 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
   return (
     <Card>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-left text-sm">
+        <table className="w-full min-w-[580px] text-left text-sm">
           <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
             <tr>
               <th scope="col" className="px-6 py-3 font-semibold">
@@ -169,7 +169,7 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
                 <tr key={m.id} className="align-top">
                   <td className="px-6 py-4">
                     <span className={cx('font-semibold', m.status === 'Retired' ? 'text-muted' : 'text-ink')}>{m.type}</span>
-                    <span className="mt-0.5 block text-[13px] text-ink-soft">{m.description}</span>
+                    <span className="block text-[13px] text-ink-soft">{m.description}</span>
                   </td>
                   <td className="px-3 py-4 text-[13px] text-ink-soft">{m.definitionOfDone}</td>
                   <td className="px-3 py-4 text-[13px] text-ink-soft">
@@ -179,8 +179,8 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
                   <td className="px-6 py-4">
                     <Chip tone={m.status === 'Retired' ? 'outline' : 'brand'}>{m.status}</Chip>
                     {canEdit && (
-                      <div className="mt-2 flex flex-col items-start gap-1.5">
-                        <button type="button" onClick={() => setEditing(m.id)} aria-label={`Edit ${m.type}`} className="text-[13px] font-semibold text-brand-strong hover:underline">
+                      <div className="mt-2 flex flex-col items-start gap-1">
+                        <button type="button" onClick={() => setEditing(m.id)} aria-label={`Edit ${m.type}`} className={rowAction}>
                           Edit
                         </button>
                         <button
@@ -188,7 +188,7 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
                           onClick={() => setStatus(m)}
                           disabled={busy === m.id}
                           aria-label={`${m.status === 'Retired' ? 'Restore' : 'Retire'} ${m.type}`}
-                          className="text-[13px] font-semibold text-ink-soft hover:text-ink hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                          className={rowAction}
                         >
                           {m.status === 'Retired' ? 'Restore' : 'Retire'}
                         </button>
@@ -324,30 +324,25 @@ function OptionForm({ option, taken = [], onCancel, onSaved }: { option?: Option
   )
 }
 
-function Uncategorized({ entries, menu, onChanged }: { entries: Entry[]; menu: Option[]; onChanged: (message: string) => void }) {
+/** The side card: "Other" entries in the HR business partner's units that still need a menu category. */
+function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[]; menu: Option[]; canEdit: boolean; onChanged: (message: string) => void }) {
   const sorted = [...entries].sort((a, b) => a.teamName.localeCompare(b.teamName, 'en', { numeric: true }) || a.startDate.localeCompare(b.startDate))
   return (
-    <section aria-labelledby="menu-uncategorized">
-      <h2 id="menu-uncategorized" className="font-serif text-[22px] leading-tight text-ink">
-        &ldquo;Other&rdquo; entries to categorize
-      </h2>
-      <p className="mt-1 text-[13px] text-ink-soft">They can get verdicts now and join the playbook once categorized.</p>
-      {sorted.length ? (
-        <Card className="mt-4">
-          <ul className="divide-y divide-line">
-            {sorted.map((e) => (
-              <EntryRow key={e.id} entry={e} menu={menu} onDone={onChanged} />
-            ))}
-          </ul>
-        </Card>
+    <Card className="min-w-0">
+      <CardHeader eyebrow="“Other” entries" title="Waiting to be categorized" />
+      {!canEdit ? (
+        <p className="px-6 py-4 text-sm text-ink-soft">HR business partners categorize these entries for the teams in their units.</p>
+      ) : sorted.length ? (
+        <ul className="divide-y divide-line">
+          {sorted.map((e) => (
+            <EntryRow key={e.id} entry={e} menu={menu} onDone={onChanged} />
+          ))}
+        </ul>
       ) : (
-        <EmptyState
-          className="mt-4"
-          title="Nothing waiting to be categorized"
-          text="Every “Other” entry in your units has a category. When a team logs a new one, it appears here so you can add it to the playbook."
-        />
+        <p className="px-6 py-4 text-sm text-ink-soft">None are waiting in your units. New ones appear here when teams log them.</p>
       )}
-    </section>
+      <p className="border-t border-line px-6 py-3 text-[12px] text-muted">&ldquo;Other&rdquo; entries can receive verdicts but join the playbook only after they are categorized.</p>
+    </Card>
   )
 }
 
@@ -369,22 +364,20 @@ function EntryRow({ entry, menu, onDone }: { entry: Entry; menu: Option[]; onDon
   }
 
   return (
-    <li className="flex flex-col gap-3 px-5 py-4 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-6">
-      <div className="min-w-0">
-        <p className="flex items-center gap-2 text-sm font-semibold">
-          <Tag className="h-4 w-4 shrink-0 text-info" aria-hidden />
-          <Link to={`/interventions/${entry.id}`}>{name}</Link>
-        </p>
-        <p className="mt-0.5 text-[13px] text-ink-soft">
-          {entry.teamName} · started {formatShortDate(entry.startDate)} · {measureName(entry.focusItem)}
-        </p>
-      </div>
-      <div className="flex gap-2 md:shrink-0">
+    <li className="px-6 py-4">
+      <p className="flex items-center gap-2 text-sm font-semibold">
+        <Tag className="h-4 w-4 shrink-0 text-info" aria-hidden />
+        <Link to={`/interventions/${entry.id}`}>{name}</Link>
+      </p>
+      <p className="mt-0.5 text-[13px] text-ink-soft">
+        {entry.teamName} · started {formatShortDate(entry.startDate)} · {measureName(entry.focusItem)}
+      </p>
+      <div className="mt-3 flex gap-2">
         <select
           aria-label={`Category for ${name}`}
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="h-10 min-w-0 flex-1 rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong sm:text-sm md:w-60 md:flex-none"
+          className="h-10 min-w-0 flex-1 rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong sm:text-sm"
         >
           <option value="">Categorize as…</option>
           {menu.map((m) => (
@@ -394,7 +387,7 @@ function EntryRow({ entry, menu, onDone }: { entry: Entry; menu: Option[]; onDon
             </option>
           ))}
         </select>
-        <Button onClick={save} disabled={!category || saving}>
+        <Button variant="secondary" onClick={save} disabled={!category || saving}>
           {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
           Categorize
         </Button>

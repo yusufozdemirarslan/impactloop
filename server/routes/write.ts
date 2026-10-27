@@ -4,12 +4,13 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { quarterById } from '../../shared/calendar'
 import { addDays, daysBetween, formatDate, isIsoDate } from '../../shared/dates'
-import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, OUTCOME_IDS, OWNERS, PRIVACY_MIN, measureName } from '../../shared/domain'
+import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, OUTCOME_IDS, OWNERS, measureName } from '../../shared/domain'
 import { requireRole, type AuthUser } from '../auth'
 import { isLate } from '../analysis/checkins'
 import { planQuarters, requiredAfter } from '../analysis/engine'
 import type { Services } from '../services'
 import { userOf } from '../services'
+import { plainError } from '../validation'
 import { scopedIntervention, teamInScope } from './read'
 
 const focusItem = z.enum(ITEM_IDS.filter((i) => i !== 'Q00') as [string, ...string[]])
@@ -59,10 +60,17 @@ export function checkInSchedule(startDate: string, loggedDate: string, weeks: nu
   return dues
 }
 
-async function nextInterventionId(s: Services) {
-  const all = await s.db.intervention.findMany({ select: { id: true } })
-  const max = Math.max(1100, ...all.map((x) => Number(x.id.slice(3))))
-  return (n: number) => `IL-${String(max + n).padStart(4, '0')}`
+/** On the menu form, "type" is the option's own name. */
+const MENU_FIELDS = { type: 'Give the option a name of 3 to 60 characters.' }
+
+/** An identical intervention already exists (same team, type, start, focus item and outcome). */
+class Duplicate extends Error {
+  constructor(
+    readonly id: string,
+    readonly teamId: string,
+  ) {
+    super('duplicate intervention')
+  }
 }
 
 export function writeRoutes(s: Services) {
@@ -82,7 +90,7 @@ export function writeRoutes(s: Services) {
     const reason =
       daysBetween(parsed.data.startDate, st.currentDate) > LOG_LIMIT_DAYS
         ? `Logged more than ${LOG_LIMIT_DAYS} days after the start, so the result stays descriptive and no verdict date applies.`
-        : chosen.length && chosen.every((t) => engine.panel.averageMembers(t) < PRIVACY_MIN)
+        : chosen.length && chosen.every((t) => engine.panel.belowMinimum(t))
           ? 'Below the privacy minimum, so results are not reportable and no verdict date applies.'
           : null
     res.json({
@@ -99,22 +107,29 @@ export function writeRoutes(s: Services) {
   r.post('/interventions', work, async (req, res) => {
     const user = userOf(req)
     const parsed = logSchema.safeParse(req.body)
-    if (!parsed.success) return void res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' })
-    const b = parsed.data
+    if (!parsed.success) return void res.status(400).json({ error: plainError(parsed.error, 'Check the form and try again.') })
+    const b = { ...parsed.data, teamIds: [...new Set(parsed.data.teamIds)] }
     const st = await s.data.state()
     if (user.role === 'manager' && b.teamIds.length > 1) return void res.status(400).json({ error: 'Log one team at a time.' })
-    for (const t of b.teamIds) if (!(await teamInScope(s, user, t))) return void res.status(403).json({ error: `Team ${t} is outside your scope.` })
+    const scope = await s.scope(user)
+    for (const t of b.teamIds) if (!scope.teamIds.has(t)) return void res.status(403).json({ error: `Team ${t} is outside your scope.` })
     const menu = await s.db.menuOption.findUnique({ where: { type: b.type } })
     if (b.type !== 'Other' && (!menu || menu.status !== 'Active')) return void res.status(400).json({ error: 'Choose an active menu option or Other.' })
     if (b.type === 'Other' && !b.otherName) return void res.status(400).json({ error: 'Give the "Other" entry a short name.' })
     if (daysBetween(st.currentDate, b.startDate) > MAX_FUTURE_START_DAYS) return void res.status(400).json({ error: 'The start date can be at most 90 days ahead.' })
     if (daysBetween(b.startDate, st.currentDate) > 365) return void res.status(400).json({ error: 'The start date can be at most a year in the past.' })
     const loaded = new Set((await s.db.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
-    const idOf = await nextInterventionId(s)
-    const created: { id: string; teamId: string; earliestVerdictDate: string | null }[] = []
-    await s.db.$transaction(async (tx) => {
-      for (const [i, teamId] of b.teamIds.entries()) {
-        const id = idOf(i + 1)
+    let created: { id: string; teamId: string; earliestVerdictDate: string | null }[] = []
+    for (let attempt = 1; ; attempt++) {
+      try {
+        created = await s.db.$transaction(async (tx) => {
+          // One intervention per team, type, start, focus item and outcome: a double submit or a second entry for the same plan is refused.
+          const same = await tx.intervention.findFirst({ where: { teamId: { in: b.teamIds }, type: b.type, otherName: b.type === 'Other' ? b.otherName! : null, startDate: b.startDate, focusItem: b.focusItem, outcome: b.outcome, stoppedDate: null } })
+          if (same) throw new Duplicate(same.id, same.teamId)
+          const max = Math.max(1100, ...(await tx.intervention.findMany({ select: { id: true } })).map((x) => Number(x.id.slice(3))))
+          const out: typeof created = []
+          for (const [i, teamId] of b.teamIds.entries()) {
+            const id = `IL-${String(max + i + 1).padStart(4, '0')}`
         await tx.intervention.create({
           data: {
             id,
@@ -135,12 +150,21 @@ export function writeRoutes(s: Services) {
             loggedDuringUse: true,
           },
         })
-        const dues = checkInSchedule(b.startDate, st.currentDate, b.checkInWeeks, loaded)
-        await tx.checkIn.createMany({ data: dues.map((dueDate, k) => ({ interventionId: id, number: k + 1, dueDate })) })
-        created.push({ id, teamId, earliestVerdictDate: null })
+            const dues = checkInSchedule(b.startDate, st.currentDate, b.checkInWeeks, loaded)
+            await tx.checkIn.createMany({ data: dues.map((dueDate, k) => ({ interventionId: id, number: k + 1, dueDate })) })
+            out.push({ id, teamId, earliestVerdictDate: null })
+          }
+          await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
+          return out
+        })
+        break
+      } catch (e) {
+        if (e instanceof Duplicate) return void res.status(409).json({ error: `Team ${e.teamId} already has this intervention starting ${formatDate(b.startDate)} (${e.id}). Open it to correct it instead.` })
+        // Two saves at the same moment can pick the same next id: try again, and the check above then sees the other save.
+        if (attempt < 4 && (e as { code?: string }).code === 'P2002') continue
+        throw e
       }
-      await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
-    })
+    }
     // The earliest verdict date comes from the assessment, so it is null when no verdict is possible (FR-02).
     const engine = await s.data.engine()
     for (const c of created) c.earliestVerdictDate = engine.assess(c.id).earliestVerdictDate ?? null
@@ -157,7 +181,7 @@ export function writeRoutes(s: Services) {
     const iv = await scopedIntervention(s, user, String(req.params.id), res)
     if (!iv) return
     const parsed = correctSchema.safeParse(req.body)
-    if (!parsed.success) return void res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the changes.' })
+    if (!parsed.success) return void res.status(400).json({ error: plainError(parsed.error, 'Check the changes.') })
     if (iv.stoppedDate) return void res.status(409).json({ error: 'A stopped intervention cannot be corrected.' })
     const st = await s.data.state()
     const b = parsed.data
@@ -180,12 +204,14 @@ export function writeRoutes(s: Services) {
     await s.db.$transaction(async (tx) => {
       await tx.intervention.update({ where: { id: iv.id }, data })
       await tx.interventionChange.createMany({ data: changes.map((c) => ({ interventionId: iv.id, changedById: user.id, kind: 'correct', ...c })) })
-      if (b.checkInWeeks !== undefined || b.startDate !== undefined) {
+      // The schedule follows the start date that is assessed, so a correction after the lock never moves it (FR-03).
+      if (b.checkInWeeks !== undefined || (b.startDate !== undefined && !locked)) {
         const loaded = new Set((await tx.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
         const recorded = await tx.checkIn.findMany({ where: { interventionId: iv.id, recordedDate: { not: null } }, orderBy: { number: 'asc' } })
         await tx.checkIn.deleteMany({ where: { interventionId: iv.id, recordedDate: null } })
         const lastDone = recorded[recorded.length - 1]
-        const dues = checkInSchedule(b.startDate ?? iv.startDate, iv.loggedDate, b.checkInWeeks ?? iv.checkInWeeks, loaded).filter((d) => !lastDone || d > lastDone.dueDate)
+        const scheduleStart = locked ? iv.assessedStartDate : (b.startDate ?? iv.startDate)
+        const dues = checkInSchedule(scheduleStart, iv.loggedDate, b.checkInWeeks ?? iv.checkInWeeks, loaded).filter((d) => !lastDone || d > lastDone.dueDate)
         await tx.checkIn.createMany({ data: dues.map((dueDate, k) => ({ interventionId: iv.id, number: (lastDone?.number ?? 0) + k + 1, dueDate })) })
       }
       await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
@@ -264,7 +290,7 @@ export function writeRoutes(s: Services) {
 
   r.post('/menu', requireRole('hrbp'), async (req, res) => {
     const parsed = menuBody.required({ type: true }).safeParse(req.body)
-    if (!parsed.success) return void res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the menu option.' })
+    if (!parsed.success) return void res.status(400).json({ error: plainError(parsed.error, 'Check the menu option.', MENU_FIELDS) })
     if (parsed.data.type.toLowerCase() === 'other') return void res.status(400).json({ error: '"Other" is always available and cannot be added.' })
     const names = (await s.db.menuOption.findMany({ select: { type: true } })).map((m) => m.type.toLowerCase())
     if (names.includes(parsed.data.type.toLowerCase())) return void res.status(409).json({ error: 'A menu option with that name exists.' })
@@ -279,7 +305,7 @@ export function writeRoutes(s: Services) {
     const existing = Number.isInteger(id) ? await s.db.menuOption.findUnique({ where: { id } }) : null
     if (!existing) return void res.status(404).json({ error: 'No menu option with that id.' })
     const parsed = menuBody.partial().extend({ status: z.enum(['Active', 'Retired']).optional() }).safeParse(req.body)
-    if (!parsed.success) return void res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the menu option.' })
+    if (!parsed.success) return void res.status(400).json({ error: plainError(parsed.error, 'Check the menu option.', MENU_FIELDS) })
     const { type, ...rest } = parsed.data
     if (type !== undefined && type !== existing.type) return void res.status(400).json({ error: 'An option keeps its name, so past entries stay attached to it. Retire it and add a new option instead.' })
     if (!Object.keys(rest).length) return void res.status(400).json({ error: 'Change at least one field.' })

@@ -9,6 +9,8 @@ test('a manager logs coaching for Team G; it appears on the timeline as too earl
   await page.getByRole('group', { name: 'Team' }).getByRole('button', { name: 'Team G' }).click()
   await page.getByLabel('Focus item').selectOption('Q06')
   await page.getByLabel('Intended outcome').selectOption('csat')
+  // Each browser project logs its own entry: an identical second entry is refused (one per team, type and start).
+  if (test.info().project.name !== 'chromium') await page.getByLabel('Start date').fill('2026-10-23')
   // The live preview promises a date before saving: Q06 needs two after quarters (Q4 2026 opens too soon).
   await expect(page.getByText('July 1, 2027').filter({ visible: true }).first()).toBeVisible()
 

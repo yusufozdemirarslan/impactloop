@@ -1,7 +1,7 @@
 // The Ask agent (FR-04, FR-19, FR-21): tool calling over scoped, read-only tools; answers are
 // assembled on the server from the rules' results, checked, cached and logged.
 import { createHash, randomUUID } from 'node:crypto'
-import { PLAYBOOK_MIN, PRIVACY_MIN, measureName, type MeasureId } from '../../shared/domain'
+import { PLAYBOOK_MIN, measureName, type MeasureId } from '../../shared/domain'
 import type { AnswerDto } from '../../shared/api'
 import type { InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
@@ -47,6 +47,12 @@ export class AskError extends Error {
 }
 
 const MAX_ROUNDS = 6
+
+/** What the browser gets: the stored answer without the answer check's internal lists (kept for reviewers). */
+export function publicAnswer<T extends object>(answer: T): Omit<T, 'allowedNumbers' | 'allowedTeams'> {
+  const { allowedNumbers: _numbers, allowedTeams: _teams, ...rest } = answer as T & { allowedNumbers?: unknown; allowedTeams?: unknown }
+  return rest
+}
 export const normalizeQuestion = (q: string) => q.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
 
 function parseArgs(raw: string): Record<string, unknown> {
@@ -81,12 +87,12 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // FR-19: the same question, access and data return the stored answer.
   const stored = await s.db.agentQuery.findFirst({ where: { cacheKey, fromCache: false, retracted: false, checkStatus: { not: 'withheld' } }, orderBy: { createdAt: 'desc' } })
   if (stored) {
-    const answer = JSON.parse(stored.answer)
+    const answer = JSON.parse(stored.answer) as AnswerDto & { allowedNumbers?: number[]; allowedTeams?: string[] }
     if (stored.correctedExplanation) answer.explanation = stored.correctedExplanation
     const row = await s.db.agentQuery.create({
       data: { userId: user.id, conversationId: convId, question: q, answerType: stored.answerType, answer: stored.answer, model: stored.model, toolsCalled: stored.toolsCalled, latencyMs: Date.now() - started, cacheKey, fromCache: true, checkStatus: stored.checkStatus, checkNotes: stored.checkNotes },
     })
-    return { ...answer, id: row.id, conversationId: convId, question: q, fromCache: true, latencyMs: Date.now() - started }
+    return { ...publicAnswer(answer), id: row.id, conversationId: convId, question: q, fromCache: true, latencyMs: Date.now() - started }
   }
 
   if (!s.llm.available()) throw new AskError(503, 'Ask is paused because the AI service is not configured. Every other screen still shows rule-based results.', 'AI_UNAVAILABLE')
@@ -210,7 +216,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // FR-23: flagged, withheld and rule-based-only answers go to review, plus a random 1 in 10 of the others.
   const reason = checkStatus === 'withheld' ? 'Withheld' : checkStatus === 'rule-based-only' ? 'Rule-based only' : Math.random() < 0.1 ? 'Random spot-check' : null
   if (reason) await s.db.reviewItem.create({ data: { queryId: row.id, reason, dueBy: dueBy(engine.currentDate) } })
-  return { ...answer, id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }
+  return { ...publicAnswer(answer), id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }
 }
 
 /** The AI service's safety filter refused the request (for example a jailbreak attempt): decline politely. */
@@ -239,7 +245,7 @@ async function filteredDecline(s: Services, user: AuthUser, q: string, convId: s
   })
   // A request the safety filter blocked gets a rule-based answer, so a reviewer always sees it (FR-23).
   await s.db.reviewItem.create({ data: { queryId: row.id, reason: 'Rule-based only', dueBy: dueBy(currentDate) } })
-  return { ...answer, id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }
+  return { ...publicAnswer(answer), id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }
 }
 
 function normalizeFinal(a: Record<string, unknown>): FinalArgs {
@@ -295,7 +301,7 @@ async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scop
             typeLabel: sum.typeLabel,
             status: sum.status,
             assessment,
-            charts: assessment.state === 'not-reportable' ? [] : [engine.chart(id, iv.assessedOutcome as MeasureId), engine.chart(id, iv.assessedFocusItem)].filter((c): c is InterventionChart => !!c),
+            charts: assessment.state === 'not-reportable' || engine.panel.belowMinimum(iv.teamId) ? [] : [engine.chart(id, iv.assessedOutcome as MeasureId), engine.chart(id, iv.assessedFocusItem)].filter((c): c is InterventionChart => !!c),
             discussion: item ? { item: { id: item.id, name: item.name, wording: item.wording }, paragraphs: (JSON.parse(item.discussion) as string[]).slice(0, 3) } : null,
           }
         }),
@@ -305,11 +311,13 @@ async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scop
 
   let trend = null
   const trendTeam = f.team_ids.find((t) => scope.teamIds.has(t))
-  if (f.answer_type === 'trend' && trendTeam && f.trend_metric) {
-    const weekly = f.trend_granularity === 'week' && ['absenteeism', 'productivity', 'csat', 'work_completed'].includes(f.trend_metric)
+  if (f.answer_type === 'trend' && trendTeam) {
+    // "How is Team X doing?" names no measure: show the engagement score, so every trend answer has its chart (FR-09).
+    const requested = f.trend_metric ?? 'engagement'
+    const weekly = f.trend_granularity === 'week' && ['absenteeism', 'productivity', 'csat', 'work_completed'].includes(requested)
     const team = engine.teams.get(trendTeam)!
-    const suppressed = engine.panel.averageMembers(trendTeam) < 4
-    const metric = f.trend_metric === 'work_completed' && !weekly ? 'productivity' : f.trend_metric
+    const suppressed = engine.panel.belowMinimum(trendTeam)
+    const metric = requested === 'work_completed' && !weekly ? 'productivity' : requested
     trend = {
       teamId: trendTeam,
       teamName: team.name,
@@ -398,7 +406,7 @@ export async function suggestions(s: Services, user: AuthUser) {
   out.push(`What has worked for similar teams to ${common === 'turnover' ? 'reduce turnover' : common === 'absenteeism' ? 'reduce absenteeism' : common === 'productivity' ? 'raise productivity' : 'raise customer satisfaction'}?`)
   if (user.role === 'hrbp') out.push("Summarize last quarter's intervention results for the steering committee.")
   // Always offer at least three: a trend on a reportable team, then a general question for the library.
-  const trendTeam = [...scope.teamIds].sort().find((t) => engine.panel.averageMembers(t) >= PRIVACY_MIN)
+  const trendTeam = [...scope.teamIds].sort().find((t) => !engine.panel.belowMinimum(t))
   if (out.length < 3 && trendTeam) out.push(`How has ${measureName(rows.find((r) => r.teamId === trendTeam)?.outcome ?? 'turnover').toLowerCase()} moved on ${engine.teams.get(trendTeam)!.name} over the past year?`)
   if (out.length < 3) out.push('What is the difference between Tier 2 and Tier 3 evidence?')
   return [...new Set(out)].slice(0, 4)

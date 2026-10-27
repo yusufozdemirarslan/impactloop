@@ -87,7 +87,7 @@ export async function addNextQuarter(s: Services, userId: number, dirOverride?: 
     await tx.teamQuarter.createMany({ data: tables.team_quarter_surveys.rows.map(surveyRecord) as never })
     for (const r of tables.check_ins.rows) {
       if (!r.recorded_date) continue
-      await tx.checkIn.updateMany({ where: { interventionId: r.intervention_id, number: Number(r.check_in_number), recordedDate: null }, data: { recordedDate: r.recorded_date, response: r.response || null } })
+      await tx.checkIn.updateMany({ where: { interventionId: r.intervention_id, dueDate: r.due_date, recordedDate: null }, data: { recordedDate: r.recorded_date, response: r.response || null } })
     }
     await tx.quarter.update({ where: { id: next.id }, data: { loaded: true, loadedAt: new Date() } })
     await tx.appState.update({ where: { id: 1 }, data: { loadedThrough: next.id, currentDate: q.arrives, dataRevision: { increment: 1 } } })

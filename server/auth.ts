@@ -3,7 +3,7 @@
 import bcrypt from 'bcryptjs'
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
 import session from 'express-session'
-import passport from 'passport'
+import { Passport } from 'passport'
 import { Strategy as LocalStrategy } from 'passport-local'
 import { CAN_ASK, ROLE_HOME, ROLE_SCREENS } from '../shared/access'
 import { ROLE_LABELS, type Role } from '../shared/domain'
@@ -95,7 +95,9 @@ export async function loadAuthUser(db: Db, id: number): Promise<AuthUser | null>
   }
 }
 
+/** A Passport instance for one app and its database (no process-wide state, so apps never share a strategy). */
 export function configurePassport(db: Db) {
+  const passport = new Passport()
   passport.use(
     new LocalStrategy({ usernameField: 'email', passwordField: 'password' }, async (email, password, done) => {
       try {
@@ -115,7 +117,10 @@ export function configurePassport(db: Db) {
       .then((u) => done(null, u ?? false))
       .catch((e) => done(e))
   })
+  return passport
 }
+
+export type AppPassport = ReturnType<typeof configurePassport>
 
 const initials = (name: string) =>
   name

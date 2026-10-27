@@ -168,15 +168,8 @@ export interface CheckResult {
   errors: string[]
 }
 
-export const LOAD_CHECKS = [
-  'Required fields present',
-  'Valid values',
-  'Responses within headcount',
-  'Known teams',
-  'Quarter order',
-  'Synthetic marker',
-  'No person-level fields or free text',
-] as const
+import { LOAD_CHECKS } from '../../shared/domain'
+export { LOAD_CHECKS }
 
 /** Runs the seven FR-16 checks on one table and returns plain-language errors. */
 export function checkTable(table: TableName, columns: string[], rows: CsvRow[], ctx: LoadContext): CheckResult[] {

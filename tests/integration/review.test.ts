@@ -217,7 +217,8 @@ describe('FR-23 human review and spot-checks', () => {
     const a = await ask(hrbpB, q)
     expect(a.verdicts[0].assessment).toMatchObject({ interventionId: 'IL-0984', label: 'Decline', tier: 3, confidence: 'Moderate' })
     const strange = 63.8
-    expect(a.allowedNumbers.some((n: number) => Math.abs(Math.abs(n) - strange) < 1)).toBe(false)
+    const storedAnswer = JSON.parse((await app.db.agentQuery.findUniqueOrThrow({ where: { id: a.id } })).answer)
+    expect(storedAnswer.allowedNumbers.some((n: number) => Math.abs(Math.abs(n) - strange) < 1)).toBe(false)
     const item = await flag(hrbpB, a.id)
     const before = (await notices(hrbpB, 'review')).length
     const correct = (explanation?: string) => c.reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation })

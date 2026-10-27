@@ -9,6 +9,7 @@ import { requireRole } from '../auth'
 import { BCRYPT_COST } from '../services/accounts'
 import type { Services } from '../services'
 import { userOf } from '../services'
+import { plainError } from '../validation'
 import { addNextQuarter, nextPreparedQuarter, resetData } from '../services/quarters'
 
 const ROLES = Object.keys(ROLE_LABELS) as [Role, ...Role[]]
@@ -30,11 +31,13 @@ export function adminRoutes(s: Services) {
 
   r.post('/admin/users', admin, async (req, res) => {
     const parsed = z
-      .object({ name: z.string().trim().min(2).max(80), email: z.string().trim().toLowerCase().email().max(120), role: z.enum(ROLES), unitIds: z.array(z.string()).default([]), teamIds: z.array(z.string()).default([]) })
+      .object({ name: z.string().trim().min(2).max(80).regex(/^\p{L}[\p{L}\p{M} '’.-]*$/u, 'Use letters, spaces, hyphens and apostrophes for the name.'), email: z.string().trim().toLowerCase().email().max(120), role: z.enum(ROLES), unitIds: z.array(z.string()).default([]), teamIds: z.array(z.string()).default([]) })
       .safeParse(req.body)
-    if (!parsed.success) return void res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the account details.' })
+    if (!parsed.success) return void res.status(400).json({ error: plainError(parsed.error, 'Check the account details.') })
     const b = parsed.data
     if (await s.db.user.findUnique({ where: { email: b.email } })) return void res.status(409).json({ error: 'An account with that email exists.' })
+    if (b.role === 'manager' && !b.teamIds.length) return void res.status(400).json({ error: 'Give a manager at least one team.' })
+    if (b.role === 'hrbp' && !b.unitIds.length) return void res.status(400).json({ error: 'Give an HR business partner at least one unit.' })
     const knownUnits = new Set((await s.db.unit.findMany({ select: { id: true } })).map((u) => u.id))
     const knownTeams = new Set((await s.db.team.findMany({ select: { id: true } })).map((t) => t.id))
     if (b.unitIds.some((u) => !knownUnits.has(u)) || b.teamIds.some((t) => !knownTeams.has(t))) return void res.status(400).json({ error: 'Choose units and teams from the lists.' })
@@ -61,6 +64,8 @@ export function adminRoutes(s: Services) {
     const { active, unitIds, teamIds } = parsed.data
     if (unitIds && target.role !== 'hrbp') return void res.status(400).json({ error: 'Only HR business partners are linked to units.' })
     if (teamIds && target.role !== 'manager') return void res.status(400).json({ error: 'Only managers are linked to teams.' })
+    if (unitIds && !unitIds.length) return void res.status(400).json({ error: 'Give an HR business partner at least one unit.' })
+    if (teamIds && !teamIds.length) return void res.status(400).json({ error: 'Give a manager at least one team.' })
     const knownUnits = new Set((await s.db.unit.findMany({ select: { id: true } })).map((u) => u.id))
     const knownTeams = new Set((await s.db.team.findMany({ select: { id: true } })).map((t) => t.id))
     if ((unitIds ?? []).some((u) => !knownUnits.has(u)) || (teamIds ?? []).some((t) => !knownTeams.has(t))) return void res.status(400).json({ error: 'Choose units and teams from the lists.' })

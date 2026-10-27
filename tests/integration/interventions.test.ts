@@ -257,7 +257,8 @@ describe('FR-02 quick logging', () => {
 
   it('schedules a check-in every N weeks from the start until the final verdict', async () => {
     for (const weeks of [2, 8]) {
-      const c = await logOne(manager, { teamIds: ['G'], checkInWeeks: weeks })
+      // A different type each time: an identical second entry (same team, type and start) is refused.
+      const c = await logOne(manager, { teamIds: ['G'], checkInWeeks: weeks, type: weeks === 2 ? 'Weekly one-on-ones' : 'Recognition routine' })
       const d = await detail(c.id, manager)
       const dues: string[] = d.checkIns.map((x: { dueDate: string }) => x.dueDate)
       expect(dues.length).toBeGreaterThan(1)
@@ -273,7 +274,7 @@ describe('FR-02 quick logging', () => {
   })
 
   it('notifies the team’s other managers and HR business partners in the app', async () => {
-    const c = await logOne(manager)
+    const c = await logOne(manager, { startDate: '2026-11-09' })
     const link = `/interventions/${c.id}`
     const toHrbp = await noticesFor(EMAIL.hrbp, link)
     expect(toHrbp).toHaveLength(1)
@@ -386,7 +387,7 @@ describe('FR-02 quick logging', () => {
 
 describe('FR-03 corrections, history and stops', () => {
   it('lets a correction within 14 days of logging change what is assessed, keeping the history', async () => {
-    const c = await logOne(manager, { teamIds: ['G'] })
+    const c = await logOne(manager, { teamIds: ['G'], startDate: '2026-11-16' })
     const first = await manager.patch(`/api/interventions/${c.id}`, { focusItem: 'Q04' })
     expect(first.status).toBe(200)
     expect(first.json).toMatchObject({ changed: 1, locked: false, note: null })
@@ -467,7 +468,7 @@ describe('FR-03 corrections, history and stops', () => {
   })
 
   it('rejects empty, unchanged or invalid corrections', async () => {
-    const c = await logOne(manager, { teamIds: ['G'] })
+    const c = await logOne(manager, { teamIds: ['G'], startDate: '2026-11-23' })
     expect((await manager.patch(`/api/interventions/${c.id}`, {})).status).toBe(400)
     expect((await manager.patch(`/api/interventions/${c.id}`, { focusItem: 'Q05' })).json).toMatchObject({ changed: 0 })
     expect((await manager.patch(`/api/interventions/${c.id}`, { checkInWeeks: 9 })).status).toBe(400)

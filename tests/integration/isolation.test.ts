@@ -405,13 +405,13 @@ describe('FR-17 privacy minimum: Team K (3 members) never shows numbers (PRD Sec
     for (const m of ['Q00', 'Q01', 'Q02', 'Q03', 'Q04', 'Q05', 'Q06', 'Q07', 'Q08', 'Q09', 'Q10', 'Q11', 'Q12', 'engagement', 'turnover', 'absenteeism', 'productivity', 'csat', 'response']) {
       const r = await hrbp.get(`/api/teams/K/trend?measure=${m}`)
       expect(r.status, m).toBe(200)
-      expect(r.json.points.length, m).toBeGreaterThan(0)
+      expect(r.json.suppressed, m).toBe(true)
       expect(r.json.points.filter((p: { value: number | null }) => p.value !== null), m).toEqual([])
     }
     for (const m of ['absenteeism', 'productivity', 'csat', 'workCompleted', 'members']) {
       const r = await hrbp.get(`/api/teams/K/trend?measure=${m}&granularity=week`)
       expect(r.status, m).toBe(200)
-      expect(r.json.points, m).toEqual([])
+      expect(r.json, m).toMatchObject({ suppressed: true, points: [] })
     }
   })
 

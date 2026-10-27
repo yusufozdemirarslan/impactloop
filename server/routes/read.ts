@@ -1,6 +1,7 @@
 // Read-only routes behind each screen. Role and data scope are enforced here, on the server.
 import { Router, type Response } from 'express'
 import { quarterById } from '../../shared/calendar'
+import { addDays } from '../../shared/dates'
 import { OUTCOMES, REVIEW_QUESTIONS, SYNTHETIC_NOTICE, isItem, type MeasureId } from '../../shared/domain'
 import type { Assessment, InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
@@ -142,8 +143,9 @@ export function readRoutes(s: Services) {
     const weekly = ['absenteeism', 'productivity', 'csat', 'workCompleted', 'members']
     if (granularity === 'week' && !weekly.includes(measure)) return void res.status(400).json({ error: 'Weekly trends exist for absenteeism, productivity, csat, workCompleted and members.' })
     if (granularity === 'quarter' && !(isItem(measure) || ['turnover', 'absenteeism', 'productivity', 'csat', 'engagement', 'response'].includes(measure))) return void res.status(400).json({ error: 'Unknown measure.' })
+    if (engine.panel.belowMinimum(id)) return void res.json({ team: id, measure, granularity, suppressed: true, points: [] })
     const points = granularity === 'week' ? weekTrend(engine, id, measure as 'absenteeism') : quarterTrend(engine, id, measure as MeasureId)
-    res.json({ team: id, measure, granularity, points })
+    res.json({ team: id, measure, granularity, suppressed: false, points })
   })
 
   r.get('/interventions', work, async (req, res) => {
@@ -183,7 +185,7 @@ export function readRoutes(s: Services) {
     res.json({
       currentDate: engine.currentDate,
       reviewQuestions: REVIEW_QUESTIONS,
-      due: active.filter((c) => !(c.recordedDate && c.recordedDate <= engine.currentDate) && c.dueDate <= addDaysIso(engine.currentDate, 14)).map(dto),
+      due: active.filter((c) => !(c.recordedDate && c.recordedDate <= engine.currentDate) && c.dueDate <= addDays(engine.currentDate, 14)).map(dto),
       history: db
         .filter((c) => c.recordedDate && c.recordedDate <= engine.currentDate)
         .sort((a, b) => b.recordedDate!.localeCompare(a.recordedDate!))
@@ -254,7 +256,6 @@ export function readRoutes(s: Services) {
   return r
 }
 
-const addDaysIso = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 
 /** Everything the intervention detail screen needs (FR-05 to FR-10, FR-14). */
 export async function interventionDetail(s: Services, engine: Engine, id: string) {
@@ -268,8 +269,9 @@ export async function interventionDetail(s: Services, engine: Engine, id: string
   const checkIns = await s.db.checkIn.findMany({ where: { interventionId: id }, orderBy: { number: 'asc' } })
   return {
     intervention: { ...summary, assessment },
-    team: { id: iv.teamId, name: engine.teams.get(iv.teamId)!.name, function: engine.teams.get(iv.teamId)!.function, unitName: engine.teams.get(iv.teamId)!.unitName, suppressed: engine.panel.averageMembers(iv.teamId) < 4 },
-    charts: assessment.state === 'not-reportable' ? [] : [engine.chart(id, iv.assessedOutcome as MeasureId), engine.chart(id, iv.assessedFocusItem)].filter((c): c is InterventionChart => !!c),
+    team: { id: iv.teamId, name: engine.teams.get(iv.teamId)!.name, function: engine.teams.get(iv.teamId)!.function, unitName: engine.teams.get(iv.teamId)!.unitName, suppressed: engine.panel.belowMinimum(iv.teamId) },
+    // No chart for a team below the privacy minimum, whatever the intervention's state (stopped included).
+    charts: assessment.state === 'not-reportable' || engine.panel.belowMinimum(iv.teamId) ? [] : [engine.chart(id, iv.assessedOutcome as MeasureId), engine.chart(id, iv.assessedFocusItem)].filter((c): c is InterventionChart => !!c),
     checkIns: checkIns.map((c) => {
       const recorded = c.recordedDate && c.recordedDate <= engine.currentDate
       return { id: c.id, number: c.number, dueDate: c.dueDate, recordedDate: recorded ? c.recordedDate : null, response: recorded ? c.response : null, late: !!recorded && isLate(c.dueDate, c.recordedDate!, c.recordedById !== null), overdue: !recorded && summary.checkInsOpen && c.dueDate < engine.currentDate }

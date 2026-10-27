@@ -4,7 +4,7 @@ import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, Chip, Container, cx, Eyebrow, PageHeader, SuppressedPanel, Tabs, TextLink } from '../components/ui/primitives'
+import { Button, Card, Chip, Container, cx, Eyebrow, SuppressedPanel, Tabs, TextLink } from '../components/ui/primitives'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/states'
 import { CaveatsList, ConfidenceMeter, DiscussionQuestions, NextStepCard, RateFlag, ResultLineRow, ShowYourWork, TierBadge, VerdictBadge, VerdictCard } from '../components/ui/verdict'
 import { BeforeAfterChart, TrendChart, VerdictBars } from '../components/charts/charts'
@@ -30,12 +30,12 @@ function saveConversation(key: string, id: string | null) {
   }
 }
 
-/** History rows and fresh answers merged by id, newest first. History wins: it carries reviewer outcomes. */
+/** History rows and fresh answers merged by id, oldest first (chat order). History wins: it carries reviewer outcomes. */
 function mergeTurns(history: AnswerDto[], local: AnswerDto[]) {
   const byId = new Map<number, AnswerDto>()
   for (const t of local) byId.set(t.id, t)
   for (const t of history) byId.set(t.id, { ...byId.get(t.id), ...t })
-  return [...byId.values()].sort((a, b) => b.id - a.id)
+  return [...byId.values()].sort((a, b) => a.id - b.id)
 }
 
 export default function AskPage() {
@@ -58,10 +58,19 @@ export default function AskPage() {
 
   const thread = mergeTurns(restoring ? (history.data?.turns ?? []) : [], turns)
   const loadingHistory = restoring && history.loading && !history.data
-  const newest = thread[0]
+  const newest = thread[thread.length - 1]
   const awaitingClarification = newest?.answerType === 'clarify' && !newest.retracted
+  const asked = new Set(thread.map((t) => t.question))
 
-  // Bring a new answer into view only when it landed off screen (for example after "Ask again" further down).
+  // A restored conversation opens at its newest turn, next to the question box at the bottom.
+  const restoredView = useRef(false)
+  useEffect(() => {
+    if (restoredView.current || !restoring || !history.data?.turns.length) return
+    restoredView.current = true
+    boxRef.current?.scrollIntoView({ block: 'end' })
+  }, [restoring, history.data])
+
+  // Bring a new answer into view only when it landed off screen (for example after "Ask again" further up).
   useEffect(() => {
     const el = latestRef.current
     if (latestId === null || !el) return
@@ -118,27 +127,50 @@ export default function AskPage() {
   }
 
   return (
-    <Container>
-      <div className="mx-auto max-w-4xl">
-        <PageHeader
-          eyebrow="Ask ImpactLoop"
-          title="Ask about your interventions"
-          description={`Answers cover ${user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Fixed rules produce every number and verdict. Please don’t type names.`}
-          actions={
-            thread.length > 0 ? (
-              <Button variant="secondary" onClick={startOver} disabled={busy}>
-                <Plus className="h-4 w-4" aria-hidden /> New conversation
-              </Button>
-            ) : undefined
-          }
-        />
+    <Container className="grid grid-cols-1 gap-10 pt-10 lg:grid-cols-[300px_minmax(0,1fr)]">
+      {/* Left: title and suggested questions, kept in view while the conversation scrolls. */}
+      <div className="min-w-0 lg:sticky lg:top-[92px] lg:self-start">
+        <Eyebrow tone="brand">Ask ImpactLoop</Eyebrow>
+        <h1 className="mt-2 font-serif text-[32px] leading-tight">Ask about your interventions</h1>
+        <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+          Answers cover {user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Please don&rsquo;t type names.
+        </p>
+        {thread.length > 0 && (
+          <Button variant="secondary" size="sm" className="mt-5" onClick={startOver} disabled={busy}>
+            <Plus className="h-4 w-4" aria-hidden /> New conversation
+          </Button>
+        )}
+        <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} />
+      </div>
 
-        <form onSubmit={submit} className="rounded-sm border border-line-strong bg-canvas transition-colors focus-within:border-brand-strong">
+      {/* Right: the conversation in chat order, with the question box at the bottom. */}
+      <section aria-label="Conversation" className="min-w-0">
+        <div className="space-y-8 pb-6">
+          <AgentBubble>
+            <p className="text-[15px] leading-relaxed text-ink">
+              Hello {user.name.split(' ')[0]}. I can tell you whether a meaningful improvement followed an intervention, how complete it was,{' '}
+              {user.screens.includes('summary') ? 'what has worked for similar teams, and summarize results for leaders' : 'and what has worked for similar teams'}. Fixed, tested
+              rules produce every number and verdict; I explain them.
+            </p>
+          </AgentBubble>
+          {loadingHistory && <LoadingState label="Loading your last conversation" />}
+          {restoring && history.error && <ErrorState error={history.error} onRetry={history.reload} />}
+          {thread.map((t) => (
+            <article key={t.id} ref={t.id === latestId ? latestRef : undefined} className="scroll-mt-28 space-y-4">
+              <UserBubble text={t.question} />
+              <AgentBubble>{t.retracted ? <RetractedNotice onAskAgain={() => void ask(t.question)} busy={busy} /> : <AnswerView answer={t} />}</AgentBubble>
+            </article>
+          ))}
+          {paused && <PausedPanel message={paused} />}
+          {error && <AskError message={error} />}
+        </div>
+
+        <form onSubmit={submit} className="border-t border-line bg-canvas py-4">
           <label htmlFor="ask-question" className="sr-only">
             Your question
           </label>
-          <div className="flex items-start gap-3 px-4 pt-3">
-            <MessageSquareText className="mt-0.5 hidden h-5 w-5 shrink-0 text-muted sm:block" aria-hidden />
+          <div className="flex items-end gap-3 rounded-sm border border-line-strong px-4 transition-colors focus-within:border-brand-strong">
+            <MessageSquareText className="mt-3.5 hidden h-5 w-5 shrink-0 self-start text-muted sm:block" aria-hidden />
             <textarea
               id="ask-question"
               ref={boxRef}
@@ -146,22 +178,17 @@ export default function AskPage() {
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKeyDown}
               readOnly={busy}
-              rows={2}
+              rows={1}
               maxLength={500}
-              placeholder={awaitingClarification ? 'Answer the question below' : 'Ask about an intervention, a team, or the playbook'}
+              placeholder={awaitingClarification ? 'Answer the question above' : 'Ask about an intervention, a team, or the playbook'}
               aria-describedby="ask-hint"
-              className="field-sizing-content max-h-48 min-h-[52px] w-full resize-none bg-transparent text-[15px] leading-relaxed text-ink outline-none placeholder:text-muted"
+              className="field-sizing-content max-h-48 min-h-12 min-w-0 flex-1 resize-none bg-transparent py-3 text-[15px] leading-6 text-ink outline-none placeholder:text-muted"
             />
-          </div>
-          <div className="flex items-center justify-end gap-3 px-3 pb-3 pt-1 sm:justify-between sm:pl-12">
-            <p id="ask-hint" className="hidden text-[12px] text-muted sm:block">
-              Enter to ask · Shift+Enter for a new line
-            </p>
             <button
               type="submit"
               disabled={busy || draft.trim().length < 3}
               className={cx(
-                'flex h-9 shrink-0 items-center gap-1.5 rounded-sm bg-brand-strong px-3 text-[13px] font-semibold text-on-dark hover:bg-brand-hover',
+                'mb-1.5 flex h-9 shrink-0 items-center gap-1.5 rounded-sm bg-brand-strong px-3 text-[13px] font-semibold text-on-dark hover:bg-brand-hover',
                 busy ? 'cursor-wait' : 'disabled:cursor-not-allowed disabled:opacity-50',
               )}
             >
@@ -176,59 +203,65 @@ export default function AskPage() {
               )}
             </button>
           </div>
+          <p id="ask-hint" className="mt-2 hidden text-[12px] text-muted sm:block">
+            Enter to ask · Shift+Enter for a new line
+          </p>
         </form>
         <p className="sr-only" aria-live="polite">
-          {busy ? 'Checking the data.' : latestId !== null ? 'Answer ready below the question box.' : ''}
+          {busy ? 'Checking the data.' : latestId !== null ? 'Answer ready above the question box.' : ''}
         </p>
-
-        {paused && <PausedPanel message={paused} />}
-        {error && <AskError message={error} />}
-
-        {thread.length === 0 && !loadingHistory && <Suggestions state={suggestions} onAsk={ask} busy={busy} />}
-        {loadingHistory && <LoadingState label="Loading your last conversation" className="py-10" />}
-        {restoring && history.error && <ErrorState error={history.error} onRetry={history.reload} className="mt-8" />}
-
-        {thread.length > 0 && (
-          <section aria-label="Conversation, newest first" className="mt-10 divide-y divide-line">
-            {thread.map((t) => (
-              <article key={t.id} ref={t.id === latestId ? latestRef : undefined} className="scroll-mt-24 space-y-4 py-8 first:pt-0">
-                <UserBubble text={t.question} />
-                <AgentBubble>{t.retracted ? <RetractedNotice onAskAgain={() => void ask(t.question)} busy={busy} /> : <AnswerView answer={t} />}</AgentBubble>
-              </article>
-            ))}
-          </section>
-        )}
-      </div>
+      </section>
     </Container>
   )
 }
 
 // ---------------------------------------------------------------- page-level states
 
-function Suggestions({ state, onAsk, busy }: { state: ReturnType<typeof useApi<{ suggestions: string[] }>>; onAsk: (q: string) => void; busy: boolean }) {
+function Suggestions({
+  state,
+  asked,
+  onAsk,
+  busy,
+}: {
+  state: ReturnType<typeof useApi<{ suggestions: string[] }>>
+  asked: Set<string>
+  onAsk: (q: string) => void
+  busy: boolean
+}) {
   return (
     <section aria-label="Suggested questions" className="mt-8">
-      <Eyebrow className="mb-3">Suggested questions</Eyebrow>
+      <Eyebrow className="mb-2">Suggested questions</Eyebrow>
       {state.error ? (
         <ErrorState error={state.error} onRetry={state.reload} />
       ) : state.loading && !state.data ? (
         <LoadingState label="Loading suggestions" className="py-3" />
       ) : !state.data?.suggestions.length ? (
-        <EmptyState title="No suggestions yet" text="Suggestions come from your teams’ logged interventions. Type your own question above, or log an intervention first." />
+        <EmptyState title="No suggestions yet" text="Suggestions come from your teams’ logged interventions. Type your own question in the question box, or log an intervention first." />
       ) : (
-        <ul className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          {state.data.suggestions.map((q) => (
-            <li key={q}>
-              <button
-                onClick={() => onAsk(q)}
-                disabled={busy}
-                className="w-full rounded-sm border border-line-strong bg-canvas px-3.5 py-2.5 text-left text-[14px] leading-snug text-ink-soft transition-colors hover:border-brand-strong hover:bg-brand-tint hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-              >
-                {q}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <ol className="space-y-1">
+          {state.data.suggestions.map((q, i) => {
+            // Questions already asked in this conversation stay marked, as in a chat history.
+            const done = asked.has(q)
+            return (
+              <li key={q}>
+                <button
+                  type="button"
+                  onClick={() => onAsk(q)}
+                  disabled={busy}
+                  className={cx(
+                    'flex w-full gap-3 rounded-sm px-3 py-2.5 text-left text-[13px] leading-snug transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                    done ? 'bg-brand-tint text-ink' : 'text-ink-soft hover:bg-surface hover:text-ink',
+                  )}
+                >
+                  <span className={cx('font-serif text-[15px] leading-5', done ? 'text-brand-strong' : 'text-muted')} aria-hidden>
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <span>{q}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
       )}
     </section>
   )
@@ -239,7 +272,7 @@ function PausedPanel({ message }: { message: string }) {
   const rest = message.replace(/^Ask is paused(?::|\s+because)?\s*/i, '')
   const detail = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : 'The AI service is unavailable right now.'
   return (
-    <div role="status" className="mt-4 flex items-start gap-3 rounded-sm border border-line bg-surface-raised p-4 sm:p-5">
+    <div role="status" className="flex items-start gap-3 rounded-sm border border-line bg-surface-raised p-4 sm:p-5">
       <PauseCircle className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Ask is paused</p>
@@ -258,7 +291,7 @@ function PausedPanel({ message }: { message: string }) {
 
 function AskError({ message }: { message: string }) {
   return (
-    <div role="alert" className="mt-4 flex items-start gap-3 rounded-sm border border-danger-tint bg-canvas p-4">
+    <div role="alert" className="flex items-start gap-3 rounded-sm border border-danger-tint bg-canvas p-4">
       <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">The question could not be answered</p>
@@ -386,7 +419,7 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
         <div className="rounded-sm border-l-[3px] border-brand bg-brand-tint px-5 py-4">
           <Eyebrow tone="brand">One question first</Eyebrow>
           <p className="mt-1 font-serif text-[20px] leading-snug text-ink">{answer.clarifyingQuestion}</p>
-          <p className="mt-1 text-sm text-ink-soft">Type your answer in the question box above.</p>
+          <p className="mt-1 text-sm text-ink-soft">Type your answer in the question box below.</p>
         </div>
       )}
       {single && <VerdictBlock v={verdicts[0]} answer={answer} single />}

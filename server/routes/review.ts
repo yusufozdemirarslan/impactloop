@@ -1,6 +1,7 @@
 // Human review (FR-22, FR-23), the risk register and reviewer modes (FR-24), playbook withdrawals.
 import { Router } from 'express'
 import { z } from 'zod'
+import { addWorkingDays } from '../../shared/dates'
 import { requireRole } from '../auth'
 import { checkExplanation } from '../agent/check'
 import type { Services } from '../services'
@@ -141,6 +142,7 @@ export function reviewRoutes(s: Services) {
       update: { reason: parsed.data.reason },
       create: { ...parsed.data, withdrawnById: userOf(req).id },
     })
+    await s.data.bump()
     await s.audit(userOf(req).id, 'withdraw playbook entry', `${w.type} / ${w.function}`, { reason: w.reason })
     res.status(201).json(w)
   })
@@ -150,6 +152,7 @@ export function reviewRoutes(s: Services) {
     const w = Number.isInteger(id) ? await s.db.playbookWithdrawal.findUnique({ where: { id } }) : null
     if (!w) return void res.status(404).json({ error: 'No withdrawal with that id.' })
     await s.db.playbookWithdrawal.delete({ where: { id } })
+    await s.data.bump()
     await s.audit(userOf(req).id, 'restore playbook entry', `${w.type} / ${w.function}`)
     res.status(204).end()
   })
@@ -158,13 +161,4 @@ export function reviewRoutes(s: Services) {
 }
 
 /** Three working days after a date (FR-23). */
-export function dueBy(from: string) {
-  let d = new Date(`${from}T00:00:00Z`)
-  let left = 3
-  while (left > 0) {
-    d = new Date(d.getTime() + 86_400_000)
-    const dow = d.getUTCDay()
-    if (dow !== 0 && dow !== 6) left--
-  }
-  return d.toISOString().slice(0, 10)
-}
+export const dueBy = (from: string) => addWorkingDays(from, 3)

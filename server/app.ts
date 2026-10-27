@@ -6,7 +6,6 @@ import { join } from 'node:path'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import session from 'express-session'
 import helmet from 'helmet'
-import passport from 'passport'
 import { canOpen, ROLE_HOME, screenForPath } from '../shared/access'
 import { configurePassport, PrismaSessionStore, SESSION_HOURS } from './auth'
 import { AzureLlm, type LlmClient } from './agent/llm'
@@ -72,13 +71,13 @@ export async function createApp(opts: AppOptions) {
       cookie: { httpOnly: true, sameSite: 'strict', secure: cfg.appEnv === 'production' && process.env.COOKIE_SECURE !== 'false', maxAge: SESSION_HOURS * 3600_000 },
     }),
   )
-  configurePassport(db)
+  const passport = configurePassport(db)
   app.use(passport.initialize())
   app.use(passport.session())
 
   app.get('/api/health', (_req, res) => void res.json({ ok: true }))
   app.use('/api', sameOriginJson)
-  app.use('/api/auth', authRoutes(services))
+  app.use('/api/auth', authRoutes(services, passport))
   app.use('/api', readRoutes(services), writeRoutes(services), reviewRoutes(services), adminRoutes(services), summaryRoutes(services), askRoutes(services))
   app.use('/api', (_req, res) => void res.status(404).json({ error: 'Not found.' }))
 
@@ -86,7 +85,15 @@ export async function createApp(opts: AppOptions) {
   let render: (url: string) => Promise<string>
   if (mode === 'dev') {
     const { createServer } = await import('vite')
-    const vite = await createServer({ server: { middlewareMode: true, hmr: opts.httpServer ? { server: opts.httpServer } : undefined }, appType: 'custom' })
+    // Vite serves files from the project folder. The allow list is the restriction: only what the browser needs, so
+    // never the database, data, server code or cache. The deny list (file-name patterns) adds secrets and database files.
+    const root = process.cwd()
+    const fs = {
+      strict: true,
+      allow: ['src', 'shared', 'public', 'node_modules'].map((d) => join(root, d)),
+      deny: ['.env', '.env.*', '*.{crt,pem,key}', '.npmrc', '.yarnrc.yml', '**/.git/**', '**/*.db', '**/*.db-*'],
+    }
+    const vite = await createServer({ server: { middlewareMode: true, hmr: opts.httpServer ? { server: opts.httpServer } : undefined, fs }, appType: 'custom' })
     app.use(vite.middlewares)
     render = (url) => vite.transformIndexHtml(url, readFileSync('index.html', 'utf8'))
   } else if (mode === 'prod') {

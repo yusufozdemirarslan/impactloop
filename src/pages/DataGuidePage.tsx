@@ -1,16 +1,19 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, CircleSlash, EyeOff, Hourglass, Minus, PauseCircle, ShieldOff, XCircle } from 'lucide-react'
-import { measureMeta, TIER_NAMES, type DataGuideDto, type Tier } from '../types'
+import { measureMeta, type DataGuideDto, type MetaDto } from '../types'
 import { useApi } from '../lib/api'
-import { formatChange, formatDate, formatRange, quarterLabel } from '../lib/format'
-import { Card, CardHeader, Chip, Container, cx, Eyebrow, KeyValue, PageHeader, StatTile, Tabs } from '../components/ui/primitives'
+import { andList, formatChange, formatDate, formatRange, plural, quarterLabel } from '../lib/format'
+import { useAuth } from '../components/layout/AuthContext'
+import { Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader, Tabs } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 
 type Section = 'overview' | 'stories' | 'contract' | 'reports'
 type Truth = DataGuideDto['truth']
+type Contract = DataGuideDto['contract']
 type Decision = Truth['decisions'][number]
 type AddedQuarter = Truth['expected_after_each_added_quarter'][number]
-type ContractTable = DataGuideDto['contract'][string]
+type ContractTable = Contract[string]
+type ContractColumn = ContractTable['columns'][number]
 type Report = DataGuideDto['reports'][number]
 
 /** "meaningful_improvements" → "Meaningful improvements"; "falseStart" → "False start". */
@@ -23,11 +26,23 @@ const humanize = (key: string) => {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
+/** Lower-cases a leading capital for use mid-sentence; codes such as "Q00" stay as they are. */
+const midSentence = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s)
+
 /** Teams are always listed alphabetically (never ranked); a team's decisions follow in id order. */
 const byTeam = (a: { team: string; decision: string }, b: { team: string; decision: string }) => a.team.localeCompare(b.team) || a.decision.localeCompare(b.decision)
 
+/** Section tabs carry no counts, as on the other section tabs (Library). */
+const SECTIONS: { value: Section; label: string }[] = [
+  { value: 'overview', label: 'Overview' },
+  { value: 'stories', label: 'Planted stories' },
+  { value: 'contract', label: 'Data contract' },
+  { value: 'reports', label: 'Test reports' },
+]
+
 export default function DataGuidePage() {
   const guide = useApi<DataGuideDto>('/data-guide')
+  const { meta } = useAuth()
   const [section, setSection] = useState<Section>('overview')
   return (
     <>
@@ -41,19 +56,9 @@ export default function DataGuidePage() {
       <Loadable state={guide} label="Loading the data guide">
         {(g) => (
           <Container>
-            <Tabs
-              label="Data guide sections"
-              value={section}
-              onChange={setSection}
-              options={[
-                { value: 'overview', label: 'Overview' },
-                { value: 'stories', label: 'Planted stories', count: g.truth.decisions.length },
-                { value: 'contract', label: 'Data contract', count: Object.keys(g.contract).length },
-                { value: 'reports', label: 'Test reports', count: g.reports.length },
-              ]}
-            />
-            <div role="tabpanel" className="mt-8">
-              {section === 'overview' && <Overview truth={g.truth} />}
+            <Tabs label="Data guide sections" value={section} onChange={setSection} options={SECTIONS} />
+            <div role="tabpanel" aria-label={SECTIONS.find((o) => o.value === section)?.label} className="mt-8">
+              {section === 'overview' && <Overview guide={g} meta={meta} />}
               {section === 'stories' && <PlantedStories truth={g.truth} />}
               {section === 'contract' && <Contract contract={g.contract} />}
               {section === 'reports' && <Reports reports={g.reports} falseStart={g.truth.false_start_test} />}
@@ -120,143 +125,186 @@ const td = 'py-2.5 pr-4 align-top'
 
 // ---------------------------------------------------------------- overview
 
-const TOTAL_NOTES: Record<string, string> = {
-  teams: 'In the synthetic organization',
-  interventions: 'Logged in the original data',
-  verdicts: 'Interventions that reached a verdict',
-  meaningful_improvements: 'Verdicts of meaningful improvement',
-  declines: 'Verdicts of decline',
-}
-
-const LEVEL_UNITS: Record<string, { suffix?: string; note?: string }> = {
-  engagement_score: { note: '1 to 5 scale' },
-  absenteeism_before_2026: { suffix: '%', note: 'of scheduled hours' },
-  absenteeism_from_2026: { suffix: '%', note: 'of scheduled hours' },
-  productivity: { note: 'index, first year = 100' },
-  customer_satisfaction: { note: 'out of 100' },
-  voluntary_turnover: { suffix: '%', note: 'a year' },
-}
-
-const LOGGED_DURING_USE = /logged (during|while)/i
-
-function Overview({ truth }: { truth: Truth }) {
-  const gen = truth.generated_with
-  const added = truth.expected_after_each_added_quarter
-  const loggedLine =
-    truth.limitations.find((l) => LOGGED_DURING_USE.test(l)) ?? 'Interventions logged during use show no planted effect and do not affect the playbook, summaries or comparison groups.'
-  const otherLimitations = truth.limitations.filter((l) => l !== loggedLine)
+/** The original card and the planted-stories table; the data contract has its own tab. */
+function Overview({ guide, meta }: { guide: DataGuideDto; meta: MetaDto }) {
   return (
-    <div className="space-y-10">
-      <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
-        {Object.entries(truth.totals).map(([k, v]) => (
-          <StatTile key={k} label={humanize(k)} value={v} sub={TOTAL_NOTES[k] ?? ''} />
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-        <Card className="p-6">
-          <h2 className="font-serif text-[22px] leading-tight">The synthetic organization</h2>
-          <dl className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <KeyValue label="Organization">{truth.organization}</KeyValue>
-            <KeyValue label="History">{gen.history.replace(/\d{4}Q\d/g, (q) => quarterLabel(q))}</KeyValue>
-            <KeyValue label="Starting current date">{formatDate(gen.current_date)}</KeyValue>
-            <KeyValue label="Prepared quarters">
-              {added.length ? `${added.length} can be added (${quarterLabel(added[0].quarter_added)} to ${quarterLabel(added[added.length - 1].quarter_added)})` : 'None'}
-            </KeyValue>
-            <KeyValue label="Rules">
-              {gen.rules} · seed {gen.seed}
-            </KeyValue>
-          </dl>
-        </Card>
-
-        <Card className="p-6">
-          <h2 className="font-serif text-[22px] leading-tight">Starting levels</h2>
-          <dl className="mt-4 divide-y divide-line">
-            {Object.entries(truth.starting_levels).map(([k, v]) => (
-              <div key={k} className="flex items-baseline justify-between gap-4 py-2.5">
-                <dt className="text-sm text-ink-soft">{humanize(k)}</dt>
-                <dd className="text-right">
-                  <span className="tabular font-serif text-[20px] text-ink">
-                    {v}
-                    {LEVEL_UNITS[k]?.suffix ?? ''}
-                  </span>
-                  {LEVEL_UNITS[k]?.note && <span className="ml-2 text-[12px] text-muted">{LEVEL_UNITS[k].note}</span>}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </Card>
-
-        <Card className="p-6">
-          <h2 className="font-serif text-[22px] leading-tight">Company-wide events</h2>
-          {truth.company_wide_events.length ? (
-            <ul className="mt-4 space-y-5">
-              {truth.company_wide_events.map((e) => (
-                <li key={e.date + e.event}>
-                  <Eyebrow>{formatDate(e.date)}</Eyebrow>
-                  <p className="mt-1 text-[15px] font-semibold text-ink">{e.event}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-ink-soft">{e.effect}</p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-3 text-sm text-ink-soft">No company-wide events were simulated.</p>
-          )}
-        </Card>
-
-        <Card className="p-6">
-          <h2 className="font-serif text-[22px] leading-tight">Limitations</h2>
-          <p className="mt-4 rounded-sm border-l-[3px] border-brand bg-brand-tint px-4 py-3 text-sm leading-relaxed text-ink">{loggedLine}</p>
-          {otherLimitations.length > 0 && (
-            <ul className="mt-4 space-y-2 text-sm leading-relaxed text-ink-soft">
-              {otherLimitations.map((l) => (
-                <li key={l} className="flex gap-2.5">
-                  <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-muted" aria-hidden />
-                  {l}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
+    <div className="space-y-8">
+      <Organization truth={guide.truth} contract={guide.contract} meta={meta} />
+      <PlantedResults truth={guide.truth} />
     </div>
   )
 }
 
-// ---------------------------------------------------------------- planted stories
+/** Display hints for the starting levels; the values come from the ground truth. */
+const LEVEL_UNITS: Record<string, { suffix?: string; after?: string }> = {
+  engagement_score: { after: ' on the 1 to 5 scale' },
+  absenteeism: { suffix: '%' },
+  productivity: { after: ' (index, first year = 100)' },
+  customer_satisfaction: { after: ' out of 100' },
+  voluntary_turnover: { suffix: '%', after: ' a year' },
+}
+/** A level recorded for part of the history: "absenteeism_before_2026" is absenteeism before 2026. */
+const LEVEL_PERIOD = /^(.+)_(before|from)_(\d{4})$/
 
-const STORY_GRID = 'lg:grid lg:grid-cols-[96px_minmax(0,1fr)_280px_170px_minmax(0,1.3fr)] lg:items-start lg:gap-x-4'
+/** Starting levels by measure, so a measure with two periods reads "absenteeism 9.1% before 2026 and 6.8% from 2026". */
+function levelsByMeasure(levels: Record<string, number>) {
+  const groups: { measure: string; values: { value: number; period: string | null }[] }[] = []
+  for (const [key, value] of Object.entries(levels)) {
+    const m = LEVEL_PERIOD.exec(key)
+    const measure = m ? m[1] : key
+    const entry = { value, period: m ? `${m[2]} ${m[3]}` : null }
+    const last = groups[groups.length - 1]
+    if (last?.measure === measure) last.values.push(entry)
+    else groups.push({ measure, values: [entry] })
+  }
+  return groups
+}
 
-function TierConfidence({ tier, confidence }: { tier: number; confidence: string | null }) {
+const LOGGED_DURING_USE = /logged (during|while)/i
+/** PRD Section 8 wording for the FR-26 statement, shown in place of the ground truth's paraphrase. */
+const LOGGED_DURING_USE_NOTE = 'Interventions logged during use show no planted effect and affect no playbook, summary, or comparison group.'
+/** The page header and the footer already say all data is synthetic, so that limitation is not repeated here. */
+const SAID_ELSEWHERE = /^all data\b[^.]*\bsynthetic\b/i
+
+function Organization({ truth, contract, meta }: { truth: Truth; contract: Contract; meta: MetaDto }) {
+  const lines: { key: string; text: ReactNode }[] = []
+
+  const byFunction = new Map<string, number>()
+  for (const t of meta.teams) byFunction.set(t.function, (byFunction.get(t.function) ?? 0) + 1)
+  const split = [...byFunction].sort((a, b) => b[1] - a[1]).map(([f, n]) => `${n} in ${midSentence(f)}`)
+  const teams = meta.teams.length || truth.totals.teams
+  lines.push({
+    key: 'organization',
+    text: `${truth.organization}: ${plural(teams, 'team')}${meta.units.length ? ` in ${plural(meta.units.length, 'site')}` : ''}${split.length > 1 ? `, ${andList(split)}` : ''}.`,
+  })
+
+  const history = truth.generated_with.history.replace(/\d{4}Q\d/g, (q) => quarterLabel(q))
+  const remaining = truth.expected_after_each_added_quarter.filter((q) => q.quarter_added > meta.loadedThrough.id).length
+  lines.push({
+    key: 'time',
+    text: `History from ${history}. The current date is ${formatDate(meta.currentDate)}; ${remaining ? `${plural(remaining, 'more prepared quarter')} can be added` : 'every prepared quarter has been added'}.`,
+  })
+
+  if (contract.quarters?.description) lines.push({ key: 'surveys', text: contract.quarters.description })
+
+  const levels = levelsByMeasure(truth.starting_levels)
+  if (levels.length)
+    lines.push({
+      key: 'levels',
+      text: (
+        <>
+          Starting levels:{' '}
+          {levels.map((l, i) => (
+            <Fragment key={l.measure}>
+              {i > 0 && (i === levels.length - 1 ? ' and ' : ', ')}
+              {midSentence(humanize(l.measure))}{' '}
+              {l.values.map((v, j) => (
+                <Fragment key={v.period ?? j}>
+                  {j > 0 && ' and '}
+                  <span className="tabular font-semibold text-ink">
+                    {v.value}
+                    {LEVEL_UNITS[l.measure]?.suffix ?? ''}
+                  </span>
+                  {v.period && ` ${v.period}`}
+                </Fragment>
+              ))}
+              {LEVEL_UNITS[l.measure]?.after ?? ''}
+            </Fragment>
+          ))}
+          .
+        </>
+      ),
+    })
+
+  for (const e of truth.company_wide_events) lines.push({ key: `event-${e.date}-${e.event}`, text: `${e.event} on ${formatDate(e.date)}. ${e.effect}` })
+
+  // Limitations read as one closing paragraph, as in the original card (FR-26).
+  const limitations = truth.limitations.filter((l) => !SAID_ELSEWHERE.test(l)).map((l) => (LOGGED_DURING_USE.test(l) ? LOGGED_DURING_USE_NOTE : l))
+  if (!limitations.includes(LOGGED_DURING_USE_NOTE)) limitations.push(LOGGED_DURING_USE_NOTE)
+  lines.push({ key: 'limitations', text: limitations.join(' ') })
+
   return (
-    <span className="block text-[13px] leading-snug text-ink-soft">
-      <span className="font-semibold">Tier {tier}</span>
-      <span className="text-muted"> · {TIER_NAMES[tier as Tier] ?? ''}</span>
-      {confidence && <span className="block">{confidence} confidence</span>}
-    </span>
+    <Card className="p-6">
+      <h2 className="font-serif text-[22px]">The synthetic organization</h2>
+      <ul className="mt-3 text-sm leading-relaxed text-ink-soft lg:columns-2 lg:gap-x-12">
+        {lines.map((l) => (
+          <li key={l.key} className="break-inside-avoid pb-2 last:pb-0">
+            {l.text}
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }
+
+function PlantedResults({ truth }: { truth: Truth }) {
+  const decisions = [...truth.decisions].sort(byTeam)
+  return (
+    <Card>
+      <CardHeader eyebrow="Reviewers only" title="Planted stories and their results in the original data" />
+      {decisions.length ? (
+        <table className="block w-full text-left text-sm lg:table">
+          <thead className="hidden border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted lg:table-header-group">
+            <tr>
+              <th scope="col" className="px-6 py-3 font-semibold">
+                Team
+              </th>
+              <th scope="col" className="px-3 py-3 font-semibold">
+                Intervention
+              </th>
+              <th scope="col" className="px-3 py-3 font-semibold">
+                Result
+              </th>
+              <th scope="col" className="px-3 py-3 font-semibold">
+                Tier · confidence
+              </th>
+              <th scope="col" className="px-6 py-3 font-semibold">
+                Next step
+              </th>
+            </tr>
+          </thead>
+          <tbody className="block divide-y divide-line lg:table-row-group">
+            {decisions.map((d) => (
+              <tr key={d.decision} className="block space-y-1.5 px-6 py-4 lg:table-row lg:space-y-0 lg:p-0">
+                <td className="block font-semibold lg:table-cell lg:px-6 lg:py-3">{d.team}</td>
+                <td className="block text-ink-soft lg:table-cell lg:px-3 lg:py-3">{d.intervention}</td>
+                <td className="block lg:table-cell lg:px-3 lg:py-3">
+                  <ResultChip label={d.expected_verdict} />
+                </td>
+                <td className="block text-ink-soft lg:table-cell lg:px-3 lg:py-3">
+                  Tier {d.expected_tier}
+                  {d.expected_confidence ? ` · ${d.expected_confidence}` : ''}
+                </td>
+                <td className="block text-ink-soft lg:table-cell lg:px-6 lg:py-3">{d.expected_next_step}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <div className="p-6">
+          <EmptyState title="No planted stories" text="The ground truth has no planted decisions. Regenerate the synthetic data to restore them." />
+        </div>
+      )}
+      <p className="border-t border-line px-6 py-3 text-[12px] text-muted">
+        Intended results under {truth.generated_with.rules.toLowerCase()}. Planted sizes and the results after each added quarter are in the Planted stories tab.
+      </p>
+    </Card>
+  )
+}
+
+// ---------------------------------------------------------------- planted stories
 
 function PlantedStories({ truth }: { truth: Truth }) {
   const decisions = [...truth.decisions].sort(byTeam)
   return (
     <div className="space-y-10">
       <Card>
-        <CardHeader eyebrow="Reviewers only" title="Planted stories and their expected results" />
-        <div className="hidden border-b border-line py-2.5 pl-[52px] pr-6 lg:block" aria-hidden>
-          <div className={cx(STORY_GRID, 'text-[11px] font-semibold uppercase tracking-[0.06em] text-muted')}>
-            <span>Team</span>
-            <span>Intervention</span>
-            <span>Expected result</span>
-            <span>Tier · confidence</span>
-            <span>Next step</span>
-          </div>
-        </div>
+        <CardHeader eyebrow="Reviewers only" title="Planted stories and their sizes" />
         {decisions.length ? (
           <ul className="divide-y divide-line">
             {decisions.map((d) => (
               <li key={d.decision}>
-                <StoryRow d={d} />
+                <StoryValues d={d} />
               </li>
             ))}
           </ul>
@@ -265,9 +313,7 @@ function PlantedStories({ truth }: { truth: Truth }) {
             <EmptyState title="No planted stories" text="The ground truth has no planted decisions. Regenerate the synthetic data to restore them." />
           </div>
         )}
-        <p className="border-t border-line px-6 py-3 text-[12px] text-muted">
-          Expected results in the original data under {truth.generated_with.rules}. Open a story for its planted sizes.
-        </p>
+        <p className="border-t border-line px-6 py-3 text-[12px] text-muted">Open a story for the sizes the rules measure in the original data.</p>
       </Card>
 
       <Card>
@@ -284,25 +330,19 @@ function PlantedStories({ truth }: { truth: Truth }) {
   )
 }
 
-function StoryRow({ d }: { d: Decision }) {
+function StoryValues({ d }: { d: Decision }) {
   return (
     <details className="group">
       <summary className="flex cursor-pointer list-none items-start gap-3 px-6 py-4 hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
         <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-90" aria-hidden />
-        <span className={cx('block min-w-0 flex-1 space-y-1.5 lg:space-y-0', STORY_GRID)}>
-          <span className="block font-semibold text-ink">
-            {d.team} <span className="block text-[12px] font-normal text-muted">{d.decision}</span>
+        <span className="block min-w-0 flex-1">
+          <span className="block text-sm text-ink">
+            <span className="font-semibold">{d.team}</span> · {d.intervention} <span className="ml-1 text-[12px] text-muted">{d.decision}</span>
           </span>
-          <span className="block text-sm text-ink">{d.intervention}</span>
-          <span className="block">
-            <ResultChip label={d.expected_verdict} />
-          </span>
-          <TierConfidence tier={d.expected_tier} confidence={d.expected_confidence} />
-          <span className="block text-sm text-ink-soft">{d.expected_next_step}</span>
+          <span className="mt-1 block max-w-3xl text-sm leading-relaxed text-ink-soft">{d.story}</span>
         </span>
       </summary>
       <div className="border-t border-line bg-surface-raised px-6 py-5 sm:pl-[52px]">
-        <p className="max-w-3xl text-sm leading-relaxed text-ink">{d.story}</p>
         <StoryMetrics d={d} />
       </div>
     </details>
@@ -312,7 +352,7 @@ function StoryRow({ d }: { d: Decision }) {
 function StoryMetrics({ d }: { d: Decision }) {
   if (d.kind === 'privacy' || /^Not reportable/.test(d.expected_verdict))
     return (
-      <div className="mt-4 flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-canvas p-4">
+      <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-canvas p-4">
         <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
         <div>
           <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
@@ -320,9 +360,9 @@ function StoryMetrics({ d }: { d: Decision }) {
         </div>
       </div>
     )
-  if (!d.metrics.some((m) => m.approximate_size !== null)) return <p className="mt-3 text-sm text-ink-soft">The rules measure no change for this story, so it has no sizes to show.</p>
+  if (!d.metrics.some((m) => m.approximate_size !== null)) return <p className="text-sm text-ink-soft">No sizes are recorded for this story in the original data.</p>
   return (
-    <div className="mt-4 overflow-x-auto">
+    <div className="overflow-x-auto">
       <table className="w-full min-w-[540px] text-left text-sm">
         <thead className="border-b border-line">
           <tr>
@@ -407,6 +447,15 @@ function AddedQuarterResults({ q }: { q: AddedQuarter }) {
 
 // ---------------------------------------------------------------- data contract
 
+const FORMATS: Record<string, string> = { date: 'YYYY-MM-DD', quarter: 'YYYYQn' }
+
+/** Allowed values as the contract states them: a list, a numeric range or a format (the original card's valid values). */
+function allowedValues(c: ContractColumn) {
+  if (c.allowed?.length) return c.allowed.join(', ')
+  if (c.min !== undefined && c.max !== undefined) return `${c.min.toLocaleString('en-US')} to ${c.max.toLocaleString('en-US')}`
+  return FORMATS[c.type] ?? null
+}
+
 function Contract({ contract }: { contract: DataGuideDto['contract'] }) {
   const tables = Object.entries(contract)
   if (!tables.length) return <EmptyState title="No data contract loaded" text="The contract is stored with the reference documents. Ask an administrator to reset the data, which restores them." />
@@ -455,7 +504,7 @@ function ContractTableRow({ t }: { t: ContractTable }) {
                 <td className={cx(td, 'text-ink-soft')}>{c.type}</td>
                 <td className={cx(td, c.required ? 'text-ink' : 'text-muted')}>{c.required ? 'Required' : 'Optional'}</td>
                 <td className={cx(td, 'text-ink-soft')}>{c.unit ?? '—'}</td>
-                <td className={cx(td, 'max-w-[220px] text-ink-soft')}>{c.allowed?.length ? c.allowed.join(', ') : '—'}</td>
+                <td className={cx(td, 'max-w-[220px] text-ink-soft')}>{allowedValues(c) ?? '—'}</td>
                 <td className={cx(td, 'text-ink-soft')}>{c.description}</td>
               </tr>
             ))}

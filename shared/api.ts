@@ -254,6 +254,6 @@ export interface DataGuideDto {
     expected_after_each_added_quarter: { quarter_added: string; current_date: string; verdict_counts: Record<string, number>; planted: { decision: string; team: string; result: string; next_step: string }[] }[]
     limitations: string[]
   }
-  contract: Record<string, { file: string; description: string; columns: { name: string; type: string; required: boolean; description: string; unit?: string; allowed?: string[] }[] }>
+  contract: Record<string, { file: string; description: string; columns: { name: string; type: string; required: boolean; description: string; unit?: string; allowed?: string[]; min?: number; max?: number }[] }>
   reports: { id: number; kind: string; passed: boolean; createdAt: string; summary: Record<string, unknown> }[]
 }

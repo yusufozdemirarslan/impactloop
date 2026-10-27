@@ -15,8 +15,9 @@ const lateOf = (c: RawCheckIn) => isLate(c.dueDate, c.recordedDate!, c.recordedI
 export function teamSummary(engine: Engine, teamId: string): TeamSummary {
   const t = engine.teams.get(teamId)!
   const members = engine.panel.averageMembers(teamId)
+  const suppressed = engine.panel.belowMinimum(teamId)
   // Below the privacy minimum no number is shown, headcount included.
-  return { id: t.id, name: t.name, unitId: t.unitId, unitName: t.unitName, departmentName: t.departmentName, function: t.function, members: members < 4 ? null : Math.round(members || t.nominalHeadcount), suppressed: members < 4 }
+  return { id: t.id, name: t.name, unitId: t.unitId, unitName: t.unitName, departmentName: t.departmentName, function: t.function, members: suppressed ? null : Math.round(members || t.nominalHeadcount), suppressed }
 }
 
 export function checkInStats(engine: Engine, ivId: string) {

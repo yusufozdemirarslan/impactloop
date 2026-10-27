@@ -85,10 +85,11 @@ function TeamResults({ r }: { r: TeamResultsDto }) {
 }
 
 /** A collapsed card for secondary detail, styled like a card header. `lazy` mounts the content only while open (charts need a visible size). */
-function Disclosure({ eyebrow, title, children, className, onOpen, lazy = false }: { eyebrow: string; title: ReactNode; children: ReactNode; className?: string; onOpen?: () => void; lazy?: boolean }) {
-  const [open, setOpen] = useState(false)
+function Disclosure({ eyebrow, title, children, className, onOpen, lazy = false, defaultOpen = false }: { eyebrow: string; title: ReactNode; children: ReactNode; className?: string; onOpen?: () => void; lazy?: boolean; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen)
   return (
     <details
+      open={defaultOpen || undefined}
       className={cx('group rounded-sm border border-line bg-canvas', className)}
       onToggle={(e) => {
         const isOpen = e.currentTarget.open
@@ -350,7 +351,7 @@ function Trends({ r, className }: { r: TeamResultsDto; className?: string }) {
   const showWeekly = view === 'week' && hasWeekly
 
   return (
-    <Disclosure className={className} eyebrow="Trends" title="Engagement, outcomes and response rate over time" lazy>
+    <Disclosure className={className} eyebrow="Trends" title="Engagement, outcomes and response rate over time" lazy defaultOpen>
       {hasWeekly && (
         <Tabs
           label="Trend period"

@@ -13,7 +13,8 @@ export async function askQuestion(page: Page, question: string): Promise<{ answe
   await page.getByRole('button', { name: 'Ask', exact: true }).click()
   const response = await answered
   const json = await response.json()
-  const answer = page.getByRole('region', { name: 'Conversation, newest first' }).locator('article').first()
+  // The conversation reads in chat order (oldest first, question box at the bottom), so the newest answer is last.
+  const answer = page.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
   await expect(answer.getByText(question, { exact: true })).toBeVisible()
   return { answer, json, response }
 }

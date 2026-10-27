@@ -3,7 +3,7 @@ import { BANNED_PHRASES, ROLE_LABELS } from '../../shared/domain'
 import type { AuthUser } from '../auth'
 import type { Scope } from '../scope'
 
-export const PROMPT_VERSION = 'agent-v3'
+export const PROMPT_VERSION = 'agent-v4'
 
 export function systemPrompt(user: AuthUser, scope: Scope, currentDate: string, modes: { limitToDescriptions: boolean }) {
   return `You are ImpactLoop, an assistant that helps ${ROLE_LABELS[user.role]}s learn whether engagement interventions coincided with meaningful change.

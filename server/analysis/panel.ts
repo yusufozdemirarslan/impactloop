@@ -189,6 +189,12 @@ export class Panel {
     return this.weekPoints.get(teamId) ?? []
   }
 
+  /** No loaded quarter meets the privacy minimum (Team K): nothing about the team is shown or used. A team that
+   * dips below it in some quarters (Team LL) stays reportable in the others, as the PRD's per-quarter rule says. */
+  belowMinimum(teamId: string) {
+    return !this.quarterIds.some((q) => this.cell(teamId, q)?.outcomeReportable)
+  }
+
   /** Average members across loaded quarters with weekly data. */
   averageMembers(teamId: string) {
     const ms = this.quarterIds.map((q) => this.cell(teamId, q)?.members).filter((v): v is number => v !== null && v !== undefined)

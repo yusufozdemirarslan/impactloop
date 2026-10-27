@@ -5,7 +5,7 @@ import type { MeDto } from '../types'
 import { api, ApiError } from '../lib/api'
 import { Wordmark } from '../components/layout/Logo'
 import { Button, Eyebrow } from '../components/ui/primitives'
-import { safeNext } from './LoginPage'
+import { safeNext } from '../lib/safeNext'
 
 /** FR-17: the data-use notice, accepted at first sign-in. */
 export default function WelcomePage() {
@@ -16,7 +16,7 @@ export default function WelcomePage() {
     setBusy(true)
     try {
       const { user } = await api<MeDto>('/auth/accept-notice', { method: 'POST' })
-      window.location.assign(safeNext(params.get('next'), user.home))
+      window.location.assign(safeNext(params.get('next'), user.home, window.location.origin))
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'The server could not be reached. Try again.')
       setBusy(false)

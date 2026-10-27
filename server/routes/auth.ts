@@ -1,23 +1,18 @@
 // Sign-in, sign-out, the current user and the data-use notice (FR-17). No sign-up: accounts are invitation-only.
-import { Router } from 'express'
+import { Router, type Request } from 'express'
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
-import passport from 'passport'
-import { sessionUser, type AuthUser } from '../auth'
+import { sessionUser, type AppPassport, type AuthUser } from '../auth'
 import type { Services } from '../services'
 
-export function authRoutes(s: Services) {
+export function authRoutes(s: Services, passport: AppPassport) {
   const r = Router()
-  const limiter = rateLimit({
-    windowMs: 15 * 60_000,
-    limit: 20,
-    skipSuccessfulRequests: true,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-    keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? '')}|${String(req.body?.email ?? '').toLowerCase()}`,
-    message: { error: 'Too many sign-in attempts. Wait 15 minutes and try again.' },
-  })
+  // Failed sign-ins only: 10 per address and email (guessing one password), 50 per address across emails (spraying).
+  const limited = (limit: number, key: (req: Request) => string) =>
+    rateLimit({ windowMs: 15 * 60_000, limit, skipSuccessfulRequests: true, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: key, message: { error: 'Too many sign-in attempts. Wait 15 minutes and try again.' } })
+  const perAccount = limited(10, (req) => `${ipKeyGenerator(req.ip ?? '')}|${String(req.body?.email ?? '').trim().toLowerCase()}`)
+  const perAddress = limited(50, (req) => ipKeyGenerator(req.ip ?? ''))
 
-  r.post('/login', limiter, (req, res, next) => {
+  r.post('/login', perAddress, perAccount, (req, res, next) => {
     const { email, password } = req.body ?? {}
     if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
       return void res.status(400).json({ error: 'Enter your email and password.' })

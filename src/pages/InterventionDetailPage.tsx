@@ -3,10 +3,10 @@ import { Link, useParams } from 'react-router'
 import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleMinus, CircleX, Clock, EyeOff, LoaderCircle } from 'lucide-react'
 import { LOCK_DAYS, MAX_FUTURE_START_DAYS, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
-import { formatDate, formatShortDate } from '../lib/format'
+import { formatDate, formatShortDate, plural } from '../lib/format'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Chip, Container, Eyebrow, Select, SuppressedPanel, Tabs, TextLink, cx } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, Select, SuppressedPanel, Tabs, TextLink, cx } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 import { CaveatsList, DiscussionQuestions, NextStepCard, ShowYourWork, VerdictCard } from '../components/ui/verdict'
@@ -44,12 +44,11 @@ function InterventionLoader({ id }: { id: string }) {
 }
 
 function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: () => void }) {
-  const { user, meta } = useAuth()
+  const { meta } = useAuth()
   const iv = d.intervention
   const a = iv.assessment
   const [panel, setPanel] = useState<'correct' | 'stop' | null>(null)
   const active = iv.status === 'Active'
-  const loggedAfter = daysBetween(iv.startDate, iv.loggedDate)
   const toggle = (p: 'correct' | 'stop') => setPanel((current) => (current === p ? null : p))
   const finish = () => {
     setPanel(null)
@@ -63,7 +62,7 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
         <ChevronRight className="h-3.5 w-3.5" aria-hidden />
         <span aria-current="page">{iv.id}</span>
       </nav>
-      <header className="flex flex-wrap items-end justify-between gap-6 pb-6 pt-4">
+      <header className="flex flex-wrap items-end justify-between gap-6 pb-8 pt-4">
         <div className="max-w-3xl">
           <Eyebrow tone="brand">
             {d.team.function} · {d.team.unitName}
@@ -88,28 +87,11 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
         )}
       </header>
 
-      <dl className="flex flex-wrap gap-x-6 gap-y-1.5 border-y border-line py-3 text-[13px]">
-        <Fact label="Team">{user.screens.includes('teams') ? <Link to={`/teams/${d.team.id}`}>{d.team.name}</Link> : d.team.name}</Fact>
-        <Fact label="Owner">{iv.owner}</Fact>
-        <Fact label="Logged">
-          {formatShortDate(iv.loggedDate)}
-          {loggedAfter > 0 && (
-            <span className="font-normal text-muted">
-              {' '}
-              ({loggedAfter} day{loggedAfter === 1 ? '' : 's'} after start)
-            </span>
-          )}
-        </Fact>
-        <Fact label="Check-ins">Every {iv.checkInWeeks} weeks</Fact>
-        <Fact label="Completion">{a.completion}</Fact>
-        <Fact label="Status">{iv.status}</Fact>
-      </dl>
-
       {panel === 'correct' && <CorrectForm iv={iv} onDone={finish} onCancel={() => setPanel(null)} />}
       {panel === 'stop' && <StopForm iv={iv} onDone={finish} onCancel={() => setPanel(null)} />}
 
-      {/* Phones read verdict, next step, chart, then the collapsed details; wider screens keep the two columns. */}
-      <div className="mt-8 flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+      {/* Wider screens keep the approved two columns. Phones read verdict, next step, chart and details, then the collapsed sections. */}
+      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div className="contents lg:block lg:space-y-8">
           <div className="order-1">
             <VerdictCard a={a} source="rule-based" />
@@ -119,25 +101,28 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
               <HeadlineChart d={d} />
             </div>
           )}
-          <div className="order-5 space-y-4">
+          <div className="order-6 space-y-4">
             <Disclosure eyebrow="Show your work" title="Data, method and rules behind this result">
               <ShowYourWork a={a} />
             </Disclosure>
-            <Disclosure eyebrow="Change history" title={d.history.length ? `${d.history.length} change${d.history.length === 1 ? '' : 's'} since logging` : 'No changes since logging'}>
+            <Disclosure eyebrow="Change history" title={d.history.length ? `${plural(d.history.length, 'change')} since logging` : 'No changes since logging'}>
               <HistoryList history={d.history} />
             </Disclosure>
           </div>
         </div>
-        <div className="contents lg:block lg:space-y-6">
+        <aside className="contents lg:block lg:space-y-6">
           <div className="order-2">
             <NextStepCard a={a} />
           </div>
-          <div className="order-4 space-y-4">
+          <div className="order-4">
+            <DetailsCard d={d} />
+          </div>
+          <div className="order-5 space-y-4">
             <Disclosure eyebrow="Completion check-ins" title={checkInSummary(d)} flush>
               <CheckInList d={d} />
             </Disclosure>
             {a.caveats.length > 0 && (
-              <Disclosure eyebrow="Caveats" title={`${a.caveats.length} limit${a.caveats.length === 1 ? '' : 's'} to keep in mind`}>
+              <Disclosure eyebrow="Caveats" title={`${plural(a.caveats.length, 'limit')} to keep in mind`}>
                 <CaveatsList a={a} />
               </Disclosure>
             )}
@@ -147,18 +132,32 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
               </Disclosure>
             )}
           </div>
-        </div>
+        </aside>
       </div>
     </Container>
   )
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+/** The approved side-column card: what was logged (FR-02), the completion the rules found, and the status. */
+function DetailsCard({ d }: { d: InterventionDetailDto }) {
+  const { user } = useAuth()
+  const iv = d.intervention
+  const loggedAfter = daysBetween(iv.startDate, iv.loggedDate)
   return (
-    <div className="flex items-baseline gap-1.5">
-      <dt className="text-muted">{label}</dt>
-      <dd className="font-semibold text-ink">{children}</dd>
-    </div>
+    <Card className="p-6">
+      <Eyebrow className="mb-4">Intervention details</Eyebrow>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
+        <KeyValue label="Team">{user.screens.includes('teams') ? <Link to={`/teams/${d.team.id}`}>{d.team.name}</Link> : d.team.name}</KeyValue>
+        <KeyValue label="Owner">{iv.owner}</KeyValue>
+        <KeyValue label="Logged">
+          {formatShortDate(iv.loggedDate)}
+          {loggedAfter > 0 && <span className="block text-[12px] text-muted">{plural(loggedAfter, 'day')} after start</span>}
+        </KeyValue>
+        <KeyValue label="Check-in interval">Every {iv.checkInWeeks} weeks</KeyValue>
+        <KeyValue label="Completion">{iv.assessment.completion}</KeyValue>
+        <KeyValue label="Status">{iv.status}</KeyValue>
+      </dl>
+    </Card>
   )
 }
 
@@ -401,7 +400,7 @@ function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: 
   }
 
   return (
-    <Card className="mt-6 p-5 sm:p-6">
+    <Card className="mb-8 p-5 sm:p-6">
       <form onSubmit={submit} noValidate>
         <Eyebrow tone="brand">Correct this intervention</Eyebrow>
         <p className="mt-1 text-sm text-ink-soft">Fix details logged by mistake. Earlier values stay in the change history.</p>
@@ -470,7 +469,7 @@ function StopForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: () 
   }
 
   return (
-    <Card className="mt-6 p-5 sm:p-6">
+    <Card className="mb-8 p-5 sm:p-6">
       <form onSubmit={submit} noValidate>
         <Eyebrow tone="brand">Stop this intervention</Eyebrow>
         <p className="mt-1 max-w-2xl text-sm text-ink-soft">

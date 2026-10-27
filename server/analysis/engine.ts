@@ -124,10 +124,12 @@ export class Engine {
     return 'Partly carried out'
   }
 
-  /** Other interventions on the team, active in any after quarter, sharing the focus item or intended outcome. */
+  /** Other interventions on the team, active in any after quarter, sharing the focus item or intended outcome.
+   * Interventions logged during use never change an original intervention's result (PRD Section 8). */
   overlapsOf(iv: RawIntervention, after: string[]) {
     return [...this.interventions.values()].filter((o) => {
       if (o.id === iv.id || o.teamId !== iv.teamId) return false
+      if (o.loggedDuringUse && !iv.loggedDuringUse) return false
       if (o.assessedFocusItem !== iv.assessedFocusItem && o.assessedOutcome !== iv.assessedOutcome) return false
       return after.some((qid) => {
         const q = quarterById(qid)!
@@ -518,7 +520,7 @@ export class Engine {
       explanation: '',
       showYourWork: {
         data: [
-          `${team.name} (${team.function}, ${team.unitName}), about ${roundMembers} members on average.`,
+          privacyBlocked ? `${team.name} (${team.function}, ${team.unitName}), fewer than ${PRIVACY_MIN} members on average.` : `${team.name} (${team.function}, ${team.unitName}), about ${roundMembers} members on average.`,
           `Focus item ${focus} from the quarterly Q12 surveys; ${outcomeName} from weekly operational data rolled up by quarter.`,
           `Check-ins recorded: ${ivCheckIns.filter((c) => c.recordedDate && c.recordedDate <= this.currentDate).length}.`,
         ],
@@ -618,7 +620,9 @@ function explain(team: string, type: string, a: Assessment): string {
         ? `Here is what has changed so far. ${team} has ${nAfter} after quarter${a.plan.after.length === 1 ? '' : 's'}; a verdict needs more. Changes are shown with their ranges and no label.`
         : `Here is what has changed so far: no after quarter has arrived yet.${a.earliestVerdictDate ? ` The earliest verdict date is ${formatDate(a.earliestVerdictDate)}.` : ''}`
     case 'not-reportable':
-      return `${team}'s results are not reportable because they fall below the privacy minimum. ImpactLoop shows no numbers for this team, but the team can keep logging interventions and check-ins.`
+      return a.missing.some((m) => m.includes('fewer than'))
+        ? `${team}'s results are not reportable because the team is below the privacy minimum. ImpactLoop shows no numbers for this team, but it can keep logging interventions and check-ins.`
+        : `This intervention cannot be assessed: too few of ${team}'s baseline quarters met the privacy minimum. Its other results stay visible where they meet the minimum.`
     case 'unreliable':
       return `Here is what has changed so far. This intervention's dates or team history are unreliable, so the result stays descriptive.`
     case 'not-carried-out':

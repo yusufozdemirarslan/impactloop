@@ -25,6 +25,16 @@ model AppState {
   updatedAt           DateTime @updatedAt
 }
 
+/// Estimated AI spending per calendar month, from token counts (PRD Section 11). Kept across data resets.
+model AiSpend {
+  month     String   @id
+  usd       Float    @default(0)
+  calls     Int      @default(0)
+  /// Highest alert sent this month, in percent of the limit: 0, 50, 80 or 100.
+  alerted   Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
 // ---------- Organization ----------
 
 model Unit {

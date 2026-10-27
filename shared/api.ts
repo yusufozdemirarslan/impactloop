@@ -1,0 +1,259 @@
+// Response shapes of the JSON API, shared by the server and the front end.
+import type { dashboard, leaderDashboard, PlaybookCell, SummaryFacts, teamResults } from '../server/analysis/reports'
+import type { FunctionName, ItemId, OutcomeDef, Role } from './domain'
+import type { Assessment, CheckInDto, InterventionChart, InterventionSummary, SessionUser, TeamSummary, TrendPoint } from './types'
+
+export type { PlaybookCell, SummaryFacts }
+
+export interface MetaDto {
+  workspace: string
+  currentDate: string
+  loadedThrough: { id: string; label: string }
+  ruleVersion: string
+  dataRevision: number
+  syntheticNotice: string
+  gallupNotice: string
+  reviewQuestions: string[]
+  modes: { pauseVerdicts: boolean; limitToDescriptions: boolean }
+  items: { id: ItemId; name: string; level: string; foundation: boolean; wording: string }[]
+  outcomes: OutcomeDef[]
+  menu: { id: number; type: string; description: string; definitionOfDone: string; focusItem: ItemId; outcome: string; status: string }[]
+  quarters: { id: string; label: string; short: string }[]
+  units: { id: string; name: string }[]
+  teams: { id: string; name: string; unitId: string; function: FunctionName }[]
+}
+
+export interface MeDto {
+  user: SessionUser
+}
+
+/** Assessments may carry a reviewer-mode flag when verdicts are paused. */
+export type ShownAssessment = Assessment & { paused?: boolean }
+export type ShownIntervention = Omit<InterventionSummary, 'assessment'> & { assessment: ShownAssessment }
+
+export type TeamDashboardDto = { kind: 'teams' } & Omit<ReturnType<typeof dashboard>, 'recent'> & { recent: ShownIntervention[] }
+export type UnitDashboardDto = { kind: 'units' } & ReturnType<typeof leaderDashboard>
+export type DashboardDto = TeamDashboardDto | UnitDashboardDto
+
+export interface TeamsDto {
+  latestQuarter: string
+  teams: { team: TeamSummary; engagement: number | null; responseRate: number | null; interventions: number; latest: string | null }[]
+}
+
+export type TeamResultsDto = Omit<ReturnType<typeof teamResults>, 'interventions'> & { interventions: ShownIntervention[] }
+
+export interface InterventionsDto {
+  interventions: ShownIntervention[]
+}
+
+export interface DiscussionDto {
+  item: { id: string; name: string; wording: string }
+  paragraphs: string[]
+  reviewQuestions?: string[]
+  notice?: string
+}
+
+export interface InterventionDetailDto {
+  intervention: ShownIntervention
+  team: { id: string; name: string; function: FunctionName; unitName: string; suppressed: boolean }
+  charts: InterventionChart[]
+  checkIns: Omit<CheckInDto, 'quarter'>[]
+  history: { at: string; kind: string; field: string; from: string | null; to: string | null; affectsAssessment: boolean }[]
+  discussion: DiscussionDto | null
+}
+
+export interface CheckInRowDto {
+  id: number
+  number: number
+  dueDate: string
+  recordedDate: string | null
+  response: string | null
+  late: boolean
+  overdue: boolean
+  intervention: { id: string; typeLabel: string; teamId: string; teamName: string; status: string }
+}
+
+export interface CheckInsDto {
+  currentDate: string
+  reviewQuestions: string[]
+  due: CheckInRowDto[]
+  history: CheckInRowDto[]
+}
+
+export interface PlaybookDto {
+  outcome: string
+  paused: boolean
+  cells: PlaybookCell[]
+  menu: { type: string; description: string; focusItem: string; outcome: string; status: string }[]
+  withdrawals: { id?: number; type: string; function: string; reason?: string }[]
+}
+
+export interface LibraryDto {
+  entries: { id: string; category: string; title: string; body: string; source: string }[]
+  items: { id: ItemId; name: string; level: string; foundation: boolean; wording: string; discussion: string[] }[]
+  menu: { id: number; type: string; description: string; definitionOfDone: string; focusItem: string; outcome: string }[]
+  reviewQuestions: string[]
+  gallupNotice: string
+  gallupSource: string
+}
+
+export interface MenuDto {
+  menu: { id: number; type: string; description: string; definitionOfDone: string; focusItem: ItemId; outcome: string; status: string }[]
+  uncategorized: { id: string; otherName: string | null; teamId: string; teamName: string; startDate: string; focusItem: string; outcome: string }[]
+}
+
+export interface NotificationsDto {
+  notifications: { id: number; kind: string; text: string; link: string | null; createdAt: string; readAt: string | null }[]
+  unread: number
+}
+
+export type Wording = { intro: string; results: string; caveats: string; closing: string }
+
+export interface SummaryDto {
+  id: number
+  quarterId: string
+  quarterLabel: string
+  units: string[]
+  status: 'Draft' | 'Approved'
+  facts: SummaryFacts
+  wording: Wording
+  approvedAt: string | null
+  approvedBy: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SummariesDto {
+  summaries: SummaryDto[]
+  quarters: { id: string; label: string }[]
+}
+
+export interface AnswerVerdict {
+  interventionId: string
+  teamId: string
+  teamName: string
+  typeLabel: string
+  status: string
+  assessment: ShownAssessment
+  charts: InterventionChart[]
+  discussion: DiscussionDto | null
+}
+
+export interface AnswerDto {
+  id: number
+  conversationId: string
+  question: string
+  answerType: 'verdict' | 'completion' | 'trend' | 'playbook' | 'summary' | 'general' | 'decline' | 'clarify'
+  restatement: string
+  explanation: string | null
+  explanationSource: 'ai' | 'rule-based'
+  verdicts: AnswerVerdict[]
+  trend: { teamId: string; teamName: string; measure: string; measureName: string; granularity: 'quarter' | 'week'; suppressed: boolean; points: TrendPoint[] } | null
+  playbook: { outcome: string; cells: PlaybookCell[]; minimumTeams: number } | null
+  summary: { facts: SummaryFacts; approvedId: number | null } | null
+  library: { id: string; title: string; body: string; source: string }[]
+  decline: { reason: string; alternative: string } | null
+  clarifyingQuestion: string | null
+  notes: string[]
+  checkStatus: 'passed' | 'rewritten' | 'rule-based-only' | 'withheld'
+  model: string
+  synthetic: boolean
+  fromCache: boolean
+  latencyMs: number
+  retracted?: boolean
+}
+
+export interface ReviewItemDto {
+  id: number
+  reason: string
+  status: 'Open' | 'Confirmed' | 'Corrected' | 'Retracted'
+  receivedAt: string
+  dueBy: string
+  reviewNote: string | null
+  reviewedAt: string | null
+  query: {
+    id: number
+    question: string
+    askerRole: Role
+    answerType: string
+    checkStatus: string
+    checkNotes: string[]
+    explanation: string | null
+    restatement: string | null
+    verdicts: { interventionId: string; teamName: string; typeLabel: string; stateLabel: string; tier: number; confidence: string | null }[]
+    flagReason: string | null
+    model: string | null
+    retracted: boolean
+  }
+}
+
+export interface RiskDto {
+  id: string
+  description: string
+  harmed: string
+  likelihood: 'Low' | 'Medium' | 'High'
+  harm: 'Low' | 'Medium' | 'High'
+  signal: string
+  correction: string
+  owner: string
+  lastTest: string
+  status: string
+  reviewDate: string
+}
+
+export interface AdminUsersDto {
+  users: { id: number; name: string; email: string; role: Role; roleLabel: string; active: boolean; unitIds: string[]; teamIds: string[]; lastLoginAt: string | null }[]
+  units: { id: string; name: string }[]
+  teams: { id: string; name: string; unitId: string }[]
+}
+
+export interface LoadCheck {
+  check: string
+  passed: boolean
+  errors: string[]
+}
+
+export interface AdminDataDto {
+  currentDate: string
+  loadedThrough: string
+  quarters: { id: string; label: string }[]
+  next: { id: string; label: string; arrives: string; prepared: boolean } | null
+  loads: { id: number; quarterId: string | null; action: string; status: string; checks: LoadCheck[]; errors: string | null; createdAt: string }[]
+  counts: { teams: number; weeks: number; interventions: number; users: number }
+  /** Estimated AI spending this calendar month against the limit (PRD Section 11). */
+  ai: { month: string; spentUsd: number; calls: number; limitUsd: number; paused: boolean } | null
+}
+
+export interface DataGuideDto {
+  truth: {
+    organization: string
+    generated_with: { seed: number; rules: string; current_date: string; history: string }
+    vocabulary: Record<string, string>
+    starting_levels: Record<string, number>
+    company_wide_events: { date: string; event: string; effect: string }[]
+    totals: Record<string, number>
+    false_start_test: { groups: { group: string; assessed: number; improvements: number; rate: number; passed: boolean }[]; passed: boolean }
+    decisions: {
+      decision: string
+      team: string
+      unit: string
+      intervention: string
+      focus_item: string
+      intended_outcome: string
+      start_date: string
+      kind: string
+      story: string
+      question: string
+      expected_verdict: string
+      expected_tier: number
+      expected_confidence: string | null
+      expected_next_step: string
+      metrics: { metric: string; metric_name: string; approximate_size: number | null; likely_range: [number, number] | null; normal_variation: number | null; size_to_variation_ratio: number | null }[]
+    }[]
+    after_two_quarters: { decision: string; team: string; expected_verdict: string; expected_tier: number; expected_confidence: string }[]
+    expected_after_each_added_quarter: { quarter_added: string; current_date: string; verdict_counts: Record<string, number>; planted: { decision: string; team: string; result: string; next_step: string }[] }[]
+    limitations: string[]
+  }
+  contract: Record<string, { file: string; description: string; columns: { name: string; type: string; required: boolean; description: string; unit?: string; allowed?: string[] }[] }>
+  reports: { id: number; kind: string; passed: boolean; createdAt: string; summary: Record<string, unknown> }[]
+}

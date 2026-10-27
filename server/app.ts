@@ -1,0 +1,146 @@
+// The ImpactLoop web server: API under /api, the React app for every other path. Every page and
+// API route is protected on the server; roles and data scope are enforced here, not in the UI.
+import { readFileSync, existsSync } from 'node:fs'
+import type { Server } from 'node:http'
+import { join } from 'node:path'
+import express, { type NextFunction, type Request, type Response } from 'express'
+import session from 'express-session'
+import helmet from 'helmet'
+import passport from 'passport'
+import { canOpen, ROLE_HOME, screenForPath } from '../shared/access'
+import { configurePassport, PrismaSessionStore, SESSION_HOURS } from './auth'
+import { AzureLlm, type LlmClient } from './agent/llm'
+import { MeteredLlm } from './agent/metered'
+import type { Db } from './db'
+import type { Config } from './env'
+import { adminRoutes } from './routes/admin'
+import { askRoutes } from './routes/ask'
+import { authRoutes } from './routes/auth'
+import { readRoutes } from './routes/read'
+import { reviewRoutes } from './routes/review'
+import { summaryRoutes } from './routes/summaries'
+import { writeRoutes } from './routes/write'
+import { Services } from './services'
+
+export type Mode = 'dev' | 'prod' | 'test'
+
+export interface AppOptions {
+  db: Db
+  cfg: Config
+  mode: Mode
+  llm?: LlmClient
+  httpServer?: Server
+}
+
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+/** CSRF defence on top of SameSite=Strict cookies: same-origin writes with JSON bodies only. */
+function sameOriginJson(req: Request, res: Response, next: NextFunction) {
+  if (!WRITE_METHODS.has(req.method)) return next()
+  const origin = req.get('origin')
+  if (origin) {
+    let host = ''
+    try {
+      host = new URL(origin).host
+    } catch {
+      /* invalid origin */
+    }
+    if (host !== req.get('host')) return void res.status(403).json({ error: 'Cross-site requests are not allowed.' })
+  }
+  const length = Number(req.get('content-length') ?? 0)
+  if (length > 0 && !req.is('application/json')) return void res.status(415).json({ error: 'Send JSON.' })
+  next()
+}
+
+export async function createApp(opts: AppOptions) {
+  const { db, cfg, mode } = opts
+  // Every AI call is metered against the monthly spending limit (PRD Section 11).
+  const llm = new MeteredLlm(opts.llm ?? new AzureLlm(cfg), db, cfg)
+  const services = new Services(db, cfg, llm)
+  const app = express()
+  app.disable('x-powered-by')
+  app.use(helmet({ contentSecurityPolicy: mode === 'prod' ? undefined : false, crossOriginEmbedderPolicy: false }))
+  app.use(express.json({ limit: '64kb' }))
+  app.use(
+    session({
+      name: 'impactloop.sid',
+      secret: cfg.sessionSecret,
+      store: new PrismaSessionStore(db),
+      resave: false,
+      saveUninitialized: false,
+      rolling: true,
+      cookie: { httpOnly: true, sameSite: 'strict', secure: cfg.appEnv === 'production' && process.env.COOKIE_SECURE !== 'false', maxAge: SESSION_HOURS * 3600_000 },
+    }),
+  )
+  configurePassport(db)
+  app.use(passport.initialize())
+  app.use(passport.session())
+
+  app.get('/api/health', (_req, res) => void res.json({ ok: true }))
+  app.use('/api', sameOriginJson)
+  app.use('/api/auth', authRoutes(services))
+  app.use('/api', readRoutes(services), writeRoutes(services), reviewRoutes(services), adminRoutes(services), summaryRoutes(services), askRoutes(services))
+  app.use('/api', (_req, res) => void res.status(404).json({ error: 'Not found.' }))
+
+  // ---------- The React app ----------
+  let render: (url: string) => Promise<string>
+  if (mode === 'dev') {
+    const { createServer } = await import('vite')
+    const vite = await createServer({ server: { middlewareMode: true, hmr: opts.httpServer ? { server: opts.httpServer } : undefined }, appType: 'custom' })
+    app.use(vite.middlewares)
+    render = (url) => vite.transformIndexHtml(url, readFileSync('index.html', 'utf8'))
+  } else if (mode === 'prod') {
+    const dist = join(process.cwd(), 'dist')
+    if (!existsSync(join(dist, 'index.html'))) throw new Error('No production build found. Run "npm run build" first, or use "npm start".')
+    app.use(express.static(dist, { index: false, maxAge: '1h' }))
+    const html = readFileSync(join(dist, 'index.html'), 'utf8')
+    render = async () => html
+  } else {
+    render = async () => '<!doctype html><html lang="en"><head><title>ImpactLoop</title></head><body><div id="root"></div></body></html>'
+  }
+
+  const page = async (res: Response, url: string, status = 200) => {
+    res.status(status).type('html').send(await render(url))
+  }
+
+  app.get(/.*/, async (req, res, next) => {
+    try {
+      const path = req.path.length > 1 ? req.path.replace(/\/+$/, '') : req.path
+      if (path.startsWith('/api')) return next()
+      const user = req.user
+      if (path === '/login') return user?.noticeAccepted ? void res.redirect(302, ROLE_HOME[user.role]) : page(res, req.originalUrl)
+      if (!user) return void res.redirect(302, `/login?next=${encodeURIComponent(req.originalUrl)}`)
+      if (path === '/welcome') return user.noticeAccepted ? void res.redirect(302, ROLE_HOME[user.role]) : page(res, req.originalUrl)
+      if (!user.noticeAccepted) return void res.redirect(302, `/welcome?next=${encodeURIComponent(req.originalUrl)}`)
+      const screen = screenForPath(path)
+      if (!screen) return page(res, req.originalUrl, 404)
+      if (!canOpen(user.role, screen)) return page(res, req.originalUrl, 403)
+      // Detail pages are checked against the user's data scope too.
+      const scope = await services.scope(user)
+      const team = /^\/teams\/([A-Z]{1,2})$/.exec(path)?.[1]
+      if (team) {
+        if (!(await db.team.findUnique({ where: { id: team } }))) return page(res, req.originalUrl, 404)
+        if (!scope.teamIds.has(team)) return page(res, req.originalUrl, 403)
+      }
+      const ivId = /^\/interventions\/(IL-\d+)$/.exec(path)?.[1]
+      if (ivId) {
+        const iv = await db.intervention.findUnique({ where: { id: ivId } })
+        if (!iv) return page(res, req.originalUrl, 404)
+        if (!scope.teamIds.has(iv.teamId)) return page(res, req.originalUrl, 403)
+      }
+      return page(res, req.originalUrl)
+    } catch (e) {
+      next(e)
+    }
+  })
+
+  app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+    const status = (err as { status?: number }).status ?? 500
+    if (status >= 500) console.error(`[${new Date().toISOString()}] ${req.method} ${req.path}: ${(err as Error).message}`)
+    if (res.headersSent) return
+    if (req.path.startsWith('/api') || req.accepts(['json', 'html']) === 'json') return void res.status(status).json({ error: status >= 500 ? 'Something went wrong on the server. Try again.' : (err as Error).message })
+    res.status(status).type('text').send('Something went wrong on the server. Try again.')
+  })
+
+  return { app, services }
+}

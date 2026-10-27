@@ -1,0 +1,236 @@
+// Intervention dashboard (FR-13): one row per team in scope, listed alphabetically and never sorted,
+// ranked or scored, with interventions, completion, latest verdict and logging completeness; notices
+// for overdue check-ins and uncategorized "Other" entries; and unit-level figures only for leaders.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { quarterById } from '../../shared/calendar'
+import { daysBetween } from '../../shared/dates'
+import { EMAIL, startApp, type Client } from '../helpers/app'
+
+const COMPLETIONS = ['Carried out', 'Partly carried out', 'Not carried out', 'Completion unknown', 'Not yet assessed']
+const MIN_TEAMS = 4
+
+let app: Awaited<ReturnType<typeof startApp>>
+let hrbp: Client
+let hrbp2: Client
+let leader: Client
+let currentDate: string
+/** Interventions each HR business partner can see, with their current assessments. */
+let mine: any[]
+let theirs: any[]
+let teams: { id: string; name: string; unitId: string }[]
+let checkIns: { interventionId: string; dueDate: string; recordedDate: string | null }[]
+
+beforeAll(async () => {
+  app = await startApp()
+  hrbp = await app.as(EMAIL.hrbp)
+  hrbp2 = await app.as(EMAIL.hrbp2)
+  leader = await app.as(EMAIL.leader)
+  currentDate = (await hrbp.get('/api/meta')).json.currentDate
+  mine = (await hrbp.get('/api/interventions')).json.interventions
+  theirs = (await hrbp2.get('/api/interventions')).json.interventions
+  teams = await app.db.team.findMany({ select: { id: true, name: true, unitId: true } })
+  checkIns = await app.db.checkIn.findMany({ select: { interventionId: true, dueDate: true, recordedDate: true } })
+})
+afterAll(async () => app?.close())
+
+const alphabetical = (names: string[]) => [...names].sort((a, b) => a.localeCompare(b))
+const recordedFor = (ids: Set<string>) => checkIns.filter((c) => ids.has(c.interventionId) && c.recordedDate !== null && c.recordedDate <= currentDate)
+const onTime = (rec: typeof checkIns) => rec.filter((c) => daysBetween(c.dueDate, c.recordedDate!) <= 7).length
+const overdueFor = (id: string) => checkIns.filter((c) => c.interventionId === id && !(c.recordedDate && c.recordedDate <= currentDate) && c.dueDate < currentDate).length
+
+/** Every key anywhere in a JSON value. */
+function keysDeep(v: unknown, out = new Set<string>()): Set<string> {
+  if (Array.isArray(v)) for (const x of v) keysDeep(x, out)
+  else if (v && typeof v === 'object')
+    for (const [k, x] of Object.entries(v)) {
+      out.add(k)
+      keysDeep(x, out)
+    }
+  return out
+}
+
+describe('FR-13 intervention dashboard', () => {
+  it('lists exactly the 24 Ashford and Bellmont teams alphabetically for their HR business partner', async () => {
+    const d = await hrbp.get('/api/dashboard')
+    expect(d.status).toBe(200)
+    expect(d.json.kind).toBe('teams')
+    const expected = teams.filter((t) => t.unitId === 'ashford' || t.unitId === 'bellmont')
+    expect(expected).toHaveLength(24)
+    const rows = d.json.rows
+    expect(rows).toHaveLength(24)
+    expect(rows.map((r: any) => r.team.id).sort()).toEqual(expected.map((t) => t.id).sort())
+    const names = rows.map((r: any) => r.team.name)
+    expect(names).toEqual(alphabetical(names))
+    expect(names[0]).toBe('Team A')
+    expect(names[names.length - 1]).toBe('Team Z')
+    expect(d.json.kpis.teams).toBe(24)
+  })
+
+  it('gives each team its interventions, completion, latest verdict and logging completeness', async () => {
+    const d = (await hrbp.get('/api/dashboard')).json
+    expect(d.latestAnnualSurvey).toBe('Q4 2025')
+    const annual = quarterById('2025Q4')!
+    for (const row of d.rows) {
+      const id = row.team.id
+      const own = mine.filter((iv) => iv.teamId === id)
+      expect(row.interventions.map((x: any) => x.id).sort(), id).toEqual(own.map((x) => x.id).sort())
+      for (const x of row.interventions) expect(x.typeLabel, id).toBe(own.find((o) => o.id === x.id).typeLabel)
+
+      // Latest verdict and its completion: the most recently started intervention.
+      expect(own.length, id).toBeGreaterThan(0)
+      const newest = own.reduce((m, iv) => (iv.startDate > m ? iv.startDate : m), '')
+      expect(own.filter((iv) => iv.startDate === newest).map((iv) => iv.id), id).toContain(row.latest.id)
+      const latest = own.find((iv) => iv.id === row.latest.id)
+      expect(COMPLETIONS, id).toContain(row.latest.completion)
+      expect(row.latest.completion, id).toBe(latest.assessment.completion)
+      expect(row.latest.stateLabel, id).toBe(latest.assessment.stateLabel)
+      expect(row.latest.label, id).toBe(latest.assessment.label ?? null)
+      expect(row.latest.tier, id).toBe(latest.assessment.tier)
+
+      // Logging completeness: an intervention logged since the latest annual survey, and the on-time check-in share.
+      expect(typeof row.loggedSinceAnnual, id).toBe('boolean')
+      const logged = own.map((iv) => iv.loggedDate as string)
+      if (logged.some((x) => x >= annual.arrives)) expect(row.loggedSinceAnnual, id).toBe(true)
+      else if (logged.every((x) => x < annual.surveyOpens)) expect(row.loggedSinceAnnual, id).toBe(false)
+      const rec = recordedFor(new Set(own.map((iv) => iv.id)))
+      if (rec.length === 0) expect(row.onTimeShare, id).toBeNull()
+      else expect(row.onTimeShare, id).toBeCloseTo(onTime(rec) / rec.length, 10)
+    }
+    const byId = new Map(d.rows.map((r: any) => [r.team.id, r]))
+    expect(byId.get('C')).toMatchObject({ loggedSinceAnnual: true, latest: { id: 'IL-1042', label: 'Meaningful improvement', completion: 'Carried out', tier: 3 } })
+    expect(byId.get('D')).toMatchObject({ loggedSinceAnnual: false, latest: { id: 'IL-0984', label: 'Decline' } })
+    expect(byId.get('M')).toMatchObject({ loggedSinceAnnual: true, latest: { id: 'IL-1077', label: null, stateLabel: 'Below the evidence minimum', completion: 'Not yet assessed' } })
+    expect(byId.get('K')).toMatchObject({ latest: { id: 'IL-1051', label: null, stateLabel: 'Not reportable' } })
+    expect(d.kpis.loggedSinceAnnual).toBe(d.rows.filter((r: any) => r.loggedSinceAnnual).length)
+    expect(d.rows.some((r: any) => r.onTimeShare !== null && r.onTimeShare < 1)).toBe(true)
+  })
+
+  it('cannot be sorted, ranked or scored', async () => {
+    const base = (await hrbp.get('/api/dashboard')).json
+    const order = base.rows.map((r: any) => r.team.id)
+    for (const q of ['?sort=verdict', '?sort=-name', '?sort=onTimeShare&order=desc', '?orderBy=interventions&direction=desc', '?sort=latest&rank=true']) {
+      const r = await hrbp.get(`/api/dashboard${q}`)
+      expect(r.status, q).toBe(200)
+      expect(r.json.rows.map((x: any) => x.team.id), q).toEqual(order)
+    }
+    expect([...keysDeep(base)].filter((k) => /rank|score|percentile|quartile|position/i.test(k))).toEqual([])
+  })
+
+  it('raises notices for overdue check-ins and uncategorized "Other" entries', async () => {
+    const d = (await hrbp.get('/api/dashboard')).json
+    const ids = new Set(mine.map((iv) => iv.id))
+    for (const n of d.notices) expect(ids.has(n.interventionId), n.interventionId).toBe(true)
+
+    // Overdue: check-ins past their due date and not recorded, on interventions still active.
+    const overdue = new Map(mine.filter((iv) => iv.status === 'Active').map((iv) => [iv.id as string, overdueFor(iv.id)] as const).filter(([, n]) => n > 0))
+    expect(overdue.size).toBeGreaterThan(0)
+    const overdueNotices = d.notices.filter((n: any) => n.kind === 'overdue')
+    expect(overdueNotices.map((n: any) => n.interventionId).sort()).toEqual([...overdue.keys()].sort())
+    for (const n of overdueNotices) expect(n.link).toBe('/check-ins')
+    for (const row of d.rows) {
+      const n = mine.filter((iv) => iv.teamId === row.team.id).reduce((s, iv) => s + (overdue.get(iv.id) ?? 0), 0)
+      expect(row.overdue, row.team.id).toBe(n)
+    }
+    expect(d.kpis.overdue).toBe([...overdue.values()].reduce((a, b) => a + b, 0))
+
+    // Uncategorized "Other" entries: they wait for an HR business partner before joining the playbook.
+    const others = await app.db.intervention.findMany({ where: { type: 'Other', playbookCategory: null, teamId: { in: [...new Set(mine.map((iv) => iv.teamId as string))] } }, select: { id: true } })
+    expect(others.map((o) => o.id).sort()).toEqual(['IL-0995', 'IL-1068'])
+    const uncategorized = d.notices.filter((n: any) => n.kind === 'uncategorized')
+    expect(uncategorized.map((n: any) => n.interventionId).sort()).toEqual(['IL-0995', 'IL-1068'])
+    for (const n of uncategorized) expect(n.link).toBe('/menu')
+  })
+
+  it('shows a manager only their own teams', async () => {
+    const m = await app.as(EMAIL.manager)
+    const d = (await m.get('/api/dashboard')).json
+    expect(d.kind).toBe('teams')
+    expect(d.rows.map((r: any) => r.team.id)).toEqual(['C', 'G'])
+    expect(d.kpis.teams).toBe(2)
+    const allowed = new Set(mine.filter((iv) => iv.teamId === 'C' || iv.teamId === 'G').map((iv) => iv.id))
+    expect(d.kpis.interventions).toBe(allowed.size)
+    expect(d.rows.flatMap((r: any) => r.interventions.map((x: any) => x.id)).sort()).toEqual([...allowed].sort())
+    for (const n of d.notices) expect(allowed.has(n.interventionId), n.interventionId).toBe(true)
+    expect(d.notices.map((n: any) => n.kind).sort()).toEqual(['overdue', 'uncategorized'])
+    for (const x of d.recent) expect(['C', 'G']).toContain(x.teamId)
+    expect(JSON.stringify(d)).not.toMatch(/Team (?![CG]\b)[A-Z]{1,2}\b/)
+
+    for (const [email, only] of [
+      [EMAIL.managerD, 'D'],
+      [EMAIL.managerQQ, 'QQ'],
+    ] as const) {
+      const other = (await (await app.as(email)).get('/api/dashboard')).json
+      expect(other.rows.map((r: any) => r.team.id), email).toEqual([only])
+    }
+  })
+
+  it('shows leaders units only, with figures hidden when they cover fewer than 4 teams', async () => {
+    const r = await leader.get('/api/dashboard')
+    expect(r.status).toBe(200)
+    const d = r.json
+    expect(d.kind).toBe('units')
+    expect(d.rows).toBeUndefined()
+    expect(d.notices).toBeUndefined()
+    expect(d.recent).toBeUndefined()
+    const text = JSON.stringify(d)
+    expect(text).not.toMatch(/Team [A-Z]{1,2}\b/)
+    expect(text).not.toMatch(/\bIL-\d{4}\b/)
+    expect([...keysDeep(d)].filter((k) => /^(team|teamId|teamName|interventions?|latest)$/.test(k))).toEqual([])
+
+    const units = await app.db.unit.findMany()
+    expect(d.units.map((u: any) => u.unitName)).toEqual(alphabetical(units.map((u) => u.name)))
+    const all = [...mine, ...theirs].filter((iv) => !iv.loggedDuringUse)
+    const teamOf = new Map(all.map((iv) => [iv.id as string, iv.teamId as string]))
+    for (const u of d.units) {
+      const unitTeams = new Set(teams.filter((t) => t.unitId === u.unitId).map((t) => t.id))
+      expect(u.teams, u.unitName).toBe(unitTeams.size)
+      const ivs = all.filter((iv) => unitTeams.has(iv.teamId))
+      const withIv = new Set(ivs.map((iv) => iv.teamId)).size
+      const ok = withIv >= MIN_TEAMS
+      expect(u.teamsWithInterventions, u.unitName).toBe(ok ? withIv : null)
+      const improved = new Set(ivs.filter((iv) => iv.assessment.label === 'Meaningful improvement').map((iv) => iv.teamId)).size
+      expect(u.improvementTeams, u.unitName).toBe(ok && improved >= MIN_TEAMS ? improved : null)
+
+      const rec = recordedFor(new Set(ivs.map((iv) => iv.id)))
+      if (u.onTimeShare !== null) {
+        expect(new Set(rec.map((c) => teamOf.get(c.interventionId))).size, u.unitName).toBeGreaterThanOrEqual(MIN_TEAMS)
+        expect(u.onTimeShare, u.unitName).toBeCloseTo(onTime(rec) / rec.length, 10)
+      }
+      const assessed = ivs.filter((iv) => iv.assessment.completion !== 'Not yet assessed' && iv.status !== 'Stopped')
+      if (u.carriedOutShare !== null) {
+        expect(new Set(assessed.map((iv) => iv.teamId)).size, u.unitName).toBeGreaterThanOrEqual(MIN_TEAMS)
+        expect(u.carriedOutShare, u.unitName).toBeCloseTo(assessed.filter((iv) => iv.assessment.completion === 'Carried out').length / assessed.length, 10)
+      }
+    }
+    // The minimum is exercised: Ashford has a meaningful improvement on fewer than 4 teams.
+    expect(d.units.find((u: any) => u.unitId === 'ashford').improvementTeams).toBeNull()
+    expect(d.units.some((u: any) => u.improvementTeams !== null)).toBe(true)
+
+    // Leaders have no team-level views at all.
+    for (const path of ['/api/teams', '/api/teams/C', '/api/interventions', '/api/check-ins', '/api/interventions/IL-1042']) expect((await leader.get(path)).status, path).toBe(403)
+  })
+
+  it('is not offered to reviewers or administrators', async () => {
+    for (const email of [EMAIL.reviewer, EMAIL.admin]) expect((await (await app.as(email)).get('/api/dashboard')).status, email).toBe(403)
+    expect((await app.client().get('/api/dashboard')).status).toBe(401)
+  })
+
+  it('updates its notices when an "Other" entry is categorized or a new one is logged', async () => {
+    const cat = await hrbp.post('/api/interventions/IL-0995/categorize', { category: 'Recognition routine' })
+    expect(cat.status).toBe(200)
+    const log = await hrbp.post('/api/interventions', { teamIds: ['A'], type: 'Other', otherName: 'Lunch and learn', focusItem: 'Q12', outcome: 'turnover', startDate: currentDate, owner: 'Team member', checkInWeeks: 4 })
+    expect(log.status).toBe(201)
+    const id: string = log.json.created[0].id
+    expect(Number(id.replace('IL-', ''))).toBeGreaterThan(1100)
+
+    const d = (await hrbp.get('/api/dashboard')).json
+    const uncategorized = d.notices.filter((n: any) => n.kind === 'uncategorized').map((n: any) => n.interventionId)
+    expect(uncategorized).not.toContain('IL-0995')
+    expect(uncategorized).toContain('IL-1068')
+    expect(uncategorized).toContain(id)
+    const rowA = d.rows.find((r: any) => r.team.id === 'A')
+    expect(rowA.interventions.map((x: any) => x.id)).toContain(id)
+    expect(rowA.loggedSinceAnnual).toBe(true)
+    expect(d.rows.map((r: any) => r.team.name)).toEqual(alphabetical(d.rows.map((r: any) => r.team.name)))
+  })
+})

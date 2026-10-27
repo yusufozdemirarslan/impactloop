@@ -12,6 +12,7 @@
     "dev": "tsx watch --clear-screen=false server/index.ts",
     "start": "vite build && tsx server/index.ts --prod",
     "build": "tsc -b && vite build",
+    "lint:content": "tsx scripts/lint-content.ts",
     "typecheck": "tsc -b",
     "db:migrate": "prisma migrate deploy",
     "db:generate": "prisma generate",
@@ -26,10 +27,11 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:live": "vitest run --project live",
-    "test:e2e": "playwright test --project=chromium",
-    "test:e2e:full": "playwright test",
+    "test:e2e": "tsx scripts/e2e-prep.ts && playwright test --project=chromium",
+    "test:e2e:full": "tsx scripts/e2e-prep.ts && playwright test",
     "verify": "tsx scripts/verify.ts",
-    "verify:full": "tsx scripts/verify.ts full"
+    "verify:full": "tsx scripts/verify.ts full",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",

@@ -1,0 +1,280 @@
+// Read-only routes behind each screen. Role and data scope are enforced here, on the server.
+import { Router, type Response } from 'express'
+import { quarterById } from '../../shared/calendar'
+import { OUTCOMES, REVIEW_QUESTIONS, SYNTHETIC_NOTICE, isItem, type MeasureId } from '../../shared/domain'
+import type { Assessment, InterventionChart } from '../../shared/types'
+import type { AuthUser } from '../auth'
+import { requireRole } from '../auth'
+import { isLate } from '../analysis/checkins'
+import type { Engine } from '../analysis/engine'
+import { dashboard, interventionList, interventionSummary, leaderDashboard, playbook, quarterTrend, teamResults, weekTrend } from '../analysis/reports'
+import { WORKSPACE } from '../data/org'
+import type { Services } from '../services'
+import { userOf } from '../services'
+
+/** Reviewer mode "pause verdicts" (FR-24): results stay descriptive, with no label, tier or confidence. */
+export function applyModes(a: Assessment, modes: { pauseVerdicts: boolean }): Assessment & { paused?: boolean } {
+  if (!modes.pauseVerdicts || a.state !== 'verdict') return a
+  return {
+    ...a,
+    paused: true,
+    label: undefined,
+    tier: 1,
+    tierName: 'Descriptive',
+    confidence: undefined,
+    confidenceReasons: [],
+    stateLabel: 'Verdicts paused by reviewers',
+    direction: 'no verdict',
+    lines: a.lines.map((l) => ({ ...l, meaningful: false, direction: 'no meaningful change', matchedSimilarTeams: false, matchedBroaderTrend: false })),
+    nextStep: 'Continue; reviewers have paused verdicts',
+    nextStepReason: 'Reviewers paused verdicts while they check answers. Changes are shown with their ranges only.',
+    expansionQualifies: false,
+    explanation: 'Reviewers have paused verdicts. Here is what has changed so far, shown with likely ranges and no label.',
+  }
+}
+
+export async function modesOf(s: Services) {
+  const st = await s.data.state()
+  return { pauseVerdicts: st.pauseVerdicts, limitToDescriptions: st.limitToDescriptions }
+}
+
+export async function teamInScope(s: Services, user: AuthUser, teamId: string) {
+  return (await s.scope(user)).teamIds.has(teamId)
+}
+
+/** Loads an intervention the user may see, or answers 404/403. */
+export async function scopedIntervention(s: Services, user: AuthUser, id: string, res: Response) {
+  const iv = await s.db.intervention.findUnique({ where: { id } })
+  if (!iv) return void res.status(404).json({ error: 'No intervention with that id.' })
+  if (!(await teamInScope(s, user, iv.teamId))) return void res.status(403).json({ error: 'This intervention is outside your teams.' })
+  return iv
+}
+
+export function readRoutes(s: Services) {
+  const r = Router()
+  const work = requireRole('hrbp', 'manager')
+
+  r.get('/meta', requireRole(), async (req, res) => {
+    const user = userOf(req)
+    const st = await s.data.state()
+    const scope = await s.scope(user)
+    const items = await s.db.gallupItem.findMany({ orderBy: { sortOrder: 'asc' } })
+    const menu = await s.db.menuOption.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] })
+    const quarters = await s.db.quarter.findMany({ where: { loaded: true }, orderBy: { id: 'asc' } })
+    const units = await s.db.unit.findMany({ where: { id: { in: [...scope.unitIds] } }, orderBy: { name: 'asc' } })
+    const gallup = JSON.parse((await s.db.referenceDoc.findUniqueOrThrow({ where: { key: 'gallup' } })).content)
+    const teams = await s.db.team.findMany({ where: { id: { in: [...scope.teamIds] } }, orderBy: { name: 'asc' } })
+    res.json({
+      workspace: WORKSPACE,
+      currentDate: st.currentDate,
+      loadedThrough: { id: st.loadedThrough, label: quarterById(st.loadedThrough)!.label },
+      ruleVersion: st.ruleVersion,
+      dataRevision: st.dataRevision,
+      syntheticNotice: SYNTHETIC_NOTICE,
+      gallupNotice: gallup.notice,
+      reviewQuestions: REVIEW_QUESTIONS,
+      modes: { pauseVerdicts: st.pauseVerdicts, limitToDescriptions: st.limitToDescriptions },
+      items: items.map((i) => ({ id: i.id, name: i.name, level: i.level, foundation: i.foundation, wording: i.wording })),
+      outcomes: OUTCOMES,
+      menu: menu.map((m) => ({ id: m.id, type: m.type, description: m.description, definitionOfDone: m.definitionOfDone, focusItem: m.focusItem, outcome: m.outcome, status: m.status })),
+      quarters: quarters.map((q) => ({ id: q.id, label: q.label, short: q.short })),
+      units: units.map((u) => ({ id: u.id, name: u.name })),
+      teams: teams.map((t) => ({ id: t.id, name: t.name, unitId: t.unitId, function: t.function })),
+    })
+  })
+
+  r.get('/dashboard', requireRole('hrbp', 'manager', 'leader'), async (req, res) => {
+    const user = userOf(req)
+    const engine = await s.data.engine()
+    const scope = await s.scope(user)
+    const modes = await modesOf(s)
+    if (user.role === 'leader') {
+      const l = leaderDashboard(engine, scope.unitIds)
+      return void res.json({ kind: 'units', ...l, units: modes.pauseVerdicts ? l.units.map((u) => ({ ...u, improvementTeams: null })) : l.units })
+    }
+    const d = dashboard(engine, scope.teamIds, user.role === 'hrbp')
+    if (!modes.pauseVerdicts) return void res.json({ kind: 'teams', ...d })
+    res.json({
+      kind: 'teams',
+      ...d,
+      kpis: { ...d.kpis, verdicts: null, improvements: null },
+      recent: d.recent.map((x) => ({ ...x, assessment: applyModes(x.assessment, modes) })),
+      rows: d.rows.map((row) => ({ ...row, latest: row.latest && { ...row.latest, label: null, tier: row.latest.state === 'verdict' ? 1 : row.latest.tier, stateLabel: row.latest.state === 'verdict' ? 'Verdicts paused by reviewers' : row.latest.stateLabel } })),
+    })
+  })
+
+  r.get('/teams', work, async (req, res) => {
+    const engine = await s.data.engine()
+    const scope = await s.scope(userOf(req))
+    const modes = await modesOf(s)
+    const rows = [...scope.teamIds]
+      .map((id) => {
+        const tr = teamResults(engine, id)
+        return {
+          team: tr.team,
+          engagement: tr.engagement.value,
+          responseRate: tr.responseRate,
+          interventions: tr.interventions.length,
+          latest: tr.interventions.length ? applyModes(tr.interventions[tr.interventions.length - 1].assessment, modes).stateLabel : null,
+        }
+      })
+      .sort((a, b) => a.team.name.localeCompare(b.team.name, 'en', { numeric: true }))
+    res.json({ latestQuarter: quarterById(engine.panel.quarterIds[engine.panel.quarterIds.length - 1])!.label, teams: rows })
+  })
+
+  r.get('/teams/:id', work, async (req, res) => {
+    const id = String(req.params.id)
+    const engine = await s.data.engine()
+    if (!engine.teams.has(id)) return void res.status(404).json({ error: 'No team with that id.' })
+    if (!(await teamInScope(s, userOf(req), id))) return void res.status(403).json({ error: 'This team is outside your scope.' })
+    const modes = await modesOf(s)
+    const tr = teamResults(engine, id)
+    res.json({ ...tr, interventions: tr.interventions.map((x) => ({ ...x, assessment: applyModes(x.assessment, modes) })) })
+  })
+
+  r.get('/teams/:id/trend', work, async (req, res) => {
+    const id = String(req.params.id)
+    const measure = String(req.query.measure ?? '')
+    const granularity = req.query.granularity === 'week' ? 'week' : 'quarter'
+    const engine = await s.data.engine()
+    if (!engine.teams.has(id)) return void res.status(404).json({ error: 'No team with that id.' })
+    if (!(await teamInScope(s, userOf(req), id))) return void res.status(403).json({ error: 'This team is outside your scope.' })
+    const weekly = ['absenteeism', 'productivity', 'csat', 'workCompleted', 'members']
+    if (granularity === 'week' && !weekly.includes(measure)) return void res.status(400).json({ error: 'Weekly trends exist for absenteeism, productivity, csat, workCompleted and members.' })
+    if (granularity === 'quarter' && !(isItem(measure) || ['turnover', 'absenteeism', 'productivity', 'csat', 'engagement', 'response'].includes(measure))) return void res.status(400).json({ error: 'Unknown measure.' })
+    const points = granularity === 'week' ? weekTrend(engine, id, measure as 'absenteeism') : quarterTrend(engine, id, measure as MeasureId)
+    res.json({ team: id, measure, granularity, points })
+  })
+
+  r.get('/interventions', work, async (req, res) => {
+    const engine = await s.data.engine()
+    const scope = await s.scope(userOf(req))
+    const modes = await modesOf(s)
+    res.json({ interventions: interventionList(engine, scope.teamIds).map((x) => ({ ...x, assessment: applyModes(x.assessment, modes) })) })
+  })
+
+  r.get('/interventions/:id', work, async (req, res) => {
+    const iv = await scopedIntervention(s, userOf(req), String(req.params.id), res)
+    if (!iv) return
+    res.json(await interventionDetail(s, await s.data.engine(), iv.id))
+  })
+
+  r.get('/check-ins', work, async (req, res) => {
+    const engine = await s.data.engine()
+    const scope = await s.scope(userOf(req))
+    const rows = interventionList(engine, scope.teamIds)
+    const db = await s.db.checkIn.findMany({ where: { interventionId: { in: rows.map((x) => x.id) } }, orderBy: [{ dueDate: 'asc' }] })
+    const byIv = new Map(rows.map((x) => [x.id, x]))
+    const dto = (c: (typeof db)[number]) => {
+      const iv = byIv.get(c.interventionId)!
+      const recorded = c.recordedDate && c.recordedDate <= engine.currentDate
+      return {
+        id: c.id,
+        number: c.number,
+        dueDate: c.dueDate,
+        recordedDate: recorded ? c.recordedDate : null,
+        response: recorded ? c.response : null,
+        late: !!recorded && isLate(c.dueDate, c.recordedDate!, c.recordedById !== null),
+        overdue: !recorded && iv.checkInsOpen && c.dueDate < engine.currentDate,
+        intervention: { id: iv.id, typeLabel: iv.typeLabel, teamId: iv.teamId, teamName: iv.teamName, status: iv.status },
+      }
+    }
+    const active = db.filter((c) => byIv.get(c.interventionId)!.checkInsOpen)
+    res.json({
+      currentDate: engine.currentDate,
+      reviewQuestions: REVIEW_QUESTIONS,
+      due: active.filter((c) => !(c.recordedDate && c.recordedDate <= engine.currentDate) && c.dueDate <= addDaysIso(engine.currentDate, 14)).map(dto),
+      history: db
+        .filter((c) => c.recordedDate && c.recordedDate <= engine.currentDate)
+        .sort((a, b) => b.recordedDate!.localeCompare(a.recordedDate!))
+        .slice(0, 40)
+        .map(dto),
+    })
+  })
+
+  r.get('/playbook', requireRole('hrbp', 'manager', 'reviewer'), async (req, res) => {
+    const engine = await s.data.engine()
+    const outcome = typeof req.query.outcome === 'string' ? req.query.outcome : 'all'
+    const withdrawn = await s.db.playbookWithdrawal.findMany()
+    const menu = await s.db.menuOption.findMany({ orderBy: { sortOrder: 'asc' } })
+    const modes = await modesOf(s)
+    const cells = playbook(engine, outcome, withdrawn, await s.menuTypes())
+    res.json({
+      outcome,
+      paused: modes.pauseVerdicts,
+      // While reviewers pause verdicts, no verdict counts are shown anywhere.
+      cells: modes.pauseVerdicts ? cells.map((c) => ({ ...c, suppressed: true, teams: 0, counts: Object.fromEntries(Object.keys(c.counts).map((k) => [k, 0])), tier3: 0, tier2: 0, overlaps: 0 })) : cells,
+      menu: menu.map((m) => ({ type: m.type, description: m.description, focusItem: m.focusItem, outcome: m.outcome, status: m.status })),
+      withdrawals: userOf(req).role === 'reviewer' ? withdrawn : withdrawn.map((w) => ({ type: w.type, function: w.function })),
+    })
+  })
+
+  r.get('/library', requireRole(), async (_req, res) => {
+    const entries = await s.db.libraryEntry.findMany({ orderBy: { sortOrder: 'asc' } })
+    const items = await s.db.gallupItem.findMany({ orderBy: { sortOrder: 'asc' } })
+    const menu = await s.db.menuOption.findMany({ where: { status: 'Active' }, orderBy: { sortOrder: 'asc' } })
+    const gallup = JSON.parse((await s.db.referenceDoc.findUniqueOrThrow({ where: { key: 'gallup' } })).content)
+    res.json({
+      entries,
+      items: items.map((i) => ({ id: i.id, name: i.name, level: i.level, foundation: i.foundation, wording: i.wording, discussion: JSON.parse(i.discussion) })),
+      menu,
+      reviewQuestions: gallup.reviewQuestions,
+      gallupNotice: gallup.notice,
+      gallupSource: gallup.source,
+    })
+  })
+
+  r.get('/menu', requireRole('hrbp', 'admin'), async (_req, res) => {
+    const menu = (await s.db.menuOption.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] })).map((m) => ({ id: m.id, type: m.type, description: m.description, definitionOfDone: m.definitionOfDone, focusItem: m.focusItem, outcome: m.outcome, status: m.status }))
+    const engine = await s.data.engine()
+    const scope = await s.scope(userOf(_req))
+    const uncategorized = [...engine.interventions.values()]
+      .filter((iv) => iv.type === 'Other' && !iv.playbookCategory && scope.teamIds.has(iv.teamId))
+      .map((iv) => ({ id: iv.id, otherName: iv.otherName, teamId: iv.teamId, teamName: engine.teams.get(iv.teamId)!.name, startDate: iv.startDate, focusItem: iv.focusItem, outcome: iv.outcome }))
+    res.json({ menu, uncategorized })
+  })
+
+  r.get('/notifications', requireRole(), async (req, res) => {
+    const list = await s.db.notification.findMany({ where: { userId: userOf(req).id }, orderBy: { createdAt: 'desc' }, take: 30 })
+    res.json({ notifications: list, unread: list.filter((n) => !n.readAt).length })
+  })
+
+  r.post('/notifications/read', requireRole(), async (req, res) => {
+    await s.db.notification.updateMany({ where: { userId: userOf(req).id, readAt: null }, data: { readAt: new Date() } })
+    res.status(204).end()
+  })
+
+  r.get('/data-guide', requireRole('reviewer'), async (_req, res) => {
+    const truth = JSON.parse((await s.db.referenceDoc.findUniqueOrThrow({ where: { key: 'ground_truth' } })).content)
+    const contract = JSON.parse((await s.db.referenceDoc.findUniqueOrThrow({ where: { key: 'data_contract' } })).content)
+    const reports = await s.db.testReport.findMany({ orderBy: { createdAt: 'desc' }, take: 10 })
+    res.json({ truth, contract, reports: reports.map((t) => ({ ...t, summary: JSON.parse(t.summary) })) })
+  })
+
+  return r
+}
+
+const addDaysIso = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+
+/** Everything the intervention detail screen needs (FR-05 to FR-10, FR-14). */
+export async function interventionDetail(s: Services, engine: Engine, id: string) {
+  const iv = engine.interventions.get(id)!
+  const modes = await modesOf(s)
+  const summary = interventionSummary(engine, iv)
+  const assessment = applyModes(summary.assessment, modes)
+  const item = await s.db.gallupItem.findUnique({ where: { id: iv.assessedFocusItem } })
+  const gallup = JSON.parse((await s.db.referenceDoc.findUniqueOrThrow({ where: { key: 'gallup' } })).content)
+  const changes = await s.db.interventionChange.findMany({ where: { interventionId: id }, orderBy: { changedAt: 'asc' } })
+  const checkIns = await s.db.checkIn.findMany({ where: { interventionId: id }, orderBy: { number: 'asc' } })
+  return {
+    intervention: { ...summary, assessment },
+    team: { id: iv.teamId, name: engine.teams.get(iv.teamId)!.name, function: engine.teams.get(iv.teamId)!.function, unitName: engine.teams.get(iv.teamId)!.unitName, suppressed: engine.panel.averageMembers(iv.teamId) < 4 },
+    charts: assessment.state === 'not-reportable' ? [] : [engine.chart(id, iv.assessedOutcome as MeasureId), engine.chart(id, iv.assessedFocusItem)].filter((c): c is InterventionChart => !!c),
+    checkIns: checkIns.map((c) => {
+      const recorded = c.recordedDate && c.recordedDate <= engine.currentDate
+      return { id: c.id, number: c.number, dueDate: c.dueDate, recordedDate: recorded ? c.recordedDate : null, response: recorded ? c.response : null, late: !!recorded && isLate(c.dueDate, c.recordedDate!, c.recordedById !== null), overdue: !recorded && summary.checkInsOpen && c.dueDate < engine.currentDate }
+    }),
+    history: changes.map((c) => ({ at: c.changedAt, kind: c.kind, field: c.field, from: c.oldValue, to: c.newValue, affectsAssessment: c.affectsAssessment })),
+    discussion: item ? { item: { id: item.id, name: item.name, wording: item.wording }, paragraphs: (JSON.parse(item.discussion) as string[]).slice(0, 3), reviewQuestions: REVIEW_QUESTIONS, notice: gallup.notice } : null,
+  }
+}

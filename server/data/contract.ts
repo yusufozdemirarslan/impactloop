@@ -122,7 +122,7 @@ export const TABLES = {
       c('team_id', 'id', true, 'Team key'),
       c('intervention_type', 'string', true, 'Menu option or Other', { allowed: ['Weekly one-on-ones', 'Recognition routine', 'Coaching', 'Workload rebalancing', 'Work-schedule redesign', 'Other'] }),
       c('other_name', 'string', false, 'Short name of an "Other" entry'),
-      c('playbook_category', 'string', false, 'Menu type the entry counts under in the playbook; blank for uncategorized Other entries'),
+      c('playbook_category', 'string', false, 'Menu type the entry counts under in the playbook; blank for uncategorized Other entries', { allowed: ['Weekly one-on-ones', 'Recognition routine', 'Coaching', 'Workload rebalancing', 'Work-schedule redesign'] }),
       c('focus_item', 'string', true, 'Q12 item the intervention aims at', { allowed: ITEM_IDS }),
       c('intended_outcome', 'string', true, 'Outcome the intervention should move', { allowed: OUTCOME_IDS }),
       c('start_date', 'date', true, 'Start date'),
@@ -210,9 +210,11 @@ export function checkTable(table: TableName, columns: string[], rows: CsvRow[], 
       else if (col.type === 'quarter') ok = /^\d{4}Q[1-4]$/.test(v)
       else if (col.type === 'id') ok = /^[A-Za-z0-9_-]{1,40}$/.test(v)
       if (ok && col.allowed) ok = col.allowed.includes(v)
-      if (ok && col.type === 'string' && !col.allowed && col.name !== 'other_name' && col.name !== 'playbook_category' && !['team_name', 'unit', 'unit_name', 'department_name', 'label', 'short'].includes(col.name)) ok = false
+      if (ok && col.type === 'string' && !col.allowed && col.name !== 'other_name' && !['team_name', 'unit', 'unit_name', 'department_name', 'label', 'short'].includes(col.name)) ok = false
       if (ok && col.name === 'other_name' && (v.length > 60 || /[@<>]/.test(v))) ok = false
       if (!ok) add(col.name === 'other_name' ? 'No person-level fields or free text' : 'Valid values', `${where}: "${col.name}" has an invalid value "${v.slice(0, 40)}".`)
+      // A sentence in a coded column is free text as well as an invalid value.
+      if (!ok && col.name !== 'other_name' && col.type === 'string' && (v.trim().split(/\s+/).length >= 3 || /[,.!?;:]/.test(v)) && !col.allowed?.includes(v)) add('No person-level fields or free text', `${where}: "${col.name}" holds free text, which ImpactLoop never accepts.`)
     }
     if (spec.columns.some((col) => col.name === 'synthetic_marker') && row.synthetic_marker !== 'TRUE') add('Synthetic marker', `${where}: synthetic_marker must be TRUE.`)
     if (row.team_id !== undefined && table !== 'teams' && !ctx.knownTeams.has(row.team_id)) add('Known teams', `${where}: team "${row.team_id}" is not a known team.`)

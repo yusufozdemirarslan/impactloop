@@ -130,7 +130,7 @@ export interface TeamSummary {
   unitName: string
   departmentName: string
   function: FunctionName
-  members: number
+  members: number | null
   suppressed: boolean
 }
 
@@ -162,6 +162,8 @@ export interface InterventionSummary {
   checkInWeeks: number
   status: 'Active' | 'Stopped' | 'Final verdict'
   loggedDuringUse: boolean
+  /** False once the intervention stopped or its final verdict's quarter arrived (FR-03). */
+  checkInsOpen: boolean
   overdue: number
   nextDue: string | null
   assessment: Assessment

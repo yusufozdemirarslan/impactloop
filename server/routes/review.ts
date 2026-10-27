@@ -1,0 +1,170 @@
+// Human review (FR-22, FR-23), the risk register and reviewer modes (FR-24), playbook withdrawals.
+import { Router } from 'express'
+import { z } from 'zod'
+import { requireRole } from '../auth'
+import { checkExplanation } from '../agent/check'
+import type { Services } from '../services'
+import { userOf } from '../services'
+
+export function reviewRoutes(s: Services) {
+  const r = Router()
+  const reviewer = requireRole('reviewer')
+
+  // ---- Rate or flag an answer (FR-22): only the person who asked.
+  r.post('/answers/:id/rate', requireRole('hrbp', 'manager'), async (req, res) => {
+    const id = Number(req.params.id)
+    const q = Number.isInteger(id) ? await s.db.agentQuery.findUnique({ where: { id } }) : null
+    if (!q || q.userId !== userOf(req).id) return void res.status(404).json({ error: 'No answer with that id.' })
+    const rating = req.body?.helpful === true ? 'helpful' : req.body?.helpful === false ? 'not-helpful' : null
+    if (!rating) return void res.status(400).json({ error: 'Say whether the answer was helpful.' })
+    await s.db.answerFeedback.upsert({ where: { queryId_userId: { queryId: id, userId: q.userId } }, update: { rating }, create: { queryId: id, userId: q.userId, rating } })
+    res.json({ rating })
+  })
+
+  r.post('/answers/:id/flag', requireRole('hrbp', 'manager'), async (req, res) => {
+    const id = Number(req.params.id)
+    const q = Number.isInteger(id) ? await s.db.agentQuery.findUnique({ where: { id } }) : null
+    if (!q || q.userId !== userOf(req).id) return void res.status(404).json({ error: 'No answer with that id.' })
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : ''
+    if (reason.length < 3) return void res.status(400).json({ error: 'Give a short reason for the flag.' })
+    await s.db.answerFeedback.upsert({ where: { queryId_userId: { queryId: id, userId: q.userId } }, update: { flagReason: reason }, create: { queryId: id, userId: q.userId, flagReason: reason } })
+    const st = await s.data.state()
+    await s.db.reviewItem.upsert({ where: { queryId: id }, update: { reason: 'Flagged', status: 'Open', dueBy: dueBy(st.currentDate) }, create: { queryId: id, reason: 'Flagged', dueBy: dueBy(st.currentDate) } })
+    await s.audit(q.userId, 'flag answer', String(id), { reason })
+    res.json({ flagged: true, message: 'Thanks. A reviewer will look at this answer within three working days, and you will see the outcome in your notices.' })
+  })
+
+  // ---- Review queue (FR-23).
+  r.get('/review', reviewer, async (_req, res) => {
+    const order = { Open: 0, Corrected: 1, Confirmed: 1, Retracted: 1 } as Record<string, number>
+    const items = (await s.db.reviewItem.findMany({ include: { query: { include: { user: true, feedback: true } } } })).sort((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1) || a.dueBy.localeCompare(b.dueBy) || a.id - b.id)
+    res.json({
+      items: items.map((i) => {
+        const answer = JSON.parse(i.query.answer)
+        return {
+          id: i.id,
+          reason: i.reason,
+          status: i.status,
+          receivedAt: i.receivedAt,
+          dueBy: i.dueBy,
+          reviewNote: i.reviewNote,
+          reviewedAt: i.reviewedAt,
+          query: {
+            id: i.query.id,
+            question: i.query.question,
+            askerRole: i.query.user.role,
+            answerType: i.query.answerType,
+            checkStatus: i.query.checkStatus,
+            checkNotes: i.query.checkNotes ? JSON.parse(i.query.checkNotes) : [],
+            explanation: i.query.correctedExplanation ?? answer.explanation ?? null,
+            restatement: answer.restatement ?? null,
+            verdicts: (answer.verdicts ?? []).map((v: { interventionId: string; teamName: string; typeLabel: string; assessment: { stateLabel: string; tier: number; confidence?: string } }) => ({ interventionId: v.interventionId, teamName: v.teamName, typeLabel: v.typeLabel, stateLabel: v.assessment.stateLabel, tier: v.assessment.tier, confidence: v.assessment.confidence ?? null })),
+            flagReason: i.query.feedback.find((f) => f.flagReason)?.flagReason ?? null,
+            model: i.query.model,
+            retracted: i.query.retracted,
+          },
+        }
+      }),
+    })
+  })
+
+  r.post('/review/:id', reviewer, async (req, res) => {
+    const id = Number(req.params.id)
+    const item = Number.isInteger(id) ? await s.db.reviewItem.findUnique({ where: { id }, include: { query: true } }) : null
+    if (!item) return void res.status(404).json({ error: 'No review item with that id.' })
+    const parsed = z.object({ action: z.enum(['confirm', 'correct', 'retract']), explanation: z.string().trim().max(700).optional(), note: z.string().trim().max(400).optional() }).safeParse(req.body)
+    if (!parsed.success) return void res.status(400).json({ error: 'Choose confirm, correct or retract.' })
+    const { action, explanation, note } = parsed.data
+    // A repeated question is served from a stored copy, so a review applies to the original and every copy (FR-19).
+    const sameAnswer = item.query.cacheKey ? { cacheKey: item.query.cacheKey } : { id: item.queryId }
+    if (action === 'correct') {
+      if (!explanation || explanation.length < 10) return void res.status(400).json({ error: 'Write the corrected explanation.' })
+      const answer = JSON.parse(item.query.answer)
+      const verdicts: { assessment: { label?: string; confidence?: string; tier: number } }[] = answer.verdicts ?? []
+      const facts = ['verdict', 'completion'].includes(answer.answerType)
+        ? { labels: verdicts.map((v) => v.assessment.label).filter((x): x is string => !!x), confidences: verdicts.map((v) => v.assessment.confidence).filter((x): x is string => !!x), tiers: verdicts.map((v) => v.assessment.tier) }
+        : undefined
+      const problems = checkExplanation(explanation, answer.allowedNumbers ?? [], answer.allowedTeams ?? [], facts)
+      if (problems.length) return void res.status(400).json({ error: `The correction did not pass the answer check: ${problems.join(' ')}` })
+      await s.db.agentQuery.updateMany({ where: sameAnswer, data: { correctedExplanation: explanation } })
+    }
+    if (action === 'retract') await s.db.agentQuery.updateMany({ where: sameAnswer, data: { retracted: true } })
+    const status = action === 'confirm' ? 'Confirmed' : action === 'correct' ? 'Corrected' : 'Retracted'
+    await s.db.reviewItem.update({ where: { id }, data: { status, reviewerId: userOf(req).id, reviewNote: note ?? null, reviewedAt: new Date() } })
+    const outcome = action === 'confirm' ? 'confirmed it' : action === 'correct' ? 'corrected its explanation' : 'retracted it'
+    await s.notify([item.query.userId], 'review', `A reviewer ${outcome}: "${item.query.question.slice(0, 80)}"${note ? ` Note: ${note}` : ''}`, '/ask')
+    await s.audit(userOf(req).id, `review ${action}`, String(item.queryId), { note })
+    res.json({ status })
+  })
+
+  // ---- Risk register (FR-24).
+  r.get('/risks', reviewer, async (_req, res) => {
+    res.json({ risks: await s.db.risk.findMany({ orderBy: { id: 'asc' } }) })
+  })
+
+  r.patch('/risks/:id', reviewer, async (req, res) => {
+    const risk = await s.db.risk.findUnique({ where: { id: String(req.params.id) } })
+    if (!risk) return void res.status(404).json({ error: 'No risk with that id.' })
+    const level = z.enum(['Low', 'Medium', 'High'])
+    const parsed = z
+      .object({
+        likelihood: level.optional(),
+        harm: level.optional(),
+        status: z.enum(['Monitored', 'Correction active', 'Closed']).optional(),
+        correction: z.string().trim().min(5).max(300).optional(),
+        signal: z.string().trim().min(5).max(300).optional(),
+        lastTest: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        reviewDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      })
+      .safeParse(req.body)
+    if (!parsed.success) return void res.status(400).json({ error: 'Check the risk fields.' })
+    const updated = await s.db.risk.update({ where: { id: risk.id }, data: { ...parsed.data, updatedById: userOf(req).id } })
+    await s.audit(userOf(req).id, 'update risk', risk.id, parsed.data)
+    res.json(updated)
+  })
+
+  // ---- Reviewer modes (FR-24): limit answers to descriptions, pause verdicts.
+  r.patch('/reviewer-modes', reviewer, async (req, res) => {
+    const parsed = z.object({ limitToDescriptions: z.boolean().optional(), pauseVerdicts: z.boolean().optional() }).safeParse(req.body)
+    if (!parsed.success) return void res.status(400).json({ error: 'Check the modes.' })
+    const st = await s.db.appState.update({ where: { id: 1 }, data: { ...parsed.data, dataRevision: { increment: 1 } } })
+    await s.audit(userOf(req).id, 'set reviewer modes', undefined, parsed.data)
+    res.json({ limitToDescriptions: st.limitToDescriptions, pauseVerdicts: st.pauseVerdicts })
+  })
+
+  // ---- Withdraw a playbook entry (FR-24).
+  r.post('/playbook/withdrawals', reviewer, async (req, res) => {
+    const parsed = z.object({ type: z.string().min(2).max(60), function: z.enum(['Customer service', 'Card disputes and fraud']), reason: z.string().trim().min(3).max(300) }).safeParse(req.body)
+    if (!parsed.success) return void res.status(400).json({ error: 'Choose an entry and give a reason.' })
+    const w = await s.db.playbookWithdrawal.upsert({
+      where: { type_function: { type: parsed.data.type, function: parsed.data.function } },
+      update: { reason: parsed.data.reason },
+      create: { ...parsed.data, withdrawnById: userOf(req).id },
+    })
+    await s.audit(userOf(req).id, 'withdraw playbook entry', `${w.type} / ${w.function}`, { reason: w.reason })
+    res.status(201).json(w)
+  })
+
+  r.delete('/playbook/withdrawals/:id', reviewer, async (req, res) => {
+    const id = Number(req.params.id)
+    const w = Number.isInteger(id) ? await s.db.playbookWithdrawal.findUnique({ where: { id } }) : null
+    if (!w) return void res.status(404).json({ error: 'No withdrawal with that id.' })
+    await s.db.playbookWithdrawal.delete({ where: { id } })
+    await s.audit(userOf(req).id, 'restore playbook entry', `${w.type} / ${w.function}`)
+    res.status(204).end()
+  })
+
+  return r
+}
+
+/** Three working days after a date (FR-23). */
+export function dueBy(from: string) {
+  let d = new Date(`${from}T00:00:00Z`)
+  let left = 3
+  while (left > 0) {
+    d = new Date(d.getTime() + 86_400_000)
+    const dow = d.getUTCDay()
+    if (dow !== 0 && dow !== 6) left--
+  }
+  return d.toISOString().slice(0, 10)
+}

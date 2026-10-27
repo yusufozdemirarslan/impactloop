@@ -5,6 +5,7 @@ import { addDays, daysBetween } from '../../shared/dates'
 import { ITEM_IDS, RULE_VERSION, measureMeta, measureName } from '../../shared/domain'
 import { Engine } from '../analysis/engine'
 import { falseStartTest } from '../analysis/falseStart'
+import { summaryFacts } from '../analysis/reports'
 import { mean, round, variance } from '../analysis/stats'
 import { toCsv } from './csv'
 import { TABLES, type BundleManifest } from './contract'
@@ -319,6 +320,7 @@ function groundTruth(ds: Dataset, engine: Engine) {
     },
     starting_levels: {
       engagement_score: round(mean(ds.teams.map((t) => engine.panel.measure(t.id, BASE_QUARTERS[0], 'engagement')?.value).filter((x): x is number => x !== undefined)), 2),
+      q00_overall_satisfaction: round(mean(ds.teams.map((t) => engine.panel.measure(t.id, BASE_QUARTERS[0], 'Q00')?.value).filter((x): x is number => x !== undefined)), 2),
       absenteeism_before_2026: 9.1,
       absenteeism_from_2026: 6.8,
       productivity: 104,
@@ -347,6 +349,12 @@ function groundTruth(ds: Dataset, engine: Engine) {
       expected_next_step: p.expectAfterTwoQuarters!.nextStep,
     })),
     expected_after_each_added_quarter: afterQuarters,
+    // Acceptance scenario 5: the summary Team C's HR business partner gets for the last loaded quarter.
+    acceptance_scenario_5_summary: {
+      question: "Summarize last quarter's intervention results for the steering committee.",
+      asked_by: 'HR business partner for Ashford and Bellmont',
+      facts: summaryFacts(engine, new Set(['ashford', 'bellmont']), BASE_QUARTERS[BASE_QUARTERS.length - 1]),
+    },
     limitations: [
       'All data is synthetic: a fictional bank with no real employees.',
       'Effects are planted, so verdicts can be checked against the truth; real interventions are noisier.',

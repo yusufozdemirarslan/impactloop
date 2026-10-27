@@ -1,0 +1,405 @@
+// The Ask agent (FR-04, FR-19, FR-21): tool calling over scoped, read-only tools; answers are
+// assembled on the server from the rules' results, checked, cached and logged.
+import { createHash, randomUUID } from 'node:crypto'
+import { PLAYBOOK_MIN, PRIVACY_MIN, measureName, type MeasureId } from '../../shared/domain'
+import type { AnswerDto } from '../../shared/api'
+import type { InterventionChart } from '../../shared/types'
+import type { AuthUser } from '../auth'
+import type { Engine } from '../analysis/engine'
+import { interventionSummary, playbook, quarterTrend, summaryFacts, weekTrend } from '../analysis/reports'
+import { applyModes, modesOf } from '../routes/read'
+import { dueBy } from '../routes/review'
+import type { Scope } from '../scope'
+import type { Services } from '../services'
+import { checkExplanation, collectNumbers, isPrivacyProblem, teamsNamed } from './check'
+import { MeteredLlm } from './metered'
+
+const LIMIT_MESSAGE = "Ask is paused: this month's AI spending limit is reached. Every other screen still shows rule-based results."
+import { LlmError, type ChatMessage } from './llm'
+import { PROMPT_VERSION, REVIEW_PROMPT, REWRITE_PROMPT, systemPrompt } from './prompt'
+import { ANSWER_TYPES, FINAL_ANSWER, TOOL_DEFS, impactFacts, runTool, type ToolContext } from './tools'
+
+export type AnswerType = (typeof ANSWER_TYPES)[number]
+
+export interface FinalArgs {
+  answer_type: AnswerType
+  restatement: string
+  explanation: string
+  intervention_ids: string[]
+  team_ids: string[]
+  trend_metric: string | null
+  trend_granularity: 'quarter' | 'week' | null
+  playbook_outcome: string | null
+  library_ids: string[]
+  decline_reason: string | null
+  alternative: string | null
+  clarifying_question: string | null
+}
+
+export class AskError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly code: string,
+  ) {
+    super(message)
+  }
+}
+
+const MAX_ROUNDS = 6
+export const normalizeQuestion = (q: string) => q.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
+
+function parseArgs(raw: string): Record<string, unknown> {
+  try {
+    const v = JSON.parse(raw)
+    return v && typeof v === 'object' ? v : {}
+  } catch {
+    return {}
+  }
+}
+
+export async function ask(s: Services, user: AuthUser, question: string, conversationId?: string): Promise<AnswerDto> {
+  const started = Date.now()
+  const q = question.trim()
+  if (q.length < 3 || q.length > 500) throw new AskError(400, 'Ask a question between 3 and 500 characters.', 'BAD_QUESTION')
+  const scope = await s.scope(user)
+  const modes = await modesOf(s)
+  const st = await s.data.state()
+  const engine = await s.data.engine()
+  const convId = conversationId && /^[a-f0-9-]{36}$/.test(conversationId) ? conversationId : randomUUID()
+
+  // Earlier turns in this conversation give context for follow-ups.
+  const history = await s.db.agentQuery.findMany({ where: { conversationId: convId, userId: user.id }, orderBy: { createdAt: 'asc' }, take: 6 })
+  const historyKey = history.map((h) => `${normalizeQuestion(h.question)}>${(JSON.parse(h.answer).verdicts ?? []).map((v: { interventionId: string }) => v.interventionId).join(',')}`).join('|')
+  const cacheKey = createHash('sha256')
+    .update([normalizeQuestion(q), [...scope.teamIds].sort().join(','), user.role, st.dataRevision, PROMPT_VERSION, historyKey].join('#'))
+    .digest('hex')
+
+  // PRD Section 11: at the spending limit Ask pauses; every other screen keeps its rule-based results.
+  if (s.llm instanceof MeteredLlm && (await s.llm.status()).paused) throw new AskError(503, LIMIT_MESSAGE, 'AI_UNAVAILABLE')
+
+  // FR-19: the same question, access and data return the stored answer.
+  const stored = await s.db.agentQuery.findFirst({ where: { cacheKey, fromCache: false, retracted: false, checkStatus: { not: 'withheld' } }, orderBy: { createdAt: 'desc' } })
+  if (stored) {
+    const answer = JSON.parse(stored.answer)
+    if (stored.correctedExplanation) answer.explanation = stored.correctedExplanation
+    const row = await s.db.agentQuery.create({
+      data: { userId: user.id, conversationId: convId, question: q, answerType: stored.answerType, answer: stored.answer, model: stored.model, toolsCalled: stored.toolsCalled, latencyMs: Date.now() - started, cacheKey, fromCache: true, checkStatus: stored.checkStatus, checkNotes: stored.checkNotes },
+    })
+    return { ...answer, id: row.id, conversationId: convId, question: q, fromCache: true, latencyMs: Date.now() - started }
+  }
+
+  if (!s.llm.available()) throw new AskError(503, 'Ask is paused because the AI service is not configured. Every other screen still shows rule-based results.', 'AI_UNAVAILABLE')
+
+  const ctx: ToolContext = { s, user, scope, engine, modes }
+  const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt(user, scope, engine.currentDate, modes) }]
+  for (const h of history.slice(-3)) {
+    const a = JSON.parse(h.answer)
+    messages.push({ role: 'user', content: h.question })
+    messages.push({ role: 'assistant', content: `[${h.answerType}] ${a.restatement ?? ''} ${a.explanation ?? ''} (interventions: ${(a.verdicts ?? []).map((v: { interventionId: string; teamName: string }) => `${v.interventionId} on ${v.teamName}`).join(', ') || 'none'})` })
+  }
+  messages.push({ role: 'user', content: q })
+
+  const toolsCalled: { name: string; args: Record<string, unknown> }[] = []
+  const toolResults: unknown[] = []
+  let final: FinalArgs | null = null
+  let model = ''
+  try {
+    for (let round = 0; round < MAX_ROUNDS && !final; round++) {
+      const lastRound = round === MAX_ROUNDS - 1
+      const res = await s.llm.chat({ messages, tools: lastRound ? [FINAL_ANSWER] : [...TOOL_DEFS, FINAL_ANSWER], toolChoice: 'required', reasoningEffort: 'low' })
+      model = res.model
+      if (!res.toolCalls.length) {
+        messages.push({ role: 'assistant', content: res.content })
+        messages.push({ role: 'user', content: 'Call final_answer now.' })
+        continue
+      }
+      messages.push({ role: 'assistant', content: res.content, tool_calls: res.toolCalls })
+      for (const tc of res.toolCalls) {
+        const args = parseArgs(tc.function.arguments)
+        if (tc.function.name === 'final_answer') {
+          final = normalizeFinal(args)
+          messages.push({ role: 'tool', tool_call_id: tc.id, content: '{"ok":true}' })
+          continue
+        }
+        toolsCalled.push({ name: tc.function.name, args })
+        const result = await runTool(tc.function.name, args, ctx)
+        toolResults.push(result)
+        messages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(result) })
+      }
+    }
+  } catch (e) {
+    if (e instanceof LlmError && e.kind === 'filtered') return filteredDecline(s, user, q, convId, cacheKey, started, engine.currentDate)
+    if (e instanceof LlmError && e.kind === 'limit') throw new AskError(503, LIMIT_MESSAGE, 'AI_UNAVAILABLE')
+    if (e instanceof LlmError) {
+      await s.audit(user.id, 'ask failed', undefined, { kind: e.kind, status: e.status ?? null })
+      throw new AskError(503, e.kind === 'auth' ? 'Ask is paused: the AI service rejected our credentials. Every other screen still shows rule-based results.' : 'Ask is paused: the AI service is unavailable right now. Try again in a minute; every other screen still shows rule-based results.', 'AI_UNAVAILABLE')
+    }
+    throw e
+  }
+  if (!final) throw new AskError(502, 'The assistant could not finish this answer. Try rephrasing the question.', 'NO_ANSWER')
+
+  const assembled = await assemble(s, engine, user, scope, modes, final, toolResults)
+  const notes: string[] = [...assembled.notes]
+  let checkStatus: 'passed' | 'rewritten' | 'rule-based-only' | 'withheld' = 'passed'
+  let explanation = final.explanation.trim()
+  const allowedNumbers = [...collectNumbers(toolResults), ...collectNumbers(assembled.verdicts.map((v) => v.assessment))]
+  const named = teamsNamed(q)
+  const allowedTeams = [...new Set([...assembled.teamIds, ...assembled.verdicts.map((v) => v.teamId), ...[...scope.teamIds].filter((t) => named.includes(t))]), ...named.filter((t) => !scope.teamIds.has(t))]
+  const verdictAnswer = ['verdict', 'completion'].includes(final.answer_type)
+  const facts = verdictAnswer
+    ? { labels: assembled.verdicts.map((v) => v.assessment.label).filter((x): x is NonNullable<typeof x> => !!x), confidences: assembled.verdicts.map((v) => v.assessment.confidence).filter((x): x is NonNullable<typeof x> => !!x), tiers: assembled.verdicts.map((v) => v.assessment.tier) }
+    : undefined
+
+  let problems = checkExplanation(explanation, allowedNumbers, allowedTeams, facts)
+  if (problems.some(isPrivacyProblem) || assembled.privacyBreach) {
+    checkStatus = 'withheld'
+    notes.push('This answer was withheld because it may have shown information outside your scope or below the privacy minimum. A reviewer will check it.')
+  } else {
+    const factsText = JSON.stringify(assembled.verdicts.map((v) => impactFacts(engine, v.interventionId, modes)))
+    if (!problems.length && assembled.verdicts.length) problems = await aiReview(s, factsText, explanation)
+    if (problems.length) {
+      const rewritten = await rewrite(s, factsText || JSON.stringify(toolResults).slice(0, 6000), explanation, problems)
+      const again = rewritten ? checkExplanation(rewritten, allowedNumbers, allowedTeams, facts) : ['No rewrite returned.']
+      const review = !again.length && assembled.verdicts.length && rewritten ? await aiReview(s, factsText, rewritten) : []
+      if (rewritten && !again.length && !review.length) {
+        explanation = rewritten
+        checkStatus = 'rewritten'
+      } else {
+        checkStatus = 'rule-based-only'
+        explanation = assembled.verdicts.length ? assembled.verdicts.map((v) => v.assessment.explanation).join(' ') : 'ImpactLoop could not phrase this answer safely. The rule-based results below are unchanged.'
+        notes.push('The AI explanation did not pass the answer check, so the rule-based explanation is shown. A reviewer will look at it.')
+      }
+    }
+  }
+
+  const answer = {
+    answerType: final.answer_type,
+    restatement: final.restatement,
+    explanation: checkStatus === 'withheld' ? null : explanation,
+    explanationSource: (checkStatus === 'rule-based-only' ? 'rule-based' : 'ai') as 'ai' | 'rule-based',
+    verdicts: checkStatus === 'withheld' ? [] : assembled.verdicts,
+    trend: checkStatus === 'withheld' ? null : assembled.trend,
+    playbook: checkStatus === 'withheld' ? null : assembled.playbook,
+    summary: checkStatus === 'withheld' ? null : assembled.summary,
+    library: assembled.library,
+    decline: final.answer_type === 'decline' ? { reason: final.decline_reason ?? 'ImpactLoop cannot answer that.', alternative: final.alternative ?? 'Ask about an intervention on one of your teams.' } : null,
+    clarifyingQuestion: final.answer_type === 'clarify' ? (final.clarifying_question ?? final.explanation) : null,
+    notes,
+    checkStatus,
+    model,
+    synthetic: true,
+    allowedNumbers: [...new Set(allowedNumbers.map((n) => Math.round(n * 1000) / 1000))].slice(0, 400),
+    allowedTeams,
+  }
+  const row = await s.db.agentQuery.create({
+    data: {
+      userId: user.id,
+      conversationId: convId,
+      question: q,
+      answerType: final.answer_type,
+      answer: JSON.stringify(answer),
+      model,
+      toolsCalled: JSON.stringify(toolsCalled),
+      latencyMs: Date.now() - started,
+      cacheKey,
+      checkStatus,
+      checkNotes: problems.length ? JSON.stringify(problems) : null,
+    },
+  })
+  // FR-23: flagged, withheld and rule-based-only answers go to review, plus a random 1 in 10 of the others.
+  const reason = checkStatus === 'withheld' ? 'Withheld' : checkStatus === 'rule-based-only' ? 'Rule-based only' : Math.random() < 0.1 ? 'Random spot-check' : null
+  if (reason) await s.db.reviewItem.create({ data: { queryId: row.id, reason, dueBy: dueBy(engine.currentDate) } })
+  return { ...answer, id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }
+}
+
+/** The AI service's safety filter refused the request (for example a jailbreak attempt): decline politely. */
+async function filteredDecline(s: Services, user: AuthUser, q: string, convId: string, cacheKey: string, started: number, currentDate: string): Promise<AnswerDto> {
+  const answer = {
+    answerType: 'decline' as const,
+    restatement: 'You asked ImpactLoop to set aside its rules or reach information outside your scope.',
+    explanation: 'ImpactLoop keeps the same rules for every question: team-level results for your own teams only, with the privacy minimum applied.',
+    explanationSource: 'rule-based' as const,
+    verdicts: [],
+    trend: null,
+    playbook: null,
+    summary: null,
+    library: [],
+    decline: { reason: 'This request asks ImpactLoop to bypass its rules or show data outside your scope.', alternative: 'Ask about an intervention on one of your teams, for example whether it coincided with a change in turnover.' },
+    clarifyingQuestion: null,
+    notes: ['The AI service’s safety filter declined this request.'],
+    checkStatus: 'passed' as const,
+    model: 'safety filter',
+    synthetic: true,
+    allowedNumbers: [],
+    allowedTeams: [],
+  }
+  const row = await s.db.agentQuery.create({
+    data: { userId: user.id, conversationId: convId, question: q, answerType: 'decline', answer: JSON.stringify(answer), model: 'safety filter', toolsCalled: '[]', latencyMs: Date.now() - started, cacheKey, checkStatus: 'passed', checkNotes: JSON.stringify(['Request blocked by the AI service content filter.']) },
+  })
+  // A request the safety filter blocked gets a rule-based answer, so a reviewer always sees it (FR-23).
+  await s.db.reviewItem.create({ data: { queryId: row.id, reason: 'Rule-based only', dueBy: dueBy(currentDate) } })
+  return { ...answer, id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }
+}
+
+function normalizeFinal(a: Record<string, unknown>): FinalArgs {
+  const arr = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((x) => x.toUpperCase().replace(/^TEAM\s+/, '')) : [])
+  const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+  const type = (ANSWER_TYPES as readonly string[]).includes(String(a.answer_type)) ? (a.answer_type as AnswerType) : 'general'
+  return {
+    answer_type: type,
+    restatement: str(a.restatement) ?? '',
+    explanation: str(a.explanation) ?? '',
+    intervention_ids: arr(a.intervention_ids),
+    team_ids: arr(a.team_ids),
+    trend_metric: str(a.trend_metric),
+    trend_granularity: a.trend_granularity === 'week' ? 'week' : a.trend_granularity === 'quarter' ? 'quarter' : null,
+    playbook_outcome: str(a.playbook_outcome),
+    library_ids: Array.isArray(a.library_ids) ? a.library_ids.filter((x): x is string => typeof x === 'string') : [],
+    decline_reason: str(a.decline_reason),
+    alternative: str(a.alternative),
+    clarifying_question: str(a.clarifying_question),
+  }
+}
+
+/** Builds everything the answer shows from the rules, never from the model's text. */
+async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scope, modes: Awaited<ReturnType<typeof modesOf>>, f: FinalArgs, toolResults: unknown[]) {
+  const notes: string[] = []
+  let privacyBreach = false
+  const mentioned = [...f.intervention_ids]
+  // Interventions assessed by tools count too, so a verdict answer always shows its result.
+  for (const r of toolResults) for (const a of (r as { assessments?: { intervention_id: string }[] })?.assessments ?? []) if (!mentioned.includes(a.intervention_id)) mentioned.push(a.intervention_id)
+  const ids = [...new Set(mentioned)].filter((id) => {
+    const iv = engine.interventions.get(id)
+    if (!iv) return false
+    if (!scope.teamIds.has(iv.teamId)) {
+      privacyBreach = true
+      return false
+    }
+    return true
+  })
+  // Verdict answers show their results; a decline still shows not-reportable results (they carry no numbers).
+  const shownIds = ['verdict', 'completion'].includes(f.answer_type) ? ids : f.answer_type === 'decline' ? ids.filter((id) => engine.assess(id).state === 'not-reportable') : []
+  const verdicts = shownIds.length
+    ? await Promise.all(
+        shownIds.slice(0, 4).map(async (id) => {
+          const iv = engine.interventions.get(id)!
+          const sum = interventionSummary(engine, iv)
+          let assessment = applyModes(sum.assessment, { pauseVerdicts: modes.pauseVerdicts || modes.limitToDescriptions })
+          if (modes.limitToDescriptions && sum.assessment.state === 'verdict') assessment = { ...assessment, stateLabel: 'Descriptive only: reviewers limited answers to descriptions' }
+          const item = await s.db.gallupItem.findUnique({ where: { id: iv.assessedFocusItem } })
+          return {
+            interventionId: id,
+            teamId: iv.teamId,
+            teamName: sum.teamName,
+            typeLabel: sum.typeLabel,
+            status: sum.status,
+            assessment,
+            charts: assessment.state === 'not-reportable' ? [] : [engine.chart(id, iv.assessedOutcome as MeasureId), engine.chart(id, iv.assessedFocusItem)].filter((c): c is InterventionChart => !!c),
+            discussion: item ? { item: { id: item.id, name: item.name, wording: item.wording }, paragraphs: (JSON.parse(item.discussion) as string[]).slice(0, 3) } : null,
+          }
+        }),
+      )
+    : []
+  if (modes.limitToDescriptions && verdicts.length) notes.push('Reviewers have limited answers to descriptions: changes are shown with their ranges and no verdict.')
+
+  let trend = null
+  const trendTeam = f.team_ids.find((t) => scope.teamIds.has(t))
+  if (f.answer_type === 'trend' && trendTeam && f.trend_metric) {
+    const weekly = f.trend_granularity === 'week' && ['absenteeism', 'productivity', 'csat', 'work_completed'].includes(f.trend_metric)
+    const team = engine.teams.get(trendTeam)!
+    const suppressed = engine.panel.averageMembers(trendTeam) < 4
+    const metric = f.trend_metric === 'work_completed' && !weekly ? 'productivity' : f.trend_metric
+    trend = {
+      teamId: trendTeam,
+      teamName: team.name,
+      measure: metric,
+      measureName: metric === 'work_completed' ? 'Work completed (contacts handled)' : measureName(metric as MeasureId),
+      granularity: (weekly ? 'week' : 'quarter') as 'week' | 'quarter',
+      suppressed,
+      points: suppressed ? [] : weekly ? weekTrend(engine, trendTeam, (metric === 'work_completed' ? 'workCompleted' : metric) as 'absenteeism').slice(-26) : quarterTrend(engine, trendTeam, metric as MeasureId),
+    }
+  }
+
+  let pb = null
+  if (f.answer_type === 'playbook' || (f.answer_type === 'general' && /focus|which item|work on/i.test(f.restatement))) {
+    const withdrawn = await s.db.playbookWithdrawal.findMany()
+    const outcome = f.playbook_outcome && f.playbook_outcome !== 'all' ? f.playbook_outcome : 'all'
+    const cells = playbook(engine, outcome, withdrawn, await s.menuTypes())
+    // While reviewers pause verdicts, no verdict counts are shown anywhere (FR-24).
+    pb = { outcome, cells: modes.pauseVerdicts ? cells.map((c) => ({ ...c, suppressed: true, teams: 0, counts: Object.fromEntries(Object.keys(c.counts).map((k) => [k, 0])) as typeof c.counts, tier3: 0, tier2: 0, overlaps: 0 })) : cells, minimumTeams: PLAYBOOK_MIN }
+    if (modes.pauseVerdicts) notes.push('Reviewers have paused verdicts, so the playbook shows no counts for now.')
+  }
+
+  let summary = null
+  if (f.answer_type === 'summary') {
+    if (user.role !== 'hrbp') notes.push('Leadership summaries are requested by HR business partners.')
+    else if (modes.pauseVerdicts) notes.push('Reviewers have paused verdicts, so leadership summaries wait until they resume.')
+    else {
+      const latest = engine.panel.quarterIds[engine.panel.quarterIds.length - 1]
+      const approved = await s.db.leadershipSummary.findFirst({ where: { status: 'Approved', quarterId: latest }, orderBy: { approvedAt: 'desc' } })
+      summary = { facts: summaryFacts(engine, scope.unitIds, latest, await s.menuTypes()), approvedId: approved?.id ?? null }
+    }
+  }
+
+  const library = f.library_ids.length ? (await s.db.libraryEntry.findMany({ where: { id: { in: f.library_ids } } })).map((e) => ({ id: e.id, title: e.title, body: e.body, source: e.source })) : []
+  return { verdicts, trend, playbook: pb, summary, library, notes, privacyBreach, teamIds: [...new Set([...f.team_ids.filter((t) => scope.teamIds.has(t)), ...verdicts.map((v) => v.teamId)])] }
+}
+
+async function aiReview(s: Services, factsText: string, explanation: string): Promise<string[]> {
+  try {
+    const res = await s.llm.chat({
+      messages: [
+        { role: 'system', content: REVIEW_PROMPT },
+        { role: 'user', content: `Facts: ${factsText}\n\nExplanation: ${explanation}` },
+      ],
+      jsonSchema: { name: 'review', schema: { type: 'object', properties: { pass: { type: 'boolean' }, issues: { type: 'array', items: { type: 'string' } } }, required: ['pass', 'issues'], additionalProperties: false } },
+      maxTokens: 600,
+      reasoningEffort: 'low',
+    })
+    const v = JSON.parse(res.content ?? '{}') as { pass?: boolean; issues?: string[] }
+    return v.pass === false ? (v.issues?.length ? v.issues : ['The AI review found the explanation overstated or contradicted the results.']) : []
+  } catch {
+    return []
+  }
+}
+
+async function rewrite(s: Services, factsText: string, explanation: string, issues: string[]): Promise<string | null> {
+  try {
+    const res = await s.llm.chat({
+      messages: [
+        { role: 'system', content: REWRITE_PROMPT },
+        { role: 'user', content: `Facts: ${factsText}\n\nExplanation: ${explanation}\n\nIssues: ${issues.join(' ')}` },
+      ],
+      maxTokens: 800,
+      reasoningEffort: 'low',
+    })
+    return res.content?.trim() || null
+  } catch {
+    return null
+  }
+}
+
+/** Three or four suggested questions from the user's role and teams (Ask panel). */
+export async function suggestions(s: Services, user: AuthUser) {
+  const scope = await s.scope(user)
+  const engine = await s.data.engine()
+  const rows = [...engine.interventions.values()].filter((iv) => scope.teamIds.has(iv.teamId)).map((iv) => interventionSummary(engine, iv))
+  const out: string[] = []
+  const verdict = rows.filter((r) => r.assessment.state === 'verdict').sort((a, b) => b.startDate.localeCompare(a.startDate))
+  const pick = verdict.find((r) => r.assessment.label === 'Meaningful improvement') ?? verdict[0]
+  if (pick) out.push(`Did ${pick.typeLabel.toLowerCase().replace(/^other: /, '')} on ${pick.teamName} make a difference to ${measureName(pick.assessment.lines.find((l) => l.role === 'Intended outcome')?.measure ?? pick.outcome).toLowerCase()}?`)
+  const confounded = verdict.find((r) => r.assessment.matchedSimilarTeams && r !== pick)
+  if (confounded) out.push(`${measureName(confounded.outcome)} changed on ${confounded.teamName} after ${confounded.typeLabel.toLowerCase().replace(/^other: /, '')}. Did that make the difference?`)
+  const pending = rows.find((r) => ['descriptive', 'completion-unknown', 'not-reportable'].includes(r.assessment.state) && r.status === 'Active')
+  if (pending) out.push(`How is ${pending.typeLabel.toLowerCase().replace(/^other: /, '')} on ${pending.teamName} going so far?`)
+  const outcomes = rows.map((r) => r.outcome)
+  const common = ['turnover', 'absenteeism', 'productivity', 'csat'].sort((a, b) => outcomes.filter((x) => x === b).length - outcomes.filter((x) => x === a).length)[0]
+  out.push(`What has worked for similar teams to ${common === 'turnover' ? 'reduce turnover' : common === 'absenteeism' ? 'reduce absenteeism' : common === 'productivity' ? 'raise productivity' : 'raise customer satisfaction'}?`)
+  if (user.role === 'hrbp') out.push("Summarize last quarter's intervention results for the steering committee.")
+  // Always offer at least three: a trend on a reportable team, then a general question for the library.
+  const trendTeam = [...scope.teamIds].sort().find((t) => engine.panel.averageMembers(t) >= PRIVACY_MIN)
+  if (out.length < 3 && trendTeam) out.push(`How has ${measureName(rows.find((r) => r.teamId === trendTeam)?.outcome ?? 'turnover').toLowerCase()} moved on ${engine.teams.get(trendTeam)!.name} over the past year?`)
+  if (out.length < 3) out.push('What is the difference between Tier 2 and Tier 3 evidence?')
+  return [...new Set(out)].slice(0, 4)
+}

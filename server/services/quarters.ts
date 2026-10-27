@@ -1,0 +1,122 @@
+// Quarterly data updates (FR-16): "Add next quarter" validates and loads a prepared bundle,
+// moves the current date, reassesses everything and notifies users. "Reset" restores the original
+// data and keeps accounts, the risk register, test reports and audit logs.
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { quarterById } from '../../shared/calendar'
+import { parseCsv } from '../data/csv'
+import { LOAD_CHECKS, checkTable, type BundleManifest, type CheckResult } from '../data/contract'
+import { CURRENT_DATE } from '../data/generator'
+import type { Services } from '.'
+import { seedMenu, seedOriginalData, surveyRecord, weekRecord } from './seed'
+
+export const BUNDLE_DIR = join('data', 'quarters')
+
+export async function nextPreparedQuarter(s: Services) {
+  const st = await s.data.state()
+  const next = await s.db.quarter.findFirst({ where: { loaded: false, id: { gt: st.loadedThrough } }, orderBy: { id: 'asc' } })
+  if (!next) return null
+  return { id: next.id, label: next.label, arrives: next.arrives, prepared: existsSync(join(BUNDLE_DIR, next.id, 'manifest.json')) }
+}
+
+/** Runs the seven checks on a bundle directory without loading it. */
+export async function checkBundle(s: Services, dir: string, quarterId: string) {
+  const teams = new Set((await s.db.team.findMany({ select: { id: true } })).map((t) => t.id))
+  const ivs = new Set((await s.db.intervention.findMany({ select: { id: true } })).map((t) => t.id))
+  const results = new Map<string, CheckResult>(LOAD_CHECKS.map((c) => [c, { check: c, passed: true, errors: [] }]))
+  const fail = (check: (typeof LOAD_CHECKS)[number], msg: string) => {
+    const r = results.get(check)!
+    r.passed = false
+    r.errors.push(msg)
+  }
+  const manifestPath = join(dir, 'manifest.json')
+  if (!existsSync(manifestPath)) {
+    fail('Required fields present', 'The quarter bundle has no manifest.json.')
+    return { results: [...results.values()], tables: null }
+  }
+  let manifest: BundleManifest
+  try {
+    manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  } catch {
+    fail('Valid values', 'manifest.json is not valid JSON.')
+    return { results: [...results.values()], tables: null }
+  }
+  if (manifest.synthetic !== true) fail('Synthetic marker', 'The manifest does not mark this data as synthetic, so it cannot be loaded.')
+  if (manifest.quarter !== quarterId) fail('Quarter order', `This bundle is for ${manifest.quarter}, but the next quarter to add is ${quarterId}.`)
+  const tables: Record<string, ReturnType<typeof parseCsv>> = {}
+  for (const [file, table] of [['team_weeks.csv', 'team_weeks'], ['team_quarter_surveys.csv', 'team_quarter_surveys'], ['check_ins.csv', 'check_ins']] as const) {
+    const path = join(dir, file)
+    if (!existsSync(path)) {
+      fail('Required fields present', `${file} is missing from the bundle.`)
+      continue
+    }
+    const parsed = parseCsv(readFileSync(path, 'utf8'))
+    tables[table] = parsed
+    for (const r of checkTable(table, parsed.columns, parsed.rows, { knownTeams: teams, quarterId: table === 'team_quarter_surveys' ? quarterId : undefined, knownInterventions: table === 'check_ins' ? ivs : undefined })) {
+      if (!r.passed) for (const e of r.errors) fail(r.check as (typeof LOAD_CHECKS)[number], e)
+    }
+  }
+  const q = quarterById(quarterId)!
+  const lastLoaded = (await s.db.teamWeek.aggregate({ _max: { weekStart: true } }))._max.weekStart
+  for (const w of tables.team_weeks?.rows ?? []) {
+    if (w.week_start >= q.arrives) {
+      fail('Quarter order', `team_weeks.csv has a week (${w.week_start}) after ${q.label} ends.`)
+      break
+    }
+    if (lastLoaded && w.week_start <= lastLoaded) {
+      fail('Quarter order', `team_weeks.csv has a week (${w.week_start}) that is not after the latest loaded week (${lastLoaded}). A quarter only adds new weeks.`)
+      break
+    }
+  }
+  return { results: [...results.values()], tables }
+}
+
+export async function addNextQuarter(s: Services, userId: number, dirOverride?: string) {
+  const next = await nextPreparedQuarter(s)
+  if (!next) return { ok: false as const, status: 409, error: 'There is no prepared quarter left to add.' }
+  const dir = dirOverride ?? join(BUNDLE_DIR, next.id)
+  const { results, tables } = await checkBundle(s, dir, next.id)
+  const failed = results.filter((r) => !r.passed)
+  if (failed.length || !tables) {
+    await s.db.dataLoad.create({ data: { quarterId: next.id, action: 'add', status: 'rejected', checks: JSON.stringify(results), errors: failed.flatMap((f) => f.errors).join('\n'), userId } })
+    return { ok: false as const, status: 422, error: `${next.label} was not loaded. Fix the problems below and try again.`, checks: results }
+  }
+  const q = quarterById(next.id)!
+  await s.db.$transaction(async (tx) => {
+    await tx.teamWeek.createMany({ data: tables.team_weeks.rows.map(weekRecord) })
+    await tx.teamQuarter.createMany({ data: tables.team_quarter_surveys.rows.map(surveyRecord) as never })
+    for (const r of tables.check_ins.rows) {
+      if (!r.recorded_date) continue
+      await tx.checkIn.updateMany({ where: { interventionId: r.intervention_id, number: Number(r.check_in_number), recordedDate: null }, data: { recordedDate: r.recorded_date, response: r.response || null } })
+    }
+    await tx.quarter.update({ where: { id: next.id }, data: { loaded: true, loadedAt: new Date() } })
+    await tx.appState.update({ where: { id: 1 }, data: { loadedThrough: next.id, currentDate: q.arrives, dataRevision: { increment: 1 } } })
+    await tx.dataLoad.create({ data: { quarterId: next.id, action: 'add', status: 'loaded', checks: JSON.stringify(results), userId } })
+  })
+  const users = await s.db.user.findMany({ where: { active: true }, select: { id: true } })
+  await s.notify(users.map((u) => u.id), 'quarter', `${q.label} results arrived. Every intervention was reassessed; check-ins due now count as on time if recorded before the next quarter is added.`, '/')
+  await s.audit(userId, 'add quarter', next.id)
+  return { ok: true as const, quarter: next.id, label: q.label, currentDate: q.arrives, checks: results }
+}
+
+/** Restores the original data. Keeps accounts, the risk register, test reports and audit logs. */
+export async function resetData(s: Services, userId: number) {
+  await s.db.$transaction(async (tx) => {
+    await tx.checkIn.deleteMany()
+    await tx.interventionChange.deleteMany()
+    await tx.intervention.deleteMany()
+    await tx.teamWeek.deleteMany()
+    await tx.teamQuarter.deleteMany()
+    await tx.leadershipSummary.deleteMany()
+    await tx.menuOption.deleteMany()
+    await tx.quarter.updateMany({ data: { loaded: false, loadedAt: null } })
+    await tx.quarter.updateMany({ where: { id: { lte: '2026Q3' } }, data: { loaded: true } })
+    await tx.appState.update({ where: { id: 1 }, data: { currentDate: CURRENT_DATE, loadedThrough: '2026Q3', dataRevision: { increment: 1 } } })
+  })
+  await seedMenu(s.db)
+  await seedOriginalData(s.db)
+  await s.db.dataLoad.create({ data: { action: 'reset', status: 'loaded', checks: '[]', userId } })
+  await s.audit(userId, 'reset data')
+  const users = await s.db.user.findMany({ where: { active: true }, select: { id: true } })
+  await s.notify(users.map((u) => u.id), 'reset', 'The data was reset to the original synthetic data.', '/')
+}

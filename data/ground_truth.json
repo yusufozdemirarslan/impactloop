@@ -16,6 +16,7 @@
   },
   "starting_levels": {
     "engagement_score": 4.43,
+    "q00_overall_satisfaction": 4.55,
     "absenteeism_before_2026": 9.1,
     "absenteeism_from_2026": 6.8,
     "productivity": 104,
@@ -1561,6 +1562,240 @@
       ]
     }
   ],
+  "acceptance_scenario_5_summary": {
+    "question": "Summarize last quarter's intervention results for the steering committee.",
+    "asked_by": "HR business partner for Ashford and Bellmont",
+    "facts": {
+      "quarterId": "2026Q3",
+      "quarterLabel": "Q3 2026",
+      "units": [
+        "Ashford Center",
+        "Bellmont Center"
+      ],
+      "teamsCovered": 24,
+      "started": 35,
+      "startedTeams": 24,
+      "verdictCounts": [
+        {
+          "label": "Meaningful improvement",
+          "teams": 7
+        },
+        {
+          "label": "No meaningful change",
+          "teams": 9
+        },
+        {
+          "label": "Mixed result",
+          "teams": null
+        },
+        {
+          "label": "Decline",
+          "teams": null
+        }
+      ],
+      "completion": [
+        {
+          "label": "Carried out",
+          "teams": 19
+        },
+        {
+          "label": "Partly carried out",
+          "teams": null
+        },
+        {
+          "label": "Not carried out",
+          "teams": null
+        },
+        {
+          "label": "Completion unknown",
+          "teams": null
+        },
+        {
+          "label": "Not yet assessed",
+          "teams": null
+        }
+      ],
+      "byType": [
+        {
+          "type": "Weekly one-on-ones",
+          "started": 6,
+          "completedTeams": 6,
+          "verdictTeams": null,
+          "counts": null,
+          "tiers": [],
+          "confidences": [],
+          "recommendation": null,
+          "outcomeChange": null
+        },
+        {
+          "type": "Recognition routine",
+          "started": 7,
+          "completedTeams": 5,
+          "verdictTeams": 5,
+          "counts": {
+            "Meaningful improvement": 3,
+            "No meaningful change": 2,
+            "Mixed result": 0,
+            "Decline": 0
+          },
+          "tiers": [
+            2,
+            3
+          ],
+          "confidences": [
+            "Moderate",
+            "Low"
+          ],
+          "recommendation": "Review or retire",
+          "outcomeChange": null
+        },
+        {
+          "type": "Coaching",
+          "started": 7,
+          "completedTeams": 4,
+          "verdictTeams": 4,
+          "counts": {
+            "Meaningful improvement": 1,
+            "No meaningful change": 2,
+            "Mixed result": 1,
+            "Decline": 0
+          },
+          "tiers": [
+            2,
+            3
+          ],
+          "confidences": [
+            "Moderate",
+            "Low"
+          ],
+          "recommendation": "Keep testing",
+          "outcomeChange": null
+        },
+        {
+          "type": "Workload rebalancing",
+          "started": 5,
+          "completedTeams": null,
+          "verdictTeams": null,
+          "counts": null,
+          "tiers": [],
+          "confidences": [],
+          "recommendation": null,
+          "outcomeChange": null
+        },
+        {
+          "type": "Work-schedule redesign",
+          "started": 8,
+          "completedTeams": 8,
+          "verdictTeams": 6,
+          "counts": {
+            "Meaningful improvement": 3,
+            "No meaningful change": 2,
+            "Mixed result": 0,
+            "Decline": 1
+          },
+          "tiers": [
+            2,
+            3
+          ],
+          "confidences": [
+            "High",
+            "Moderate",
+            "Low"
+          ],
+          "recommendation": "Keep testing",
+          "outcomeChange": {
+            "measure": "absenteeism",
+            "name": "Absenteeism",
+            "value": -0.45827644697005787,
+            "unit": "pp",
+            "teams": 5
+          }
+        }
+      ],
+      "followThrough": [
+        {
+          "unit": "Ashford Center",
+          "teams": 12,
+          "onTimeShare": 0.963963963963964,
+          "carriedOutShare": 0.8461538461538461
+        },
+        {
+          "unit": "Bellmont Center",
+          "teams": 12,
+          "onTimeShare": 0.8938547486033519,
+          "carriedOutShare": 0.9444444444444444
+        }
+      ],
+      "turnoverByQuarter": [
+        {
+          "quarter": "2023Q4",
+          "label": "Q4 '23",
+          "value": 25.155219464212884
+        },
+        {
+          "quarter": "2024Q1",
+          "label": "Q1 '24",
+          "value": 39.58704374253016
+        },
+        {
+          "quarter": "2024Q2",
+          "label": "Q2 '24",
+          "value": 40.82247498728992
+        },
+        {
+          "quarter": "2024Q3",
+          "label": "Q3 '24",
+          "value": 30.433086643232233
+        },
+        {
+          "quarter": "2024Q4",
+          "label": "Q4 '24",
+          "value": 29.545270372453537
+        },
+        {
+          "quarter": "2025Q1",
+          "label": "Q1 '25",
+          "value": 41.38793061400305
+        },
+        {
+          "quarter": "2025Q2",
+          "label": "Q2 '25",
+          "value": 49.59483380649598
+        },
+        {
+          "quarter": "2025Q3",
+          "label": "Q3 '25",
+          "value": 43.96790059206139
+        },
+        {
+          "quarter": "2025Q4",
+          "label": "Q4 '25",
+          "value": 44.48853946728038
+        },
+        {
+          "quarter": "2026Q1",
+          "label": "Q1 '26",
+          "value": 41.42739988310378
+        },
+        {
+          "quarter": "2026Q2",
+          "label": "Q2 '26",
+          "value": 37.972894653630306
+        },
+        {
+          "quarter": "2026Q3",
+          "label": "Q3 '26",
+          "value": 29.932080219965705
+        }
+      ],
+      "caveats": [
+        "All figures come from synthetic data for a fictional organization.",
+        "Results show what coincided with interventions; they are not proof that an intervention made the difference.",
+        "Teams that chose an intervention may differ from teams that did not, and planning alone can bring a lift.",
+        "Each figure covers at least 4 teams; smaller groups are not shown."
+      ]
+    }
+  },
   "limitations": [
     "All data is synthetic: a fictional bank with no real employees.",
     "Effects are planted, so verdicts can be checked against the truth; real interventions are noisier.",

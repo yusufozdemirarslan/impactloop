@@ -21,6 +21,10 @@ export interface Config {
   fallbackModel: string
   llmTimeoutMs: number
   llmMaxOutputTokens: number
+  /** PRD Section 11: monthly AI spending limit and the per-million-token prices used to estimate spending. */
+  aiMonthlyLimitUsd: number
+  aiPriceInputPerMTok: number
+  aiPriceOutputPerMTok: number
 }
 
 export function config(): Config {
@@ -38,8 +42,11 @@ export function config(): Config {
     chatApiVersion: e.AZURE_OPENAI_CHAT_API_VERSION ?? '2024-12-01-preview',
     responsesApiVersion: e.AZURE_OPENAI_RESPONSES_API_VERSION ?? '2025-03-01-preview',
     model: e.LLM_MODEL ?? 'gpt-5.4',
-    fallbackModel: e.LLM_FALLBACK_MODEL ?? 'gpt-5.4-mini',
+    fallbackModel: e.LLM_FALLBACK_MODEL ?? 'gpt-5',
     llmTimeoutMs: Number(e.LLM_TIMEOUT_MS ?? 45000),
     llmMaxOutputTokens: Number(e.LLM_MAX_OUTPUT_TOKENS ?? 2000),
+    aiMonthlyLimitUsd: Number(e.AI_MONTHLY_LIMIT_USD ?? 100),
+    aiPriceInputPerMTok: Number(e.AI_PRICE_INPUT_PER_MTOK ?? 2.5),
+    aiPriceOutputPerMTok: Number(e.AI_PRICE_OUTPUT_PER_MTOK ?? 15),
   }
 }

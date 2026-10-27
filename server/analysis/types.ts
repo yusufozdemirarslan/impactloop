@@ -65,6 +65,8 @@ export interface RawCheckIn {
   dueDate: string
   recordedDate: string | null
   response: string | null
+  /** Recorded by a user in the app (not part of the prepared synthetic data). */
+  recordedInApp?: boolean
 }
 
 export interface RawData {

@@ -1,0 +1,242 @@
+// Read-only agent tools. Each one enforces the signed-in user's data scope on the server and
+// returns only team-level, privacy-filtered numbers computed by the rules (never by the model).
+import { quarterById } from '../../shared/calendar'
+import { ITEM_IDS, OUTCOME_IDS, measureMeta, measureName, type MeasureId } from '../../shared/domain'
+import type { Assessment } from '../../shared/types'
+import type { AuthUser } from '../auth'
+import type { Engine } from '../analysis/engine'
+import { interventionSummary, playbook, quarterTrend, summaryFacts, teamSummary, weekTrend } from '../analysis/reports'
+import type { Scope } from '../scope'
+import type { Services } from '../services'
+import type { ToolDef } from './llm'
+
+export interface ToolContext {
+  s: Services
+  user: AuthUser
+  scope: Scope
+  engine: Engine
+  modes: { pauseVerdicts: boolean; limitToDescriptions: boolean }
+}
+
+const nullable = (type: string, extra: Record<string, unknown> = {}) => ({ type: [type, 'null'], ...extra })
+const obj = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
+const fn = (name: string, description: string, parameters: Record<string, unknown>): ToolDef => ({ type: 'function', function: { name, description, parameters, strict: true } })
+
+export const METRICS = [...ITEM_IDS, 'engagement', ...OUTCOME_IDS, 'response', 'work_completed'] as const
+
+export const TOOL_DEFS: ToolDef[] = [
+  fn('list_teams', "List the teams the user may see, with their unit, function and logged interventions. Use it to resolve team names in the question.", obj({})),
+  fn(
+    'list_decisions',
+    'List interventions (decisions) the user may see, optionally for one team or type, with their current result label. Use it to find intervention ids.',
+    obj({ team_id: nullable('string', { description: 'Team id such as "C" or "QQ", or null for all teams in scope' }), intervention_type: nullable('string', { description: 'Menu type or Other name, or null' }) }),
+  ),
+  fn(
+    'compute_impact',
+    'Assess whether a meaningful change followed an intervention, using the fixed PRD rules (baseline, after quarters, similar teams, ranges, label, tier, confidence, caveats, next step). Pass an intervention id, or a team id plus intervention type.',
+    obj({ intervention_id: nullable('string'), team_id: nullable('string'), intervention_type: nullable('string') }),
+  ),
+  fn(
+    'get_metric_trend',
+    'Get a privacy-filtered trend for one team: quarterly survey items, engagement, outcomes and response rate, or weekly absenteeism, productivity, csat and work completed.',
+    obj({ team_id: { type: 'string' }, metric: { type: 'string', enum: [...METRICS] }, granularity: { type: 'string', enum: ['quarter', 'week'] } }),
+  ),
+  fn(
+    'get_playbook',
+    'Get the organizational playbook: verdict counts by intervention type and function, with cells of fewer than 4 teams hidden.',
+    obj({ outcome: { type: 'string', enum: ['all', ...OUTCOME_IDS] }, function: { type: 'string', enum: ['all', 'Customer service', 'Card disputes and fraud'] } }),
+  ),
+  fn('get_leadership_summary', "Get the leadership summary figures for the user's units for a quarter (HR business partners only). Quarter like \"2026Q3\", or null for the latest.", obj({ quarter: nullable('string') })),
+  fn('search_library', 'Search the reference library: Gallup Q12 item wording and discussion questions, measure definitions and method notes.', obj({ query: { type: 'string' } })),
+]
+
+export const ANSWER_TYPES = ['verdict', 'completion', 'trend', 'playbook', 'summary', 'general', 'decline', 'clarify'] as const
+
+export const FINAL_ANSWER: ToolDef = fn(
+  'final_answer',
+  'Give the final answer. Always finish by calling this exactly once.',
+  obj({
+    answer_type: { type: 'string', enum: [...ANSWER_TYPES] },
+    restatement: { type: 'string', description: 'One sentence restating the question in neutral words' },
+    explanation: { type: 'string', description: 'At most 80 words, using only facts and numbers from tool results; "coincided with" or "consistent with", never causal words' },
+    intervention_ids: { type: 'array', items: { type: 'string' } },
+    team_ids: { type: 'array', items: { type: 'string' } },
+    trend_metric: nullable('string', { enum: [...METRICS, null] }),
+    trend_granularity: nullable('string', { enum: ['quarter', 'week', null] }),
+    playbook_outcome: nullable('string', { enum: ['all', ...OUTCOME_IDS, null] }),
+    library_ids: { type: 'array', items: { type: 'string' } },
+    decline_reason: nullable('string', { description: 'For declines: one plain-language sentence saying why, never a code' }),
+    alternative: nullable('string', { description: 'For declines: one plain-language sentence offering something ImpactLoop can do instead' }),
+    clarifying_question: nullable('string', { description: 'For clarify: one short question naming the options' }),
+  }),
+)
+
+const r = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d
+
+/** Compact, rounded facts about one assessment for the model (no data beyond what the UI shows). */
+export function impactFacts(engine: Engine, id: string, modes: ToolContext['modes']) {
+  const iv = engine.interventions.get(id)!
+  const s = interventionSummary(engine, iv)
+  const a: Assessment = s.assessment
+  const descriptive = modes.pauseVerdicts || modes.limitToDescriptions
+  return {
+    intervention_id: id,
+    team_id: iv.teamId,
+    team: s.teamName,
+    intervention: s.typeLabel,
+    focus_item: measureName(iv.assessedFocusItem),
+    intended_outcome: measureName(iv.assessedOutcome),
+    start_date: iv.startDate,
+    status: s.status,
+    completion: a.completion,
+    result: descriptive && a.state === 'verdict' ? 'Descriptive only (reviewers limited answers to descriptions)' : a.stateLabel,
+    label: descriptive ? null : (a.label ?? null),
+    tier: descriptive ? 1 : a.tier,
+    tier_name: descriptive ? 'Descriptive' : a.tierName,
+    confidence: descriptive ? null : (a.confidence ?? null),
+    confidence_reasons: descriptive ? [] : a.confidenceReasons,
+    result_lines: a.lines.map((l) => ({
+      measure: l.measureName,
+      role: l.role,
+      change: r(l.estimate, l.decimals),
+      likely_range: [r(l.low, l.decimals), r(l.high, l.decimals)],
+      unit: l.unit,
+      compared_with: a.tier === 3 ? 'similar teams' : 'own baseline',
+      meaningful: descriptive ? null : l.meaningful,
+      direction: descriptive ? null : l.direction,
+      before_after_change: r(l.beforeAfter, l.decimals),
+      similar_teams_change: l.comparisonChange === null ? null : r(l.comparisonChange, l.decimals),
+      matched_similar_teams: l.matchedSimilarTeams,
+      matched_broader_trend: l.matchedBroaderTrend,
+    })),
+    after_quarters_used: a.plan.after.length,
+    comparison: a.comparison?.description ?? 'No comparison group',
+    caveats: a.caveats,
+    what_is_missing: a.missing,
+    next_step: descriptive ? 'Continue; reviewers limited answers to descriptions' : a.nextStep,
+    next_step_reason: descriptive ? '' : a.nextStepReason,
+    earliest_verdict_date: a.earliestVerdictDate ?? null,
+    final_verdict_date: a.finalVerdictDate ?? null,
+  }
+}
+
+const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
+export async function runTool(name: string, args: Record<string, unknown>, ctx: ToolContext): Promise<unknown> {
+  const { engine, scope, modes } = ctx
+  const inScope = (teamId: unknown) => typeof teamId === 'string' && scope.teamIds.has(teamId.toUpperCase().replace(/^TEAM\s+/, ''))
+  const teamIdOf = (teamId: unknown) => String(teamId).toUpperCase().replace(/^TEAM\s+/, '')
+  const outside = { error: 'That team is outside the user’s scope. Do not share anything about it; say it is outside their teams and offer an alternative.' }
+  switch (name) {
+    case 'list_teams': {
+      if (!scope.teamLevel) return { teams: [], note: 'This role sees unit-level figures only.' }
+      return {
+        teams: [...scope.teamIds].sort().map((id) => {
+          const t = teamSummary(engine, id)
+          return {
+            team_id: id,
+            name: t.name,
+            unit: t.unitName,
+            function: t.function,
+            members: t.suppressed ? null : t.members,
+            below_privacy_minimum: t.suppressed,
+            interventions: [...engine.interventions.values()].filter((iv) => iv.teamId === id).map((iv) => interventionSummary(engine, iv).typeLabel),
+          }
+        }),
+      }
+    }
+    case 'list_decisions': {
+      const team = args.team_id ? teamIdOf(args.team_id) : null
+      if (team && !inScope(team)) return outside
+      const type = typeof args.intervention_type === 'string' ? norm(args.intervention_type) : null
+      return {
+        decisions: [...engine.interventions.values()]
+          .filter((iv) => scope.teamIds.has(iv.teamId) && (!team || iv.teamId === team))
+          .map((iv) => interventionSummary(engine, iv))
+          .filter((x) => !type || norm(x.typeLabel).includes(type) || type.includes(norm(x.type)))
+          .map((x) => ({ intervention_id: x.id, team_id: x.teamId, team: x.teamName, intervention: x.typeLabel, focus_item: x.focusItem, intended_outcome: x.outcome, start_date: x.startDate, status: x.status, result: modes.pauseVerdicts || modes.limitToDescriptions ? 'see compute_impact' : x.assessment.stateLabel })),
+      }
+    }
+    case 'compute_impact': {
+      let ids: string[] = []
+      if (typeof args.intervention_id === 'string' && args.intervention_id) {
+        const id = args.intervention_id.toUpperCase()
+        const iv = engine.interventions.get(id)
+        if (!iv) return { error: `No intervention ${id}. Use list_decisions to find ids.` }
+        if (!scope.teamIds.has(iv.teamId)) return outside
+        ids = [id]
+      } else if (args.team_id) {
+        const team = teamIdOf(args.team_id)
+        if (!inScope(team)) return outside
+        const type = typeof args.intervention_type === 'string' ? norm(args.intervention_type) : null
+        ids = [...engine.interventions.values()]
+          .filter((iv) => iv.teamId === team)
+          .map((iv) => interventionSummary(engine, iv))
+          .filter((x) => !type || norm(x.typeLabel).includes(type) || type.includes(norm(x.type)))
+          .map((x) => x.id)
+        if (!ids.length) return { error: `Team ${team} has no matching intervention. Use list_decisions.` }
+      } else return { error: 'Pass intervention_id, or team_id with intervention_type.' }
+      return { assessments: ids.map((id) => impactFacts(engine, id, modes)) }
+    }
+    case 'get_metric_trend': {
+      const team = teamIdOf(args.team_id)
+      if (!inScope(team)) return outside
+      const t = teamSummary(engine, team)
+      if (t.suppressed) return { team: t.name, below_privacy_minimum: true, points: [], note: 'Below the privacy minimum: no numbers can be shown for this team.' }
+      const metric = String(args.metric)
+      if (args.granularity === 'week') {
+        const key = metric === 'work_completed' ? 'workCompleted' : metric
+        if (!['absenteeism', 'productivity', 'csat', 'workCompleted'].includes(key)) return { error: 'Weekly trends exist for absenteeism, productivity, csat and work_completed only.' }
+        const pts = weekTrend(engine, team, key as 'absenteeism').slice(-26)
+        return { team: t.name, metric: metric, granularity: 'week', points: pts.map((p) => ({ week: p.period, value: p.value === null ? null : r(p.value, 1) })) }
+      }
+      const m = metric === 'work_completed' ? 'productivity' : metric
+      const meta = measureMeta(m)
+      return {
+        team: t.name,
+        metric: measureName(m as MeasureId),
+        granularity: 'quarter',
+        points: quarterTrend(engine, team, m as MeasureId).map((p) => ({ quarter: quarterById(p.period)!.label, value: p.value === null ? null : r(p.value, meta.decimals) })),
+      }
+    }
+    case 'get_playbook': {
+      if (ctx.modes.pauseVerdicts) return { note: 'Reviewers have paused verdicts, so the playbook shows no counts for now.', cells: [] }
+      const withdrawn = await ctx.s.db.playbookWithdrawal.findMany()
+      const cells = playbook(engine, String(args.outcome ?? 'all'), withdrawn, await ctx.s.menuTypes()).filter((c) => args.function === 'all' || !args.function || c.function === args.function)
+      return {
+        note: 'Cells with fewer than 4 teams are hidden. Results coincided with interventions; they are not proof.',
+        cells: cells.map((c) => (c.suppressed ? { type: c.type, function: c.function, shown: false, reason: c.withdrawn ? 'withdrawn by reviewers' : 'too few teams' } : { type: c.type, function: c.function, shown: true, teams: c.teams, counts: c.counts, tier3: c.tier3, tier2: c.tier2, overlaps: c.overlaps })),
+      }
+    }
+    case 'get_leadership_summary': {
+      if (ctx.user.role !== 'hrbp') return { error: 'Leadership summaries are requested by HR business partners.' }
+      if (ctx.modes.pauseVerdicts) return { error: 'Reviewers have paused verdicts, so leadership summaries wait until they resume.' }
+      const latest = engine.panel.quarterIds[engine.panel.quarterIds.length - 1]
+      const q = typeof args.quarter === 'string' && engine.panel.quarterIds.includes(args.quarter) ? args.quarter : latest
+      const e = await ctx.s.data.engineAsOf(q)
+      return summaryFacts(e, scope.unitIds, q, await ctx.s.menuTypes())
+    }
+    case 'search_library': {
+      const words = norm(String(args.query ?? '')).split(' ').filter((w) => w.length > 2)
+      const entries = await ctx.s.db.libraryEntry.findMany()
+      const items = await ctx.s.db.gallupItem.findMany()
+      const score = (text: string) => words.filter((w) => norm(text).includes(w)).length
+      return {
+        entries: entries
+          .map((e) => ({ id: e.id, title: e.title, body: e.body, source: e.source, score: score(`${e.title} ${e.body}`) }))
+          .filter((e) => e.score > 0)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 4)
+          .map(({ score: _s, ...e }) => e),
+        gallup_items: items
+          .map((i) => ({ id: i.id, name: i.name, wording: i.wording, score: score(`${i.id} ${i.name} ${i.wording}`) }))
+          .filter((i) => i.score > 0)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 3)
+          .map(({ score: _s, ...i }) => i),
+      }
+    }
+    default:
+      return { error: `Unknown tool ${name}.` }
+  }
+}

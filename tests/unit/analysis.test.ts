@@ -60,7 +60,7 @@ describe('periods and verdict rules (PRD Section 7)', () => {
   it('never uses causal wording in rule-based explanations and keeps them within 80 words', () => {
     for (const iv of engine.interventions.values()) {
       const text = engine.assess(iv.id).explanation.toLowerCase()
-      for (const banned of BANNED_PHRASES) expect(text).not.toMatch(new RegExp(`\b${banned}\b`))
+      for (const banned of BANNED_PHRASES) expect(text).not.toMatch(new RegExp(`\\b${banned}\\b`))
       expect(text.split(/\s+/).length).toBeLessThanOrEqual(80)
     }
   })

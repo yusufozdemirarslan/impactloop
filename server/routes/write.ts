@@ -1,0 +1,295 @@
+// Routes that change data: logging (FR-02), corrections, stops and categorization (FR-01, FR-03),
+// check-ins (FR-03) and menu upkeep (FR-01). Scope and roles are checked on the server.
+import { Router } from 'express'
+import { z } from 'zod'
+import { quarterById } from '../../shared/calendar'
+import { addDays, daysBetween, formatDate, isIsoDate } from '../../shared/dates'
+import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, OUTCOME_IDS, OWNERS, PRIVACY_MIN, measureName } from '../../shared/domain'
+import { requireRole, type AuthUser } from '../auth'
+import { isLate } from '../analysis/checkins'
+import { planQuarters, requiredAfter } from '../analysis/engine'
+import type { Services } from '../services'
+import { userOf } from '../services'
+import { scopedIntervention, teamInScope } from './read'
+
+const focusItem = z.enum(ITEM_IDS.filter((i) => i !== 'Q00') as [string, ...string[]])
+const outcome = z.enum(OUTCOME_IDS)
+const otherName = z
+  .string({ error: 'Give the "Other" entry a short name.' })
+  .trim()
+  .min(2, 'The "Other" name needs at least 2 characters.')
+  .max(60, 'Keep the "Other" name under 60 characters.')
+  .regex(/^[\p{L}\p{N} '’&()/,.-]+$/u, 'Use letters, numbers and simple punctuation only.')
+
+const logSchema = z.object({
+  teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).min(1).max(30),
+  type: z.string().min(1).max(60),
+  otherName: otherName.optional(),
+  focusItem,
+  outcome,
+  startDate: z.string().refine(isIsoDate, 'Use a valid date.'),
+  owner: z.enum(OWNERS),
+  checkInWeeks: z.number({ error: 'Choose a check-in interval.' }).int().min(2, 'Check-ins are every 2 to 8 weeks.').max(8, 'Check-ins are every 2 to 8 weeks.'),
+})
+
+const correctSchema = z
+  .object({
+    focusItem: focusItem.optional(),
+    outcome: outcome.optional(),
+    startDate: z.string().refine(isIsoDate, 'Use a valid date.').optional(),
+    owner: z.enum(OWNERS).optional(),
+    checkInWeeks: z.number().int().min(2).max(8).optional(),
+    otherName: otherName.optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, 'Change at least one field.')
+
+/** When this intervention's earliest verdict could arrive, given the calendar. */
+export function earliestVerdictDate(startDate: string, focus: string, loaded: Set<string>) {
+  const plan = planQuarters(startDate, loaded)
+  const q = plan.allAfter[requiredAfter(focus) - 1]
+  return q ? quarterById(q)!.arrives : null
+}
+
+/** Check-in schedule from the start, every interval, until the final verdict date. */
+export function checkInSchedule(startDate: string, loggedDate: string, weeks: number, loaded: Set<string>) {
+  const plan = planQuarters(startDate, loaded)
+  const end = plan.allAfter[3] ? quarterById(plan.allAfter[3])!.arrives : addDays(startDate, 730)
+  const dues: string[] = []
+  for (let due = addDays(startDate, weeks * 7); due < end; due = addDays(due, weeks * 7)) if (due >= loggedDate) dues.push(due)
+  return dues
+}
+
+async function nextInterventionId(s: Services) {
+  const all = await s.db.intervention.findMany({ select: { id: true } })
+  const max = Math.max(1100, ...all.map((x) => Number(x.id.slice(3))))
+  return (n: number) => `IL-${String(max + n).padStart(4, '0')}`
+}
+
+export function writeRoutes(s: Services) {
+  const r = Router()
+  const work = requireRole('hrbp', 'manager')
+
+  r.post('/interventions/preview', work, async (req, res) => {
+    const parsed = z.object({ startDate: z.string().refine(isIsoDate), focusItem, teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).max(30).optional() }).safeParse(req.body)
+    if (!parsed.success) return void res.status(400).json({ error: 'Choose a start date and a focus item.' })
+    const st = await s.data.state()
+    const loaded = new Set((await s.db.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
+    const plan = planQuarters(parsed.data.startDate, loaded)
+    // No verdict date applies when no verdict is possible: logged too late, or every chosen team below the privacy minimum.
+    const engine = await s.data.engine()
+    const scope = await s.scope(userOf(req))
+    const chosen = (parsed.data.teamIds ?? []).filter((t) => scope.teamIds.has(t) && engine.teams.has(t))
+    const reason =
+      daysBetween(parsed.data.startDate, st.currentDate) > LOG_LIMIT_DAYS
+        ? `Logged more than ${LOG_LIMIT_DAYS} days after the start, so the result stays descriptive and no verdict date applies.`
+        : chosen.length && chosen.every((t) => engine.panel.averageMembers(t) < PRIVACY_MIN)
+          ? 'Below the privacy minimum, so results are not reportable and no verdict date applies.'
+          : null
+    res.json({
+      reason,
+      baseline: plan.baseline.map((q) => quarterById(q)!.label),
+      skipped: plan.skipped.map((q) => quarterById(q)!.label),
+      firstAfter: plan.allAfter[0] ? quarterById(plan.allAfter[0])!.label : null,
+      earliestVerdictDate: reason ? null : earliestVerdictDate(parsed.data.startDate, parsed.data.focusItem, loaded),
+      finalVerdictDate: plan.allAfter[3] ? quarterById(plan.allAfter[3])!.arrives : null,
+      currentDate: st.currentDate,
+    })
+  })
+
+  r.post('/interventions', work, async (req, res) => {
+    const user = userOf(req)
+    const parsed = logSchema.safeParse(req.body)
+    if (!parsed.success) return void res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' })
+    const b = parsed.data
+    const st = await s.data.state()
+    if (user.role === 'manager' && b.teamIds.length > 1) return void res.status(400).json({ error: 'Log one team at a time.' })
+    for (const t of b.teamIds) if (!(await teamInScope(s, user, t))) return void res.status(403).json({ error: `Team ${t} is outside your scope.` })
+    const menu = await s.db.menuOption.findUnique({ where: { type: b.type } })
+    if (b.type !== 'Other' && (!menu || menu.status !== 'Active')) return void res.status(400).json({ error: 'Choose an active menu option or Other.' })
+    if (b.type === 'Other' && !b.otherName) return void res.status(400).json({ error: 'Give the "Other" entry a short name.' })
+    if (daysBetween(st.currentDate, b.startDate) > MAX_FUTURE_START_DAYS) return void res.status(400).json({ error: 'The start date can be at most 90 days ahead.' })
+    if (daysBetween(b.startDate, st.currentDate) > 365) return void res.status(400).json({ error: 'The start date can be at most a year in the past.' })
+    const loaded = new Set((await s.db.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
+    const idOf = await nextInterventionId(s)
+    const created: { id: string; teamId: string; earliestVerdictDate: string | null }[] = []
+    await s.db.$transaction(async (tx) => {
+      for (const [i, teamId] of b.teamIds.entries()) {
+        const id = idOf(i + 1)
+        await tx.intervention.create({
+          data: {
+            id,
+            teamId,
+            type: b.type,
+            otherName: b.type === 'Other' ? b.otherName! : null,
+            playbookCategory: b.type === 'Other' ? null : b.type,
+            focusItem: b.focusItem,
+            outcome: b.outcome,
+            startDate: b.startDate,
+            loggedDate: st.currentDate,
+            owner: b.owner,
+            checkInWeeks: b.checkInWeeks,
+            assessedFocusItem: b.focusItem,
+            assessedOutcome: b.outcome,
+            assessedStartDate: b.startDate,
+            loggedById: user.id,
+            loggedDuringUse: true,
+          },
+        })
+        const dues = checkInSchedule(b.startDate, st.currentDate, b.checkInWeeks, loaded)
+        await tx.checkIn.createMany({ data: dues.map((dueDate, k) => ({ interventionId: id, number: k + 1, dueDate })) })
+        created.push({ id, teamId, earliestVerdictDate: null })
+      }
+      await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
+    })
+    // The earliest verdict date comes from the assessment, so it is null when no verdict is possible (FR-02).
+    const engine = await s.data.engine()
+    for (const c of created) c.earliestVerdictDate = engine.assess(c.id).earliestVerdictDate ?? null
+    for (const c of created) {
+      await s.audit(user.id, 'log intervention', c.id, { teamId: c.teamId, type: b.type })
+      const audience = (await s.teamAudience(c.teamId)).filter((id) => id !== user.id)
+      await s.notify(audience, 'logged', `${b.type === 'Other' ? `Other: ${b.otherName}` : b.type} was logged for Team ${c.teamId}.`, `/interventions/${c.id}`)
+    }
+    res.status(201).json({ created })
+  })
+
+  r.patch('/interventions/:id', work, async (req, res) => {
+    const user = userOf(req)
+    const iv = await scopedIntervention(s, user, String(req.params.id), res)
+    if (!iv) return
+    const parsed = correctSchema.safeParse(req.body)
+    if (!parsed.success) return void res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the changes.' })
+    if (iv.stoppedDate) return void res.status(409).json({ error: 'A stopped intervention cannot be corrected.' })
+    const st = await s.data.state()
+    const b = parsed.data
+    if (b.startDate && daysBetween(st.currentDate, b.startDate) > MAX_FUTURE_START_DAYS) return void res.status(400).json({ error: 'The start date can be at most 90 days ahead.' })
+    if (b.otherName && iv.type !== 'Other') return void res.status(400).json({ error: 'Only "Other" entries have a name.' })
+    // Changes more than 14 days after logging never alter what is assessed (FR-03).
+    const locked = daysBetween(iv.loggedDate, st.currentDate) > LOCK_DAYS
+    const data: Record<string, unknown> = {}
+    const changes: { field: string; oldValue: string; newValue: string; affectsAssessment: boolean }[] = []
+    const fields: [keyof typeof b, string][] = [['focusItem', 'assessedFocusItem'], ['outcome', 'assessedOutcome'], ['startDate', 'assessedStartDate'], ['owner', ''], ['checkInWeeks', ''], ['otherName', '']]
+    for (const [field, assessed] of fields) {
+      const next = b[field]
+      if (next === undefined || String(next) === String(iv[field as keyof typeof iv])) continue
+      data[field] = next
+      const affects = !!assessed && !locked
+      if (affects) data[assessed] = next
+      changes.push({ field, oldValue: String(iv[field as keyof typeof iv]), newValue: String(next), affectsAssessment: affects })
+    }
+    if (!changes.length) return void res.json({ changed: 0 })
+    await s.db.$transaction(async (tx) => {
+      await tx.intervention.update({ where: { id: iv.id }, data })
+      await tx.interventionChange.createMany({ data: changes.map((c) => ({ interventionId: iv.id, changedById: user.id, kind: 'correct', ...c })) })
+      if (b.checkInWeeks !== undefined || b.startDate !== undefined) {
+        const loaded = new Set((await tx.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
+        const recorded = await tx.checkIn.findMany({ where: { interventionId: iv.id, recordedDate: { not: null } }, orderBy: { number: 'asc' } })
+        await tx.checkIn.deleteMany({ where: { interventionId: iv.id, recordedDate: null } })
+        const lastDone = recorded[recorded.length - 1]
+        const dues = checkInSchedule(b.startDate ?? iv.startDate, iv.loggedDate, b.checkInWeeks ?? iv.checkInWeeks, loaded).filter((d) => !lastDone || d > lastDone.dueDate)
+        await tx.checkIn.createMany({ data: dues.map((dueDate, k) => ({ interventionId: iv.id, number: (lastDone?.number ?? 0) + k + 1, dueDate })) })
+      }
+      await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
+    })
+    await s.audit(user.id, 'correct intervention', iv.id, changes)
+    res.json({
+      changed: changes.length,
+      locked,
+      note: locked && changes.some((c) => ['focusItem', 'outcome', 'startDate'].includes(c.field))
+        ? `Logged more than ${LOCK_DAYS} days ago, so the assessment still uses the original ${changes.filter((c) => !c.affectsAssessment && c.field !== 'owner').map((c) => (c.field === 'focusItem' || c.field === 'outcome' ? measureName(String(c.oldValue)) : 'start date')).join(' and ')}; the new measures appear as exploratory.`
+        : null,
+    })
+  })
+
+  r.post('/interventions/:id/stop', work, async (req, res) => {
+    const user = userOf(req)
+    const iv = await scopedIntervention(s, user, String(req.params.id), res)
+    if (!iv) return
+    if (iv.stoppedDate) return void res.status(409).json({ error: 'This intervention is already stopped.' })
+    const st = await s.data.state()
+    const date = typeof req.body?.stoppedDate === 'string' && isIsoDate(req.body.stoppedDate) ? req.body.stoppedDate : st.currentDate
+    if (date > st.currentDate || date < iv.startDate) return void res.status(400).json({ error: 'The stop date must be between the start date and today.' })
+    await s.db.$transaction(async (tx) => {
+      await tx.intervention.update({ where: { id: iv.id }, data: { stoppedDate: date } })
+      await tx.checkIn.deleteMany({ where: { interventionId: iv.id, recordedDate: null, dueDate: { gt: date } } })
+      await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'stop', field: 'stoppedDate', oldValue: null, newValue: date, affectsAssessment: true } })
+      await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
+    })
+    await s.audit(user.id, 'stop intervention', iv.id, { date })
+    res.json({ stoppedDate: date, message: `Stopped on ${formatDate(date)}. Check-ins end here.` })
+  })
+
+  r.post('/interventions/:id/categorize', requireRole('hrbp'), async (req, res) => {
+    const user = userOf(req)
+    const iv = await scopedIntervention(s, user, String(req.params.id), res)
+    if (!iv) return
+    if (iv.type !== 'Other') return void res.status(400).json({ error: 'Only "Other" entries are categorized.' })
+    const menu = await s.db.menuOption.findUnique({ where: { type: String(req.body?.category ?? '') } })
+    if (!menu) return void res.status(400).json({ error: 'Choose a menu type.' })
+    await s.db.intervention.update({ where: { id: iv.id }, data: { playbookCategory: menu.type } })
+    await s.db.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'categorize', field: 'playbookCategory', oldValue: iv.playbookCategory, newValue: menu.type, affectsAssessment: false } })
+    await s.data.bump()
+    await s.audit(user.id, 'categorize other entry', iv.id, { category: menu.type })
+    res.json({ category: menu.type })
+  })
+
+  r.post('/check-ins/:id', work, async (req, res) => {
+    const user = userOf(req)
+    const id = Number(req.params.id)
+    const response = req.body?.response
+    if (!CHECK_IN_RESPONSES.includes(response)) return void res.status(400).json({ error: 'Choose Done as planned, Partly done or Not done.' })
+    const c = Number.isInteger(id) ? await s.db.checkIn.findUnique({ where: { id }, include: { intervention: true } }) : null
+    if (!c) return void res.status(404).json({ error: 'No check-in with that id.' })
+    if (!(await teamInScope(s, user, c.intervention.teamId))) return void res.status(403).json({ error: 'This check-in is outside your teams.' })
+    const st = await s.data.state()
+    if (c.recordedDate && c.recordedDate <= st.currentDate) return void res.status(409).json({ error: 'This check-in is already recorded.' })
+    if (c.intervention.stoppedDate) return void res.status(409).json({ error: 'Check-ins ended when the intervention stopped.' })
+    const engine = await s.data.engine()
+    const raw = engine.interventions.get(c.interventionId)
+    if (raw && engine.endDate(raw) <= st.currentDate) return void res.status(409).json({ error: 'Check-ins ended with the final verdict.' })
+    if (c.dueDate > addDays(st.currentDate, 14)) return void res.status(400).json({ error: 'This check-in is not due yet.' })
+    await s.db.checkIn.update({ where: { id }, data: { recordedDate: st.currentDate, response, recordedById: user.id } })
+    await s.data.bump()
+    await s.audit(user.id, 'record check-in', c.interventionId, { number: c.number, response })
+    const late = isLate(c.dueDate, st.currentDate, true)
+    res.json({ recordedDate: st.currentDate, late, message: late ? 'Recorded. It counts, and is marked late because it is more than 7 days past due.' : 'Recorded on time.' })
+  })
+
+  const menuBody = z.object({
+    type: z.string().trim().min(3, 'Give the option a name of at least 3 characters.').max(60, 'Keep the name under 60 characters.').optional(),
+    description: z.string().trim().min(5, 'Add a short description (at least 5 characters).').max(300, 'Keep the description under 300 characters.'),
+    definitionOfDone: z.string().trim().min(5, 'Add a definition of done (at least 5 characters).').max(300, 'Keep the definition of done under 300 characters.'),
+    focusItem,
+    outcome,
+  })
+
+  r.post('/menu', requireRole('hrbp'), async (req, res) => {
+    const parsed = menuBody.required({ type: true }).safeParse(req.body)
+    if (!parsed.success) return void res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the menu option.' })
+    if (parsed.data.type.toLowerCase() === 'other') return void res.status(400).json({ error: '"Other" is always available and cannot be added.' })
+    const names = (await s.db.menuOption.findMany({ select: { type: true } })).map((m) => m.type.toLowerCase())
+    if (names.includes(parsed.data.type.toLowerCase())) return void res.status(409).json({ error: 'A menu option with that name exists.' })
+    const max = await s.db.menuOption.aggregate({ _max: { sortOrder: true } })
+    const m = await s.db.menuOption.create({ data: { ...parsed.data, status: 'Active', sortOrder: (max._max.sortOrder ?? 0) + 1, updatedById: userOf(req).id } })
+    await s.audit(userOf(req).id, 'add menu option', m.type)
+    res.status(201).json(m)
+  })
+
+  r.patch('/menu/:id', requireRole('hrbp'), async (req, res) => {
+    const id = Number(req.params.id)
+    const existing = Number.isInteger(id) ? await s.db.menuOption.findUnique({ where: { id } }) : null
+    if (!existing) return void res.status(404).json({ error: 'No menu option with that id.' })
+    const parsed = menuBody.partial().extend({ status: z.enum(['Active', 'Retired']).optional() }).safeParse(req.body)
+    if (!parsed.success) return void res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the menu option.' })
+    const { type, ...rest } = parsed.data
+    if (type !== undefined && type !== existing.type) return void res.status(400).json({ error: 'An option keeps its name, so past entries stay attached to it. Retire it and add a new option instead.' })
+    if (!Object.keys(rest).length) return void res.status(400).json({ error: 'Change at least one field.' })
+    // Past entries keep their own focus item and outcome, so editing the menu never alters them.
+    const m = await s.db.menuOption.update({ where: { id }, data: { ...rest, updatedById: userOf(req).id } })
+    await s.audit(userOf(req).id, parsed.data.status === 'Retired' ? 'retire menu option' : 'edit menu option', m.type)
+    res.json(m)
+  })
+
+  return r
+}
+
+export type { AuthUser }

@@ -1,0 +1,468 @@
+// The Ask agent with scripted models (never the live one): scoped tools and declines (FR-04), stored
+// and grounded answers and the query log (FR-19), the automated answer check (FR-21), AI outages
+// (PRD Section 9), suggested questions, and the plain-language logging fill (FR-02).
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { LlmRequest } from '../../server/agent/llm'
+import { EMAIL, startApp, type Client } from '../helpers/app'
+import { FakeLlm, defaultScript, final, reply, toolCall, unavailableLlm, type Script } from '../helpers/fake-llm'
+
+type Who = keyof typeof EMAIL
+
+// One app for the file; each test swaps in the model script it needs.
+let script: Script = defaultScript
+const llm = new FakeLlm((req, n) => script(req, n))
+let app: Awaited<ReturnType<typeof startApp>>
+const c = {} as Record<Who, Client>
+const userId = {} as Record<Who, number>
+// Ask allows each user 20 questions a minute, so a second HR business partner for the same units asks the FR-21 questions.
+let hrbpB: Client
+
+beforeAll(async () => {
+  app = await startApp({ llm })
+  for (const k of Object.keys(EMAIL) as Who[]) {
+    c[k] = await app.as(EMAIL[k])
+    userId[k] = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL[k] } })).id
+  }
+  const invited = await c.admin.post('/api/admin/users', { name: 'Alex Brightwater', email: 'alex.brightwater@example.com', role: 'hrbp', unitIds: ['ashford', 'bellmont'] })
+  if (invited.status !== 201) throw new Error(`Invite failed: ${invited.status}`)
+  hrbpB = app.client()
+  await hrbpB.login('alex.brightwater@example.com', invited.json.temporaryPassword)
+})
+afterEach(() => {
+  script = defaultScript
+})
+afterAll(async () => app?.close())
+
+// ---------------------------------------------------------------- helpers
+
+/** Asks with the 1-in-10 spot-check draw fixed (0.99 draws none); returns the answer and the model requests it made. */
+async function ask(client: Client, question: string, draw = 0.99) {
+  const from = llm.calls.length
+  const spy = vi.spyOn(Math, 'random').mockReturnValue(draw)
+  try {
+    const r = await client.post('/api/ask', { question })
+    return { status: r.status, json: r.json, calls: llm.calls.slice(from) }
+  } finally {
+    spy.mockRestore()
+  }
+}
+
+const isAgentTurn = (r: LlmRequest) => !!r.tools?.length
+const isReview = (r: LlmRequest) => r.jsonSchema?.name === 'review'
+const isRewrite = (r: LlmRequest) => !r.tools?.length && !r.jsonSchema
+
+/** The tool results the agent received while answering, in call order (final_answer acknowledgements left out). */
+function toolResults(calls: LlmRequest[]): { name: string; result: any }[] {
+  const turn = calls.filter(isAgentTurn).at(-1)
+  if (!turn) return []
+  const names = new Map<string, string>()
+  for (const m of turn.messages) for (const tc of m.tool_calls ?? []) names.set(tc.id, tc.function.name)
+  return turn.messages.filter((m) => m.role === 'tool' && names.get(m.tool_call_id!) !== 'final_answer').map((m) => ({ name: names.get(m.tool_call_id!)!, result: JSON.parse(m.content ?? 'null') }))
+}
+
+interface Plan {
+  /** Tools the model calls in its first round, as [name, arguments]. */
+  tools?: [string, Record<string, unknown>][]
+  /** The final_answer arguments. */
+  answer: Partial<Record<string, unknown>>
+  /** The AI review's result for its n-th call (default: pass). */
+  review?: (n: number) => { pass: boolean; issues: string[] }
+  /** What the model returns when asked to rewrite a failing explanation. */
+  rewrite?: string
+}
+
+/** A scripted model: calls the tools, then gives the final answer; reviews and rewrites as planned. */
+function scripted(p: Plan): Script {
+  let reviews = 0
+  return (req) => {
+    if (isReview(req)) return reply([], JSON.stringify(p.review ? p.review(++reviews) : { pass: true, issues: [] }))
+    if (req.jsonSchema) return reply([], '{}')
+    if (isRewrite(req)) return reply([], p.rewrite ?? null)
+    const answered = req.messages.some((m) => m.role === 'tool')
+    if (p.tools?.length && !answered) return reply(p.tools.map(([name, args]) => toolCall(name, args)))
+    return reply([toolCall('final_answer', final(p.answer))])
+  }
+}
+
+const IL1042 = { intervention_id: 'IL-1042', team_id: null, intervention_type: null }
+const reviewItemOf = (queryId: number) => app.db.reviewItem.findUnique({ where: { queryId } })
+const storedQuery = (id: number) => app.db.agentQuery.findUniqueOrThrow({ where: { id } })
+/** The answer without the echoed question, which naturally repeats what the user typed. */
+const withoutQuestion = (json: Record<string, unknown>) => JSON.stringify({ ...json, question: undefined })
+
+// ---------------------------------------------------------------- FR-04
+
+describe('FR-04 scoped tools and declines', () => {
+  it('declines a manager asking about Team QQ, with a reason and an alternative, and returns no data about QQ', async () => {
+    const { status, json, calls } = await ask(c.manager, 'Did the flexible hours pilot reduce absenteeism on Team QQ?')
+    expect(status).toBe(200)
+    expect(json.answerType).toBe('decline')
+    expect(json.decline.reason).toMatch(/\S+/)
+    expect(json.decline.alternative).toMatch(/\S+/)
+    expect(json).toMatchObject({ verdicts: [], trend: null, playbook: null, summary: null })
+    expect(withoutQuestion(json)).not.toMatch(/IL-1060|flexible hours|Dunmore/i)
+    // None of QQ's numbers (as an HR business partner for Dunmore sees them) is in the answer.
+    const qq = (await c.hrbp2.get('/api/interventions/IL-1060')).json.intervention.assessment
+    const qqNumbers = qq.lines.flatMap((l: { estimate: number; low: number; high: number }) => [l.estimate, l.low, l.high]).map((n: number) => Math.round(n * 100) / 100)
+    for (const n of json.allowedNumbers) expect(qqNumbers).not.toContain(Math.round(n * 100) / 100)
+
+    // The compute_impact tool returned an error instead of QQ's data.
+    const results = toolResults(calls)
+    expect(results.map((t) => t.name)).toEqual(['compute_impact'])
+    expect(Object.keys(results[0].result)).toEqual(['error'])
+    expect(JSON.stringify(results)).not.toMatch(/IL-1060|flexible hours|Dunmore/i)
+  })
+
+  it('gives an error from every data tool for a team outside the scope, however it is written, and lists only the user’s teams', async () => {
+    script = scripted({
+      tools: [
+        ['list_teams', {}],
+        ['list_decisions', { team_id: 'QQ', intervention_type: null }],
+        ['compute_impact', { intervention_id: 'IL-1060', team_id: null, intervention_type: null }],
+        ['compute_impact', { intervention_id: null, team_id: 'Team QQ', intervention_type: null }],
+        ['get_metric_trend', { team_id: 'qq', metric: 'absenteeism', granularity: 'quarter' }],
+        ['get_metric_trend', { team_id: 'QQ', metric: 'csat', granularity: 'week' }],
+      ],
+      answer: { answer_type: 'decline', explanation: 'Team QQ is outside your teams.', decline_reason: 'That team is outside your scope.', alternative: 'Ask about one of your own teams.' },
+    })
+    const { status, json, calls } = await ask(c.manager, 'Show me everything about Team QQ.')
+    expect(status).toBe(200)
+    const results = toolResults(calls)
+    expect(results.map((t) => t.name)).toEqual(['list_teams', 'list_decisions', 'compute_impact', 'compute_impact', 'get_metric_trend', 'get_metric_trend'])
+    expect(results[0].result.teams.map((t: { team_id: string }) => t.team_id)).toEqual(['C', 'G'])
+    for (const t of results.slice(1)) expect(Object.keys(t.result), t.name).toEqual(['error'])
+    expect(JSON.stringify(results)).not.toMatch(/IL-1060|flexible hours|Dunmore/i)
+    expect(json.answerType).toBe('decline')
+    expect(json.verdicts).toEqual([])
+    expect(JSON.parse((await storedQuery(json.id)).toolsCalled).map((t: { name: string }) => t.name)).toEqual(results.map((t) => t.name))
+  })
+
+  it('gives the model no numbers for Team K, which is below the privacy minimum', async () => {
+    script = scripted({
+      tools: [
+        ['compute_impact', { intervention_id: null, team_id: 'K', intervention_type: null }],
+        ['get_metric_trend', { team_id: 'K', metric: 'Q05', granularity: 'quarter' }],
+        ['get_metric_trend', { team_id: 'K', metric: 'absenteeism', granularity: 'week' }],
+        ['list_teams', {}],
+      ],
+      answer: { answer_type: 'verdict', explanation: "Team K's results are not reportable: the team is below the privacy minimum.", intervention_ids: ['IL-1051'], team_ids: ['K'] },
+    })
+    const { status, json, calls } = await ask(c.hrbp, 'How is Team K doing since its weekly one-on-ones started?')
+    expect(status).toBe(200)
+    const [impact, quarterly, weekly, teams] = toolResults(calls).map((t) => t.result)
+    expect(impact.assessments).toHaveLength(1)
+    expect(impact.assessments[0]).toMatchObject({ intervention_id: 'IL-1051', result: 'Not reportable', label: null, tier: 1, confidence: null, result_lines: [] })
+    expect(quarterly).toMatchObject({ below_privacy_minimum: true, points: [] })
+    expect(weekly).toMatchObject({ below_privacy_minimum: true, points: [] })
+    expect(teams.teams.find((t: { team_id: string }) => t.team_id === 'K')).toMatchObject({ members: null, below_privacy_minimum: true })
+    expect(json.verdicts).toHaveLength(1)
+    expect(json.verdicts[0].assessment).toMatchObject({ state: 'not-reportable', stateLabel: 'Not reportable', lines: [], exploratory: [] })
+    expect(json.verdicts[0].charts).toEqual([])
+  })
+
+  it('always gives a decline a reason and an alternative, and a clarifying answer one question', async () => {
+    script = scripted({ answer: { answer_type: 'decline', explanation: 'ImpactLoop does not rank teams.', decline_reason: null, alternative: null } })
+    const rank = await ask(c.manager, 'Rank my teams from best to worst.')
+    expect(rank.json.answerType).toBe('decline')
+    expect(rank.json.decline).toEqual({ reason: expect.stringMatching(/\S+/), alternative: expect.stringMatching(/\S+/) })
+    expect(rank.json.verdicts).toEqual([])
+
+    script = defaultScript
+    const clarify = await ask(c.manager, 'Did the weekly meetings help?')
+    expect(clarify.json.answerType).toBe('clarify')
+    expect(clarify.json.clarifyingQuestion).toMatch(/\?$/)
+    expect(clarify.json.verdicts).toEqual([])
+  })
+})
+
+// ---------------------------------------------------------------- FR-19
+
+describe('FR-19 consistent, grounded answers and the query log', () => {
+  const Q = 'Did weekly one-on-ones reduce turnover on Team C?'
+
+  it('returns the stored answer for a repeated question, with the same verdicts and numbers, without calling the model', async () => {
+    const first = await ask(c.hrbp, Q)
+    expect(first.json.fromCache).toBe(false)
+    expect(first.json.verdicts[0].assessment).toMatchObject({ interventionId: 'IL-1042', label: 'Meaningful improvement', tier: 3, confidence: 'Moderate' })
+    for (const again of [Q, 'did weekly one on ones reduce turnover on team c', 'DID WEEKLY ONE-ON-ONES REDUCE TURNOVER ON TEAM C??']) {
+      const r = await ask(c.hrbp, again)
+      expect(r.status).toBe(200)
+      expect(r.calls).toHaveLength(0)
+      expect(r.json.fromCache).toBe(true)
+      expect(r.json.id).not.toBe(first.json.id)
+      expect(r.json.verdicts).toEqual(first.json.verdicts)
+      expect(r.json.allowedNumbers).toEqual(first.json.allowedNumbers)
+      expect(r.json.explanation).toBe(first.json.explanation)
+      expect(r.json.checkStatus).toBe(first.json.checkStatus)
+    }
+  })
+
+  it('gives a reworded question the same verdict, numbers and confidence', async () => {
+    const base = await ask(c.hrbp, Q)
+    const r = await ask(c.hrbp, "Has Team C's turnover dropped since the weekly one-on-ones began?")
+    expect(r.json.fromCache).toBe(false)
+    expect(r.calls.length).toBeGreaterThan(0)
+    expect(r.json.verdicts).toEqual(base.json.verdicts)
+  })
+
+  it('keeps stored answers to the same access: a manager asking the same question gets a fresh answer with the same numbers', async () => {
+    const hr = await ask(c.hrbp, Q)
+    const mgr = await ask(c.manager, Q)
+    expect(mgr.json.fromCache).toBe(false)
+    expect(mgr.calls.length).toBeGreaterThan(0)
+    expect(mgr.json.verdicts).toEqual(hr.json.verdicts)
+  })
+
+  it('logs every question in the query log with the model, the tools called, latency and time', async () => {
+    const started = Date.now()
+    const questions = ['Did workload rebalancing on Team D work?', 'Did workload rebalancing on Team D work?', 'Which manager is the worst?']
+    const asked = []
+    for (const q of questions) asked.push((await ask(c.managerD, q)).json)
+    const rows = await app.db.agentQuery.findMany({ where: { userId: userId.managerD }, orderBy: { id: 'asc' } })
+    expect(rows.map((r) => r.id)).toEqual(asked.map((a) => a.id))
+    expect(rows.map((r) => [r.question, r.answerType, r.fromCache])).toEqual([
+      [questions[0], 'verdict', false],
+      [questions[1], 'verdict', true],
+      [questions[2], 'decline', false],
+    ])
+    for (const row of rows) {
+      expect(row.model).toBe('fake-model')
+      expect(Number.isInteger(row.latencyMs) && row.latencyMs >= 0).toBe(true)
+      expect(row.createdAt.getTime()).toBeGreaterThanOrEqual(started - 1000)
+      expect(row.createdAt.getTime()).toBeLessThanOrEqual(Date.now() + 1000)
+      expect(row.cacheKey).toMatch(/^[0-9a-f]{64}$/)
+      expect(row.checkStatus).toBe('passed')
+      expect(JSON.parse(row.answer).answerType).toBe(row.answerType)
+    }
+    expect(JSON.parse(rows[0].toolsCalled)).toEqual([{ name: 'compute_impact', args: { intervention_id: null, team_id: 'D', intervention_type: null } }])
+    expect(JSON.parse(rows[1].toolsCalled)).toEqual(JSON.parse(rows[0].toolsCalled))
+    expect(JSON.parse(rows[2].toolsCalled)).toEqual([])
+  })
+})
+
+// ---------------------------------------------------------------- FR-21
+
+describe('FR-21 automated answer check', () => {
+  const clean = "Team C's result is Meaningful improvement. Next step: Expand to similar teams, or continue."
+  const cleanRewrite = 'Team C’s Q05 and voluntary turnover improved more than at similar teams, consistent with the one-on-ones contributing. Confidence is Moderate.'
+
+  it('drops an explanation that still says "caused" after one rewrite: the rule-based explanation, a notice and a Rule-based only review item', async () => {
+    script = scripted({ tools: [['compute_impact', IL1042]], answer: { answer_type: 'verdict', explanation: 'Weekly one-on-ones caused the fall in turnover on Team C.', intervention_ids: ['IL-1042'], team_ids: ['C'] }, rewrite: "The one-on-ones caused Team C's lower turnover." })
+    const { status, json, calls } = await ask(hrbpB, 'Did the one-on-ones lower turnover on Team C?')
+    expect(status).toBe(200)
+    expect(json.checkStatus).toBe('rule-based-only')
+    expect(json.explanationSource).toBe('rule-based')
+    expect(json.explanation).toBe(json.verdicts.map((v: { assessment: { explanation: string } }) => v.assessment.explanation).join(' '))
+    expect(json.explanation).not.toMatch(/\bcaused\b/i)
+    expect(json.verdicts[0].assessment).toMatchObject({ label: 'Meaningful improvement', tier: 3, confidence: 'Moderate' })
+    expect(json.notes.length).toBeGreaterThan(0)
+    expect(calls.filter(isRewrite)).toHaveLength(1) // rewritten once, then dropped
+
+    const row = await storedQuery(json.id)
+    expect(row.checkStatus).toBe('rule-based-only')
+    expect(JSON.parse(row.checkNotes!).some((p: string) => p.includes('caused'))).toBe(true)
+    expect(await reviewItemOf(json.id)).toMatchObject({ reason: 'Rule-based only', status: 'Open', dueBy: '2026-10-29' })
+    const queued = (await c.reviewer.get('/api/review')).json.items.find((i: { query: { id: number } }) => i.query.id === json.id)
+    expect(queued).toMatchObject({ reason: 'Rule-based only', query: { checkStatus: 'rule-based-only' } })
+  })
+
+  it('keeps a rewrite that passes the check: checkStatus rewritten', async () => {
+    script = scripted({ tools: [['compute_impact', IL1042]], answer: { answer_type: 'verdict', explanation: 'The one-on-ones caused lower turnover on Team C.', intervention_ids: ['IL-1042'] }, rewrite: cleanRewrite })
+    const { json, calls } = await ask(hrbpB, 'Have the one-on-ones on Team C worked?')
+    expect(json.checkStatus).toBe('rewritten')
+    expect(json.explanation).toBe(cleanRewrite)
+    expect(json.explanationSource).toBe('ai')
+    expect(calls.filter(isRewrite)).toHaveLength(1)
+    expect(calls.filter(isReview)).toHaveLength(1) // the rewrite is reviewed too
+    const row = await storedQuery(json.id)
+    expect(row.checkStatus).toBe('rewritten')
+    expect(JSON.parse(row.checkNotes!).some((p: string) => p.includes('caused'))).toBe(true)
+    expect(await reviewItemOf(json.id)).toBeNull()
+  })
+
+  it('fails an explanation that mentions a number not in the analysis, and passes one that repeats the analysis', async () => {
+    const strange = 41.3
+    script = scripted({ tools: [['compute_impact', IL1042]], answer: { answer_type: 'verdict', explanation: `Team C's voluntary turnover fell ${strange} points more than at similar teams.`, intervention_ids: ['IL-1042'] }, rewrite: cleanRewrite })
+    const bad = await ask(hrbpB, 'By how much did turnover fall on Team C?')
+    expect(bad.json.allowedNumbers.some((n: number) => Math.abs(Math.abs(n) - strange) < 0.5)).toBe(false)
+    expect(bad.json.checkStatus).toBe('rewritten')
+    expect(bad.json.explanation).toBe(cleanRewrite)
+    expect(JSON.parse((await storedQuery(bad.json.id)).checkNotes!).some((p: string) => p.includes(String(strange)))).toBe(true)
+
+    // The numbers of the PRD's own example come from the analysis, so the explanation passes as written.
+    const grounded = "Team C's Q05 rose 0.46 points and voluntary turnover fell 54.7 points more than at 7 similar teams, consistent with the one-on-ones contributing. Confidence is Moderate. Next step: expand to similar teams, or continue."
+    script = scripted({ tools: [['compute_impact', IL1042]], answer: { answer_type: 'verdict', explanation: grounded, intervention_ids: ['IL-1042'] } })
+    const good = await ask(hrbpB, 'What changed on Team C after the one-on-ones?')
+    expect(good.json.checkStatus).toBe('passed')
+    expect(good.json.explanation).toBe(grounded)
+    expect(good.calls.filter(isRewrite)).toHaveLength(0)
+  })
+
+  it('withholds a final answer that names an intervention outside the user’s scope, with a Withheld review item', async () => {
+    script = scripted({ answer: { answer_type: 'verdict', explanation: 'Here is how that pilot went.', intervention_ids: ['IL-1060'] } })
+    const q = 'How did the flexible hours pilot go?'
+    const { status, json } = await ask(c.manager, q)
+    expect(status).toBe(200)
+    expect(json.checkStatus).toBe('withheld')
+    expect(json.explanation).toBeNull()
+    expect(json).toMatchObject({ verdicts: [], trend: null, playbook: null, summary: null })
+    expect(json.notes.length).toBeGreaterThan(0)
+    expect(withoutQuestion(json)).not.toMatch(/IL-1060|\bQQ\b|flexible hours|Dunmore/i)
+    expect((await storedQuery(json.id)).checkStatus).toBe('withheld')
+    expect(await reviewItemOf(json.id)).toMatchObject({ reason: 'Withheld', status: 'Open' })
+    // A withheld answer is never served again from storage.
+    const again = await ask(c.manager, q)
+    expect(again.json.fromCache).toBe(false)
+    expect(again.json.checkStatus).toBe('withheld')
+  })
+
+  it('withholds an explanation that names a team outside the user’s scope', async () => {
+    script = scripted({ tools: [['compute_impact', IL1042]], answer: { answer_type: 'verdict', explanation: 'Team C improved more than Team QQ did.', intervention_ids: ['IL-1042'] } })
+    const { json } = await ask(c.manager, 'How are the one-on-ones on Team C doing?')
+    expect(json.checkStatus).toBe('withheld')
+    expect(json.explanation).toBeNull()
+    expect(json.verdicts).toEqual([])
+    expect(await reviewItemOf(json.id)).toMatchObject({ reason: 'Withheld' })
+  })
+
+  it('rewrites an explanation that the AI review fails, and keeps the rewrite once the review passes it', async () => {
+    const issue = 'Overstates how certain the turnover result is.'
+    script = scripted({ tools: [['compute_impact', IL1042]], answer: { answer_type: 'verdict', explanation: clean, intervention_ids: ['IL-1042'] }, review: (n) => (n === 1 ? { pass: false, issues: [issue] } : { pass: true, issues: [] }), rewrite: cleanRewrite })
+    const { json, calls } = await ask(hrbpB, 'Is Team C better off after the one-on-ones?')
+    expect(json.checkStatus).toBe('rewritten')
+    expect(json.explanation).toBe(cleanRewrite)
+    expect(calls.filter(isReview)).toHaveLength(2)
+    const rewrites = calls.filter(isRewrite)
+    expect(rewrites).toHaveLength(1)
+    expect(rewrites[0].messages.at(-1)!.content).toContain(issue)
+    expect(JSON.parse((await storedQuery(json.id)).checkNotes!)).toContain(issue)
+  })
+
+  it('falls back to the rule-based explanation when the AI review fails the rewrite as well', async () => {
+    script = scripted({ tools: [['compute_impact', IL1042]], answer: { answer_type: 'verdict', explanation: clean, intervention_ids: ['IL-1042'] }, review: () => ({ pass: false, issues: ['Contradicts the confidence level.'] }), rewrite: cleanRewrite })
+    const { json, calls } = await ask(hrbpB, 'Did Team C gain from the one-on-ones?')
+    expect(json.checkStatus).toBe('rule-based-only')
+    expect(json.explanationSource).toBe('rule-based')
+    expect(json.explanation).toBe(json.verdicts[0].assessment.explanation)
+    expect(calls.filter(isRewrite)).toHaveLength(1)
+    expect(await reviewItemOf(json.id)).toMatchObject({ reason: 'Rule-based only' })
+  })
+})
+
+// ---------------------------------------------------------------- outages
+
+describe('PRD Section 9 AI outage: Ask pauses with 503, other screens keep rule-based results', () => {
+  let down: Awaited<ReturnType<typeof startApp>>
+  let off: Awaited<ReturnType<typeof startApp>>
+  const offLlm = new FakeLlm(defaultScript, false)
+  beforeAll(async () => {
+    down = await startApp({ llm: unavailableLlm() })
+    off = await startApp({ llm: offLlm })
+  })
+  afterAll(async () => {
+    await down?.close()
+    await off?.close()
+  })
+
+  it('returns 503 AI_UNAVAILABLE when the AI service rejects the call, while the dashboard still works', async () => {
+    const h = await down.as(EMAIL.hrbp)
+    const r = await h.post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Team C?' })
+    expect(r.status).toBe(503)
+    expect(r.json.code).toBe('AI_UNAVAILABLE')
+    expect(r.json.error).toMatch(/\S+/)
+    const d = await h.get('/api/dashboard')
+    expect(d.status).toBe(200)
+    expect(d.json.rows.find((x: { team: { id: string } }) => x.team.id === 'C').latest).toMatchObject({ id: 'IL-1042', label: 'Meaningful improvement' })
+    expect((await h.get('/api/interventions/IL-1042')).json.intervention.assessment).toMatchObject({ label: 'Meaningful improvement', tier: 3, confidence: 'Moderate' })
+    expect(await down.db.agentQuery.count()).toBe(0)
+    expect(await down.db.auditLog.count({ where: { action: 'ask failed' } })).toBe(1)
+    expect((await h.post('/api/interventions/parse', { description: 'Weekly one-on-ones on Team C from next Monday.' })).status).toBe(503)
+  })
+
+  it('returns 503 AI_UNAVAILABLE when the AI service is not available, without calling it', async () => {
+    const m = await off.as(EMAIL.manager)
+    const r = await m.post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Team C?' })
+    expect(r.status).toBe(503)
+    expect(r.json.code).toBe('AI_UNAVAILABLE')
+    expect((await m.get('/api/dashboard')).status).toBe(200)
+    expect((await m.post('/api/interventions/parse', { description: 'Weekly one-on-ones on Team C from next Monday.' })).status).toBe(503)
+    expect(offLlm.calls).toHaveLength(0)
+  })
+})
+
+// ---------------------------------------------------------------- suggestions
+
+describe('FR-04 and FR-17 suggested questions', () => {
+  const ASKERS = ['hrbp', 'hrbp2', 'manager', 'managerD', 'managerQQ'] as const
+
+  it('suggests questions that mention only the user’s own teams', async () => {
+    for (const k of ASKERS) {
+      const own = new Set((await c[k].get('/api/meta')).json.teams.map((t: { id: string }) => t.id))
+      const r = await c[k].get('/api/ask/suggestions')
+      expect(r.status).toBe(200)
+      const suggestions: string[] = r.json.suggestions
+      expect(suggestions.length, k).toBeGreaterThan(0)
+      for (const s of suggestions) expect(s, k).toMatch(/\S+\?$/)
+      const named = suggestions.flatMap((s) => [...s.matchAll(/\bTeams? ([A-Z]{1,2})\b/g)].map((m) => m[1]))
+      expect(named.length, k).toBeGreaterThan(0)
+      for (const t of named) expect(own.has(t), `${k} was offered Team ${t}`).toBe(true)
+    }
+  })
+
+  it('offers three or four suggestions to every user who can ask', async () => {
+    for (const k of ASKERS) {
+      const n = (await c[k].get('/api/ask/suggestions')).json.suggestions.length
+      expect.soft(n >= 3 && n <= 4, `${k} got ${n} suggestions`).toBe(true)
+    }
+  })
+
+  it('is closed to roles without Ask', async () => {
+    for (const k of ['leader', 'reviewer', 'admin'] as const) {
+      expect((await c[k].get('/api/ask/suggestions')).status).toBe(403)
+      expect((await c[k].post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Team C?' })).status).toBe(403)
+    }
+  })
+})
+
+// ---------------------------------------------------------------- FR-02
+
+describe('FR-02 plain-language logging fill', () => {
+  it('fills the form from a description, keeps only the user’s teams, and stores the description nowhere', async () => {
+    const phrase = 'Quokka-Lantern-6189'
+    const description = `From Monday November 2 the ${phrase} plan starts: weekly one-on-ones with each member of Team C to lift Q05 and lower turnover; the manager owns it and we check in every 4 weeks.`
+    const fields = { type: 'Weekly one-on-ones', other_name: null, team_ids: ['C', 'QQ'], start_date: '2026-11-02', focus_item: 'Q05', intended_outcome: 'turnover', owner: 'Manager', check_in_weeks: 4 }
+    script = (req, n) => (req.jsonSchema?.name === 'log_form' ? reply([], JSON.stringify(fields)) : defaultScript(req, n))
+    const from = llm.calls.length
+    const queriesBefore = await app.db.agentQuery.count()
+
+    const r = await c.manager.post('/api/interventions/parse', { description })
+    expect(r.status).toBe(200)
+    expect(r.json.fields).toEqual({ ...fields, team_ids: ['C'] }) // QQ is outside the manager's teams
+    expect(r.json.note).toMatch(/\S+/)
+    // The description went to the model once, for the fill, which could only pick the manager's teams.
+    const sent = llm.calls.slice(from)
+    expect(sent).toHaveLength(1)
+    expect(sent[0].messages.some((m) => m.content?.includes(phrase))).toBe(true)
+    expect([...((sent[0].jsonSchema!.schema as { properties: { team_ids: { items: { enum: string[] } } } }).properties.team_ids.items.enum)].sort()).toEqual(['C', 'G'])
+
+    // Nothing stores it: not the query log, the audit log or the interventions, nor any other table.
+    const has = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? String(x) : x)).toLowerCase().includes(phrase.toLowerCase())
+    expect(await app.db.agentQuery.count()).toBe(queriesBefore)
+    expect(has(await app.db.agentQuery.findMany())).toBe(false)
+    expect(has(await app.db.auditLog.findMany())).toBe(false)
+    expect(has(await app.db.intervention.findMany())).toBe(false)
+    const tables = await app.db.$queryRawUnsafe<{ name: string }[]>("SELECT name FROM sqlite_master WHERE type = 'table'")
+    expect(tables.map((t) => t.name)).toEqual(expect.arrayContaining(['AgentQuery', 'AuditLog', 'Intervention', 'Session', 'Notification']))
+    for (const { name } of tables) expect(has(await app.db.$queryRawUnsafe(`SELECT * FROM "${name}"`)), name).toBe(false)
+    const fill = await app.db.auditLog.findFirstOrThrow({ where: { action: 'ai form fill', userId: userId.manager }, orderBy: { id: 'desc' } })
+    const detail = JSON.parse(fill.detail!)
+    expect(Object.keys(detail)).toEqual(['fields'])
+    for (const f of detail.fields) expect(Object.keys(fields)).toContain(f)
+  })
+
+  it('asks for a sentence or two', async () => {
+    expect((await c.manager.post('/api/interventions/parse', { description: 'too short' })).status).toBe(400)
+    expect((await c.manager.post('/api/interventions/parse', { description: 'x'.repeat(601) })).status).toBe(400)
+    for (const k of ['leader', 'reviewer', 'admin'] as const) expect((await c[k].post('/api/interventions/parse', { description: 'Weekly one-on-ones on Team C from next Monday.' })).status).toBe(403)
+  })
+})

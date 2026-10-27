@@ -1,0 +1,443 @@
+// ImpactLoop data model. Team-level only: no person-level fields exist for employees.
+// Business dates are ISO "YYYY-MM-DD" strings; timestamps are DateTime.
+// Switching to Postgres: set provider = "postgresql", point DATABASE_URL at it, swap the
+// driver adapter in server/db.ts, and create a fresh baseline migration.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ---------- Application state ----------
+
+model AppState {
+  id                  Int      @id @default(1)
+  currentDate         String
+  loadedThrough       String
+  dataRevision        Int      @default(1)
+  ruleVersion         String
+  limitToDescriptions Boolean  @default(false)
+  pauseVerdicts       Boolean  @default(false)
+  updatedAt           DateTime @updatedAt
+}
+
+// ---------- Organization ----------
+
+model Unit {
+  id          String       @id
+  name        String       @unique
+  departments Department[]
+  teams       Team[]
+  hrbps       UserUnit[]
+}
+
+model Department {
+  id       String @id
+  name     String @unique
+  unitId   String
+  function String
+  unit     Unit   @relation(fields: [unitId], references: [id])
+  teams    Team[]
+
+  @@index([unitId])
+}
+
+model Team {
+  id               String         @id
+  name             String         @unique
+  unitId           String
+  departmentId     String
+  function         String
+  nominalHeadcount Int
+  unit             Unit           @relation(fields: [unitId], references: [id])
+  department       Department     @relation(fields: [departmentId], references: [id])
+  weeks            TeamWeek[]
+  surveys          TeamQuarter[]
+  interventions    Intervention[]
+  managers         ManagerTeam[]
+
+  @@index([unitId])
+  @@index([departmentId])
+}
+
+model Quarter {
+  id           String        @id
+  label        String
+  short        String
+  season       Int
+  surveyKind   String
+  firstDay     String
+  lastDay      String
+  surveyOpens  String
+  surveyCloses String
+  arrives      String
+  loaded       Boolean       @default(false)
+  loadedAt     DateTime?
+  surveys      TeamQuarter[]
+  summaries    LeadershipSummary[]
+}
+
+// Weekly team operational metrics (one row per team per week; occasional weeks are missing).
+model TeamWeek {
+  teamId           String
+  weekStart        String
+  quarterId        String
+  headcount        Int
+  hires            Int
+  voluntaryLeavers Int
+  scheduledHours   Float
+  absenceHours     Float
+  paidHours        Float
+  contactsHandled  Int
+  csatResponses    Int
+  csatScore        Float?
+  synthetic        Boolean @default(true)
+  team             Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, weekStart])
+  @@index([teamId, quarterId])
+  @@index([weekStart])
+}
+
+// Quarterly Q12 survey results per team. Item means and SDs are null below the privacy minimum.
+model TeamQuarter {
+  teamId            String
+  quarterId         String
+  surveyType        String
+  surveyOpen        String
+  surveyClose       String
+  headcount         Int
+  responses         Int
+  privacySuppressed Boolean
+  q00               Float?
+  q01               Float?
+  q02               Float?
+  q03               Float?
+  q04               Float?
+  q05               Float?
+  q06               Float?
+  q07               Float?
+  q08               Float?
+  q09               Float?
+  q10               Float?
+  q11               Float?
+  q12               Float?
+  q00Sd             Float?
+  q01Sd             Float?
+  q02Sd             Float?
+  q03Sd             Float?
+  q04Sd             Float?
+  q05Sd             Float?
+  q06Sd             Float?
+  q07Sd             Float?
+  q08Sd             Float?
+  q09Sd             Float?
+  q10Sd             Float?
+  q11Sd             Float?
+  q12Sd             Float?
+  synthetic         Boolean @default(true)
+  team              Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  quarter           Quarter @relation(fields: [quarterId], references: [id])
+
+  @@id([teamId, quarterId])
+  @@index([quarterId])
+}
+
+// ---------- Users and access ----------
+
+model User {
+  id               Int                 @id @default(autoincrement())
+  email            String              @unique
+  name             String
+  role             String
+  passwordHash     String
+  active           Boolean             @default(true)
+  noticeAcceptedAt DateTime?
+  lastLoginAt      DateTime?
+  createdAt        DateTime            @default(now())
+  units            UserUnit[]
+  teams            ManagerTeam[]
+  queries          AgentQuery[]
+  feedback         AnswerFeedback[]
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+}
+
+model UserUnit {
+  userId Int
+  unitId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unit   Unit @relation(fields: [unitId], references: [id])
+
+  @@id([userId, unitId])
+  @@index([unitId])
+}
+
+model ManagerTeam {
+  userId Int
+  teamId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team   Team @relation(fields: [teamId], references: [id])
+
+  @@id([userId, teamId])
+  @@index([teamId])
+}
+
+model Session {
+  sid       String   @id
+  data      String
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+// ---------- Interventions (decisions) ----------
+
+model MenuOption {
+  id               Int      @id @default(autoincrement())
+  type             String   @unique
+  description      String
+  definitionOfDone String
+  focusItem        String
+  outcome          String
+  status           String   @default("Active")
+  sortOrder        Int      @default(0)
+  updatedAt        DateTime @updatedAt
+  updatedById      Int?
+}
+
+model Intervention {
+  id                String               @id
+  teamId            String
+  type              String
+  otherName         String?
+  playbookCategory  String?
+  focusItem         String
+  outcome           String
+  startDate         String
+  loggedDate        String
+  owner             String
+  checkInWeeks      Int
+  stoppedDate       String?
+  assessedFocusItem String
+  assessedOutcome   String
+  assessedStartDate String
+  loggedById        Int?
+  loggedDuringUse   Boolean              @default(false)
+  synthetic         Boolean              @default(true)
+  createdAt         DateTime             @default(now())
+  team              Team                 @relation(fields: [teamId], references: [id])
+  checkIns          CheckIn[]
+  changes           InterventionChange[]
+
+  @@index([teamId, startDate])
+  @@index([startDate])
+}
+
+model InterventionChange {
+  id                Int          @id @default(autoincrement())
+  interventionId    String
+  changedAt         DateTime     @default(now())
+  changedById       Int?
+  kind              String
+  field             String
+  oldValue          String?
+  newValue          String?
+  affectsAssessment Boolean
+  intervention      Intervention @relation(fields: [interventionId], references: [id], onDelete: Cascade)
+
+  @@index([interventionId])
+}
+
+model CheckIn {
+  id             Int          @id @default(autoincrement())
+  interventionId String
+  number         Int
+  dueDate        String
+  recordedDate   String?
+  response       String?
+  recordedById   Int?
+  intervention   Intervention @relation(fields: [interventionId], references: [id], onDelete: Cascade)
+
+  @@unique([interventionId, number])
+  @@index([dueDate])
+}
+
+// ---------- Agent, answers and review ----------
+
+model AgentQuery {
+  id                   Int              @id @default(autoincrement())
+  userId               Int
+  conversationId       String
+  question             String
+  answerType           String
+  answer               String
+  model                String?
+  toolsCalled          String
+  latencyMs            Int
+  cacheKey             String
+  fromCache            Boolean          @default(false)
+  checkStatus          String
+  checkNotes           String?
+  retracted            Boolean          @default(false)
+  correctedExplanation String?
+  createdAt            DateTime         @default(now())
+  user                 User             @relation(fields: [userId], references: [id])
+  feedback             AnswerFeedback[]
+  review               ReviewItem?
+
+  @@index([cacheKey])
+  @@index([userId, createdAt])
+}
+
+model AnswerFeedback {
+  id         Int        @id @default(autoincrement())
+  queryId    Int
+  userId     Int
+  rating     String?
+  flagReason String?
+  createdAt  DateTime   @default(now())
+  query      AgentQuery @relation(fields: [queryId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id])
+
+  @@unique([queryId, userId])
+}
+
+model ReviewItem {
+  id         Int        @id @default(autoincrement())
+  queryId    Int        @unique
+  reason     String
+  receivedAt DateTime   @default(now())
+  dueBy      String
+  status     String     @default("Open")
+  reviewerId Int?
+  reviewNote String?
+  reviewedAt DateTime?
+  query      AgentQuery @relation(fields: [queryId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+}
+
+model Notification {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  kind      String
+  text      String
+  link      String?
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+model Risk {
+  id          String   @id
+  description String
+  harmed      String
+  likelihood  String
+  harm        String
+  signal      String
+  correction  String
+  owner       String
+  lastTest    String
+  status      String
+  reviewDate  String
+  updatedAt   DateTime @updatedAt
+  updatedById Int?
+}
+
+model PlaybookWithdrawal {
+  id            Int      @id @default(autoincrement())
+  type          String
+  function      String
+  reason        String
+  withdrawnById Int
+  createdAt     DateTime @default(now())
+
+  @@unique([type, function])
+}
+
+model LeadershipSummary {
+  id            Int       @id @default(autoincrement())
+  quarterId     String
+  unitIds       String
+  status        String    @default("Draft")
+  facts         String
+  wording       String
+  requestedById Int
+  approvedById  Int?
+  approvedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  quarter       Quarter   @relation(fields: [quarterId], references: [id])
+
+  @@index([status])
+}
+
+// ---------- Reference content ----------
+
+model GallupItem {
+  id         String @id
+  name       String
+  level      String
+  foundation Boolean
+  wording    String
+  discussion String
+  sortOrder  Int
+}
+
+// Generated reference documents: ground truth (data guide) and the data contract.
+model ReferenceDoc {
+  key       String   @id
+  content   String
+  updatedAt DateTime @updatedAt
+}
+
+model LibraryEntry {
+  id          String   @id
+  category    String
+  title       String
+  body        String
+  source      String
+  sortOrder   Int
+  updatedAt   DateTime @updatedAt
+  updatedById Int?
+}
+
+// ---------- Operations ----------
+
+model TestReport {
+  id        Int      @id @default(autoincrement())
+  kind      String
+  passed    Boolean
+  summary   String
+  createdAt DateTime @default(now())
+}
+
+model DataLoad {
+  id        Int      @id @default(autoincrement())
+  quarterId String?
+  action    String
+  status    String
+  checks    String
+  errors    String?
+  userId    Int?
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  action    String
+  target    String?
+  detail    String?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id])
+
+  @@index([createdAt])
+}

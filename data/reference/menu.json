@@ -1,0 +1,7 @@
+[
+  { "type": "Weekly one-on-ones", "description": "15 to 30 minutes with each member, weekly.", "definitionOfDone": "Every member has a one-on-one in at least 4 of every 5 weeks.", "focusItem": "Q05", "outcome": "turnover" },
+  { "type": "Recognition routine", "description": "Specific weekly recognition from the manager and peers.", "definitionOfDone": "Recognition is shared in every weekly huddle and names the specific contribution.", "focusItem": "Q04", "outcome": "productivity" },
+  { "type": "Coaching", "description": "A monthly development conversation per member, around one stretch goal.", "definitionOfDone": "Each member holds a monthly conversation and has a stretch goal on record.", "focusItem": "Q06", "outcome": "csat" },
+  { "type": "Workload rebalancing", "description": "Work reassigned fairly and matched to strengths.", "definitionOfDone": "Queues and case types are reassigned and reviewed with the team each month.", "focusItem": "Q03", "outcome": "turnover" },
+  { "type": "Work-schedule redesign", "description": "Shifts reworked with the team for predictability and easier swaps.", "definitionOfDone": "Schedules are published two weeks ahead and swaps follow the agreed process.", "focusItem": "Q02", "outcome": "absenteeism" }
+]

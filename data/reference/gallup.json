@@ -1,0 +1,112 @@
+{
+  "source": "Gallup's Employee Engagement Hierarchy and the State of the Team Conversation Outline (case materials). Displayed unaltered and attributed.",
+  "notice": "Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.",
+  "reviewQuestions": ["Did we complete the actions we said we would?", "Did completing them make a difference?"],
+  "items": [
+    { "id": "Q00", "name": "Overall satisfaction", "level": "Overall satisfaction", "foundation": false, "wording": "How satisfied are you with your company as a place to work?", "discussion": [] },
+    {
+      "id": "Q01", "name": "Know What's Expected", "level": "Basic needs", "foundation": true, "wording": "I know what is expected of me at work.",
+      "discussion": [
+        "Are there times when you just don’t know what your top priority should be? How can we as a team help each other communicate needs and priorities during these times?",
+        "How can we communicate better when work is hectic and we have to move quickly from one task to another?",
+        "How can we be clear in terms of our expectations of each other?"
+      ]
+    },
+    {
+      "id": "Q02", "name": "Materials and Equipment", "level": "Basic needs", "foundation": true, "wording": "I have the materials and equipment I need to do my work right.",
+      "discussion": [
+        "Do you have all of the information you need to do your job right?",
+        "Are there things that distract you from being positive, productive or accurate in the work you do?",
+        "What are the essentials? What materials and equipment are essential to do your job well?",
+        "Do we have enough people to get the job done right? How can we work together when our resources are limited?"
+      ]
+    },
+    {
+      "id": "Q03", "name": "Do What I Do Best", "level": "Individual", "foundation": true, "wording": "At work, I have the opportunity to do what I do best every day.",
+      "discussion": [
+        "What ideas do you have for how we can incorporate more about what we do best into our work?",
+        "What do you enjoy most about your work? What do you look forward to doing at work each day? Are there parts of your job you want to do more of?",
+        "Are there things that keep you or distract you from being as productive as you expect to be?",
+        "Are there parts of your role you find difficult? What recommendations do you have to make it easier for you?"
+      ]
+    },
+    {
+      "id": "Q04", "name": "Recognition or Praise", "level": "Individual", "foundation": true, "wording": "In the last seven days, I have received recognition or praise for doing good work.",
+      "discussion": [
+        "Who are your biggest cheerleaders at work? Who helps you believe in your potential for success?",
+        "Think of three colleagues who help you most in your job. How have you thanked them or recognized them for their help?",
+        "As a team, how can we build an environment that encourages recognition or praise?"
+      ]
+    },
+    {
+      "id": "Q05", "name": "Someone Cares About Me", "level": "Individual", "foundation": true, "wording": "My supervisor, or someone at work, seems to care about me as a person.",
+      "discussion": [
+        "How do you let your colleagues know that you care about their contributions and their successes?",
+        "How can we as a team set each other up for success?",
+        "Do we spend enough time with our team members (one-on-one time)?",
+        "Can customers sense an uncaring environment? How does that affect the customer’s visit/purchase decision?"
+      ]
+    },
+    {
+      "id": "Q06", "name": "Encourages My Development", "level": "Individual", "foundation": true, "wording": "There is someone at work who encourages my development.",
+      "discussion": [
+        "Do you believe you are being challenged at work? What challenging experiences are you facing? What challenges are you being encouraged to take on?",
+        "In the past six months, have you developed any new relationships or partnerships to support you in your work?",
+        "When you are “in the trenches” getting the job done, what are some ways we as a team can help you?"
+      ]
+    },
+    {
+      "id": "Q07", "name": "Opinions Count", "level": "Teamwork", "foundation": false, "wording": "At work, my opinions seem to count.",
+      "discussion": [
+        "What suggestions do you have that could improve our team’s performance? What changes would you recommend?",
+        "Have you done anything in the past six months to hear and understand the opinions of others on our team?",
+        "In the past six months, have we acted on any ideas that our team members suggested?",
+        "Do you ever suppress opinions? When and why?"
+      ]
+    },
+    {
+      "id": "Q08", "name": "Mission or Purpose", "level": "Teamwork", "foundation": false, "wording": "The mission or purpose of my company makes me feel my job is important.",
+      "discussion": [
+        "When do you feel that your job is important?",
+        "What do you do to add value for our customers?",
+        "Has an internal or external customer ever told you that you made a difference?",
+        "What can we do as a team to help build pride in where we work?"
+      ]
+    },
+    {
+      "id": "Q09", "name": "Committed to Quality", "level": "Teamwork", "foundation": false, "wording": "My associates or fellow employees are committed to doing quality work.",
+      "discussion": [
+        "Have you seen one of our team members go beyond the call of duty at some point in the past month?",
+        "How do we as a team know when we have done good work?",
+        "In the past six months, have you spoken to another team member about how we could improve the quality of our work?",
+        "What does quality look like to customers? What are their standards for quality customer service?",
+        "What do you do that makes customers want to come back?"
+      ]
+    },
+    {
+      "id": "Q10", "name": "Best Friend at Work", "level": "Teamwork", "foundation": false, "wording": "I have a best friend at work.",
+      "discussion": [
+        "Do you have one or more team members whom you consider trustworthy and dependable?",
+        "Can you name three team members who help you the most in your job and with your ability to be successful at our organization?",
+        "How do you help make our workplace positive and productive?",
+        "When did you have the most fun at work during the past six months? How can we make sure we have more of these moments?"
+      ]
+    },
+    {
+      "id": "Q11", "name": "Talk About Progress", "level": "Growth", "foundation": false, "wording": "In the last six months, someone at work has talked to me about my progress.",
+      "discussion": [
+        "Do you feel that you have permission to learn new ideas and apply them in your work?",
+        "How can we support and collaborate with each other to help apply new ideas?",
+        "What new relationships have you formed in the past six months? Have these new relationships helped you evaluate the progress you have made, and will they help you perform better in the future?"
+      ]
+    },
+    {
+      "id": "Q12", "name": "Learn and Grow", "level": "Growth", "foundation": false, "wording": "This last year, I have had opportunities at work to learn and grow.",
+      "discussion": [
+        "How can we build a team environment that places an emphasis on acquiring new knowledge?",
+        "What are the things you need to learn to do your job better?",
+        "What have been the situations in the past six months when you felt you were learning new things?"
+      ]
+    }
+  ]
+}

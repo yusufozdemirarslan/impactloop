@@ -1,0 +1,40 @@
+// Invitation-only demo accounts (PRD Section 4 roles). Never seeded when APP_ENV=production.
+import bcrypt from 'bcryptjs'
+import type { Role } from '../../shared/domain'
+import type { Db } from '../db'
+
+export interface DemoAccount {
+  name: string
+  email: string
+  role: Role
+  password: string
+  unitIds?: string[]
+  teamIds?: string[]
+}
+
+export const DEMO_ACCOUNTS: DemoAccount[] = [
+  { name: 'Jordan Ellery', email: 'jordan.ellery@example.com', role: 'hrbp', password: 'Harbor-Lantern-4821', unitIds: ['ashford', 'bellmont'] },
+  { name: 'Priya Raman', email: 'priya.raman@example.com', role: 'hrbp', password: 'Cedar-Meadow-7395', unitIds: ['carrow', 'dunmore'] },
+  { name: 'Sam Whitlock', email: 'sam.whitlock@example.com', role: 'manager', password: 'Willow-Signal-2648', teamIds: ['C', 'G'] },
+  { name: 'Dana Okafor', email: 'dana.okafor@example.com', role: 'manager', password: 'Copper-Ridge-5170', teamIds: ['D'] },
+  { name: 'Luis Ortega', email: 'luis.ortega@example.com', role: 'manager', password: 'Granite-Bloom-9032', teamIds: ['QQ'] },
+  { name: 'Avery Lindqvist', email: 'avery.lindqvist@example.com', role: 'leader', password: 'Summit-Orchard-3416' },
+  { name: 'Morgan Adeyemi', email: 'morgan.adeyemi@example.com', role: 'reviewer', password: 'Falcon-Tide-8253' },
+  { name: 'Riley Tanaka', email: 'riley.tanaka@example.com', role: 'admin', password: 'Beacon-Quarry-6107' },
+]
+
+export const BCRYPT_COST = 10
+
+export async function seedAccounts(db: Db) {
+  if (process.env.APP_ENV === 'production') return 0
+  for (const a of DEMO_ACCOUNTS) {
+    const user = await db.user.upsert({
+      where: { email: a.email },
+      update: { name: a.name, role: a.role, active: true },
+      create: { email: a.email, name: a.name, role: a.role, passwordHash: await bcrypt.hash(a.password, BCRYPT_COST) },
+    })
+    for (const unitId of a.unitIds ?? []) await db.userUnit.upsert({ where: { userId_unitId: { userId: user.id, unitId } }, update: {}, create: { userId: user.id, unitId } })
+    for (const teamId of a.teamIds ?? []) await db.managerTeam.upsert({ where: { userId_teamId: { userId: user.id, teamId } }, update: {}, create: { userId: user.id, teamId } })
+  }
+  return DEMO_ACCOUNTS.length
+}

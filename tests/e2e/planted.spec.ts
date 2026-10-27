@@ -6,7 +6,7 @@ import { askQuestion } from './helpers'
 
 const PLANTED = [
   { id: 'IL-1042', story: 'positive', as: 'jordan', question: 'Did adding weekly one-on-ones reduce turnover on Team C?', verdict: 'Meaningful improvement', confidence: 'Moderate', caveat: null },
-  { id: 'IL-0984', story: 'negative', as: 'dana', question: 'Did workload rebalancing on Team D work?', verdict: 'Decline', confidence: 'Moderate', caveat: null },
+  { id: 'IL-0984', story: 'negative', as: 'jordan', question: 'Did workload rebalancing on Team D work?', verdict: 'Decline', confidence: 'Moderate', caveat: null },
   { id: 'IL-1043', story: 'no effect', as: 'jordan', question: 'Is the recognition routine on Team F working?', verdict: 'No meaningful change', confidence: 'Moderate', caveat: null },
   { id: 'IL-1044', story: 'confounded', as: 'jordan', question: 'Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?', verdict: 'No meaningful change', confidence: 'Moderate', caveat: 'Change matched similar teams.' },
 ] as const

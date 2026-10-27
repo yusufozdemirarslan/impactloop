@@ -347,7 +347,7 @@ describe('FR-02 quick logging', () => {
     const count = await app.db.intervention.count()
     expect((await manager.post('/api/interventions', form({ teamIds: ['C', 'G'] }))).status).toBe(400)
     expect((await manager.post('/api/interventions', form({ teamIds: ['D'] }))).status).toBe(403)
-    expect((await hrbp.post('/api/interventions', form({ teamIds: ['C', 'AA'] }))).status).toBe(403)
+    expect((await (await app.as(EMAIL.hrbp2)).post('/api/interventions', form({ teamIds: ['AA', 'C'] }))).status).toBe(403)
     for (const email of [EMAIL.leader, EMAIL.reviewer, EMAIL.admin]) expect((await (await app.as(email)).post('/api/interventions', form())).status).toBe(403)
     expect(await app.db.intervention.count()).toBe(count)
   })

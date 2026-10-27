@@ -37,6 +37,7 @@ Resume rule: if the session restarts or context is compacted, re-read this file 
 - D31. Security review fixes: the development server listens on 127.0.0.1 and Vite serves only src, shared, public and node_modules (it had served the database file to anyone on the network); the sign-in redirect is parsed like the browser parses it (backslash and control-character bypass). Red-team fixes: failed sign-ins capped per account (10) and per address (50) in 15 minutes; an identical second intervention (same team, type, start, focus item and outcome) is refused; plain validation messages; invitations need a real name and, for managers and HR business partners, a scope; Ask responses omit the answer check's internal lists; "Add next quarter" asks for confirmation like Reset.
 - D32. Two independent before/after screenshot reviews found pages the declutter pass had restructured (Home, Interventions, Ask, Playbook, Data guide, Admin, then Check-ins, Menu, Library, Intervention detail); each was restored to its approved original structure from `_cache/sample_repo`, keeping real data. Kept on purpose: the Admin account and load controls (FR-16, FR-17), Menu retire and categorize actions (FR-01), Library discussion questions (FR-20), Intervention change history (FR-03); the leader unit card matches the approved three tiles (verdicts reach leaders through approved summaries).
 - D33. Each app instance gets its own Passport instance (no process-wide strategy), so two apps in one process never share a database connection.
+- D34. For a 10-minute demo, one demo account per role (five): Jordan Ellery, the HR business partner, now covers all four sites (48 teams), so one account shows every team and everyday screen; Sam Whitlock is the only manager (Teams C and G). Priya Raman, Dana Okafor and Luis Ortega are seeded only when `APP_ENV=test`, for the isolation tests. Roles stay separate (PRD Section 4: one role per account; leaders see units only; reviewers and administrators see no Ask). Acceptance scenario 5's recorded summary now covers all four sites.
 
 ## Phase 1: Recon and one clean main repo
 
@@ -74,7 +75,7 @@ Resume rule: if the session restarts or context is compacted, re-read this file 
 - [x] 4.2 Server guards every API route and every page path; role checks server-side (401 JSON / 302 to /login; 403 for wrong role). Proof: `npx vitest run tests/integration/routes`
 - [x] 4.3 Data scope layer: managers own teams, HRBPs their units, leaders units only, reviewer all units, admin no results. Proof: `npx vitest run tests/integration/isolation`
 - [x] 4.4 Login page in the existing style with clear errors; data-use notice accepted at first sign-in (FR-17). Proof: `npx playwright test tests/e2e/auth.spec.ts --project=chromium`
-- [x] 4.5 Seed accounts (8 accounts on example.com, unique passwords; none when APP_ENV=production) and `ACCOUNTS.md`. Proof: `npx vitest run tests/integration/accounts`
+- [x] 4.5 Seed accounts (one per role on example.com since D34, plus three test-only accounts; unique passwords; none when APP_ENV=production) and `ACCOUNTS.md`. Proof: `npx vitest run tests/integration/accounts`
 - [x] 4.6 Commit "Phase 4: login, roles, server-side scope, accounts" (committed with Phase 5 as 7707e92: the server is one change set).
 
 ## Phase 5: GPT model

@@ -263,41 +263,42 @@ describe('FR-17 single-team managers see only their team', () => {
 })
 
 describe('FR-17 HR business partners see only the teams in their units (PRD Section 4)', () => {
-  it('hrbp (Ashford and Bellmont) sees exactly the single-letter teams', async () => {
-    const mine = unitTeams('ashford', 'bellmont')
-    expect(mine.size).toBe(24)
-    expect([...mine].every((t) => /^[A-Z]$/.test(t))).toBe(true)
+  it('hrbp (all four sites) sees all 48 teams', async () => {
+    const mine = unitTeams('ashford', 'bellmont', 'carrow', 'dunmore')
+    expect(mine).toEqual(ALL_TEAMS)
+    expect(mine.size).toBe(48)
     expect(teamIdsOf((await hrbp.get('/api/teams')).json)).toEqual([...mine].sort())
     const meta = (await hrbp.get('/api/meta')).json
-    expect(meta.units.map((u: { id: string }) => u.id)).toEqual(['ashford', 'bellmont'])
+    expect(meta.units.map((u: { id: string }) => u.id)).toEqual(['ashford', 'bellmont', 'carrow', 'dunmore'])
     expect(meta.teams.map((t: { id: string }) => t.id).sort()).toEqual([...mine].sort())
-    const mineIvs = await ivTeams(mine)
     for (const p of ['/api/interventions', '/api/dashboard', '/api/check-ins', '/api/menu']) {
       const r = await hrbp.get(p)
       expect(r.status, p).toBe(200)
       const seen = refs(r.json)
-      expect(seen.teams.size, p).toBeGreaterThan(0)
-      expect([...seen.teams].filter((t) => !mine.has(t)), p).toEqual([])
-      expect([...seen.ivs].filter((id) => !mineIvs.has(id)), p).toEqual([])
+      expect([...seen.teams].some((t) => /^[A-Z]$/.test(t)), p).toBe(true)
+      expect([...seen.teams].some((t) => /^([A-Z])\1$/.test(t)), p).toBe(true)
     }
     expect((await hrbp.get('/api/dashboard')).json.rows.map((r: { team: { id: string } }) => r.team.id).sort()).toEqual([...mine].sort())
+    for (const p of ['/api/teams/C', '/api/teams/QQ', '/api/interventions/IL-1042', '/api/interventions/IL-1060', '/teams/QQ']) expect((await hrbp.get(p)).status, p).toBe(200)
   })
 
-  it('hrbp gets 403 for Team QQ and its intervention, check-ins, trends and page', async () => {
-    expect((await hrbp.get('/api/teams/QQ')).status).toBe(403)
-    expect((await hrbp.get('/api/teams/QQ/trend?measure=Q02')).status).toBe(403)
-    expect((await hrbp.get('/api/interventions/IL-1060')).status).toBe(403)
-    expect((await hrbp.patch('/api/interventions/IL-1060', { owner: 'Team member' })).status).toBe(403)
-    expect((await hrbp.post('/api/interventions/IL-1060/categorize', { category: 'Coaching' })).status).toBe(403)
-    const ci = await app.db.checkIn.findFirstOrThrow({ where: { interventionId: 'IL-1060' } })
-    expect((await hrbp.post(`/api/check-ins/${ci.id}`, { response: 'Not done' })).status).toBe(403)
-    expect((await hrbp.get('/teams/QQ')).status).toBe(403)
-    expect((await hrbp.get('/interventions/IL-1060')).status).toBe(403)
+  it('hrbp2 gets 403 for Team C and its intervention, check-ins, trends and page', async () => {
+    const owner = (await app.db.intervention.findUniqueOrThrow({ where: { id: 'IL-1042' } })).owner
+    expect((await hrbp2.get('/api/teams/C')).status).toBe(403)
+    expect((await hrbp2.get('/api/teams/C/trend?measure=Q05')).status).toBe(403)
+    expect((await hrbp2.get('/api/interventions/IL-1042')).status).toBe(403)
+    expect((await hrbp2.patch('/api/interventions/IL-1042', { owner: 'Team member' })).status).toBe(403)
+    expect((await hrbp2.post('/api/interventions/IL-0995/categorize', { category: 'Coaching' })).status).toBe(403)
+    const ci = await app.db.checkIn.findFirstOrThrow({ where: { interventionId: 'IL-1042' } })
+    expect((await hrbp2.post(`/api/check-ins/${ci.id}`, { response: 'Not done' })).status).toBe(403)
+    expect((await hrbp2.get('/teams/C')).status).toBe(403)
+    expect((await hrbp2.get('/interventions/IL-1042')).status).toBe(403)
+    expect((await app.db.intervention.findUniqueOrThrow({ where: { id: 'IL-1042' } })).owner).toBe(owner)
   })
 
-  it('hrbp cannot log one intervention for an in-scope and an out-of-scope team, and nothing is saved', async () => {
+  it('hrbp2 cannot log one intervention for an in-scope and an out-of-scope team, and nothing is saved', async () => {
     const before = await app.db.intervention.count()
-    const r = await hrbp.post('/api/interventions', { ...LOG, teamIds: ['C', 'QQ'] })
+    const r = await hrbp2.post('/api/interventions', { ...LOG, teamIds: ['QQ', 'C'] })
     expect(r.status).toBe(403)
     expect(await app.db.intervention.count()).toBe(before)
   })

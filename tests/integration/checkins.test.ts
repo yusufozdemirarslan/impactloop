@@ -88,10 +88,11 @@ describe('FR-03 check-in list', () => {
   })
 
   it('keeps each HR business partner to the teams in their units', async () => {
+    // Jordan covers all four sites; the test-only HR business partner only Carrow and Dunmore (double letters).
     const hrbp2 = await app.as(EMAIL.hrbp2)
-    for (const [client, pattern] of [
-      [hrbp, /^[A-Z]$/],
-      [hrbp2, /^[A-Z]{2}$/],
+    for (const [client, patterns] of [
+      [hrbp, [/^[A-Z]$/, /^([A-Z])\1$/]],
+      [hrbp2, [/^([A-Z])\1$/]],
     ] as const) {
       const r = await client.get('/api/check-ins')
       expect(r.status).toBe(200)
@@ -100,8 +101,9 @@ describe('FR-03 check-in list', () => {
       expect(r.json.due.length).toBeGreaterThan(0)
       for (const c of rows) {
         expect(teams.has(c.intervention.teamId)).toBe(true)
-        expect(c.intervention.teamId).toMatch(pattern)
+        expect(patterns.some((p) => p.test(c.intervention.teamId)), c.intervention.teamId).toBe(true)
       }
+      for (const p of patterns) expect(rows.some((c) => p.test(c.intervention.teamId)), String(p)).toBe(true)
     }
     const due: Row[] = (await hrbp.get('/api/check-ins')).json.due
     expect(due.find((c) => c.intervention.id === 'IL-1000' && c.number === 5)).toMatchObject({ dueDate: '2026-06-22', overdue: true })
@@ -254,7 +256,7 @@ describe('FR-03 recording a check-in', () => {
     const hrbp2 = await app.as(EMAIL.hrbp2)
     expect((await hrbp2.post(`/api/check-ins/${t26.id}`, { response: 'Done as planned' })).status).toBe(403)
     const dd = await checkIn('IL-1025', 2, hrbp2)
-    expect((await hrbp.post(`/api/check-ins/${dd.id}`, { response: 'Done as planned' })).status).toBe(403)
+    expect((await manager.post(`/api/check-ins/${dd.id}`, { response: 'Done as planned' })).status).toBe(403)
     for (const email of [EMAIL.leader, EMAIL.reviewer, EMAIL.admin]) expect((await (await app.as(email)).post(`/api/check-ins/${t26.id}`, { response: 'Done as planned' })).status).toBe(403)
     expect((await hrbp.post('/api/check-ins/99999999', { response: 'Done as planned' })).status).toBe(404)
     expect((await hrbp.post('/api/check-ins/not-a-number', { response: 'Done as planned' })).status).toBe(404)

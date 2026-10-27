@@ -349,11 +349,11 @@ function groundTruth(ds: Dataset, engine: Engine) {
       expected_next_step: p.expectAfterTwoQuarters!.nextStep,
     })),
     expected_after_each_added_quarter: afterQuarters,
-    // Acceptance scenario 5: the summary Team C's HR business partner gets for the last loaded quarter.
+    // Acceptance scenario 5: the summary Team C's HR business partner (all four sites) gets for the last loaded quarter.
     acceptance_scenario_5_summary: {
       question: "Summarize last quarter's intervention results for the steering committee.",
-      asked_by: 'HR business partner for Ashford and Bellmont',
-      facts: summaryFacts(engine, new Set(['ashford', 'bellmont']), BASE_QUARTERS[BASE_QUARTERS.length - 1]),
+      asked_by: 'HR business partner for all four sites',
+      facts: summaryFacts(engine, new Set(UNITS.map((u) => u.id)), BASE_QUARTERS[BASE_QUARTERS.length - 1]),
     },
     limitations: [
       'All data is synthetic: a fictional bank with no real employees.',

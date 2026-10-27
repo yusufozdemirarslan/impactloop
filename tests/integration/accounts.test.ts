@@ -1,14 +1,14 @@
-// Accounts (PRD Section 4, FR-17; plan step 4.5): eight invitation-only demo accounts on
-// example.com, one role each, unique passwords stored only as bcrypt hashes, none seeded when
-// APP_ENV=production; administrators invite, link and deactivate accounts, and a deactivated
-// account loses sign-in and every existing session at once.
+// Accounts (PRD Section 4, FR-17; plan step 4.5): five invitation-only demo accounts on example.com,
+// one per role, plus three narrower accounts seeded only for tests; unique passwords stored only as
+// bcrypt hashes, none seeded when APP_ENV=production; administrators invite, link and deactivate
+// accounts, and a deactivated account loses sign-in and every existing session at once.
 import bcrypt from 'bcryptjs'
 import { randomBytes } from 'node:crypto'
 import { copyFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ROLE_LABELS } from '../../shared/domain'
 import { createDb, type Db } from '../../server/db'
-import { DEMO_ACCOUNTS, seedAccounts } from '../../server/services/accounts'
+import { DEMO_ACCOUNTS, TEST_ACCOUNTS, seedAccounts } from '../../server/services/accounts'
 import { EMAIL, TEMPLATE_DB, password, startApp } from '../helpers/app'
 
 interface AccountRow {
@@ -18,18 +18,23 @@ interface AccountRow {
   teams: string[]
 }
 
-// The accounts the PRD's roles need for the synthetic organization (Section 8: two HR business
-// partners with two sites each; managers of C and G, D and QQ; one leader, reviewer and admin).
-const EXPECTED: AccountRow[] = [
-  { email: EMAIL.hrbp, role: 'hrbp', units: ['ashford', 'bellmont'], teams: [] },
-  { email: EMAIL.hrbp2, role: 'hrbp', units: ['carrow', 'dunmore'], teams: [] },
+// One demo account per PRD role (ACCOUNTS.md): the HR business partner covers all four sites and the
+// manager Teams C and G.
+const DEMO_EXPECTED: AccountRow[] = [
+  { email: EMAIL.hrbp, role: 'hrbp', units: ['ashford', 'bellmont', 'carrow', 'dunmore'], teams: [] },
   { email: EMAIL.manager, role: 'manager', units: [], teams: ['C', 'G'] },
-  { email: EMAIL.managerD, role: 'manager', units: [], teams: ['D'] },
-  { email: EMAIL.managerQQ, role: 'manager', units: [], teams: ['QQ'] },
   { email: EMAIL.leader, role: 'leader', units: [], teams: [] },
   { email: EMAIL.reviewer, role: 'reviewer', units: [], teams: [] },
   { email: EMAIL.admin, role: 'admin', units: [], teams: [] },
 ]
+// Seeded only when APP_ENV=test: narrower scopes for the isolation tests.
+const TEST_EXPECTED: AccountRow[] = [
+  { email: EMAIL.hrbp2, role: 'hrbp', units: ['carrow', 'dunmore'], teams: [] },
+  { email: EMAIL.managerD, role: 'manager', units: [], teams: ['D'] },
+  { email: EMAIL.managerQQ, role: 'manager', units: [], teams: ['QQ'] },
+]
+const EXPECTED = [...DEMO_EXPECTED, ...TEST_EXPECTED]
+const ALL_ACCOUNTS = [...DEMO_ACCOUNTS, ...TEST_ACCOUNTS]
 const BCRYPT = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/
 const byEmail = (a: { email: string }, b: { email: string }) => a.email.localeCompare(b.email)
 const rows = (users: { email: string; role: string; units: { unitId: string }[]; teams: { teamId: string }[] }[]): AccountRow[] =>
@@ -71,26 +76,28 @@ beforeAll(async () => {
 })
 afterAll(async () => app?.close())
 
-describe('Plan 4.5 demo accounts: eight invitation-only accounts, one role each (PRD Section 4)', () => {
-  it('seeds exactly the 8 demo accounts with the right roles, units and teams, all active', () => {
+describe('Plan 4.5 demo accounts: five invitation-only accounts, one per role (PRD Section 4)', () => {
+  it('seeds the 5 demo accounts and, for tests, the 3 test-only accounts with the right roles, units and teams, all active', () => {
     expect(rows(seeded)).toEqual([...EXPECTED].sort(byEmail))
     expect(seeded.every((u) => u.active)).toBe(true)
-    expect(seeded.map((u) => u.name).sort()).toEqual(DEMO_ACCOUNTS.map((a) => a.name).sort())
+    expect(seeded.map((u) => u.name).sort()).toEqual(ALL_ACCOUNTS.map((a) => a.name).sort())
+    expect(DEMO_ACCOUNTS.map((a) => a.role).sort()).toEqual(['admin', 'hrbp', 'leader', 'manager', 'reviewer'])
   })
 
   it('uses example.com addresses and a unique password per account', () => {
     for (const u of seeded) expect(u.email).toMatch(/^[a-z]+\.[a-z]+@example\.com$/)
-    expect(DEMO_ACCOUNTS.map((a) => a.email).sort()).toEqual(EXPECTED.map((e) => e.email).sort())
-    const passwords = DEMO_ACCOUNTS.map((a) => a.password)
+    expect(DEMO_ACCOUNTS.map((a) => a.email).sort()).toEqual(DEMO_EXPECTED.map((e) => e.email).sort())
+    expect(TEST_ACCOUNTS.map((a) => a.email).sort()).toEqual(TEST_EXPECTED.map((e) => e.email).sort())
+    const passwords = ALL_ACCOUNTS.map((a) => a.password)
     expect(new Set(passwords).size).toBe(8)
-    for (const a of DEMO_ACCOUNTS) {
+    for (const a of ALL_ACCOUNTS) {
       expect(a.password.length, a.email).toBeGreaterThanOrEqual(12)
       expect(a.password.toLowerCase(), a.email).not.toContain(a.email.split('.')[0])
     }
   })
 
   it('stores passwords only as salted bcrypt hashes of cost 10 or more, never in plain text', async () => {
-    for (const a of DEMO_ACCOUNTS) {
+    for (const a of ALL_ACCOUNTS) {
       const u = seeded.find((x) => x.email === a.email)!
       expect(u.passwordHash, a.email).toMatch(BCRYPT)
       expect(bcrypt.getRounds(u.passwordHash), a.email).toBeGreaterThanOrEqual(10)
@@ -101,11 +108,11 @@ describe('Plan 4.5 demo accounts: eight invitation-only accounts, one role each 
   })
 
   it('each account signs in with its own password, not with another account’s', async () => {
-    for (const [i, a] of DEMO_ACCOUNTS.entries()) {
+    for (const [i, a] of ALL_ACCOUNTS.entries()) {
       const ok = await app.client().post('/api/auth/login', { email: a.email, password: a.password })
       expect(ok.status, a.email).toBe(200)
       expect(ok.json.user.role, a.email).toBe(EXPECTED.find((e) => e.email === a.email)!.role)
-      const other = DEMO_ACCOUNTS[(i + 1) % DEMO_ACCOUNTS.length].password
+      const other = ALL_ACCOUNTS[(i + 1) % ALL_ACCOUNTS.length].password
       expect((await app.client().post('/api/auth/login', { email: a.email, password: other })).status, a.email).toBe(401)
     }
   })
@@ -113,30 +120,35 @@ describe('Plan 4.5 demo accounts: eight invitation-only accounts, one role each 
   it('never stores or returns a password: not in sessions, audit logs or API responses', async () => {
     const admin = await app.as(EMAIL.admin)
     const me: string[] = []
-    for (const a of DEMO_ACCOUNTS) me.push((await (await app.as(a.email)).get('/api/auth/me')).text)
+    for (const a of ALL_ACCOUNTS) me.push((await (await app.as(a.email)).get('/api/auth/me')).text)
     const sessions = JSON.stringify(await app.db.session.findMany())
     const audit = JSON.stringify(await app.db.auditLog.findMany())
     const users = await admin.get('/api/admin/users')
     expect(users.status).toBe(200)
-    for (const a of DEMO_ACCOUNTS) {
+    for (const a of ALL_ACCOUNTS) {
       for (const [where, text] of [['sessions', sessions], ['audit log', audit], ['/api/admin/users', users.text], ['/api/auth/me', me.join('\n')]]) expect(text, `${where}: ${a.email}`).not.toContain(a.password)
     }
     for (const text of [users.text, ...me]) expect(text).not.toMatch(/passwordHash|\$2[aby]\$/)
   })
 
-  it('ACCOUNTS.md lists every demo account with its email, password and role', () => {
-    const lines = readFileSync('ACCOUNTS.md', 'utf8').split('\n')
+  it('ACCOUNTS.md lists every demo account with its email, password and role, and no test-only account', () => {
+    const text = readFileSync('ACCOUNTS.md', 'utf8')
+    const lines = text.split('\n')
     for (const a of DEMO_ACCOUNTS) {
       const line = lines.find((l) => l.includes(a.email))
       expect(line, a.email).toBeDefined()
       expect(line, a.email).toContain(a.password)
       expect(line, a.email).toContain(ROLE_LABELS[a.role])
     }
+    for (const a of TEST_ACCOUNTS) {
+      expect(text, a.email).not.toContain(a.email)
+      expect(text, a.email).not.toContain(a.password)
+    }
   })
 })
 
 describe('Plan 4.5 seedAccounts never seeds accounts when APP_ENV=production', () => {
-  it('creates nothing in production, and the 8 accounts outside it', async () => {
+  it('creates nothing in production, the 5 demo accounts in development, and the test-only accounts too in tests', async () => {
     const before = process.env.APP_ENV
     await withFreshTemplate(async (db) => {
       await db.userUnit.deleteMany()
@@ -146,6 +158,8 @@ describe('Plan 4.5 seedAccounts never seeds accounts when APP_ENV=production', (
       expect(await db.user.count()).toBe(0)
       expect(await db.userUnit.count()).toBe(0)
       expect(await db.managerTeam.count()).toBe(0)
+      expect(await withAppEnv('development', () => seedAccounts(db))).toBe(5)
+      expect(rows(await db.user.findMany({ include: { units: true, teams: true } }))).toEqual([...DEMO_EXPECTED].sort(byEmail))
       expect(await withAppEnv('test', () => seedAccounts(db))).toBe(8)
       const users = await db.user.findMany({ include: { units: true, teams: true } })
       expect(rows(users)).toEqual([...EXPECTED].sort(byEmail))

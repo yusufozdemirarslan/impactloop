@@ -35,11 +35,10 @@ const header = (path: string) =>
 /** Result as the data guide writes it: the label for verdicts, the state otherwise. */
 const resultOf = (a: any) => (a.state === 'verdict' ? a.label : a.stateLabel)
 
-/** Every seeded intervention with its current assessment, from the two HR business partners (all 48 teams). */
+/** Every seeded intervention with its current assessment, from the HR business partner of all four sites (all 48 teams). */
 async function allInterventions() {
-  const out: any[] = []
-  for (const email of [EMAIL.hrbp, EMAIL.hrbp2]) out.push(...(await (await app.as(email)).get('/api/interventions')).json.interventions)
-  return out.filter((iv) => !iv.loggedDuringUse)
+  const all: any[] = (await (await app.as(EMAIL.hrbp)).get('/api/interventions')).json.interventions
+  return all.filter((iv) => !iv.loggedDuringUse)
 }
 
 describe('FR-26 data guide', () => {

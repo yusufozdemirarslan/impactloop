@@ -50,20 +50,26 @@ function keysDeep(v: unknown, out = new Set<string>()): Set<string> {
 }
 
 describe('FR-13 intervention dashboard', () => {
-  it('lists exactly the 24 Ashford and Bellmont teams alphabetically for their HR business partner', async () => {
+  it('lists all 48 teams alphabetically for the HR business partner of all four sites, and a narrower one’s units only', async () => {
     const d = await hrbp.get('/api/dashboard')
     expect(d.status).toBe(200)
     expect(d.json.kind).toBe('teams')
-    const expected = teams.filter((t) => t.unitId === 'ashford' || t.unitId === 'bellmont')
-    expect(expected).toHaveLength(24)
+    expect(teams).toHaveLength(48)
     const rows = d.json.rows
-    expect(rows).toHaveLength(24)
-    expect(rows.map((r: any) => r.team.id).sort()).toEqual(expected.map((t) => t.id).sort())
+    expect(rows).toHaveLength(48)
+    expect(rows.map((r: any) => r.team.id).sort()).toEqual(teams.map((t) => t.id).sort())
     const names = rows.map((r: any) => r.team.name)
     expect(names).toEqual(alphabetical(names))
     expect(names[0]).toBe('Team A')
-    expect(names[names.length - 1]).toBe('Team Z')
-    expect(d.json.kpis.teams).toBe(24)
+    expect(names[names.length - 1]).toBe('Team ZZ')
+    expect(d.json.kpis.teams).toBe(48)
+
+    // The test-only HR business partner of Carrow and Dunmore gets exactly those units' 24 teams.
+    const theirTeams = teams.filter((t) => t.unitId === 'carrow' || t.unitId === 'dunmore')
+    expect(theirTeams).toHaveLength(24)
+    const other = (await hrbp2.get('/api/dashboard')).json
+    expect(other.rows.map((r: any) => r.team.id).sort()).toEqual(theirTeams.map((t) => t.id).sort())
+    expect(other.kpis.teams).toBe(24)
   })
 
   it('gives each team its interventions, completion, latest verdict and logging completeness', async () => {
@@ -76,8 +82,13 @@ describe('FR-13 intervention dashboard', () => {
       expect(row.interventions.map((x: any) => x.id).sort(), id).toEqual(own.map((x) => x.id).sort())
       for (const x of row.interventions) expect(x.typeLabel, id).toBe(own.find((o) => o.id === x.id).typeLabel)
 
+      // A team that has logged nothing yet (Team LL) has no latest verdict and nothing recorded.
+      if (own.length === 0) {
+        expect(row, id).toMatchObject({ latest: null, loggedSinceAnnual: false, onTimeShare: null, overdue: 0 })
+        continue
+      }
+
       // Latest verdict and its completion: the most recently started intervention.
-      expect(own.length, id).toBeGreaterThan(0)
       const newest = own.reduce((m, iv) => (iv.startDate > m ? iv.startDate : m), '')
       expect(own.filter((iv) => iv.startDate === newest).map((iv) => iv.id), id).toContain(row.latest.id)
       const latest = own.find((iv) => iv.id === row.latest.id)
@@ -101,6 +112,7 @@ describe('FR-13 intervention dashboard', () => {
     expect(byId.get('D')).toMatchObject({ loggedSinceAnnual: false, latest: { id: 'IL-0984', label: 'Decline' } })
     expect(byId.get('M')).toMatchObject({ loggedSinceAnnual: true, latest: { id: 'IL-1077', label: null, stateLabel: 'Below the evidence minimum', completion: 'Not yet assessed' } })
     expect(byId.get('K')).toMatchObject({ latest: { id: 'IL-1051', label: null, stateLabel: 'Not reportable' } })
+    expect(d.rows.filter((r: any) => r.interventions.length === 0).map((r: any) => r.team.id)).toEqual(['LL'])
     expect(d.kpis.loggedSinceAnnual).toBe(d.rows.filter((r: any) => r.loggedSinceAnnual).length)
     expect(d.rows.some((r: any) => r.onTimeShare !== null && r.onTimeShare < 1)).toBe(true)
   })
@@ -121,8 +133,10 @@ describe('FR-13 intervention dashboard', () => {
     const ids = new Set(mine.map((iv) => iv.id))
     for (const n of d.notices) expect(ids.has(n.interventionId), n.interventionId).toBe(true)
 
-    // Overdue: check-ins past their due date and not recorded, on interventions still active.
-    const overdue = new Map(mine.filter((iv) => iv.status === 'Active').map((iv) => [iv.id as string, overdueFor(iv.id)] as const).filter(([, n]) => n > 0))
+    // Overdue: check-ins past their due date and not recorded, on active interventions whose check-ins
+    // are still open (they end at a stop or at the final verdict, FR-03).
+    const overdue = new Map(mine.filter((iv) => iv.status === 'Active' && iv.checkInsOpen).map((iv) => [iv.id as string, overdueFor(iv.id)] as const).filter(([, n]) => n > 0))
+    expect(mine.some((iv) => iv.status === 'Active' && !iv.checkInsOpen && overdueFor(iv.id) > 0)).toBe(true)
     expect(overdue.size).toBeGreaterThan(0)
     const overdueNotices = d.notices.filter((n: any) => n.kind === 'overdue')
     expect(overdueNotices.map((n: any) => n.interventionId).sort()).toEqual([...overdue.keys()].sort())
@@ -133,11 +147,16 @@ describe('FR-13 intervention dashboard', () => {
     }
     expect(d.kpis.overdue).toBe([...overdue.values()].reduce((a, b) => a + b, 0))
 
+    // Once check-ins have ended, a missing one can no longer be recorded, so it raises no "record it" notice.
+    const ended = new Set(mine.filter((iv) => !iv.checkInsOpen && iv.assessment.state === 'completion-unknown').map((iv) => iv.id as string))
+    expect(ended.size).toBeGreaterThan(0)
+    expect(d.notices.filter((n: any) => n.kind === 'completion-unknown' && ended.has(n.interventionId))).toEqual([])
+
     // Uncategorized "Other" entries: they wait for an HR business partner before joining the playbook.
     const others = await app.db.intervention.findMany({ where: { type: 'Other', playbookCategory: null, teamId: { in: [...new Set(mine.map((iv) => iv.teamId as string))] } }, select: { id: true } })
-    expect(others.map((o) => o.id).sort()).toEqual(['IL-0995', 'IL-1068'])
+    expect(others.map((o) => o.id).sort()).toEqual(['IL-0938', 'IL-0995', 'IL-1016', 'IL-1068'])
     const uncategorized = d.notices.filter((n: any) => n.kind === 'uncategorized')
-    expect(uncategorized.map((n: any) => n.interventionId).sort()).toEqual(['IL-0995', 'IL-1068'])
+    expect(uncategorized.map((n: any) => n.interventionId).sort()).toEqual(['IL-0938', 'IL-0995', 'IL-1016', 'IL-1068'])
     for (const n of uncategorized) expect(n.link).toBe('/menu')
   })
 

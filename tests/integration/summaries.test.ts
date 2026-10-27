@@ -1,6 +1,7 @@
 // Leadership summaries (FR-12): one quarter's facts for the requester's units, every figure covering at
 // least 4 teams, no team, person or money anywhere, rechecked connecting wording, frozen approvals,
 // approved-only reading for leaders, a downloadable one-page copy, and role limits (Section 4).
+import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { quarterById } from '../../shared/calendar'
 import { addDays, daysBetween } from '../../shared/dates'
@@ -73,6 +74,14 @@ function numbersOf(v: unknown, out: number[] = []): number[] {
   return out
 }
 
+/** A JSON value with numbers rounded to 9 places and confidence and tier lists sorted, so summation order does not matter. */
+function normalized(v: unknown, key?: string): unknown {
+  if (typeof v === 'number') return Math.round(v * 1e9) / 1e9
+  if (Array.isArray(v)) return key === 'confidences' || key === 'tiers' ? [...v].sort() : v.map((x) => normalized(x))
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, normalized(x, k)]))
+  return v
+}
+
 /** A number above 12 that appears nowhere in the facts. */
 const numberNotIn = (facts: unknown) => [913, 787, 659, 541, 433, 317].find((n) => numbersOf(facts).every((a) => Math.abs(a - n) > 1))!
 
@@ -127,14 +136,17 @@ describe('FR-12 leadership summary', () => {
     expect(s.quarterLabel).toBe('Q3 2026')
     expect(s.approvedAt).toBeNull()
     expect(s.approvedBy).toBeNull()
-    expect(s.units).toEqual(['Ashford Center', 'Bellmont Center'])
+    const ALL_UNITS = ['Ashford Center', 'Bellmont Center', 'Carrow Center', 'Dunmore Center']
+    expect(s.units).toEqual(ALL_UNITS)
     const f = s.facts
     expect(f.quarterId).toBe('2026Q3')
-    expect(f.units).toEqual(['Ashford Center', 'Bellmont Center'])
-    expect(f.teamsCovered).toBe(24)
-    expect(f.followThrough.map((u: any) => u.unit)).toEqual(['Ashford Center', 'Bellmont Center'])
+    expect(f.units).toEqual(ALL_UNITS)
+    expect(f.teamsCovered).toBe(48)
+    expect(f.followThrough.map((u: any) => u.unit)).toEqual(ALL_UNITS)
     expect(f.verdictCounts.map((v: any) => v.label)).toEqual(LABELS)
     expect(f.caveats.some((c: string) => /not proof/i.test(c))).toBe(true)
+    // Acceptance scenario 5: Team C's HR business partner gets the summary recorded in the data guide.
+    expect(normalized(f)).toEqual(normalized(JSON.parse(readFileSync('data/ground_truth.json', 'utf8')).acceptance_scenario_5_summary.facts))
 
     // Every intervention started by the quarter's end in these units, with its current verdict.
     const lastDay = quarterById('2026Q3')!.lastDay
@@ -205,10 +217,21 @@ describe('FR-12 leadership summary', () => {
         expect(t.outcomeChange.teams).toBeGreaterThanOrEqual(MIN_TEAMS)
         expect(teamsOf(lines), t.type).toBeGreaterThanOrEqual(MIN_TEAMS)
         expect(t.outcomeChange.value).toBeCloseTo(mean(lines.map((x) => x.line.estimate)), 9)
-      } else expect(teamsOf(tier3), t.type).toBeLessThan(MIN_TEAMS)
+      } else {
+        // No intended-outcome measure has Tier 3 verdicts from 4 or more teams.
+        const perMeasure = new Map<string, Set<string>>()
+        for (const r of tier3) {
+          const line = r.assessment.lines.find((l: any) => l.role === 'Intended outcome')
+          if (line) perMeasure.set(line.measure, (perMeasure.get(line.measure) ?? new Set<string>()).add(r.teamId))
+        }
+        for (const [measure, teams] of perMeasure) expect(teams.size, `${t.type} ${measure}`).toBeLessThan(MIN_TEAMS)
+      }
     }
     expect(f.byType.some((t: any) => t.recommendation !== null)).toBe(true)
-    expect(f.byType.some((t: any) => t.recommendation === null)).toBe(true)
+    // In an earlier quarter, a type with verdicts from fewer than 4 teams gets no counts, tiers, confidences or recommendation.
+    const thin = (await draft(hrbp, { quarterId: '2025Q3' })).facts.byType.filter((t: any) => t.verdictTeams === null)
+    expect(thin.length).toBeGreaterThan(0)
+    for (const t of thin) expect(t, t.type).toMatchObject({ counts: null, tiers: [], confidences: [], recommendation: null })
 
     // Follow-through by unit: on-time and carried-out shares, each shown only when it comes from 4+ teams.
     const recorded = await app.db.checkIn.findMany({ where: { recordedDate: { not: null, lte: lastDay } }, select: { interventionId: true, dueDate: true, recordedDate: true } })
@@ -233,9 +256,9 @@ describe('FR-12 leadership summary', () => {
     expect(f.followThrough.every((u: any) => u.onTimeShare !== null && u.carriedOutShare !== null)).toBe(true)
 
     // Turnover by quarter: the average of the units' reportable teams, shown only with 4 or more.
-    const unitTeams = [...new Set(mine.map((iv) => iv.teamId))]
+    const unitTeams: string[] = (await hrbp.get('/api/teams')).json.teams.map((x: any) => x.team.id)
     const trends = await Promise.all(unitTeams.map(async (id) => (await hrbp.get(`/api/teams/${id}/trend?measure=turnover`)).json.points as { period: string; value: number | null }[]))
-    expect(unitTeams).toHaveLength(24)
+    expect(unitTeams).toHaveLength(48)
     for (const point of f.turnoverByQuarter) {
       const vals = trends.map((pts) => pts.find((p) => p.period === point.quarter)?.value).filter((v): v is number => typeof v === 'number')
       if (vals.length >= MIN_TEAMS) expect(point.value, point.quarter).toBeCloseTo(mean(vals), 9)

@@ -6,7 +6,7 @@ import { Engine } from '../../server/analysis/engine'
 import { summaryFacts, type SummaryFacts } from '../../server/analysis/reports'
 import type { RawData, RawIntervention } from '../../server/analysis/types'
 import { rawFromCsv } from '../../server/data/load'
-import { DEMO_ACCOUNTS } from '../../server/services/accounts'
+import { DEMO_ACCOUNTS, TEST_ACCOUNTS } from '../../server/services/accounts'
 import { quarterRange } from '../../shared/calendar'
 import { PLAYBOOK_MIN, VERDICT_LABELS } from '../../shared/domain'
 
@@ -66,7 +66,7 @@ describe('FR-12 leadership summary for Ashford and Bellmont, Q3 2026', () => {
     const teamIds = new Set(engine.teams.keys())
     expect(strings.filter((s) => teamIds.has(s))).toEqual([])
     expect(strings.filter((s) => /^team(Id|Ids|Name)$/i.test(s))).toEqual([])
-    for (const part of DEMO_ACCOUNTS.flatMap((a) => a.name.split(/\s+/))) expect(json, part).not.toMatch(new RegExp(`\\b${part}\\b`, 'i'))
+    for (const part of [...DEMO_ACCOUNTS, ...TEST_ACCOUNTS].flatMap((a) => a.name.split(/\s+/))) expect(json, part).not.toMatch(new RegExp(`\\b${part}\\b`, 'i'))
   })
 
   it('shows no money figures', () => {

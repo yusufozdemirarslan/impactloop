@@ -120,8 +120,8 @@ describe('FR-15 team results view', () => {
   it('computes company averages without teams below the privacy minimum', async () => {
     const t = (await hrbp.get('/api/teams/C')).json
 
-    // Engagement: the average of every reportable team's score in the latest quarter, from /api/teams of both HR business partners.
-    const all = [...(await hrbp.get('/api/teams')).json.teams, ...(await hrbp2.get('/api/teams')).json.teams]
+    // Engagement: the average of every reportable team's score in the latest quarter, from /api/teams of the HR business partner of all four sites.
+    const all = (await hrbp.get('/api/teams')).json.teams
     expect(all).toHaveLength(48)
     expect(all.find((x: any) => x.team.id === 'K').engagement).toBeNull()
     const engagement = all.map((x: any) => x.engagement).filter((v: unknown): v is number => typeof v === 'number')

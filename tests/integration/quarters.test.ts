@@ -84,9 +84,9 @@ function editManifest(dir: string, change: (m: Record<string, unknown>) => void)
 
 type Iv = { id: string; loggedDuringUse: boolean; assessment: { state: string; stateLabel: string; label?: string; tier: number; confidence?: string; nextStep: string } }
 
-/** Every intervention, through the two HR business partners who between them see all 48 teams. */
+/** Every intervention, through the HR business partner of all four sites (all 48 teams). */
 async function allInterventions() {
-  const rows: Iv[] = [...(await c.hrbp.get('/api/interventions')).json.interventions, ...(await c.hrbp2.get('/api/interventions')).json.interventions]
+  const rows: Iv[] = (await c.hrbp.get('/api/interventions')).json.interventions
   return new Map(rows.map((x) => [x.id, x] as const))
 }
 

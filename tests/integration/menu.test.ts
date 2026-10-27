@@ -244,9 +244,13 @@ describe('FR-01 categorizing "Other" entries', () => {
     for (const email of [EMAIL.leader, EMAIL.reviewer, EMAIL.admin]) expect((await (await app.as(email)).post('/api/interventions/IL-0995/categorize', { category: 'Coaching' })).status).toBe(403)
     expect((await hrbp.post('/api/interventions/IL-1042/categorize', { category: 'Coaching' })).status).toBe(400)
     for (const category of ['Team offsite', 'Other', '', undefined]) expect((await hrbp.post('/api/interventions/IL-0995/categorize', { category })).status, String(category)).toBe(400)
-    expect((await hrbp.post('/api/interventions/IL-0938/categorize', { category: 'Coaching' })).status).toBe(403)
+    // An HR business partner outside the entry's units (test-only: Carrow and Dunmore) is refused for Team G's entry.
+    const categoryOf = async () => (await app.db.intervention.findUniqueOrThrow({ where: { id: 'IL-0995' } })).playbookCategory
+    const was = await categoryOf()
+    expect((await (await app.as(EMAIL.hrbp2)).post('/api/interventions/IL-0995/categorize', { category: 'Recognition routine' })).status).toBe(403)
     expect((await hrbp.post('/api/interventions/IL-9999/categorize', { category: 'Coaching' })).status).toBe(404)
-    // A refused request changes nothing: Team NN's entry is still uncategorized for its own HR business partner.
+    // A refused request changes nothing.
+    expect(await categoryOf()).toBe(was)
     expect((await menu(await app.as(EMAIL.hrbp2))).uncategorized.map((u) => u.id)).toContain('IL-0938')
   })
 })

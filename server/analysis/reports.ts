@@ -96,7 +96,8 @@ export function dashboard(engine: Engine, teamIds: Set<string>, canCategorize = 
     const out: { kind: string; title: string; text: string; link: string; interventionId: string }[] = []
     if (r.overdue > 0) out.push({ kind: 'overdue', title: `${r.overdue} overdue check-in${r.overdue === 1 ? '' : 's'}`, text: `${r.typeLabel} on ${r.teamName}, started ${formatShortDate(r.startDate)}. Completion stays unknown until it is recorded.`, link: '/check-ins', interventionId: r.id })
     else if (r.assessment.state === 'not-carried-out') out.push({ kind: 'not-carried-out', title: 'Not carried out', text: `${r.typeLabel} on ${r.teamName} was mostly not done. Complete or re-plan it before assessing.`, link: `/interventions/${r.id}`, interventionId: r.id })
-    else if (r.assessment.state === 'completion-unknown') out.push({ kind: 'completion-unknown', title: 'Completion unknown', text: `${r.typeLabel} on ${r.teamName}. Record the missing check-in.`, link: `/interventions/${r.id}`, interventionId: r.id })
+    // A missing check-in can be recorded only while check-ins are open (FR-03).
+    else if (r.assessment.state === 'completion-unknown' && r.checkInsOpen) out.push({ kind: 'completion-unknown', title: 'Completion unknown', text: `${r.typeLabel} on ${r.teamName}. Record the missing check-in.`, link: `/interventions/${r.id}`, interventionId: r.id })
     if (r.type === 'Other' && !r.categorized) out.push({ kind: 'uncategorized', title: 'Uncategorized "Other" entry', text: `${r.typeLabel} on ${r.teamName} can join the playbook once an HR business partner categorizes it.`, link: canCategorize ? '/menu' : `/interventions/${r.id}`, interventionId: r.id })
     return out
   })

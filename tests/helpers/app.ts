@@ -6,7 +6,7 @@ import { createApp } from '../../server/app'
 import type { LlmClient } from '../../server/agent/llm'
 import { createDb } from '../../server/db'
 import { config } from '../../server/env'
-import { DEMO_ACCOUNTS } from '../../server/services/accounts'
+import { DEMO_ACCOUNTS, TEST_ACCOUNTS } from '../../server/services/accounts'
 import { FakeLlm } from './fake-llm'
 
 export const TEMPLATE_DB = 'db/test-template.db'
@@ -39,12 +39,16 @@ export async function startApp(opts: { llm?: LlmClient } = {}) {
   }
 }
 
-export const password = (email: string) => DEMO_ACCOUNTS.find((a) => a.email === email)!.password
+export const password = (email: string) => [...DEMO_ACCOUNTS, ...TEST_ACCOUNTS].find((a) => a.email === email)!.password
 export const EMAIL = {
+  /** Demo account: all four sites. */
   hrbp: 'jordan.ellery@example.com',
+  /** Test-only: Carrow and Dunmore. */
   hrbp2: 'priya.raman@example.com',
   manager: 'sam.whitlock@example.com',
+  /** Test-only: Team D. */
   managerD: 'dana.okafor@example.com',
+  /** Test-only: Team QQ. */
   managerQQ: 'luis.ortega@example.com',
   leader: 'avery.lindqvist@example.com',
   reviewer: 'morgan.adeyemi@example.com',

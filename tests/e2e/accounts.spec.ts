@@ -3,12 +3,10 @@
 import { ACCOUNT, allowed, expect, signIn, signOut, test } from './fixtures'
 import { askQuestion, homeTeams } from './helpers'
 
+// Jordan covers all four sites, so no team is outside their scope; Sam has Teams C and G only.
 const ASKERS = [
-  { key: 'jordan', teams: /^Team [A-Z]$/, count: 24, question: 'Did adding weekly one-on-ones reduce turnover on Team C?', verdict: 'Meaningful improvement', outside: 'QQ' },
-  { key: 'priya', teams: /^Team [A-Z]{2}$/, count: 24, question: 'Did no-meeting Wednesdays raise productivity on Team CC?', verdict: 'No meaningful change', outside: 'C' },
+  { key: 'jordan', teams: /^Team [A-Z]{1,2}$/, count: 48, question: 'Did the flexible hours pilot reduce absenteeism on Team QQ?', verdict: 'No meaningful change', outside: null },
   { key: 'sam', teams: /^Team [CG]$/, count: 2, question: 'Did adding weekly one-on-ones reduce turnover on Team C?', verdict: 'Meaningful improvement', outside: 'D' },
-  { key: 'dana', teams: /^Team D$/, count: 1, question: 'Did workload rebalancing on Team D work?', verdict: 'Decline', outside: 'C' },
-  { key: 'luis', teams: /^Team QQ$/, count: 1, question: 'Did the flexible hours pilot reduce absenteeism on Team QQ?', verdict: 'No meaningful change', outside: 'C' },
 ] as const
 
 for (const a of ASKERS) {
@@ -19,8 +17,10 @@ for (const a of ASKERS) {
     expect(teams).toHaveLength(a.count)
     for (const t of teams) expect(t).toMatch(a.teams)
     // The server refuses another team's data, whatever the screen shows.
-    allowed.statuses.add(`403 /api/teams/${a.outside}`)
-    expect((await page.request.get(`/api/teams/${a.outside}`)).status()).toBe(403)
+    if (a.outside) {
+      allowed.statuses.add(`403 /api/teams/${a.outside}`)
+      expect((await page.request.get(`/api/teams/${a.outside}`)).status()).toBe(403)
+    }
 
     const { answer, json } = await askQuestion(page, a.question)
     expect(json.answerType).toBe('verdict')

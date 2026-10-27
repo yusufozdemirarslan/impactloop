@@ -1,0 +1,33 @@
+# ImpactLoop
+
+Intervention-effectiveness agent for the Gallup-sponsored GWSB case competition. `docs/PRD.md` is the source of truth; `EXECUTION_PLAN.md` records decisions.
+
+## Stack
+
+- Front end: Vite, React 19, TypeScript, Tailwind CSS v4 (tokens in `src/styles/theme.css`), React Router (BrowserRouter), Recharts.
+- Server: Express 5 in TypeScript (`tsx`), Passport local + express-session (SQLite store), bcrypt.
+- Data: Prisma 7 over SQLite (`DATABASE_URL`, `db/schema.prisma`, migrations in `db/migrations`).
+- AI: the group's Azure OpenAI sandbox (`LLM_MODEL=gpt-5.4`, fallback `gpt-5`), Chat Completions with tools.
+
+## Folders
+
+- `server/analysis/`: PRD Section 7 rules (engine, panel, reports, false-start test). The only place numbers and verdicts come from.
+- `server/agent/`: Ask agent (scoped read-only tools, answer check, prompts, LLM client).
+- `server/routes/`, `server/services/`, `server/auth.ts`, `server/scope.ts`: API, access control and data scope.
+- `server/data/` and `data/`: seeded synthetic data generator, CSVs, prepared quarters, `ground_truth.json`, reference content.
+- `shared/`: domain constants and API types used by server and client. `src/`: the React app.
+- `tests/unit`, `tests/integration`, `tests/live`, `tests/e2e`; `scripts/` for setup, data, model and verification commands.
+- `.claude/skills/`: `verify`, `run-impactloop`, `synthetic-data`, `webapp-testing`.
+
+## Commands
+
+`npm run setup` · `npm run dev` · `npm start` · `npm run reset-db` · `npm test` · `npm run verify:full` · `npm run data:generate` / `data:verify` · `npm run llm:smoke` · `npm run eval`
+
+## Hard rules
+
+1. Secrets live only in `.env` (gitignored). Never print, log, commit or send the key to the browser.
+2. Data scope and roles are enforced on the server (`requireRole`, `scope.ts`, tool checks), never only in the UI. Below the privacy minimum (4), no numbers anywhere.
+3. Numbers come from code: the rules engine computes every number, label, tier and confidence; the model only routes questions and writes checked explanations.
+4. Declutter, don't redesign: keep the approved palette, fonts, components, navigation and page structure; theme tokens only.
+5. PRD wording exactly; never causal words (caused, proved, because of, due to, led to, drove, resulted in).
+6. Run the `verify` skill (`npm test`) before each commit; `full` before releases.

@@ -11,8 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import type { InterventionChart } from '../../lib/api'
-import type { VerdictLabel } from '../../types'
+import type { InterventionChart, VerdictLabel } from '../../types'
 
 // Colors come only from theme tokens (src/styles/theme.css).
 const C = {
@@ -77,8 +76,8 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={chart.points} margin={{ top: 18, right: 16, bottom: 4, left: 0 }}>
             <CartesianGrid stroke={C.grid} vertical={false} />
-            {after.length > 0 && <ReferenceArea x1={after[0].quarter} x2={after[after.length - 1].quarter} fill={C.tint} fillOpacity={1} ifOverflow="extendDomain" label={{ value: 'After quarters', position: 'insideTopRight', fill: C.muted, fontSize: 11 }} />}
-            <XAxis dataKey="quarter" tick={axisTick} tickLine={false} axisLine={{ stroke: C.grid }} />
+            {after.length > 0 && <ReferenceArea x1={after[0].label} x2={after[after.length - 1].label} fill={C.tint} fillOpacity={1} ifOverflow="extendDomain" label={{ value: 'After quarters', position: 'insideTopRight', fill: C.muted, fontSize: 11 }} />}
+            <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={{ stroke: C.grid }} />
             <YAxis
               domain={[Math.floor((lo - pad) * 10) / 10, Math.ceil((hi + pad) * 10) / 10]}
               tick={axisTick}
@@ -113,12 +112,14 @@ export function TrendChart({
   decimals = 2,
   suffix = '',
   label,
+  seriesLabel = 'Team',
 }: {
-  data: { quarter: string; value: number | null; company?: number | null }[]
+  data: { label: string; value: number | null; company?: number | null }[]
   height?: number
   decimals?: number
   suffix?: string
   label: string
+  seriesLabel?: string
 }) {
   const vals = data.flatMap((d) => [d.value, d.company]).filter((v): v is number => typeof v === 'number')
   const lo = Math.min(...vals)
@@ -130,9 +131,9 @@ export function TrendChart({
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
           <CartesianGrid stroke={C.grid} vertical={false} />
-          <XAxis dataKey="quarter" tick={{ ...axisTick, fontSize: 11 }} tickLine={false} axisLine={{ stroke: C.grid }} interval="preserveStartEnd" minTickGap={18} />
+          <XAxis dataKey="label" tick={{ ...axisTick, fontSize: 11 }} tickLine={false} axisLine={{ stroke: C.grid }} interval="preserveStartEnd" minTickGap={18} />
           <YAxis domain={[lo - pad, hi + pad]} hide />
-          <Tooltip contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} formatter={(v, n) => [fmt(v, decimals, suffix), n === 'value' ? 'Team' : 'Company average']} />
+          <Tooltip contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} formatter={(v, n) => [fmt(v, decimals, suffix), n === 'value' ? seriesLabel : 'Company average']} />
           {hasCompany && <Line dataKey="company" stroke={C.comparison} strokeWidth={1.5} strokeDasharray="5 4" dot={false} isAnimationActive={false} />}
           <Line dataKey="value" stroke={C.team} strokeWidth={2.25} dot={{ r: 2.5, fill: C.team, strokeWidth: 0 }} isAnimationActive={false} connectNulls={false} />
         </LineChart>
@@ -162,7 +163,7 @@ export function VerdictKey({ labels }: { labels: VerdictLabel[] }) {
 }
 
 /** Verdict counts by intervention type (playbook answers and the leadership summary). */
-export function VerdictBars({ data, height = 220 }: { data: ({ name: string } & Record<VerdictLabel, number>)[]; height?: number }) {
+export function VerdictBars({ data, height = 220 }: { data: ({ name: string } & Record<VerdictLabel, number | null>)[]; height?: number }) {
   const labels = Object.keys(VERDICT_COLORS) as VerdictLabel[]
   return (
     <div>

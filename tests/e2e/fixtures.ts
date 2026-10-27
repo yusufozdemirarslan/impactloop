@@ -1,0 +1,63 @@
+// Shared end-to-end fixtures: any browser console error or failed network request fails the test.
+import { test as base, expect, type Page } from '@playwright/test'
+import { DEMO_ACCOUNTS } from '../../server/services/accounts'
+
+export const ACCOUNT = Object.fromEntries(DEMO_ACCOUNTS.map((a) => [a.email.split('.')[0], a])) as Record<string, (typeof DEMO_ACCOUNTS)[number]>
+
+/** Responses a test expects (for example a deliberate wrong password or a 403 probe). */
+export const allowed = { statuses: new Set<string>() }
+
+export const test = base.extend<{ guard: void }>({
+  guard: [
+    async ({ page }, use, info) => {
+      const problems: string[] = []
+      const expected = (key: string) => allowed.statuses.has(key) || info.annotations.some((a) => a.type === 'expect-4xx' && !key.startsWith('5'))
+      page.on('console', (m) => {
+        if (m.type() !== 'error') return
+        // Browsers log every 4xx/5xx response as a console error; a response the test expects is not a problem.
+        const status = /Failed to load resource: the server responded with a status of (\d{3})/.exec(m.text())?.[1]
+        const url = m.location().url
+        if (status && url && expected(`${status} ${new URL(url).pathname}`)) return
+        problems.push(`console error: ${m.text()}`)
+      })
+      page.on('pageerror', (e) => problems.push(`page error: ${e.message}`))
+      page.on('requestfailed', (r) => {
+        const why = r.failure()?.errorText ?? ''
+        // Navigations away from a page abort in-flight requests; that is not a failure.
+        if (!/ERR_ABORTED|NS_BINDING_ABORTED|cancelled/i.test(why)) problems.push(`request failed: ${r.method()} ${r.url()} ${why}`)
+      })
+      page.on('response', (r) => {
+        const key = `${r.status()} ${new URL(r.url()).pathname}`
+        if (expected(key)) return
+        if (r.status() >= 500 || (r.status() >= 400 && r.url().includes('/api/'))) problems.push(`HTTP ${key}`)
+      })
+      await use()
+      allowed.statuses.clear()
+      expect(problems, problems.join('\n')).toEqual([])
+    },
+    { auto: true },
+  ],
+})
+
+export { expect }
+
+/** Signs in through the login page and accepts the data-use notice on first sign-in. */
+export async function signIn(page: Page, key: keyof typeof ACCOUNT | string) {
+  const a = ACCOUNT[key]
+  // Keep "?next=" when a protected page already redirected here.
+  if (!new URL(page.url()).pathname.startsWith('/login')) await page.goto('/login')
+  await page.getByLabel('Email').fill(a.email)
+  await page.getByLabel('Password').fill(a.password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'))
+  if (new URL(page.url()).pathname.startsWith('/welcome')) {
+    await page.getByRole('button', { name: 'I understand and agree' }).click()
+    await page.waitForURL((u) => !u.pathname.startsWith('/welcome'))
+  }
+}
+
+export async function signOut(page: Page) {
+  await page.getByRole('button', { name: /,\s/ }).first().click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.waitForURL(/\/login/)
+}

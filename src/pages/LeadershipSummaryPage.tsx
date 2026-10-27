@@ -1,253 +1,627 @@
+// Leadership summary (FR-12). Every figure comes from the fixed rules on the server. HR business
+// partners request a draft, edit only its connecting wording (rechecked on save) and approve it,
+// which freezes it for leaders. Leaders read approved summaries only.
 import { useState, type ReactNode } from 'react'
-import { CheckCircle2, Download, Lock, PenLine } from 'lucide-react'
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts'
-import { useRole } from '../components/layout/RoleContext'
-import { getLeadershipSummary, getOrg, getUser } from '../lib/api'
-import { formatDate } from '../lib/dates'
-import { formatChange } from '../lib/rules'
-import { Button, Chip, Container, cx, Eyebrow } from '../components/ui/primitives'
-import { VerdictBars } from '../components/charts/charts'
-import { useDemoNotice } from '../components/ui/DemoNotice'
-import type { VerdictLabel } from '../types'
+import { AlertCircle, CheckCircle2, Download, FilePlus2, Lock, PenLine, Printer } from 'lucide-react'
+import type { Confidence, SummariesDto, SummaryDto, VerdictLabel, Wording } from '../types'
+import { outcomeDef, VERDICT_LABELS } from '../types'
+import { api, ApiError, useApi } from '../lib/api'
+import { formatChange, formatDate, formatShortDate, pct } from '../lib/format'
+import { useAuth } from '../components/layout/AuthContext'
+import { Button, ButtonLink, Chip, Container, cx, Eyebrow, PageHeader, Select } from '../components/ui/primitives'
+import { EmptyState, Loadable } from '../components/ui/states'
+import { useToast } from '../components/ui/Toast'
+import { TrendChart, VerdictBars } from '../components/charts/charts'
+
+type Facts = SummaryDto['facts']
+type TypeFacts = Facts['byType'][number]
+type Part = keyof Wording
+
+const PARTS: Part[] = ['intro', 'results', 'caveats', 'closing']
+/** The server prefixes each wording problem with the part's name, for example "Intro: ...". */
+const partName = (p: Part) => `${p.charAt(0).toUpperCase()}${p.slice(1)}`
+const MAX_WORDS = 90
+
+const COUNT_LABEL: Record<VerdictLabel, string> = {
+  'Meaningful improvement': 'teams with a meaningful improvement',
+  'No meaningful change': 'teams with no meaningful change',
+  'Mixed result': 'teams with a mixed result',
+  Decline: 'teams with a decline',
+}
+
+const RECOMMENDATION_STYLE: Record<string, string> = {
+  'Consider expanding': 'bg-brand-tint text-brand-strong',
+  'Keep testing': 'bg-surface text-ink-soft',
+  'Review or retire': 'bg-caution-tint text-caution',
+}
+
+const CONFIDENCE_ORDER: Confidence[] = ['High', 'Moderate', 'Low']
+
+const LINK_BUTTON =
+  'inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-line-strong bg-canvas px-4 text-sm font-semibold text-ink no-underline transition-colors hover:border-ink-soft hover:no-underline'
+
+const day = (iso: string | null) => (iso ? formatDate(iso.slice(0, 10)) : '')
+const shortDay = (iso: string | null) => (iso ? formatShortDate(iso.slice(0, 10)) : '')
+const countWords = (t: string) => t.split(/\s+/).filter(Boolean).length
+const andList = (xs: string[]) => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+const capitalize = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`
+const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
+const problemsOf = (e: unknown): string[] => (e instanceof ApiError && Array.isArray(e.body.problems) ? e.body.problems.filter((p): p is string => typeof p === 'string') : [])
 
 export default function LeadershipSummaryPage() {
-  const { role } = useRole()
-  const notice = useDemoNotice()
-  const s = getLeadershipSummary()
-  const org = getOrg()
-  const hrbp = getUser('hrbp')
-  const isHrbp = role === 'hrbp'
-  const [editing, setEditing] = useState(false)
-
-  const qualifying = s.byType.filter((t) => t.qualifies)
-  const tooFew = s.byType.filter((t) => !t.qualifies)
-  const carried = s.completion.find((c) => c.label === 'Carried out')!.teams
-  const otherCompletion = s.completion.filter((c) => c.label !== 'Carried out').reduce((n, c) => n + c.teams, 0)
-  const onTime = s.followThrough.reduce((n, u) => n + u.onTime, 0) / s.followThrough.length
-  const improve = s.shownVerdicts.find((v) => v.label === 'Meaningful improvement')
-  const noChange = s.shownVerdicts.find((v) => v.label === 'No meaningful change')
-  const expand = qualifying.filter((t) => t.recommendation === 'Consider expanding').map((t) => t.type.toLowerCase())
-  const retire = qualifying.filter((t) => t.recommendation === 'Review or retire').map((t) => t.type.toLowerCase())
-
-  const [intro, setIntro] = useState(
-    `Teams across both units logged ${s.started} interventions by the end of ${s.quarter.label}, and most were carried out as planned. ` +
-      `${expand.length ? `Results for ${expand.join(' and ')} are the most encouraging, ` : ''}while ${retire.length ? `${retire.join(' and ')} has not shown a meaningful improvement on any team with a verdict` : 'other types remain mixed'}.`,
+  const state = useApi<SummariesDto>('/summaries')
+  return (
+    <Loadable state={state} label="Loading leadership summaries">
+      {(data) => <Summaries data={data} reload={state.reload} />}
+    </Loadable>
   )
-  const [closing, setClosing] = useState(
-    'These results followed the interventions; they do not prove the interventions made the difference. Decisions stay with managers, teams, and HR business partners.',
-  )
+}
 
-  const bars = qualifying.map((t) => ({ name: t.type, ...t.counts }) as { name: string } & Record<VerdictLabel, number>)
+function Summaries({ data, reload }: { data: SummariesDto; reload: () => void }) {
+  const { user } = useAuth()
+  const isHrbp = user.role === 'hrbp'
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [requesting, setRequesting] = useState(false)
+  const current = data.summaries.find((x) => x.id === selectedId) ?? data.summaries[0]
 
-  const editable = (value: string, onChange: (v: string) => void) =>
-    editing ? (
-      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={3} className="w-full rounded-sm border border-brand-strong bg-brand-tint p-3 text-[15px] leading-relaxed text-ink" aria-label="Connecting wording" />
-    ) : (
-      <p className="text-[16px] leading-relaxed text-ink">{value}</p>
+  const onCreated = (x: SummaryDto) => {
+    setSelectedId(x.id)
+    setRequesting(false)
+    reload()
+  }
+
+  if (!current) {
+    return (
+      <Container>
+        <PageHeader
+          eyebrow="Leadership summary"
+          title="What was tried and what followed"
+          description={
+            isHrbp
+              ? 'One page on your units for one quarter. Figures come from the fixed rules; you check the connecting wording, then approve it for leaders.'
+              : 'One page per quarter on what was tried and what followed, approved by an HR business partner.'
+          }
+        />
+        {isHrbp ? (
+          <EmptyState
+            title="No summary requested yet"
+            text="Choose a quarter whose data has arrived. ImpactLoop fills in every figure and drafts the connecting wording for you to check."
+            action={<RequestForm quarters={data.quarters} onCreated={onCreated} />}
+          />
+        ) : (
+          <EmptyState
+            title="No approved summary yet"
+            text="An HR business partner requests each quarter's summary and approves it for leaders. A notice appears in ImpactLoop when one is ready."
+            action={
+              <ButtonLink to={user.home} variant="secondary" size="sm">
+                Open the unit dashboard
+              </ButtonLink>
+            }
+          />
+        )}
+      </Container>
     )
+  }
+
+  const sameUnits = data.summaries.every((x) => x.units.join() === data.summaries[0].units.join())
+  const optionLabel = (x: SummaryDto) =>
+    [x.quarterLabel, sameUnits ? null : x.units.join(' and '), x.status === 'Approved' ? `approved ${shortDay(x.approvedAt)}` : `draft, ${shortDay(x.createdAt)}`]
+      .filter(Boolean)
+      .join(' · ')
+
+  const left = (
+    <>
+      {data.summaries.length > 1 && (
+        <Select
+          label="Summary"
+          value={String(current.id)}
+          onChange={(v) => setSelectedId(Number(v))}
+          options={data.summaries.map((x) => ({ value: String(x.id), label: optionLabel(x) }))}
+          className="w-full max-w-full sm:w-auto"
+        />
+      )}
+      {isHrbp && !requesting && (
+        <Button variant="ghost" onClick={() => setRequesting(true)}>
+          <FilePlus2 className="h-4 w-4" aria-hidden /> New summary
+        </Button>
+      )}
+    </>
+  )
+
+  const extra = requesting ? (
+    <div className="no-print mb-6 rounded-sm border border-line bg-surface-raised p-5">
+      <p className="text-sm font-semibold text-ink">Request a summary</p>
+      <p className="mt-1 text-[13px] text-ink-soft">Figures come from the fixed rules as of the quarter you choose. The connecting wording is drafted for you to check.</p>
+      <div className="mt-4">
+        <RequestForm quarters={data.quarters} onCreated={onCreated} onCancel={() => setRequesting(false)} />
+      </div>
+    </div>
+  ) : null
 
   return (
     <Container className="pt-10">
-      <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          {isHrbp ? (
-            <Chip tone="caution">Draft · ready for approval</Chip>
-          ) : (
-            <Chip tone="brand" icon={<Lock className="h-3 w-3" aria-hidden />}>
-              Approved · frozen
-            </Chip>
-          )}
-          <span className="text-[13px] text-muted">
-            {isHrbp ? `Requested ${formatDate(org.currentDate)} · only connecting wording is editable, and edits are rechecked` : `Approved ${formatDate(org.currentDate)} by ${hrbp.name}, HR business partner`}
-          </span>
+      <SummaryView key={current.id} summary={current} canManage={isHrbp} left={left} extra={extra} onChanged={reload} />
+    </Container>
+  )
+}
+
+function RequestForm({ quarters, onCreated, onCancel }: { quarters: SummariesDto['quarters']; onCreated: (s: SummaryDto) => void; onCancel?: () => void }) {
+  const toast = useToast()
+  const [quarterId, setQuarterId] = useState(quarters[0]?.id ?? '')
+  const [busy, setBusy] = useState(false)
+  if (!quarters.length) return <p className="text-sm text-ink-soft">No quarter's data has arrived yet, so there is nothing to summarize.</p>
+  const submit = async () => {
+    setBusy(true)
+    try {
+      const s = await api<SummaryDto>('/summaries', { body: { quarterId } })
+      toast(`The ${s.quarterLabel} draft is ready to check.`)
+      onCreated(s)
+    } catch (e) {
+      toast(errorText(e, 'The summary could not be requested. Try again.'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <Select label="Quarter" value={quarterId} onChange={setQuarterId} options={quarters.map((q) => ({ value: q.id, label: q.label }))} className="w-40" />
+      <Button onClick={submit} disabled={busy || !quarterId}>
+        {busy ? 'Drafting…' : 'Request summary'}
+      </Button>
+      {onCancel && (
+        <Button variant="ghost" onClick={onCancel} disabled={busy}>
+          Cancel
+        </Button>
+      )}
+    </div>
+  )
+}
+
+function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: SummaryDto; canManage: boolean; left: ReactNode; extra: ReactNode; onChanged: () => void }) {
+  const toast = useToast()
+  // Show the server's response right away after an edit or approval, then the reloaded list.
+  const [s, setS] = useState(summary)
+  const [shown, setShown] = useState(summary)
+  if (summary !== shown) {
+    setShown(summary)
+    setS(summary)
+  }
+  const [draft, setDraft] = useState<Wording | null>(null)
+  const [problems, setProblems] = useState<string[]>([])
+  const [failure, setFailure] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState<'save' | 'approve' | null>(null)
+  const editable = canManage && s.status === 'Draft'
+
+  const fail = (e: unknown, fallback: string) => {
+    const list = problemsOf(e)
+    if (list.length) {
+      setProblems(list)
+      setFailure(errorText(e, fallback))
+    } else toast(errorText(e, fallback), 'error')
+  }
+  const clearProblems = () => {
+    setProblems([])
+    setFailure(null)
+  }
+  const startEdit = () => {
+    setDraft({ ...s.wording })
+    setConfirming(false)
+  }
+  const cancelEdit = () => {
+    setDraft(null)
+    clearProblems()
+  }
+  const change = (part: Part, value: string) => setDraft((d) => (d ? { ...d, [part]: value } : d))
+
+  const save = async () => {
+    if (!draft) return
+    setBusy('save')
+    try {
+      const next = await api<SummaryDto>(`/summaries/${s.id}`, { method: 'PATCH', body: { wording: draft } })
+      setS(next)
+      setDraft(null)
+      clearProblems()
+      toast('Wording saved. It passed the check.')
+      onChanged()
+    } catch (e) {
+      fail(e, 'The wording could not be saved. Try again.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const approve = async () => {
+    setBusy('approve')
+    try {
+      const next = await api<SummaryDto>(`/summaries/${s.id}/approve`, { method: 'POST' })
+      setS(next)
+      setConfirming(false)
+      clearProblems()
+      toast('Approved and frozen. Leaders have a notice that it is ready.')
+      onChanged()
+    } catch (e) {
+      setConfirming(false)
+      fail(e, 'The summary could not be approved. Try again.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const unplaced = problems.filter((p) => !PARTS.some((k) => p.startsWith(`${partName(k)}:`)))
+
+  return (
+    <>
+      <div className="no-print mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="flex min-w-0 flex-wrap items-end gap-3">
+          {draft ? <p className="max-w-xl text-[13px] text-ink-soft">Only the connecting wording can change. Figures stay fixed, and your edits are rechecked when you save.</p> : left}
         </div>
-        <div className="flex gap-3">
-          {isHrbp && (
+        <div className="flex flex-wrap gap-3">
+          {draft ? (
             <>
-              <Button variant="secondary" onClick={() => setEditing((e) => !e)}>
-                <PenLine className="h-4 w-4" aria-hidden /> {editing ? 'Done editing' : 'Edit wording'}
+              <Button variant="secondary" onClick={cancelEdit} disabled={busy !== null}>
+                Cancel
               </Button>
-              <Button onClick={() => notice('Approval freezes this version with approver and date in the full product.')}>
-                <CheckCircle2 className="h-4 w-4" aria-hidden /> Approve for leaders
+              <Button onClick={save} disabled={busy !== null}>
+                <CheckCircle2 className="h-4 w-4" aria-hidden /> {busy === 'save' ? 'Checking…' : 'Save wording'}
+              </Button>
+            </>
+          ) : (
+            <>
+              {editable && (
+                <Button variant="secondary" onClick={startEdit} disabled={busy !== null}>
+                  <PenLine className="h-4 w-4" aria-hidden /> Edit wording
+                </Button>
+              )}
+              {editable && (
+                <Button onClick={() => setConfirming(true)} disabled={confirming || busy !== null}>
+                  <CheckCircle2 className="h-4 w-4" aria-hidden /> Approve for leaders
+                </Button>
+              )}
+              <a href={`/api/summaries/${s.id}/download`} download className={LINK_BUTTON}>
+                <Download className="h-4 w-4" aria-hidden /> Download
+              </a>
+              <Button variant="secondary" onClick={() => window.print()}>
+                <Printer className="h-4 w-4" aria-hidden /> Print
               </Button>
             </>
           )}
-          <Button variant="secondary" onClick={() => window.print()}>
-            <Download className="h-4 w-4" aria-hidden /> Download or print
-          </Button>
         </div>
       </div>
 
-      <article className="print-page mx-auto max-w-[960px] rounded-sm border border-line bg-canvas px-14 py-12 shadow-card">
-        <header className="border-b-[3px] border-ink pb-6">
-          <Eyebrow tone="brand">Leadership summary · {s.quarter.label}</Eyebrow>
-          <h1 className="mt-2 font-serif text-[38px] font-normal leading-[1.1]">Engagement interventions: what was tried and what followed</h1>
-          <p className="mt-2 text-sm text-ink-soft">
-            {s.units.map((u) => u.name).join(' and ')} · {s.teams} teams · every intervention started by September 30, 2026, with verdicts as of {s.quarter.label} · synthetic data
-          </p>
-        </header>
+      {extra}
 
-        <section className="grid grid-cols-4 gap-6 border-b border-line py-8">
-          <Figure value={s.started} label={`interventions started on ${s.startedTeams} teams`} />
-          <Figure value={improve?.teams ?? 0} label="teams with a meaningful improvement" />
-          <Figure value={noChange?.teams ?? 0} label="teams with no meaningful change" />
-          <Figure value={`${Math.round(onTime * 100)}%`} label="of check-ins recorded on time" />
-        </section>
+      {confirming && (
+        <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-4 rounded-sm border-l-[3px] border-brand bg-brand-tint px-5 py-4">
+          <p className="max-w-2xl text-sm leading-relaxed text-ink">Approving freezes this summary with your name and today&rsquo;s date and notifies leaders. It cannot be edited afterwards.</p>
+          <div className="flex flex-wrap gap-3">
+            <Button variant="secondary" onClick={() => setConfirming(false)} disabled={busy !== null}>
+              Cancel
+            </Button>
+            <Button onClick={approve} disabled={busy !== null}>
+              {busy === 'approve' ? 'Approving…' : 'Approve and freeze'}
+            </Button>
+          </div>
+        </div>
+      )}
 
-        <section className="py-8">
-          {editable(intro, setIntro)}
-        </section>
-
-        <section className="grid grid-cols-2 gap-10 border-t border-line py-8">
+      {failure && (
+        <div role="alert" className="no-print mb-6 flex items-start gap-3 rounded-sm border border-danger-tint bg-canvas p-5">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden />
           <div>
-            <h2 className="font-serif text-[22px]">What was tried and completed</h2>
-            <table className="mt-4 w-full text-left text-[13px]">
-              <thead className="border-b border-line text-[11px] uppercase tracking-[0.06em] text-muted">
-                <tr>
-                  <th className="py-2 font-semibold">Intervention type</th>
-                  <th className="py-2 text-right font-semibold">Teams</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {s.byType.map((t) => (
-                  <tr key={t.type}>
-                    <td className="py-2 text-ink">{t.type}</td>
-                    <td className="tabular py-2 text-right text-ink-soft">{t.startedTeams}</td>
-                  </tr>
+            <p className="text-sm font-semibold text-ink">{failure}</p>
+            {draft ? (
+              <p className="mt-1 text-sm text-ink-soft">Fix the parts marked below, then save again.</p>
+            ) : (
+              <p className="mt-1 text-sm text-ink-soft">Choose Edit wording to fix these parts.</p>
+            )}
+            {(draft ? unplaced : problems).length > 0 && (
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink-soft">
+                {(draft ? unplaced : problems).map((p) => (
+                  <li key={p}>{p}</li>
                 ))}
-              </tbody>
-            </table>
-            <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">
-              {carried} teams carried out their intervention as planned. {otherCompletion} teams were partly carried out, not carried out, missing a check-in, or not yet assessed;
-              these states are combined because each covers fewer than 4 teams. Uncategorized &ldquo;Other&rdquo; entries are counted in the total only.
-            </p>
+              </ul>
+            )}
           </div>
-          <div>
-            <h2 className="font-serif text-[22px]">Verdicts by intervention type</h2>
-            <div className="mt-4">
-              <VerdictBars data={bars} height={150} />
-            </div>
-            <p className="mt-2 text-[12px] text-muted">Types with verdicts from at least 4 teams. {tooFew.map((t) => t.type).join(' and ')}: too few teams with verdicts to report.</p>
-          </div>
-        </section>
+        </div>
+      )}
 
-        <section className="border-t border-line py-8">
-          <h2 className="font-serif text-[22px]">What improved, what did not, and what to do next</h2>
+      <Sheet s={s} draft={draft} onChange={change} problems={problems} />
+    </>
+  )
+}
+
+/** The one-page summary itself: what prints and what leaders read. Names no team or person. */
+function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording | null; onChange: (part: Part, value: string) => void; problems: string[] }) {
+  const f = s.facts
+  const words = (part: Part, quiet = false) => <Words part={part} text={s.wording[part]} draft={draft} onChange={onChange} problems={problems} quiet={quiet} />
+  const started =
+    f.started !== null && f.startedTeams !== null
+      ? `${f.started} interventions started on ${f.startedTeams} teams by the end of ${s.quarterLabel}`
+      : `Fewer than 4 teams started an intervention by the end of ${s.quarterLabel}`
+  const bars = f.byType.flatMap((t) => (t.counts ? [{ name: t.type, ...t.counts }] : []))
+  const turnover = f.turnoverByQuarter.map((q) => ({ label: q.label, value: q.value }))
+  const reported = f.turnoverByQuarter.flatMap((q) => (q.value === null ? [] : [{ label: q.label, value: q.value }]))
+  const shownCompletion = f.completion.filter((c) => c.teams !== null).map((c) => `${c.teams} ${c.label.toLowerCase()}`)
+  const hiddenCompletion = f.completion.filter((c) => c.teams === null).map((c) => c.label.toLowerCase())
+
+  return (
+    <article className="print-page mx-auto max-w-[960px] rounded-sm border border-line bg-canvas px-4 py-8 shadow-card sm:px-10 sm:py-12 lg:px-14">
+      <header className="border-b-[3px] border-ink pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Eyebrow tone="brand">Leadership summary · {s.quarterLabel}</Eyebrow>
+          <span className="rounded-sm border border-line-strong px-1.5 py-px text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Synthetic data</span>
+        </div>
+        <h1 className="mt-2 font-serif text-[30px] font-normal leading-[1.1] sm:text-[38px]">Engagement interventions: what was tried and what followed</h1>
+        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+          {s.units.join(' and ')} · {f.teamsCovered} teams · {started}, with verdicts as of that quarter
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-ink-soft">
+          {s.status === 'Approved' ? (
+            <>
+              <Chip tone="brand" icon={<Lock className="h-3 w-3" aria-hidden />}>
+                Approved · frozen
+              </Chip>
+              <span>
+                Approved {day(s.approvedAt)}
+                {s.approvedBy ? ` by ${s.approvedBy}` : ''}
+              </span>
+            </>
+          ) : (
+            <>
+              <Chip tone="caution">Draft · ready for approval</Chip>
+              <span>Requested {day(s.createdAt)}</span>
+            </>
+          )}
+        </div>
+      </header>
+
+      <section aria-label="Verdict counts" className="grid grid-cols-2 gap-6 border-b border-line py-8 md:grid-cols-4">
+        {f.verdictCounts.map((v) => (
+          <div key={v.label}>
+            {v.teams === null ? (
+              <p className="flex h-[44px] items-end font-serif text-[19px] leading-tight text-muted">Fewer than 4</p>
+            ) : (
+              <p className="tabular font-serif text-[44px] font-light leading-none text-ink">{v.teams}</p>
+            )}
+            <p className="mt-2 text-[13px] leading-snug text-ink-soft">{COUNT_LABEL[v.label]}</p>
+          </div>
+        ))}
+      </section>
+
+      <section className="py-8">{words('intro')}</section>
+
+      <section className="grid grid-cols-1 gap-10 border-t border-line py-8 md:grid-cols-2">
+        <div className="min-w-0">
+          <h2 className="font-serif text-[22px]">What was tried and completed</h2>
           <table className="mt-4 w-full text-left text-[13px]">
             <thead className="border-b border-line text-[11px] uppercase tracking-[0.06em] text-muted">
               <tr>
-                <th className="py-2 font-semibold">Intervention type</th>
-                <th className="py-2 font-semibold">Verdicts</th>
-                <th className="py-2 font-semibold">Tiers · confidence</th>
-                <th className="py-2 text-right font-semibold">Outcome change vs similar teams</th>
-                <th className="py-2 pl-6 font-semibold">Recommendation</th>
+                <th className="py-2 pr-3 font-semibold">Intervention type</th>
+                <th className="py-2 text-right font-semibold">Teams started</th>
+                <th className="py-2 pl-3 text-right font-semibold">Carried out</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {qualifying.map((t) => (
-                <tr key={t.type} className="align-top">
-                  <td className="py-3 font-semibold text-ink">{t.type}</td>
-                  <td className="py-3 text-ink-soft">
-                    {(Object.keys(t.counts) as VerdictLabel[])
-                      .filter((l) => t.counts[l])
-                      .map((l) => `${t.counts[l]} ${l.toLowerCase()}`)
-                      .join(', ')}
+              {f.byType.map((t) => (
+                <tr key={t.type}>
+                  <td className="py-2 pr-3 text-ink">{t.type}</td>
+                  <td className="tabular py-2 text-right text-ink-soft">
+                    <TeamCount n={t.started} />
                   </td>
-                  <td className="py-3 text-ink-soft">
-                    Tier {t.tiers.join(' and ')} · {t.confs.join(', ')}
-                  </td>
-                  <td className="tabular py-3 text-right text-ink">
-                    {t.outcomeChange !== undefined && formatChange(t.outcomeChange, 1, t.outcomeMeasure === 'turnover' || t.outcomeMeasure === 'absenteeism' ? 'pp' : 'pts')}
-                    <span className="block text-[11px] text-muted">{t.outcomeName.toLowerCase()}</span>
-                  </td>
-                  <td className="py-3 pl-6">
-                    <span
-                      className={cx(
-                        'inline-block rounded-sm px-2 py-0.5 text-[12px] font-semibold',
-                        t.recommendation === 'Consider expanding' && 'bg-brand-tint text-brand-strong',
-                        t.recommendation === 'Keep testing' && 'bg-surface text-ink-soft',
-                        t.recommendation === 'Review or retire' && 'bg-caution-tint text-caution',
-                      )}
-                    >
-                      {t.recommendation}
-                    </span>
+                  <td className="tabular py-2 pl-3 text-right text-ink-soft">
+                    <TeamCount n={t.completedTeams} />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="mt-3 text-[12px] text-muted">Outcome changes are averages of each verdict&rsquo;s intended-outcome result; Tier 2 results compare with the team&rsquo;s own baseline.</p>
-        </section>
-
-        <section className="grid grid-cols-2 gap-10 border-t border-line py-8">
-          <div>
-            <h2 className="font-serif text-[22px]">Voluntary turnover by quarter</h2>
-            <p className="mt-1 text-[12px] text-muted">Average across reportable teams in both units, annualized.</p>
-            <div className="mt-3 h-[170px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={s.turnover} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                  <CartesianGrid stroke="var(--color-chart-grid)" vertical={false} />
-                  <XAxis dataKey="quarter" tick={{ fill: 'var(--color-muted)', fontSize: 11 }} tickLine={false} axisLine={{ stroke: 'var(--color-chart-grid)' }} interval={1} />
-                  <YAxis domain={[26, 42]} tick={{ fill: 'var(--color-muted)', fontSize: 11 }} tickLine={false} axisLine={false} width={34} tickFormatter={(v: number) => `${v}%`} />
-                  <Tooltip formatter={(v) => [`${Number(v).toFixed(1)}%`, 'Voluntary turnover']} contentStyle={{ fontSize: 12, borderRadius: 2 }} />
-                  <Line dataKey="value" stroke="var(--color-chart-team)" strokeWidth={2.25} dot={{ r: 2.5, fill: 'var(--color-chart-team)', strokeWidth: 0 }} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-          <div>
-            <h2 className="font-serif text-[22px]">Follow-through by unit</h2>
-            <table className="mt-4 w-full text-left text-[13px]">
-              <thead className="border-b border-line text-[11px] uppercase tracking-[0.06em] text-muted">
-                <tr>
-                  <th className="py-2 font-semibold">Unit</th>
-                  <th className="py-2 text-right font-semibold">Teams</th>
-                  <th className="py-2 text-right font-semibold">On-time check-ins</th>
-                  <th className="py-2 text-right font-semibold">Carried out</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {s.followThrough.map((u) => (
-                  <tr key={u.unit.id}>
-                    <td className="py-2.5 text-ink">{u.unit.name}</td>
-                    <td className="tabular py-2.5 text-right text-ink-soft">{u.teams}</td>
-                    <td className="tabular py-2.5 text-right text-ink-soft">{Math.round(u.onTime * 100)}%</td>
-                    <td className="tabular py-2.5 text-right text-ink-soft">{Math.round(u.carriedOut * 100)}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section className="border-t border-line py-8">
-          <h2 className="font-serif text-[22px]">Main caveats</h2>
-          <ul className="mt-3 grid grid-cols-2 gap-x-10 gap-y-2 text-[13px] leading-relaxed text-ink-soft">
-            <li>Results do not prove causation: they show what followed each intervention, compared with similar teams where possible.</li>
-            <li>Teams that chose an intervention may differ from those that did not, and planning and follow-through alone can bring a lift.</li>
-            <li>Overlapping interventions on the same team cannot be separated.</li>
-            <li>Teams below the privacy minimum are excluded from every figure; each figure covers at least 4 teams.</li>
-            <li>No money figures are shown, and no team or person is named.</li>
-            <li>All data is synthetic: a fictional bank&rsquo;s contact centers.</li>
-          </ul>
-        </section>
-
-        <section className="border-t border-line pt-8">
-          {editable(closing, setClosing)}
-          <p className="mt-6 text-[11px] text-muted">
-            ImpactLoop · {org.ruleVersion} · {org.dataVersion} · Generated {formatDate(org.currentDate)}. Figures are produced by fixed rules; only the connecting wording above is written or edited.
+          <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">
+            {shownCompletion.length > 0 && <>Teams by completion, all types: {shownCompletion.join('; ')}. </>}
+            {hiddenCompletion.length > 0 && <>Fewer than 4 teams each, so not shown: {andList(hiddenCompletion)}.</>}
           </p>
-        </section>
-      </article>
-    </Container>
+        </div>
+        <div className="min-w-0">
+          <h2 className="font-serif text-[22px]">Verdicts by intervention type</h2>
+          {bars.length > 0 ? (
+            <div className="mt-4">
+              <VerdictBars data={bars} height={bars.length * 40 + 40} />
+            </div>
+          ) : (
+            <p className="mt-4 text-[13px] text-ink-soft">No intervention type has verdicts from at least 4 teams yet.</p>
+          )}
+          <p className="mt-2 text-[12px] text-muted">Verdicts per type, for types with verdicts from at least 4 teams.</p>
+        </div>
+      </section>
+
+      <section className="border-t border-line py-8">
+        <h2 className="font-serif text-[22px]">What improved, what did not, and what to do next</h2>
+        <div className="mt-3">{words('results')}</div>
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-[13px]">
+            <thead className="border-b border-line text-[11px] uppercase tracking-[0.06em] text-muted">
+              <tr>
+                <th className="py-2 pr-4 font-semibold">Intervention type</th>
+                <th className="py-2 pr-4 font-semibold">Verdicts</th>
+                <th className="py-2 pr-4 font-semibold">Tiers · confidence</th>
+                <th className="py-2 text-right font-semibold">Outcome change vs similar teams</th>
+                <th className="py-2 pl-6 font-semibold">Recommendation</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {f.byType.map((t) => (
+                <ResultRow key={t.type} t={t} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-[12px] leading-relaxed text-muted">
+          Tier 2 Before/after uses the team&rsquo;s own baseline; Tier 3 Compared with similar teams. Outcome change is the average intended-outcome result of Tier 3 verdicts.
+        </p>
+      </section>
+
+      <section className="grid grid-cols-1 gap-10 border-t border-line py-8 md:grid-cols-2">
+        <div className="min-w-0">
+          <h2 className="font-serif text-[22px]">Voluntary turnover by quarter</h2>
+          <p className="mt-1 text-[12px] text-muted">Average across reportable teams in these units, annualized.</p>
+          {reported.length > 0 ? (
+            <>
+              <div className="mt-3">
+                <TrendChart data={turnover} height={170} decimals={1} suffix="%" label="Voluntary turnover by quarter" />
+              </div>
+              <p className="tabular mt-1 flex justify-between gap-4 text-[12px] text-muted">
+                <span>
+                  {reported[0].label}: {reported[0].value.toFixed(1)}%
+                </span>
+                {reported.length > 1 && (
+                  <span>
+                    {reported[reported.length - 1].label}: <span className="text-ink">{reported[reported.length - 1].value.toFixed(1)}%</span>
+                  </span>
+                )}
+              </p>
+            </>
+          ) : (
+            <p className="mt-3 text-[13px] text-ink-soft">Not shown: fewer than 4 teams reported turnover in each quarter.</p>
+          )}
+        </div>
+        <div className="min-w-0">
+          <h2 className="font-serif text-[22px]">Follow-through by unit</h2>
+          <table className="mt-4 w-full text-left text-[13px]">
+            <thead className="border-b border-line text-[11px] uppercase tracking-[0.06em] text-muted">
+              <tr>
+                <th className="py-2 pr-3 font-semibold">Unit</th>
+                <th className="py-2 text-right font-semibold">Teams</th>
+                <th className="py-2 pl-3 text-right font-semibold">On-time check-ins</th>
+                <th className="py-2 pl-3 text-right font-semibold">Carried out</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {f.followThrough.map((u) => (
+                <tr key={u.unit}>
+                  <td className="py-2.5 pr-3 text-ink">{u.unit}</td>
+                  {u.teams === null ? (
+                    <td colSpan={3} className="py-2.5 text-right text-muted">
+                      Fewer than 4 teams
+                    </td>
+                  ) : (
+                    <>
+                      <td className="tabular py-2.5 text-right text-ink-soft">{u.teams}</td>
+                      <td className="tabular py-2.5 pl-3 text-right text-ink-soft">{u.onTimeShare === null ? <span className="text-muted">None yet</span> : pct(u.onTimeShare)}</td>
+                      <td className="tabular py-2.5 pl-3 text-right text-ink-soft">{u.carriedOutShare === null ? <span className="text-muted">None yet</span> : pct(u.carriedOutShare)}</td>
+                    </>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="border-t border-line py-8">
+        <h2 className="font-serif text-[22px]">Main caveats</h2>
+        <div className="mt-3">{words('caveats', true)}</div>
+        <ul className="mt-4 grid grid-cols-1 gap-x-10 gap-y-2 text-[13px] leading-relaxed text-ink-soft md:grid-cols-2">
+          {f.caveats.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="border-t border-line pt-8">
+        {words('closing')}
+        <p className="mt-6 text-[11px] leading-relaxed text-muted">
+          ImpactLoop · Figures come from fixed rules, each covers at least 4 teams, and no team is named. Only the connecting wording is written or edited.
+        </p>
+      </section>
+    </article>
   )
 }
 
-function Figure({ value, label }: { value: ReactNode; label: string }) {
+function TeamCount({ n }: { n: number | null }) {
+  return n === null ? <span className="text-muted">Fewer than 4</span> : <>{n}</>
+}
+
+function ResultRow({ t }: { t: TypeFacts }) {
+  const recommendation = t.recommendation ? (
+    <span className={cx('inline-block rounded-sm px-2 py-0.5 text-[12px] font-semibold', RECOMMENDATION_STYLE[t.recommendation])}>{t.recommendation}</span>
+  ) : (
+    <span className="text-[12px] text-muted">None yet</span>
+  )
+  if (!t.counts)
+    return (
+      <tr className="align-top">
+        <td className="py-3 pr-4 font-semibold text-ink">{t.type}</td>
+        <td colSpan={3} className="py-3 pr-4 text-muted">
+          {t.verdictTeams === null ? 'Fewer than 4 teams with a verdict' : 'Not shown, so smaller groups cannot be worked out'}
+        </td>
+        <td className="py-3 pl-6">{recommendation}</td>
+      </tr>
+    )
+  const counts = t.counts
+  const confidences = [...t.confidences].sort((a, b) => CONFIDENCE_ORDER.indexOf(a) - CONFIDENCE_ORDER.indexOf(b))
+  const oc = t.outcomeChange
+  return (
+    <tr className="align-top">
+      <td className="py-3 pr-4 font-semibold text-ink">{t.type}</td>
+      <td className="py-3 pr-4 text-ink-soft">
+        {VERDICT_LABELS.filter((l) => counts[l] > 0)
+          .map((l) => `${counts[l]} ${l.toLowerCase()}`)
+          .join(', ')}
+        {t.verdictTeams !== null && <span className="block text-[11px] text-muted">from {t.verdictTeams} teams</span>}
+      </td>
+      <td className="py-3 pr-4 text-ink-soft">
+        {t.tiers.length === 1 ? `Tier ${t.tiers[0]}` : `Tiers ${andList(t.tiers.map(String))}`}
+        {confidences.length > 0 && <span className="block text-[11px] text-muted">{andList(confidences)} confidence</span>}
+      </td>
+      <td className="tabular py-3 text-right text-ink">
+        {oc ? (
+          <>
+            {formatChange(oc.value, outcomeDef(oc.measure)?.decimals ?? 1, oc.unit)}
+            <span className="block text-[11px] text-muted">{oc.name.toLowerCase()}</span>
+          </>
+        ) : (
+          <span className="text-[12px] text-muted">Fewer than 4 Tier 3 teams</span>
+        )}
+      </td>
+      <td className="py-3 pl-6">{recommendation}</td>
+    </tr>
+  )
+}
+
+/** One part of the connecting wording: a paragraph, or a rechecked text box while editing. */
+function Words({ part, text, draft, onChange, problems, quiet }: { part: Part; text: string; draft: Wording | null; onChange: (part: Part, value: string) => void; problems: string[]; quiet: boolean }) {
+  if (!draft) return text ? <p className={quiet ? 'text-[14px] leading-relaxed text-ink-soft' : 'text-[16px] leading-relaxed text-ink'}>{text}</p> : null
+  const prefix = `${partName(part)}:`
+  const own = problems.filter((p) => p.startsWith(prefix)).map((p) => capitalize(p.slice(prefix.length).trim()))
+  const count = countWords(draft[part])
+  const id = `wording-${part}`
   return (
     <div>
-      <p className="tabular font-serif text-[44px] font-light leading-none">{value}</p>
-      <p className="mt-2 text-[13px] leading-snug text-ink-soft">{label}</p>
+      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
+        <label htmlFor={id} className="eyebrow !text-brand-strong">
+          {partName(part)} wording
+        </label>
+        <span className={cx('text-[12px]', count > MAX_WORDS ? 'font-semibold text-danger' : 'text-muted')}>
+          {count} of {MAX_WORDS} words
+        </span>
+      </div>
+      <textarea
+        id={id}
+        value={draft[part]}
+        onChange={(e) => onChange(part, e.target.value)}
+        rows={3}
+        maxLength={900}
+        aria-invalid={own.length > 0}
+        aria-describedby={own.length > 0 ? `${id}-problems` : undefined}
+        className={cx('w-full rounded-sm border bg-brand-tint p-3 text-[15px] leading-relaxed text-ink', own.length > 0 ? 'border-danger' : 'border-brand-strong')}
+      />
+      {own.length > 0 && (
+        <ul id={`${id}-problems`} className="mt-1.5 space-y-1 text-[13px] text-danger">
+          {own.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

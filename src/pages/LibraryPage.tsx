@@ -1,18 +1,29 @@
-import { useState } from 'react'
-import { getGallupNotice, getItemWording, getItems, getLibrary, getMenu, getReviewQuestions, measureName } from '../lib/api'
-import { Card, CardHeader, Chip, Container, Eyebrow, PageHeader, Tabs } from '../components/ui/primitives'
+// Reference library (FR-20), open to every role. Gallup wording, discussion questions and review
+// questions appear unaltered and attributed; administrators may edit only ImpactLoop's own entries.
+import { useState, type ReactNode } from 'react'
+import { ChevronRight, PenLine } from 'lucide-react'
+import type { LibraryDto } from '../types'
+import { measureName, outcomeDef } from '../types'
+import { api, ApiError, useApi } from '../lib/api'
+import { useAuth } from '../components/layout/AuthContext'
+import { Button, ButtonLink, Card, CardHeader, Chip, Container, cx, Eyebrow, KeyValue, PageHeader, Tabs } from '../components/ui/primitives'
+import { EmptyState, Loadable } from '../components/ui/states'
+import { useToast } from '../components/ui/Toast'
 
-type Tab = 'items' | 'measures' | 'menu'
+type Tab = 'items' | 'measures' | 'menu' | 'questions'
+type Entry = LibraryDto['entries'][number]
+
+const INPUT = 'w-full rounded-sm border border-line-strong bg-canvas px-3 text-sm font-normal text-ink focus:border-brand-strong'
 
 export default function LibraryPage() {
   const [tab, setTab] = useState<Tab>('items')
-  const lib = getLibrary()
+  const lib = useApi<LibraryDto>('/library')
   return (
     <Container>
       <PageHeader
         eyebrow="Reference library"
         title="Definitions, items, and method notes"
-        description="Everything ImpactLoop cites in its answers. Gallup content appears unaltered and attributed; ImpactLoop’s own explanations are labeled as such."
+        description="Everything ImpactLoop cites in its answers. Gallup content appears unaltered and attributed."
       />
       <Tabs
         label="Library sections"
@@ -22,73 +33,233 @@ export default function LibraryPage() {
           { value: 'items', label: 'Q12 items' },
           { value: 'measures', label: 'Measures and methods' },
           { value: 'menu', label: 'Menu descriptions' },
+          { value: 'questions', label: 'Review questions' },
         ]}
       />
-      {tab === 'items' && (
-        <div className="mt-8 grid grid-cols-[minmax(0,1fr)_380px] gap-8">
-          <Card>
-            <ul className="divide-y divide-line">
-              {getItems().map((i) => (
-                <li key={i.id} className="grid grid-cols-[64px_1fr] gap-4 px-6 py-4">
-                  <span className="font-serif text-[22px] text-brand-strong">{i.id}</span>
-                  <div>
-                    <p className="text-[15px] font-semibold text-ink">{i.name}</p>
-                    <p className="text-[12px] text-muted">
-                      {i.level}
-                      {i.foundation ? ' · foundation item' : ''}
-                      {i.id === 'Q00' ? ' · December annual survey only' : ''}
-                    </p>
-                    {getItemWording(i.id) && <p className="mt-1 font-serif italic text-ink-soft">&ldquo;{getItemWording(i.id)}&rdquo;</p>}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <p className="border-t border-line px-6 py-3 text-[12px] text-muted">Rated from 1 (strongly disagree) to 5 (strongly agree); Q00 from 1 (extremely dissatisfied) to 5 (extremely satisfied). {getGallupNotice()}</p>
-          </Card>
-          <Card className="self-start p-6">
-            <Eyebrow className="mb-2">Review questions</Eyebrow>
-            <ol className="space-y-2 font-serif text-[17px] italic text-ink">
-              {getReviewQuestions().map((q) => (
-                <li key={q}>&ldquo;{q}&rdquo;</li>
-              ))}
-            </ol>
-            <p className="mt-4 text-[13px] leading-relaxed text-ink-soft">
-              Teams ask these in later reviews. The library also stores the item-specific discussion questions shown on verdicts and team results, in order and attributed.
-            </p>
-          </Card>
-        </div>
-      )}
-      {tab === 'measures' && (
-        <div className="mt-8 grid grid-cols-2 gap-6">
-          {lib.map((e) => (
-            <Card key={e.id} className="p-6" as="article">
-              <div className="flex items-center justify-between gap-3">
-                <Eyebrow>{e.category}</Eyebrow>
-                <Chip tone="outline">{e.source}</Chip>
-              </div>
-              <h2 className="mt-2 font-serif text-[20px]">{e.title}</h2>
-              <p className="mt-2 text-sm leading-relaxed text-ink-soft">{e.body}</p>
-              <p className="mt-3 text-[11px] text-muted">Entry {e.id}</p>
-            </Card>
-          ))}
-        </div>
-      )}
-      {tab === 'menu' && (
-        <Card className="mt-8">
-          <CardHeader eyebrow="Intervention menu" title="Five options plus Other" />
-          <ul className="divide-y divide-line">
-            {getMenu().map((m) => (
-              <li key={m.type} className="px-6 py-4">
-                <p className="text-[15px] font-semibold text-ink">{m.type}</p>
-                <p className="text-sm text-ink-soft">{m.description}</p>
-                <p className="mt-1 text-[13px] text-muted">
-                  Definition of done: {m.definitionOfDone} · Suggested focus {measureName(m.focusItem)} · {measureName(m.outcome).toLowerCase()}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+      <div className="mt-8">
+        <Loadable state={lib} label="Loading the library">
+          {(d) => (
+            <>
+              {tab === 'items' && <Items d={d} />}
+              {tab === 'measures' && <Entries d={d} reload={lib.reload} />}
+              {tab === 'menu' && <Menu d={d} />}
+              {tab === 'questions' && <ReviewQuestions d={d} />}
+            </>
+          )}
+        </Loadable>
+      </div>
     </Container>
+  )
+}
+
+function Items({ d }: { d: LibraryDto }) {
+  if (!d.items.length) return <EmptyState title="No survey items loaded" text="The Q12 wording loads with the reference data at setup. Ask an administrator to run the setup again." />
+  return (
+    <Card className="max-w-4xl">
+      <ul className="divide-y divide-line">
+        {d.items.map((i) => {
+          const detail = [i.level !== i.name ? i.level : null, i.foundation ? 'foundation item' : null].filter(Boolean).join(' · ')
+          return (
+            <li key={i.id} className="grid grid-cols-[48px_minmax(0,1fr)] gap-4 px-6 py-5 sm:grid-cols-[64px_minmax(0,1fr)]">
+              <span className="font-serif text-[22px] leading-7 text-brand-strong">{i.id}</span>
+              <div>
+                <p className="text-[15px] font-semibold text-ink">{i.name}</p>
+                {detail && <p className="text-[12px] text-muted">{detail}</p>}
+                <p className="mt-2 font-serif text-[17px] italic leading-snug text-ink-soft">&ldquo;{i.wording}&rdquo;</p>
+                {i.discussion.length > 0 && (
+                  <details className="group mt-3">
+                    <InlineSummary>
+                      Discussion questions <span className="font-normal text-muted">{i.discussion.length}</span>
+                    </InlineSummary>
+                    <ol className="mt-2 list-decimal space-y-1.5 pl-10 text-sm leading-relaxed text-ink-soft">
+                      {i.discussion.map((q) => (
+                        <li key={q}>{q}</li>
+                      ))}
+                    </ol>
+                  </details>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="space-y-1 border-t border-line px-6 py-4 text-[12px] leading-relaxed text-muted">
+        <p>Q01 to Q12 are rated from 1 (strongly disagree) to 5 (strongly agree); Q00 from 1 (extremely dissatisfied) to 5 (extremely satisfied).</p>
+        <p>
+          {d.gallupSource} {d.gallupNotice}
+        </p>
+      </div>
+    </Card>
+  )
+}
+
+function Entries({ d, reload }: { d: LibraryDto; reload: () => void }) {
+  const { user } = useAuth()
+  if (!d.entries.length) return <EmptyState title="No measures or method notes yet" text="ImpactLoop's explanations load with the reference data at setup. Ask an administrator to run the setup again." />
+  const groups: [string, Entry[]][] = []
+  for (const e of d.entries) {
+    const g = groups.find(([c]) => c === e.category)
+    if (g) g[1].push(e)
+    else groups.push([e.category, [e]])
+  }
+  return (
+    <div className="space-y-12">
+      {groups.map(([category, entries]) => (
+        <section key={category}>
+          <h2 className="font-serif text-[24px]">{category}</h2>
+          <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
+            {entries.map((e) => (
+              // Only ImpactLoop's own entries are editable; Gallup wording never is.
+              <EntryCard key={e.id} entry={e} editable={user.role === 'admin' && e.source.startsWith('ImpactLoop')} onSaved={reload} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boolean; onSaved: () => void }) {
+  const toast = useToast()
+  // Show the saved text right away; the reloaded library replaces it.
+  const [e, setE] = useState(entry)
+  const [shown, setShown] = useState(entry)
+  if (entry !== shown) {
+    setShown(entry)
+    setE(entry)
+  }
+  const [editing, setEditing] = useState(false)
+  const [title, setTitle] = useState(entry.title)
+  const [body, setBody] = useState(entry.body)
+  const [busy, setBusy] = useState(false)
+  const valid = title.trim().length >= 3 && body.trim().length >= 10
+  const changed = title.trim() !== e.title || body.trim() !== e.body
+
+  const start = () => {
+    setTitle(e.title)
+    setBody(e.body)
+    setEditing(true)
+  }
+  const save = async () => {
+    setBusy(true)
+    try {
+      const next = await api<Entry>(`/library/${e.id}`, { method: 'PATCH', body: { title: title.trim(), body: body.trim() } })
+      setE({ ...e, title: next.title, body: next.body })
+      setEditing(false)
+      toast(`${e.id} saved.`)
+      onSaved()
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : 'The entry could not be saved. Try again.', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card as="article" className="p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Eyebrow>{e.id}</Eyebrow>
+        <Chip tone="outline">{e.source}</Chip>
+      </div>
+      {editing ? (
+        <div className="mt-3 space-y-3">
+          <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink-soft">
+            Title
+            <input value={title} onChange={(ev) => setTitle(ev.target.value)} maxLength={80} className={cx(INPUT, 'h-10')} />
+          </label>
+          <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink-soft">
+            Text
+            <textarea value={body} onChange={(ev) => setBody(ev.target.value)} rows={6} maxLength={800} className={cx(INPUT, 'py-2 leading-relaxed')} />
+          </label>
+          <p className="text-[12px] text-muted">{800 - body.length} characters left.</p>
+          <div className="flex flex-wrap gap-3">
+            <Button size="sm" onClick={save} disabled={busy || !valid || !changed}>
+              {busy ? 'Saving…' : 'Save entry'}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={busy}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <h3 className="mt-2 font-serif text-[20px] leading-snug">{e.title}</h3>
+          <p className="mt-2 text-sm leading-relaxed text-ink-soft">{e.body}</p>
+          {editable && (
+            <Button size="sm" variant="ghost" className="-ml-3 mt-3" onClick={start} aria-label={`Edit ${e.id}, ${e.title}`}>
+              <PenLine className="h-3.5 w-3.5" aria-hidden /> Edit
+            </Button>
+          )}
+        </>
+      )}
+    </Card>
+  )
+}
+
+function Menu({ d }: { d: LibraryDto }) {
+  const { user } = useAuth()
+  const intended = (o: string) => outcomeDef(o)?.intendedOutcome ?? measureName(o)
+  if (!d.menu.length)
+    return (
+      <EmptyState
+        title="No active menu options"
+        text="HR business partners keep the intervention menu. Until options are added, teams can log an Other intervention."
+        action={
+          user.screens.includes('menu') ? (
+            <ButtonLink to="/menu" variant="secondary" size="sm">
+              Open the menu
+            </ButtonLink>
+          ) : undefined
+        }
+      />
+    )
+  return (
+    <Card className="max-w-4xl">
+      <CardHeader eyebrow="Intervention menu" title={`${d.menu.length} options plus Other`} />
+      <ul className="divide-y divide-line">
+        {d.menu.map((m) => (
+          <li key={m.id} className="px-6 py-5">
+            <p className="text-[15px] font-semibold text-ink">{m.type}</p>
+            <p className="mt-0.5 text-sm text-ink-soft">{m.description}</p>
+            <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-6">
+              <KeyValue label="Definition of done">{m.definitionOfDone}</KeyValue>
+              <KeyValue label="Suggested focus">{measureName(m.focusItem)}</KeyValue>
+              <KeyValue label="Intended outcome">{intended(m.outcome)}</KeyValue>
+            </dl>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+function ReviewQuestions({ d }: { d: LibraryDto }) {
+  if (!d.reviewQuestions.length) return <EmptyState title="No review questions loaded" text="They load with the reference data at setup. Ask an administrator to run the setup again." />
+  return (
+    <Card className="max-w-3xl p-6 sm:p-8">
+      <Eyebrow className="mb-4">Review questions</Eyebrow>
+      <ol className="space-y-3">
+        {d.reviewQuestions.map((q, i) => (
+          <li key={q} className="flex gap-3 font-serif text-[20px] leading-snug">
+            <span className="text-brand-strong">{i + 1}</span>
+            <span className="italic text-ink">&ldquo;{q}&rdquo;</span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-6 text-[13px] leading-relaxed text-ink-soft">
+        Teams ask these in later reviews, then turn to the focus item&rsquo;s discussion questions shown with each verdict and team result.
+      </p>
+      <p className="mt-3 text-[12px] leading-relaxed text-muted">{d.gallupNotice}</p>
+    </Card>
+  )
+}
+
+/** A styled disclosure summary for secondary details inside a list item. */
+function InlineSummary({ children }: { children: ReactNode }) {
+  return (
+    <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold text-brand-strong hover:text-brand-hover [&::-webkit-details-marker]:hidden">
+      <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
+      {children}
+    </summary>
   )
 }

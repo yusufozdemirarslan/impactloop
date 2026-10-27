@@ -1,212 +1,394 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { ArrowDownRight, ArrowUpRight, ChevronRight, Minus } from 'lucide-react'
-import { useRole } from '../components/layout/RoleContext'
-import { getGallupNotice, getItemWording, getTeamResults, getTeamTrend, getQuarters, companyAverage, type InterventionRow } from '../lib/api'
-import { formatShortDate } from '../lib/dates'
-import { Card, CardHeader, Container, Eyebrow, SuppressedPanel, Tabs, TextLink } from '../components/ui/primitives'
-import { TierBadge, VerdictBadge, DiscussionQuestions } from '../components/ui/verdict'
-import { LineKey, TrendChart } from '../components/charts/charts'
-import type { MeasureId } from '../types'
-import NotFoundPage from './NotFoundPage'
+import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronRight, Minus } from 'lucide-react'
+import { measureName, type LibraryDto, type ShownIntervention, type TeamResultsDto, type TrendPoint } from '../types'
+import { useApi } from '../lib/api'
+import { formatChange, formatShortDate } from '../lib/format'
+import { useAuth } from '../components/layout/AuthContext'
+import { ButtonLink, Card, CardHeader, Container, Eyebrow, SuppressedPanel, Tabs, TextLink, cx } from '../components/ui/primitives'
+import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
+import { DiscussionQuestions, TierBadge, VerdictBadge } from '../components/ui/verdict'
+import { TrendChart } from '../components/charts/charts'
 
-const LEVELS = ['Basic needs', 'Individual', 'Teamwork', 'Growth'] as const
+/** Weekly operational trends show the most recent half year. */
+const WEEKS_SHOWN = 26
 
+/** FR-15: one team's latest results for the State of the Team conversation. Descriptive only. */
 export default function TeamResultsPage() {
-  const { id } = useParams()
-  const { user } = useRole()
-  const [trend, setTrend] = useState<MeasureId>('engagement')
-  if (!id || !user.teamIds.includes(id)) return <NotFoundPage />
-  const r = getTeamResults(id)
+  const { id = '' } = useParams()
+  // Keyed by id: another team's numbers never show while this team loads.
+  return <TeamLoader key={id} id={id} />
+}
+
+function TeamLoader({ id }: { id: string }) {
+  const state = useApi<TeamResultsDto>(`/teams/${encodeURIComponent(id)}`)
+  if (state.error && (state.error.status === 403 || state.error.status === 404))
+    return (
+      <Container className="py-10">
+        <ErrorState error={state.error} />
+        <TextLink to="/teams" className="mt-4">
+          Back to team results
+        </TextLink>
+      </Container>
+    )
+  return (
+    <Loadable state={state} label="Loading team results">
+      {(r) => <TeamResults r={r} />}
+    </Loadable>
+  )
+}
+
+function TeamResults({ r }: { r: TeamResultsDto }) {
   const t = r.team
-  const quarters = getQuarters()
-  const trendData = getTeamTrend(id, trend).map((p, i) => ({ ...p, company: companyAverage(trend, i) }))
-  const trendMeta: Record<string, { decimals: number; suffix: string; label: string }> = {
-    engagement: { decimals: 2, suffix: '', label: 'Engagement score' },
-    Q00: { decimals: 2, suffix: '', label: 'Q00 Overall satisfaction (December only)' },
-    turnover: { decimals: 1, suffix: '%', label: 'Voluntary turnover' },
-    absenteeism: { decimals: 1, suffix: '%', label: 'Absenteeism' },
-    productivity: { decimals: 1, suffix: '', label: 'Productivity' },
-    csat: { decimals: 1, suffix: '', label: 'Customer satisfaction' },
-    response: { decimals: 0, suffix: '%', label: 'Response rate' },
-  }
-  const focus = r.interventions[r.interventions.length - 1]?.iv.focusItem
+  // The current focus item comes from the team's latest active intervention.
+  const focusIv = r.interventions.filter((x) => x.status === 'Active').sort((x, y) => y.startDate.localeCompare(x.startDate))[0]
 
   return (
-    <Container>
+    <Container className="pb-16">
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 pt-8 text-[13px] text-muted">
         <Link to="/teams">Team results</Link>
         <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-        <span>{t.name}</span>
+        <span aria-current="page">{t.name}</span>
       </nav>
       <header className="pb-8 pt-4">
-        <Eyebrow tone="brand">
-          Team results view · {t.function} · {t.members} members
-        </Eyebrow>
-        <h1 className="mt-2 font-serif text-[40px] font-normal leading-[1.1]">{t.name}</h1>
-        <p className="mt-3 max-w-3xl text-[16px] text-ink-soft">
-          {r.latestQuarter.label} {r.latestQuarter.surveyKind.toLowerCase()}. Support for the State of the Team conversation: descriptive only, with no rankings, strength labels,
-          percentiles, or recommendations.
-        </p>
+        <Eyebrow tone="brand">{t.suppressed ? t.function : `${t.function} · ${t.members} members`}</Eyebrow>
+        <h1 className="mt-2 font-serif text-[32px] font-normal leading-[1.1] sm:text-[40px]">{t.name}</h1>
+        {!t.suppressed && (
+          <p className="mt-3 max-w-3xl text-[16px] text-ink-soft">
+            {r.latestQuarter} results for the State of the Team conversation. Descriptive only: no rankings, strength labels, percentiles or recommendations.
+          </p>
+        )}
       </header>
 
-      {r.suppressed ? (
+      {t.suppressed ? (
         <div className="space-y-8">
           <SuppressedPanel teamName={t.name} />
-          <InterventionList rows={r.interventions} />
+          <InterventionList r={r} />
+          {focusIv && <TeamDiscussion iv={focusIv} />}
         </div>
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)_380px] gap-8">
-          <div className="space-y-8">
-            <Card>
-              <CardHeader
-                eyebrow={`The 12 items by level · ${r.latestQuarter.label}`}
-                title="Item averages"
-                action={<span className="text-[12px] text-muted">● Foundation item (Q01 to Q06)</span>}
-              />
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
-                  <tr>
-                    <th className="px-6 py-2.5 font-semibold">Item</th>
-                    <th className="px-3 py-2.5 text-right font-semibold">Team average</th>
-                    <th className="px-3 py-2.5 text-right font-semibold">Since last quarter</th>
-                    <th className="px-6 py-2.5 text-right font-semibold">Company average</th>
-                  </tr>
-                </thead>
-                {LEVELS.map((level) => (
-                  <tbody key={level} className="border-b border-line last:border-0">
-                    <tr>
-                      <th colSpan={4} className="bg-surface-raised px-6 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-soft">
-                        {level}
-                      </th>
-                    </tr>
-                    {r.items
-                      .filter((i) => i.item.level === level)
-                      .map((i) => (
-                        <tr key={i.item.id} className="border-t border-line first:border-0">
-                          <td className="px-6 py-2.5">
-                            <span className="font-semibold text-ink">
-                              {i.item.id} {i.item.name}
-                            </span>
-                            {i.item.foundation && <span className="ml-2 text-brand-strong" aria-label="Foundation item">●</span>}
-                            {i.item.id === focus && <span className="ml-2 text-[12px] text-muted">Current focus item</span>}
-                            {getItemWording(i.item.id) && <span className="block text-[12px] italic text-muted">&ldquo;{getItemWording(i.item.id)}&rdquo;</span>}
-                          </td>
-                          <td className="tabular px-3 py-2.5 text-right font-serif text-[17px]">{i.latest !== null ? i.latest.toFixed(2) : <span className="text-[12px] text-muted">Below minimum</span>}</td>
-                          <td className="tabular px-3 py-2.5 text-right">
-                            {i.change === null ? (
-                              <span className="text-muted">—</span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-ink-soft">
-                                {i.change > 0.005 ? <ArrowUpRight className="h-3.5 w-3.5" aria-hidden /> : i.change < -0.005 ? <ArrowDownRight className="h-3.5 w-3.5" aria-hidden /> : <Minus className="h-3.5 w-3.5" aria-hidden />}
-                                {i.change >= 0.005 ? '+' : i.change <= -0.005 ? '−' : ''}
-                                {Math.abs(i.change).toFixed(2)}
-                              </span>
-                            )}
-                          </td>
-                          <td className="tabular px-6 py-2.5 text-right text-ink-soft">{i.company?.toFixed(2)}</td>
-                        </tr>
-                      ))}
-                  </tbody>
-                ))}
-              </table>
-              <p className="border-t border-line px-6 py-3 text-[12px] text-muted">Item names abbreviate Gallup&rsquo;s Q12 items. {getGallupNotice()}</p>
-            </Card>
-
-            <Card>
-              <CardHeader eyebrow="Trends by quarter" title={trendMeta[trend].label} action={<LineKey baseline={false} teamLabel={t.name} comparisonLabel="Company average" />} />
-              <div className="px-6 pt-4">
-                <Tabs
-                  label="Trend measure"
-                  value={trend}
-                  onChange={setTrend}
-                  options={[
-                    { value: 'engagement', label: 'Engagement score' },
-                    { value: 'Q00', label: 'Q00' },
-                    { value: 'turnover', label: 'Turnover' },
-                    { value: 'absenteeism', label: 'Absenteeism' },
-                    { value: 'productivity', label: 'Productivity' },
-                    { value: 'csat', label: 'Customer satisfaction' },
-                    { value: 'response', label: 'Response rate' },
-                  ]}
-                />
-              </div>
-              <div className="px-6 py-5">
-                <TrendChart
-                  data={trend === 'Q00' ? trendData.filter((_, i) => quarters[i].season === 4) : trendData}
-                  height={220}
-                  decimals={trendMeta[trend].decimals}
-                  suffix={trendMeta[trend].suffix}
-                  label={`${t.name} ${trendMeta[trend].label} by quarter`}
-                />
-                <p className="mt-2 text-[12px] text-muted">
-                  {trend === 'engagement' && 'The engagement score is ImpactLoop’s average of the 12 item averages, excluding Q00. '}
-                  {trend === 'Q00' && 'Q00 is asked only in the December annual survey. '}
-                  {trend === 'response' && 'Response rate is a data-quality signal only. '}
-                  Gaps mark quarters below the privacy minimum.
-                </p>
-              </div>
-            </Card>
+        /* Phones read engagement and outcomes first, then the items; wider screens keep the two columns. */
+        <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+          <div className="contents lg:block lg:space-y-8">
+            <ItemsCard r={r} focusItem={focusIv?.focusItem} className="order-2" />
+            <Trends r={r} className="order-5" />
           </div>
-          <aside className="space-y-6">
-            <Card className="p-6">
-              <Eyebrow className="mb-4">Outcomes · {r.latestQuarter.label}</Eyebrow>
-              <dl className="space-y-4">
-                <div className="flex items-baseline justify-between border-b border-line pb-3">
-                  <dt className="text-sm text-ink-soft">Engagement score</dt>
-                  <dd className="tabular font-serif text-[22px]">
-                    {r.engagement?.toFixed(2)} <span className="text-[12px] font-sans text-muted">company {r.engagementCompany?.toFixed(2)}</span>
-                  </dd>
-                </div>
-                {r.outcomes.map((o) => (
-                  <div key={o.outcome.id} className="flex items-baseline justify-between border-b border-line pb-3 last:border-0">
-                    <dt className="text-sm text-ink-soft">{o.outcome.name}</dt>
-                    <dd className="tabular font-serif text-[22px]">
-                      {o.latest?.toFixed(1)}
-                      {o.outcome.unit === 'pp' ? '%' : ''}{' '}
-                      <span className="font-sans text-[12px] text-muted">
-                        company {o.company?.toFixed(1)}
-                        {o.outcome.unit === 'pp' ? '%' : ''}
-                      </span>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </Card>
-            <InterventionList rows={r.interventions} />
-            {focus && (
-              <Card className="p-6">
-                <Eyebrow className="mb-3">Discussion questions</Eyebrow>
-                <DiscussionQuestions focus={focus} />
-              </Card>
-            )}
-          </aside>
+          <div className="contents lg:block lg:space-y-6">
+            <OutcomesCard r={r} className="order-1" />
+            <InterventionList r={r} className="order-3" />
+            {focusIv && <TeamDiscussion iv={focusIv} className="order-4" />}
+          </div>
         </div>
       )}
     </Container>
   )
 }
 
-function InterventionList({ rows }: { rows: InterventionRow[] }) {
+/** A collapsed card for secondary detail, styled like a card header. `lazy` mounts the content only while open (charts need a visible size). */
+function Disclosure({ eyebrow, title, children, className, onOpen, lazy = false }: { eyebrow: string; title: ReactNode; children: ReactNode; className?: string; onOpen?: () => void; lazy?: boolean }) {
+  const [open, setOpen] = useState(false)
   return (
-    <Card>
-      <CardHeader eyebrow="Verdicts" title="Interventions on this team" action={<TextLink to="/log">Log</TextLink>} />
-      <ul className="divide-y divide-line">
-        {rows.map((r) => (
-          <li key={r.iv.id}>
-            <Link to={`/interventions/${r.iv.id}`} className="block px-6 py-4 text-ink no-underline hover:bg-surface-raised hover:no-underline">
-              <p className="text-sm font-semibold">{r.typeLabel}</p>
-              <p className="text-[12px] text-muted">
-                Started {formatShortDate(r.iv.startDate)} · {r.status}
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-3">
-                <VerdictBadge a={r.a} size="sm" />
-                <TierBadge a={r.a} />
-              </div>
-            </Link>
-          </li>
+    <details
+      className={cx('group rounded-sm border border-line bg-canvas', className)}
+      onToggle={(e) => {
+        const isOpen = e.currentTarget.open
+        setOpen(isOpen)
+        if (isOpen) onOpen?.()
+      }}
+    >
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-5 py-4 transition-colors hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <span className="eyebrow block">{eyebrow}</span>
+          <span className="mt-1 block font-serif text-[18px] leading-snug text-ink">{title}</span>
+        </span>
+        <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="border-t border-line px-5 py-4">{!lazy || open ? children : null}</div>
+    </details>
+  )
+}
+
+const fixed = (v: number | null, decimals: number, suffix = '') => (v === null ? null : `${v.toFixed(decimals)}${suffix}`)
+const unitSuffix = (unit: string) => (unit === 'pp' ? '%' : '')
+
+// ---------------------------------------------------------------- engagement and outcomes
+
+function OutcomesCard({ r, className }: { r: TeamResultsDto; className?: string }) {
+  return (
+    <Card className={cx('p-6', className)}>
+      <Eyebrow className="mb-3">Engagement and outcomes · {r.latestQuarter}</Eyebrow>
+      <dl className="divide-y divide-line">
+        <Metric label="Engagement score" value={fixed(r.engagement.value, 2)} company={fixed(r.engagement.company, 2)} />
+        <Metric label={measureName('Q00')} sub={`${r.q00.quarter} annual survey`} value={fixed(r.q00.value, 2)} company={fixed(r.q00.company, 2)} />
+        {r.outcomes.map((o) => (
+          <Metric key={o.id} label={o.name} value={fixed(o.latest, o.decimals, unitSuffix(o.unit))} company={fixed(o.company, o.decimals, unitSuffix(o.unit))} />
         ))}
-      </ul>
+      </dl>
+      <p className="mt-1 border-t border-line pt-3 text-[13px] text-ink-soft">
+        Response rate <span className="tabular font-semibold text-ink">{r.responseRate === null ? 'not reportable' : `${Math.round(r.responseRate)}%`}</span>, a data-quality signal only.
+      </p>
     </Card>
+  )
+}
+
+function Metric({ label, sub, value, company }: { label: string; sub?: string; value: string | null; company: string | null }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-3">
+      <dt className="text-sm text-ink-soft">
+        {label}
+        {sub && <span className="block text-[12px] text-muted">{sub}</span>}
+      </dt>
+      <dd className="text-right">
+        {value === null ? <span className="text-[13px] text-muted">Not reportable</span> : <span className="tabular font-serif text-[22px] leading-none text-ink">{value}</span>}
+        {company !== null && <span className="ml-1.5 whitespace-nowrap text-[12px] text-muted">company {company}</span>}
+      </dd>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- the 12 items
+
+function ItemsCard({ r, focusItem, className }: { r: TeamResultsDto; focusItem?: string; className?: string }) {
+  const { meta } = useAuth()
+  const levels = [...new Set(r.items.map((i) => i.level))]
+  return (
+    <Card className={className}>
+      <CardHeader
+        eyebrow={`The 12 items by level · ${r.latestQuarter}`}
+        title="Item averages"
+        action={
+          <span className="text-[12px] text-muted">
+            <span className="text-brand-strong" aria-hidden>
+              ●
+            </span>{' '}
+            Foundation item
+          </span>
+        }
+      />
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[520px] text-left text-sm">
+          <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
+            <tr>
+              <th scope="col" className="px-4 py-2.5 font-semibold sm:px-6">
+                Item
+              </th>
+              <th scope="col" className="px-3 py-2.5 text-right font-semibold">
+                Team average
+              </th>
+              <th scope="col" className="px-3 py-2.5 text-right font-semibold">
+                Since {r.previousQuarter}
+              </th>
+              <th scope="col" className="px-4 py-2.5 text-right font-semibold sm:px-6">
+                Company average
+              </th>
+            </tr>
+          </thead>
+          {levels.map((level) => (
+            <tbody key={level} className="border-b border-line last:border-0">
+              <tr>
+                <th colSpan={4} scope="colgroup" className="bg-surface-raised px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-soft sm:px-6">
+                  {level}
+                </th>
+              </tr>
+              {r.items
+                .filter((i) => i.level === level)
+                .map((i) => {
+                  const focus = i.id === focusItem
+                  const wording = focus ? meta.items.find((m) => m.id === i.id)?.wording : undefined
+                  return (
+                    <tr key={i.id} className="border-t border-line">
+                      <th scope="row" className="px-4 py-2.5 text-left font-normal sm:px-6">
+                        <span className="font-semibold text-ink">
+                          {i.id} {i.name}
+                        </span>
+                        {i.foundation && (
+                          <span className="ml-2 text-brand-strong" role="img" aria-label="Foundation item" title="Foundation item">
+                            ●
+                          </span>
+                        )}
+                        {focus && <span className="ml-2 text-[12px] text-muted">Current focus item</span>}
+                        {wording && <span className="block text-[12px] italic text-muted">&ldquo;{wording}&rdquo;</span>}
+                      </th>
+                      <td className="tabular px-3 py-2.5 text-right font-serif text-[17px] text-ink">
+                        {i.latest === null ? <span className="font-sans text-[12px] text-muted">Not reportable</span> : i.latest.toFixed(2)}
+                      </td>
+                      <td className="tabular px-3 py-2.5 text-right">
+                        <ItemChange value={i.change} />
+                      </td>
+                      <td className="tabular px-4 py-2.5 text-right text-ink-soft sm:px-6">{i.company === null ? '—' : i.company.toFixed(2)}</td>
+                    </tr>
+                  )
+                })}
+            </tbody>
+          ))}
+        </table>
+      </div>
+      <p className="border-t border-line px-4 py-3 text-[12px] leading-relaxed text-muted sm:px-6">Item names abbreviate Gallup&rsquo;s Q12 items. {meta.gallupNotice}</p>
+    </Card>
+  )
+}
+
+function ItemChange({ value }: { value: number | null }) {
+  if (value === null) return <span className="text-muted">—</span>
+  const v = Math.abs(value) < 0.005 ? 0 : value
+  const Icon = v > 0 ? ArrowUpRight : v < 0 ? ArrowDownRight : Minus
+  return (
+    <span className="inline-flex items-center gap-1 text-ink-soft">
+      <Icon className="h-3.5 w-3.5" aria-hidden />
+      {formatChange(v, 2, '')}
+    </span>
+  )
+}
+
+// ---------------------------------------------------------------- interventions and discussion (FR-14)
+
+function InterventionList({ r, className }: { r: TeamResultsDto; className?: string }) {
+  const { user } = useAuth()
+  const canLog = user.screens.includes('log')
+  const rows = [...r.interventions].reverse()
+  return (
+    <Card className={className}>
+      <CardHeader eyebrow="Results" title="Interventions on this team" action={canLog ? <TextLink to="/log">Log</TextLink> : undefined} />
+      {rows.length ? (
+        <ul className="divide-y divide-line">
+          {rows.map((iv) => (
+            <li key={iv.id}>
+              <Link to={`/interventions/${iv.id}`} className="block px-6 py-4 text-ink no-underline hover:bg-surface-raised hover:no-underline">
+                <p className="text-sm font-semibold">{iv.typeLabel}</p>
+                <p className="text-[12px] text-muted">
+                  Started {formatShortDate(iv.startDate)} · {iv.status}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <VerdictBadge a={iv.assessment} size="sm" />
+                  <TierBadge a={iv.assessment} />
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="p-6">
+          <EmptyState
+            title="No interventions logged yet"
+            text={`Interventions logged for ${r.team.name} appear here with their results.`}
+            action={
+              canLog ? (
+                <ButtonLink to="/log" variant="secondary" size="sm">
+                  Log an intervention
+                </ButtonLink>
+              ) : undefined
+            }
+          />
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function TeamDiscussion({ iv, className }: { iv: ShownIntervention; className?: string }) {
+  const { meta } = useAuth()
+  const [opened, setOpened] = useState(false)
+  const library = useApi<LibraryDto>(opened ? '/library' : null)
+  const item = library.data?.items.find((i) => i.id === iv.focusItem)
+  return (
+    <Disclosure className={className} eyebrow="Discussion questions" title={`For the team review on ${measureName(iv.focusItem)}`} onOpen={() => setOpened(true)}>
+      {library.error ? (
+        <ErrorState error={library.error} onRetry={library.reload} />
+      ) : !library.data ? (
+        <LoadingState label="Loading discussion questions" className="py-2" />
+      ) : item ? (
+        <DiscussionQuestions
+          discussion={{ item: { id: item.id, name: item.name, wording: item.wording }, paragraphs: item.discussion.slice(0, 3) }}
+          reviewQuestions={meta.reviewQuestions}
+          notice={meta.gallupNotice}
+        />
+      ) : (
+        <EmptyState
+          title="No discussion questions for this item"
+          text="The reference library has no discussion questions for this focus item yet."
+          action={<TextLink to="/library">Open the reference library</TextLink>}
+        />
+      )}
+    </Disclosure>
+  )
+}
+
+// ---------------------------------------------------------------- trends (FR-15)
+
+interface Series {
+  key: string
+  label: string
+  note?: string
+  points: TrendPoint[]
+  decimals: number
+  suffix: string
+}
+
+const weekLabel = (iso: string) => formatShortDate(iso).replace(/, \d{4}$/, '')
+
+function Trends({ r, className }: { r: TeamResultsDto; className?: string }) {
+  const [view, setView] = useState<'quarter' | 'week'>('quarter')
+  const quarterly = (key: string) => r.trends[key] ?? []
+  const series: Series[] = [
+    { key: 'engagement', label: 'Engagement score', note: 'Average of the 12 item averages', points: quarterly('engagement'), decimals: 2, suffix: '' },
+    { key: 'Q00', label: measureName('Q00'), note: 'December annual survey only', points: quarterly('Q00'), decimals: 2, suffix: '' },
+    ...r.outcomes.map((o) => ({ key: o.id, label: o.name, points: quarterly(o.id), decimals: o.decimals, suffix: unitSuffix(o.unit) })),
+    { key: 'response', label: 'Response rate', note: 'A data-quality signal only', points: quarterly('response'), decimals: 0, suffix: '%' },
+  ]
+  const recent = (points: TrendPoint[]) => points.slice(-WEEKS_SHOWN).map((p) => ({ ...p, label: weekLabel(p.period) }))
+  const w = r.weekly
+  const weekly: Series[] = w
+    ? [
+        { key: 'absenteeism', label: 'Absenteeism', points: recent(w.absenteeism), decimals: 1, suffix: '%' },
+        { key: 'productivity', label: 'Productivity', points: recent(w.productivity), decimals: 1, suffix: '' },
+        { key: 'csat', label: 'Customer satisfaction', points: recent(w.csat), decimals: 1, suffix: '' },
+        { key: 'workCompleted', label: 'Work completed', note: 'Contacts or cases handled', points: recent(w.workCompleted), decimals: 0, suffix: '' },
+      ]
+    : []
+  const lastWeek = weekly[0]?.points[weekly[0].points.length - 1]?.period
+  const hasWeekly = weekly.some((s) => s.points.some((p) => p.value !== null))
+  const showWeekly = view === 'week' && hasWeekly
+
+  return (
+    <Disclosure className={className} eyebrow="Trends" title="Engagement, outcomes and response rate over time" lazy>
+      {hasWeekly && (
+        <Tabs
+          label="Trend period"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'quarter', label: 'By quarter' },
+            { value: 'week', label: 'Weekly operations' },
+          ]}
+        />
+      )}
+      <div className="mt-5 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
+        {(showWeekly ? weekly : series).map((s) => (
+          <TrendTile key={s.key} s={s} team={r.team.name} period={showWeekly ? 'by week' : 'by quarter'} />
+        ))}
+      </div>
+      <p className="mt-5 text-[12px] text-muted">
+        {showWeekly && lastWeek ? `Last ${WEEKS_SHOWN} weeks, through the week of ${formatShortDate(lastWeek)}. ` : ''}
+        Gaps mark periods below the privacy minimum.
+      </p>
+    </Disclosure>
+  )
+}
+
+function TrendTile({ s, team, period }: { s: Series; team: string; period: string }) {
+  const data = s.points.map((p) => ({ label: p.label, value: p.value }))
+  const hasValues = data.some((p) => p.value !== null)
+  return (
+    <figure className="min-w-0">
+      <figcaption className="min-h-[40px]">
+        <span className="block text-sm font-semibold text-ink">{s.label}</span>
+        {s.note && <span className="block text-[12px] text-muted">{s.note}</span>}
+      </figcaption>
+      {hasValues ? (
+        <TrendChart data={data} decimals={s.decimals} suffix={s.suffix} label={`${team} ${s.label} ${period}`} />
+      ) : (
+        <p className="py-6 text-[13px] text-muted">No reportable values in this period.</p>
+      )}
+    </figure>
   )
 }

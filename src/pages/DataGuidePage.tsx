@@ -1,94 +1,595 @@
-import { useRole } from '../components/layout/RoleContext'
-import { getInterventions, getOrg } from '../lib/api'
-import { formatDate } from '../lib/dates'
-import { Card, CardHeader, Container, PageHeader } from '../components/ui/primitives'
-import { VerdictBadge } from '../components/ui/verdict'
+import { useState, type ReactNode } from 'react'
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, CircleSlash, EyeOff, Hourglass, Minus, PauseCircle, ShieldOff, XCircle } from 'lucide-react'
+import { measureMeta, TIER_NAMES, type DataGuideDto, type Tier } from '../types'
+import { useApi } from '../lib/api'
+import { formatChange, formatDate, formatRange, quarterLabel } from '../lib/format'
+import { Card, CardHeader, Chip, Container, cx, Eyebrow, KeyValue, PageHeader, StatTile, Tabs } from '../components/ui/primitives'
+import { EmptyState, Loadable } from '../components/ui/states'
 
-const CONTRACT: [string, string, string, string][] = [
-  ['team_id', 'Team identifier', 'text', 'Known team; never a person'],
-  ['quarter', 'Calendar quarter', 'YYYYQn', 'In order, October 2023 onward'],
-  ['item_avg_Q00…Q12', 'Team average per item', '1.00 to 5.00', 'Only with 4 or more responses; Q00 in December only'],
-  ['responses', 'Survey responses', 'count', 'At most the team headcount'],
-  ['headcount', 'Average members in quarter', 'count', 'Outcomes need an average of 4 or more'],
-  ['voluntary_turnover', 'Annualized share of average headcount leaving by choice', '%', '0 to 100'],
-  ['absenteeism', 'Share of scheduled hours lost to unplanned absence', '%', '0 to 100'],
-  ['productivity', 'Contacts per paid hour, first year indexed to 100', 'index', 'Positive'],
-  ['customer_satisfaction', 'Post-contact rating', '0 to 100', '0 to 100'],
-  ['synthetic_marker', 'Marks the bundle as synthetic', 'true', 'Required; loads without it are rejected'],
-]
+type Section = 'overview' | 'stories' | 'contract' | 'reports'
+type Truth = DataGuideDto['truth']
+type Decision = Truth['decisions'][number]
+type AddedQuarter = Truth['expected_after_each_added_quarter'][number]
+type ContractTable = DataGuideDto['contract'][string]
+type Report = DataGuideDto['reports'][number]
+
+/** "meaningful_improvements" → "Meaningful improvements"; "falseStart" → "False start". */
+const humanize = (key: string) => {
+  const words = key
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .trim()
+    .toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** Teams are always listed alphabetically (never ranked); a team's decisions follow in id order. */
+const byTeam = (a: { team: string; decision: string }, b: { team: string; decision: string }) => a.team.localeCompare(b.team) || a.decision.localeCompare(b.decision)
 
 export default function DataGuidePage() {
-  const { role } = useRole()
-  const org = getOrg()
-  const planted = getInterventions('reviewer').filter((r) => ['C', 'F', 'H', 'K', 'M', 'P', 'R', 'S', 'W', 'Y'].includes(r.team.id))
+  const guide = useApi<DataGuideDto>('/data-guide')
+  const [section, setSection] = useState<Section>('overview')
   return (
-    <Container>
-      <PageHeader
-        eyebrow="Data guide"
-        title="What was simulated, and why"
-        description="All data is synthetic and team-level: a fictional retail bank’s contact centers with 48 teams in 4 sites. Synthetic data keeps real employee information out and lets known effects be planted, so verdicts can be checked against the truth."
-      />
-      <div className="grid grid-cols-2 gap-8">
+    <>
+      <Container>
+        <PageHeader
+          eyebrow="Data guide"
+          title="What was simulated, and why"
+          description="All data is synthetic and team-level. Synthetic data keeps real employee information out and lets known effects be planted, so verdicts can be checked against the truth."
+        />
+      </Container>
+      <Loadable state={guide} label="Loading the data guide">
+        {(g) => (
+          <Container>
+            <Tabs
+              label="Data guide sections"
+              value={section}
+              onChange={setSection}
+              options={[
+                { value: 'overview', label: 'Overview' },
+                { value: 'stories', label: 'Planted stories', count: g.truth.decisions.length },
+                { value: 'contract', label: 'Data contract', count: Object.keys(g.contract).length },
+                { value: 'reports', label: 'Test reports', count: g.reports.length },
+              ]}
+            />
+            <div role="tabpanel" className="mt-8">
+              {section === 'overview' && <Overview truth={g.truth} />}
+              {section === 'stories' && <PlantedStories truth={g.truth} />}
+              {section === 'contract' && <Contract contract={g.contract} />}
+              {section === 'reports' && <Reports reports={g.reports} falseStart={g.truth.false_start_test} />}
+            </div>
+          </Container>
+        )}
+      </Loadable>
+    </>
+  )
+}
+
+// ---------------------------------------------------------------- shared bits
+
+function Disclosure({ summary, children, open = false, className }: { summary: ReactNode; children: ReactNode; open?: boolean; className?: string }) {
+  return (
+    <details className={cx('group border-t border-line first:border-t-0', className)} {...(open ? { open: true } : {})}>
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-3 py-4 [&::-webkit-details-marker]:hidden">
+        <span className="block min-w-0 flex-1">{summary}</span>
+        <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="pb-6">{children}</div>
+    </details>
+  )
+}
+
+const icon = 'h-3.5 w-3.5'
+const RESULT_STYLES: [RegExp, 'brand' | 'neutral' | 'caution' | 'danger' | 'outline', ReactNode][] = [
+  [/^Meaningful improvement/, 'brand', <ArrowUpRight className={icon} aria-hidden />],
+  [/^No meaningful change/, 'neutral', <Minus className={icon} aria-hidden />],
+  [/^Mixed result/, 'caution', <AlertTriangle className={icon} aria-hidden />],
+  [/^Decline/, 'danger', <ArrowDownRight className={icon} aria-hidden />],
+  [/^Not reportable/, 'outline', <ShieldOff className={icon} aria-hidden />],
+  [/^Below the evidence minimum/, 'outline', <Hourglass className={icon} aria-hidden />],
+  [/^Descriptive only/, 'outline', <CircleSlash className={icon} aria-hidden />],
+  [/^Not carried out/, 'caution', <Ban className={icon} aria-hidden />],
+  [/^Completion unknown/, 'caution', <CircleHelp className={icon} aria-hidden />],
+  [/^Stopped/, 'outline', <PauseCircle className={icon} aria-hidden />],
+]
+
+/** Expected result as the same chip the app shows for live results. */
+function ResultChip({ label }: { label: string }) {
+  const style = RESULT_STYLES.find(([re]) => re.test(label))
+  return (
+    <Chip tone={style?.[1] ?? 'outline'} icon={style?.[2]} className="whitespace-normal!">
+      {label}
+    </Chip>
+  )
+}
+
+function PassChip({ passed }: { passed: boolean }) {
+  return passed ? (
+    <Chip tone="brand" icon={<CheckCircle2 className={icon} aria-hidden />}>
+      Passed
+    </Chip>
+  ) : (
+    <Chip tone="danger" icon={<XCircle className={icon} aria-hidden />}>
+      Failed
+    </Chip>
+  )
+}
+
+const th = 'py-2.5 pr-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted'
+const td = 'py-2.5 pr-4 align-top'
+
+// ---------------------------------------------------------------- overview
+
+const TOTAL_NOTES: Record<string, string> = {
+  teams: 'In the synthetic organization',
+  interventions: 'Logged in the original data',
+  verdicts: 'Interventions that reached a verdict',
+  meaningful_improvements: 'Verdicts of meaningful improvement',
+  declines: 'Verdicts of decline',
+}
+
+const LEVEL_UNITS: Record<string, { suffix?: string; note?: string }> = {
+  engagement_score: { note: '1 to 5 scale' },
+  absenteeism_before_2026: { suffix: '%', note: 'of scheduled hours' },
+  absenteeism_from_2026: { suffix: '%', note: 'of scheduled hours' },
+  productivity: { note: 'index, first year = 100' },
+  customer_satisfaction: { note: 'out of 100' },
+  voluntary_turnover: { suffix: '%', note: 'a year' },
+}
+
+const LOGGED_DURING_USE = /logged (during|while)/i
+
+function Overview({ truth }: { truth: Truth }) {
+  const gen = truth.generated_with
+  const added = truth.expected_after_each_added_quarter
+  const loggedLine =
+    truth.limitations.find((l) => LOGGED_DURING_USE.test(l)) ?? 'Interventions logged during use show no planted effect and do not affect the playbook, summaries or comparison groups.'
+  const otherLimitations = truth.limitations.filter((l) => l !== loggedLine)
+  return (
+    <div className="space-y-10">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
+        {Object.entries(truth.totals).map(([k, v]) => (
+          <StatTile key={k} label={humanize(k)} value={v} sub={TOTAL_NOTES[k] ?? ''} />
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         <Card className="p-6">
-          <h2 className="font-serif text-[22px]">The synthetic organization</h2>
-          <ul className="mt-3 space-y-2 text-sm leading-relaxed text-ink-soft">
-            <li>About 570 employees in 48 teams: 36 in customer service and 12 in card disputes and fraud. Most teams have 8 to 18 members; two have 5, and one has 3.</li>
-            <li>History from October 2023 to September 2026. The current date is {formatDate(org.currentDate)}; four more prepared quarters can be added.</li>
-            <li>Quarterly surveys open in the first two weeks of each quarter&rsquo;s last month. Participation is about 80% annually and 72% on pulses.</li>
-            <li>A company-wide scheduling change in January 2026 cut absenteeism from about 9.1% to 6.8% and lifted Q02 on all customer service teams.</li>
-            <li>Effects are modest and noisy. Interventions logged during use show no planted effect and affect no playbook, summary, or comparison group.</li>
-          </ul>
+          <h2 className="font-serif text-[22px] leading-tight">The synthetic organization</h2>
+          <dl className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <KeyValue label="Organization">{truth.organization}</KeyValue>
+            <KeyValue label="History">{gen.history.replace(/\d{4}Q\d/g, (q) => quarterLabel(q))}</KeyValue>
+            <KeyValue label="Starting current date">{formatDate(gen.current_date)}</KeyValue>
+            <KeyValue label="Prepared quarters">
+              {added.length ? `${added.length} can be added (${quarterLabel(added[0].quarter_added)} to ${quarterLabel(added[added.length - 1].quarter_added)})` : 'None'}
+            </KeyValue>
+            <KeyValue label="Rules">
+              {gen.rules} · seed {gen.seed}
+            </KeyValue>
+          </dl>
         </Card>
-        <Card>
-          <CardHeader eyebrow="Data contract" title="Fields in every quarterly load" />
-          <table className="w-full text-left text-[12px]">
-            <tbody className="divide-y divide-line">
-              {CONTRACT.map(([f, m, u, v]) => (
-                <tr key={f} className="align-top">
-                  <td className="px-6 py-2 font-mono text-ink">{f}</td>
-                  <td className="px-2 py-2 text-ink-soft">{m}</td>
-                  <td className="px-2 py-2 text-ink-soft">{u}</td>
-                  <td className="px-6 py-2 text-muted">{v}</td>
-                </tr>
+
+        <Card className="p-6">
+          <h2 className="font-serif text-[22px] leading-tight">Starting levels</h2>
+          <dl className="mt-4 divide-y divide-line">
+            {Object.entries(truth.starting_levels).map(([k, v]) => (
+              <div key={k} className="flex items-baseline justify-between gap-4 py-2.5">
+                <dt className="text-sm text-ink-soft">{humanize(k)}</dt>
+                <dd className="text-right">
+                  <span className="tabular font-serif text-[20px] text-ink">
+                    {v}
+                    {LEVEL_UNITS[k]?.suffix ?? ''}
+                  </span>
+                  {LEVEL_UNITS[k]?.note && <span className="ml-2 text-[12px] text-muted">{LEVEL_UNITS[k].note}</span>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+
+        <Card className="p-6">
+          <h2 className="font-serif text-[22px] leading-tight">Company-wide events</h2>
+          {truth.company_wide_events.length ? (
+            <ul className="mt-4 space-y-5">
+              {truth.company_wide_events.map((e) => (
+                <li key={e.date + e.event}>
+                  <Eyebrow>{formatDate(e.date)}</Eyebrow>
+                  <p className="mt-1 text-[15px] font-semibold text-ink">{e.event}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-soft">{e.effect}</p>
+                </li>
               ))}
-            </tbody>
-          </table>
-          <p className="border-t border-line px-6 py-3 text-[12px] text-muted">No person-level fields and no free text beyond &ldquo;Other&rdquo; names.</p>
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-ink-soft">No company-wide events were simulated.</p>
+          )}
+        </Card>
+
+        <Card className="p-6">
+          <h2 className="font-serif text-[22px] leading-tight">Limitations</h2>
+          <p className="mt-4 rounded-sm border-l-[3px] border-brand bg-brand-tint px-4 py-3 text-sm leading-relaxed text-ink">{loggedLine}</p>
+          {otherLimitations.length > 0 && (
+            <ul className="mt-4 space-y-2 text-sm leading-relaxed text-ink-soft">
+              {otherLimitations.map((l) => (
+                <li key={l} className="flex gap-2.5">
+                  <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-muted" aria-hidden />
+                  {l}
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       </div>
-      {role === 'reviewer' && (
-        <Card className="mt-8">
-          <CardHeader eyebrow="Reviewers only" title="Planted stories and their results in the original data" />
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- planted stories
+
+const STORY_GRID = 'lg:grid lg:grid-cols-[96px_minmax(0,1fr)_280px_170px_minmax(0,1.3fr)] lg:items-start lg:gap-x-4'
+
+function TierConfidence({ tier, confidence }: { tier: number; confidence: string | null }) {
+  return (
+    <span className="block text-[13px] leading-snug text-ink-soft">
+      <span className="font-semibold">Tier {tier}</span>
+      <span className="text-muted"> · {TIER_NAMES[tier as Tier] ?? ''}</span>
+      {confidence && <span className="block">{confidence} confidence</span>}
+    </span>
+  )
+}
+
+function PlantedStories({ truth }: { truth: Truth }) {
+  const decisions = [...truth.decisions].sort(byTeam)
+  return (
+    <div className="space-y-10">
+      <Card>
+        <CardHeader eyebrow="Reviewers only" title="Planted stories and their expected results" />
+        <div className="hidden border-b border-line py-2.5 pl-[52px] pr-6 lg:block" aria-hidden>
+          <div className={cx(STORY_GRID, 'text-[11px] font-semibold uppercase tracking-[0.06em] text-muted')}>
+            <span>Team</span>
+            <span>Intervention</span>
+            <span>Expected result</span>
+            <span>Tier · confidence</span>
+            <span>Next step</span>
+          </div>
+        </div>
+        {decisions.length ? (
+          <ul className="divide-y divide-line">
+            {decisions.map((d) => (
+              <li key={d.decision}>
+                <StoryRow d={d} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="p-6">
+            <EmptyState title="No planted stories" text="The ground truth has no planted decisions. Regenerate the synthetic data to restore them." />
+          </div>
+        )}
+        <p className="border-t border-line px-6 py-3 text-[12px] text-muted">
+          Expected results in the original data under {truth.generated_with.rules}. Open a story for its planted sizes.
+        </p>
+      </Card>
+
+      <Card>
+        <CardHeader eyebrow="Quarterly updates" title="Expected results after each added quarter" />
+        <div className="px-6">
+          {truth.expected_after_each_added_quarter.length ? (
+            truth.expected_after_each_added_quarter.map((q) => <AddedQuarterResults key={q.quarter_added} q={q} />)
+          ) : (
+            <p className="py-6 text-sm text-ink-soft">No prepared quarters remain to be added.</p>
+          )}
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+function StoryRow({ d }: { d: Decision }) {
+  return (
+    <details className="group">
+      <summary className="flex cursor-pointer list-none items-start gap-3 px-6 py-4 hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-90" aria-hidden />
+        <span className={cx('block min-w-0 flex-1 space-y-1.5 lg:space-y-0', STORY_GRID)}>
+          <span className="block font-semibold text-ink">
+            {d.team} <span className="block text-[12px] font-normal text-muted">{d.decision}</span>
+          </span>
+          <span className="block text-sm text-ink">{d.intervention}</span>
+          <span className="block">
+            <ResultChip label={d.expected_verdict} />
+          </span>
+          <TierConfidence tier={d.expected_tier} confidence={d.expected_confidence} />
+          <span className="block text-sm text-ink-soft">{d.expected_next_step}</span>
+        </span>
+      </summary>
+      <div className="border-t border-line bg-surface-raised px-6 py-5 sm:pl-[52px]">
+        <p className="max-w-3xl text-sm leading-relaxed text-ink">{d.story}</p>
+        <StoryMetrics d={d} />
+      </div>
+    </details>
+  )
+}
+
+function StoryMetrics({ d }: { d: Decision }) {
+  if (d.kind === 'privacy' || /^Not reportable/.test(d.expected_verdict))
+    return (
+      <div className="mt-4 flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-canvas p-4">
+        <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
+        <div>
+          <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
+          <p className="mt-1 text-sm leading-relaxed text-ink-soft">No figures are shown for {d.team}. The team can still log interventions and record check-ins.</p>
+        </div>
+      </div>
+    )
+  if (!d.metrics.some((m) => m.approximate_size !== null)) return <p className="mt-3 text-sm text-ink-soft">The rules measure no change for this story, so it has no sizes to show.</p>
+  return (
+    <div className="mt-4 overflow-x-auto">
+      <table className="w-full min-w-[540px] text-left text-sm">
+        <thead className="border-b border-line">
+          <tr>
+            <th className={th}>Metric</th>
+            <th className={th}>Approximate size</th>
+            <th className={th}>Likely range</th>
+            <th className={th}>Size to normal variation</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {d.metrics.map((m) => {
+            const { unit, decimals } = measureMeta(m.metric)
+            return (
+              <tr key={m.metric}>
+                <td className={cx(td, 'font-semibold text-ink')}>{m.metric_name}</td>
+                <td className={cx(td, 'tabular text-ink')}>{m.approximate_size === null ? '—' : formatChange(m.approximate_size, decimals, unit)}</td>
+                <td className={cx(td, 'tabular text-ink-soft')}>{m.likely_range ? formatRange(m.likely_range[0], m.likely_range[1], decimals) : '—'}</td>
+                <td className={cx(td, 'tabular text-ink-soft')}>{m.size_to_variation_ratio === null ? '—' : `${m.size_to_variation_ratio.toFixed(1)}×`}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function AddedQuarterResults({ q }: { q: AddedQuarter }) {
+  const planted = [...q.planted].sort(byTeam)
+  return (
+    <Disclosure
+      summary={
+        <>
+          <span className="block text-[15px] font-semibold text-ink">{quarterLabel(q.quarter_added)} added</span>
+          <span className="block text-[13px] text-muted">Current date becomes {formatDate(q.current_date)}</span>
+        </>
+      }
+    >
+      <Eyebrow className="mb-1">All interventions by result</Eyebrow>
+      <dl className="grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+        {Object.entries(q.verdict_counts).map(([label, n]) => (
+          <div key={label} className="flex items-baseline justify-between gap-4 border-b border-line py-2 text-sm">
+            <dt className="text-ink-soft">{label}</dt>
+            <dd className="tabular font-semibold text-ink">{n}</dd>
+          </div>
+        ))}
+      </dl>
+      <Eyebrow className="mb-1 mt-6">Planted stories</Eyebrow>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] text-left text-sm">
+          <thead className="border-b border-line">
+            <tr>
+              <th className={th}>Team</th>
+              <th className={th}>Result</th>
+              <th className={th}>Next step</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {planted.map((p) => {
+              const [label, ...rest] = p.result.split(', ')
+              return (
+                <tr key={p.decision}>
+                  <td className={cx(td, 'whitespace-nowrap')}>
+                    <span className="font-semibold text-ink">{p.team}</span> <span className="text-[12px] text-muted">{p.decision}</span>
+                  </td>
+                  <td className={td}>
+                    <ResultChip label={label} />
+                    {rest.length > 0 && (
+                      <span className="ml-2 text-[13px] text-ink-soft">{rest.map((r) => (/^(High|Moderate|Low)$/.test(r) ? `${r} confidence` : r)).join(' · ')}</span>
+                    )}
+                  </td>
+                  <td className={cx(td, 'text-ink-soft')}>{p.next_step}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Disclosure>
+  )
+}
+
+// ---------------------------------------------------------------- data contract
+
+function Contract({ contract }: { contract: DataGuideDto['contract'] }) {
+  const tables = Object.entries(contract)
+  if (!tables.length) return <EmptyState title="No data contract loaded" text="The contract is stored with the reference documents. Ask an administrator to reset the data, which restores them." />
+  return (
+    <Card>
+      <CardHeader eyebrow="Data contract" title="Fields in every load" />
+      <div className="px-6">
+        {tables.map(([name, t]) => (
+          <ContractTableRow key={name} t={t} />
+        ))}
+      </div>
+      <p className="border-t border-line px-6 py-3 text-[12px] text-muted">No person-level fields and no free text beyond &ldquo;Other&rdquo; names. Loads that break the contract are rejected.</p>
+    </Card>
+  )
+}
+
+function ContractTableRow({ t }: { t: ContractTable }) {
+  return (
+    <Disclosure
+      summary={
+        <>
+          <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <span className="break-all font-mono text-[13px] font-semibold text-ink">{t.file}</span>
+            <span className="text-[12px] text-muted">{t.columns.length} columns</span>
+          </span>
+          <span className="mt-1 block text-sm leading-relaxed text-ink-soft">{t.description}</span>
+        </>
+      }
+    >
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[760px] text-left text-[13px]">
+          <thead className="border-b border-line">
+            <tr>
+              <th className={th}>Column</th>
+              <th className={th}>Type</th>
+              <th className={th}>Required</th>
+              <th className={th}>Unit</th>
+              <th className={th}>Allowed values</th>
+              <th className={th}>Description</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {t.columns.map((c) => (
+              <tr key={c.name}>
+                <td className={cx(td, 'whitespace-nowrap font-mono text-ink')}>{c.name}</td>
+                <td className={cx(td, 'text-ink-soft')}>{c.type}</td>
+                <td className={cx(td, c.required ? 'text-ink' : 'text-muted')}>{c.required ? 'Required' : 'Optional'}</td>
+                <td className={cx(td, 'text-ink-soft')}>{c.unit ?? '—'}</td>
+                <td className={cx(td, 'max-w-[220px] text-ink-soft')}>{c.allowed?.length ? c.allowed.join(', ') : '—'}</td>
+                <td className={cx(td, 'text-ink-soft')}>{c.description}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Disclosure>
+  )
+}
+
+// ---------------------------------------------------------------- test reports
+
+const HEADLINE_KEYS = ['headline', 'summary', 'text', 'message', 'note']
+
+function describe(key: string, v: unknown): string | null {
+  if (typeof v === 'string') return v.length > 160 ? `${v.slice(0, 157)}…` : v
+  if (typeof v === 'boolean') return /pass/i.test(key) ? (v ? 'Passed' : 'Failed') : v ? 'Yes' : 'No'
+  if (typeof v === 'number') {
+    if (/rate|share|accuracy|percent/i.test(key) && v >= 0 && v <= 1) return `${Math.round(v * 1000) / 10}%`
+    return Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100)
+  }
+  if (Array.isArray(v)) return v.length ? `${v.length} ${v.length === 1 ? 'entry' : 'entries'}` : 'None'
+  if (v && typeof v === 'object') {
+    const o = v as Record<string, unknown>
+    if (typeof o.passed === 'number' && typeof o.total === 'number') return `${o.passed} of ${o.total} passed`
+    if (typeof o.correct === 'number' && typeof o.total === 'number') return `${o.correct} of ${o.total} correct`
+    if (typeof o.passed === 'boolean') return o.passed ? 'Passed' : 'Failed'
+    if (typeof o.rate === 'number') return describe('rate', o.rate)
+  }
+  return null
+}
+
+/** A short, readable summary of a report whose figures vary by report kind. */
+function reportFacts(summary: Record<string, unknown>) {
+  const headlineKey = HEADLINE_KEYS.find((k) => typeof summary[k] === 'string')
+  const rows = Object.entries(summary)
+    .filter(([k]) => k !== headlineKey)
+    .map(([k, v]) => ({ label: humanize(k), value: describe(k, v) }))
+    .filter((r): r is { label: string; value: string } => r.value !== null)
+  return { headline: headlineKey ? String(summary[headlineKey]) : null, rows: rows.slice(0, 8), more: Math.max(0, rows.length - 8) }
+}
+
+function Reports({ reports, falseStart }: { reports: Report[]; falseStart: Truth['false_start_test'] }) {
+  return (
+    <div className="space-y-10">
+      <section aria-label="Evaluation reports">
+        <h2 className="font-serif text-[22px] leading-tight">Latest evaluation reports</h2>
+        {reports.length ? (
+          <Card className="mt-4 px-6">
+            {reports.map((r, i) => (
+              <ReportRow key={r.id} r={r} open={i === 0} />
+            ))}
+          </Card>
+        ) : (
+          <EmptyState
+            className="mt-4"
+            title="No evaluation report yet"
+            text={
+              <>
+                Run <code className="font-mono text-[13px] text-ink">npm run eval</code> to create one.
+              </>
+            }
+          />
+        )}
+      </section>
+
+      <section aria-label="False-start test">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-serif text-[22px] leading-tight">False-start test</h2>
+          <PassChip passed={falseStart.passed} />
+        </div>
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-soft">
+          The rules run on made-up start dates where nothing happened; false meaningful improvements are counted by team size.
+        </p>
+        <Card className="mt-4 overflow-x-auto px-6">
+          <table className="w-full min-w-[520px] text-left text-sm">
+            <thead className="border-b border-line">
               <tr>
-                <th className="px-6 py-3 font-semibold">Team</th>
-                <th className="px-3 py-3 font-semibold">Intervention</th>
-                <th className="px-3 py-3 font-semibold">Result</th>
-                <th className="px-3 py-3 font-semibold">Tier · confidence</th>
-                <th className="px-6 py-3 font-semibold">Next step</th>
+                <th className={th}>Team size</th>
+                <th className={th}>Assessed</th>
+                <th className={th}>False improvements</th>
+                <th className={th}>Rate</th>
+                <th className={th}>Result</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {planted.map((r) => (
-                <tr key={r.iv.id}>
-                  <td className="px-6 py-3 font-semibold">{r.team.name}</td>
-                  <td className="px-3 py-3 text-ink-soft">{r.typeLabel}</td>
-                  <td className="px-3 py-3">
-                    <VerdictBadge a={r.a} size="sm" />
+              {falseStart.groups.map((grp) => (
+                <tr key={grp.group}>
+                  <td className={cx(td, 'font-semibold text-ink')}>{grp.group}</td>
+                  <td className={cx(td, 'tabular text-ink-soft')}>{grp.assessed}</td>
+                  <td className={cx(td, 'tabular text-ink-soft')}>{grp.improvements}</td>
+                  <td className={cx(td, 'tabular text-ink')}>{(grp.rate * 100).toFixed(1)}%</td>
+                  <td className={td}>
+                    <PassChip passed={grp.passed} />
                   </td>
-                  <td className="px-3 py-3 text-ink-soft">
-                    Tier {r.a.tier}
-                    {r.a.confidence ? ` · ${r.a.confidence}` : ''}
-                  </td>
-                  <td className="px-6 py-3 text-ink-soft">{r.a.nextStep}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="border-t border-line px-6 py-3 text-[12px] text-muted">Every planted story reaches its intended result under {org.ruleVersion.toLowerCase()}. Test reports are attached to each release.</p>
         </Card>
+      </section>
+    </div>
+  )
+}
+
+function ReportRow({ r, open }: { r: Report; open: boolean }) {
+  const facts = reportFacts(r.summary ?? {})
+  return (
+    <Disclosure
+      open={open}
+      summary={
+        <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <span>
+            <span className="block text-[15px] font-semibold text-ink">{humanize(r.kind)}</span>
+            <span className="block text-[13px] text-muted">{formatDate(r.createdAt.slice(0, 10))}</span>
+          </span>
+          <PassChip passed={r.passed} />
+        </span>
+      }
+    >
+      {facts.headline && <p className="mb-3 max-w-3xl text-sm leading-relaxed text-ink">{facts.headline}</p>}
+      {facts.rows.length ? (
+        <dl className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+          {facts.rows.map((row) => (
+            <div key={row.label} className="flex items-baseline justify-between gap-4 border-b border-line py-2 text-sm">
+              <dt className="text-ink-soft">{row.label}</dt>
+              <dd className="tabular text-right font-semibold text-ink">{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        !facts.headline && <p className="text-sm text-ink-soft">This report has no summary figures.</p>
       )}
-    </Container>
+      {facts.more > 0 && <p className="mt-2 text-[12px] text-muted">{facts.more} more figures are in the full report.</p>}
+    </Disclosure>
   )
 }

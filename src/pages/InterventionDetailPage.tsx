@@ -1,178 +1,496 @@
-import { useState } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { ChevronRight, CheckCircle2, CircleDashed, Clock, XCircle, MinusCircle } from 'lucide-react'
-import { useRole } from '../components/layout/RoleContext'
-import { getIntervention, getInterventionChart, getOrg, isSuppressed, measureName } from '../lib/api'
-import { formatDate, formatShortDate, daysBetween } from '../lib/dates'
-import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, SuppressedPanel, Tabs } from '../components/ui/primitives'
-import { CaveatsList, DiscussionQuestions, NextStepCard, RateFlag, ShowYourWork, VerdictCard } from '../components/ui/verdict'
+import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleMinus, CircleX, Clock, EyeOff, LoaderCircle } from 'lucide-react'
+import { LOCK_DAYS, MAX_FUTURE_START_DAYS, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
+import { api, ApiError, useApi } from '../lib/api'
+import { formatDate, formatShortDate } from '../lib/format'
+import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
+import { useAuth } from '../components/layout/AuthContext'
+import { Button, Card, CardHeader, Chip, Container, Eyebrow, Select, SuppressedPanel, Tabs, TextLink, cx } from '../components/ui/primitives'
+import { EmptyState, ErrorState, Loadable } from '../components/ui/states'
+import { useToast } from '../components/ui/Toast'
+import { CaveatsList, DiscussionQuestions, NextStepCard, ShowYourWork, VerdictCard } from '../components/ui/verdict'
 import { BeforeAfterChart } from '../components/charts/charts'
-import { useDemoNotice } from '../components/ui/DemoNotice'
-import NotFoundPage from './NotFoundPage'
 
+type CheckIn = InterventionDetailDto['checkIns'][number]
+type HistoryEntry = InterventionDetailDto['history'][number]
+
+const fieldClass = 'flex flex-col gap-1 text-[13px] font-semibold text-ink-soft'
+const inputClass = 'h-10 rounded-sm border border-line-strong bg-canvas px-3 text-sm font-normal text-ink focus:border-brand-strong'
+
+/** FR-05 to FR-10 and FR-14: one intervention's result, chart, next step and history. */
 export default function InterventionDetailPage() {
-  const { id } = useParams()
-  const { user } = useRole()
-  const notice = useDemoNotice()
-  const row = id ? getIntervention(id) : undefined
-  const [measure, setMeasure] = useState<'focus' | 'outcome'>('outcome')
-  const [showWork, setShowWork] = useState(false)
-  if (!row || !user.teamIds.includes(row.team.id)) return <NotFoundPage />
-  const { iv, a, team } = row
-  const suppressed = isSuppressed(team)
-  const chart = getInterventionChart(iv.id, measure === 'focus' ? iv.focusItem : iv.outcome)
-  const org = getOrg()
+  const { id = '' } = useParams()
+  // Keyed by id: another intervention's data never shows while this one loads.
+  return <InterventionLoader key={id} id={id} />
+}
+
+function InterventionLoader({ id }: { id: string }) {
+  const state = useApi<InterventionDetailDto>(`/interventions/${encodeURIComponent(id)}`)
+  if (state.error && (state.error.status === 403 || state.error.status === 404))
+    return (
+      <Container className="py-10">
+        <ErrorState error={state.error} />
+        <TextLink to="/interventions" className="mt-4">
+          Back to interventions
+        </TextLink>
+      </Container>
+    )
+  return (
+    <Loadable state={state} label="Loading intervention">
+      {(d) => <InterventionDetail d={d} reload={state.reload} />}
+    </Loadable>
+  )
+}
+
+function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: () => void }) {
+  const { user, meta } = useAuth()
+  const iv = d.intervention
+  const a = iv.assessment
+  const [panel, setPanel] = useState<'correct' | 'stop' | null>(null)
+  const active = iv.status === 'Active'
+  const loggedAfter = daysBetween(iv.startDate, iv.loggedDate)
+  const toggle = (p: 'correct' | 'stop') => setPanel((current) => (current === p ? null : p))
+  const finish = () => {
+    setPanel(null)
+    reload()
+  }
 
   return (
-    <Container>
+    <Container className="pb-16">
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 pt-8 text-[13px] text-muted">
         <Link to="/interventions">Interventions</Link>
         <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-        <span>{iv.id}</span>
+        <span aria-current="page">{iv.id}</span>
       </nav>
-      <header className="flex flex-wrap items-end justify-between gap-6 pb-8 pt-4">
+      <header className="flex flex-wrap items-end justify-between gap-6 pb-6 pt-4">
         <div className="max-w-3xl">
           <Eyebrow tone="brand">
-            {row.typeLabel} · {team.function} · {row.unitName}
+            {d.team.function} · {d.team.unitName}
           </Eyebrow>
-          <h1 className="mt-2 font-serif text-[40px] font-normal leading-[1.1]">
-            {row.typeLabel} on {team.name}
+          <h1 className="mt-2 font-serif text-[32px] font-normal leading-[1.1] sm:text-[40px]">
+            {iv.typeLabel} on {d.team.name}
           </h1>
           <p className="mt-3 text-[16px] text-ink-soft">
             Focus item <strong className="font-semibold text-ink">{measureName(iv.focusItem)}</strong> · Intended outcome{' '}
             <strong className="font-semibold text-ink">{measureName(iv.outcome).toLowerCase()}</strong> · Started {formatDate(iv.startDate)}
           </p>
         </div>
-        <div className="no-print flex items-center gap-3">
-          <Chip tone={row.status === 'Active' ? 'brand' : 'outline'}>{row.status}</Chip>
-          {row.status === 'Active' && (
-            <>
-              <Button variant="secondary" onClick={() => notice('Corrections keep the history in the full product.')}>
-                Correct
-              </Button>
-              <Button variant="secondary" onClick={() => notice('Stopping ends check-ins and records the team’s choice.')}>
-                Stop intervention
-              </Button>
-            </>
-          )}
-        </div>
+        {active && (
+          <div className="no-print flex flex-wrap items-center gap-3">
+            <Button variant="secondary" onClick={() => toggle('correct')} aria-expanded={panel === 'correct'}>
+              Correct
+            </Button>
+            <Button variant="secondary" onClick={() => toggle('stop')} aria-expanded={panel === 'stop'}>
+              Stop intervention
+            </Button>
+          </div>
+        )}
       </header>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_360px] gap-8">
-        <div className="space-y-8">
-          <VerdictCard a={a} teamName={team.name} typeLabel={row.typeLabel} />
-
-          {suppressed ? (
-            <SuppressedPanel teamName={team.name} />
-          ) : (
-            chart && (
-              <Card>
-                <CardHeader
-                  eyebrow={a.tier === 3 ? 'Supporting chart · team vs similar teams' : 'Supporting chart · team vs its baseline'}
-                  title="Headline measures by quarter"
-                />
-                <div className="px-6 pt-4">
-                  <Tabs
-                    label="Headline measure"
-                    value={measure}
-                    onChange={setMeasure}
-                    options={[
-                      { value: 'outcome', label: measureName(iv.outcome) },
-                      { value: 'focus', label: measureName(iv.focusItem) },
-                    ]}
-                  />
-                </div>
-                <div className="px-6 py-5">
-                  <BeforeAfterChart chart={chart} teamLabel={team.name} />
-                  <p className="mt-3 text-[12px] leading-relaxed text-muted">
-                    Baseline: {a.plan.baseline.length} quarters before the start. {a.plan.skipped.length ? 'The quarter in between is skipped. ' : ''}
-                    {a.tier === 3 && a.comparison ? `Comparison: ${a.comparison.description}, shown as one combined average. ` : ''}
-                    {a.plan.after.length ? `Shaded: after quarters used (${a.plan.after.length} of 4).` : 'No after quarter has arrived yet.'}
-                  </p>
-                </div>
-              </Card>
-            )
+      <dl className="flex flex-wrap gap-x-6 gap-y-1.5 border-y border-line py-3 text-[13px]">
+        <Fact label="Team">{user.screens.includes('teams') ? <Link to={`/teams/${d.team.id}`}>{d.team.name}</Link> : d.team.name}</Fact>
+        <Fact label="Owner">{iv.owner}</Fact>
+        <Fact label="Logged">
+          {formatShortDate(iv.loggedDate)}
+          {loggedAfter > 0 && (
+            <span className="font-normal text-muted">
+              {' '}
+              ({loggedAfter} day{loggedAfter === 1 ? '' : 's'} after start)
+            </span>
           )}
+        </Fact>
+        <Fact label="Check-ins">Every {iv.checkInWeeks} weeks</Fact>
+        <Fact label="Completion">{a.completion}</Fact>
+        <Fact label="Status">{iv.status}</Fact>
+      </dl>
 
-          <Card>
-            <CardHeader
-              eyebrow="Show your work"
-              title="Data, method, and rules behind this result"
-              action={
-                <Button variant="ghost" size="sm" onClick={() => setShowWork((s) => !s)} aria-expanded={showWork}>
-                  {showWork ? 'Hide details' : 'Show details'}
-                </Button>
-              }
-            />
-            {showWork ? (
-              <div className="px-6 py-3">
-                <ShowYourWork a={a} teamName={team.name} members={team.members} startDate={iv.startDate} loggedDate={iv.loggedDate} />
-              </div>
-            ) : (
-              <p className="px-6 py-4 text-sm text-ink-soft">
-                Baseline, comparison group size and criteria, method, {org.ruleVersion.toLowerCase()}, confidence reasons, overlaps, limitations, and what would change the result.
-              </p>
-            )}
-          </Card>
-          <RateFlag />
+      {panel === 'correct' && <CorrectForm iv={iv} onDone={finish} onCancel={() => setPanel(null)} />}
+      {panel === 'stop' && <StopForm iv={iv} onDone={finish} onCancel={() => setPanel(null)} />}
+
+      {/* Phones read verdict, next step, chart, then the collapsed details; wider screens keep the two columns. */}
+      <div className="mt-8 flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+        <div className="contents lg:block lg:space-y-8">
+          <div className="order-1">
+            <VerdictCard a={a} source="rule-based" />
+          </div>
+          {(a.state === 'not-reportable' || d.charts.length > 0) && (
+            <div className="order-3">
+              <HeadlineChart d={d} />
+            </div>
+          )}
+          <div className="order-5 space-y-4">
+            <Disclosure eyebrow="Show your work" title="Data, method and rules behind this result">
+              <ShowYourWork a={a} />
+            </Disclosure>
+            <Disclosure eyebrow="Change history" title={d.history.length ? `${d.history.length} change${d.history.length === 1 ? '' : 's'} since logging` : 'No changes since logging'}>
+              <HistoryList history={d.history} />
+            </Disclosure>
+          </div>
         </div>
-
-        <aside className="space-y-6">
-          <NextStepCard a={a} />
-          <Card className="p-6">
-            <Eyebrow className="mb-4">Intervention details</Eyebrow>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
-              <KeyValue label="Team">{team.name}</KeyValue>
-              <KeyValue label="Owner">{iv.owner}</KeyValue>
-              <KeyValue label="Logged">
-                {formatShortDate(iv.loggedDate)}
-                {daysBetween(iv.startDate, iv.loggedDate) > 0 && <span className="block text-[12px] text-muted">{daysBetween(iv.startDate, iv.loggedDate)} days after start</span>}
-              </KeyValue>
-              <KeyValue label="Check-in interval">Every {iv.checkInWeeks} weeks</KeyValue>
-              <KeyValue label="Completion">{row.status === 'Stopped' ? 'Stopped' : a.completion}</KeyValue>
-              <KeyValue label="Status">{row.status}</KeyValue>
-            </dl>
-          </Card>
-          <Card>
-            <CardHeader eyebrow="Completion check-ins" title={`${iv.checkIns.filter((c) => c.recorded).length} recorded`} />
-            <ul className="max-h-[320px] divide-y divide-line overflow-y-auto">
-              {[...iv.checkIns].reverse().map((c) => {
-                const late = c.recorded && daysBetween(c.due, c.recorded) > 7
-                const overdue = !c.recorded && c.due < org.currentDate
-                const icon = !c.recorded ? (
-                  overdue ? <XCircle className="h-4 w-4 text-caution" aria-hidden /> : <CircleDashed className="h-4 w-4 text-muted" aria-hidden />
-                ) : c.response === 'Done as planned' ? (
-                  <CheckCircle2 className="h-4 w-4 text-brand-strong" aria-hidden />
-                ) : c.response === 'Partly done' ? (
-                  <MinusCircle className="h-4 w-4 text-caution" aria-hidden />
-                ) : (
-                  <XCircle className="h-4 w-4 text-danger" aria-hidden />
-                )
-                return (
-                  <li key={c.due} className="flex items-center justify-between gap-3 px-6 py-2.5 text-[13px]">
-                    <span className="flex items-center gap-2">
-                      {icon}
-                      <span className="text-ink">{c.recorded ? c.response : overdue ? 'Overdue' : 'Upcoming'}</span>
-                    </span>
-                    <span className="flex items-center gap-2 text-muted">
-                      {late && <Chip tone="caution" icon={<Clock className="h-3 w-3" aria-hidden />}>Late</Chip>}
-                      Due {formatShortDate(c.due)}
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          </Card>
-          <Card className="p-6">
-            <Eyebrow className="mb-3">Caveats</Eyebrow>
-            <CaveatsList a={a} />
-          </Card>
-          <Card className="p-6">
-            <Eyebrow className="mb-3">Discussion questions</Eyebrow>
-            <DiscussionQuestions focus={measureName(iv.focusItem)} />
-          </Card>
-        </aside>
+        <div className="contents lg:block lg:space-y-6">
+          <div className="order-2">
+            <NextStepCard a={a} />
+          </div>
+          <div className="order-4 space-y-4">
+            <Disclosure eyebrow="Completion check-ins" title={checkInSummary(d)} flush>
+              <CheckInList d={d} />
+            </Disclosure>
+            {a.caveats.length > 0 && (
+              <Disclosure eyebrow="Caveats" title={`${a.caveats.length} limit${a.caveats.length === 1 ? '' : 's'} to keep in mind`}>
+                <CaveatsList a={a} />
+              </Disclosure>
+            )}
+            {d.discussion && (
+              <Disclosure eyebrow="Discussion questions" title={`For the team review on ${d.discussion.item.id} ${d.discussion.item.name}`}>
+                <DiscussionQuestions discussion={d.discussion} reviewQuestions={meta.reviewQuestions} notice={meta.gallupNotice} />
+              </Disclosure>
+            )}
+          </div>
+        </div>
       </div>
     </Container>
+  )
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-baseline gap-1.5">
+      <dt className="text-muted">{label}</dt>
+      <dd className="font-semibold text-ink">{children}</dd>
+    </div>
+  )
+}
+
+/** A collapsed card for secondary detail, styled like a card header. */
+function Disclosure({ eyebrow, title, children, flush = false }: { eyebrow: string; title: ReactNode; children: ReactNode; flush?: boolean }) {
+  return (
+    <details className="group rounded-sm border border-line bg-canvas">
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-5 py-4 transition-colors hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <span className="eyebrow block">{eyebrow}</span>
+          <span className="mt-1 block font-serif text-[18px] leading-snug text-ink">{title}</span>
+        </span>
+        <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className={cx('border-t border-line', !flush && 'px-5 py-4')}>{children}</div>
+    </details>
+  )
+}
+
+// ---------------------------------------------------------------- chart (FR-09)
+
+function HeadlineChart({ d }: { d: InterventionDetailDto }) {
+  const a = d.intervention.assessment
+  const [measure, setMeasure] = useState<string>(d.charts[0]?.measure ?? '')
+  if (a.state === 'not-reportable') return <NotReportable a={a} teamName={d.team.name} />
+  const chart = d.charts.find((c) => c.measure === measure) ?? d.charts[0]
+  if (!chart) return null
+  return (
+    <Card>
+      <CardHeader eyebrow={chart.hasComparison ? 'Team vs similar teams' : 'Team vs its own baseline'} title="Headline measures by quarter" />
+      {d.charts.length > 1 && (
+        <div className="px-4 pt-4 sm:px-6">
+          <Tabs label="Headline measure" value={chart.measure as string} onChange={setMeasure} options={d.charts.map((c) => ({ value: c.measure as string, label: c.name }))} />
+        </div>
+      )}
+      <div className="px-4 py-5 sm:px-6">
+        <BeforeAfterChart chart={chart} teamLabel={d.team.name} />
+        <p className="mt-3 text-[12px] leading-relaxed text-muted">{chartNote(a, chart.hasComparison)}</p>
+      </div>
+    </Card>
+  )
+}
+
+function chartNote(a: ShownAssessment, hasComparison: boolean) {
+  const parts = [
+    a.plan.baseline.length
+      ? `Baseline: ${a.plan.baseline.length} quarters before the start${a.plan.skipped.length ? ', with the quarter in between skipped' : ''}.`
+      : 'No baseline quarter before the start.',
+  ]
+  if (hasComparison && a.comparison) parts.push(`Dashed line: ${a.comparison.description}, shown as one combined average.`)
+  parts.push(a.plan.after.length ? `Shaded: after quarters used (${a.plan.after.length} of 4).` : 'No after quarter has arrived yet.')
+  return parts.join(' ')
+}
+
+/** Results below the privacy minimum show no numbers or charts. */
+function NotReportable({ a, teamName }: { a: ShownAssessment; teamName: string }) {
+  if (a.missing.some((m) => m.includes(`fewer than ${PRIVACY_MIN} members`))) return <SuppressedPanel teamName={teamName} />
+  return (
+    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised p-6">
+      <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
+      <div>
+        <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
+        <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+          Too few survey quarters before the start meet the privacy minimum, so this result shows no numbers or charts. Check-ins can still be recorded.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- check-ins (FR-03)
+
+function checkInSummary(d: InterventionDetailDto) {
+  if (!d.checkIns.length) return 'None scheduled'
+  const recorded = d.checkIns.filter((c) => c.recordedDate).length
+  if (d.intervention.status !== 'Active') return `${recorded} recorded, check-ins ended`
+  const next = d.checkIns.find((c) => !c.recordedDate && !c.overdue)
+  const overdue = d.checkIns.filter((c) => c.overdue).length
+  return `${recorded} recorded${next ? `, next due ${formatShortDate(next.dueDate)}` : ''}${overdue ? ` · ${overdue} overdue` : ''}`
+}
+
+function CheckInList({ d }: { d: InterventionDetailDto }) {
+  const { user, meta } = useAuth()
+  const active = d.intervention.status === 'Active'
+  if (!d.checkIns.length)
+    return (
+      <div className="p-5">
+        <EmptyState title="No check-ins scheduled" text="Check-ins run from the start date until a stop or the final verdict, and none remain for this intervention." />
+      </div>
+    )
+  const next = active ? d.checkIns.find((c) => !c.recordedDate && !c.overdue) : undefined
+  const rows = d.checkIns.filter((c) => c.recordedDate || c.overdue || c === next).sort((x, y) => y.dueDate.localeCompare(x.dueDate))
+  const later = next ? d.checkIns.filter((c) => !c.recordedDate && !c.overdue && c !== next) : []
+  const recordable = active && user.screens.includes('checkins') && (rows.some((c) => c.overdue) || (!!next && daysBetween(meta.currentDate, next.dueDate) <= 14))
+  if (!rows.length)
+    return (
+      <div className="p-5">
+        <EmptyState title="No check-ins recorded" text="Check-ins ended before any was due, so there is nothing to record." />
+      </div>
+    )
+  return (
+    <>
+      <ul className="max-h-[320px] divide-y divide-line overflow-y-auto">
+        {rows.map((c) => (
+          <li key={c.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-[13px]">
+            <span className="flex items-center gap-2">
+              <CheckInIcon c={c} />
+              <span className="text-ink">{c.recordedDate ? c.response : c.overdue ? (active ? 'Overdue' : 'Not recorded') : 'Upcoming'}</span>
+            </span>
+            <span className="flex items-center gap-2 whitespace-nowrap text-muted">
+              {c.late && (
+                <Chip tone="caution" icon={<Clock className="h-3 w-3" aria-hidden />}>
+                  Late
+                </Chip>
+              )}
+              Due {formatShortDate(c.dueDate)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {(later.length > 0 || recordable) && (
+        <div className="space-y-2 border-t border-line px-5 py-3 text-[12px] text-muted">
+          {later.length > 0 && (
+            <p>
+              {later.length} more scheduled, through {formatShortDate(later[later.length - 1].dueDate)}.
+            </p>
+          )}
+          {recordable && <TextLink to="/check-ins">Record check-ins</TextLink>}
+        </div>
+      )}
+    </>
+  )
+}
+
+function CheckInIcon({ c }: { c: CheckIn }) {
+  if (!c.recordedDate) return c.overdue ? <CircleX className="h-4 w-4 text-caution" aria-hidden /> : <CircleDashed className="h-4 w-4 text-muted" aria-hidden />
+  if (c.response === 'Done as planned') return <CircleCheck className="h-4 w-4 text-brand-strong" aria-hidden />
+  if (c.response === 'Partly done') return <CircleMinus className="h-4 w-4 text-caution" aria-hidden />
+  return <CircleX className="h-4 w-4 text-danger" aria-hidden />
+}
+
+// ---------------------------------------------------------------- change history (FR-03)
+
+const FIELD_LABELS: Record<string, string> = {
+  focusItem: 'Focus item',
+  outcome: 'Intended outcome',
+  startDate: 'Start date',
+  owner: 'Owner',
+  checkInWeeks: 'Check-in interval',
+  otherName: 'Name',
+  playbookCategory: 'Playbook category',
+}
+const KIND_LABELS: Record<string, string> = { correct: 'Correction', stop: 'Stop', categorize: 'Categorized' }
+
+const asDate = (v: string) => (isIsoDate(v.slice(0, 10)) ? formatShortDate(v.slice(0, 10)) : v)
+
+function changeValue(field: string, v: string | null) {
+  if (v === null || v === '') return 'none'
+  if (field === 'focusItem' || field === 'outcome') return measureName(v)
+  if (field === 'startDate') return asDate(v)
+  if (field === 'checkInWeeks') return `every ${v} weeks`
+  return v
+}
+
+function describeChange(h: HistoryEntry) {
+  if (h.kind === 'stop') return `Stopped as of ${h.to ? asDate(h.to) : 'the stop date'}`
+  return `${FIELD_LABELS[h.field] ?? h.field}: ${changeValue(h.field, h.from)} → ${changeValue(h.field, h.to)}`
+}
+
+function assessmentNote(h: HistoryEntry) {
+  if (!['focusItem', 'outcome', 'startDate'].includes(h.field)) return null
+  if (h.affectsAssessment) return 'The assessment uses the new value'
+  return h.field === 'startDate' ? 'The assessment keeps the original start date' : 'The assessment keeps the original; the new measure is exploratory'
+}
+
+function HistoryList({ history }: { history: HistoryEntry[] }) {
+  if (!history.length)
+    return <EmptyState title="Nothing corrected or stopped" text="Corrections and stops appear here with the earlier value, the date, and whether the assessment uses the change." />
+  return (
+    <ol className="divide-y divide-line">
+      {history.map((h, i) => (
+        <li key={`${h.at}-${h.field}-${i}`} className="py-3 first:pt-0 last:pb-0">
+          <p className="text-sm text-ink">{describeChange(h)}</p>
+          <p className="mt-0.5 text-[12px] text-muted">{[KIND_LABELS[h.kind] ?? h.kind, asDate(h.at), assessmentNote(h)].filter(Boolean).join(' · ')}</p>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+// ---------------------------------------------------------------- actions (FR-03)
+
+function FormError({ message }: { message: string | null }) {
+  if (!message) return null
+  return (
+    <p role="alert" className="mt-4 flex items-start gap-2 rounded-sm bg-danger-tint px-3 py-2.5 text-sm text-danger">
+      <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      {message}
+    </p>
+  )
+}
+
+function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: () => void; onCancel: () => void }) {
+  const { meta } = useAuth()
+  const toast = useToast()
+  const [focusItem, setFocusItem] = useState<string>(iv.focusItem)
+  const [outcome, setOutcome] = useState<string>(iv.outcome)
+  const [startDate, setStartDate] = useState(iv.startDate)
+  const [owner, setOwner] = useState(iv.owner)
+  const [weeks, setWeeks] = useState(String(iv.checkInWeeks))
+  const [otherName, setOtherName] = useState(iv.otherName ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const isOther = iv.type === 'Other'
+
+  // Only changed fields are sent; the server keeps the earlier values in the change history.
+  const body: Record<string, string | number> = {}
+  if (focusItem !== iv.focusItem) body.focusItem = focusItem
+  if (outcome !== iv.outcome) body.outcome = outcome
+  if (startDate && startDate !== iv.startDate) body.startDate = startDate
+  if (owner !== iv.owner) body.owner = owner
+  if (Number(weeks) !== iv.checkInWeeks) body.checkInWeeks = Number(weeks)
+  if (isOther && otherName.trim() && otherName.trim() !== iv.otherName) body.otherName = otherName.trim()
+  const dirty = Object.keys(body).length > 0
+  const locked = daysBetween(iv.loggedDate, meta.currentDate) > LOCK_DAYS
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!dirty || busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await api<{ changed: number; locked?: boolean; note?: string | null }>(`/interventions/${encodeURIComponent(iv.id)}`, { method: 'PATCH', body })
+      toast(r.note || (r.changed ? 'Correction saved. The change history keeps the earlier values.' : 'Nothing changed.'))
+      onDone()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'The correction could not be saved. Try again.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card className="mt-6 p-5 sm:p-6">
+      <form onSubmit={submit} noValidate>
+        <Eyebrow tone="brand">Correct this intervention</Eyebrow>
+        <p className="mt-1 text-sm text-ink-soft">Fix details logged by mistake. Earlier values stay in the change history.</p>
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Select
+            label="Focus item"
+            value={focusItem}
+            onChange={setFocusItem}
+            options={meta.items.filter((i) => i.id !== 'Q00').map((i) => ({ value: i.id, label: `${i.id} ${i.name}` }))}
+          />
+          <Select label="Intended outcome" value={outcome} onChange={setOutcome} options={meta.outcomes.map((o) => ({ value: o.id, label: o.intendedOutcome }))} />
+          <label className={fieldClass}>
+            Start date
+            <input type="date" value={startDate} max={addDays(meta.currentDate, MAX_FUTURE_START_DAYS)} onChange={(e) => setStartDate(e.target.value)} className={inputClass} />
+          </label>
+          <Select label="Owner" value={owner} onChange={setOwner} options={OWNERS.map((o) => ({ value: o, label: o }))} />
+          <Select label="Check-in interval" value={weeks} onChange={setWeeks} options={[2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: `Every ${n} weeks` }))} />
+          {isOther && (
+            <label className={fieldClass}>
+              Name
+              <input type="text" value={otherName} maxLength={60} onChange={(e) => setOtherName(e.target.value)} className={inputClass} />
+            </label>
+          )}
+        </div>
+        {locked && (
+          <p className="mt-4 max-w-3xl text-[13px] leading-relaxed text-ink-soft">
+            Logged more than {LOCK_DAYS} days ago: a new start date, focus item or outcome is recorded, but the assessment keeps the original and shows new measures as exploratory.
+          </p>
+        )}
+        <FormError message={error} />
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <Button type="submit" disabled={!dirty || busy}>
+            {busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}
+            Save correction
+          </Button>
+          <Button variant="ghost" onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Card>
+  )
+}
+
+function StopForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: () => void; onCancel: () => void }) {
+  const { meta } = useAuth()
+  const toast = useToast()
+  const [date, setDate] = useState(meta.currentDate)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (busy) return
+    if (!isIsoDate(date)) return setError('Choose a stop date.')
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await api<{ stoppedDate: string; message: string }>(`/interventions/${encodeURIComponent(iv.id)}/stop`, { body: { stoppedDate: date } })
+      toast(r.message)
+      onDone()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'The intervention could not be stopped. Try again.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card className="mt-6 p-5 sm:p-6">
+      <form onSubmit={submit} noValidate>
+        <Eyebrow tone="brand">Stop this intervention</Eyebrow>
+        <p className="mt-1 max-w-2xl text-sm text-ink-soft">
+          Check-ins end on the stop date, and the result becomes Stopped with the next step &ldquo;Discontinue, as the team chose&rdquo;. A stop cannot be undone.
+        </p>
+        <label className={cx(fieldClass, 'mt-4 w-full sm:w-56')}>
+          Stop date
+          <input type="date" value={date} min={iv.startDate} max={meta.currentDate} onChange={(e) => setDate(e.target.value)} className={inputClass} />
+        </label>
+        <FormError message={error} />
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <Button type="submit" disabled={busy}>
+            {busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}
+            Confirm stop
+          </Button>
+          <Button variant="ghost" onClick={onCancel} disabled={busy}>
+            Keep it running
+          </Button>
+        </div>
+      </form>
+    </Card>
   )
 }

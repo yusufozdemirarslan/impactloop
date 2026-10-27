@@ -1,101 +1,404 @@
-import { Plus, Tag } from 'lucide-react'
-import { useRole } from '../components/layout/RoleContext'
-import { getDashboard, getMenu, measureName } from '../lib/api'
-import { formatShortDate } from '../lib/dates'
-import { Button, Card, CardHeader, Chip, Container, PageHeader } from '../components/ui/primitives'
-import { useDemoNotice } from '../components/ui/DemoNotice'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { AlertCircle, Loader2, Plus, Tag } from 'lucide-react'
+import { measureName, type MenuDto } from '../types'
+import { api, ApiError, useApi } from '../lib/api'
+import { formatShortDate } from '../lib/format'
+import { useAuth } from '../components/layout/AuthContext'
+import { Button, Card, Chip, Container, cx, PageHeader } from '../components/ui/primitives'
+import { EmptyState, Loadable } from '../components/ui/states'
+import { useToast } from '../components/ui/Toast'
+
+type Option = MenuDto['menu'][number]
+type Entry = MenuDto['uncategorized'][number]
+
+const labelCls = 'block text-[13px] font-semibold text-ink-soft'
+const control = 'mt-1 w-full rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong sm:text-sm'
+const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
+
+function Alert({ children }: { children: ReactNode }) {
+  return (
+    <p role="alert" className="flex items-start gap-2 rounded-sm bg-danger-tint px-3 py-2.5 text-sm text-danger">
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      {children}
+    </p>
+  )
+}
 
 export default function MenuPage() {
-  const { role } = useRole()
-  const notice = useDemoNotice()
-  const menu = getMenu()
-  const uncategorized = role === 'hrbp' ? getDashboard('hrbp').uncategorized : []
-  const canEdit = role === 'hrbp'
+  const { user, reloadMeta } = useAuth()
+  const toast = useToast()
+  const state = useApi<MenuDto>('/menu')
+  const canEdit = user.role === 'hrbp'
+  const [adding, setAdding] = useState(false)
+
+  // Menu changes also refresh the metadata the logging form reads its options from.
+  const menuChanged = (message: string) => {
+    toast(message)
+    state.reload()
+    reloadMeta()
+  }
+
   return (
-    <Container>
-      <PageHeader
-        eyebrow="Intervention menu"
-        title="The options teams log from"
-        description="Five options plus “Other.” Options are team-wide and never change the survey. Adding, editing, or retiring an option never alters past entries."
-        actions={
+    <>
+      <Container>
+        <PageHeader
+          eyebrow="Intervention menu"
+          title="The options teams log from"
+          description="Teams log one of these options, or “Other” with a short name. Adding, editing, or retiring an option never changes past entries."
+          actions={
+            canEdit ? (
+              state.data &&
+              !adding && (
+                <Button onClick={() => setAdding(true)}>
+                  <Plus className="h-4 w-4" aria-hidden /> Add option
+                </Button>
+              )
+            ) : (
+              <Chip tone="outline">Read only</Chip>
+            )
+          }
+        />
+      </Container>
+      <Loadable state={state} label="Loading the menu">
+        {(data) => (
+          <Container className="space-y-12">
+            {canEdit && adding && (
+              <Card className="p-5 sm:p-6">
+                <h2 className="mb-4 font-serif text-[22px] leading-tight">Add an option</h2>
+                <OptionForm
+                  taken={data.menu.map((m) => m.type)}
+                  onCancel={() => setAdding(false)}
+                  onSaved={(message) => {
+                    setAdding(false)
+                    menuChanged(message)
+                  }}
+                />
+              </Card>
+            )}
+            <Options menu={data.menu} canEdit={canEdit} onChanged={menuChanged} onAdd={() => setAdding(true)} />
+            {canEdit && (
+              <Uncategorized
+                entries={data.uncategorized}
+                menu={data.menu}
+                onChanged={(message) => {
+                  toast(message)
+                  state.reload()
+                }}
+              />
+            )}
+          </Container>
+        )}
+      </Loadable>
+    </>
+  )
+}
+
+function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit: boolean; onChanged: (message: string) => void; onAdd: () => void }) {
+  const { meta } = useAuth()
+  const toast = useToast()
+  const [editing, setEditing] = useState<number | null>(null)
+  const [busy, setBusy] = useState<number | null>(null)
+  const outcomeName = (id: string) => meta.outcomes.find((o) => o.id === id)?.intendedOutcome ?? measureName(id)
+
+  const setStatus = async (m: Option) => {
+    const status = m.status === 'Retired' ? 'Active' : 'Retired'
+    setBusy(m.id)
+    try {
+      await api(`/menu/${m.id}`, { method: 'PATCH', body: { status } })
+      onChanged(status === 'Retired' ? `${m.type} retired. Teams can no longer log it.` : `${m.type} restored. Teams can log it again.`)
+    } catch (e) {
+      toast(errorText(e, 'The change could not be saved. Try again.'), 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (!menu.length)
+    return (
+      <EmptyState
+        title="No menu options yet"
+        text="Teams can still log “Other” entries. Add an option so teams can log from the menu."
+        action={
           canEdit && (
-            <Button onClick={() => notice('Adding menu options is not part of this prototype.')}>
-              <Plus className="h-4 w-4" aria-hidden /> Add option
+            <Button size="sm" onClick={onAdd}>
+              Add option
             </Button>
           )
         }
       />
-      <div className="grid grid-cols-[minmax(0,1fr)_380px] gap-8">
-        <Card>
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
-              <tr>
-                <th className="px-6 py-3 font-semibold">Option</th>
-                <th className="px-3 py-3 font-semibold">Definition of done</th>
-                <th className="px-3 py-3 font-semibold">Suggested focus · outcome</th>
-                <th className="px-6 py-3 font-semibold">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {menu.map((m) => (
-                <tr key={m.type} className="align-top">
+    )
+
+  return (
+    <Card>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[760px] text-left text-sm">
+          <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
+            <tr>
+              <th scope="col" className="px-6 py-3 font-semibold">
+                Option
+              </th>
+              <th scope="col" className="px-3 py-3 font-semibold">
+                Definition of done
+              </th>
+              <th scope="col" className="px-3 py-3 font-semibold">
+                Suggested focus · outcome
+              </th>
+              <th scope="col" className="px-6 py-3 font-semibold">
+                Status
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {menu.map((m) =>
+              editing === m.id ? (
+                <tr key={m.id}>
+                  <td colSpan={4} className="bg-surface-raised px-6 py-5">
+                    <p className="mb-4 text-[15px] font-semibold text-ink">Edit {m.type}</p>
+                    <OptionForm
+                      option={m}
+                      onCancel={() => setEditing(null)}
+                      onSaved={(message) => {
+                        setEditing(null)
+                        onChanged(message)
+                      }}
+                    />
+                  </td>
+                </tr>
+              ) : (
+                <tr key={m.id} className="align-top">
                   <td className="px-6 py-4">
-                    <span className="font-semibold text-ink">{m.type}</span>
-                    <span className="block text-[13px] text-ink-soft">{m.description}</span>
+                    <span className={cx('font-semibold', m.status === 'Retired' ? 'text-muted' : 'text-ink')}>{m.type}</span>
+                    <span className="mt-0.5 block text-[13px] text-ink-soft">{m.description}</span>
                   </td>
                   <td className="px-3 py-4 text-[13px] text-ink-soft">{m.definitionOfDone}</td>
                   <td className="px-3 py-4 text-[13px] text-ink-soft">
                     {measureName(m.focusItem)}
-                    <span className="block">{measureName(m.outcome)}</span>
+                    <span className="block">{outcomeName(m.outcome)}</span>
                   </td>
                   <td className="px-6 py-4">
-                    <Chip tone="brand">{m.status}</Chip>
+                    <Chip tone={m.status === 'Retired' ? 'outline' : 'brand'}>{m.status}</Chip>
                     {canEdit && (
-                      <button onClick={() => notice('Editing menu options is not part of this prototype.')} className="mt-2 block text-[13px] font-semibold text-brand-strong">
-                        Edit
-                      </button>
+                      <div className="mt-2 flex flex-col items-start gap-1.5">
+                        <button type="button" onClick={() => setEditing(m.id)} aria-label={`Edit ${m.type}`} className="text-[13px] font-semibold text-brand-strong hover:underline">
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setStatus(m)}
+                          disabled={busy === m.id}
+                          aria-label={`${m.status === 'Retired' ? 'Restore' : 'Retire'} ${m.type}`}
+                          className="text-[13px] font-semibold text-ink-soft hover:text-ink hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {m.status === 'Retired' ? 'Restore' : 'Retire'}
+                        </button>
+                      </div>
                     )}
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-        <Card className="self-start">
-          <CardHeader eyebrow="&ldquo;Other&rdquo; entries" title="Waiting to be categorized" />
-          {uncategorized.length ? (
-            <ul className="divide-y divide-line">
-              {uncategorized.map((r) => (
-                <li key={r.iv.id} className="px-6 py-4">
-                  <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-                    <Tag className="h-4 w-4 text-info" aria-hidden /> {r.iv.otherName}
-                  </p>
-                  <p className="mt-0.5 text-[13px] text-ink-soft">
-                    {r.team.name} · started {formatShortDate(r.iv.startDate)} · {measureName(r.iv.focusItem)}
-                  </p>
-                  <select
-                    defaultValue=""
-                    onChange={() => notice('Categorizing is not saved in this prototype.')}
-                    className="mt-3 h-9 w-full rounded-sm border border-line-strong bg-canvas px-2 text-sm"
-                    aria-label={`Categorize ${r.iv.otherName}`}
-                  >
-                    <option value="" disabled>
-                      Categorize as…
-                    </option>
-                    {menu.map((m) => (
-                      <option key={m.type}>{m.type}</option>
-                    ))}
-                    <option>Keep as Other</option>
-                  </select>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="px-6 py-4 text-sm text-ink-soft">HR business partners categorize &ldquo;Other&rdquo; entries so they can join the playbook. None are waiting in your scope.</p>
-          )}
-          <p className="border-t border-line px-6 py-3 text-[12px] text-muted">&ldquo;Other&rdquo; entries can receive verdicts but join the playbook only after they are categorized.</p>
-        </Card>
+              ),
+            )}
+          </tbody>
+        </table>
       </div>
-    </Container>
+    </Card>
+  )
+}
+
+/** Add a menu option, or edit one (its name stays fixed). */
+function OptionForm({ option, taken = [], onCancel, onSaved }: { option?: Option; taken?: string[]; onCancel: () => void; onSaved: (message: string) => void }) {
+  const { meta } = useAuth()
+  const [type, setType] = useState('')
+  const [description, setDescription] = useState(option?.description ?? '')
+  const [definitionOfDone, setDefinitionOfDone] = useState(option?.definitionOfDone ?? '')
+  const [focusItem, setFocusItem] = useState<string>(option?.focusItem ?? '')
+  const [outcome, setOutcome] = useState(option?.outcome ?? '')
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const items = meta.items.filter((i) => i.id !== 'Q00')
+
+  const problem = () => {
+    const name = type.trim()
+    if (!option) {
+      if (name.length < 3 || name.length > 60) return 'Give the option a name of 3 to 60 characters.'
+      if (name.toLowerCase() === 'other') return '“Other” is always available, so it cannot be added.'
+      if (taken.some((t) => t.toLowerCase() === name.toLowerCase())) return 'A menu option with that name exists.'
+    }
+    const d = description.trim()
+    if (d.length < 5 || d.length > 300) return 'Describe what the team does in 5 to 300 characters.'
+    const done = definitionOfDone.trim()
+    if (done.length < 5 || done.length > 300) return 'Give a definition of done of 5 to 300 characters.'
+    if (!focusItem) return 'Choose a suggested focus item.'
+    if (!outcome) return 'Choose a suggested intended outcome.'
+    return null
+  }
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    const issue = problem()
+    setError(issue)
+    if (issue) return
+    const fields = { description: description.trim(), definitionOfDone: definitionOfDone.trim(), focusItem, outcome }
+    const changes: Partial<typeof fields> = {}
+    if (option) {
+      if (fields.description !== option.description) changes.description = fields.description
+      if (fields.definitionOfDone !== option.definitionOfDone) changes.definitionOfDone = fields.definitionOfDone
+      if (fields.focusItem !== option.focusItem) changes.focusItem = fields.focusItem
+      if (fields.outcome !== option.outcome) changes.outcome = fields.outcome
+      if (!Object.keys(changes).length) return onCancel()
+    }
+    setSaving(true)
+    try {
+      if (option) {
+        await api(`/menu/${option.id}`, { method: 'PATCH', body: changes })
+        onSaved(`${option.type} updated.`)
+      } else {
+        await api('/menu', { body: { type: type.trim(), ...fields } })
+        onSaved(`${type.trim()} added. Teams can log it now.`)
+      }
+    } catch (err) {
+      setError(errorText(err, 'The server could not be reached. Check your connection and try again.'))
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="space-y-4">
+      {!option && (
+        <label className="block max-w-md">
+          <span className={labelCls}>Name</span>
+          <input value={type} onChange={(e) => setType(e.target.value)} maxLength={60} placeholder="For example: Peer feedback circles" className={cx(control, 'h-11 sm:h-10')} />
+        </label>
+      )}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <label className="block">
+          <span className={labelCls}>What the team does</span>
+          <textarea rows={3} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} className={cx(control, 'py-2')} />
+        </label>
+        <label className="block">
+          <span className={labelCls}>Definition of done</span>
+          <textarea rows={3} maxLength={300} value={definitionOfDone} onChange={(e) => setDefinitionOfDone(e.target.value)} className={cx(control, 'py-2')} />
+        </label>
+        <label className="block">
+          <span className={labelCls}>Suggested focus item</span>
+          <select value={focusItem} onChange={(e) => setFocusItem(e.target.value)} className={cx(control, 'h-11 sm:h-10')}>
+            {!focusItem && (
+              <option value="" disabled>
+                Choose a focus item
+              </option>
+            )}
+            {items.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.id} {i.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className={labelCls}>Suggested intended outcome</span>
+          <select value={outcome} onChange={(e) => setOutcome(e.target.value)} className={cx(control, 'h-11 sm:h-10')}>
+            {!outcome && (
+              <option value="" disabled>
+                Choose an outcome
+              </option>
+            )}
+            {meta.outcomes.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.intendedOutcome}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {error && <Alert>{error}</Alert>}
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" disabled={saving}>
+          {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+          {option ? 'Save changes' : 'Add option'}
+        </Button>
+        <Button variant="secondary" onClick={onCancel} disabled={saving}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+function Uncategorized({ entries, menu, onChanged }: { entries: Entry[]; menu: Option[]; onChanged: (message: string) => void }) {
+  const sorted = [...entries].sort((a, b) => a.teamName.localeCompare(b.teamName, 'en', { numeric: true }) || a.startDate.localeCompare(b.startDate))
+  return (
+    <section aria-labelledby="menu-uncategorized">
+      <h2 id="menu-uncategorized" className="font-serif text-[22px] leading-tight text-ink">
+        &ldquo;Other&rdquo; entries to categorize
+      </h2>
+      <p className="mt-1 text-[13px] text-ink-soft">They can get verdicts now and join the playbook once categorized.</p>
+      {sorted.length ? (
+        <Card className="mt-4">
+          <ul className="divide-y divide-line">
+            {sorted.map((e) => (
+              <EntryRow key={e.id} entry={e} menu={menu} onDone={onChanged} />
+            ))}
+          </ul>
+        </Card>
+      ) : (
+        <EmptyState
+          className="mt-4"
+          title="Nothing waiting to be categorized"
+          text="Every “Other” entry in your units has a category. When a team logs a new one, it appears here so you can add it to the playbook."
+        />
+      )}
+    </section>
+  )
+}
+
+function EntryRow({ entry, menu, onDone }: { entry: Entry; menu: Option[]; onDone: (message: string) => void }) {
+  const toast = useToast()
+  const [category, setCategory] = useState('')
+  const [saving, setSaving] = useState(false)
+  const name = entry.otherName ?? 'Unnamed entry'
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      const res = await api<{ category: string }>(`/interventions/${entry.id}/categorize`, { body: { category } })
+      onDone(`${name} is now categorized as ${res.category}.`)
+    } catch (e) {
+      toast(errorText(e, 'The category could not be saved. Try again.'), 'error')
+      setSaving(false)
+    }
+  }
+
+  return (
+    <li className="flex flex-col gap-3 px-5 py-4 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-6">
+      <div className="min-w-0">
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <Tag className="h-4 w-4 shrink-0 text-info" aria-hidden />
+          <Link to={`/interventions/${entry.id}`}>{name}</Link>
+        </p>
+        <p className="mt-0.5 text-[13px] text-ink-soft">
+          {entry.teamName} · started {formatShortDate(entry.startDate)} · {measureName(entry.focusItem)}
+        </p>
+      </div>
+      <div className="flex gap-2 md:shrink-0">
+        <select
+          aria-label={`Category for ${name}`}
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          className="h-10 min-w-0 flex-1 rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong sm:text-sm md:w-60 md:flex-none"
+        >
+          <option value="">Categorize as…</option>
+          {menu.map((m) => (
+            <option key={m.id} value={m.type}>
+              {m.type}
+              {m.status === 'Retired' ? ' (retired)' : ''}
+            </option>
+          ))}
+        </select>
+        <Button onClick={save} disabled={!category || saving}>
+          {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+          Categorize
+        </Button>
+      </div>
+    </li>
   )
 }

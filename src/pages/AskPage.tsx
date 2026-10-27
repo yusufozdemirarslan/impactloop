@@ -1,124 +1,279 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowRight, Database, MessageSquareText, Send, ShieldOff, Sparkles } from 'lucide-react'
-import { useRole } from '../components/layout/RoleContext'
-import {
-  getAskScript,
-  getIntervention,
-  getInterventionChart,
-  getOrg,
-  getRankedPlaybook,
-  getTeamResults,
-  getTeamTrend,
-  measureName,
-  FUNCTIONS,
-} from '../lib/api'
-import type { AskScriptItem } from '../lib/api'
-import { formatDate } from '../lib/dates'
-import { formatChange, formatRange } from '../lib/rules'
-import { ButtonLink, Card, Chip, Container, cx, Eyebrow, TextLink } from '../components/ui/primitives'
-import { ConfidenceMeter, RateFlag, TierBadge, VerdictBadge } from '../components/ui/verdict'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, MessageSquareText, PauseCircle, Plus, Send, ShieldAlert, Sparkles, Undo2 } from 'lucide-react'
+import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type InterventionChart, type ShownAssessment } from '../types'
+import { api, ApiError, useApi } from '../lib/api'
+import { formatDate } from '../lib/format'
+import { useAuth } from '../components/layout/AuthContext'
+import { Button, Card, Chip, Container, cx, Eyebrow, PageHeader, SuppressedPanel, Tabs, TextLink } from '../components/ui/primitives'
+import { EmptyState, ErrorState, LoadingState } from '../components/ui/states'
+import { CaveatsList, ConfidenceMeter, DiscussionQuestions, NextStepCard, RateFlag, ResultLineRow, ShowYourWork, TierBadge, VerdictBadge, VerdictCard } from '../components/ui/verdict'
 import { BeforeAfterChart, TrendChart, VerdictBars } from '../components/charts/charts'
-import { useDemoNotice } from '../components/ui/DemoNotice'
+
+// The last conversation is remembered per user in this browser, so a returning asker sees reviewer
+// outcomes (such as a retraction) on the answers they asked. The server keeps the conversation itself.
+const storageKey = (userId: number) => `impactloop.ask.conversation.${userId}`
+
+function readConversation(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function saveConversation(key: string, id: string | null) {
+  try {
+    if (id) window.localStorage.setItem(key, id)
+    else window.localStorage.removeItem(key)
+  } catch {
+    // Storage blocked: the conversation simply is not restored next time.
+  }
+}
+
+/** History rows and fresh answers merged by id, newest first. History wins: it carries reviewer outcomes. */
+function mergeTurns(history: AnswerDto[], local: AnswerDto[]) {
+  const byId = new Map<number, AnswerDto>()
+  for (const t of local) byId.set(t.id, t)
+  for (const t of history) byId.set(t.id, { ...byId.get(t.id), ...t })
+  return [...byId.values()].sort((a, b) => b.id - a.id)
+}
 
 export default function AskPage() {
-  const { role, user } = useRole()
-  const script = getAskScript(role)
-  const notice = useDemoNotice()
-  const [asked, setAsked] = useState<string[]>(() => (script[0] ? [script[0].id] : []))
+  const { user } = useAuth()
+  const key = storageKey(user.id)
+  const [restoreId] = useState(() => readConversation(key))
+  const [restoring, setRestoring] = useState(restoreId !== null)
+  const history = useApi<{ turns: AnswerDto[] }>(restoring && restoreId ? `/ask/history?conversationId=${encodeURIComponent(restoreId)}` : null)
+  const suggestions = useApi<{ suggestions: string[] }>('/ask/suggestions')
+
+  const [conversationId, setConversationId] = useState<string | null>(restoreId)
+  const [turns, setTurns] = useState<AnswerDto[]>([])
   const [draft, setDraft] = useState('')
-  const endRef = useRef<HTMLDivElement>(null)
-  const first = useRef(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [paused, setPaused] = useState<string | null>(null)
+  const [latestId, setLatestId] = useState<number | null>(null)
+  const boxRef = useRef<HTMLTextAreaElement>(null)
+  const latestRef = useRef<HTMLElement>(null)
 
+  const thread = mergeTurns(restoring ? (history.data?.turns ?? []) : [], turns)
+  const loadingHistory = restoring && history.loading && !history.data
+  const newest = thread[0]
+  const awaitingClarification = newest?.answerType === 'clarify' && !newest.retracted
+
+  // Bring a new answer into view only when it landed off screen (for example after "Ask again" further down).
   useEffect(() => {
-    if (first.current) {
-      first.current = false
-      return
+    const el = latestRef.current
+    if (latestId === null || !el) return
+    const top = el.getBoundingClientRect().top
+    if (top < 80 || top > window.innerHeight - 160) {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
     }
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [asked])
+  }, [latestId])
 
-  const ask = (id: string) => setAsked((a) => (a.includes(id) ? a : [...a, id]))
+  const ask = async (text: string) => {
+    const question = text.trim()
+    if (busy || question.length < 3) return
+    setDraft(question)
+    setBusy(true)
+    setError(null)
+    setPaused(null)
+    try {
+      const answer = await api<AnswerDto>('/ask', { body: conversationId ? { question, conversationId } : { question } })
+      setTurns((t) => [...t.filter((x) => x.id !== answer.id), answer])
+      setConversationId(answer.conversationId)
+      saveConversation(key, answer.conversationId)
+      setLatestId(answer.id)
+      setDraft('')
+    } catch (e) {
+      if (e instanceof ApiError && e.body.code === 'AI_UNAVAILABLE') setPaused(e.message)
+      else setError(e instanceof ApiError ? e.message : 'The server could not be reached. Check your connection and try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const startOver = () => {
+    setTurns([])
+    setConversationId(null)
+    setRestoring(false)
+    setLatestId(null)
+    setError(null)
+    setPaused(null)
+    setDraft('')
+    saveConversation(key, null)
+    boxRef.current?.focus()
+  }
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    notice('Typed questions are not answered in this prototype. Pick a suggested question to see its scripted answer.')
-    setDraft('')
+    void ask(draft)
+  }
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault()
+      void ask(draft)
+    }
   }
 
   return (
-    <Container className="grid grid-cols-[300px_minmax(0,1fr)] gap-10 pt-10">
-      <aside className="sticky top-[92px] self-start">
-        <Eyebrow tone="brand">Ask ImpactLoop</Eyebrow>
-        <h1 className="mt-2 font-serif text-[32px] leading-tight">Ask about your interventions</h1>
-        <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-          Answers cover {user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Please don&rsquo;t type names.
-        </p>
-        <Eyebrow className="mb-2 mt-8">Suggested questions</Eyebrow>
-        <ul className="space-y-1">
-          {script.map((s, i) => {
-            const done = asked.includes(s.id)
-            return (
-              <li key={s.id}>
-                <button
-                  onClick={() => ask(s.id)}
-                  className={cx(
-                    'group flex w-full gap-3 rounded-sm px-3 py-2.5 text-left text-[13px] leading-snug transition-colors',
-                    done ? 'bg-brand-tint text-ink' : 'text-ink-soft hover:bg-surface',
-                  )}
-                >
-                  <span className={cx('font-serif text-[15px] leading-5', done ? 'text-brand-strong' : 'text-muted')}>{String(i + 1).padStart(2, '0')}</span>
-                  <span>{s.question}</span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      </aside>
+    <Container>
+      <div className="mx-auto max-w-4xl">
+        <PageHeader
+          eyebrow="Ask ImpactLoop"
+          title="Ask about your interventions"
+          description={`Answers cover ${user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Fixed rules produce every number and verdict. Please don’t type names.`}
+          actions={
+            thread.length > 0 ? (
+              <Button variant="secondary" onClick={startOver} disabled={busy}>
+                <Plus className="h-4 w-4" aria-hidden /> New conversation
+              </Button>
+            ) : undefined
+          }
+        />
 
-      <section aria-label="Conversation" className="min-w-0">
-        <div className="space-y-8 pb-6">
-          <AgentBubble>
-            <p className="text-[15px] leading-relaxed text-ink">
-              Hello {user.name.split(' ')[0]}. I can tell you whether a meaningful improvement followed an intervention, how complete it was, what has worked for similar
-              teams, and summarize results for leaders. Fixed, tested rules produce every number and verdict; I explain them.
-            </p>
-          </AgentBubble>
-          {asked.map((id, i) => {
-            const item = script.find((s) => s.id === id)!
-            return (
-              <div key={id} ref={i === asked.length - 1 ? endRef : undefined} className="scroll-mt-28 space-y-4">
-                <UserBubble text={item.question} />
-                <AgentBubble>
-                  <Answer item={item} />
-                </AgentBubble>
-              </div>
-            )
-          })}
-        </div>
-        <form onSubmit={submit} className="border-t border-line bg-canvas py-4">
-          <div className="flex items-center gap-3 rounded-sm border border-line-strong px-4 focus-within:border-brand-strong">
-            <MessageSquareText className="h-5 w-5 text-muted" aria-hidden />
-            <input
+        <form onSubmit={submit} className="rounded-sm border border-line-strong bg-canvas transition-colors focus-within:border-brand-strong">
+          <label htmlFor="ask-question" className="sr-only">
+            Your question
+          </label>
+          <div className="flex items-start gap-3 px-4 pt-3">
+            <MessageSquareText className="mt-0.5 hidden h-5 w-5 shrink-0 text-muted sm:block" aria-hidden />
+            <textarea
+              id="ask-question"
+              ref={boxRef}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="Ask about an intervention, a team, or the playbook"
-              className="h-12 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted"
-              aria-label="Your question"
+              onKeyDown={onKeyDown}
+              readOnly={busy}
+              rows={2}
+              maxLength={500}
+              placeholder={awaitingClarification ? 'Answer the question below' : 'Ask about an intervention, a team, or the playbook'}
+              aria-describedby="ask-hint"
+              className="field-sizing-content max-h-48 min-h-[52px] w-full resize-none bg-transparent text-[15px] leading-relaxed text-ink outline-none placeholder:text-muted"
             />
-            <button type="submit" className="flex h-9 items-center gap-1.5 rounded-sm bg-brand-strong px-3 text-[13px] font-semibold text-on-dark hover:bg-brand-hover">
-              <Send className="h-4 w-4" aria-hidden /> Ask
+          </div>
+          <div className="flex items-center justify-end gap-3 px-3 pb-3 pt-1 sm:justify-between sm:pl-12">
+            <p id="ask-hint" className="hidden text-[12px] text-muted sm:block">
+              Enter to ask · Shift+Enter for a new line
+            </p>
+            <button
+              type="submit"
+              disabled={busy || draft.trim().length < 3}
+              className={cx(
+                'flex h-9 shrink-0 items-center gap-1.5 rounded-sm bg-brand-strong px-3 text-[13px] font-semibold text-on-dark hover:bg-brand-hover',
+                busy ? 'cursor-wait' : 'disabled:cursor-not-allowed disabled:opacity-50',
+              )}
+            >
+              {busy ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Checking the data...
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4" aria-hidden /> Ask
+                </>
+              )}
             </button>
           </div>
-          <p className="mt-2 text-[12px] text-muted">Answers use synthetic, team-level data only. ImpactLoop never reports below team level or claims proof of causation.</p>
         </form>
-      </section>
+        <p className="sr-only" aria-live="polite">
+          {busy ? 'Checking the data.' : latestId !== null ? 'Answer ready below the question box.' : ''}
+        </p>
+
+        {paused && <PausedPanel message={paused} />}
+        {error && <AskError message={error} />}
+
+        {thread.length === 0 && !loadingHistory && <Suggestions state={suggestions} onAsk={ask} busy={busy} />}
+        {loadingHistory && <LoadingState label="Loading your last conversation" className="py-10" />}
+        {restoring && history.error && <ErrorState error={history.error} onRetry={history.reload} className="mt-8" />}
+
+        {thread.length > 0 && (
+          <section aria-label="Conversation, newest first" className="mt-10 divide-y divide-line">
+            {thread.map((t) => (
+              <article key={t.id} ref={t.id === latestId ? latestRef : undefined} className="scroll-mt-24 space-y-4 py-8 first:pt-0">
+                <UserBubble text={t.question} />
+                <AgentBubble>{t.retracted ? <RetractedNotice onAskAgain={() => void ask(t.question)} busy={busy} /> : <AnswerView answer={t} />}</AgentBubble>
+              </article>
+            ))}
+          </section>
+        )}
+      </div>
     </Container>
   )
 }
 
+// ---------------------------------------------------------------- page-level states
+
+function Suggestions({ state, onAsk, busy }: { state: ReturnType<typeof useApi<{ suggestions: string[] }>>; onAsk: (q: string) => void; busy: boolean }) {
+  return (
+    <section aria-label="Suggested questions" className="mt-8">
+      <Eyebrow className="mb-3">Suggested questions</Eyebrow>
+      {state.error ? (
+        <ErrorState error={state.error} onRetry={state.reload} />
+      ) : state.loading && !state.data ? (
+        <LoadingState label="Loading suggestions" className="py-3" />
+      ) : !state.data?.suggestions.length ? (
+        <EmptyState title="No suggestions yet" text="Suggestions come from your teams’ logged interventions. Type your own question above, or log an intervention first." />
+      ) : (
+        <ul className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          {state.data.suggestions.map((q) => (
+            <li key={q}>
+              <button
+                onClick={() => onAsk(q)}
+                disabled={busy}
+                className="w-full rounded-sm border border-line-strong bg-canvas px-3.5 py-2.5 text-left text-[14px] leading-snug text-ink-soft transition-colors hover:border-brand-strong hover:bg-brand-tint hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+              >
+                {q}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function PausedPanel({ message }: { message: string }) {
+  // The server's message starts with "Ask is paused"; the heading already says so.
+  const rest = message.replace(/^Ask is paused(?::|\s+because)?\s*/i, '')
+  const detail = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : 'The AI service is unavailable right now.'
+  return (
+    <div role="status" className="mt-4 flex items-start gap-3 rounded-sm border border-line bg-surface-raised p-4 sm:p-5">
+      <PauseCircle className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
+      <div>
+        <p className="text-sm font-semibold text-ink">Ask is paused</p>
+        <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+          {detail}
+          {/other screen/i.test(detail) ? '' : ' Every other screen still works.'}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+          <TextLink to="/interventions">Go to interventions</TextLink>
+          <TextLink to="/teams">Go to team results</TextLink>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function AskError({ message }: { message: string }) {
+  return (
+    <div role="alert" className="mt-4 flex items-start gap-3 rounded-sm border border-danger-tint bg-canvas p-4">
+      <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden />
+      <div>
+        <p className="text-sm font-semibold text-ink">The question could not be answered</p>
+        <p className="mt-1 text-sm text-ink-soft">{message}</p>
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- conversation
+
 function UserBubble({ text }: { text: string }) {
   return (
     <div className="flex justify-end">
-      <p className="max-w-[75%] rounded-sm bg-ink px-4 py-3 text-[15px] leading-relaxed text-on-dark">{text}</p>
+      <p className="max-w-[85%] whitespace-pre-line break-words rounded-sm bg-ink px-4 py-3 text-[15px] leading-relaxed text-on-dark sm:max-w-[75%]">{text}</p>
     </div>
   )
 }
@@ -126,7 +281,7 @@ function UserBubble({ text }: { text: string }) {
 function AgentBubble({ children }: { children: ReactNode }) {
   return (
     <div className="flex gap-3">
-      <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-brand-strong" aria-hidden>
+      <span className="mt-1 hidden h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-brand-strong sm:flex" aria-hidden>
         <Sparkles className="h-4 w-4" />
       </span>
       <div className="min-w-0 flex-1">{children}</div>
@@ -134,278 +289,380 @@ function AgentBubble({ children }: { children: ReactNode }) {
   )
 }
 
-function Meta({ item }: { item: AskScriptItem }) {
+function Collapsible({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2 text-[13px] text-ink-soft">
-      <Chip tone="outline">{item.answerType}</Chip>
-      <span>You asked about: {item.restatement}</span>
+    <details className="group border-t border-line first:border-t-0">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold text-ink hover:text-brand-strong [&::-webkit-details-marker]:hidden">
+        <span>{title}</span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="pb-4">{children}</div>
+    </details>
+  )
+}
+
+function RetractedNotice({ onAskAgain, busy }: { onAskAgain: () => void; busy: boolean }) {
+  return (
+    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised p-4">
+      <Undo2 className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
+      <div>
+        <p className="text-sm font-semibold text-ink">Retracted by a reviewer</p>
+        <p className="mt-1 text-sm leading-relaxed text-ink-soft">A reviewer removed this answer after checking it, so it is no longer shown.</p>
+        <Button variant="secondary" size="sm" className="mt-3" onClick={onAskAgain} disabled={busy}>
+          Ask again
+        </Button>
+      </div>
     </div>
   )
 }
 
-function DataUsed({ text }: { text: string }) {
-  const org = getOrg()
+function AnswerView({ answer }: { answer: AnswerDto }) {
+  const notes = answer.notes ?? []
+  const withheld = answer.checkStatus === 'withheld'
   return (
-    <p className="mt-4 flex items-start gap-2 border-t border-line pt-3 text-[12px] leading-relaxed text-muted">
-      <Database className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span>
-        Data used: {text} {org.ruleVersion} · {org.dataVersion} · synthetic data.
-      </span>
-    </p>
+    <div className="space-y-4">
+      {answer.restatement && <p className="break-words text-[13px] leading-snug text-muted">{answer.restatement}</p>}
+      {withheld ? (
+        <WithheldNotice notes={notes} />
+      ) : (
+        <>
+          {notes.length > 0 && (
+            <ul className="space-y-2">
+              {notes.map((n) => (
+                <li key={n} className="flex items-start gap-2 rounded-sm bg-surface-raised px-3 py-2 text-[13px] leading-snug text-ink-soft">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
+                  {n}
+                </li>
+              ))}
+            </ul>
+          )}
+          <AnswerContent answer={answer} />
+        </>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+        <div className="min-w-0 flex-1">
+          <RateFlag answerId={answer.id} />
+        </div>
+        <Chip tone="neutral">Synthetic data</Chip>
+      </div>
+    </div>
   )
 }
 
-function Answer({ item }: { item: AskScriptItem }) {
-  const a = item.answer
-  switch (a.kind) {
-    case 'verdict':
-      return <VerdictAnswer item={item} id={a.interventionId} chartKind={a.chart} withPlaybook={a.withPlaybook} />
-    case 'status':
-      return <StatusAnswer item={item} ids={a.interventionIds} />
-    case 'completion':
-      return <CompletionAnswer item={item} id={a.interventionId} />
-    case 'playbook':
-      return <PlaybookAnswer item={item} />
-    case 'focus-choice':
-      return <FocusAnswer item={item} teamId={a.teamId} />
-    case 'decline':
-      return (
-        <Card className="p-5">
-          <Meta item={item} />
-          <p className="font-serif text-[20px] leading-snug">I can&rsquo;t answer that one.</p>
-          <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{a.reason}</p>
-          <p className="mt-3 text-[15px] leading-relaxed text-ink">{a.alternative}</p>
-          <TextLink to={a.altLink} className="mt-3">
-            {a.altLabel}
-          </TextLink>
-        </Card>
-      )
-    case 'summary':
-      return (
-        <Card className="p-5">
-          <Meta item={item} />
-          <p className="text-[15px] leading-relaxed text-ink">
-            The Q3 2026 leadership summary is ready as a draft for your units. It names no team or person, shows no money figures, and every figure covers at least 4 teams. You can
-            edit its connecting wording and approve it for leaders.
-          </p>
-          <ButtonLink to="/summary" className="mt-4">
-            Open the leadership summary <ArrowRight className="h-4 w-4" aria-hidden />
-          </ButtonLink>
-          <DataUsed text="every intervention started by September 30, 2026 in Ashford Center and Bellmont Center, with verdicts as of Q3 2026." />
-        </Card>
-      )
-  }
-}
-
-function VerdictAnswer({ item, id, chartKind, withPlaybook }: { item: AskScriptItem; id: string; chartKind: 'outcome' | 'focus'; withPlaybook?: boolean }) {
-  const row = getIntervention(id)!
-  const { a, iv, team } = row
-  const chart = getInterventionChart(id, chartKind === 'outcome' ? iv.outcome : iv.focusItem)
+function WithheldNotice({ notes }: { notes: string[] }) {
+  const lines = notes.length ? notes : ['It may have shown information outside your scope or below the privacy minimum. A reviewer will check it.']
   return (
-    <Card className="p-5">
-      <Meta item={item} />
-      <div className="flex flex-wrap items-center gap-3">
-        <VerdictBadge a={a} />
-        <TierBadge a={a} />
-        <ConfidenceMeter confidence={a.confidence} />
-      </div>
-      {a.matchedSimilarTeams && <p className="mt-2 text-sm font-semibold text-caution">Change matched similar teams.</p>}
-      <p className="mt-3 text-[15px] leading-relaxed text-ink">{a.explanation}</p>
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        {a.lines.map((l) => (
-          <div key={l.measure} className="rounded-sm bg-surface-raised px-4 py-3">
-            <Eyebrow>{l.role}</Eyebrow>
-            <p className="mt-0.5 text-[13px] font-semibold text-ink">{l.measureName}</p>
-            <p className="tabular mt-1 font-serif text-[22px] leading-none">{formatChange(l.estimate, l.decimals, l.unit)}</p>
-            <p className="tabular mt-1 text-[12px] text-muted">
-              Likely range {formatRange(l.low, l.high, l.decimals)} · {l.direction}
-            </p>
-          </div>
+    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised p-4">
+      <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
+      <div>
+        <p className="text-sm font-semibold text-ink">Answer withheld</p>
+        {lines.map((n) => (
+          <p key={n} className="mt-1 text-sm leading-relaxed text-ink-soft">
+            {n}
+          </p>
         ))}
       </div>
-      {chart && (
-        <div className="mt-5 rounded-sm border border-line p-4">
-          <BeforeAfterChart chart={chart} height={200} teamLabel={team.name} />
+    </div>
+  )
+}
+
+function AnswerContent({ answer }: { answer: AnswerDto }) {
+  const verdicts = answer.verdicts ?? []
+  const library = answer.library ?? []
+  const verdictType = answer.answerType === 'verdict' || answer.answerType === 'completion'
+  const single = verdictType && verdicts.length === 1
+  const several = verdictType && verdicts.length > 1
+  const clarify = answer.answerType === 'clarify'
+  const showExplanation = !!answer.explanation && !single && !(clarify && answer.explanation === answer.clarifyingQuestion)
+  return (
+    <>
+      {showExplanation && (
+        <div>
+          <p className="max-w-2xl break-words text-[15px] leading-relaxed text-ink">{answer.explanation}</p>
+          {several && <p className="mt-1 text-[12px] text-muted">{answer.explanationSource === 'ai' ? 'AI-written explanation of fixed results · passed the answer check' : 'Rule-based explanation of fixed results'}</p>}
         </div>
       )}
-      <div className="mt-5 grid grid-cols-2 gap-5">
-        <div>
-          <Eyebrow className="mb-1.5">Recommended next step</Eyebrow>
-          <p className="text-[15px] font-semibold text-ink">{a.nextStep}</p>
-          <p className="mt-1 text-[13px] text-ink-soft">{a.nextStepReason} The manager and team decide.</p>
+      {answer.clarifyingQuestion && (
+        <div className="rounded-sm border-l-[3px] border-brand bg-brand-tint px-5 py-4">
+          <Eyebrow tone="brand">One question first</Eyebrow>
+          <p className="mt-1 font-serif text-[20px] leading-snug text-ink">{answer.clarifyingQuestion}</p>
+          <p className="mt-1 text-sm text-ink-soft">Type your answer in the question box above.</p>
         </div>
-        <div>
-          <Eyebrow className="mb-1.5">Caveats</Eyebrow>
-          <ul className="space-y-1 text-[13px] text-ink-soft">
-            {a.caveats.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
+      )}
+      {single && <VerdictBlock v={verdicts[0]} answer={answer} single />}
+      {several && (
+        <div className="space-y-8">
+          {/* Teams are listed alphabetically, never ranked. */}
+          {[...verdicts].sort((x, y) => x.teamName.localeCompare(y.teamName) || x.typeLabel.localeCompare(y.typeLabel)).map((v) => (
+            <VerdictBlock key={v.interventionId} v={v} answer={answer} />
+          ))}
         </div>
-      </div>
-      {withPlaybook && <PlaybookMini />}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <TextLink to={`/interventions/${id}`}>Full verdict, discussion questions, and show your work</TextLink>
-        <RateFlag />
-      </div>
-      <DataUsed
-        text={`${team.name} quarterly ${measureName(iv.focusItem)} and ${measureName(iv.outcome).toLowerCase()}, baseline ${a.plan.baseline[0].replace(/(\d{4})Q(\d)/, 'Q$2 $1')} to ${a.plan.baseline[3].replace(/(\d{4})Q(\d)/, 'Q$2 $1')}, ${a.plan.after.length} after quarters${a.comparison?.defensible ? `, comparison group of ${a.comparison.teams} similar teams (unnamed average)` : ''}.`}
-      />
-    </Card>
+      )}
+      {answer.trend && <TrendBlock trend={answer.trend} />}
+      {answer.playbook && <PlaybookBlock pb={answer.playbook} focusChoice={answer.answerType === 'general'} />}
+      {answer.summary && <SummaryBlock summary={answer.summary} />}
+      {library.length > 0 && <LibraryBlock entries={library} />}
+      {answer.decline && (
+        <div className="rounded-sm border border-line bg-surface-raised p-4 sm:p-5">
+          <p className="text-sm font-semibold text-ink">Why ImpactLoop does not answer this</p>
+          <p className="mt-1 text-sm leading-relaxed text-ink-soft">{answer.decline.reason}</p>
+          <p className="mt-3 text-sm font-semibold text-ink">What you can ask instead</p>
+          <p className="mt-1 text-sm leading-relaxed text-ink-soft">{answer.decline.alternative}</p>
+        </div>
+      )}
+    </>
   )
 }
 
-function PlaybookMini() {
-  const { shown } = getRankedPlaybook('Customer service')
+// ---------------------------------------------------------------- verdict and completion answers
+
+function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer: AnswerDto; single?: boolean }) {
+  const { user, meta } = useAuth()
+  const hidden = v.assessment.state === 'not-reportable'
+  const a: ShownAssessment = single ? { ...v.assessment, explanation: answer.explanation ?? v.assessment.explanation } : v.assessment
+  const descriptive = a.state !== 'verdict' || !!a.paused
+  const details: { key: string; title: ReactNode; body: ReactNode }[] = []
+  if (!hidden && a.caveats.length)
+    details.push({
+      key: 'caveats',
+      title: (
+        <>
+          Caveats <span className="font-normal text-muted">{a.caveats.length}</span>
+        </>
+      ),
+      body: <CaveatsList a={a} />,
+    })
+  if (!hidden) details.push({ key: 'work', title: 'Show your work', body: <ShowYourWork a={a} /> })
+  if (v.discussion) details.push({ key: 'discussion', title: 'Discussion questions', body: <DiscussionQuestions discussion={v.discussion} reviewQuestions={meta.reviewQuestions} notice={meta.gallupNotice} /> })
+
   return (
-    <div className="mt-5 rounded-sm border border-line p-4">
-      <p className="text-sm font-semibold text-ink">What has worked for similar teams: customer service playbook</p>
-      <ol className="mt-3 space-y-2">
-        {shown.map((c, i) => (
-          <li key={c.type} className="flex items-baseline gap-3 text-[13px]">
-            <span className="font-serif text-[16px] text-brand-strong">{String(i + 1).padStart(2, '0')}</span>
-            <span className="flex-1 font-semibold text-ink">{c.type}</span>
-            <span className="tabular text-ink-soft">
-              {c.counts['Meaningful improvement']} of {c.teams} teams with a meaningful improvement
+    // On phones, result lines stack (estimate under its description) so the description keeps a readable width.
+    <section aria-label={`${v.typeLabel} on ${v.teamName}`} className="space-y-4 max-sm:[&_.divide-y>.grid]:grid-cols-1 max-sm:[&_.divide-y>.grid>.text-right]:text-left">
+      {single ? (
+        <>
+          <Eyebrow>
+            {v.teamName} · {v.typeLabel}
+          </Eyebrow>
+          {/* Not reportable: the privacy panel below states the reason, so the card does not repeat it. */}
+          <VerdictCard a={hidden ? { ...a, missing: [] } : a} source={answer.explanationSource} />
+        </>
+      ) : (
+        <Card className="px-4 py-4 sm:px-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <p className="font-semibold text-ink">
+              {v.teamName} · {v.typeLabel}
+            </p>
+            {/* Long state labels (for example under reviewer modes) wrap instead of overflowing a phone screen. */}
+            <span className="max-w-full [&>span]:whitespace-normal!">
+              <VerdictBadge a={a} size="sm" />
             </span>
-          </li>
-        ))}
-      </ol>
-      <TextLink to="/playbook" className="mt-3">
-        Open the playbook
-      </TextLink>
+          </div>
+          {!hidden && (
+            <>
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                <TierBadge a={a} />
+                {a.confidence && <ConfidenceMeter confidence={a.confidence} />}
+              </div>
+              {a.lines.length > 0 && (
+                <div className="mt-2 divide-y divide-line">
+                  {a.lines.map((l) => (
+                    <ResultLineRow key={l.measure} line={l} tier={a.tier} descriptive={descriptive} />
+                  ))}
+                </div>
+              )}
+              {a.missing.length > 0 && (
+                <ul className="mt-2 space-y-1 text-[13px] leading-snug text-ink-soft">
+                  {a.missing.map((m) => (
+                    <li key={m}>{m}</li>
+                  ))}
+                </ul>
+              )}
+              {a.earliestVerdictDate && <p className="mt-2 text-[13px] font-semibold text-ink">Earliest verdict date: {formatDate(a.earliestVerdictDate)}</p>}
+            </>
+          )}
+        </Card>
+      )}
+
+      {hidden ? (
+        <PrivacyPanel teamName={v.teamName} reason={v.assessment.missing[0]} />
+      ) : (
+        v.charts.length > 0 && (
+          <Card className="p-4 sm:p-5">
+            <ChartSwitcher charts={v.charts} teamName={v.teamName} />
+          </Card>
+        )
+      )}
+      <NextStepCard a={a} />
+      {details.length > 0 && (
+        <div className="rounded-sm border border-line px-4 sm:px-5">
+          {details.map((d) => (
+            <Collapsible key={d.key} title={d.title}>
+              {d.body}
+            </Collapsible>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <TextLink to={`/interventions/${v.interventionId}`}>Open intervention</TextLink>
+        {a.state === 'completion-unknown' && user.screens.includes('checkins') && <TextLink to="/check-ins">Record the check-in</TextLink>}
+      </div>
+    </section>
+  )
+}
+
+/**
+ * Privacy panel for a not-reportable result. The shared panel's wording assumes the team has fewer than
+ * 4 members; when the server gives another privacy reason (too few survey responses), that reason is shown.
+ */
+function PrivacyPanel({ teamName, reason }: { teamName: string; reason?: string }) {
+  if (!reason || /members/i.test(reason)) return <SuppressedPanel teamName={teamName} compact />
+  return (
+    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised p-4">
+      <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
+      <div>
+        <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
+        <p className="mt-1 text-sm leading-relaxed text-ink-soft">{reason} The team can still log interventions and record check-ins.</p>
+      </div>
     </div>
   )
 }
 
-function StatusAnswer({ item, ids }: { item: AskScriptItem; ids: string[] }) {
+function ChartSwitcher({ charts, teamName }: { charts: InterventionChart[]; teamName: string }) {
+  const [tab, setTab] = useState('0')
+  const chart = charts[Number(tab)] ?? charts[0]
+  const plotted = chart.points.some((p) => typeof p.team === 'number')
   return (
-    <Card className="p-5">
-      <Meta item={item} />
-      <div className="space-y-4">
-        {ids.map((id) => {
-          const r = getIntervention(id)!
-          return (
-            <div key={id} className="rounded-sm border border-line p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="font-semibold text-ink">
-                  {r.team.name} · {r.typeLabel}
-                </p>
-                <VerdictBadge a={r.a} />
-              </div>
-              {r.a.state === 'not-reportable' ? (
-                <p className="mt-2 flex gap-2 text-[14px] leading-relaxed text-ink-soft">
-                  <ShieldOff className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
-                  {r.a.explanation}
-                </p>
-              ) : (
-                <>
-                  <p className="mt-2 text-[14px] leading-relaxed text-ink-soft">{r.a.explanation}</p>
-                  {r.a.missing.map((m) => (
-                    <p key={m} className="mt-1 text-[13px] text-ink-soft">
-                      {m}
-                    </p>
-                  ))}
-                  {r.a.earliestVerdictDate && <p className="mt-2 text-[14px] font-semibold text-ink">Earliest verdict date: {formatDate(r.a.earliestVerdictDate)}</p>}
-                </>
-              )}
-              <p className="mt-2 text-[13px] text-ink">
-                Next step: <span className="font-semibold">{r.a.nextStep}</span>
-              </p>
-            </div>
-          )
-        })}
-      </div>
-      <DataUsed text="check-ins and quarterly team-level results; Team K is excluded under the privacy minimum." />
-    </Card>
+    <div>
+      {charts.length > 1 && (
+        <div className="mb-4">
+          <Tabs label="Chart measure" value={tab} onChange={setTab} options={charts.map((c, i) => ({ value: String(i), label: c.role }))} />
+        </div>
+      )}
+      {plotted ? <BeforeAfterChart chart={chart} teamLabel={teamName} height={220} /> : <p className="text-sm text-ink-soft">No reportable values for {chart.name} yet, so there is nothing to chart.</p>}
+    </div>
   )
 }
 
-function CompletionAnswer({ item, id }: { item: AskScriptItem; id: string }) {
-  const r = getIntervention(id)!
-  const recorded = r.iv.checkIns.filter((c) => c.recorded)
+// ---------------------------------------------------------------- other answer types
+
+function trendFormat(measure: string) {
+  if (measure === 'work_completed') return { decimals: 0, suffix: '' }
+  return { decimals: measureMeta(measure).decimals, suffix: measure === 'turnover' || measure === 'absenteeism' || measure === 'response' ? '%' : '' }
+}
+
+function TrendBlock({ trend }: { trend: NonNullable<AnswerDto['trend']> }) {
+  if (trend.suppressed) return <SuppressedPanel teamName={trend.teamName} />
+  const { decimals, suffix } = trendFormat(trend.measure)
+  const data = trend.points.map((p) => ({ label: p.label, value: p.value }))
+  const known = data.filter((d): d is { label: string; value: number } => typeof d.value === 'number')
+  const latest = known[known.length - 1]
+  const title = `${trend.measureName} by ${trend.granularity}`
+  if (!latest)
+    return (
+      <EmptyState
+        title="Nothing to chart yet"
+        text={`${trend.teamName} has no reportable values for ${trend.measureName} in this period. The team results view shows every other measure.`}
+        action={<TextLink to={`/teams/${trend.teamId}`}>Open team results</TextLink>}
+      />
+    )
   return (
-    <Card className="p-5">
-      <Meta item={item} />
-      <div className="flex flex-wrap items-center gap-3">
-        <VerdictBadge a={r.a} />
-        <span className="text-[13px] text-ink-soft">
-          {recorded.length} check-ins recorded · {r.overdue} overdue
-        </span>
-      </div>
-      <p className="mt-3 text-[15px] leading-relaxed text-ink">{r.a.explanation}</p>
-      {r.a.missing.map((m) => (
-        <p key={m} className="mt-1 text-[14px] text-ink-soft">
-          {m}
+    <Card className="p-4 sm:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="text-sm font-semibold text-ink">
+          {trend.teamName} · {title}
         </p>
+        <p className="tabular text-[13px] text-ink-soft">
+          Latest ({latest.label}): {latest.value.toFixed(decimals)}
+          {suffix}
+        </p>
+      </div>
+      <div className="mt-3">
+        <TrendChart data={data} label={`${trend.teamName} ${title}`} decimals={decimals} suffix={suffix} height={180} />
+      </div>
+      <TextLink to={`/teams/${trend.teamId}`} className="mt-3">
+        Open team results
+      </TextLink>
+    </Card>
+  )
+}
+
+function PlaybookBlock({ pb, focusChoice }: { pb: NonNullable<AnswerDto['playbook']>; focusChoice: boolean }) {
+  const outcome = pb.outcome === 'all' ? 'all intended outcomes' : (OUTCOMES.find((o) => o.id === pb.outcome)?.intendedOutcome.toLowerCase() ?? pb.outcome)
+  const bars = pb.cells.filter((c) => !c.suppressed).map((c) => ({ name: `${c.type} · ${c.function}`, ...c.counts }))
+  return (
+    <Card className="p-4 sm:p-5">
+      <p className="text-sm font-semibold text-ink">Playbook verdict counts by type · {outcome}</p>
+      {bars.length ? (
+        <div className="mt-3">
+          <VerdictBars data={bars} height={Math.max(140, bars.length * 52)} />
+        </div>
+      ) : (
+        <p className="mt-2 text-sm text-ink-soft">No intervention type has verdicts from at least {pb.minimumTeams} teams for this outcome yet.</p>
+      )}
+      <p className="mt-3 text-[12px] leading-relaxed text-muted">Cells with fewer than {pb.minimumTeams} teams are hidden. Unsuccessful results are included.</p>
+      <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+        <TextLink to="/playbook">Open the playbook</TextLink>
+        {focusChoice && <TextLink to="/teams">Open team results</TextLink>}
+      </div>
+    </Card>
+  )
+}
+
+function SummaryBlock({ summary }: { summary: NonNullable<AnswerDto['summary']> }) {
+  const { user } = useAuth()
+  const f = summary.facts
+  const few = `fewer than ${PLAYBOOK_MIN} teams`
+  const units = f.units.length ? new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(f.units) : null
+  return (
+    <Card className="p-4 sm:p-5">
+      <Eyebrow>
+        {f.quarterLabel}
+        {units ? ` · ${units}` : ''}
+      </Eyebrow>
+      <div className="mt-3 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+        <div>
+          <p className="text-sm font-semibold text-ink">Verdicts</p>
+          <dl className="mt-1 divide-y divide-line">
+            {f.verdictCounts.map((c) => (
+              <div key={c.label} className="flex items-baseline justify-between gap-4 py-2 text-sm">
+                <dt className="text-ink-soft">{c.label}</dt>
+                <dd className={cx('tabular whitespace-nowrap', c.teams === null ? 'text-muted' : 'font-semibold text-ink')}>{c.teams === null ? few : `${c.teams} teams`}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-ink">Recommendation by type</p>
+          <dl className="mt-1 divide-y divide-line">
+            {f.byType.map((t) => (
+              <div key={t.type} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2 text-sm">
+                <dt className="text-ink-soft">{t.type}</dt>
+                <dd className={t.recommendation ? 'font-semibold text-ink' : 'text-muted'}>{t.recommendation ?? `Verdicts from ${few}`}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+      {user.screens.includes('summary') && (
+        <TextLink to="/summary" className="mt-4">
+          {summary.approvedId ? 'Open the approved summary' : 'Open the leadership summary'}
+        </TextLink>
+      )}
+    </Card>
+  )
+}
+
+function LibraryBlock({ entries }: { entries: AnswerDto['library'] }) {
+  return (
+    <div className="space-y-3">
+      {entries.map((e) => (
+        <div key={e.id} className="border-l-[3px] border-line pl-4">
+          <p className="text-sm font-semibold text-ink">{e.title}</p>
+          <p className="mt-1 text-sm leading-relaxed text-ink-soft">{e.body}</p>
+          <p className="mt-1 text-[12px] text-muted">{e.source}</p>
+        </div>
       ))}
-      <p className="mt-3 text-[14px] text-ink">
-        Next step: <span className="font-semibold">{r.a.nextStep}</span>
-      </p>
-      <ButtonLink to="/check-ins" variant="secondary" className="mt-4">
-        Record the check-in
-      </ButtonLink>
-      <DataUsed text={`${r.team.name} check-ins since ${formatDate(r.iv.startDate)}.`} />
-    </Card>
+      <TextLink to="/library">Open the library</TextLink>
+    </div>
   )
 }
-
-function PlaybookAnswer({ item }: { item: AskScriptItem }) {
-  const outcome = item.answer.kind === 'playbook' ? item.answer.outcome : 'absenteeism'
-  const sections = FUNCTIONS.map((fn) => ({ fn, ...getRankedPlaybook(fn, outcome) }))
-  const bars = sections.flatMap((s) => s.shown.map((c) => ({ name: `${c.type} (${s.fn === 'Customer service' ? 'CS' : 'Disputes'})`, ...c.counts })))
-  return (
-    <Card className="p-5">
-      <Meta item={item} />
-      <p className="text-[15px] leading-relaxed text-ink">
-        One menu type aims at lower absenteeism: work-schedule redesign. Across the organization, its verdicts are split between meaningful improvement and no meaningful change, in
-        both functions. Unsuccessful results are included. These are results that followed the intervention, not proof that it works.
-      </p>
-      <div className="mt-4 rounded-sm border border-line p-4">
-        <p className="mb-2 text-sm font-semibold text-ink">Playbook verdict counts by type, lower absenteeism</p>
-        <VerdictBars data={bars} height={110} />
-      </div>
-      <ul className="mt-4 space-y-1 text-[13px] text-ink-soft">
-        {sections.map((s) =>
-          s.shown.map((c) => (
-            <li key={s.fn + c.type}>
-              {s.fn}: {c.teams} teams · {c.counts['Meaningful improvement']} meaningful improvement, {c.counts['No meaningful change']} no meaningful change · {c.tier3} at Tier 3, {c.tier2} at Tier 2
-            </li>
-          )),
-        )}
-      </ul>
-      <p className="mt-3 text-[13px] text-ink-soft">
-        The company-wide scheduling change in January 2026 lowered absenteeism on every team, so before/after comparisons since then credit any intervention. Look for Tier 3 results.
-      </p>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <TextLink to="/playbook">Open the playbook</TextLink>
-        <RateFlag />
-      </div>
-      <DataUsed text="playbook verdicts for interventions aimed at lower absenteeism, both functions; cells with fewer than 4 teams are hidden." />
-    </Card>
-  )
-}
-
-function FocusAnswer({ item, teamId }: { item: AskScriptItem; teamId: string }) {
-  const r = getTeamResults(teamId)
-  const trend = getTeamTrend(teamId, 'engagement')
-  return (
-    <Card className="p-5">
-      <Meta item={item} />
-      <p className="text-[15px] leading-relaxed text-ink">
-        Choosing a focus item stays with your State of the Team conversation, so I don&rsquo;t recommend one. Here is {r.team.name}&rsquo;s team results view to support that
-        discussion, along with the playbook.
-      </p>
-      <div className="mt-4 rounded-sm border border-line p-4">
-        <p className="text-sm font-semibold text-ink">Engagement score by quarter (exploratory)</p>
-        <TrendChart data={trend} label={`${r.team.name} engagement score by quarter`} height={110} />
-      </div>
-      <div className="mt-4 flex flex-wrap gap-4">
-        <TextLink to={`/teams/${teamId}`}>Open {r.team.name}&rsquo;s team results</TextLink>
-        <TextLink to="/playbook">Open the playbook</TextLink>
-      </div>
-      <DataUsed text={`${r.team.name} quarterly item averages, ${r.latestQuarter.label}.`} />
-    </Card>
-  )
-}
-

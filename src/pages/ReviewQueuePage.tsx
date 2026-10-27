@@ -1,141 +1,632 @@
-import { useState } from 'react'
-import { getReviewQueue, getRisks } from '../lib/api'
-import { formatShortDate } from '../lib/dates'
-import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, Tabs } from '../components/ui/primitives'
-import { useDemoNotice } from '../components/ui/DemoNotice'
+// Review queue (FR-22 to FR-24), reviewers only: answers to confirm, correct or retract; the risk
+// register; reviewer modes; and playbook withdrawals. The server saves, logs and notifies.
+import { Fragment, useState, type ComponentProps, type ReactNode } from 'react'
+import { ChevronRight, PenLine } from 'lucide-react'
+import type { MetaDto, PlaybookDto, ReviewItemDto, RiskDto } from '../types'
+import { ROLE_LABELS } from '../types'
+import { api, ApiError, useApi } from '../lib/api'
+import { formatShortDate } from '../lib/format'
+import { useAuth } from '../components/layout/AuthContext'
+import { Button, Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader, Select, Tabs } from '../components/ui/primitives'
+import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
+import { useToast } from '../components/ui/Toast'
 
-const MODES = [
-  { id: 'describe', label: 'Limit answers to descriptions', text: 'Answers show changes with ranges and no verdict label.' },
-  { id: 'pause', label: 'Pause verdicts', text: 'Verdicts are held back across the app until resumed.' },
-  { id: 'withdraw', label: 'Withdraw a playbook entry', text: 'Removes one type-and-function cell from the playbook and summaries.' },
-]
+type Tab = 'queue' | 'risks'
+type Tone = ComponentProps<typeof Chip>['tone']
+type Action = 'confirm' | 'correct' | 'retract'
+type Modes = MetaDto['modes']
+
+const REASON_TONE: Record<string, Tone> = { Flagged: 'caution', Withheld: 'danger', 'Rule-based only': 'info', 'Random spot-check': 'neutral' }
+const STATUS_TONE: Record<ReviewItemDto['status'], Tone> = { Open: 'outline', Confirmed: 'brand', Corrected: 'brand', Retracted: 'neutral' }
+const CHECK_LABEL: Record<string, string> = {
+  passed: 'Passed the answer check',
+  rewritten: 'Rewritten once by the answer check',
+  'rule-based-only': 'Rule-based explanation only',
+  withheld: 'Withheld by the answer check',
+}
+const ACTION_TEXT: Record<Action, { title: string; hint: string; submit: string }> = {
+  confirm: { title: 'Confirm this answer', hint: 'The answer stays as it is, and the asker is notified.', submit: 'Confirm answer' },
+  correct: { title: 'Correct the explanation', hint: 'The new explanation must pass the answer check: only this answer’s figures and teams, and no causal wording.', submit: 'Save correction' },
+  retract: { title: 'Retract this answer', hint: 'The asker sees the answer as retracted and is notified.', submit: 'Retract answer' },
+}
+const LEVELS: RiskDto['likelihood'][] = ['Low', 'Medium', 'High']
+const RISK_STATUSES = ['Monitored', 'Correction active', 'Closed']
+const LEVEL_STYLE: Record<string, string> = { High: 'text-danger', Medium: 'text-caution', Low: 'text-ink-soft' }
+const INPUT = 'rounded-sm border border-line-strong bg-canvas px-3 text-sm font-normal text-ink focus:border-brand-strong'
+
+const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
+const shortDay = (iso: string) => formatShortDate(iso.slice(0, 10))
 
 export default function ReviewQueuePage() {
-  const notice = useDemoNotice()
-  const [tab, setTab] = useState<'queue' | 'risks'>('queue')
-  const queue = getReviewQueue()
-  const risks = getRisks()
-  const open = queue.filter((q) => q.status === 'Open').length
-
+  const [tab, setTab] = useState<Tab>('queue')
+  const review = useApi<{ items: ReviewItemDto[] }>('/review')
+  const risks = useApi<{ risks: RiskDto[] }>('/risks')
   return (
     <Container>
       <PageHeader
         eyebrow="Review queue · all units"
         title="Keep answers accurate and safe"
-        description="Every flagged, withheld, or rule-based-only answer, plus a random 1 in 10 of all others, is reviewed within three working days. Askers are notified of the outcome."
+        description="Flagged, withheld and rule-based-only answers, plus a random 1 in 10 of the others, are reviewed within three working days. Askers see the outcome in their notices."
       />
       <Tabs
         label="Review sections"
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'queue', label: 'Answers to review', count: open },
-          { value: 'risks', label: 'Risk register', count: risks.length },
+          { value: 'queue', label: 'Answers to review', count: review.data?.items.filter((i) => i.status === 'Open').length },
+          { value: 'risks', label: 'Risk register', count: risks.data?.risks.length },
         ]}
       />
       {tab === 'queue' ? (
-        <div className="mt-8 grid grid-cols-[minmax(0,1fr)_360px] gap-8">
-          <Card>
-            <ul className="divide-y divide-line">
-              {queue.map((q) => (
-                <li key={q.id} className="grid grid-cols-[1fr_auto] gap-6 px-6 py-5">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Chip tone={q.reason === 'Withheld' ? 'danger' : q.reason === 'Flagged' ? 'caution' : q.reason === 'Rule-based only' ? 'info' : 'neutral'}>{q.reason}</Chip>
-                      <span className="text-[12px] text-muted">
-                        {q.id} · {q.unit} · received {formatShortDate(q.received)} · due {formatShortDate(q.dueBy)}
-                      </span>
-                    </div>
-                    <p className="mt-2 font-serif text-[18px] leading-snug text-ink">&ldquo;{q.question}&rdquo;</p>
-                    <p className="mt-1 text-[13px] text-ink-soft">{q.note}</p>
-                  </div>
-                  <div className="flex flex-col items-end gap-2">
-                    <Chip tone={q.status === 'Open' ? 'outline' : 'brand'}>{q.status}</Chip>
-                    {q.status === 'Open' && (
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="secondary" onClick={() => notice('Confirming logs the review and notifies the asker.')}>
-                          Confirm
-                        </Button>
-                        <Button size="sm" variant="secondary" onClick={() => notice('Corrections are logged and the asker is notified.')}>
-                          Correct
-                        </Button>
-                        <Button size="sm" variant="secondary" onClick={() => notice('Retracting removes the answer and notifies the asker.')}>
-                          Retract
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Card>
-          <Card className="self-start">
-            <CardHeader eyebrow="Reviewer modes" title="Corrections in effect" />
-            <ul className="divide-y divide-line">
-              {MODES.map((m) => (
-                <li key={m.id} className="flex items-start justify-between gap-4 px-6 py-4">
-                  <div>
-                    <p className="text-sm font-semibold text-ink">{m.label}</p>
-                    <p className="mt-0.5 text-[13px] text-ink-soft">{m.text}</p>
-                  </div>
-                  <button
-                    role="switch"
-                    aria-checked={false}
-                    aria-label={m.label}
-                    onClick={() => notice('Reviewer modes are tested every release; they do not change this prototype.')}
-                    className="relative mt-1 h-6 w-10 shrink-0 rounded-full bg-line-strong"
-                  >
-                    <span className="absolute left-1 top-1 h-4 w-4 rounded-full bg-canvas" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <p className="border-t border-line px-6 py-3 text-[12px] text-muted">All modes off · last tested September 22, 2026.</p>
-          </Card>
+        <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="min-w-0">
+            <Loadable state={review} label="Loading the review queue">
+              {(d) => <Queue items={d.items} reload={review.reload} onOpenRisks={() => setTab('risks')} />}
+            </Loadable>
+          </div>
+          <ModesCard />
         </div>
       ) : (
-        <Card className="mt-8 overflow-x-auto">
-          <table className="w-full text-left text-[13px]">
-            <thead className="border-b border-line text-[11px] uppercase tracking-[0.06em] text-muted">
-              <tr>
-                <th className="px-6 py-3 font-semibold">Risk</th>
-                <th className="px-3 py-3 font-semibold">Who could be harmed</th>
-                <th className="px-3 py-3 font-semibold">Likelihood</th>
-                <th className="px-3 py-3 font-semibold">Harm</th>
-                <th className="px-3 py-3 font-semibold">Warning signal</th>
-                <th className="px-3 py-3 font-semibold">Correction</th>
-                <th className="px-3 py-3 font-semibold">Owner</th>
-                <th className="px-6 py-3 font-semibold">Status · review</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {risks.map((r) => (
-                <tr key={r.id} className="align-top">
+        <div className="mt-8">
+          <Loadable state={risks} label="Loading the risk register">
+            {(d) => <RiskRegister risks={d.risks} reload={risks.reload} />}
+          </Loadable>
+        </div>
+      )}
+    </Container>
+  )
+}
+
+// ---------------------------------------------------------------- answers to review (FR-23)
+
+function Queue({ items, reload, onOpenRisks }: { items: ReviewItemDto[]; reload: () => void; onOpenRisks: () => void }) {
+  // Open items first, soonest due first (server order); reviewed items after, newest review first.
+  const open = items.filter((i) => i.status === 'Open')
+  const reviewed = items.filter((i) => i.status !== 'Open').sort((a, b) => (b.reviewedAt ?? '').localeCompare(a.reviewedAt ?? ''))
+  return (
+    <div className="space-y-6">
+      {open.length > 0 ? (
+        <Card>
+          <ul className="divide-y divide-line">
+            {open.map((i) => (
+              <OpenItem key={i.id} item={i} reload={reload} />
+            ))}
+          </ul>
+        </Card>
+      ) : (
+        <EmptyState
+          title="No answers need review"
+          text="Flagged, withheld and rule-based-only answers, plus 1 in 10 of the others, appear here."
+          action={
+            <Button variant="secondary" size="sm" onClick={onOpenRisks}>
+              Check the risk register
+            </Button>
+          }
+        />
+      )}
+      {reviewed.length > 0 && (
+        <details className="group rounded-sm border border-line">
+          <BlockSummary>
+            Reviewed answers <span className="font-normal text-muted">{reviewed.length}</span>
+          </BlockSummary>
+          <ul className="divide-y divide-line border-t border-line">
+            {reviewed.map((i) => (
+              <ReviewedItem key={i.id} item={i} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  )
+}
+
+function OpenItem({ item, reload }: { item: ReviewItemDto; reload: () => void }) {
+  const { meta } = useAuth()
+  const [action, setAction] = useState<Action | null>(null)
+  const q = item.query
+  const overdue = item.dueBy < meta.currentDate
+  return (
+    <li className="break-words px-6 py-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
+          <Chip tone={REASON_TONE[item.reason] ?? 'neutral'}>{item.reason}</Chip>
+          <span className="text-[12px] text-muted">
+            {ROLE_LABELS[q.askerRole]} · received {shortDay(item.receivedAt)} ·{' '}
+            <span className={overdue ? 'font-semibold text-danger' : undefined}>
+              due {formatShortDate(item.dueBy)}
+              {overdue ? ', overdue' : ''}
+            </span>
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Review this answer">
+          {(['confirm', 'correct', 'retract'] as const).map((a) => (
+            <Button key={a} size="sm" variant="secondary" aria-pressed={action === a} onClick={() => setAction(a)} className={cx(action === a && '!border-ink')}>
+              {a === 'confirm' ? 'Confirm' : a === 'correct' ? 'Correct' : 'Retract'}
+            </Button>
+          ))}
+        </div>
+      </div>
+      <p className="mt-3 font-serif text-[19px] leading-snug text-ink">&ldquo;{q.question}&rdquo;</p>
+      {q.flagReason && (
+        <p className="mt-2 text-[13px] text-ink-soft">
+          <span className="font-semibold text-ink">Flag reason:</span> {q.flagReason}
+        </p>
+      )}
+      <AnswerBox q={q} />
+      {action && <ReviewForm key={action} item={item} action={action} onCancel={() => setAction(null)} reload={reload} />}
+    </li>
+  )
+}
+
+function AnswerBox({ q }: { q: ReviewItemDto['query'] }) {
+  return (
+    <div className="mt-4 break-words rounded-sm border border-line bg-surface-raised px-4 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <Eyebrow>{['Answer', q.answerType, q.model].filter(Boolean).join(' · ')}</Eyebrow>
+        <span className="text-[12px] text-muted">{CHECK_LABEL[q.checkStatus] ?? q.checkStatus}</span>
+      </div>
+      {q.restatement && <p className="mt-2 text-[13px] italic leading-relaxed text-ink-soft">{q.restatement}</p>}
+      <p className="mt-2 text-sm leading-relaxed text-ink">{q.explanation ?? 'No explanation was shown with this answer.'}</p>
+      {q.checkNotes.length > 0 && (
+        <div className="mt-3 border-t border-line pt-3">
+          <Eyebrow className="mb-1">Check notes</Eyebrow>
+          <ul className="list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-ink-soft">
+            {q.checkNotes.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {q.verdicts.length > 0 && (
+        <details className="group mt-3 border-t border-line pt-3">
+          <InlineSummary>
+            Verdicts in this answer <span className="font-normal text-muted">{q.verdicts.length}</span>
+          </InlineSummary>
+          <ul className="mt-2 space-y-1.5 pl-5.5 text-[13px] text-ink-soft">
+            {q.verdicts.map((v) => (
+              <li key={v.interventionId}>
+                <span className="font-semibold text-ink">{v.teamName}</span> · {v.typeLabel} · {v.stateLabel} · Tier {v.tier}
+                {v.confidence ? ` · ${v.confidence} confidence` : ''}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  )
+}
+
+function ReviewForm({ item, action, onCancel, reload }: { item: ReviewItemDto; action: Action; onCancel: () => void; reload: () => void }) {
+  const toast = useToast()
+  const [note, setNote] = useState('')
+  const [text, setText] = useState(item.query.explanation ?? '')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const id = `review-${item.id}`
+  const t = ACTION_TEXT[action]
+
+  const submit = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await api<{ status: string }>(`/review/${item.id}`, {
+        body: { action, explanation: action === 'correct' ? text.trim() : undefined, note: note.trim() || undefined },
+      })
+      toast(`${r.status}. The asker has a notice.`)
+      reload()
+    } catch (e) {
+      // A correction that fails the answer check comes back as a 400 and is shown next to the text.
+      if (action === 'correct' && e instanceof ApiError && e.status === 400) setError(e.message)
+      else toast(errorText(e, 'The review could not be saved. Try again.'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-4 rounded-sm border border-line-strong px-4 py-4">
+      <p className="text-sm font-semibold text-ink">{t.title}</p>
+      <p className="mt-0.5 text-[13px] leading-relaxed text-ink-soft">{t.hint}</p>
+      {action === 'correct' && (
+        <>
+          <label htmlFor={`${id}-text`} className="mt-3 block text-[13px] font-semibold text-ink-soft">
+            Corrected explanation
+          </label>
+          <textarea
+            id={`${id}-text`}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={4}
+            maxLength={700}
+            aria-invalid={!!error}
+            aria-describedby={error ? `${id}-error` : undefined}
+            className={cx(INPUT, 'mt-1 w-full py-2 leading-relaxed', error && 'border-danger')}
+          />
+          {error && (
+            <p id={`${id}-error`} role="alert" className="mt-1.5 text-[13px] text-danger">
+              {error}
+            </p>
+          )}
+        </>
+      )}
+      <label htmlFor={`${id}-note`} className="mt-3 block text-[13px] font-semibold text-ink-soft">
+        Note to the asker <span className="font-normal text-muted">(optional)</span>
+      </label>
+      <input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={400} className={cx(INPUT, 'mt-1 h-10 w-full')} />
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button size="sm" onClick={submit} disabled={busy || (action === 'correct' && text.trim().length < 10)}>
+          {busy ? 'Saving…' : t.submit}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onCancel} disabled={busy}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function ReviewedItem({ item }: { item: ReviewItemDto }) {
+  const q = item.query
+  return (
+    <li className="break-words px-6 py-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <Chip tone={REASON_TONE[item.reason] ?? 'neutral'}>{item.reason}</Chip>
+          <span className="text-[12px] text-muted">
+            received {shortDay(item.receivedAt)}
+            {item.reviewedAt ? ` · reviewed ${shortDay(item.reviewedAt)}` : ''}
+          </span>
+        </div>
+        <Chip tone={STATUS_TONE[item.status]}>{item.status}</Chip>
+      </div>
+      <p className="mt-2 font-serif text-[17px] leading-snug text-ink">&ldquo;{q.question}&rdquo;</p>
+      {item.status === 'Corrected' && q.explanation && (
+        <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
+          <span className="font-semibold text-ink">Corrected explanation:</span> {q.explanation}
+        </p>
+      )}
+      {item.reviewNote && (
+        <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
+          <span className="font-semibold text-ink">Note to the asker:</span> {item.reviewNote}
+        </p>
+      )}
+    </li>
+  )
+}
+
+// ---------------------------------------------------------------- reviewer modes and withdrawals (FR-24)
+
+function ModesCard() {
+  const { meta, reloadMeta } = useAuth()
+  const toast = useToast()
+  // Show the saved modes right away; the reloaded metadata replaces them.
+  const [modes, setModes] = useState<Modes>(meta.modes)
+  const [shown, setShown] = useState(meta.modes)
+  if (meta.modes !== shown) {
+    setShown(meta.modes)
+    setModes(meta.modes)
+  }
+  const [busy, setBusy] = useState<keyof Modes | null>(null)
+
+  const toggle = async (key: keyof Modes) => {
+    setBusy(key)
+    try {
+      const next = await api<Modes>('/reviewer-modes', { method: 'PATCH', body: { [key]: !modes[key] } })
+      setModes(next)
+      const on = next[key]
+      toast(
+        key === 'limitToDescriptions'
+          ? on
+            ? 'Answers are now limited to descriptions.'
+            : 'Answers can show verdicts again.'
+          : on
+            ? 'Verdicts are paused everywhere in ImpactLoop.'
+            : 'Verdicts are shown again.',
+      )
+      reloadMeta()
+    } catch (e) {
+      toast(errorText(e, 'The mode could not be changed. Try again.'), 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader eyebrow="Reviewer modes" title="Corrections in effect" />
+      <ul className="divide-y divide-line">
+        <ModeSwitch
+          label="Limit answers to descriptions"
+          text="Answers show changes with likely ranges and no verdict label."
+          on={modes.limitToDescriptions}
+          busy={busy === 'limitToDescriptions'}
+          onToggle={() => toggle('limitToDescriptions')}
+        />
+        <ModeSwitch
+          label="Pause verdicts"
+          text="Every screen and answer shows changes without verdict labels until you resume."
+          on={modes.pauseVerdicts}
+          busy={busy === 'pauseVerdicts'}
+          onToggle={() => toggle('pauseVerdicts')}
+        />
+        <li className="px-6 py-4">
+          <Withdrawals />
+        </li>
+      </ul>
+    </Card>
+  )
+}
+
+function ModeSwitch({ label, text, on, busy, onToggle }: { label: string; text: string; on: boolean; busy: boolean; onToggle: () => void }) {
+  return (
+    <li className="flex items-start justify-between gap-4 px-6 py-4">
+      <div>
+        <p className="text-sm font-semibold text-ink">{label}</p>
+        <p className="mt-0.5 text-[13px] leading-relaxed text-ink-soft">{text}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        onClick={onToggle}
+        disabled={busy}
+        className={cx('relative mt-1 h-6 w-10 shrink-0 rounded-full transition-colors disabled:cursor-wait disabled:opacity-60', on ? 'bg-brand-strong' : 'bg-subtle')}
+      >
+        <span className={cx('absolute left-1 top-1 h-4 w-4 rounded-full bg-canvas transition-transform', on && 'translate-x-4')} />
+      </button>
+    </li>
+  )
+}
+
+function Withdrawals() {
+  const toast = useToast()
+  const pb = useApi<PlaybookDto>('/playbook')
+  const [adding, setAdding] = useState(false)
+  const [type, setType] = useState('')
+  const [fn, setFn] = useState('')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const types = [...new Set(pb.data?.cells.map((c) => c.type) ?? [])]
+  const functions = [...new Set(pb.data?.cells.map((c) => c.function) ?? [])]
+  const pickedType = type || types[0] || ''
+  const pickedFn = fn || functions[0] || ''
+
+  const withdraw = async () => {
+    setBusy(true)
+    try {
+      await api('/playbook/withdrawals', { body: { type: pickedType, function: pickedFn, reason: reason.trim() } })
+      toast(`${pickedType} for ${pickedFn.toLowerCase()} teams is withdrawn from the playbook.`)
+      setAdding(false)
+      setReason('')
+      pb.reload()
+    } catch (e) {
+      toast(errorText(e, 'The entry could not be withdrawn. Try again.'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const restore = async (id: number, label: string) => {
+    setBusy(true)
+    try {
+      await api(`/playbook/withdrawals/${id}`, { method: 'DELETE' })
+      toast(`${label} is back in the playbook.`)
+      pb.reload()
+    } catch (e) {
+      toast(errorText(e, 'The entry could not be restored. Try again.'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  let body: ReactNode
+  if (pb.error) body = <ErrorState error={pb.error} onRetry={pb.reload} className="mt-3" />
+  else if (!pb.data) body = <LoadingState label="Loading playbook entries" className="py-4" />
+  else
+    body = (
+      <>
+        {pb.data.withdrawals.length > 0 ? (
+          <ul className="mt-3 space-y-2">
+            {pb.data.withdrawals.map((w) => (
+              <li key={`${w.type}|${w.function}`} className="flex items-start justify-between gap-3 rounded-sm bg-surface-raised px-3 py-2">
+                <div className="min-w-0 text-[13px]">
+                  <p className="font-semibold text-ink">
+                    {w.type} · {w.function}
+                  </p>
+                  {w.reason && <p className="text-ink-soft">{w.reason}</p>}
+                </div>
+                {w.id !== undefined && (
+                  <Button size="sm" variant="ghost" onClick={() => restore(w.id!, `${w.type} for ${w.function.toLowerCase()} teams`)} disabled={busy}>
+                    Restore
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-[13px] text-muted">No entries withdrawn.</p>
+        )}
+        {adding ? (
+          <div className="mt-3 space-y-3 rounded-sm border border-line p-3">
+            <Select label="Intervention type" value={pickedType} onChange={setType} options={types.map((t) => ({ value: t, label: t }))} />
+            <Select label="Function" value={pickedFn} onChange={setFn} options={functions.map((f) => ({ value: f, label: f }))} />
+            <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink-soft">
+              Reason
+              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="What the reviewers found" className={cx(INPUT, 'h-10')} />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={withdraw} disabled={busy || !pickedType || !pickedFn || reason.trim().length < 3}>
+                {busy ? 'Saving…' : 'Withdraw entry'}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setAdding(false)} disabled={busy}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button size="sm" variant="secondary" className="mt-3" onClick={() => setAdding(true)} disabled={types.length === 0}>
+            Withdraw an entry
+          </Button>
+        )}
+      </>
+    )
+
+  return (
+    <div>
+      <p className="text-sm font-semibold text-ink">Withdraw a playbook entry</p>
+      <p className="mt-0.5 text-[13px] leading-relaxed text-ink-soft">Hides one intervention type for one function from the playbook and its answers.</p>
+      {body}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- risk register (FR-24)
+
+function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void }) {
+  const [editing, setEditing] = useState<string | null>(null)
+  if (!risks.length) return <EmptyState title="The risk register is empty" text="It is seeded from the PRD's risk table when ImpactLoop is set up. Ask an administrator to run the setup again." />
+  return (
+    <Card>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[1080px] text-left text-[13px]">
+          <thead className="border-b border-line text-[11px] uppercase tracking-[0.06em] text-muted">
+            <tr>
+              <th className="px-6 py-3 font-semibold">Risk</th>
+              <th className="px-3 py-3 font-semibold">Who could be harmed</th>
+              <th className="px-3 py-3 font-semibold">Likelihood</th>
+              <th className="px-3 py-3 font-semibold">Harm</th>
+              <th className="px-3 py-3 font-semibold">Warning signal</th>
+              <th className="px-3 py-3 font-semibold">Correction</th>
+              <th className="px-3 py-3 font-semibold">Owner</th>
+              <th className="px-6 py-3 font-semibold">Status · review</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {risks.map((r) => (
+              <Fragment key={r.id}>
+                <tr className={cx('align-top', editing === r.id && 'bg-brand-tint')}>
                   <td className="px-6 py-3">
                     <span className="font-semibold text-ink">{r.description}</span>
-                    <span className="block text-muted">
+                    <span className="mt-0.5 block text-muted">
                       {r.id} · last correction test {formatShortDate(r.lastTest)}
                     </span>
+                    {editing !== r.id && (
+                      <button
+                        type="button"
+                        onClick={() => setEditing(r.id)}
+                        aria-label={`Edit ${r.id}, ${r.description}`}
+                        className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-brand-strong hover:text-brand-hover"
+                      >
+                        <PenLine className="h-3 w-3" aria-hidden /> Edit
+                      </button>
+                    )}
                   </td>
                   <td className="px-3 py-3 text-ink-soft">{r.harmed}</td>
-                  {[r.likelihood, r.harm].map((v, i) => (
-                    <td key={i} className="px-3 py-3">
-                      <span className={cx('font-semibold', v === 'High' ? 'text-danger' : v === 'Medium' ? 'text-caution' : 'text-ink-soft')}>{v}</span>
-                    </td>
-                  ))}
+                  <td className={cx('px-3 py-3 font-semibold', LEVEL_STYLE[r.likelihood])}>{r.likelihood}</td>
+                  <td className={cx('px-3 py-3 font-semibold', LEVEL_STYLE[r.harm])}>{r.harm}</td>
                   <td className="px-3 py-3 text-ink-soft">{r.signal}</td>
                   <td className="px-3 py-3 text-ink-soft">{r.correction}</td>
                   <td className="px-3 py-3 text-ink-soft">{r.owner}</td>
                   <td className="px-6 py-3 text-ink-soft">
                     {r.status}
-                    <span className="block text-muted">{formatShortDate(r.reviewDate)}</span>
+                    <span className="block text-muted">review {formatShortDate(r.reviewDate)}</span>
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      )}
-    </Container>
+                {editing === r.id && (
+                  <tr className="bg-brand-tint">
+                    <td colSpan={8}>
+                      <RiskForm
+                        risk={r}
+                        onCancel={() => setEditing(null)}
+                        onSaved={() => {
+                          setEditing(null)
+                          reload()
+                        }}
+                      />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  )
+}
+
+type RiskEdit = Pick<RiskDto, 'likelihood' | 'harm' | 'status' | 'lastTest' | 'reviewDate'>
+
+function RiskForm({ risk, onCancel, onSaved }: { risk: RiskDto; onCancel: () => void; onSaved: () => void }) {
+  const toast = useToast()
+  const [v, setV] = useState<RiskEdit>({ likelihood: risk.likelihood, harm: risk.harm, status: risk.status, lastTest: risk.lastTest, reviewDate: risk.reviewDate })
+  const [busy, setBusy] = useState(false)
+  const changes = Object.fromEntries((Object.keys(v) as (keyof RiskEdit)[]).filter((k) => v[k] !== risk[k]).map((k) => [k, v[k]]))
+  const statuses = RISK_STATUSES.includes(risk.status) ? RISK_STATUSES : [risk.status, ...RISK_STATUSES]
+  const set = (k: keyof RiskEdit) => (value: string) => setV((x) => ({ ...x, [k]: value }))
+
+  const save = async () => {
+    setBusy(true)
+    try {
+      await api(`/risks/${risk.id}`, { method: 'PATCH', body: changes })
+      toast(`${risk.id} updated.`)
+      onSaved()
+    } catch (e) {
+      toast(errorText(e, 'The risk could not be saved. Try again.'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    // Pinned to the left edge so it stays in view when the table scrolls sideways on a phone.
+    <div className="sticky left-0 w-[calc(100vw-5rem)] max-w-5xl px-6 py-4">
+      <p className="text-sm font-semibold text-ink">Edit {risk.id}</p>
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <Select label="Likelihood" value={v.likelihood} onChange={set('likelihood')} options={LEVELS.map((l) => ({ value: l, label: l }))} />
+        <Select label="Harm" value={v.harm} onChange={set('harm')} options={LEVELS.map((l) => ({ value: l, label: l }))} />
+        <Select label="Status" value={v.status} onChange={set('status')} options={statuses.map((s) => ({ value: s, label: s }))} />
+        <DateField label="Last correction test" value={v.lastTest} onChange={set('lastTest')} />
+        <DateField label="Review date" value={v.reviewDate} onChange={set('reviewDate')} />
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button size="sm" onClick={save} disabled={busy || Object.keys(changes).length === 0 || !v.lastTest || !v.reviewDate}>
+          {busy ? 'Saving…' : 'Save changes'}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onCancel} disabled={busy}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function DateField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink-soft">
+      {label}
+      <input type="date" value={value} onChange={(e) => onChange(e.target.value)} required className={cx(INPUT, 'h-10')} />
+    </label>
+  )
+}
+
+// ---------------------------------------------------------------- disclosure summaries
+
+function BlockSummary({ children }: { children: ReactNode }) {
+  return (
+    <summary className="flex cursor-pointer list-none items-center gap-2 px-6 py-4 text-sm font-semibold text-ink hover:text-brand-strong [&::-webkit-details-marker]:hidden">
+      <ChevronRight className="h-4 w-4 text-muted transition-transform group-open:rotate-90" aria-hidden />
+      {children}
+    </summary>
+  )
+}
+
+function InlineSummary({ children }: { children: ReactNode }) {
+  return (
+    <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold text-brand-strong hover:text-brand-hover [&::-webkit-details-marker]:hidden">
+      <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
+      {children}
+    </summary>
   )
 }

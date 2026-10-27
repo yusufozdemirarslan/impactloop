@@ -24,6 +24,14 @@ Resume rule: if the session restarts or context is compacted, re-read this file 
 - D18. Tier 2 broader-trend guard: a before/after change that other clean teams (same function, or the whole organization when fewer than 5) shared is not credited. Without it, the PRD's own company-wide scheduling change fails the false-start target; it mirrors "change matched similar teams" and scenario S2's "broader trend".
 - D19. Turnover ranges use Poisson leavers per person-year with a quasi-Poisson dispersion factor estimated from the data (1.12); the interval scale stays 1.0 because the false-start test passes (4.5% small teams, 4.0% larger).
 - D20. 85 interventions (70 menu-type, 15 "Other", 4 uncategorized) within the 80 to 120 asked; 19 planted decisions plus a meeting-type entry on Team G for the vague-question test.
+- D21. Leadership summaries: a type's verdict breakdown is one figure, like a playbook cell (FR-11), shown when its verdicts come from at least 4 teams; hidden types together cover 0 or at least 4 teams (complementary suppression); every single count, share, outcome change and turnover point needs 4 teams behind it.
+- D22. Check-ins on the synthetic clock (FR-16): those that become due when a quarter is added are on time if recorded in the app before the next addition; check-ins end at a stop or when the final verdict's quarter arrives (FR-03).
+- D23. Review due dates (FR-23) use the app's synthetic current date like every other date on screen; a new flag resets the due date.
+- D24. AI spending (Section 11) is estimated from token counts at configurable prices (defaults US$2.50 / US$15 per million input / output tokens, limit US$100) per real calendar month; administrators are alerted at 50% and 80%; at the limit Ask and the AI fill pause; `npm run eval` stops at a fifth of the limit. `npm run reset-db` clears the local meter.
+- D25. Only HR business partners and administrators open the menu screen and `GET /api/menu`; managers get menu options from `/api/meta` when logging. A menu option keeps its name (renaming would detach past entries): retire it and add a new one.
+- D26. Below the privacy minimum no number appears anywhere, headcount included (Team K shows "fewer than 4 members").
+- D27. Interventions logged during use never change an original intervention's result: no overlap, comparison-group, playbook or summary effect (Section 8).
+- D28. The earliest verdict date is empty when no verdict is possible (logged more than 30 days after the start, or below the privacy minimum), in the logging preview and on save (FR-02).
 
 ## Phase 1: Recon and one clean main repo
 
@@ -57,30 +65,31 @@ Resume rule: if the session restarts or context is compacted, re-read this file 
 
 ## Phase 4: Login and accounts
 
-- [ ] 4.1 Passport local + express-session (Prisma store), bcrypt, httpOnly SameSite=Strict cookie, 8 h expiry, logout, login rate limit, Origin check on writes. Proof: `npx vitest run tests/integration/auth`
-- [ ] 4.2 Server guards every API route and every page path; role checks server-side (401 JSON / 302 to /login; 403 for wrong role). Proof: `npx vitest run tests/integration/routes`
-- [ ] 4.3 Data scope layer: managers own teams, HRBPs their units, leaders units only, reviewer all units, admin no results. Proof: `npx vitest run tests/integration/isolation`
-- [ ] 4.4 Login page in the existing style with clear errors; data-use notice accepted at first sign-in (FR-17). Proof: `npx playwright test tests/e2e/auth.spec.ts --project=chromium`
-- [ ] 4.5 Seed accounts (8 accounts on example.com, unique passwords; none when APP_ENV=production) and `ACCOUNTS.md`. Proof: `npx vitest run tests/integration/accounts`
-- [ ] 4.6 Commit "Phase 4: login, roles, server-side scope, accounts".
+- [x] 4.1 Passport local + express-session (Prisma store), bcrypt, httpOnly SameSite=Strict cookie, 8 h expiry, logout, login rate limit, Origin check on writes. Proof: `npx vitest run tests/integration/auth`
+- [x] 4.2 Server guards every API route and every page path; role checks server-side (401 JSON / 302 to /login; 403 for wrong role). Proof: `npx vitest run tests/integration/routes`
+- [x] 4.3 Data scope layer: managers own teams, HRBPs their units, leaders units only, reviewer all units, admin no results. Proof: `npx vitest run tests/integration/isolation`
+- [x] 4.4 Login page in the existing style with clear errors; data-use notice accepted at first sign-in (FR-17). Proof: `npx playwright test tests/e2e/auth.spec.ts --project=chromium`
+- [x] 4.5 Seed accounts (8 accounts on example.com, unique passwords; none when APP_ENV=production) and `ACCOUNTS.md`. Proof: `npx vitest run tests/integration/accounts`
+- [x] 4.6 Commit "Phase 4: login, roles, server-side scope, accounts" (committed with Phase 5 as 7707e92: the server is one change set).
 
 ## Phase 5: GPT model
 
-- [ ] 5.1 LLM client from the API guide (Azure endpoint, api-key header, chat api-version 2024-12-01-preview, responses 2025-03-01-preview); list accessible deployments. Proof: `npm run llm:models`
-- [ ] 5.2 `scripts/llm-smoke.ts` prints model, latency, short reply, never the key. Proof: `npm run llm:smoke`
-- [ ] 5.3 Agent (server only): tools list_teams, list_decisions, get_metric_trend, compute_impact, get_playbook, get_leadership_summary, search_library, all scope-checked; numbers from code; answer check (FR-21); cache (FR-19); timeouts, one retry, fallback model, token caps; every Q and A logged. Proof: `npx vitest run tests/integration/agent`
-- [ ] 5.4 Model choice: 6 ground-truth questions through gpt-5.4 and gpt-5-pro; keep the more accurate (faster on tie); set LLM_MODEL and LLM_FALLBACK_MODEL in `.env`. Proof: `npm run llm:choose` prints the table and the winner
-- [ ] 5.5 Commit "Phase 5: Azure GPT agent with scoped tools".
+- [x] 5.1 LLM client from the API guide (Azure endpoint, api-key header, chat api-version 2024-12-01-preview, responses 2025-03-01-preview); list accessible deployments. Proof: `npm run llm:models`
+- [x] 5.2 `scripts/llm-smoke.ts` prints model, latency, short reply, never the key. Proof: `npm run llm:smoke` (gpt-5.4, about 1.1 s, "ImpactLoop smoke test OK"); `npm run llm:models` lists all 7 deployments
+- [x] 5.3 Agent (server only): tools list_teams, list_decisions, get_metric_trend, compute_impact, get_playbook, get_leadership_summary, search_library, all scope-checked; numbers from code; answer check (FR-21); cache (FR-19); timeouts, one retry, fallback model, token caps; every Q and A logged. Proof: `npx vitest run tests/integration/agent`
+- [x] 5.3a AI spending limit (Section 11): metered calls, alerts at 50% and 80%, Ask and the AI fill pause at the limit, capped evaluation runs. Proof: `npx vitest run tests/integration/spending`
+- [x] 5.4 Model choice: 6 ground-truth questions (C, F, H, D, K, M) through gpt-5.4 and gpt-5-pro: both 5/6 (both declined Team K instead of reporting it not reportable), gpt-5.4 7.5 s vs gpt-5-pro 247 s average, so gpt-5.4 wins the tie. After the Team K prompt fix gpt-5.4 scores 6/6 (6.7 s); gpt-5-pro can only tie. LLM_MODEL=gpt-5.4, LLM_FALLBACK_MODEL=gpt-5. Proof: `npm run llm:choose`
+- [x] 5.5 Commit "Phase 5: Azure GPT agent with scoped tools" (7707e92, with Phase 4).
 
 ## Phase 6: Web app end to end
 
-- [ ] 6.1 Express serves the SPA (Vite middleware in dev, dist in prod) on http://localhost:3000. Proof: `npm run dev` then `curl.exe -s -o NUL -w "%{http_code}" http://localhost:3000/login` = 200
-- [ ] 6.2 API routes for every screen (dashboard, interventions, check-ins, teams, playbook, summaries, ask, review, risks, modes, data guide, library, menu, admin, notifications). Proof: `npx vitest run tests/integration`
-- [ ] 6.3 Front end reads only the API; `src/data` mocks gone; no "Demo only" toasts; no TODO or placeholder text. Proof: `npm run lint:content` (grep gate) and `npm run typecheck`
+- [x] 6.1 Express serves the SPA (Vite middleware in dev, dist in prod) on http://localhost:3000. Proof: `npm run dev` then `curl.exe -s -o NUL -w "%{http_code}" http://localhost:3000/login` = 200
+- [x] 6.2 API routes for every screen (dashboard, interventions, check-ins, teams, playbook, summaries, ask, review, risks, modes, data guide, library, menu, admin, notifications). Proof: `npx vitest run tests/integration`
+- [x] 6.3 Front end reads only the API; `src/data` mocks gone; no "Demo only" toasts; no TODO or placeholder text. Proof: `npm run lint:content` (grep gate) and `npm run typecheck`
 - [ ] 6.4 Declutter every page (lead with verdict, key metrics, main chart; secondary in collapsible sections; remove duplicates; shorter text; more space). Proof: after-screenshots in `_cache/screenshots/after/` reviewed against before
-- [ ] 6.5 Loading, empty, error states on every screen; phone layouts for Home, Ask, Log, Check-ins. Proof: `npx playwright test tests/e2e/screens.spec.ts --project=chromium`
-- [ ] 6.6 Ask panel offers 3 to 4 suggested questions from the user's role and teams. Proof: `npx vitest run tests/integration/suggestions`
-- [ ] 6.7 Write `.claude/skills/run-impactloop/SKILL.md`. Proof: `Test-Path .claude/skills/run-impactloop/SKILL.md`
+- [x] 6.5 Loading, empty, error states on every screen; phone layouts for Home, Ask, Log, Check-ins. Proof: `npx playwright test tests/e2e/screens.spec.ts --project=chromium`
+- [x] 6.6 Ask panel offers 3 to 4 suggested questions from the user's role and teams. Proof: `npx vitest run tests/integration/agent -t "suggested questions"`
+- [x] 6.7 Write `.claude/skills/run-impactloop/SKILL.md`. Proof: `Test-Path .claude/skills/run-impactloop/SKILL.md`
 - [ ] 6.8 Commit "Phase 6: app wired to SQLite and the agent; pages decluttered".
 
 ## Phase 7: Test everything, twice

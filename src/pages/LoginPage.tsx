@@ -1,0 +1,88 @@
+import { useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router'
+import { AlertCircle, Loader2 } from 'lucide-react'
+import type { MeDto } from '../types'
+import { api, ApiError } from '../lib/api'
+import { Wordmark } from '../components/layout/Logo'
+import { Button, Eyebrow } from '../components/ui/primitives'
+
+/** Only same-site paths are allowed as a destination after sign-in. */
+export const safeNext = (next: string | null, fallback: string) => (next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') ? next : fallback)
+
+export default function LoginPage() {
+  const [params] = useSearchParams()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    if (!email.trim() || !password) return setError('Enter your email and password.')
+    setBusy(true)
+    try {
+      const { user } = await api<MeDto>('/auth/login', { body: { email: email.trim(), password } })
+      const next = safeNext(params.get('next'), user.home)
+      window.location.assign(user.noticeAccepted ? next : `/welcome?next=${encodeURIComponent(next)}`)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'The server could not be reached. Try again.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <div className="bg-utility text-[13px] text-on-dark-muted">
+        <div className="mx-auto flex h-9 w-full max-w-page items-center gap-3 px-6 xl:px-10">
+          <span className="font-semibold text-on-dark">Corvane Bank · Contact Centers</span>
+          <span className="rounded-sm border border-on-dark-muted/40 px-1.5 py-px text-[11px] font-semibold uppercase tracking-[0.08em]">Synthetic data</span>
+        </div>
+      </div>
+      <main className="flex flex-1 items-center justify-center px-4 py-16">
+        <div className="w-full max-w-md">
+          <Wordmark />
+          <h1 className="mt-8 font-serif text-[36px] leading-tight">Sign in</h1>
+          <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">Learn whether your team&rsquo;s engagement interventions made a difference, with the confidence and limits stated plainly.</p>
+          <form onSubmit={submit} noValidate className="mt-8 space-y-5">
+            <label className="block">
+              <Eyebrow>Email</Eyebrow>
+              <input
+                type="email"
+                name="email"
+                autoComplete="username"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                aria-invalid={!!error}
+                className="mt-1.5 h-11 w-full rounded-sm border border-line-strong bg-canvas px-3 text-[15px] text-ink focus:border-brand-strong"
+              />
+            </label>
+            <label className="block">
+              <Eyebrow>Password</Eyebrow>
+              <input
+                type="password"
+                name="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={!!error}
+                className="mt-1.5 h-11 w-full rounded-sm border border-line-strong bg-canvas px-3 text-[15px] text-ink focus:border-brand-strong"
+              />
+            </label>
+            {error && (
+              <p role="alert" className="flex items-start gap-2 rounded-sm bg-danger-tint px-3 py-2.5 text-sm text-danger">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                {error}
+              </p>
+            )}
+            <Button type="submit" size="lg" className="w-full" disabled={busy}>
+              {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+              Sign in
+            </Button>
+          </form>
+          <p className="mt-6 text-[13px] leading-relaxed text-muted">Accounts are invitation-only. Ask your ImpactLoop administrator for access.</p>
+        </div>
+      </main>
+    </div>
+  )
+}

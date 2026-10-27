@@ -1,0 +1,9 @@
+department_id,department_name,unit_id,function
+ashford-cs,Ashford Customer Service,ashford,Customer service
+ashford-df,Ashford Card Disputes and Fraud,ashford,Card disputes and fraud
+bellmont-cs,Bellmont Customer Service,bellmont,Customer service
+bellmont-df,Bellmont Card Disputes and Fraud,bellmont,Card disputes and fraud
+carrow-cs,Carrow Customer Service,carrow,Customer service
+carrow-df,Carrow Card Disputes and Fraud,carrow,Card disputes and fraud
+dunmore-cs,Dunmore Customer Service,dunmore,Customer service
+dunmore-df,Dunmore Card Disputes and Fraud,dunmore,Card disputes and fraud

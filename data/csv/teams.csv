@@ -1,0 +1,49 @@
+team_id,team_name,unit_id,unit,department_id,function,nominal_headcount,size_band
+A,Team A,ashford,Ashford Center,ashford-cs,Customer service,15,10 or more members
+B,Team B,ashford,Ashford Center,ashford-cs,Customer service,12,10 or more members
+C,Team C,ashford,Ashford Center,ashford-cs,Customer service,18,10 or more members
+E,Team E,ashford,Ashford Center,ashford-cs,Customer service,13,10 or more members
+F,Team F,ashford,Ashford Center,ashford-cs,Customer service,14,10 or more members
+G,Team G,ashford,Ashford Center,ashford-cs,Customer service,10,10 or more members
+H,Team H,ashford,Ashford Center,ashford-cs,Customer service,14,10 or more members
+J,Team J,ashford,Ashford Center,ashford-cs,Customer service,12,10 or more members
+L,Team L,ashford,Ashford Center,ashford-cs,Customer service,5,Under 10 members
+M,Team M,ashford,Ashford Center,ashford-cs,Customer service,9,Under 10 members
+D,Team D,ashford,Ashford Center,ashford-df,Card disputes and fraud,11,10 or more members
+K,Team K,ashford,Ashford Center,ashford-df,Card disputes and fraud,3,Under 10 members
+P,Team P,bellmont,Bellmont Center,bellmont-cs,Customer service,13,10 or more members
+Q,Team Q,bellmont,Bellmont Center,bellmont-cs,Customer service,16,10 or more members
+R,Team R,bellmont,Bellmont Center,bellmont-cs,Customer service,12,10 or more members
+S,Team S,bellmont,Bellmont Center,bellmont-cs,Customer service,15,10 or more members
+T,Team T,bellmont,Bellmont Center,bellmont-cs,Customer service,14,10 or more members
+V,Team V,bellmont,Bellmont Center,bellmont-cs,Customer service,12,10 or more members
+W,Team W,bellmont,Bellmont Center,bellmont-cs,Customer service,13,10 or more members
+X,Team X,bellmont,Bellmont Center,bellmont-cs,Customer service,10,10 or more members
+N,Team N,bellmont,Bellmont Center,bellmont-df,Card disputes and fraud,11,10 or more members
+U,Team U,bellmont,Bellmont Center,bellmont-df,Card disputes and fraud,5,Under 10 members
+Y,Team Y,bellmont,Bellmont Center,bellmont-df,Card disputes and fraud,11,10 or more members
+Z,Team Z,bellmont,Bellmont Center,bellmont-df,Card disputes and fraud,9,Under 10 members
+AA,Team AA,carrow,Carrow Center,carrow-cs,Customer service,14,10 or more members
+BB,Team BB,carrow,Carrow Center,carrow-cs,Customer service,11,10 or more members
+CC,Team CC,carrow,Carrow Center,carrow-cs,Customer service,16,10 or more members
+DD,Team DD,carrow,Carrow Center,carrow-cs,Customer service,12,10 or more members
+EE,Team EE,carrow,Carrow Center,carrow-cs,Customer service,9,Under 10 members
+FF,Team FF,carrow,Carrow Center,carrow-cs,Customer service,13,10 or more members
+GG,Team GG,carrow,Carrow Center,carrow-cs,Customer service,17,10 or more members
+HH,Team HH,carrow,Carrow Center,carrow-cs,Customer service,12,10 or more members
+JJ,Team JJ,carrow,Carrow Center,carrow-cs,Customer service,10,10 or more members
+KK,Team KK,carrow,Carrow Center,carrow-df,Card disputes and fraud,12,10 or more members
+LL,Team LL,carrow,Carrow Center,carrow-df,Card disputes and fraud,4,Under 10 members
+MM,Team MM,carrow,Carrow Center,carrow-df,Card disputes and fraud,10,10 or more members
+NN,Team NN,dunmore,Dunmore Center,dunmore-cs,Customer service,13,10 or more members
+PP,Team PP,dunmore,Dunmore Center,dunmore-cs,Customer service,12,10 or more members
+QQ,Team QQ,dunmore,Dunmore Center,dunmore-cs,Customer service,20,10 or more members
+RR,Team RR,dunmore,Dunmore Center,dunmore-cs,Customer service,11,10 or more members
+SS,Team SS,dunmore,Dunmore Center,dunmore-cs,Customer service,15,10 or more members
+TT,Team TT,dunmore,Dunmore Center,dunmore-cs,Customer service,8,Under 10 members
+UU,Team UU,dunmore,Dunmore Center,dunmore-cs,Customer service,13,10 or more members
+VV,Team VV,dunmore,Dunmore Center,dunmore-cs,Customer service,12,10 or more members
+WW,Team WW,dunmore,Dunmore Center,dunmore-cs,Customer service,14,10 or more members
+XX,Team XX,dunmore,Dunmore Center,dunmore-df,Card disputes and fraud,10,10 or more members
+YY,Team YY,dunmore,Dunmore Center,dunmore-df,Card disputes and fraud,13,10 or more members
+ZZ,Team ZZ,dunmore,Dunmore Center,dunmore-df,Card disputes and fraud,9,Under 10 members

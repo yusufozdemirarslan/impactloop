@@ -1,0 +1,22 @@
+check_in_id,intervention_id,team_id,check_in_number,due_date,recorded_date,response,days_late,check_in_status
+CI-0899,IL-1023,JJ,12,2027-07-26,2027-08-05,Done as planned,10,Late
+CI-0900,IL-1023,JJ,13,2027-08-23,2027-08-23,Done as planned,0,On time
+CI-0901,IL-1023,JJ,14,2027-09-20,2027-09-20,Done as planned,0,On time
+CI-0912,IL-1025,DD,11,2027-07-05,2027-07-08,Done as planned,3,On time
+CI-0913,IL-1025,DD,12,2027-08-02,2027-08-05,Done as planned,3,On time
+CI-0914,IL-1025,DD,13,2027-08-30,2027-09-02,Done as planned,3,On time
+CI-0915,IL-1025,DD,14,2027-09-27,2027-09-27,Done as planned,0,On time
+CI-0921,IL-1027,MM,6,2027-08-02,2027-08-05,Done as planned,3,On time
+CI-0922,IL-1027,MM,7,2027-09-27,2027-09-28,Done as planned,1,On time
+CI-0933,IL-1029,TT,11,2027-07-12,2027-07-15,Done as planned,3,On time
+CI-0934,IL-1029,TT,12,2027-08-09,2027-08-10,Done as planned,1,On time
+CI-0935,IL-1029,TT,13,2027-09-06,2027-09-06,Done as planned,0,On time
+CI-0946,IL-1031,VV,11,2027-07-12,2027-07-13,Done as planned,1,On time
+CI-0947,IL-1031,VV,12,2027-08-09,2027-08-11,Done as planned,2,On time
+CI-0948,IL-1031,VV,13,2027-09-06,2027-09-07,Done as planned,1,On time
+CI-0959,IL-1033,Q,11,2027-07-26,2027-07-28,Not done,2,On time
+CI-0960,IL-1033,Q,12,2027-08-23,2027-08-25,Not done,2,On time
+CI-1124,IL-1077,M,11,2027-07-08,2027-07-08,Done as planned,0,On time
+CI-1125,IL-1077,M,12,2027-08-05,2027-08-05,Done as planned,0,On time
+CI-1126,IL-1077,M,13,2027-09-02,2027-09-02,Done as planned,0,On time
+CI-1127,IL-1077,M,14,2027-09-30,2027-09-30,Done as planned,0,On time

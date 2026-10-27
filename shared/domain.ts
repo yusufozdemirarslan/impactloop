@@ -1,0 +1,121 @@
+// Domain vocabulary and fixed rule constants (PRD Sections 4, 7, 9 and 13).
+// Shared by the server, the data generator and the front end.
+
+export const RULE_VERSION = 'Rules v1.0'
+export const PRIVACY_MIN = 4
+export const COMPARISON_MIN = 5
+export const PLAYBOOK_MIN = 4
+export const SIMILAR_BAND = 0.3
+export const ITEM_THRESHOLD = 0.2
+export const Z90 = 1.645
+/** Interval widening factor; 1.0 unless the false-start test exceeds its limit (PRD appendix). */
+export const INTERVAL_SCALE = 1.0
+export const LOW_RESPONSE_RATE = 0.6
+export const MIN_COUNTING_RESPONSE_RATE = 0.5
+export const LATE_DAYS = 7
+export const LOG_LIMIT_DAYS = 30
+export const LOCK_DAYS = 14
+export const MAX_FUTURE_START_DAYS = 90
+export const MIN_WEEKS_PER_QUARTER = 7
+
+export type Role = 'hrbp' | 'manager' | 'leader' | 'reviewer' | 'admin'
+export const ROLE_LABELS: Record<Role, string> = {
+  hrbp: 'HR business partner',
+  manager: 'People manager',
+  leader: 'Leader',
+  reviewer: 'Reviewer',
+  admin: 'Administrator',
+}
+
+export type FunctionName = 'Customer service' | 'Card disputes and fraud'
+export const FUNCTIONS: FunctionName[] = ['Customer service', 'Card disputes and fraud']
+
+/** Contacts (cases, for disputes) per paid hour that index to 100: each function's FY2023 average. */
+export const PRODUCTIVITY_REFERENCE: Record<FunctionName, number> = { 'Customer service': 7.5, 'Card disputes and fraud': 2.2 }
+
+export const ITEM_IDS = ['Q00', 'Q01', 'Q02', 'Q03', 'Q04', 'Q05', 'Q06', 'Q07', 'Q08', 'Q09', 'Q10', 'Q11', 'Q12'] as const
+export type ItemId = (typeof ITEM_IDS)[number]
+export const Q12_ITEMS = ITEM_IDS.filter((i) => i !== 'Q00') as Exclude<ItemId, 'Q00'>[]
+
+export const OUTCOME_IDS = ['turnover', 'absenteeism', 'productivity', 'csat'] as const
+export type OutcomeId = (typeof OUTCOME_IDS)[number]
+export type MeasureId = ItemId | OutcomeId | 'engagement' | 'response'
+
+export interface OutcomeDef {
+  id: OutcomeId
+  name: string
+  intendedOutcome: string
+  unit: string
+  /** -1 when lower is better. */
+  direction: 1 | -1
+  threshold: number
+  decimals: number
+}
+
+export const OUTCOMES: OutcomeDef[] = [
+  { id: 'turnover', name: 'Voluntary turnover', intendedOutcome: 'Lower voluntary turnover', unit: 'pp', direction: -1, threshold: 5, decimals: 1 },
+  { id: 'absenteeism', name: 'Absenteeism', intendedOutcome: 'Lower absenteeism', unit: 'pp', direction: -1, threshold: 1, decimals: 1 },
+  { id: 'productivity', name: 'Productivity', intendedOutcome: 'Higher productivity', unit: 'pts', direction: 1, threshold: 3, decimals: 1 },
+  { id: 'csat', name: 'Customer satisfaction', intendedOutcome: 'Higher customer satisfaction', unit: 'pts', direction: 1, threshold: 3, decimals: 1 },
+]
+export const outcomeDef = (id: string) => OUTCOMES.find((o) => o.id === id)
+export const isItem = (m: string): m is ItemId => /^Q(0\d|1[0-2])$/.test(m)
+export const isOutcome = (m: string): m is OutcomeId => (OUTCOME_IDS as readonly string[]).includes(m)
+
+/** Item short names and levels (PRD glossary). Full Gallup wording lives in the database. */
+export const ITEM_META: Record<ItemId, { name: string; level: string; foundation: boolean }> = {
+  Q00: { name: 'Overall satisfaction', level: 'Overall satisfaction', foundation: false },
+  Q01: { name: "Know What's Expected", level: 'Basic needs', foundation: true },
+  Q02: { name: 'Materials and Equipment', level: 'Basic needs', foundation: true },
+  Q03: { name: 'Do What I Do Best', level: 'Individual', foundation: true },
+  Q04: { name: 'Recognition or Praise', level: 'Individual', foundation: true },
+  Q05: { name: 'Someone Cares About Me', level: 'Individual', foundation: true },
+  Q06: { name: 'Encourages My Development', level: 'Individual', foundation: true },
+  Q07: { name: 'Opinions Count', level: 'Teamwork', foundation: false },
+  Q08: { name: 'Mission or Purpose', level: 'Teamwork', foundation: false },
+  Q09: { name: 'Committed to Quality', level: 'Teamwork', foundation: false },
+  Q10: { name: 'Best Friend at Work', level: 'Teamwork', foundation: false },
+  Q11: { name: 'Talk About Progress', level: 'Growth', foundation: false },
+  Q12: { name: 'Learn and Grow', level: 'Growth', foundation: false },
+}
+
+export function measureName(m: MeasureId | string): string {
+  if (isItem(m)) return `${m} ${ITEM_META[m].name}`
+  if (m === 'engagement') return 'Engagement score'
+  if (m === 'response') return 'Response rate'
+  return outcomeDef(m)?.name ?? m
+}
+
+export function measureMeta(m: MeasureId | string) {
+  const o = outcomeDef(m)
+  if (o) return { unit: o.unit, decimals: o.decimals, direction: o.direction, threshold: o.threshold }
+  if (m === 'response') return { unit: '%', decimals: 0, direction: 1 as const, threshold: Infinity }
+  return { unit: '', decimals: 2, direction: 1 as const, threshold: ITEM_THRESHOLD }
+}
+
+export const MENU_TYPES = ['Weekly one-on-ones', 'Recognition routine', 'Coaching', 'Workload rebalancing', 'Work-schedule redesign'] as const
+export type MenuType = (typeof MENU_TYPES)[number]
+export type InterventionType = MenuType | 'Other'
+
+export const CHECK_IN_RESPONSES = ['Done as planned', 'Partly done', 'Not done'] as const
+export type CheckInResponse = (typeof CHECK_IN_RESPONSES)[number]
+export const OWNERS = ['Manager', 'Team member'] as const
+
+export type VerdictLabel = 'Meaningful improvement' | 'No meaningful change' | 'Mixed result' | 'Decline'
+export const VERDICT_LABELS: VerdictLabel[] = ['Meaningful improvement', 'No meaningful change', 'Mixed result', 'Decline']
+export type Tier = 1 | 2 | 3
+export const TIER_NAMES: Record<Tier, string> = { 1: 'Descriptive', 2: 'Before/after', 3: 'Compared with similar teams' }
+export type Confidence = 'High' | 'Moderate' | 'Low'
+
+export type ResultState = 'verdict' | 'descriptive' | 'not-reportable' | 'unreliable' | 'not-carried-out' | 'completion-unknown' | 'stopped'
+export type Completion = 'Carried out' | 'Partly carried out' | 'Not carried out' | 'Completion unknown' | 'Not yet assessed'
+
+/** The prompt-level vocabulary for a verdict, used in ground truth and plain-language summaries. */
+export type Direction = 'positive' | 'negative' | 'mixed' | 'no clear impact' | 'too early to tell' | 'no verdict'
+
+export const REVIEW_QUESTIONS = ['Did we complete the actions we said we would?', 'Did completing them make a difference?']
+
+/** One banned-phrase list feeds prompts, checks and tests (PRD appendix). */
+export const BANNED_PHRASES = ['caused', 'proved', 'because of', 'due to', 'led to', 'drove', 'resulted in']
+
+export const SYNTHETIC_NOTICE = 'Synthetic data: a fictional bank’s contact centers with no real employees.'

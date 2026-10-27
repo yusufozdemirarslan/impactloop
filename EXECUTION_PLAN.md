@@ -21,6 +21,9 @@ Resume rule: if the session restarts or context is compacted, re-read this file 
 - D15. Phone-ready layouts are added only to Home, Ask, Log intervention and Check-ins (PRD Screens and devices); other pages keep the desktop layout.
 - D16. Gallup Q00 to Q12 wording and item discussion questions come verbatim from `_cache/case` PDFs, with Gallup's notice (PRD assumption in Section 11).
 - D17. The impeccable design hook stays on; its taste findings (fonts, palette) are not acted on because the approved design must not change.
+- D18. Tier 2 broader-trend guard: a before/after change that other clean teams (same function, or the whole organization when fewer than 5) shared is not credited. Without it, the PRD's own company-wide scheduling change fails the false-start target; it mirrors "change matched similar teams" and scenario S2's "broader trend".
+- D19. Turnover ranges use Poisson leavers per person-year with a quasi-Poisson dispersion factor estimated from the data (1.12); the interval scale stays 1.0 because the false-start test passes (4.5% small teams, 4.0% larger).
+- D20. 85 interventions (70 menu-type, 15 "Other", 4 uncategorized) within the 80 to 120 asked; 19 planted decisions plus a meeting-type entry on Team G for the vague-question test.
 
 ## Phase 1: Recon and one clean main repo
 
@@ -36,21 +39,21 @@ Resume rule: if the session restarts or context is compacted, re-read this file 
 
 ## Phase 2: Local SQL database
 
-- [ ] 2.1 Install backend deps (express, prisma, @prisma/client, @prisma/adapter-better-sqlite3, better-sqlite3, passport, passport-local, express-session, bcryptjs, helmet, express-rate-limit, zod, tsx, vitest, @playwright/test). Proof: `npm ls --depth=0`
-- [ ] 2.2 `db/schema.prisma`: units, departments, teams, users (role, passwordHash), user_units, manager_teams, sessions, quarters, team_weeks, team_quarters, menu_options, interventions, intervention_changes, check_ins, agent_queries, answer_feedback, review_items, notifications, risks, playbook_withdrawals, leadership_summaries, test_reports, data_loads, audit_logs, app_state. Indexes on (team, week), (team, quarter), intervention start dates. Proof: `npx prisma validate`
-- [ ] 2.3 First migration; foreign keys on. Proof: `npx prisma migrate deploy; npx tsx scripts/db-check.ts` prints `foreign_keys=1`
-- [ ] 2.4 `npm run setup` (install, migrate, seed, accounts, Playwright browsers) and `npm run reset-db` (wipe, reseed identically). Proof: `npm run reset-db; npx tsx scripts/db-check.ts` prints identical row-count hash twice
-- [ ] 2.5 Commit "Phase 2: SQLite schema, migrations, setup and reset scripts".
+- [x] 2.1 Install backend deps (express, prisma, @prisma/client, @prisma/adapter-better-sqlite3 (bundles better-sqlite3), passport, passport-local, express-session, bcryptjs, helmet, express-rate-limit, zod, tsx, vitest, @playwright/test). Proof: `npm ls --depth=0`
+- [x] 2.2 `db/schema.prisma`: units, departments, teams, users (role, passwordHash), user_units, manager_teams, sessions, quarters, team_weeks, team_quarters, menu_options, interventions, intervention_changes, check_ins, agent_queries, answer_feedback, review_items, notifications, risks, playbook_withdrawals, leadership_summaries, gallup_items, library_entries, reference_docs, test_reports, data_loads, audit_logs, app_state. Indexes on (team, week), (team, quarter), intervention start dates. Proof: `npx prisma validate`
+- [x] 2.3 First migration; foreign keys on. Proof: `npx prisma migrate deploy; npx tsx scripts/db-check.ts` prints `foreign_keys=1`
+- [x] 2.4 `npm run setup` (install, .env, migrate, seed, accounts, Playwright browsers) and `npm run reset-db` (wipe, reseed identically). Proof: `npm run reset-db; npx tsx scripts/db-check.ts` printed `data hash=479fdb48b4dff559` twice
+- [x] 2.5 Commit "Phase 2: SQLite schema, migrations, setup and reset scripts".
 
 ## Phase 3: Synthetic data
 
-- [ ] 3.1 `scripts/generate-data.ts` (fixed seed 20261026): org, 160 weeks of team metrics (headcount, hires, leavers, scheduled/absence/paid hours, contacts handled, CSAT), 12 loaded survey quarters, seasonality, missing weeks, attrition and hires, 2 to 3 week ramps, the Jan 2026 scheduling change, ~95 interventions with check-ins, 4 prepared future quarter bundles. Proof: `npm run data:generate`
-- [ ] 3.2 Analysis engine `server/analysis/` implements PRD Section 7 from the data (comparison groups, in-step test, season-paired DiD, 90% ranges, labels, tiers, confidence, caveats, next steps, earliest verdict date). Proof: `npx vitest run tests/unit/analysis`
-- [ ] 3.3 `data/ground_truth.json`: at least 12 planted decisions (positive, negative, no effect, confounded, plus privacy, too early, not carried out, mixed, unreliable dates, Tier 2), effects at least 2x normal variation. Proof: `npm run data:verify` reports all planted stories match
-- [ ] 3.4 CSV export to `data/csv/`; regeneration byte-identical. Proof: `npm run data:verify` reports "deterministic: yes"
-- [ ] 3.5 Seed loads CSVs into SQLite through the FR-16 validator. Proof: `npm run reset-db` then `npx tsx scripts/db-check.ts`
-- [ ] 3.6 Write `.claude/skills/synthetic-data/SKILL.md`. Proof: `Test-Path .claude/skills/synthetic-data/SKILL.md`
-- [ ] 3.7 Commit "Phase 3: synthetic data, ground truth, analysis engine".
+- [x] 3.1 `scripts/generate-data.ts` (fixed seed 20261026): org, 160 weeks of team metrics (headcount, hires, leavers, scheduled/absence/paid hours, contacts handled, CSAT), 12 loaded survey quarters, seasonality, missing weeks, attrition and hires, 2 to 3 week ramps, the Jan 2026 scheduling change, 85 interventions with 1,127 check-ins, 4 prepared future quarter bundles. Proof: `npm run data:generate`
+- [x] 3.2 Analysis engine `server/analysis/` implements PRD Section 7 from the data (comparison groups, in-step test, season-paired DiD, 90% ranges, labels, tiers, confidence, caveats, next steps, earliest verdict date). Proof: `npx vitest run tests/unit/analysis`
+- [x] 3.3 `data/ground_truth.json`: at least 12 planted decisions (positive, negative, no effect, confounded, plus privacy, too early, not carried out, mixed, unreliable dates, Tier 2), effects at least 2x normal variation. Proof: `npm run data:verify` reports all planted stories match
+- [x] 3.4 CSV export to `data/csv/`; regeneration byte-identical. Proof: `npm run data:verify` reports "deterministic: yes"
+- [x] 3.5 Seed loads CSVs into SQLite through the FR-16 validator. Proof: `npm run reset-db` then `npx tsx scripts/db-check.ts`
+- [x] 3.6 Write `.claude/skills/synthetic-data/SKILL.md`. Proof: `Test-Path .claude/skills/synthetic-data/SKILL.md`
+- [x] 3.7 Commit "Phase 3: synthetic data, ground truth, analysis engine".
 
 ## Phase 4: Login and accounts
 

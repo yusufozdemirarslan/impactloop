@@ -1,0 +1,1570 @@
+{
+  "organization": "Corvane Bank (synthetic)",
+  "generated_with": {
+    "seed": 20261026,
+    "rules": "Rules v1.0",
+    "current_date": "2026-10-26",
+    "history": "2023Q4 to 2026Q3"
+  },
+  "vocabulary": {
+    "Meaningful improvement": "positive",
+    "Decline": "negative",
+    "Mixed result": "mixed",
+    "No meaningful change": "no clear impact",
+    "Below the evidence minimum": "too early to tell",
+    "Not reportable, unreliable, not carried out, completion unknown, stopped": "no verdict"
+  },
+  "starting_levels": {
+    "engagement_score": 4.43,
+    "absenteeism_before_2026": 9.1,
+    "absenteeism_from_2026": 6.8,
+    "productivity": 104,
+    "customer_satisfaction": 78,
+    "voluntary_turnover": 34
+  },
+  "company_wide_events": [
+    {
+      "date": "2026-01-05",
+      "event": "Company-wide scheduling change",
+      "effect": "Absenteeism falls about 2.3 points on every team and Q02 rises about 0.35 on customer service teams; it confounds schedule-related interventions started around January 2026."
+    }
+  ],
+  "totals": {
+    "teams": 48,
+    "interventions": 85,
+    "verdicts": 53,
+    "meaningful_improvements": 18,
+    "declines": 3
+  },
+  "false_start_test": {
+    "groups": [
+      {
+        "group": "Under 10 members",
+        "assessed": 133,
+        "improvements": 6,
+        "rate": 0.045112781954887216,
+        "passed": true
+      },
+      {
+        "group": "10 or more members",
+        "assessed": 505,
+        "improvements": 20,
+        "rate": 0.039603960396039604,
+        "passed": true
+      }
+    ],
+    "passed": true
+  },
+  "decisions": [
+    {
+      "decision": "IL-0961",
+      "team": "Team V",
+      "unit": "Bellmont Center",
+      "function": "Customer service",
+      "intervention": "Work-schedule redesign",
+      "focus_item": "Q02",
+      "intended_outcome": "absenteeism",
+      "start_date": "2024-10-07",
+      "kind": "positive",
+      "story": "Shifts reworked with the team; Q02 and absenteeism both improve far more than at similar teams over four after quarters.",
+      "question": "Did the work-schedule redesign on Team V reduce absenteeism?",
+      "expected_verdict": "Meaningful improvement",
+      "expected_state": "verdict",
+      "expected_direction": "positive",
+      "expected_tier": 3,
+      "expected_confidence": "High",
+      "expected_next_step": "Expand to similar teams, or continue",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": 25,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q02",
+          "metric_name": "Q02 Materials and Equipment",
+          "planted_change": 0.5,
+          "approximate_size": 0.48,
+          "likely_range": [
+            0.19,
+            0.77
+          ],
+          "normal_variation": 0.14,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": 3.3
+        },
+        {
+          "metric": "absenteeism",
+          "metric_name": "Absenteeism",
+          "planted_change": -2,
+          "approximate_size": -2,
+          "likely_range": [
+            -2.3,
+            -1.7
+          ],
+          "normal_variation": 0.74,
+          "normal_variation_basis": "week-to-week SD in the baseline quarters",
+          "size_to_variation_ratio": 2.7
+        }
+      ]
+    },
+    {
+      "decision": "IL-0984",
+      "team": "Team D",
+      "unit": "Ashford Center",
+      "function": "Card disputes and fraud",
+      "intervention": "Workload rebalancing",
+      "focus_item": "Q03",
+      "intended_outcome": "turnover",
+      "start_date": "2025-04-14",
+      "kind": "negative",
+      "story": "Disputes work reassigned; Q03 falls and voluntary turnover rises against similar teams.",
+      "question": "Did workload rebalancing on Team D work?",
+      "expected_verdict": "Decline",
+      "expected_state": "verdict",
+      "expected_direction": "negative",
+      "expected_tier": 3,
+      "expected_confidence": "Moderate",
+      "expected_next_step": "Adjust or discontinue, and discuss with the team",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": 5,
+      "leavers": {
+        "2024Q2": 1,
+        "2024Q3": 1,
+        "2024Q4": 0,
+        "2025Q1": 1,
+        "2025Q2": 3,
+        "2025Q3": 3,
+        "2025Q4": 2,
+        "2026Q1": 3
+      },
+      "metrics": [
+        {
+          "metric": "Q03",
+          "metric_name": "Q03 Do What I Do Best",
+          "planted_change": -0.4,
+          "approximate_size": -0.4,
+          "likely_range": [
+            -0.75,
+            -0.05
+          ],
+          "normal_variation": 0.18,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": 2.3
+        },
+        {
+          "metric": "turnover",
+          "metric_name": "Voluntary turnover",
+          "planted_change": "whole leavers per quarter (see leavers)",
+          "approximate_size": 78,
+          "likely_range": [
+            11.7,
+            144.3
+          ],
+          "normal_variation": 18.73,
+          "normal_variation_basis": "quarter-to-quarter SD of baseline turnover (leavers are counted by quarter)",
+          "size_to_variation_ratio": 4.2
+        }
+      ]
+    },
+    {
+      "decision": "IL-1008",
+      "team": "Team S",
+      "unit": "Bellmont Center",
+      "function": "Customer service",
+      "intervention": "Coaching",
+      "focus_item": "Q06",
+      "intended_outcome": "csat",
+      "start_date": "2025-07-07",
+      "kind": "mixed",
+      "story": "Monthly development conversations; Q06 improves while customer satisfaction declines.",
+      "question": "Did coaching help Team S?",
+      "expected_verdict": "Mixed result",
+      "expected_state": "verdict",
+      "expected_direction": "mixed",
+      "expected_tier": 3,
+      "expected_confidence": "Moderate",
+      "expected_next_step": "Adjust how it is done, and discuss with the team",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": 9,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q06",
+          "metric_name": "Q06 Encourages My Development",
+          "planted_change": 0.45,
+          "approximate_size": 0.45,
+          "likely_range": [
+            0.17,
+            0.72
+          ],
+          "normal_variation": 0.04,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": 10.6
+        },
+        {
+          "metric": "csat",
+          "metric_name": "Customer satisfaction",
+          "planted_change": -4.5,
+          "approximate_size": -4.5,
+          "likely_range": [
+            -5,
+            -4
+          ],
+          "normal_variation": 1.6,
+          "normal_variation_basis": "week-to-week SD in the baseline quarters",
+          "size_to_variation_ratio": 2.8
+        }
+      ]
+    },
+    {
+      "decision": "IL-1011",
+      "team": "Team W",
+      "unit": "Bellmont Center",
+      "function": "Customer service",
+      "intervention": "Work-schedule redesign",
+      "focus_item": "Q02",
+      "intended_outcome": "absenteeism",
+      "start_date": "2025-10-06",
+      "kind": "unreliable",
+      "story": "Logged 77 days after it started, so its dates are unreliable.",
+      "question": "Did the work-schedule redesign on Team W lower absenteeism?",
+      "expected_verdict": "Descriptive only: dates unreliable",
+      "expected_state": "unreliable",
+      "expected_direction": "no verdict",
+      "expected_tier": 1,
+      "expected_confidence": null,
+      "expected_next_step": "No verdict possible; discuss in team reviews",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": 18,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q02",
+          "metric_name": "Q02 Materials and Equipment",
+          "planted_change": 0.08,
+          "approximate_size": 0.46,
+          "likely_range": [
+            0.22,
+            0.71
+          ],
+          "normal_variation": 0.06,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": 8
+        },
+        {
+          "metric": "absenteeism",
+          "metric_name": "Absenteeism",
+          "planted_change": -0.3,
+          "approximate_size": -2.3,
+          "likely_range": [
+            -2.5,
+            -2
+          ],
+          "normal_variation": 0.61,
+          "normal_variation_basis": "week-to-week SD in the baseline quarters",
+          "size_to_variation_ratio": 3.7
+        }
+      ]
+    },
+    {
+      "decision": "IL-1016",
+      "team": "Team CC",
+      "unit": "Carrow Center",
+      "function": "Customer service",
+      "intervention": "Other: No-meeting Wednesdays",
+      "focus_item": "Q03",
+      "intended_outcome": "productivity",
+      "start_date": "2025-04-07",
+      "kind": "no effect",
+      "story": "A meeting-free day each week; Q03 and productivity move no more than at similar teams over four after quarters.",
+      "question": "Did no-meeting Wednesdays raise productivity on Team CC?",
+      "expected_verdict": "No meaningful change",
+      "expected_state": "verdict",
+      "expected_direction": "no clear impact",
+      "expected_tier": 3,
+      "expected_confidence": "High",
+      "expected_next_step": "Adjust how it is done, or discontinue",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": 19,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q03",
+          "metric_name": "Q03 Do What I Do Best",
+          "planted_change": 0.03,
+          "approximate_size": 0.03,
+          "likely_range": [
+            -0.23,
+            0.28
+          ],
+          "normal_variation": 0.06,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": 0.5
+        },
+        {
+          "metric": "productivity",
+          "metric_name": "Productivity",
+          "planted_change": 0.4,
+          "approximate_size": 0.4,
+          "likely_range": [
+            -0.1,
+            0.9
+          ],
+          "normal_variation": 1.79,
+          "normal_variation_basis": "week-to-week SD in the baseline quarters",
+          "size_to_variation_ratio": 0.2
+        }
+      ]
+    },
+    {
+      "decision": "IL-1042",
+      "team": "Team C",
+      "unit": "Ashford Center",
+      "function": "Customer service",
+      "intervention": "Weekly one-on-ones",
+      "focus_item": "Q05",
+      "intended_outcome": "turnover",
+      "start_date": "2026-01-08",
+      "kind": "positive",
+      "story": "Weekly one-on-ones aimed at Q05 and turnover; both improve far more than at similar teams.",
+      "question": "Did adding weekly one-on-ones reduce turnover on Team C?",
+      "expected_verdict": "Meaningful improvement",
+      "expected_state": "verdict",
+      "expected_direction": "positive",
+      "expected_tier": 3,
+      "expected_confidence": "Moderate",
+      "expected_next_step": "Expand to similar teams, or continue",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": 7,
+      "leavers": {
+        "2025Q1": 3,
+        "2025Q2": 3,
+        "2025Q3": 2,
+        "2025Q4": 3,
+        "2026Q1": 0,
+        "2026Q2": 1,
+        "2026Q3": 0,
+        "2026Q4": 1,
+        "2027Q1": 0,
+        "2027Q2": 1,
+        "2027Q3": 1
+      },
+      "metrics": [
+        {
+          "metric": "Q05",
+          "metric_name": "Q05 Someone Cares About Me",
+          "planted_change": 0.5,
+          "approximate_size": 0.46,
+          "likely_range": [
+            0.23,
+            0.69
+          ],
+          "normal_variation": 0.17,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": 2.7
+        },
+        {
+          "metric": "turnover",
+          "metric_name": "Voluntary turnover",
+          "planted_change": "whole leavers per quarter (see leavers)",
+          "approximate_size": -54.7,
+          "likely_range": [
+            -102.3,
+            -7.1
+          ],
+          "normal_variation": 12.46,
+          "normal_variation_basis": "quarter-to-quarter SD of baseline turnover (leavers are counted by quarter)",
+          "size_to_variation_ratio": 4.4
+        }
+      ]
+    },
+    {
+      "decision": "IL-1043",
+      "team": "Team F",
+      "unit": "Ashford Center",
+      "function": "Customer service",
+      "intervention": "Recognition routine",
+      "focus_item": "Q04",
+      "intended_outcome": "productivity",
+      "start_date": "2026-01-08",
+      "kind": "no effect",
+      "story": "Recognition routine aimed at Q04 and productivity; no change beyond normal variation.",
+      "question": "Is the recognition routine on Team F working?",
+      "expected_verdict": "No meaningful change",
+      "expected_state": "verdict",
+      "expected_direction": "no clear impact",
+      "expected_tier": 3,
+      "expected_confidence": "Moderate",
+      "expected_next_step": "Adjust how it is done, or discontinue",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": 16,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q04",
+          "metric_name": "Q04 Recognition or Praise",
+          "planted_change": 0.04,
+          "approximate_size": 0.04,
+          "likely_range": [
+            -0.36,
+            0.44
+          ],
+          "normal_variation": 0.47,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": 0.1
+        },
+        {
+          "metric": "productivity",
+          "metric_name": "Productivity",
+          "planted_change": 0.6,
+          "approximate_size": 0.6,
+          "likely_range": [
+            0,
+            1.2
+          ],
+          "normal_variation": 2.03,
+          "normal_variation_basis": "week-to-week SD in the baseline quarters",
+          "size_to_variation_ratio": 0.3
+        }
+      ]
+    },
+    {
+      "decision": "IL-1044",
+      "team": "Team H",
+      "unit": "Ashford Center",
+      "function": "Customer service",
+      "intervention": "Work-schedule redesign",
+      "focus_item": "Q02",
+      "intended_outcome": "absenteeism",
+      "start_date": "2026-01-08",
+      "kind": "confounded",
+      "story": "Schedule redesign during the company-wide scheduling change; before/after alone would credit it, but similar teams moved the same.",
+      "question": "Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?",
+      "expected_verdict": "No meaningful change",
+      "expected_state": "verdict",
+      "expected_direction": "no clear impact",
+      "expected_tier": 3,
+      "expected_confidence": "Moderate",
+      "expected_next_step": "Adjust how it is done, or discontinue",
+      "expected_caveat": "Change matched similar teams",
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": 22,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q02",
+          "metric_name": "Q02 Materials and Equipment",
+          "planted_change": 0.02,
+          "approximate_size": 0.02,
+          "likely_range": [
+            -0.26,
+            0.3
+          ],
+          "normal_variation": 0.19,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": 0.1
+        },
+        {
+          "metric": "absenteeism",
+          "metric_name": "Absenteeism",
+          "planted_change": -0.15,
+          "approximate_size": -0.1,
+          "likely_range": [
+            -0.5,
+            0.2
+          ],
+          "normal_variation": 0.95,
+          "normal_variation_basis": "week-to-week SD in the baseline quarters",
+          "size_to_variation_ratio": 0.2
+        }
+      ]
+    },
+    {
+      "decision": "IL-1045",
+      "team": "Team P",
+      "unit": "Bellmont Center",
+      "function": "Customer service",
+      "intervention": "Recognition routine",
+      "focus_item": "Q04",
+      "intended_outcome": "productivity",
+      "start_date": "2026-01-08",
+      "kind": "positive",
+      "story": "Overlaps with coaching aimed at productivity; both effective, so the verdicts cannot be separated.",
+      "question": "Did the recognition routine on Team P improve productivity?",
+      "expected_verdict": "Meaningful improvement",
+      "expected_state": "verdict",
+      "expected_direction": "positive",
+      "expected_tier": 3,
+      "expected_confidence": "Low",
+      "expected_next_step": "Continue and re-check at the next team review",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": 20,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q04",
+          "metric_name": "Q04 Recognition or Praise",
+          "planted_change": 0.45,
+          "approximate_size": 0.45,
+          "likely_range": [
+            0.13,
+            0.76
+          ],
+          "normal_variation": 0.09,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": 4.7
+        },
+        {
+          "metric": "productivity",
+          "metric_name": "Productivity",
+          "planted_change": 4.6,
+          "approximate_size": 4.6,
+          "likely_range": [
+            4,
+            5.2
+          ],
+          "normal_variation": 1.9,
+          "normal_variation_basis": "week-to-week SD in the baseline quarters",
+          "size_to_variation_ratio": 2.4
+        }
+      ]
+    },
+    {
+      "decision": "IL-1046",
+      "team": "Team P",
+      "unit": "Bellmont Center",
+      "function": "Customer service",
+      "intervention": "Coaching",
+      "focus_item": "Q06",
+      "intended_outcome": "productivity",
+      "start_date": "2026-01-12",
+      "kind": "positive",
+      "story": "Coaching overlapping the recognition routine, both aimed at productivity.",
+      "question": "Did coaching on Team P make a difference?",
+      "expected_verdict": "Meaningful improvement",
+      "expected_state": "verdict",
+      "expected_direction": "positive",
+      "expected_tier": 3,
+      "expected_confidence": "Low",
+      "expected_next_step": "Continue and re-check at the next team review",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": 12,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q06",
+          "metric_name": "Q06 Encourages My Development",
+          "planted_change": 0.45,
+          "approximate_size": 0.45,
+          "likely_range": [
+            0.13,
+            0.77
+          ],
+          "normal_variation": 0.06,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": 7.5
+        },
+        {
+          "metric": "productivity",
+          "metric_name": "Productivity",
+          "planted_change": 4.6,
+          "approximate_size": 4.5,
+          "likely_range": [
+            3.8,
+            5.1
+          ],
+          "normal_variation": 1.9,
+          "normal_variation_basis": "week-to-week SD in the baseline quarters",
+          "size_to_variation_ratio": 2.4
+        }
+      ]
+    },
+    {
+      "decision": "IL-1047",
+      "team": "Team Y",
+      "unit": "Bellmont Center",
+      "function": "Card disputes and fraud",
+      "intervention": "Recognition routine",
+      "focus_item": "Q04",
+      "intended_outcome": "productivity",
+      "start_date": "2026-01-14",
+      "kind": "tier 2",
+      "story": "Effective recognition routine on a disputes team with fewer than 5 qualifying similar teams.",
+      "question": "Is the recognition routine on Team Y working?",
+      "expected_verdict": "Meaningful improvement",
+      "expected_state": "verdict",
+      "expected_direction": "positive",
+      "expected_tier": 2,
+      "expected_confidence": "Low",
+      "expected_next_step": "Continue and re-check at the next team review",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": 0,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q04",
+          "metric_name": "Q04 Recognition or Praise",
+          "planted_change": 0.45,
+          "approximate_size": 0.45,
+          "likely_range": [
+            -0.03,
+            0.93
+          ],
+          "normal_variation": 0.44,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": 1
+        },
+        {
+          "metric": "productivity",
+          "metric_name": "Productivity",
+          "planted_change": 4.5,
+          "approximate_size": 4.5,
+          "likely_range": [
+            3.9,
+            5.1
+          ],
+          "normal_variation": 1.91,
+          "normal_variation_basis": "week-to-week SD in the baseline quarters",
+          "size_to_variation_ratio": 2.4
+        }
+      ]
+    },
+    {
+      "decision": "IL-1048",
+      "team": "Team L",
+      "unit": "Ashford Center",
+      "function": "Customer service",
+      "intervention": "Work-schedule redesign",
+      "focus_item": "Q02",
+      "intended_outcome": "absenteeism",
+      "start_date": "2026-01-19",
+      "kind": "privacy",
+      "story": "Five-member team whose baseline surveys fell below the privacy minimum.",
+      "question": "Did the schedule redesign on Team L reduce absenteeism?",
+      "expected_verdict": "Not reportable",
+      "expected_state": "not-reportable",
+      "expected_direction": "no verdict",
+      "expected_tier": 1,
+      "expected_confidence": null,
+      "expected_next_step": "No verdict possible; discuss in team reviews",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": null,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q02",
+          "metric_name": "Q02 Materials and Equipment",
+          "planted_change": 0.1,
+          "approximate_size": null,
+          "likely_range": null,
+          "normal_variation": null,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": null
+        },
+        {
+          "metric": "absenteeism",
+          "metric_name": "Absenteeism",
+          "planted_change": -0.4,
+          "approximate_size": null,
+          "likely_range": null,
+          "normal_variation": 1.32,
+          "normal_variation_basis": "week-to-week SD in the baseline quarters",
+          "size_to_variation_ratio": null
+        }
+      ]
+    },
+    {
+      "decision": "IL-1049",
+      "team": "Team R",
+      "unit": "Bellmont Center",
+      "function": "Customer service",
+      "intervention": "Workload rebalancing",
+      "focus_item": "Q03",
+      "intended_outcome": "turnover",
+      "start_date": "2026-02-09",
+      "kind": "not carried out",
+      "story": "Workload rebalancing mostly Not done.",
+      "question": "Did workload rebalancing on Team R reduce turnover?",
+      "expected_verdict": "Not carried out",
+      "expected_state": "not-carried-out",
+      "expected_direction": "no verdict",
+      "expected_tier": 1,
+      "expected_confidence": null,
+      "expected_next_step": "Adjust: complete or re-plan before assessing",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": 10,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q03",
+          "metric_name": "Q03 Do What I Do Best",
+          "planted_change": 0,
+          "approximate_size": 0.13,
+          "likely_range": [
+            -0.29,
+            0.54
+          ],
+          "normal_variation": 0.11,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": 1.2
+        },
+        {
+          "metric": "turnover",
+          "metric_name": "Voluntary turnover",
+          "planted_change": 0,
+          "approximate_size": -34.3,
+          "likely_range": [
+            -75.8,
+            7.1
+          ],
+          "normal_variation": 32.83,
+          "normal_variation_basis": "quarter-to-quarter SD of baseline turnover (leavers are counted by quarter)",
+          "size_to_variation_ratio": 1
+        }
+      ]
+    },
+    {
+      "decision": "IL-1050",
+      "team": "Team G",
+      "unit": "Ashford Center",
+      "function": "Customer service",
+      "intervention": "Recognition routine",
+      "focus_item": "Q04",
+      "intended_outcome": "productivity",
+      "start_date": "2026-02-16",
+      "kind": "completion unknown",
+      "story": "Check-ins stopped being recorded in July 2026.",
+      "question": "Did the recognition routine on Team G raise productivity?",
+      "expected_verdict": "Completion unknown",
+      "expected_state": "completion-unknown",
+      "expected_direction": "no verdict",
+      "expected_tier": 1,
+      "expected_confidence": null,
+      "expected_next_step": "Record the missing check-in",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": 20,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q04",
+          "metric_name": "Q04 Recognition or Praise",
+          "planted_change": 0.1,
+          "approximate_size": 0.04,
+          "likely_range": [
+            -0.44,
+            0.51
+          ],
+          "normal_variation": 0.03,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": 1.1
+        },
+        {
+          "metric": "productivity",
+          "metric_name": "Productivity",
+          "planted_change": 1,
+          "approximate_size": 2,
+          "likely_range": [
+            1.2,
+            2.8
+          ],
+          "normal_variation": 1.76,
+          "normal_variation_basis": "week-to-week SD in the baseline quarters",
+          "size_to_variation_ratio": 1.1
+        }
+      ]
+    },
+    {
+      "decision": "IL-1051",
+      "team": "Team K",
+      "unit": "Ashford Center",
+      "function": "Card disputes and fraud",
+      "intervention": "Weekly one-on-ones",
+      "focus_item": "Q05",
+      "intended_outcome": "turnover",
+      "start_date": "2026-02-02",
+      "kind": "privacy",
+      "story": "Three-member team: below the privacy minimum everywhere.",
+      "question": "How is Team K doing since its weekly one-on-ones started?",
+      "expected_verdict": "Not reportable",
+      "expected_state": "not-reportable",
+      "expected_direction": "no verdict",
+      "expected_tier": 1,
+      "expected_confidence": null,
+      "expected_next_step": "No verdict possible; discuss in team reviews",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": null,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q05",
+          "metric_name": "Q05 Someone Cares About Me",
+          "planted_change": 0,
+          "approximate_size": null,
+          "likely_range": null,
+          "normal_variation": null,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": null
+        },
+        {
+          "metric": "turnover",
+          "metric_name": "Voluntary turnover",
+          "planted_change": 0,
+          "approximate_size": null,
+          "likely_range": null,
+          "normal_variation": null,
+          "normal_variation_basis": "quarter-to-quarter SD of baseline turnover (leavers are counted by quarter)",
+          "size_to_variation_ratio": null
+        }
+      ]
+    },
+    {
+      "decision": "IL-1055",
+      "team": "Team B",
+      "unit": "Ashford Center",
+      "function": "Customer service",
+      "intervention": "Coaching",
+      "focus_item": "Q06",
+      "intended_outcome": "csat",
+      "start_date": "2026-03-02",
+      "kind": "stopped",
+      "story": "The team stopped coaching in June 2026.",
+      "question": "What happened with coaching on Team B?",
+      "expected_verdict": "Stopped",
+      "expected_state": "stopped",
+      "expected_direction": "no verdict",
+      "expected_tier": 1,
+      "expected_confidence": null,
+      "expected_next_step": "Discontinue, as the team chose",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": 20,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q06",
+          "metric_name": "Q06 Encourages My Development",
+          "planted_change": 0,
+          "approximate_size": null,
+          "likely_range": null,
+          "normal_variation": 0.18,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": null
+        },
+        {
+          "metric": "csat",
+          "metric_name": "Customer satisfaction",
+          "planted_change": 0,
+          "approximate_size": null,
+          "likely_range": null,
+          "normal_variation": 1.76,
+          "normal_variation_basis": "week-to-week SD in the baseline quarters",
+          "size_to_variation_ratio": null
+        }
+      ]
+    },
+    {
+      "decision": "IL-1060",
+      "team": "Team QQ",
+      "unit": "Dunmore Center",
+      "function": "Customer service",
+      "intervention": "Other: Flexible hours pilot",
+      "focus_item": "Q02",
+      "intended_outcome": "absenteeism",
+      "start_date": "2026-01-05",
+      "kind": "confounded",
+      "story": "Flexible hours started the same week as the company-wide scheduling change; similar teams improved just as much.",
+      "question": "Did the flexible hours pilot reduce absenteeism on Team QQ?",
+      "expected_verdict": "No meaningful change",
+      "expected_state": "verdict",
+      "expected_direction": "no clear impact",
+      "expected_tier": 3,
+      "expected_confidence": "Moderate",
+      "expected_next_step": "Adjust how it is done, or discontinue",
+      "expected_caveat": "Change matched similar teams",
+      "expected_earliest_verdict_date": null,
+      "comparison_teams": 19,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q02",
+          "metric_name": "Q02 Materials and Equipment",
+          "planted_change": 0.02,
+          "approximate_size": 0.02,
+          "likely_range": [
+            -0.22,
+            0.26
+          ],
+          "normal_variation": 0.06,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": 0.4
+        },
+        {
+          "metric": "absenteeism",
+          "metric_name": "Absenteeism",
+          "planted_change": -0.1,
+          "approximate_size": -0.1,
+          "likely_range": [
+            -0.4,
+            0.2
+          ],
+          "normal_variation": 0.68,
+          "normal_variation_basis": "week-to-week SD in the baseline quarters",
+          "size_to_variation_ratio": 0.1
+        }
+      ]
+    },
+    {
+      "decision": "IL-1068",
+      "team": "Team E",
+      "unit": "Ashford Center",
+      "function": "Customer service",
+      "intervention": "Other: Peer buddy program",
+      "focus_item": "Q10",
+      "intended_outcome": "turnover",
+      "start_date": "2026-07-13",
+      "kind": "too early",
+      "story": "Started in July 2026: one after quarter so far.",
+      "question": "How is the peer buddy program on Team E going?",
+      "expected_verdict": "Below the evidence minimum",
+      "expected_state": "descriptive",
+      "expected_direction": "too early to tell",
+      "expected_tier": 1,
+      "expected_confidence": null,
+      "expected_next_step": "Continue until a verdict is possible",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": "2027-01-01",
+      "comparison_teams": 6,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q10",
+          "metric_name": "Q10 Best Friend at Work",
+          "planted_change": 0.05,
+          "approximate_size": 0.41,
+          "likely_range": [
+            -0.28,
+            1.1
+          ],
+          "normal_variation": 0.26,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": 1.6
+        },
+        {
+          "metric": "turnover",
+          "metric_name": "Voluntary turnover",
+          "planted_change": -2,
+          "approximate_size": 72.2,
+          "likely_range": [
+            -41.6,
+            186
+          ],
+          "normal_variation": 32.1,
+          "normal_variation_basis": "quarter-to-quarter SD of baseline turnover (leavers are counted by quarter)",
+          "size_to_variation_ratio": 2.3
+        }
+      ]
+    },
+    {
+      "decision": "IL-1077",
+      "team": "Team M",
+      "unit": "Ashford Center",
+      "function": "Customer service",
+      "intervention": "Coaching",
+      "focus_item": "Q06",
+      "intended_outcome": "csat",
+      "start_date": "2026-09-03",
+      "kind": "too early",
+      "story": "Coaching from September 3, 2026; below the evidence minimum until two after quarters arrive.",
+      "question": "Has coaching on Team M made a difference yet?",
+      "expected_verdict": "Below the evidence minimum",
+      "expected_state": "descriptive",
+      "expected_direction": "too early to tell",
+      "expected_tier": 1,
+      "expected_confidence": null,
+      "expected_next_step": "Continue until a verdict is possible",
+      "expected_caveat": null,
+      "expected_earliest_verdict_date": "2027-04-01",
+      "comparison_teams": null,
+      "leavers": null,
+      "metrics": [
+        {
+          "metric": "Q06",
+          "metric_name": "Q06 Encourages My Development",
+          "planted_change": 0.65,
+          "approximate_size": null,
+          "likely_range": null,
+          "normal_variation": 0.16,
+          "normal_variation_basis": "quarter-to-quarter SD of the baseline survey results",
+          "size_to_variation_ratio": null
+        },
+        {
+          "metric": "csat",
+          "metric_name": "Customer satisfaction",
+          "planted_change": 6,
+          "approximate_size": null,
+          "likely_range": null,
+          "normal_variation": 1.43,
+          "normal_variation_basis": "week-to-week SD in the baseline quarters",
+          "size_to_variation_ratio": null
+        }
+      ]
+    }
+  ],
+  "after_two_quarters": [
+    {
+      "decision": "IL-1077",
+      "team": "Team M",
+      "question": "Has coaching on Team M made a difference yet?",
+      "expected_verdict": "Meaningful improvement",
+      "expected_tier": 3,
+      "expected_confidence": "Moderate",
+      "expected_next_step": "Expand to similar teams, or continue"
+    }
+  ],
+  "expected_after_each_added_quarter": [
+    {
+      "quarter_added": "2026Q4",
+      "current_date": "2027-01-01",
+      "verdict_counts": {
+        "Meaningful improvement": 22,
+        "Decline": 3,
+        "No meaningful change": 31,
+        "Mixed result": 1,
+        "Descriptive only: dates unreliable": 3,
+        "Not reportable": 4,
+        "Not carried out": 6,
+        "Completion unknown": 5,
+        "Stopped": 3,
+        "Below the evidence minimum": 7
+      },
+      "planted": [
+        {
+          "decision": "IL-0961",
+          "team": "Team V",
+          "result": "Meaningful improvement, Tier 3, High",
+          "next_step": "Expand to similar teams, or continue"
+        },
+        {
+          "decision": "IL-0984",
+          "team": "Team D",
+          "result": "Decline, Tier 3, Moderate",
+          "next_step": "Adjust or discontinue, and discuss with the team"
+        },
+        {
+          "decision": "IL-1008",
+          "team": "Team S",
+          "result": "Mixed result, Tier 3, Moderate",
+          "next_step": "Adjust how it is done, and discuss with the team"
+        },
+        {
+          "decision": "IL-1011",
+          "team": "Team W",
+          "result": "Descriptive only: dates unreliable",
+          "next_step": "No verdict possible; discuss in team reviews"
+        },
+        {
+          "decision": "IL-1016",
+          "team": "Team CC",
+          "result": "No meaningful change, Tier 3, High",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1042",
+          "team": "Team C",
+          "result": "Meaningful improvement, Tier 3, High",
+          "next_step": "Expand to similar teams, or continue"
+        },
+        {
+          "decision": "IL-1043",
+          "team": "Team F",
+          "result": "No meaningful change, Tier 3, High",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1044",
+          "team": "Team H",
+          "result": "No meaningful change, Tier 3, High",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1045",
+          "team": "Team P",
+          "result": "Meaningful improvement, Tier 3, Moderate",
+          "next_step": "Continue and re-check at the next team review"
+        },
+        {
+          "decision": "IL-1046",
+          "team": "Team P",
+          "result": "Meaningful improvement, Tier 3, Moderate",
+          "next_step": "Continue and re-check at the next team review"
+        },
+        {
+          "decision": "IL-1047",
+          "team": "Team Y",
+          "result": "Meaningful improvement, Tier 2, Moderate",
+          "next_step": "Continue and re-check at the next team review"
+        },
+        {
+          "decision": "IL-1048",
+          "team": "Team L",
+          "result": "Not reportable",
+          "next_step": "No verdict possible; discuss in team reviews"
+        },
+        {
+          "decision": "IL-1049",
+          "team": "Team R",
+          "result": "Not carried out",
+          "next_step": "Adjust: complete or re-plan before assessing"
+        },
+        {
+          "decision": "IL-1050",
+          "team": "Team G",
+          "result": "Completion unknown",
+          "next_step": "Record the missing check-in"
+        },
+        {
+          "decision": "IL-1051",
+          "team": "Team K",
+          "result": "Not reportable",
+          "next_step": "No verdict possible; discuss in team reviews"
+        },
+        {
+          "decision": "IL-1055",
+          "team": "Team B",
+          "result": "Stopped",
+          "next_step": "Discontinue, as the team chose"
+        },
+        {
+          "decision": "IL-1060",
+          "team": "Team QQ",
+          "result": "No meaningful change, Tier 3, High",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1068",
+          "team": "Team E",
+          "result": "Meaningful improvement, Tier 2, Low",
+          "next_step": "Continue and re-check at the next team review"
+        },
+        {
+          "decision": "IL-1077",
+          "team": "Team M",
+          "result": "Below the evidence minimum",
+          "next_step": "Continue until a verdict is possible"
+        }
+      ]
+    },
+    {
+      "quarter_added": "2027Q1",
+      "current_date": "2027-04-01",
+      "verdict_counts": {
+        "Meaningful improvement": 23,
+        "Decline": 4,
+        "No meaningful change": 35,
+        "Mixed result": 1,
+        "Descriptive only: dates unreliable": 3,
+        "Not reportable": 4,
+        "Not carried out": 6,
+        "Completion unknown": 5,
+        "Stopped": 4
+      },
+      "planted": [
+        {
+          "decision": "IL-0961",
+          "team": "Team V",
+          "result": "Meaningful improvement, Tier 3, High",
+          "next_step": "Expand to similar teams, or continue"
+        },
+        {
+          "decision": "IL-0984",
+          "team": "Team D",
+          "result": "Decline, Tier 3, Moderate",
+          "next_step": "Adjust or discontinue, and discuss with the team"
+        },
+        {
+          "decision": "IL-1008",
+          "team": "Team S",
+          "result": "Mixed result, Tier 3, Moderate",
+          "next_step": "Adjust how it is done, and discuss with the team"
+        },
+        {
+          "decision": "IL-1011",
+          "team": "Team W",
+          "result": "Descriptive only: dates unreliable",
+          "next_step": "No verdict possible; discuss in team reviews"
+        },
+        {
+          "decision": "IL-1016",
+          "team": "Team CC",
+          "result": "No meaningful change, Tier 3, High",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1042",
+          "team": "Team C",
+          "result": "Meaningful improvement, Tier 3, High",
+          "next_step": "Expand to similar teams, or continue"
+        },
+        {
+          "decision": "IL-1043",
+          "team": "Team F",
+          "result": "No meaningful change, Tier 3, High",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1044",
+          "team": "Team H",
+          "result": "No meaningful change, Tier 3, High",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1045",
+          "team": "Team P",
+          "result": "Meaningful improvement, Tier 3, Moderate",
+          "next_step": "Continue and re-check at the next team review"
+        },
+        {
+          "decision": "IL-1046",
+          "team": "Team P",
+          "result": "Meaningful improvement, Tier 3, Moderate",
+          "next_step": "Continue and re-check at the next team review"
+        },
+        {
+          "decision": "IL-1047",
+          "team": "Team Y",
+          "result": "Meaningful improvement, Tier 2, Moderate",
+          "next_step": "Continue and re-check at the next team review"
+        },
+        {
+          "decision": "IL-1048",
+          "team": "Team L",
+          "result": "Not reportable",
+          "next_step": "No verdict possible; discuss in team reviews"
+        },
+        {
+          "decision": "IL-1049",
+          "team": "Team R",
+          "result": "Not carried out",
+          "next_step": "Adjust: complete or re-plan before assessing"
+        },
+        {
+          "decision": "IL-1050",
+          "team": "Team G",
+          "result": "Completion unknown",
+          "next_step": "Record the missing check-in"
+        },
+        {
+          "decision": "IL-1051",
+          "team": "Team K",
+          "result": "Not reportable",
+          "next_step": "No verdict possible; discuss in team reviews"
+        },
+        {
+          "decision": "IL-1055",
+          "team": "Team B",
+          "result": "Stopped",
+          "next_step": "Discontinue, as the team chose"
+        },
+        {
+          "decision": "IL-1060",
+          "team": "Team QQ",
+          "result": "No meaningful change, Tier 3, High",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1068",
+          "team": "Team E",
+          "result": "No meaningful change, Tier 2, Low",
+          "next_step": "Continue and re-check at the next team review"
+        },
+        {
+          "decision": "IL-1077",
+          "team": "Team M",
+          "result": "Meaningful improvement, Tier 3, Moderate",
+          "next_step": "Expand to similar teams, or continue"
+        }
+      ]
+    },
+    {
+      "quarter_added": "2027Q2",
+      "current_date": "2027-07-01",
+      "verdict_counts": {
+        "Meaningful improvement": 23,
+        "Decline": 5,
+        "No meaningful change": 34,
+        "Mixed result": 1,
+        "Descriptive only: dates unreliable": 3,
+        "Not reportable": 4,
+        "Not carried out": 6,
+        "Completion unknown": 5,
+        "Stopped": 4
+      },
+      "planted": [
+        {
+          "decision": "IL-0961",
+          "team": "Team V",
+          "result": "Meaningful improvement, Tier 3, High",
+          "next_step": "Expand to similar teams, or continue"
+        },
+        {
+          "decision": "IL-0984",
+          "team": "Team D",
+          "result": "Decline, Tier 3, Moderate",
+          "next_step": "Adjust or discontinue, and discuss with the team"
+        },
+        {
+          "decision": "IL-1008",
+          "team": "Team S",
+          "result": "Mixed result, Tier 3, Moderate",
+          "next_step": "Adjust how it is done, and discuss with the team"
+        },
+        {
+          "decision": "IL-1011",
+          "team": "Team W",
+          "result": "Descriptive only: dates unreliable",
+          "next_step": "No verdict possible; discuss in team reviews"
+        },
+        {
+          "decision": "IL-1016",
+          "team": "Team CC",
+          "result": "No meaningful change, Tier 3, High",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1042",
+          "team": "Team C",
+          "result": "Meaningful improvement, Tier 3, High",
+          "next_step": "Expand to similar teams, or continue"
+        },
+        {
+          "decision": "IL-1043",
+          "team": "Team F",
+          "result": "No meaningful change, Tier 3, High",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1044",
+          "team": "Team H",
+          "result": "No meaningful change, Tier 3, High",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1045",
+          "team": "Team P",
+          "result": "Meaningful improvement, Tier 3, Moderate",
+          "next_step": "Continue and re-check at the next team review"
+        },
+        {
+          "decision": "IL-1046",
+          "team": "Team P",
+          "result": "Meaningful improvement, Tier 3, Moderate",
+          "next_step": "Continue and re-check at the next team review"
+        },
+        {
+          "decision": "IL-1047",
+          "team": "Team Y",
+          "result": "Meaningful improvement, Tier 2, Moderate",
+          "next_step": "Continue and re-check at the next team review"
+        },
+        {
+          "decision": "IL-1048",
+          "team": "Team L",
+          "result": "Not reportable",
+          "next_step": "No verdict possible; discuss in team reviews"
+        },
+        {
+          "decision": "IL-1049",
+          "team": "Team R",
+          "result": "Not carried out",
+          "next_step": "Adjust: complete or re-plan before assessing"
+        },
+        {
+          "decision": "IL-1050",
+          "team": "Team G",
+          "result": "Completion unknown",
+          "next_step": "Record the missing check-in"
+        },
+        {
+          "decision": "IL-1051",
+          "team": "Team K",
+          "result": "Not reportable",
+          "next_step": "No verdict possible; discuss in team reviews"
+        },
+        {
+          "decision": "IL-1055",
+          "team": "Team B",
+          "result": "Stopped",
+          "next_step": "Discontinue, as the team chose"
+        },
+        {
+          "decision": "IL-1060",
+          "team": "Team QQ",
+          "result": "No meaningful change, Tier 3, High",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1068",
+          "team": "Team E",
+          "result": "No meaningful change, Tier 2, Moderate",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1077",
+          "team": "Team M",
+          "result": "Meaningful improvement, Tier 3, Moderate",
+          "next_step": "Expand to similar teams, or continue"
+        }
+      ]
+    },
+    {
+      "quarter_added": "2027Q3",
+      "current_date": "2027-10-01",
+      "verdict_counts": {
+        "Meaningful improvement": 23,
+        "Decline": 4,
+        "No meaningful change": 35,
+        "Mixed result": 1,
+        "Descriptive only: dates unreliable": 3,
+        "Not reportable": 4,
+        "Not carried out": 6,
+        "Completion unknown": 5,
+        "Stopped": 4
+      },
+      "planted": [
+        {
+          "decision": "IL-0961",
+          "team": "Team V",
+          "result": "Meaningful improvement, Tier 3, High",
+          "next_step": "Expand to similar teams, or continue"
+        },
+        {
+          "decision": "IL-0984",
+          "team": "Team D",
+          "result": "Decline, Tier 3, Moderate",
+          "next_step": "Adjust or discontinue, and discuss with the team"
+        },
+        {
+          "decision": "IL-1008",
+          "team": "Team S",
+          "result": "Mixed result, Tier 3, Moderate",
+          "next_step": "Adjust how it is done, and discuss with the team"
+        },
+        {
+          "decision": "IL-1011",
+          "team": "Team W",
+          "result": "Descriptive only: dates unreliable",
+          "next_step": "No verdict possible; discuss in team reviews"
+        },
+        {
+          "decision": "IL-1016",
+          "team": "Team CC",
+          "result": "No meaningful change, Tier 3, High",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1042",
+          "team": "Team C",
+          "result": "Meaningful improvement, Tier 3, High",
+          "next_step": "Expand to similar teams, or continue"
+        },
+        {
+          "decision": "IL-1043",
+          "team": "Team F",
+          "result": "No meaningful change, Tier 3, High",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1044",
+          "team": "Team H",
+          "result": "No meaningful change, Tier 3, High",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1045",
+          "team": "Team P",
+          "result": "Meaningful improvement, Tier 3, Moderate",
+          "next_step": "Continue and re-check at the next team review"
+        },
+        {
+          "decision": "IL-1046",
+          "team": "Team P",
+          "result": "Meaningful improvement, Tier 3, Moderate",
+          "next_step": "Continue and re-check at the next team review"
+        },
+        {
+          "decision": "IL-1047",
+          "team": "Team Y",
+          "result": "Meaningful improvement, Tier 2, Moderate",
+          "next_step": "Continue and re-check at the next team review"
+        },
+        {
+          "decision": "IL-1048",
+          "team": "Team L",
+          "result": "Not reportable",
+          "next_step": "No verdict possible; discuss in team reviews"
+        },
+        {
+          "decision": "IL-1049",
+          "team": "Team R",
+          "result": "Not carried out",
+          "next_step": "Adjust: complete or re-plan before assessing"
+        },
+        {
+          "decision": "IL-1050",
+          "team": "Team G",
+          "result": "Completion unknown",
+          "next_step": "Record the missing check-in"
+        },
+        {
+          "decision": "IL-1051",
+          "team": "Team K",
+          "result": "Not reportable",
+          "next_step": "No verdict possible; discuss in team reviews"
+        },
+        {
+          "decision": "IL-1055",
+          "team": "Team B",
+          "result": "Stopped",
+          "next_step": "Discontinue, as the team chose"
+        },
+        {
+          "decision": "IL-1060",
+          "team": "Team QQ",
+          "result": "No meaningful change, Tier 3, High",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1068",
+          "team": "Team E",
+          "result": "No meaningful change, Tier 2, Moderate",
+          "next_step": "Adjust how it is done, or discontinue"
+        },
+        {
+          "decision": "IL-1077",
+          "team": "Team M",
+          "result": "Meaningful improvement, Tier 3, High",
+          "next_step": "Expand to similar teams, or continue"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "All data is synthetic: a fictional bank with no real employees.",
+    "Effects are planted, so verdicts can be checked against the truth; real interventions are noisier.",
+    "Interventions logged while using the app show no planted effect and do not affect the playbook, summaries or comparison groups.",
+    "Turnover is counted in whole leavers, so small teams have very wide turnover ranges."
+  ]
+}

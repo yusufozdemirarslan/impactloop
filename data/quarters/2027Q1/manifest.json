@@ -1,0 +1,16 @@
+{
+  "quarter": "2027Q1",
+  "synthetic": true,
+  "seed": 20261026,
+  "files": [
+    "team_weeks.csv",
+    "team_quarter_surveys.csv",
+    "check_ins.csv"
+  ],
+  "rows": {
+    "team_weeks.csv": 619,
+    "team_quarter_surveys.csv": 48,
+    "check_ins.csv": 89
+  },
+  "note": "Synthetic data for Q1 2027: weekly metrics from 2027-01-01 to 2027-03-31, the quarter's survey, and check-ins recorded in that period."
+}

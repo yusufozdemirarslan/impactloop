@@ -1,0 +1,1128 @@
+check_in_id,intervention_id,team_id,check_in_number,due_date,recorded_date,response,days_late,check_in_status
+CI-0001,IL-0900,KK,1,2024-11-11,2024-11-14,Done as planned,3,On time
+CI-0002,IL-0900,KK,2,2024-12-09,2024-12-12,Done as planned,3,On time
+CI-0003,IL-0900,KK,3,2025-01-06,2025-01-08,Done as planned,2,On time
+CI-0004,IL-0900,KK,4,2025-02-03,2025-02-05,Done as planned,2,On time
+CI-0005,IL-0900,KK,5,2025-03-03,2025-03-03,Done as planned,0,On time
+CI-0006,IL-0900,KK,6,2025-03-31,2025-04-02,Done as planned,2,On time
+CI-0007,IL-0900,KK,7,2025-04-28,2025-04-29,Done as planned,1,On time
+CI-0008,IL-0900,KK,8,2025-05-26,2025-05-28,Done as planned,2,On time
+CI-0009,IL-0900,KK,9,2025-06-23,2025-06-24,Done as planned,1,On time
+CI-0010,IL-0900,KK,10,2025-07-21,2025-07-21,Done as planned,0,On time
+CI-0011,IL-0900,KK,11,2025-08-18,2025-08-18,Done as planned,0,On time
+CI-0012,IL-0900,KK,12,2025-09-15,2025-09-17,Done as planned,2,On time
+CI-0013,IL-0902,UU,1,2024-11-18,2024-11-19,Done as planned,1,On time
+CI-0014,IL-0902,UU,2,2024-12-16,2024-12-19,Done as planned,3,On time
+CI-0015,IL-0902,UU,3,2025-01-13,2025-01-21,Done as planned,8,Late
+CI-0016,IL-0902,UU,4,2025-02-10,2025-02-22,Done as planned,12,Late
+CI-0017,IL-0902,UU,5,2025-03-10,2025-03-12,Done as planned,2,On time
+CI-0018,IL-0902,UU,6,2025-04-07,2025-04-07,Done as planned,0,On time
+CI-0019,IL-0902,UU,7,2025-05-05,2025-05-05,Done as planned,0,On time
+CI-0020,IL-0902,UU,8,2025-06-02,,,,Not recorded
+CI-0021,IL-0902,UU,9,2025-06-30,,,,Not recorded
+CI-0022,IL-0902,UU,10,2025-07-28,,,,Not recorded
+CI-0023,IL-0902,UU,11,2025-08-25,,,,Not recorded
+CI-0024,IL-0902,UU,12,2025-09-22,,,,Not recorded
+CI-0025,IL-0902,UU,13,2025-10-20,,,,Not recorded
+CI-0026,IL-0902,UU,14,2025-11-17,,,,Not recorded
+CI-0027,IL-0902,UU,15,2025-12-15,,,,Not recorded
+CI-0028,IL-0904,EE,1,2024-11-11,2024-11-11,Done as planned,0,On time
+CI-0029,IL-0904,EE,2,2024-11-25,2024-11-26,Done as planned,1,On time
+CI-0030,IL-0904,EE,3,2024-12-09,2024-12-12,Done as planned,3,On time
+CI-0031,IL-0904,EE,4,2024-12-23,2024-12-26,Done as planned,3,On time
+CI-0032,IL-0904,EE,5,2025-01-06,2025-01-08,Done as planned,2,On time
+CI-0033,IL-0904,EE,6,2025-01-20,2025-01-29,Done as planned,9,Late
+CI-0034,IL-0904,EE,7,2025-02-03,2025-02-06,Done as planned,3,On time
+CI-0035,IL-0904,EE,8,2025-02-17,2025-02-17,Done as planned,0,On time
+CI-0036,IL-0904,EE,9,2025-03-03,2025-03-03,Done as planned,0,On time
+CI-0037,IL-0904,EE,10,2025-03-17,2025-03-19,Done as planned,2,On time
+CI-0038,IL-0904,EE,11,2025-03-31,2025-03-31,Done as planned,0,On time
+CI-0039,IL-0904,EE,12,2025-04-14,2025-04-14,Done as planned,0,On time
+CI-0040,IL-0904,EE,13,2025-04-28,2025-04-30,Done as planned,2,On time
+CI-0041,IL-0904,EE,14,2025-05-12,2025-05-14,Done as planned,2,On time
+CI-0042,IL-0904,EE,15,2025-05-26,2025-05-27,Done as planned,1,On time
+CI-0043,IL-0904,EE,16,2025-06-09,2025-06-12,Done as planned,3,On time
+CI-0044,IL-0904,EE,17,2025-06-23,2025-06-23,Done as planned,0,On time
+CI-0045,IL-0904,EE,18,2025-07-07,2025-07-10,Done as planned,3,On time
+CI-0046,IL-0904,EE,19,2025-07-21,2025-07-24,Done as planned,3,On time
+CI-0047,IL-0904,EE,20,2025-08-04,2025-08-06,Done as planned,2,On time
+CI-0048,IL-0904,EE,21,2025-08-18,2025-08-18,Done as planned,0,On time
+CI-0049,IL-0904,EE,22,2025-09-01,2025-09-04,Done as planned,3,On time
+CI-0050,IL-0904,EE,23,2025-09-15,2025-09-15,Done as planned,0,On time
+CI-0051,IL-0904,EE,24,2025-09-29,2025-10-01,Done as planned,2,On time
+CI-0052,IL-0904,EE,25,2025-10-13,2025-10-16,Done as planned,3,On time
+CI-0053,IL-0904,EE,26,2025-10-27,2025-10-28,Done as planned,1,On time
+CI-0054,IL-0904,EE,27,2025-11-10,2025-11-13,Done as planned,3,On time
+CI-0055,IL-0904,EE,28,2025-11-24,2025-11-27,Done as planned,3,On time
+CI-0056,IL-0904,EE,29,2025-12-08,2025-12-10,Done as planned,2,On time
+CI-0057,IL-0904,EE,30,2025-12-22,2025-12-22,Done as planned,0,On time
+CI-0058,IL-0906,U,1,2024-12-02,2024-12-12,Done as planned,10,Late
+CI-0059,IL-0906,U,2,2024-12-30,2024-12-30,Done as planned,0,On time
+CI-0060,IL-0906,U,3,2025-01-27,2025-01-28,Done as planned,1,On time
+CI-0061,IL-0906,U,4,2025-02-24,2025-03-05,Done as planned,9,Late
+CI-0062,IL-0906,U,5,2025-03-24,2025-03-26,Done as planned,2,On time
+CI-0063,IL-0906,U,6,2025-04-21,2025-04-24,Done as planned,3,On time
+CI-0064,IL-0906,U,7,2025-05-19,2025-05-19,Done as planned,0,On time
+CI-0065,IL-0906,U,8,2025-06-16,2025-06-16,Done as planned,0,On time
+CI-0066,IL-0906,U,9,2025-07-14,2025-07-15,Done as planned,1,On time
+CI-0067,IL-0906,U,10,2025-08-11,2025-08-11,Done as planned,0,On time
+CI-0068,IL-0906,U,11,2025-09-08,2025-09-11,Done as planned,3,On time
+CI-0069,IL-0906,U,12,2025-10-06,2025-10-08,Done as planned,2,On time
+CI-0070,IL-0906,U,13,2025-11-03,2025-11-06,Done as planned,3,On time
+CI-0071,IL-0906,U,14,2025-12-01,2025-12-03,Done as planned,2,On time
+CI-0072,IL-0906,U,15,2025-12-29,2025-12-31,Done as planned,2,On time
+CI-0073,IL-0908,WW,1,2024-12-16,2024-12-16,Done as planned,0,On time
+CI-0074,IL-0908,WW,2,2025-01-27,2025-01-28,Done as planned,1,On time
+CI-0075,IL-0908,WW,3,2025-03-10,2025-03-11,Done as planned,1,On time
+CI-0076,IL-0908,WW,4,2025-04-21,2025-04-21,Done as planned,0,On time
+CI-0077,IL-0908,WW,5,2025-06-02,,,,Not recorded
+CI-0078,IL-0908,WW,6,2025-07-14,,,,Not recorded
+CI-0079,IL-0908,WW,7,2025-08-25,,,,Not recorded
+CI-0080,IL-0908,WW,8,2025-10-06,,,,Not recorded
+CI-0081,IL-0908,WW,9,2025-11-17,,,,Not recorded
+CI-0082,IL-0908,WW,10,2025-12-29,,,,Not recorded
+CI-0083,IL-0910,BB,1,2024-12-23,2024-12-26,Done as planned,3,On time
+CI-0084,IL-0910,BB,2,2025-02-03,2025-02-06,Done as planned,3,On time
+CI-0085,IL-0910,BB,3,2025-03-17,2025-03-20,Done as planned,3,On time
+CI-0086,IL-0910,BB,4,2025-04-28,,,,Not recorded
+CI-0087,IL-0910,BB,5,2025-06-09,,,,Not recorded
+CI-0088,IL-0910,BB,6,2025-07-21,,,,Not recorded
+CI-0089,IL-0910,BB,7,2025-09-01,,,,Not recorded
+CI-0090,IL-0910,BB,8,2025-10-13,,,,Not recorded
+CI-0091,IL-0910,BB,9,2025-11-24,,,,Not recorded
+CI-0092,IL-0912,J,1,2024-12-09,2024-12-10,Done as planned,1,On time
+CI-0093,IL-0912,J,2,2025-01-06,2025-01-06,Done as planned,0,On time
+CI-0094,IL-0912,J,3,2025-02-03,2025-02-03,Done as planned,0,On time
+CI-0095,IL-0912,J,4,2025-03-03,2025-03-06,Done as planned,3,On time
+CI-0096,IL-0912,J,5,2025-03-31,2025-04-03,Done as planned,3,On time
+CI-0097,IL-0912,J,6,2025-04-28,2025-04-30,Done as planned,2,On time
+CI-0098,IL-0912,J,7,2025-05-26,2025-05-26,Done as planned,0,On time
+CI-0099,IL-0912,J,8,2025-06-23,2025-06-26,Done as planned,3,On time
+CI-0100,IL-0912,J,9,2025-07-21,,,,Not recorded
+CI-0101,IL-0912,J,10,2025-08-18,2025-08-19,Done as planned,1,On time
+CI-0102,IL-0912,J,11,2025-09-15,2025-09-15,Done as planned,0,On time
+CI-0103,IL-0912,J,12,2025-10-13,2025-10-13,Done as planned,0,On time
+CI-0104,IL-0912,J,13,2025-11-10,2025-11-12,Done as planned,2,On time
+CI-0105,IL-0912,J,14,2025-12-08,2025-12-09,Done as planned,1,On time
+CI-0106,IL-0914,X,1,2025-01-06,2025-01-07,Done as planned,1,On time
+CI-0107,IL-0914,X,2,2025-02-03,2025-02-04,Done as planned,1,On time
+CI-0108,IL-0914,X,3,2025-03-03,2025-03-06,Done as planned,3,On time
+CI-0109,IL-0914,X,4,2025-03-31,2025-03-31,Done as planned,0,On time
+CI-0110,IL-0916,XX,1,2025-01-13,2025-01-15,Done as planned,2,On time
+CI-0111,IL-0916,XX,2,2025-03-10,2025-03-10,Done as planned,0,On time
+CI-0112,IL-0916,XX,3,2025-05-05,2025-05-13,Done as planned,8,Late
+CI-0113,IL-0916,XX,4,2025-06-30,2025-07-02,Partly done,2,On time
+CI-0114,IL-0916,XX,5,2025-08-25,2025-08-28,Done as planned,3,On time
+CI-0115,IL-0916,XX,6,2025-10-20,2025-10-22,Done as planned,2,On time
+CI-0116,IL-0916,XX,7,2025-12-15,2025-12-15,Done as planned,0,On time
+CI-0117,IL-0918,N,1,2025-01-06,2025-01-08,Done as planned,2,On time
+CI-0118,IL-0918,N,2,2025-02-03,2025-02-03,Done as planned,0,On time
+CI-0119,IL-0918,N,3,2025-03-03,,,,Not recorded
+CI-0120,IL-0918,N,4,2025-03-31,2025-04-01,Done as planned,1,On time
+CI-0121,IL-0918,N,5,2025-04-28,2025-05-01,Done as planned,3,On time
+CI-0122,IL-0918,N,6,2025-05-26,2025-05-27,Done as planned,1,On time
+CI-0123,IL-0918,N,7,2025-06-23,2025-06-25,Done as planned,2,On time
+CI-0124,IL-0918,N,8,2025-07-21,2025-07-23,Done as planned,2,On time
+CI-0125,IL-0918,N,9,2025-08-18,2025-08-18,Done as planned,0,On time
+CI-0126,IL-0918,N,10,2025-09-15,2025-09-16,Done as planned,1,On time
+CI-0127,IL-0918,N,11,2025-10-13,2025-10-13,Done as planned,0,On time
+CI-0128,IL-0918,N,12,2025-11-10,2025-11-13,Done as planned,3,On time
+CI-0129,IL-0918,N,13,2025-12-08,2025-12-10,Done as planned,2,On time
+CI-0130,IL-0920,HH,1,2025-02-24,2025-02-25,Done as planned,1,On time
+CI-0131,IL-0920,HH,2,2025-04-21,2025-04-24,Done as planned,3,On time
+CI-0132,IL-0920,HH,3,2025-06-16,2025-06-17,Done as planned,1,On time
+CI-0133,IL-0920,HH,4,2025-08-11,2025-08-14,Done as planned,3,On time
+CI-0134,IL-0920,HH,5,2025-10-06,2025-10-08,Done as planned,2,On time
+CI-0135,IL-0920,HH,6,2025-12-01,2025-12-12,Done as planned,11,Late
+CI-0136,IL-0922,DD,1,2025-02-10,2025-02-13,Done as planned,3,On time
+CI-0137,IL-0922,DD,2,2025-03-10,,,,Not recorded
+CI-0138,IL-0922,DD,3,2025-04-07,2025-04-08,Done as planned,1,On time
+CI-0139,IL-0922,DD,4,2025-05-05,2025-05-05,Done as planned,0,On time
+CI-0140,IL-0922,DD,5,2025-06-02,2025-06-05,Done as planned,3,On time
+CI-0141,IL-0922,DD,6,2025-06-30,2025-07-01,Done as planned,1,On time
+CI-0142,IL-0922,DD,7,2025-07-28,,,,Not recorded
+CI-0143,IL-0922,DD,8,2025-08-25,,,,Not recorded
+CI-0144,IL-0922,DD,9,2025-09-22,,,,Not recorded
+CI-0145,IL-0922,DD,10,2025-10-20,,,,Not recorded
+CI-0146,IL-0922,DD,11,2025-11-17,,,,Not recorded
+CI-0147,IL-0922,DD,12,2025-12-15,,,,Not recorded
+CI-0148,IL-0924,MM,1,2025-02-10,2025-02-11,Done as planned,1,On time
+CI-0149,IL-0924,MM,2,2025-03-10,2025-03-11,Done as planned,1,On time
+CI-0150,IL-0924,MM,3,2025-04-07,2025-04-09,Done as planned,2,On time
+CI-0151,IL-0924,MM,4,2025-05-05,2025-05-07,Done as planned,2,On time
+CI-0152,IL-0924,MM,5,2025-06-02,2025-06-04,Done as planned,2,On time
+CI-0153,IL-0924,MM,6,2025-06-30,2025-07-08,Done as planned,8,Late
+CI-0154,IL-0924,MM,7,2025-07-28,2025-07-29,Done as planned,1,On time
+CI-0155,IL-0924,MM,8,2025-08-25,2025-08-26,Done as planned,1,On time
+CI-0156,IL-0924,MM,9,2025-09-22,2025-09-23,Done as planned,1,On time
+CI-0157,IL-0924,MM,10,2025-10-20,2025-10-23,Done as planned,3,On time
+CI-0158,IL-0924,MM,11,2025-11-17,2025-11-20,Done as planned,3,On time
+CI-0159,IL-0924,MM,12,2025-12-15,2025-12-16,Done as planned,1,On time
+CI-0160,IL-0926,RR,1,2025-02-10,2025-02-12,Done as planned,2,On time
+CI-0161,IL-0926,RR,2,2025-03-10,2025-03-11,Done as planned,1,On time
+CI-0162,IL-0926,RR,3,2025-04-07,2025-04-10,Done as planned,3,On time
+CI-0163,IL-0926,RR,4,2025-05-05,2025-05-07,Done as planned,2,On time
+CI-0164,IL-0926,RR,5,2025-06-02,2025-06-03,Done as planned,1,On time
+CI-0165,IL-0926,RR,6,2025-06-30,2025-07-03,Done as planned,3,On time
+CI-0166,IL-0926,RR,7,2025-07-28,2025-07-28,Done as planned,0,On time
+CI-0167,IL-0926,RR,8,2025-08-25,2025-08-25,Done as planned,0,On time
+CI-0168,IL-0926,RR,9,2025-09-22,2025-09-22,Done as planned,0,On time
+CI-0169,IL-0926,RR,10,2025-10-20,2025-10-21,Done as planned,1,On time
+CI-0170,IL-0926,RR,11,2025-11-17,2025-11-25,Done as planned,8,Late
+CI-0171,IL-0926,RR,12,2025-12-15,2025-12-16,Done as planned,1,On time
+CI-0172,IL-0928,SS,1,2025-02-17,2025-02-18,Partly done,1,On time
+CI-0173,IL-0928,SS,2,2025-03-17,2025-03-20,Not done,3,On time
+CI-0174,IL-0928,SS,3,2025-04-14,2025-04-16,Not done,2,On time
+CI-0175,IL-0928,SS,4,2025-05-12,2025-05-14,Not done,2,On time
+CI-0176,IL-0928,SS,5,2025-06-09,2025-06-10,Partly done,1,On time
+CI-0177,IL-0928,SS,6,2025-07-07,2025-07-07,Not done,0,On time
+CI-0178,IL-0928,SS,7,2025-08-04,2025-08-06,Not done,2,On time
+CI-0179,IL-0928,SS,8,2025-09-01,2025-09-01,Not done,0,On time
+CI-0180,IL-0928,SS,9,2025-09-29,,,,Not recorded
+CI-0181,IL-0928,SS,10,2025-10-27,2025-10-28,Not done,1,On time
+CI-0182,IL-0928,SS,11,2025-11-24,2025-11-24,Not done,0,On time
+CI-0183,IL-0928,SS,12,2025-12-22,2025-12-22,Not done,0,On time
+CI-0184,IL-0928,SS,13,2026-01-19,2026-01-22,Partly done,3,On time
+CI-0185,IL-0928,SS,14,2026-02-16,2026-02-25,Not done,9,Late
+CI-0186,IL-0928,SS,15,2026-03-16,2026-03-17,Not done,1,On time
+CI-0187,IL-0930,Z,1,2025-03-24,2025-03-24,Done as planned,0,On time
+CI-0188,IL-0930,Z,2,2025-05-19,2025-05-19,Done as planned,0,On time
+CI-0189,IL-0930,Z,3,2025-07-14,2025-07-15,Done as planned,1,On time
+CI-0190,IL-0930,Z,4,2025-09-08,2025-09-11,Done as planned,3,On time
+CI-0191,IL-0930,Z,5,2025-11-03,2025-11-04,Done as planned,1,On time
+CI-0192,IL-0930,Z,6,2025-12-29,2025-12-29,Done as planned,0,On time
+CI-0193,IL-0930,Z,7,2026-02-23,2026-02-24,Done as planned,1,On time
+CI-0194,IL-0932,GG,1,2025-03-10,2025-03-13,Done as planned,3,On time
+CI-0195,IL-0932,GG,2,2025-04-07,2025-04-10,Done as planned,3,On time
+CI-0196,IL-0932,GG,3,2025-05-05,2025-05-08,Done as planned,3,On time
+CI-0197,IL-0932,GG,4,2025-06-02,2025-06-04,Done as planned,2,On time
+CI-0198,IL-0932,GG,5,2025-06-30,2025-07-01,Done as planned,1,On time
+CI-0199,IL-0932,GG,6,2025-07-28,2025-07-30,Done as planned,2,On time
+CI-0200,IL-0932,GG,7,2025-08-25,2025-08-26,Done as planned,1,On time
+CI-0201,IL-0932,GG,8,2025-09-22,2025-10-05,Done as planned,13,Late
+CI-0202,IL-0932,GG,9,2025-10-20,2025-10-20,Done as planned,0,On time
+CI-0203,IL-0932,GG,10,2025-11-17,2025-11-20,Done as planned,3,On time
+CI-0204,IL-0932,GG,11,2025-12-15,2025-12-17,Done as planned,2,On time
+CI-0205,IL-0932,GG,12,2026-01-12,2026-01-12,Done as planned,0,On time
+CI-0206,IL-0932,GG,13,2026-02-09,2026-02-11,Done as planned,2,On time
+CI-0207,IL-0932,GG,14,2026-03-09,2026-03-10,Done as planned,1,On time
+CI-0208,IL-0934,XX,1,2025-02-24,2025-02-27,Done as planned,3,On time
+CI-0209,IL-0934,XX,2,2025-03-10,2025-03-11,Done as planned,1,On time
+CI-0210,IL-0934,XX,3,2025-03-24,2025-03-27,Done as planned,3,On time
+CI-0211,IL-0934,XX,4,2025-04-07,2025-04-09,Done as planned,2,On time
+CI-0212,IL-0934,XX,5,2025-04-21,2025-04-22,Done as planned,1,On time
+CI-0213,IL-0934,XX,6,2025-05-05,2025-05-08,Partly done,3,On time
+CI-0214,IL-0934,XX,7,2025-05-19,2025-05-21,Done as planned,2,On time
+CI-0215,IL-0934,XX,8,2025-06-02,2025-06-05,Done as planned,3,On time
+CI-0216,IL-0934,XX,9,2025-06-16,2025-06-19,Done as planned,3,On time
+CI-0217,IL-0934,XX,10,2025-06-30,2025-07-02,Done as planned,2,On time
+CI-0218,IL-0934,XX,11,2025-07-14,2025-07-17,Done as planned,3,On time
+CI-0219,IL-0934,XX,12,2025-07-28,2025-07-30,Done as planned,2,On time
+CI-0220,IL-0934,XX,13,2025-08-11,2025-08-14,Done as planned,3,On time
+CI-0221,IL-0934,XX,14,2025-08-25,2025-08-25,Done as planned,0,On time
+CI-0222,IL-0934,XX,15,2025-09-08,2025-09-09,Done as planned,1,On time
+CI-0223,IL-0934,XX,16,2025-09-22,2025-09-23,Done as planned,1,On time
+CI-0224,IL-0934,XX,17,2025-10-06,2025-10-09,Done as planned,3,On time
+CI-0225,IL-0934,XX,18,2025-10-20,2025-10-21,Done as planned,1,On time
+CI-0226,IL-0934,XX,19,2025-11-03,2025-11-06,Done as planned,3,On time
+CI-0227,IL-0934,XX,20,2025-11-17,2025-11-18,Done as planned,1,On time
+CI-0228,IL-0934,XX,21,2025-12-01,2025-12-02,Done as planned,1,On time
+CI-0229,IL-0934,XX,22,2025-12-15,2025-12-17,Done as planned,2,On time
+CI-0230,IL-0934,XX,23,2025-12-29,2025-12-30,Done as planned,1,On time
+CI-0231,IL-0934,XX,24,2026-01-12,2026-01-13,Done as planned,1,On time
+CI-0232,IL-0934,XX,25,2026-01-26,2026-01-26,Done as planned,0,On time
+CI-0233,IL-0934,XX,26,2026-02-09,2026-02-12,Done as planned,3,On time
+CI-0234,IL-0934,XX,27,2026-02-23,2026-02-23,Done as planned,0,On time
+CI-0235,IL-0934,XX,28,2026-03-09,2026-03-09,Done as planned,0,On time
+CI-0236,IL-0934,XX,29,2026-03-23,,,,Not recorded
+CI-0237,IL-0936,VV,1,2025-03-31,2025-04-02,Done as planned,2,On time
+CI-0238,IL-0936,VV,2,2025-04-28,2025-05-01,Done as planned,3,On time
+CI-0239,IL-0936,VV,3,2025-05-26,2025-05-27,Done as planned,1,On time
+CI-0240,IL-0936,VV,4,2025-06-23,2025-06-24,Done as planned,1,On time
+CI-0241,IL-0936,VV,5,2025-07-21,2025-07-22,Done as planned,1,On time
+CI-0242,IL-0936,VV,6,2025-08-18,2025-08-18,Done as planned,0,On time
+CI-0243,IL-0936,VV,7,2025-09-15,2025-09-18,Done as planned,3,On time
+CI-0244,IL-0936,VV,8,2025-10-13,2025-10-16,Done as planned,3,On time
+CI-0245,IL-0936,VV,9,2025-11-10,2025-11-12,Done as planned,2,On time
+CI-0246,IL-0936,VV,10,2025-12-08,2025-12-09,Done as planned,1,On time
+CI-0247,IL-0936,VV,11,2026-01-05,2026-01-06,Done as planned,1,On time
+CI-0248,IL-0936,VV,12,2026-02-02,2026-02-02,Done as planned,0,On time
+CI-0249,IL-0936,VV,13,2026-03-02,2026-03-11,Done as planned,9,Late
+CI-0250,IL-0936,VV,14,2026-03-30,2026-04-02,Done as planned,3,On time
+CI-0251,IL-0938,NN,1,2025-04-07,2025-04-10,Done as planned,3,On time
+CI-0252,IL-0938,NN,2,2025-05-05,2025-05-07,Done as planned,2,On time
+CI-0253,IL-0938,NN,3,2025-06-02,2025-06-05,Done as planned,3,On time
+CI-0254,IL-0938,NN,4,2025-06-30,2025-07-09,Done as planned,9,Late
+CI-0255,IL-0938,NN,5,2025-07-28,2025-07-30,Done as planned,2,On time
+CI-0256,IL-0938,NN,6,2025-08-25,2025-08-25,Done as planned,0,On time
+CI-0257,IL-0938,NN,7,2025-09-22,2025-09-24,Done as planned,2,On time
+CI-0258,IL-0938,NN,8,2025-10-20,2025-10-20,Done as planned,0,On time
+CI-0259,IL-0938,NN,9,2025-11-17,2025-11-17,Done as planned,0,On time
+CI-0260,IL-0938,NN,10,2025-12-15,2025-12-16,Done as planned,1,On time
+CI-0261,IL-0938,NN,11,2026-01-12,2026-01-12,Done as planned,0,On time
+CI-0262,IL-0938,NN,12,2026-02-09,2026-02-10,Done as planned,1,On time
+CI-0263,IL-0938,NN,13,2026-03-09,2026-03-10,Done as planned,1,On time
+CI-0264,IL-0940,KK,1,2025-05-12,2025-05-15,Done as planned,3,On time
+CI-0265,IL-0940,KK,2,2025-07-07,2025-07-07,Done as planned,0,On time
+CI-0266,IL-0940,KK,3,2025-09-01,2025-09-01,Done as planned,0,On time
+CI-0267,IL-0940,KK,4,2025-10-27,2025-10-30,Done as planned,3,On time
+CI-0268,IL-0940,KK,5,2025-12-22,2025-12-23,Done as planned,1,On time
+CI-0269,IL-0940,KK,6,2026-02-16,2026-02-18,Done as planned,2,On time
+CI-0270,IL-0942,GG,1,2025-04-07,2025-04-07,Done as planned,0,On time
+CI-0271,IL-0942,GG,2,2025-04-21,2025-04-24,Done as planned,3,On time
+CI-0272,IL-0942,GG,3,2025-05-05,2025-05-05,Done as planned,0,On time
+CI-0273,IL-0942,GG,4,2025-05-19,2025-05-22,Done as planned,3,On time
+CI-0274,IL-0942,GG,5,2025-06-02,2025-06-03,Done as planned,1,On time
+CI-0275,IL-0942,GG,6,2025-06-16,2025-06-16,Done as planned,0,On time
+CI-0276,IL-0942,GG,7,2025-06-30,2025-07-01,Done as planned,1,On time
+CI-0277,IL-0942,GG,8,2025-07-14,2025-07-16,Done as planned,2,On time
+CI-0278,IL-0942,GG,9,2025-07-28,2025-07-28,Done as planned,0,On time
+CI-0279,IL-0942,GG,10,2025-08-11,2025-08-13,Done as planned,2,On time
+CI-0280,IL-0942,GG,11,2025-08-25,2025-08-28,Done as planned,3,On time
+CI-0281,IL-0942,GG,12,2025-09-08,2025-09-10,Done as planned,2,On time
+CI-0282,IL-0942,GG,13,2025-09-22,2025-09-23,Done as planned,1,On time
+CI-0283,IL-0942,GG,14,2025-10-06,2025-10-07,Done as planned,1,On time
+CI-0284,IL-0942,GG,15,2025-10-20,2025-10-22,Done as planned,2,On time
+CI-0285,IL-0942,GG,16,2025-11-03,2025-11-03,Done as planned,0,On time
+CI-0286,IL-0942,GG,17,2025-11-17,2025-11-20,Done as planned,3,On time
+CI-0287,IL-0942,GG,18,2025-12-01,2025-12-01,Done as planned,0,On time
+CI-0288,IL-0942,GG,19,2025-12-15,2025-12-18,Done as planned,3,On time
+CI-0289,IL-0942,GG,20,2025-12-29,2026-01-01,Done as planned,3,On time
+CI-0290,IL-0942,GG,21,2026-01-12,2026-01-13,Done as planned,1,On time
+CI-0291,IL-0942,GG,22,2026-01-26,2026-01-26,Done as planned,0,On time
+CI-0292,IL-0942,GG,23,2026-02-09,2026-02-09,Done as planned,0,On time
+CI-0293,IL-0942,GG,24,2026-02-23,2026-02-24,Done as planned,1,On time
+CI-0294,IL-0942,GG,25,2026-03-09,2026-03-12,Done as planned,3,On time
+CI-0295,IL-0942,GG,26,2026-03-23,2026-03-23,Done as planned,0,On time
+CI-0296,IL-0944,X,1,2025-04-21,2025-04-24,Done as planned,3,On time
+CI-0297,IL-0944,X,2,2025-05-19,2025-05-21,Done as planned,2,On time
+CI-0298,IL-0944,X,3,2025-06-16,2025-06-25,Done as planned,9,Late
+CI-0299,IL-0944,X,4,2025-07-14,2025-07-24,Done as planned,10,Late
+CI-0300,IL-0944,X,5,2025-08-11,2025-08-11,Done as planned,0,On time
+CI-0301,IL-0944,X,6,2025-09-08,2025-09-16,Done as planned,8,Late
+CI-0302,IL-0944,X,7,2025-10-06,2025-10-17,Done as planned,11,Late
+CI-0303,IL-0944,X,8,2025-11-03,2025-11-06,Done as planned,3,On time
+CI-0304,IL-0944,X,9,2025-12-01,2025-12-03,Done as planned,2,On time
+CI-0305,IL-0944,X,10,2025-12-29,2025-12-31,Done as planned,2,On time
+CI-0306,IL-0944,X,11,2026-01-26,2026-01-29,Done as planned,3,On time
+CI-0307,IL-0944,X,12,2026-02-23,2026-02-24,Done as planned,1,On time
+CI-0308,IL-0944,X,13,2026-03-23,2026-03-23,Done as planned,0,On time
+CI-0309,IL-0946,J,1,2025-06-09,2025-06-12,Done as planned,3,On time
+CI-0310,IL-0946,J,2,2025-08-04,2025-08-07,Done as planned,3,On time
+CI-0311,IL-0946,J,3,2025-09-29,2025-09-29,Done as planned,0,On time
+CI-0312,IL-0946,J,4,2025-11-24,2025-11-27,Done as planned,3,On time
+CI-0313,IL-0946,J,5,2026-01-19,2026-01-20,Done as planned,1,On time
+CI-0314,IL-0946,J,6,2026-03-16,2026-03-19,Done as planned,3,On time
+CI-0315,IL-0948,DD,1,2025-05-26,2025-05-27,Done as planned,1,On time
+CI-0316,IL-0948,DD,2,2025-06-23,2025-06-24,Done as planned,1,On time
+CI-0317,IL-0948,DD,3,2025-07-21,2025-07-21,Done as planned,0,On time
+CI-0318,IL-0948,DD,4,2025-08-18,2025-08-19,Partly done,1,On time
+CI-0319,IL-0948,DD,5,2025-09-15,2025-09-16,Done as planned,1,On time
+CI-0320,IL-0948,DD,6,2025-10-13,2025-10-15,Done as planned,2,On time
+CI-0321,IL-0948,DD,7,2025-11-10,2025-11-10,Done as planned,0,On time
+CI-0322,IL-0948,DD,8,2025-12-08,2025-12-10,Done as planned,2,On time
+CI-0323,IL-0948,DD,9,2026-01-05,2026-01-06,Done as planned,1,On time
+CI-0324,IL-0948,DD,10,2026-02-02,2026-02-03,Done as planned,1,On time
+CI-0325,IL-0948,DD,11,2026-03-02,2026-03-04,Done as planned,2,On time
+CI-0326,IL-0948,DD,12,2026-03-30,2026-04-01,Done as planned,2,On time
+CI-0327,IL-0948,DD,13,2026-04-27,2026-04-28,Done as planned,1,On time
+CI-0328,IL-0948,DD,14,2026-05-25,2026-05-27,Done as planned,2,On time
+CI-0329,IL-0948,DD,15,2026-06-22,2026-06-24,Done as planned,2,On time
+CI-0330,IL-0950,AA,1,2025-06-02,2025-06-03,Done as planned,1,On time
+CI-0331,IL-0950,AA,2,2025-06-30,2025-06-30,Done as planned,0,On time
+CI-0332,IL-0950,AA,3,2025-07-28,2025-07-31,Done as planned,3,On time
+CI-0333,IL-0950,AA,4,2025-08-25,2025-08-28,Done as planned,3,On time
+CI-0334,IL-0950,AA,5,2025-09-22,2025-09-23,Done as planned,1,On time
+CI-0335,IL-0950,AA,6,2025-10-20,2025-10-22,Done as planned,2,On time
+CI-0336,IL-0950,AA,7,2025-11-17,2025-11-18,Done as planned,1,On time
+CI-0337,IL-0950,AA,8,2025-12-15,2025-12-16,Done as planned,1,On time
+CI-0338,IL-0950,AA,9,2026-01-12,2026-01-13,Done as planned,1,On time
+CI-0339,IL-0950,AA,10,2026-02-09,2026-02-09,Done as planned,0,On time
+CI-0340,IL-0950,AA,11,2026-03-09,2026-03-12,Done as planned,3,On time
+CI-0341,IL-0950,AA,12,2026-04-06,2026-04-09,Done as planned,3,On time
+CI-0342,IL-0950,AA,13,2026-05-04,2026-05-06,Done as planned,2,On time
+CI-0343,IL-0950,AA,14,2026-06-01,2026-06-02,Done as planned,1,On time
+CI-0344,IL-0950,AA,15,2026-06-29,2026-06-30,Done as planned,1,On time
+CI-0345,IL-0952,TT,1,2025-05-26,2025-05-26,Done as planned,0,On time
+CI-0346,IL-0952,TT,2,2025-06-09,2025-06-11,Done as planned,2,On time
+CI-0347,IL-0952,TT,3,2025-06-23,2025-06-25,Done as planned,2,On time
+CI-0348,IL-0952,TT,4,2025-07-07,2025-07-10,Done as planned,3,On time
+CI-0349,IL-0952,TT,5,2025-07-21,2025-07-22,Done as planned,1,On time
+CI-0350,IL-0952,TT,6,2025-08-04,2025-08-05,Done as planned,1,On time
+CI-0351,IL-0952,TT,7,2025-08-18,2025-08-27,Done as planned,9,Late
+CI-0352,IL-0952,TT,8,2025-09-01,2025-09-04,Done as planned,3,On time
+CI-0353,IL-0952,TT,9,2025-09-15,2025-09-16,Done as planned,1,On time
+CI-0354,IL-0952,TT,10,2025-09-29,2025-10-01,Done as planned,2,On time
+CI-0355,IL-0952,TT,11,2025-10-13,2025-10-13,Done as planned,0,On time
+CI-0356,IL-0952,TT,12,2025-10-27,2025-10-30,Done as planned,3,On time
+CI-0357,IL-0952,TT,13,2025-11-10,2025-11-12,Done as planned,2,On time
+CI-0358,IL-0952,TT,14,2025-11-24,2025-11-26,Done as planned,2,On time
+CI-0359,IL-0952,TT,15,2025-12-08,2025-12-09,Done as planned,1,On time
+CI-0360,IL-0952,TT,16,2025-12-22,2025-12-23,Done as planned,1,On time
+CI-0361,IL-0952,TT,17,2026-01-05,2026-01-07,Done as planned,2,On time
+CI-0362,IL-0952,TT,18,2026-01-19,2026-01-21,Done as planned,2,On time
+CI-0363,IL-0952,TT,19,2026-02-02,2026-02-05,Done as planned,3,On time
+CI-0364,IL-0952,TT,20,2026-02-16,2026-02-18,Done as planned,2,On time
+CI-0365,IL-0952,TT,21,2026-03-02,2026-03-05,Done as planned,3,On time
+CI-0366,IL-0952,TT,22,2026-03-16,2026-03-18,Done as planned,2,On time
+CI-0367,IL-0952,TT,23,2026-03-30,2026-03-31,Done as planned,1,On time
+CI-0368,IL-0952,TT,24,2026-04-13,2026-04-13,Done as planned,0,On time
+CI-0369,IL-0952,TT,25,2026-04-27,2026-04-28,Done as planned,1,On time
+CI-0370,IL-0952,TT,26,2026-05-11,2026-05-14,Done as planned,3,On time
+CI-0371,IL-0952,TT,27,2026-05-25,2026-05-26,Done as planned,1,On time
+CI-0372,IL-0952,TT,28,2026-06-08,2026-06-10,Done as planned,2,On time
+CI-0373,IL-0952,TT,29,2026-06-22,2026-06-25,Done as planned,3,On time
+CI-0374,IL-0954,SS,1,2025-06-30,2025-06-30,Done as planned,0,On time
+CI-0375,IL-0954,SS,2,2025-08-11,2025-08-11,Done as planned,0,On time
+CI-0376,IL-0954,SS,3,2025-09-22,2025-09-23,Done as planned,1,On time
+CI-0377,IL-0954,SS,4,2025-11-03,2025-11-04,Done as planned,1,On time
+CI-0378,IL-0954,SS,5,2025-12-15,2025-12-18,Done as planned,3,On time
+CI-0379,IL-0954,SS,6,2026-01-26,2026-01-27,Done as planned,1,On time
+CI-0380,IL-0954,SS,7,2026-03-09,2026-03-12,Done as planned,3,On time
+CI-0381,IL-0954,SS,8,2026-04-20,2026-04-22,Done as planned,2,On time
+CI-0382,IL-0954,SS,9,2026-06-01,2026-06-01,Done as planned,0,On time
+CI-0383,IL-0956,HH,1,2025-07-21,2025-07-23,Done as planned,2,On time
+CI-0384,IL-0956,HH,2,2025-08-18,2025-08-19,Done as planned,1,On time
+CI-0385,IL-0956,HH,3,2025-09-15,2025-09-15,Done as planned,0,On time
+CI-0386,IL-0956,HH,4,2025-10-13,2025-10-15,Done as planned,2,On time
+CI-0387,IL-0956,HH,5,2025-11-10,2025-11-13,Done as planned,3,On time
+CI-0388,IL-0956,HH,6,2025-12-08,2025-12-11,Done as planned,3,On time
+CI-0389,IL-0956,HH,7,2026-01-05,2026-01-06,Done as planned,1,On time
+CI-0390,IL-0956,HH,8,2026-02-02,,,,Not recorded
+CI-0391,IL-0956,HH,9,2026-03-02,2026-03-04,Done as planned,2,On time
+CI-0392,IL-0956,HH,10,2026-03-30,2026-04-02,Done as planned,3,On time
+CI-0393,IL-0956,HH,11,2026-04-27,2026-04-29,Done as planned,2,On time
+CI-0394,IL-0956,HH,12,2026-05-25,2026-05-26,Done as planned,1,On time
+CI-0395,IL-0956,HH,13,2026-06-22,2026-06-22,Done as planned,0,On time
+CI-0396,IL-0958,ZZ,1,2025-07-07,2025-07-07,Done as planned,0,On time
+CI-0397,IL-0958,ZZ,2,2025-07-21,2025-07-22,Done as planned,1,On time
+CI-0398,IL-0958,ZZ,3,2025-08-04,2025-08-07,Done as planned,3,On time
+CI-0399,IL-0958,ZZ,4,2025-08-18,2025-08-20,Done as planned,2,On time
+CI-0400,IL-0958,ZZ,5,2025-09-01,2025-09-02,Done as planned,1,On time
+CI-0401,IL-0958,ZZ,6,2025-09-15,2025-09-15,Done as planned,0,On time
+CI-0402,IL-0958,ZZ,7,2025-09-29,2025-10-02,Done as planned,3,On time
+CI-0403,IL-0958,ZZ,8,2025-10-13,,,,Not recorded
+CI-0404,IL-0958,ZZ,9,2025-10-27,2025-10-30,Done as planned,3,On time
+CI-0405,IL-0958,ZZ,10,2025-11-10,2025-11-10,Done as planned,0,On time
+CI-0406,IL-0958,ZZ,11,2025-11-24,2025-11-26,Done as planned,2,On time
+CI-0407,IL-0958,ZZ,12,2025-12-08,2025-12-11,Done as planned,3,On time
+CI-0408,IL-0958,ZZ,13,2025-12-22,2025-12-24,Done as planned,2,On time
+CI-0409,IL-0958,ZZ,14,2026-01-05,2026-01-15,Done as planned,10,Late
+CI-0410,IL-0958,ZZ,15,2026-01-19,2026-01-28,Done as planned,9,Late
+CI-0411,IL-0958,ZZ,16,2026-02-02,2026-02-05,Done as planned,3,On time
+CI-0412,IL-0958,ZZ,17,2026-02-16,2026-02-19,Done as planned,3,On time
+CI-0413,IL-0958,ZZ,18,2026-03-02,2026-03-05,Done as planned,3,On time
+CI-0414,IL-0958,ZZ,19,2026-03-16,2026-03-19,Done as planned,3,On time
+CI-0415,IL-0958,ZZ,20,2026-03-30,2026-03-30,Done as planned,0,On time
+CI-0416,IL-0958,ZZ,21,2026-04-13,2026-04-14,Done as planned,1,On time
+CI-0417,IL-0958,ZZ,22,2026-04-27,2026-04-27,Done as planned,0,On time
+CI-0418,IL-0958,ZZ,23,2026-05-11,2026-05-11,Done as planned,0,On time
+CI-0419,IL-0958,ZZ,24,2026-05-25,2026-05-25,Done as planned,0,On time
+CI-0420,IL-0958,ZZ,25,2026-06-08,2026-06-08,Done as planned,0,On time
+CI-0421,IL-0958,ZZ,26,2026-06-22,2026-06-22,Done as planned,0,On time
+CI-0422,IL-0960,AA,1,2025-09-15,2025-09-17,Done as planned,2,On time
+CI-0423,IL-0960,AA,2,2025-10-27,2025-10-29,Done as planned,2,On time
+CI-0424,IL-0960,AA,3,2025-12-08,2025-12-09,Partly done,1,On time
+CI-0425,IL-0960,AA,4,2026-01-19,2026-01-19,Done as planned,0,On time
+CI-0426,IL-0960,AA,5,2026-03-02,2026-03-02,Done as planned,0,On time
+CI-0427,IL-0960,AA,6,2026-04-13,2026-04-14,Done as planned,1,On time
+CI-0428,IL-0960,AA,7,2026-05-25,2026-05-25,Done as planned,0,On time
+CI-0429,IL-0960,AA,8,2026-07-06,2026-07-08,Done as planned,2,On time
+CI-0430,IL-0960,AA,9,2026-08-17,2026-08-19,Done as planned,2,On time
+CI-0431,IL-0960,AA,10,2026-09-28,2026-09-30,Done as planned,2,On time
+CI-0432,IL-0961,V,1,2024-11-04,2024-11-04,Done as planned,0,On time
+CI-0433,IL-0961,V,2,2024-12-02,2024-12-02,Done as planned,0,On time
+CI-0434,IL-0961,V,3,2024-12-30,2024-12-30,Done as planned,0,On time
+CI-0435,IL-0961,V,4,2025-01-27,2025-01-27,Done as planned,0,On time
+CI-0436,IL-0961,V,5,2025-02-24,2025-02-24,Done as planned,0,On time
+CI-0437,IL-0961,V,6,2025-03-24,2025-03-24,Done as planned,0,On time
+CI-0438,IL-0961,V,7,2025-04-21,2025-04-21,Done as planned,0,On time
+CI-0439,IL-0961,V,8,2025-05-19,2025-05-19,Done as planned,0,On time
+CI-0440,IL-0961,V,9,2025-06-16,2025-06-16,Done as planned,0,On time
+CI-0441,IL-0961,V,10,2025-07-14,2025-07-14,Done as planned,0,On time
+CI-0442,IL-0961,V,11,2025-08-11,2025-08-11,Done as planned,0,On time
+CI-0443,IL-0961,V,12,2025-09-08,2025-09-08,Done as planned,0,On time
+CI-0444,IL-0962,PP,1,2025-10-20,2025-10-21,Done as planned,1,On time
+CI-0445,IL-0962,PP,2,2025-12-01,2025-12-03,Done as planned,2,On time
+CI-0446,IL-0962,PP,3,2026-01-12,2026-01-14,Done as planned,2,On time
+CI-0447,IL-0962,PP,4,2026-02-23,2026-02-25,Done as planned,2,On time
+CI-0448,IL-0962,PP,5,2026-04-06,2026-04-08,Done as planned,2,On time
+CI-0449,IL-0962,PP,6,2026-05-18,2026-05-18,Done as planned,0,On time
+CI-0450,IL-0962,PP,7,2026-06-29,2026-06-30,Done as planned,1,On time
+CI-0451,IL-0962,PP,8,2026-08-10,2026-08-12,Done as planned,2,On time
+CI-0452,IL-0962,PP,9,2026-09-21,2026-09-21,Done as planned,0,On time
+CI-0453,IL-0964,BB,1,2025-11-03,2025-11-06,Done as planned,3,On time
+CI-0454,IL-0964,BB,2,2025-12-01,2025-12-04,Done as planned,3,On time
+CI-0455,IL-0964,BB,3,2025-12-29,2026-01-01,Done as planned,3,On time
+CI-0456,IL-0964,BB,4,2026-01-26,2026-01-28,Done as planned,2,On time
+CI-0457,IL-0964,BB,5,2026-02-23,2026-02-26,Done as planned,3,On time
+CI-0458,IL-0964,BB,6,2026-03-23,2026-03-25,Done as planned,2,On time
+CI-0459,IL-0964,BB,7,2026-04-20,2026-04-22,Done as planned,2,On time
+CI-0460,IL-0964,BB,8,2026-05-18,2026-05-19,Done as planned,1,On time
+CI-0461,IL-0964,BB,9,2026-06-15,2026-06-18,Done as planned,3,On time
+CI-0462,IL-0964,BB,10,2026-07-13,2026-07-14,Done as planned,1,On time
+CI-0463,IL-0964,BB,11,2026-08-10,2026-08-12,Done as planned,2,On time
+CI-0464,IL-0964,BB,12,2026-09-07,2026-09-07,Done as planned,0,On time
+CI-0465,IL-0966,RR,1,2025-11-03,2025-11-13,Done as planned,10,Late
+CI-0466,IL-0966,RR,2,2025-12-01,2025-12-04,Done as planned,3,On time
+CI-0467,IL-0966,RR,3,2025-12-29,2025-12-29,Done as planned,0,On time
+CI-0468,IL-0966,RR,4,2026-01-26,2026-01-28,Done as planned,2,On time
+CI-0469,IL-0966,RR,5,2026-02-23,2026-03-03,Done as planned,8,Late
+CI-0470,IL-0966,RR,6,2026-03-23,2026-03-26,Done as planned,3,On time
+CI-0471,IL-0966,RR,7,2026-04-20,2026-04-21,Done as planned,1,On time
+CI-0472,IL-0966,RR,8,2026-05-18,2026-05-19,Done as planned,1,On time
+CI-0473,IL-0966,RR,9,2026-06-15,2026-06-15,Done as planned,0,On time
+CI-0474,IL-0966,RR,10,2026-07-13,2026-07-16,Done as planned,3,On time
+CI-0475,IL-0966,RR,11,2026-08-10,2026-08-11,Done as planned,1,On time
+CI-0476,IL-0966,RR,12,2026-09-07,2026-09-07,Done as planned,0,On time
+CI-0477,IL-0968,NN,1,2025-11-24,2025-11-27,Done as planned,3,On time
+CI-0478,IL-0968,NN,2,2025-12-22,2025-12-25,Done as planned,3,On time
+CI-0479,IL-0968,NN,3,2026-01-19,2026-01-20,Done as planned,1,On time
+CI-0480,IL-0968,NN,4,2026-02-16,2026-02-19,Done as planned,3,On time
+CI-0481,IL-0968,NN,5,2026-03-16,2026-03-19,Done as planned,3,On time
+CI-0482,IL-0968,NN,6,2026-04-13,2026-04-15,Done as planned,2,On time
+CI-0483,IL-0968,NN,7,2026-05-11,2026-05-13,Done as planned,2,On time
+CI-0484,IL-0968,NN,8,2026-06-08,2026-06-08,Done as planned,0,On time
+CI-0485,IL-0968,NN,9,2026-07-06,2026-07-08,Done as planned,2,On time
+CI-0486,IL-0968,NN,10,2026-08-03,2026-08-06,Done as planned,3,On time
+CI-0487,IL-0968,NN,11,2026-08-31,2026-09-03,Done as planned,3,On time
+CI-0488,IL-0968,NN,12,2026-09-28,2026-09-28,Done as planned,0,On time
+CI-0489,IL-0968,NN,13,2026-10-26,,,,
+CI-0490,IL-0968,NN,14,2026-11-23,,,,
+CI-0491,IL-0968,NN,15,2026-12-21,,,,
+CI-0492,IL-0970,T,1,2025-11-24,2025-11-25,Done as planned,1,On time
+CI-0493,IL-0970,T,2,2025-12-08,2025-12-08,Done as planned,0,On time
+CI-0494,IL-0970,T,3,2025-12-22,2025-12-23,Done as planned,1,On time
+CI-0495,IL-0970,T,4,2026-01-05,2026-01-08,Done as planned,3,On time
+CI-0496,IL-0970,T,5,2026-01-19,2026-01-22,Done as planned,3,On time
+CI-0497,IL-0970,T,6,2026-02-02,2026-02-04,Done as planned,2,On time
+CI-0498,IL-0970,T,7,2026-02-16,2026-02-19,Done as planned,3,On time
+CI-0499,IL-0970,T,8,2026-03-02,2026-03-04,Done as planned,2,On time
+CI-0500,IL-0970,T,9,2026-03-16,2026-03-17,Done as planned,1,On time
+CI-0501,IL-0970,T,10,2026-03-30,2026-04-02,Done as planned,3,On time
+CI-0502,IL-0970,T,11,2026-04-13,2026-04-15,Done as planned,2,On time
+CI-0503,IL-0970,T,12,2026-04-27,2026-04-27,Done as planned,0,On time
+CI-0504,IL-0970,T,13,2026-05-11,2026-05-13,Done as planned,2,On time
+CI-0505,IL-0970,T,14,2026-05-25,2026-05-27,Done as planned,2,On time
+CI-0506,IL-0970,T,15,2026-06-08,2026-06-10,Done as planned,2,On time
+CI-0507,IL-0970,T,16,2026-06-22,2026-06-24,Done as planned,2,On time
+CI-0508,IL-0970,T,17,2026-07-06,2026-07-09,Done as planned,3,On time
+CI-0509,IL-0970,T,18,2026-07-20,2026-07-23,Done as planned,3,On time
+CI-0510,IL-0970,T,19,2026-08-03,2026-08-06,Done as planned,3,On time
+CI-0511,IL-0970,T,20,2026-08-17,2026-08-19,Done as planned,2,On time
+CI-0512,IL-0970,T,21,2026-08-31,2026-09-12,Done as planned,12,Late
+CI-0513,IL-0970,T,22,2026-09-14,2026-09-14,Done as planned,0,On time
+CI-0514,IL-0970,T,23,2026-09-28,2026-10-01,Done as planned,3,On time
+CI-0515,IL-0970,T,24,2026-10-12,2026-10-15,Done as planned,3,On time
+CI-0516,IL-0970,T,25,2026-10-26,,,,
+CI-0517,IL-0970,T,26,2026-11-09,,,,
+CI-0518,IL-0970,T,27,2026-11-23,,,,
+CI-0519,IL-0970,T,28,2026-12-07,,,,
+CI-0520,IL-0970,T,29,2026-12-21,,,,
+CI-0521,IL-0972,T,1,2025-12-29,2025-12-31,Done as planned,2,On time
+CI-0522,IL-0972,T,2,2026-01-26,2026-01-26,Done as planned,0,On time
+CI-0523,IL-0972,T,3,2026-02-23,2026-02-26,Done as planned,3,On time
+CI-0524,IL-0972,T,4,2026-03-23,2026-04-06,Done as planned,14,Late
+CI-0525,IL-0972,T,5,2026-04-20,2026-04-21,Done as planned,1,On time
+CI-0526,IL-0972,T,6,2026-05-18,2026-05-19,Done as planned,1,On time
+CI-0527,IL-0972,T,7,2026-06-15,2026-06-18,Done as planned,3,On time
+CI-0528,IL-0972,T,8,2026-07-13,2026-07-14,Done as planned,1,On time
+CI-0529,IL-0972,T,9,2026-08-10,2026-08-12,Done as planned,2,On time
+CI-0530,IL-0972,T,10,2026-09-07,2026-09-10,Done as planned,3,On time
+CI-0531,IL-0972,T,11,2026-10-05,2026-10-08,Done as planned,3,On time
+CI-0532,IL-0972,T,12,2026-11-02,,,,
+CI-0533,IL-0972,T,13,2026-11-30,,,,
+CI-0534,IL-0972,T,14,2026-12-28,,,,
+CI-0535,IL-0974,JJ,1,2026-01-05,2026-01-06,Done as planned,1,On time
+CI-0536,IL-0974,JJ,2,2026-02-02,2026-02-04,Done as planned,2,On time
+CI-0537,IL-0974,JJ,3,2026-03-02,2026-03-03,Done as planned,1,On time
+CI-0538,IL-0974,JJ,4,2026-03-30,2026-03-31,Done as planned,1,On time
+CI-0539,IL-0974,JJ,5,2026-04-27,2026-04-29,Done as planned,2,On time
+CI-0540,IL-0974,JJ,6,2026-05-25,2026-05-26,Done as planned,1,On time
+CI-0541,IL-0974,JJ,7,2026-06-22,2026-06-24,Done as planned,2,On time
+CI-0542,IL-0974,JJ,8,2026-07-20,2026-07-22,Done as planned,2,On time
+CI-0543,IL-0974,JJ,9,2026-08-17,2026-08-18,Done as planned,1,On time
+CI-0544,IL-0974,JJ,10,2026-09-14,2026-09-15,Done as planned,1,On time
+CI-0545,IL-0974,JJ,11,2026-10-12,2026-10-15,Done as planned,3,On time
+CI-0546,IL-0974,JJ,12,2026-11-09,,,,
+CI-0547,IL-0974,JJ,13,2026-12-07,,,,
+CI-0548,IL-0976,A,1,2026-01-19,2026-01-31,Done as planned,12,Late
+CI-0549,IL-0976,A,2,2026-02-16,2026-02-17,Done as planned,1,On time
+CI-0550,IL-0976,A,3,2026-03-16,2026-03-17,Done as planned,1,On time
+CI-0551,IL-0976,A,4,2026-04-13,2026-04-15,Done as planned,2,On time
+CI-0552,IL-0976,A,5,2026-05-11,2026-05-14,Done as planned,3,On time
+CI-0553,IL-0976,A,6,2026-06-08,2026-06-11,Done as planned,3,On time
+CI-0554,IL-0976,A,7,2026-07-06,2026-07-08,Done as planned,2,On time
+CI-0555,IL-0976,A,8,2026-08-03,2026-08-04,Done as planned,1,On time
+CI-0556,IL-0976,A,9,2026-08-31,2026-08-31,Done as planned,0,On time
+CI-0557,IL-0976,A,10,2026-09-28,2026-10-01,Done as planned,3,On time
+CI-0558,IL-0976,A,11,2026-10-26,,,,
+CI-0559,IL-0976,A,12,2026-11-23,,,,
+CI-0560,IL-0976,A,13,2026-12-21,,,,
+CI-0561,IL-0978,A,1,2026-03-30,2026-04-02,Done as planned,3,On time
+CI-0562,IL-0978,A,2,2026-04-27,2026-04-30,Done as planned,3,On time
+CI-0563,IL-0978,A,3,2026-05-25,2026-05-28,Done as planned,3,On time
+CI-0564,IL-0978,A,4,2026-06-22,2026-06-25,Done as planned,3,On time
+CI-0565,IL-0978,A,5,2026-07-20,2026-07-20,Done as planned,0,On time
+CI-0566,IL-0978,A,6,2026-08-17,2026-08-19,Done as planned,2,On time
+CI-0567,IL-0978,A,7,2026-09-14,2026-09-17,Done as planned,3,On time
+CI-0568,IL-0978,A,8,2026-10-12,2026-10-13,Done as planned,1,On time
+CI-0569,IL-0978,A,9,2026-11-09,,,,
+CI-0570,IL-0978,A,10,2026-12-07,,,,
+CI-0571,IL-0980,TT,1,2026-02-02,2026-02-03,Done as planned,1,On time
+CI-0572,IL-0980,TT,2,2026-02-16,2026-02-18,Done as planned,2,On time
+CI-0573,IL-0980,TT,3,2026-03-02,2026-03-04,Done as planned,2,On time
+CI-0574,IL-0980,TT,4,2026-03-16,2026-03-18,Done as planned,2,On time
+CI-0575,IL-0980,TT,5,2026-03-30,2026-04-01,Done as planned,2,On time
+CI-0576,IL-0980,TT,6,2026-04-13,2026-04-13,Partly done,0,On time
+CI-0577,IL-0980,TT,7,2026-04-27,2026-04-28,Done as planned,1,On time
+CI-0578,IL-0980,TT,8,2026-05-11,2026-05-13,Done as planned,2,On time
+CI-0579,IL-0980,TT,9,2026-05-25,2026-05-25,Done as planned,0,On time
+CI-0580,IL-0980,TT,10,2026-06-08,2026-06-11,Done as planned,3,On time
+CI-0581,IL-0980,TT,11,2026-06-22,2026-06-25,Done as planned,3,On time
+CI-0582,IL-0980,TT,12,2026-07-06,2026-07-06,Done as planned,0,On time
+CI-0583,IL-0980,TT,13,2026-07-20,2026-07-20,Done as planned,0,On time
+CI-0584,IL-0980,TT,14,2026-08-03,2026-08-05,Done as planned,2,On time
+CI-0585,IL-0980,TT,15,2026-08-17,2026-08-17,Done as planned,0,On time
+CI-0586,IL-0980,TT,16,2026-08-31,2026-09-03,Done as planned,3,On time
+CI-0587,IL-0980,TT,17,2026-09-14,2026-09-15,Done as planned,1,On time
+CI-0588,IL-0980,TT,18,2026-09-28,2026-09-30,Done as planned,2,On time
+CI-0589,IL-0980,TT,19,2026-10-12,2026-10-13,Done as planned,1,On time
+CI-0590,IL-0980,TT,20,2026-10-26,,,,
+CI-0591,IL-0980,TT,21,2026-11-09,,,,
+CI-0592,IL-0980,TT,22,2026-11-23,,,,
+CI-0593,IL-0980,TT,23,2026-12-07,,,,
+CI-0594,IL-0980,TT,24,2026-12-21,,,,
+CI-0595,IL-0980,TT,25,2027-01-04,,,,
+CI-0596,IL-0980,TT,26,2027-01-18,,,,
+CI-0597,IL-0980,TT,27,2027-02-01,,,,
+CI-0598,IL-0980,TT,28,2027-02-15,,,,
+CI-0599,IL-0980,TT,29,2027-03-01,,,,
+CI-0600,IL-0980,TT,30,2027-03-15,,,,
+CI-0601,IL-0980,TT,31,2027-03-29,,,,
+CI-0602,IL-0982,MM,1,2026-02-09,2026-02-10,Done as planned,1,On time
+CI-0603,IL-0982,MM,2,2026-02-23,2026-02-24,Done as planned,1,On time
+CI-0604,IL-0982,MM,3,2026-03-09,2026-03-11,Done as planned,2,On time
+CI-0605,IL-0982,MM,4,2026-03-23,2026-03-23,Done as planned,0,On time
+CI-0606,IL-0982,MM,5,2026-04-06,2026-04-07,Partly done,1,On time
+CI-0607,IL-0982,MM,6,2026-04-20,2026-04-21,Done as planned,1,On time
+CI-0608,IL-0982,MM,7,2026-05-04,2026-05-04,Done as planned,0,On time
+CI-0609,IL-0982,MM,8,2026-05-18,2026-05-20,Done as planned,2,On time
+CI-0610,IL-0982,MM,9,2026-06-01,2026-06-04,Done as planned,3,On time
+CI-0611,IL-0982,MM,10,2026-06-15,,,,Not recorded
+CI-0612,IL-0982,MM,11,2026-06-29,2026-07-01,Done as planned,2,On time
+CI-0613,IL-0982,MM,12,2026-07-13,2026-07-16,Done as planned,3,On time
+CI-0614,IL-0982,MM,13,2026-07-27,2026-07-30,Done as planned,3,On time
+CI-0615,IL-0982,MM,14,2026-08-10,2026-08-11,Done as planned,1,On time
+CI-0616,IL-0982,MM,15,2026-08-24,2026-08-24,Done as planned,0,On time
+CI-0617,IL-0982,MM,16,2026-09-07,2026-09-08,Done as planned,1,On time
+CI-0618,IL-0982,MM,17,2026-09-21,2026-09-23,Done as planned,2,On time
+CI-0619,IL-0982,MM,18,2026-10-05,2026-10-05,Done as planned,0,On time
+CI-0620,IL-0982,MM,19,2026-10-19,2026-10-22,Done as planned,3,On time
+CI-0621,IL-0982,MM,20,2026-11-02,,,,
+CI-0622,IL-0982,MM,21,2026-11-16,,,,
+CI-0623,IL-0982,MM,22,2026-11-30,,,,
+CI-0624,IL-0982,MM,23,2026-12-14,,,,
+CI-0625,IL-0982,MM,24,2026-12-28,,,,
+CI-0626,IL-0982,MM,25,2027-01-11,,,,
+CI-0627,IL-0982,MM,26,2027-01-25,,,,
+CI-0628,IL-0982,MM,27,2027-02-08,,,,
+CI-0629,IL-0982,MM,28,2027-02-22,,,,
+CI-0630,IL-0982,MM,29,2027-03-08,,,,
+CI-0631,IL-0982,MM,30,2027-03-22,,,,
+CI-0632,IL-0984,D,1,2025-05-12,2025-05-13,Done as planned,1,On time
+CI-0633,IL-0984,D,2,2025-06-09,2025-06-12,Done as planned,3,On time
+CI-0634,IL-0984,D,3,2025-07-07,2025-07-10,Done as planned,3,On time
+CI-0635,IL-0984,D,4,2025-08-04,2025-08-16,Done as planned,12,Late
+CI-0636,IL-0984,D,5,2025-09-01,2025-09-09,Done as planned,8,Late
+CI-0637,IL-0984,D,6,2025-09-29,2025-10-02,Done as planned,3,On time
+CI-0638,IL-0984,D,7,2025-10-27,2025-10-28,Partly done,1,On time
+CI-0639,IL-0984,D,8,2025-11-24,2025-11-26,Done as planned,2,On time
+CI-0640,IL-0984,D,9,2025-12-22,2025-12-23,Done as planned,1,On time
+CI-0641,IL-0984,D,10,2026-01-19,2026-01-21,Done as planned,2,On time
+CI-0642,IL-0984,D,11,2026-02-16,2026-02-16,Done as planned,0,On time
+CI-0643,IL-0984,D,12,2026-03-16,2026-03-17,Done as planned,1,On time
+CI-0644,IL-0985,DD,1,2026-03-02,2026-03-16,Done as planned,14,Late
+CI-0645,IL-0985,DD,2,2026-03-30,2026-03-30,Done as planned,0,On time
+CI-0646,IL-0985,DD,3,2026-04-27,,,,Not recorded
+CI-0647,IL-0985,DD,4,2026-05-25,2026-05-27,Done as planned,2,On time
+CI-0648,IL-0985,DD,5,2026-06-22,2026-06-25,Done as planned,3,On time
+CI-0649,IL-0985,DD,6,2026-07-20,2026-07-23,Done as planned,3,On time
+CI-0650,IL-0985,DD,7,2026-08-17,2026-08-17,Done as planned,0,On time
+CI-0651,IL-0985,DD,8,2026-09-14,2026-09-17,Done as planned,3,On time
+CI-0652,IL-0985,DD,9,2026-10-12,2026-10-12,Done as planned,0,On time
+CI-0653,IL-0985,DD,10,2026-11-09,,,,
+CI-0654,IL-0985,DD,11,2026-12-07,,,,
+CI-0655,IL-0985,DD,12,2027-01-04,,,,
+CI-0656,IL-0985,DD,13,2027-02-01,,,,
+CI-0657,IL-0985,DD,14,2027-03-01,,,,
+CI-0658,IL-0985,DD,15,2027-03-29,,,,
+CI-0659,IL-0987,UU,1,2026-03-02,2026-03-04,Partly done,2,On time
+CI-0660,IL-0987,UU,2,2026-03-30,2026-04-01,Not done,2,On time
+CI-0661,IL-0987,UU,3,2026-04-27,2026-04-30,Not done,3,On time
+CI-0662,IL-0987,UU,4,2026-05-25,2026-05-27,Not done,2,On time
+CI-0663,IL-0987,UU,5,2026-06-22,2026-06-22,Partly done,0,On time
+CI-0664,IL-0987,UU,6,2026-07-20,2026-07-23,Not done,3,On time
+CI-0665,IL-0987,UU,7,2026-08-17,2026-08-18,Not done,1,On time
+CI-0666,IL-0987,UU,8,2026-09-14,2026-09-14,Not done,0,On time
+CI-0667,IL-0987,UU,9,2026-10-12,2026-10-13,Partly done,1,On time
+CI-0668,IL-0987,UU,10,2026-11-09,,,,
+CI-0669,IL-0987,UU,11,2026-12-07,,,,
+CI-0670,IL-0987,UU,12,2027-01-04,,,,
+CI-0671,IL-0987,UU,13,2027-02-01,,,,
+CI-0672,IL-0987,UU,14,2027-03-01,,,,
+CI-0673,IL-0987,UU,15,2027-03-29,,,,
+CI-0674,IL-0989,Z,1,2026-04-06,2026-04-20,Done as planned,14,Late
+CI-0675,IL-0989,Z,2,2026-06-01,2026-06-04,Done as planned,3,On time
+CI-0676,IL-0989,Z,3,2026-07-27,2026-07-30,Done as planned,3,On time
+CI-0677,IL-0989,Z,4,2026-09-21,2026-09-24,Done as planned,3,On time
+CI-0678,IL-0989,Z,5,2026-11-16,,,,
+CI-0679,IL-0989,Z,6,2027-01-11,,,,
+CI-0680,IL-0989,Z,7,2027-03-08,,,,
+CI-0681,IL-0991,FF,1,2026-04-13,2026-04-16,Done as planned,3,On time
+CI-0682,IL-0991,FF,2,2026-05-11,2026-05-12,Done as planned,1,On time
+CI-0683,IL-0991,FF,3,2026-06-08,2026-06-10,Done as planned,2,On time
+CI-0684,IL-0991,FF,4,2026-07-06,2026-07-06,Done as planned,0,On time
+CI-0685,IL-0991,FF,5,2026-08-03,2026-08-11,Done as planned,8,Late
+CI-0686,IL-0991,FF,6,2026-08-31,2026-09-02,Done as planned,2,On time
+CI-0687,IL-0991,FF,7,2026-09-28,2026-09-30,Done as planned,2,On time
+CI-0688,IL-0991,FF,8,2026-10-26,,,,
+CI-0689,IL-0991,FF,9,2026-11-23,,,,
+CI-0690,IL-0991,FF,10,2026-12-21,,,,
+CI-0691,IL-0991,FF,11,2027-01-18,,,,
+CI-0692,IL-0991,FF,12,2027-02-15,,,,
+CI-0693,IL-0991,FF,13,2027-03-15,,,,
+CI-0694,IL-0993,N,1,2026-05-18,2026-05-20,Done as planned,2,On time
+CI-0695,IL-0993,N,2,2026-07-13,2026-07-13,Done as planned,0,On time
+CI-0696,IL-0993,N,3,2026-09-07,2026-09-08,Done as planned,1,On time
+CI-0697,IL-0993,N,4,2026-11-02,,,,
+CI-0698,IL-0993,N,5,2026-12-28,,,,
+CI-0699,IL-0993,N,6,2027-02-22,,,,
+CI-0700,IL-0995,G,1,2025-03-31,2025-03-31,Done as planned,0,On time
+CI-0701,IL-0995,G,2,2025-04-28,2025-04-30,Done as planned,2,On time
+CI-0702,IL-0995,G,3,2025-05-26,2025-05-28,Done as planned,2,On time
+CI-0703,IL-0995,G,4,2025-06-23,2025-06-26,Done as planned,3,On time
+CI-0704,IL-0995,G,5,2025-07-21,2025-07-21,Done as planned,0,On time
+CI-0705,IL-0995,G,6,2025-08-18,2025-08-20,Done as planned,2,On time
+CI-0706,IL-0995,G,7,2025-09-15,2025-09-17,Done as planned,2,On time
+CI-0707,IL-0995,G,8,2025-10-13,2025-10-13,Done as planned,0,On time
+CI-0708,IL-0995,G,9,2025-11-10,2025-11-12,Done as planned,2,On time
+CI-0709,IL-0995,G,10,2025-12-08,2025-12-11,Done as planned,3,On time
+CI-0710,IL-0995,G,11,2026-01-05,2026-01-18,Done as planned,13,Late
+CI-0711,IL-0995,G,12,2026-02-02,2026-02-04,Done as planned,2,On time
+CI-0712,IL-0995,G,13,2026-03-02,2026-03-04,Done as planned,2,On time
+CI-0713,IL-0995,G,14,2026-03-30,2026-04-01,Done as planned,2,On time
+CI-0714,IL-0996,X,1,2026-05-04,2026-05-07,Done as planned,3,On time
+CI-0715,IL-0996,X,2,2026-06-01,2026-06-03,Done as planned,2,On time
+CI-0716,IL-0996,X,3,2026-06-29,2026-06-30,Done as planned,1,On time
+CI-0717,IL-0996,X,4,2026-07-27,2026-08-05,Done as planned,9,Late
+CI-0718,IL-0996,X,5,2026-08-24,2026-08-27,Done as planned,3,On time
+CI-0719,IL-0996,X,6,2026-09-21,2026-09-23,Done as planned,2,On time
+CI-0720,IL-0996,X,7,2026-10-19,2026-10-21,Done as planned,2,On time
+CI-0721,IL-0996,X,8,2026-11-16,,,,
+CI-0722,IL-0996,X,9,2026-12-14,,,,
+CI-0723,IL-0996,X,10,2027-01-11,,,,
+CI-0724,IL-0996,X,11,2027-02-08,,,,
+CI-0725,IL-0996,X,12,2027-03-08,,,,
+CI-0726,IL-0998,EE,1,2026-05-11,2026-05-11,Partly done,0,On time
+CI-0727,IL-0998,EE,2,2026-06-08,2026-06-08,Not done,0,On time
+CI-0728,IL-0998,EE,3,2026-07-06,2026-07-06,Not done,0,On time
+CI-0729,IL-0998,EE,4,2026-08-03,2026-08-04,Not done,1,On time
+CI-0730,IL-0998,EE,5,2026-08-31,2026-09-03,Partly done,3,On time
+CI-0731,IL-0998,EE,6,2026-09-28,2026-09-29,Not done,1,On time
+CI-0732,IL-0998,EE,7,2026-10-26,,,,
+CI-0733,IL-0998,EE,8,2026-11-23,,,,
+CI-0734,IL-0998,EE,9,2026-12-21,,,,
+CI-0735,IL-0998,EE,10,2027-01-18,,,,
+CI-0736,IL-0998,EE,11,2027-02-15,,,,
+CI-0737,IL-0998,EE,12,2027-03-15,,,,
+CI-0738,IL-1000,N,1,2026-04-27,2026-04-30,Done as planned,3,On time
+CI-0739,IL-1000,N,2,2026-05-11,2026-05-14,Done as planned,3,On time
+CI-0740,IL-1000,N,3,2026-05-25,2026-05-28,Done as planned,3,On time
+CI-0741,IL-1000,N,4,2026-06-08,2026-06-17,Done as planned,9,Late
+CI-0742,IL-1000,N,5,2026-06-22,,,,Not recorded
+CI-0743,IL-1000,N,6,2026-07-06,2026-07-07,Done as planned,1,On time
+CI-0744,IL-1000,N,7,2026-07-20,2026-07-22,Done as planned,2,On time
+CI-0745,IL-1000,N,8,2026-08-03,2026-08-03,Done as planned,0,On time
+CI-0746,IL-1000,N,9,2026-08-17,2026-08-17,Done as planned,0,On time
+CI-0747,IL-1000,N,10,2026-08-31,2026-09-03,Done as planned,3,On time
+CI-0748,IL-1000,N,11,2026-09-14,2026-09-24,Done as planned,10,Late
+CI-0749,IL-1000,N,12,2026-09-28,2026-09-28,Done as planned,0,On time
+CI-0750,IL-1000,N,13,2026-10-12,2026-10-15,Done as planned,3,On time
+CI-0751,IL-1000,N,14,2026-10-26,,,,
+CI-0752,IL-1000,N,15,2026-11-09,,,,
+CI-0753,IL-1000,N,16,2026-11-23,,,,
+CI-0754,IL-1000,N,17,2026-12-07,,,,
+CI-0755,IL-1000,N,18,2026-12-21,,,,
+CI-0756,IL-1000,N,19,2027-01-04,,,,
+CI-0757,IL-1000,N,20,2027-01-18,,,,
+CI-0758,IL-1000,N,21,2027-02-01,,,,
+CI-0759,IL-1000,N,22,2027-02-15,,,,
+CI-0760,IL-1000,N,23,2027-03-01,,,,
+CI-0761,IL-1000,N,24,2027-03-15,,,,
+CI-0762,IL-1000,N,25,2027-03-29,,,,
+CI-0763,IL-1002,BB,1,2026-05-18,2026-05-27,Done as planned,9,Late
+CI-0764,IL-1002,BB,2,2026-06-15,2026-06-15,Done as planned,0,On time
+CI-0765,IL-1002,BB,3,2026-07-13,2026-07-13,Done as planned,0,On time
+CI-0766,IL-1002,BB,4,2026-08-10,2026-08-10,Done as planned,0,On time
+CI-0767,IL-1002,BB,5,2026-09-07,2026-09-07,Done as planned,0,On time
+CI-0768,IL-1002,BB,6,2026-10-05,2026-10-07,Done as planned,2,On time
+CI-0769,IL-1002,BB,7,2026-11-02,,,,
+CI-0770,IL-1002,BB,8,2026-11-30,,,,
+CI-0771,IL-1002,BB,9,2026-12-28,,,,
+CI-0772,IL-1002,BB,10,2027-01-25,,,,
+CI-0773,IL-1002,BB,11,2027-02-22,,,,
+CI-0774,IL-1002,BB,12,2027-03-22,,,,
+CI-0775,IL-1004,KK,1,2026-07-20,2026-07-21,Partly done,1,On time
+CI-0776,IL-1004,KK,2,2026-09-14,2026-09-17,Not done,3,On time
+CI-0777,IL-1004,KK,3,2026-11-09,,,,
+CI-0778,IL-1004,KK,4,2027-01-04,,,,
+CI-0779,IL-1004,KK,5,2027-03-01,,,,
+CI-0780,IL-1004,KK,6,2027-04-26,,,,
+CI-0781,IL-1004,KK,7,2027-06-21,,,,
+CI-0782,IL-1006,XX,1,2026-06-22,2026-06-24,Done as planned,2,On time
+CI-0783,IL-1006,XX,2,2026-07-20,2026-07-22,Done as planned,2,On time
+CI-0784,IL-1006,XX,3,2026-08-17,2026-08-18,Done as planned,1,On time
+CI-0785,IL-1006,XX,4,2026-09-14,2026-09-14,Done as planned,0,On time
+CI-0786,IL-1006,XX,5,2026-10-12,2026-10-22,Done as planned,10,Late
+CI-0787,IL-1006,XX,6,2026-11-09,,,,
+CI-0788,IL-1008,S,1,2025-08-04,2025-08-07,Done as planned,3,On time
+CI-0789,IL-1008,S,2,2025-09-01,2025-09-04,Done as planned,3,On time
+CI-0790,IL-1008,S,3,2025-09-29,2025-09-30,Done as planned,1,On time
+CI-0791,IL-1008,S,4,2025-10-27,2025-11-08,Done as planned,12,Late
+CI-0792,IL-1008,S,5,2025-11-24,2025-11-25,Done as planned,1,On time
+CI-0793,IL-1008,S,6,2025-12-22,2025-12-24,Done as planned,2,On time
+CI-0794,IL-1008,S,7,2026-01-19,2026-01-30,Done as planned,11,Late
+CI-0795,IL-1008,S,8,2026-02-16,2026-02-16,Done as planned,0,On time
+CI-0796,IL-1008,S,9,2026-03-16,2026-03-18,Done as planned,2,On time
+CI-0797,IL-1008,S,10,2026-04-13,2026-04-14,Done as planned,1,On time
+CI-0798,IL-1008,S,11,2026-05-11,2026-05-11,Done as planned,0,On time
+CI-0799,IL-1008,S,12,2026-06-08,2026-06-11,Done as planned,3,On time
+CI-0800,IL-1009,U,1,2026-07-13,2026-07-16,Done as planned,3,On time
+CI-0801,IL-1009,U,2,2026-08-10,2026-08-10,Done as planned,0,On time
+CI-0802,IL-1009,U,3,2026-09-07,2026-09-08,Done as planned,1,On time
+CI-0803,IL-1009,U,4,2026-10-05,2026-10-06,Done as planned,1,On time
+CI-0804,IL-1009,U,5,2026-11-02,,,,
+CI-0805,IL-1009,U,6,2026-11-30,,,,
+CI-0806,IL-1009,U,7,2026-12-28,,,,
+CI-0807,IL-1009,U,8,2027-01-25,,,,
+CI-0808,IL-1009,U,9,2027-02-22,,,,
+CI-0809,IL-1009,U,10,2027-03-22,,,,
+CI-0810,IL-1009,U,11,2027-04-19,,,,
+CI-0811,IL-1009,U,12,2027-05-17,,,,
+CI-0812,IL-1009,U,13,2027-06-14,,,,
+CI-0813,IL-1011,W,1,2025-12-29,2025-12-30,Done as planned,1,On time
+CI-0814,IL-1011,W,2,2026-01-26,2026-01-26,Done as planned,0,On time
+CI-0815,IL-1011,W,3,2026-02-23,2026-02-25,Done as planned,2,On time
+CI-0816,IL-1011,W,4,2026-03-23,2026-03-25,Done as planned,2,On time
+CI-0817,IL-1011,W,5,2026-04-20,2026-04-22,Done as planned,2,On time
+CI-0818,IL-1011,W,6,2026-05-18,2026-05-21,Done as planned,3,On time
+CI-0819,IL-1011,W,7,2026-06-15,2026-06-15,Done as planned,0,On time
+CI-0820,IL-1011,W,8,2026-07-13,2026-07-13,Done as planned,0,On time
+CI-0821,IL-1011,W,9,2026-08-10,2026-08-23,Done as planned,13,Late
+CI-0822,IL-1011,W,10,2026-09-07,2026-09-21,Done as planned,14,Late
+CI-0823,IL-1012,RR,1,2026-07-27,2026-07-30,Done as planned,3,On time
+CI-0824,IL-1012,RR,2,2026-08-24,2026-08-27,Done as planned,3,On time
+CI-0825,IL-1012,RR,3,2026-09-21,2026-09-23,Done as planned,2,On time
+CI-0826,IL-1012,RR,4,2026-10-19,2026-10-20,Done as planned,1,On time
+CI-0827,IL-1012,RR,5,2026-11-16,,,,
+CI-0828,IL-1012,RR,6,2026-12-14,,,,
+CI-0829,IL-1012,RR,7,2027-01-11,,,,
+CI-0830,IL-1012,RR,8,2027-02-08,,,,
+CI-0831,IL-1012,RR,9,2027-03-08,,,,
+CI-0832,IL-1012,RR,10,2027-04-05,,,,
+CI-0833,IL-1012,RR,11,2027-05-03,,,,
+CI-0834,IL-1012,RR,12,2027-05-31,,,,
+CI-0835,IL-1012,RR,13,2027-06-28,,,,
+CI-0836,IL-1014,ZZ,1,2026-07-27,2026-07-30,Done as planned,3,On time
+CI-0837,IL-1014,ZZ,2,2026-08-24,2026-08-25,Done as planned,1,On time
+CI-0838,IL-1014,ZZ,3,2026-09-21,2026-09-21,Done as planned,0,On time
+CI-0839,IL-1014,ZZ,4,2026-10-19,2026-10-21,Done as planned,2,On time
+CI-0840,IL-1014,ZZ,5,2026-11-16,,,,
+CI-0841,IL-1014,ZZ,6,2026-12-14,,,,
+CI-0842,IL-1014,ZZ,7,2027-01-11,,,,
+CI-0843,IL-1014,ZZ,8,2027-02-08,,,,
+CI-0844,IL-1014,ZZ,9,2027-03-08,,,,
+CI-0845,IL-1014,ZZ,10,2027-04-05,,,,
+CI-0846,IL-1014,ZZ,11,2027-05-03,,,,
+CI-0847,IL-1014,ZZ,12,2027-05-31,,,,
+CI-0848,IL-1014,ZZ,13,2027-06-28,,,,
+CI-0849,IL-1016,CC,1,2025-05-05,2025-05-05,Done as planned,0,On time
+CI-0850,IL-1016,CC,2,2025-06-02,2025-06-02,Done as planned,0,On time
+CI-0851,IL-1016,CC,3,2025-06-30,2025-06-30,Done as planned,0,On time
+CI-0852,IL-1016,CC,4,2025-07-28,2025-07-28,Done as planned,0,On time
+CI-0853,IL-1016,CC,5,2025-08-25,2025-08-25,Done as planned,0,On time
+CI-0854,IL-1016,CC,6,2025-09-22,2025-09-22,Done as planned,0,On time
+CI-0855,IL-1016,CC,7,2025-10-20,2025-10-20,Done as planned,0,On time
+CI-0856,IL-1016,CC,8,2025-11-17,2025-11-17,Done as planned,0,On time
+CI-0857,IL-1016,CC,9,2025-12-15,2025-12-15,Done as planned,0,On time
+CI-0858,IL-1016,CC,10,2026-01-12,2026-01-12,Done as planned,0,On time
+CI-0859,IL-1016,CC,11,2026-02-09,2026-02-09,Done as planned,0,On time
+CI-0860,IL-1016,CC,12,2026-03-09,2026-03-09,Done as planned,0,On time
+CI-0861,IL-1017,PP,1,2026-08-10,2026-08-10,Done as planned,0,On time
+CI-0862,IL-1017,PP,2,2026-09-07,2026-09-08,Done as planned,1,On time
+CI-0863,IL-1017,PP,3,2026-10-05,2026-10-19,Done as planned,14,Late
+CI-0864,IL-1017,PP,4,2026-11-02,,,,
+CI-0865,IL-1017,PP,5,2026-11-30,,,,
+CI-0866,IL-1017,PP,6,2026-12-28,,,,
+CI-0867,IL-1017,PP,7,2027-01-25,,,,
+CI-0868,IL-1017,PP,8,2027-02-22,,,,
+CI-0869,IL-1017,PP,9,2027-03-22,,,,
+CI-0870,IL-1017,PP,10,2027-04-19,,,,
+CI-0871,IL-1017,PP,11,2027-05-17,,,,
+CI-0872,IL-1017,PP,12,2027-06-14,,,,
+CI-0873,IL-1019,YY,1,2026-09-07,,,,Not recorded
+CI-0874,IL-1019,YY,2,2026-10-05,2026-10-08,Done as planned,3,On time
+CI-0875,IL-1019,YY,3,2026-11-02,,,,
+CI-0876,IL-1019,YY,4,2026-11-30,,,,
+CI-0877,IL-1019,YY,5,2026-12-28,,,,
+CI-0878,IL-1019,YY,6,2027-01-25,,,,
+CI-0879,IL-1019,YY,7,2027-02-22,,,,
+CI-0880,IL-1019,YY,8,2027-03-22,,,,
+CI-0881,IL-1019,YY,9,2027-04-19,,,,
+CI-0882,IL-1019,YY,10,2027-05-17,,,,
+CI-0883,IL-1019,YY,11,2027-06-14,,,,
+CI-0884,IL-1021,GG,1,2026-09-21,2026-10-03,Done as planned,12,Late
+CI-0885,IL-1021,GG,2,2026-11-02,,,,
+CI-0886,IL-1021,GG,3,2026-12-14,,,,
+CI-0887,IL-1021,GG,4,2027-01-25,,,,
+CI-0888,IL-1023,JJ,1,2026-09-21,2026-10-04,Done as planned,13,Late
+CI-0889,IL-1023,JJ,2,2026-10-19,2026-10-19,Done as planned,0,On time
+CI-0890,IL-1023,JJ,3,2026-11-16,,,,
+CI-0891,IL-1023,JJ,4,2026-12-14,,,,
+CI-0892,IL-1023,JJ,5,2027-01-11,,,,
+CI-0893,IL-1023,JJ,6,2027-02-08,,,,
+CI-0894,IL-1023,JJ,7,2027-03-08,,,,
+CI-0895,IL-1023,JJ,8,2027-04-05,,,,
+CI-0896,IL-1023,JJ,9,2027-05-03,,,,
+CI-0897,IL-1023,JJ,10,2027-05-31,,,,
+CI-0898,IL-1023,JJ,11,2027-06-28,,,,
+CI-0899,IL-1023,JJ,12,2027-07-26,,,,
+CI-0900,IL-1023,JJ,13,2027-08-23,,,,
+CI-0901,IL-1023,JJ,14,2027-09-20,,,,
+CI-0902,IL-1025,DD,1,2026-09-28,2026-09-29,Done as planned,1,On time
+CI-0903,IL-1025,DD,2,2026-10-26,,,,
+CI-0904,IL-1025,DD,3,2026-11-23,,,,
+CI-0905,IL-1025,DD,4,2026-12-21,,,,
+CI-0906,IL-1025,DD,5,2027-01-18,,,,
+CI-0907,IL-1025,DD,6,2027-02-15,,,,
+CI-0908,IL-1025,DD,7,2027-03-15,,,,
+CI-0909,IL-1025,DD,8,2027-04-12,,,,
+CI-0910,IL-1025,DD,9,2027-05-10,,,,
+CI-0911,IL-1025,DD,10,2027-06-07,,,,
+CI-0912,IL-1025,DD,11,2027-07-05,,,,
+CI-0913,IL-1025,DD,12,2027-08-02,,,,
+CI-0914,IL-1025,DD,13,2027-08-30,,,,
+CI-0915,IL-1025,DD,14,2027-09-27,,,,
+CI-0916,IL-1027,MM,1,2026-10-26,,,,
+CI-0917,IL-1027,MM,2,2026-12-21,,,,
+CI-0918,IL-1027,MM,3,2027-02-15,,,,
+CI-0919,IL-1027,MM,4,2027-04-12,,,,
+CI-0920,IL-1027,MM,5,2027-06-07,,,,
+CI-0921,IL-1027,MM,6,2027-08-02,,,,
+CI-0922,IL-1027,MM,7,2027-09-27,,,,
+CI-0923,IL-1029,TT,1,2026-10-05,2026-10-05,Done as planned,0,On time
+CI-0924,IL-1029,TT,2,2026-11-02,,,,
+CI-0925,IL-1029,TT,3,2026-11-30,,,,
+CI-0926,IL-1029,TT,4,2026-12-28,,,,
+CI-0927,IL-1029,TT,5,2027-01-25,,,,
+CI-0928,IL-1029,TT,6,2027-02-22,,,,
+CI-0929,IL-1029,TT,7,2027-03-22,,,,
+CI-0930,IL-1029,TT,8,2027-04-19,,,,
+CI-0931,IL-1029,TT,9,2027-05-17,,,,
+CI-0932,IL-1029,TT,10,2027-06-14,,,,
+CI-0933,IL-1029,TT,11,2027-07-12,,,,
+CI-0934,IL-1029,TT,12,2027-08-09,,,,
+CI-0935,IL-1029,TT,13,2027-09-06,,,,
+CI-0936,IL-1031,VV,1,2026-10-05,2026-10-07,Done as planned,2,On time
+CI-0937,IL-1031,VV,2,2026-11-02,,,,
+CI-0938,IL-1031,VV,3,2026-11-30,,,,
+CI-0939,IL-1031,VV,4,2026-12-28,,,,
+CI-0940,IL-1031,VV,5,2027-01-25,,,,
+CI-0941,IL-1031,VV,6,2027-02-22,,,,
+CI-0942,IL-1031,VV,7,2027-03-22,,,,
+CI-0943,IL-1031,VV,8,2027-04-19,,,,
+CI-0944,IL-1031,VV,9,2027-05-17,,,,
+CI-0945,IL-1031,VV,10,2027-06-14,,,,
+CI-0946,IL-1031,VV,11,2027-07-12,,,,
+CI-0947,IL-1031,VV,12,2027-08-09,,,,
+CI-0948,IL-1031,VV,13,2027-09-06,,,,
+CI-0949,IL-1033,Q,1,2026-10-19,2026-10-21,Partly done,2,On time
+CI-0950,IL-1033,Q,2,2026-11-16,,,,
+CI-0951,IL-1033,Q,3,2026-12-14,,,,
+CI-0952,IL-1033,Q,4,2027-01-11,,,,
+CI-0953,IL-1033,Q,5,2027-02-08,,,,
+CI-0954,IL-1033,Q,6,2027-03-08,,,,
+CI-0955,IL-1033,Q,7,2027-04-05,,,,
+CI-0956,IL-1033,Q,8,2027-05-03,,,,
+CI-0957,IL-1033,Q,9,2027-05-31,,,,
+CI-0958,IL-1033,Q,10,2027-06-28,,,,
+CI-0959,IL-1033,Q,11,2027-07-26,,,,
+CI-0960,IL-1033,Q,12,2027-08-23,,,,
+CI-0961,IL-1033,Q,13,2027-09-20,,,,
+CI-0962,IL-1042,C,1,2026-02-05,2026-02-05,Done as planned,0,On time
+CI-0963,IL-1042,C,2,2026-03-05,2026-03-05,Done as planned,0,On time
+CI-0964,IL-1042,C,3,2026-04-02,2026-04-02,Done as planned,0,On time
+CI-0965,IL-1042,C,4,2026-04-30,2026-04-30,Done as planned,0,On time
+CI-0966,IL-1042,C,5,2026-05-28,2026-05-28,Done as planned,0,On time
+CI-0967,IL-1042,C,6,2026-06-25,2026-06-25,Done as planned,0,On time
+CI-0968,IL-1042,C,7,2026-07-23,2026-07-23,Done as planned,0,On time
+CI-0969,IL-1042,C,8,2026-08-20,2026-08-20,Done as planned,0,On time
+CI-0970,IL-1042,C,9,2026-09-17,2026-09-17,Done as planned,0,On time
+CI-0971,IL-1042,C,10,2026-10-15,2026-10-15,Done as planned,0,On time
+CI-0972,IL-1042,C,11,2026-11-12,,,,
+CI-0973,IL-1042,C,12,2026-12-10,,,,
+CI-0974,IL-1043,F,1,2026-02-05,2026-02-05,Done as planned,0,On time
+CI-0975,IL-1043,F,2,2026-03-05,2026-03-05,Done as planned,0,On time
+CI-0976,IL-1043,F,3,2026-04-02,2026-04-02,Done as planned,0,On time
+CI-0977,IL-1043,F,4,2026-04-30,2026-04-30,Done as planned,0,On time
+CI-0978,IL-1043,F,5,2026-05-28,2026-05-28,Done as planned,0,On time
+CI-0979,IL-1043,F,6,2026-06-25,2026-06-25,Done as planned,0,On time
+CI-0980,IL-1043,F,7,2026-07-23,2026-07-23,Done as planned,0,On time
+CI-0981,IL-1043,F,8,2026-08-20,2026-08-20,Done as planned,0,On time
+CI-0982,IL-1043,F,9,2026-09-17,2026-09-17,Done as planned,0,On time
+CI-0983,IL-1043,F,10,2026-10-15,2026-10-15,Done as planned,0,On time
+CI-0984,IL-1043,F,11,2026-11-12,,,,
+CI-0985,IL-1043,F,12,2026-12-10,,,,
+CI-0986,IL-1044,H,1,2026-02-05,2026-02-05,Done as planned,0,On time
+CI-0987,IL-1044,H,2,2026-03-05,2026-03-05,Done as planned,0,On time
+CI-0988,IL-1044,H,3,2026-04-02,2026-04-02,Done as planned,0,On time
+CI-0989,IL-1044,H,4,2026-04-30,2026-04-30,Done as planned,0,On time
+CI-0990,IL-1044,H,5,2026-05-28,2026-05-28,Done as planned,0,On time
+CI-0991,IL-1044,H,6,2026-06-25,2026-06-25,Done as planned,0,On time
+CI-0992,IL-1044,H,7,2026-07-23,2026-07-23,Done as planned,0,On time
+CI-0993,IL-1044,H,8,2026-08-20,2026-08-20,Done as planned,0,On time
+CI-0994,IL-1044,H,9,2026-09-17,2026-09-17,Done as planned,0,On time
+CI-0995,IL-1044,H,10,2026-10-15,2026-10-15,Done as planned,0,On time
+CI-0996,IL-1044,H,11,2026-11-12,,,,
+CI-0997,IL-1044,H,12,2026-12-10,,,,
+CI-0998,IL-1045,P,1,2026-02-05,2026-02-06,Done as planned,1,On time
+CI-0999,IL-1045,P,2,2026-03-05,2026-03-06,Done as planned,1,On time
+CI-1000,IL-1045,P,3,2026-04-02,2026-04-05,Done as planned,3,On time
+CI-1001,IL-1045,P,4,2026-04-30,2026-04-30,Done as planned,0,On time
+CI-1002,IL-1045,P,5,2026-05-28,2026-06-06,Done as planned,9,Late
+CI-1003,IL-1045,P,6,2026-06-25,2026-06-26,Done as planned,1,On time
+CI-1004,IL-1045,P,7,2026-07-23,2026-08-02,Done as planned,10,Late
+CI-1005,IL-1045,P,8,2026-08-20,2026-08-20,Done as planned,0,On time
+CI-1006,IL-1045,P,9,2026-09-17,2026-09-17,Done as planned,0,On time
+CI-1007,IL-1045,P,10,2026-10-15,2026-10-17,Done as planned,2,On time
+CI-1008,IL-1045,P,11,2026-11-12,,,,
+CI-1009,IL-1045,P,12,2026-12-10,,,,
+CI-1010,IL-1046,P,1,2026-02-09,2026-02-11,Done as planned,2,On time
+CI-1011,IL-1046,P,2,2026-03-09,2026-03-09,Done as planned,0,On time
+CI-1012,IL-1046,P,3,2026-04-06,2026-04-08,Done as planned,2,On time
+CI-1013,IL-1046,P,4,2026-05-04,2026-05-06,Done as planned,2,On time
+CI-1014,IL-1046,P,5,2026-06-01,2026-06-04,Done as planned,3,On time
+CI-1015,IL-1046,P,6,2026-06-29,2026-06-30,Done as planned,1,On time
+CI-1016,IL-1046,P,7,2026-07-27,2026-07-29,Done as planned,2,On time
+CI-1017,IL-1046,P,8,2026-08-24,2026-08-27,Done as planned,3,On time
+CI-1018,IL-1046,P,9,2026-09-21,2026-09-23,Done as planned,2,On time
+CI-1019,IL-1046,P,10,2026-10-19,2026-10-19,Done as planned,0,On time
+CI-1020,IL-1046,P,11,2026-11-16,,,,
+CI-1021,IL-1046,P,12,2026-12-14,,,,
+CI-1022,IL-1047,Y,1,2026-02-11,2026-02-11,Done as planned,0,On time
+CI-1023,IL-1047,Y,2,2026-03-11,2026-03-12,Done as planned,1,On time
+CI-1024,IL-1047,Y,3,2026-04-08,2026-04-10,Done as planned,2,On time
+CI-1025,IL-1047,Y,4,2026-05-06,2026-05-16,Done as planned,10,Late
+CI-1026,IL-1047,Y,5,2026-06-03,2026-06-04,Done as planned,1,On time
+CI-1027,IL-1047,Y,6,2026-07-01,2026-07-02,Done as planned,1,On time
+CI-1028,IL-1047,Y,7,2026-07-29,2026-07-29,Done as planned,0,On time
+CI-1029,IL-1047,Y,8,2026-08-26,2026-08-29,Done as planned,3,On time
+CI-1030,IL-1047,Y,9,2026-09-23,2026-09-26,Done as planned,3,On time
+CI-1031,IL-1047,Y,10,2026-10-21,2026-10-22,Done as planned,1,On time
+CI-1032,IL-1047,Y,11,2026-11-18,,,,
+CI-1033,IL-1047,Y,12,2026-12-16,,,,
+CI-1034,IL-1048,L,1,2026-03-02,2026-03-03,Done as planned,1,On time
+CI-1035,IL-1048,L,2,2026-04-13,2026-04-16,Done as planned,3,On time
+CI-1036,IL-1048,L,3,2026-05-25,2026-05-25,Done as planned,0,On time
+CI-1037,IL-1048,L,4,2026-07-06,2026-07-09,Done as planned,3,On time
+CI-1038,IL-1048,L,5,2026-08-17,2026-08-19,Done as planned,2,On time
+CI-1039,IL-1048,L,6,2026-09-28,2026-09-29,Done as planned,1,On time
+CI-1040,IL-1048,L,7,2026-11-09,,,,
+CI-1041,IL-1048,L,8,2026-12-21,,,,
+CI-1042,IL-1048,L,9,2027-02-01,,,,
+CI-1043,IL-1048,L,10,2027-03-15,,,,
+CI-1044,IL-1049,R,1,2026-03-09,2026-03-12,Partly done,3,On time
+CI-1045,IL-1049,R,2,2026-04-06,2026-04-06,Not done,0,On time
+CI-1046,IL-1049,R,3,2026-05-04,2026-05-06,Not done,2,On time
+CI-1047,IL-1049,R,4,2026-06-01,2026-06-03,Not done,2,On time
+CI-1048,IL-1049,R,5,2026-06-29,2026-06-29,Partly done,0,On time
+CI-1049,IL-1049,R,6,2026-07-27,2026-07-29,Not done,2,On time
+CI-1050,IL-1049,R,7,2026-08-24,2026-08-24,Not done,0,On time
+CI-1051,IL-1049,R,8,2026-09-21,2026-09-24,Not done,3,On time
+CI-1052,IL-1049,R,9,2026-10-19,2026-10-22,Not done,3,On time
+CI-1053,IL-1049,R,10,2026-11-16,,,,
+CI-1054,IL-1049,R,11,2026-12-14,,,,
+CI-1055,IL-1049,R,12,2027-01-11,,,,
+CI-1056,IL-1049,R,13,2027-02-08,,,,
+CI-1057,IL-1049,R,14,2027-03-08,,,,
+CI-1058,IL-1050,G,1,2026-03-16,2026-03-16,Done as planned,0,On time
+CI-1059,IL-1050,G,2,2026-04-13,2026-04-15,Done as planned,2,On time
+CI-1060,IL-1050,G,3,2026-05-11,2026-05-11,Done as planned,0,On time
+CI-1061,IL-1050,G,4,2026-06-08,2026-06-08,Done as planned,0,On time
+CI-1062,IL-1050,G,5,2026-07-06,,,,Not recorded
+CI-1063,IL-1050,G,6,2026-08-03,,,,Not recorded
+CI-1064,IL-1050,G,7,2026-08-31,,,,Not recorded
+CI-1065,IL-1050,G,8,2026-09-28,,,,Not recorded
+CI-1066,IL-1050,G,9,2026-10-26,,,,
+CI-1067,IL-1050,G,10,2026-11-23,,,,
+CI-1068,IL-1050,G,11,2026-12-21,,,,
+CI-1069,IL-1050,G,12,2027-01-18,,,,
+CI-1070,IL-1050,G,13,2027-02-15,,,,
+CI-1071,IL-1050,G,14,2027-03-15,,,,
+CI-1072,IL-1051,K,1,2026-03-02,2026-03-02,Done as planned,0,On time
+CI-1073,IL-1051,K,2,2026-03-30,2026-03-30,Done as planned,0,On time
+CI-1074,IL-1051,K,3,2026-04-27,2026-04-29,Done as planned,2,On time
+CI-1075,IL-1051,K,4,2026-05-25,2026-05-28,Done as planned,3,On time
+CI-1076,IL-1051,K,5,2026-06-22,2026-06-24,Done as planned,2,On time
+CI-1077,IL-1051,K,6,2026-07-20,2026-07-20,Done as planned,0,On time
+CI-1078,IL-1051,K,7,2026-08-17,2026-08-19,Done as planned,2,On time
+CI-1079,IL-1051,K,8,2026-09-14,2026-09-16,Done as planned,2,On time
+CI-1080,IL-1051,K,9,2026-10-12,2026-10-12,Done as planned,0,On time
+CI-1081,IL-1051,K,10,2026-11-09,,,,
+CI-1082,IL-1051,K,11,2026-12-07,,,,
+CI-1083,IL-1051,K,12,2027-01-04,,,,
+CI-1084,IL-1051,K,13,2027-02-01,,,,
+CI-1085,IL-1051,K,14,2027-03-01,,,,
+CI-1086,IL-1051,K,15,2027-03-29,,,,
+CI-1087,IL-1055,B,1,2026-03-30,2026-04-02,Done as planned,3,On time
+CI-1088,IL-1055,B,2,2026-04-27,2026-04-29,Done as planned,2,On time
+CI-1089,IL-1055,B,3,2026-05-25,2026-05-26,Partly done,1,On time
+CI-1090,IL-1060,QQ,1,2026-02-02,2026-02-02,Done as planned,0,On time
+CI-1091,IL-1060,QQ,2,2026-03-02,2026-03-02,Done as planned,0,On time
+CI-1092,IL-1060,QQ,3,2026-03-30,2026-03-30,Done as planned,0,On time
+CI-1093,IL-1060,QQ,4,2026-04-27,2026-04-27,Done as planned,0,On time
+CI-1094,IL-1060,QQ,5,2026-05-25,2026-05-25,Done as planned,0,On time
+CI-1095,IL-1060,QQ,6,2026-06-22,2026-06-22,Done as planned,0,On time
+CI-1096,IL-1060,QQ,7,2026-07-20,2026-07-20,Done as planned,0,On time
+CI-1097,IL-1060,QQ,8,2026-08-17,2026-08-17,Done as planned,0,On time
+CI-1098,IL-1060,QQ,9,2026-09-14,2026-09-14,Done as planned,0,On time
+CI-1099,IL-1060,QQ,10,2026-10-12,2026-10-12,Done as planned,0,On time
+CI-1100,IL-1060,QQ,11,2026-11-09,,,,
+CI-1101,IL-1060,QQ,12,2026-12-07,,,,
+CI-1102,IL-1068,E,1,2026-08-10,2026-08-10,Done as planned,0,On time
+CI-1103,IL-1068,E,2,2026-09-07,2026-09-08,Done as planned,1,On time
+CI-1104,IL-1068,E,3,2026-10-05,2026-10-08,Done as planned,3,On time
+CI-1105,IL-1068,E,4,2026-11-02,,,,
+CI-1106,IL-1068,E,5,2026-11-30,,,,
+CI-1107,IL-1068,E,6,2026-12-28,,,,
+CI-1108,IL-1068,E,7,2027-01-25,,,,
+CI-1109,IL-1068,E,8,2027-02-22,,,,
+CI-1110,IL-1068,E,9,2027-03-22,,,,
+CI-1111,IL-1068,E,10,2027-04-19,,,,
+CI-1112,IL-1068,E,11,2027-05-17,,,,
+CI-1113,IL-1068,E,12,2027-06-14,,,,
+CI-1114,IL-1077,M,1,2026-10-01,2026-10-01,Done as planned,0,On time
+CI-1115,IL-1077,M,2,2026-10-29,,,,
+CI-1116,IL-1077,M,3,2026-11-26,,,,
+CI-1117,IL-1077,M,4,2026-12-24,,,,
+CI-1118,IL-1077,M,5,2027-01-21,,,,
+CI-1119,IL-1077,M,6,2027-02-18,,,,
+CI-1120,IL-1077,M,7,2027-03-18,,,,
+CI-1121,IL-1077,M,8,2027-04-15,,,,
+CI-1122,IL-1077,M,9,2027-05-13,,,,
+CI-1123,IL-1077,M,10,2027-06-10,,,,
+CI-1124,IL-1077,M,11,2027-07-08,,,,
+CI-1125,IL-1077,M,12,2027-08-05,,,,
+CI-1126,IL-1077,M,13,2027-09-02,,,,
+CI-1127,IL-1077,M,14,2027-09-30,,,,

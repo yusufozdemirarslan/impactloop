@@ -24,7 +24,14 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     credentials: 'same-origin',
   })
   if (res.status === 204) return undefined as T
-  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>
+  let json: Record<string, unknown> = {}
+  try {
+    json = (await res.json()) as Record<string, unknown>
+  } catch {
+    // An error page may not be JSON, but a success whose body could not be read (for example a request cut
+    // off by leaving the page) is a failed request, never empty data.
+    if (res.ok) throw new ApiError(0, 'The server could not be reached. Check your connection and try again.')
+  }
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/auth/')) redirect('/login')
     if (res.status === 428) redirect('/welcome')

@@ -26,9 +26,11 @@ test('a manager logs coaching for Team G; it appears on the timeline as too earl
   // The team's timeline lists the new entry first, too early to tell.
   await page.goto('/teams/G')
   await expect(page.getByRole('heading', { name: 'Interventions on this team' })).toBeVisible()
-  const newest = page.getByRole('link', { name: /^Coaching\s*Started/ }).first()
-  await expect(newest).toContainText('Below the evidence minimum')
-  await newest.click()
+  // The entry this test logged (each browser project logs its own, so pick it by id).
+  const logged = page.locator(`a[href="/interventions/${created[0].id}"]`)
+  await expect(logged).toContainText('Coaching')
+  await expect(logged).toContainText('Below the evidence minimum')
+  await logged.click()
   await expect(page).toHaveURL(new RegExp(`/interventions/${created[0].id}$`))
   await expect(page.getByRole('heading', { level: 2, name: 'Below the evidence minimum' })).toBeVisible()
   await expect(page.getByText('Earliest verdict date', { exact: false }).first()).toBeVisible()

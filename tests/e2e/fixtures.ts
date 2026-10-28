@@ -1,8 +1,9 @@
 // Shared end-to-end fixtures: any browser console error or failed network request fails the test.
 import { test as base, expect, type Page } from '@playwright/test'
-import { DEMO_ACCOUNTS } from '../../server/services/accounts'
+import { DEMO_ACCOUNTS, TEST_ACCOUNTS } from '../../server/services/accounts'
 
-export const ACCOUNT = Object.fromEntries(DEMO_ACCOUNTS.map((a) => [a.email.split('.')[0], a])) as Record<string, (typeof DEMO_ACCOUNTS)[number]>
+/** The demo account (jordan) and the one-role accounts the e2e database also seeds (APP_ENV=test), by first name. */
+export const ACCOUNT = Object.fromEntries([...DEMO_ACCOUNTS, ...TEST_ACCOUNTS].map((a) => [a.email.split('.')[0], a])) as Record<string, (typeof DEMO_ACCOUNTS)[number]>
 
 /** Responses a test expects (for example a deliberate wrong password or a 403 probe). */
 export const allowed = { statuses: new Set<string>() }

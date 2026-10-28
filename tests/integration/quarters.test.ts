@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { parseCsv, toCsv, type CsvRow } from '../../server/data/csv'
 import { addNextQuarter, checkBundle } from '../../server/services/quarters'
-import { EMAIL, startApp, type Client } from '../helpers/app'
+import { EMAIL, addAccount, startApp, type Client } from '../helpers/app'
 
 type Who = keyof typeof EMAIL
 type Recorded = { quarter_added: string; current_date: string; verdict_counts: Record<string, number>; planted: { decision: string; result: string; next_step: string }[] }
@@ -253,10 +253,9 @@ describe('FR-16 reset', () => {
     const risk = await c.reviewer.patch('/api/risks/R-05', { likelihood: 'Medium', status: 'Correction active', reviewDate: '2027-02-15' })
     expect(risk.status).toBe(200)
     const report = await app.db.testReport.create({ data: { kind: 'Integration suite (FR-25)', passed: true, summary: JSON.stringify({ note: 'Kept across a reset.' }) } })
-    const invited = await c.admin.post('/api/admin/users', { name: 'Casey Newhire', email: 'casey.newhire@example.com', role: 'manager', teamIds: ['A'] })
-    expect(invited.status).toBe(201)
+    const added = await addAccount(app.db, { name: 'Casey Newhire', email: 'casey.newhire@example.com', role: 'manager', teamIds: ['A'] })
     const auditBefore = await app.db.auditLog.findMany({ orderBy: { id: 'asc' } })
-    expect(auditBefore.map((x) => x.action)).toEqual(expect.arrayContaining(['log intervention', 'record check-in', 'add quarter', 'update risk', 'invite account']))
+    expect(auditBefore.map((x) => x.action)).toEqual(expect.arrayContaining(['log intervention', 'record check-in', 'add quarter', 'update risk']))
     const revBefore = (await c.admin.get('/api/meta')).json.dataRevision
     for (const k of ['hrbp', 'reviewer'] as const) expect((await c[k].post('/api/admin/reset')).status).toBe(403)
 
@@ -276,11 +275,11 @@ describe('FR-16 reset', () => {
     expect((await c.hrbp.get('/api/interventions/IL-1042')).json.intervention.assessment).toMatchObject({ label: 'Meaningful improvement', tier: 3, confidence: 'Moderate' })
     expect((await c.admin.get('/api/admin/data')).json.next).toMatchObject({ id: '2026Q4', prepared: true })
 
-    // Accounts are kept, including one invited during use, who can still sign in.
+    // Accounts are kept, including one added during use, who can still sign in.
     const users = (await c.admin.get('/api/admin/users')).json.users.map((u: { email: string }) => u.email)
     expect(users).toEqual(expect.arrayContaining([...Object.values(EMAIL), 'casey.newhire@example.com']))
     const casey = app.client()
-    await casey.login('casey.newhire@example.com', invited.json.temporaryPassword)
+    await casey.login(added.email, added.password)
     expect((await casey.get('/api/notifications')).json.notifications.some((n: { kind: string }) => n.kind === 'reset')).toBe(true)
 
     // The risk register edit, the test report and every earlier audit log entry are kept.

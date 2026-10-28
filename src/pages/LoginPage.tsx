@@ -78,7 +78,7 @@ export default function LoginPage() {
               Sign in
             </Button>
           </form>
-          <p className="mt-6 text-[13px] leading-relaxed text-muted">Accounts are invitation-only. Ask your ImpactLoop administrator for access.</p>
+          <p className="mt-6 text-[13px] leading-relaxed text-muted">ImpactLoop runs with one account that holds every role. No new accounts can be added.</p>
         </div>
       </main>
     </div>

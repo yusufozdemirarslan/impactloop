@@ -202,7 +202,7 @@ export interface RiskDto {
 }
 
 export interface AdminUsersDto {
-  users: { id: number; name: string; email: string; role: Role; roleLabel: string; active: boolean; unitIds: string[]; teamIds: string[]; lastLoginAt: string | null }[]
+  users: { id: number; name: string; email: string; role: Role; roleLabel: string; allRoles: boolean; active: boolean; unitIds: string[]; teamIds: string[]; lastLoginAt: string | null }[]
   units: { id: string; name: string }[]
   teams: { id: string; name: string; unitId: string }[]
 }

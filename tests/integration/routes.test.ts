@@ -35,6 +35,7 @@ const ROUTES: RouteCase[] = [
   // auth.ts
   { method: 'GET', route: '/api/auth/me', path: '/api/auth/me', roles: ALL, admit: 200 },
   { method: 'POST', route: '/api/auth/accept-notice', path: '/api/auth/accept-notice', roles: ALL, admit: 200 },
+  { method: 'POST', route: '/api/auth/role', path: '/api/auth/role', roles: ALL, body: { role: 'superadmin' }, admit: 400 },
   // read.ts
   { method: 'GET', route: '/api/meta', path: '/api/meta', roles: ALL, admit: 200 },
   { method: 'GET', route: '/api/dashboard', path: '/api/dashboard', roles: ['hrbp', 'manager', 'leader'], admit: 200 },
@@ -71,7 +72,8 @@ const ROUTES: RouteCase[] = [
   { method: 'DELETE', route: '/api/playbook/withdrawals/:id', path: '/api/playbook/withdrawals/{withdrawal}', roles: ['reviewer'], admit: 404, probePath: '/api/playbook/withdrawals/999999' },
   // admin.ts
   { method: 'GET', route: '/api/admin/users', path: '/api/admin/users', roles: ['admin'], admit: 200 },
-  { method: 'POST', route: '/api/admin/users', path: '/api/admin/users', roles: ['admin'], body: {}, admit: 400 },
+  // One account holds every role (D35), so even administrators cannot add one.
+  { method: 'POST', route: '/api/admin/users', path: '/api/admin/users', roles: ['admin'], body: {}, admit: 403 },
   { method: 'PATCH', route: '/api/admin/users/:id', path: '/api/admin/users/{user}', roles: ['admin'], body: { active: 'no' }, admit: 400 },
   { method: 'GET', route: '/api/admin/data', path: '/api/admin/data', roles: ['admin'], admit: 200 },
   { method: 'POST', route: '/api/admin/quarters/next', path: '/api/admin/quarters/next', roles: ['admin'], admit: null },

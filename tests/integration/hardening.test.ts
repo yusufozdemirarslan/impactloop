@@ -56,30 +56,29 @@ describe('plain validation messages', () => {
       expect(r.status, JSON.stringify(over)).toBe(400)
       expect(r.json.error, JSON.stringify(over)).toBe(message)
     }
-    const role = await admin.post('/api/admin/users', { name: 'Pat Lee', email: 'pat.lee@example.com', role: 'superadmin' })
+    const hrbp = await app.as(EMAIL.hrbp)
+    const role = await hrbp.post('/api/auth/role', { role: 'superadmin' })
+    expect(role.status).toBe(400)
     expect(role.json.error).toBe('Choose one of the five roles.')
     // On the menu form "type" is the option's own name, so it gets its own message.
-    const hrbp = await app.as(EMAIL.hrbp)
     const menu = await hrbp.post('/api/menu', { description: 'Short daily huddles.', definitionOfDone: 'Held on four days a week.', focusItem: 'Q07', outcome: 'productivity' })
     expect(menu.json.error).toBe('Give the option a name of 3 to 60 characters.')
   })
 })
 
-describe('invitations', () => {
-  it('need a real name and, for managers and HR business partners, a scope', async () => {
-    const script = await admin.post('/api/admin/users', { name: '<script>alert(1)</script>', email: 'x.script@example.com', role: 'leader' })
-    expect(script.status).toBe(400)
-    expect(script.json.error).toMatch(/letters/)
-    expect((await admin.post('/api/admin/users', { name: 'Noor Haddad', email: 'noor.haddad@example.com', role: 'manager' })).json.error).toBe('Give a manager at least one team.')
-    expect((await admin.post('/api/admin/users', { name: 'Noor Haddad', email: 'noor.haddad@example.com', role: 'hrbp', unitIds: [] })).json.error).toBe('Give an HR business partner at least one unit.')
-    expect(await app.db.user.findUnique({ where: { email: 'noor.haddad@example.com' } })).toBeNull()
-    const created = await admin.post('/api/admin/users', { name: "Noor O'Hara-Haddad", email: 'noor.haddad@example.com', role: 'manager', teamIds: ['C'] })
-    expect(created.status).toBe(201)
-    // Editing keeps the same rule: a manager keeps at least one team, an HR business partner at least one unit.
-    expect((await admin.patch(`/api/admin/users/${created.json.id}`, { teamIds: [] })).json.error).toBe('Give a manager at least one team.')
+describe('accounts (D35)', () => {
+  it('refuse every invitation, and keep a scope on each one-role test account', async () => {
+    const before = await app.db.user.count()
+    for (const body of [{ name: '<script>alert(1)</script>', email: 'x.script@example.com', role: 'leader' }, { name: "Noor O'Hara-Haddad", email: 'noor.haddad@example.com', role: 'manager', teamIds: ['C'] }]) {
+      expect((await admin.post('/api/admin/users', body)).status, body.name).toBe(403)
+    }
+    expect(await app.db.user.count()).toBe(before)
+    // Editing keeps the rule: a manager keeps at least one team, an HR business partner at least one unit.
+    const dana = await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.managerD } })
+    expect((await admin.patch(`/api/admin/users/${dana.id}`, { teamIds: [] })).json.error).toBe('Give a manager at least one team.')
     const priya = await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.hrbp2 } })
     expect((await admin.patch(`/api/admin/users/${priya.id}`, { unitIds: [] })).json.error).toBe('Give an HR business partner at least one unit.')
-    expect((await app.db.managerTeam.findMany({ where: { userId: created.json.id } })).map((m) => m.teamId)).toEqual(['C'])
+    expect((await app.db.managerTeam.findMany({ where: { userId: dana.id } })).map((m) => m.teamId)).toEqual(['D'])
   })
 })
 

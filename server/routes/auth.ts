@@ -1,7 +1,9 @@
-// Sign-in, sign-out, the current user and the data-use notice (FR-17). No sign-up: accounts are invitation-only.
+// Sign-in, sign-out, the current user, role switching and the data-use notice (FR-17). No sign-up: the one
+// demo account is seeded and no account can be added (D35).
 import { Router, type Request } from 'express'
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
-import { sessionUser, type AppPassport, type AuthUser } from '../auth'
+import { ROLE_LABELS } from '../../shared/domain'
+import { loadAuthUser, sessionUser, type AppPassport, type AuthUser } from '../auth'
 import type { Services } from '../services'
 
 export function authRoutes(s: Services, passport: AppPassport) {
@@ -44,6 +46,19 @@ export function authRoutes(s: Services, passport: AppPassport) {
   r.get('/me', async (req, res) => {
     if (!req.user) return void res.status(401).json({ error: 'Please sign in.' })
     res.json({ user: sessionUser(req.user, (await s.scope(req.user)).label) })
+  })
+
+  // The all-roles account switches the role it acts in (D35); every request then gets that role's limits.
+  r.post('/role', async (req, res) => {
+    if (!req.user) return void res.status(401).json({ error: 'Please sign in.' })
+    const role = req.body?.role
+    if (!(role in ROLE_LABELS)) return void res.status(400).json({ error: 'Choose one of the five roles.' })
+    if (!req.user.roles.includes(role)) return void res.status(403).json({ error: 'This account cannot switch to that role.' })
+    req.session.activeRole = role
+    const user = await loadAuthUser(s.db, req.user.id, role)
+    if (!user) return void res.status(401).json({ error: 'Please sign in.' })
+    await s.audit(user.id, 'switch role', role)
+    res.json({ user: sessionUser(user, (await s.scope(user)).label) })
   })
 
   r.post('/accept-notice', async (req, res) => {

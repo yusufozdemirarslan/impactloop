@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { Bell, Calendar, ChevronDown, CircleHelp, Plus } from 'lucide-react'
-import type { NotificationsDto } from '../../types'
+import type { NotificationsDto, Role } from '../../types'
+import { ROLE_LABELS } from '../../types'
 import { api, useApi } from '../../lib/api'
 import { formatDate, formatShortDate } from '../../lib/format'
 import { useAuth } from './AuthContext'
@@ -23,8 +24,36 @@ const NAV: { key: string; to: string; label: string }[] = [
   { key: 'library', to: '/library', label: 'Library' },
 ]
 
+/** The approved demo role switch, for the account that holds every role. The server applies the chosen role's limits. */
+function RoleSwitch() {
+  const { user, switchRole } = useAuth()
+  // The chosen role stays shown while its home screen loads; a failed switch goes back to the current role.
+  const [pending, setPending] = useState<Role | null>(null)
+  return (
+    <label className="inline-flex items-center gap-2">
+      <span className="sr-only sm:not-sr-only">Demo role</span>
+      <select
+        value={pending ?? user.role}
+        disabled={pending !== null}
+        onChange={(e) => {
+          const role = e.target.value as Role
+          setPending(role)
+          switchRole(role).catch(() => setPending(null))
+        }}
+        className="h-6 rounded-sm border border-on-dark-muted/40 bg-utility px-1.5 text-[13px] font-semibold text-on-dark"
+      >
+        {user.roles.map((r) => (
+          <option key={r} value={r}>
+            {ROLE_LABELS[r]}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 function UtilityBar() {
-  const { meta } = useAuth()
+  const { meta, user } = useAuth()
   return (
     <div className="no-print bg-utility text-[13px] text-on-dark-muted">
       <Container className="flex h-9 items-center justify-between gap-4">
@@ -40,6 +69,7 @@ function UtilityBar() {
           <Link to="/library" className="inline-flex items-center gap-1.5 text-on-dark-muted hover:text-on-dark">
             <CircleHelp className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Help</span>
           </Link>
+          {user.roles.length > 1 && <RoleSwitch />}
         </div>
       </Container>
     </div>

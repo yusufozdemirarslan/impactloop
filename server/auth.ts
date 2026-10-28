@@ -13,13 +13,17 @@ import type { Db } from './db'
 export const SESSION_HOURS = 8
 // A real hash of a random value, so unknown emails take as long to reject as wrong passwords.
 const DUMMY_HASH = bcrypt.hashSync(Math.random().toString(36), 10)
+const ROLES = Object.keys(ROLE_LABELS) as Role[]
 
 /** The signed-in user with everything the server needs to scope data. */
 export interface AuthUser {
   id: number
   email: string
   name: string
+  /** The role this request acts in. */
   role: Role
+  /** The roles the account may switch between: all five for the single demo account (D35), otherwise its one role. */
+  roles: Role[]
   unitIds: string[]
   teamIds: string[]
   noticeAccepted: boolean
@@ -30,6 +34,13 @@ declare global {
   namespace Express {
     // eslint-disable-next-line @typescript-eslint/no-empty-object-type
     interface User extends AuthUser {}
+  }
+}
+
+declare module 'express-session' {
+  interface SessionData {
+    /** The role an all-roles account switched to; signing in again starts from its own role. */
+    activeRole?: Role
   }
 }
 
@@ -81,14 +92,16 @@ export class PrismaSessionStore extends session.Store {
   }
 }
 
-export async function loadAuthUser(db: Db, id: number): Promise<AuthUser | null> {
+export async function loadAuthUser(db: Db, id: number, activeRole?: Role): Promise<AuthUser | null> {
   const u = await db.user.findUnique({ where: { id }, include: { units: true, teams: true } })
   if (!u || !u.active) return null
+  const roles = u.allRoles ? ROLES : [u.role as Role]
   return {
     id: u.id,
     email: u.email,
     name: u.name,
-    role: u.role as Role,
+    role: activeRole && roles.includes(activeRole) ? activeRole : (u.role as Role),
+    roles,
     unitIds: u.units.map((x) => x.unitId).sort(),
     teamIds: u.teams.map((x) => x.teamId).sort(),
     noticeAccepted: !!u.noticeAcceptedAt,
@@ -112,8 +125,8 @@ export function configurePassport(db: Db) {
     }),
   )
   passport.serializeUser((user, done) => done(null, (user as AuthUser).id))
-  passport.deserializeUser((id: number, done) => {
-    loadAuthUser(db, id)
+  passport.deserializeUser((req: Request, id: number, done: (err: unknown, user?: Express.User | false) => void) => {
+    loadAuthUser(db, id, req.session?.activeRole)
       .then((u) => done(null, u ?? false))
       .catch((e) => done(e))
   })
@@ -138,6 +151,7 @@ export function sessionUser(u: AuthUser, scope: string): SessionUser {
     initials: initials(u.name),
     role: u.role,
     roleLabel: ROLE_LABELS[u.role],
+    roles: u.roles,
     scope,
     canAsk: CAN_ASK[u.role],
     noticeAccepted: u.noticeAccepted,

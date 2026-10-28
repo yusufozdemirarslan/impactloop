@@ -176,6 +176,8 @@ export interface SessionUser {
   initials: string
   role: Role
   roleLabel: string
+  /** Roles this account can switch to (all five for the single demo account). */
+  roles: Role[]
   scope: string
   canAsk: boolean
   noticeAccepted: boolean

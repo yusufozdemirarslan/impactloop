@@ -3,7 +3,7 @@
 // (PRD Section 9), suggested questions, and the plain-language logging fill (FR-02).
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { LlmRequest } from '../../server/agent/llm'
-import { EMAIL, startApp, type Client } from '../helpers/app'
+import { EMAIL, addAccount, startApp, type Client } from '../helpers/app'
 import { FakeLlm, defaultScript, final, reply, toolCall, unavailableLlm, type Script } from '../helpers/fake-llm'
 
 type Who = keyof typeof EMAIL
@@ -26,10 +26,9 @@ beforeAll(async () => {
     c[k] = await app.as(EMAIL[k])
     userId[k] = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL[k] } })).id
   }
-  const invited = await c.admin.post('/api/admin/users', { name: 'Alex Brightwater', email: 'alex.brightwater@example.com', role: 'hrbp', unitIds: ['ashford', 'bellmont'] })
-  if (invited.status !== 201) throw new Error(`Invite failed: ${invited.status}`)
+  const added = await addAccount(app.db, { name: 'Alex Brightwater', email: 'alex.brightwater@example.com', role: 'hrbp', unitIds: ['ashford', 'bellmont'] })
   hrbpB = app.client()
-  await hrbpB.login('alex.brightwater@example.com', invited.json.temporaryPassword)
+  await hrbpB.login(added.email, added.password)
 })
 afterEach(() => {
   script = defaultScript

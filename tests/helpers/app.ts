@@ -1,12 +1,14 @@
 // Starts the real Express app in-process against a private copy of the seeded test database.
+import bcrypt from 'bcryptjs'
 import { copyFileSync, existsSync, rmSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { randomUUID } from 'node:crypto'
 import { createApp } from '../../server/app'
 import type { LlmClient } from '../../server/agent/llm'
-import { createDb } from '../../server/db'
+import { createDb, type Db } from '../../server/db'
 import { config } from '../../server/env'
 import { DEMO_ACCOUNTS, TEST_ACCOUNTS } from '../../server/services/accounts'
+import type { Role } from '../../shared/domain'
 import { FakeLlm } from './fake-llm'
 
 export const TEMPLATE_DB = 'db/test-template.db'
@@ -41,18 +43,29 @@ export async function startApp(opts: { llm?: LlmClient } = {}) {
 
 export const password = (email: string) => [...DEMO_ACCOUNTS, ...TEST_ACCOUNTS].find((a) => a.email === email)!.password
 export const EMAIL = {
-  /** Demo account: all four sites. */
+  /** The only demo account: every role, signing in as the HR business partner of all four sites. */
   hrbp: 'jordan.ellery@example.com',
-  /** Test-only: Carrow and Dunmore. */
+  // Test-only accounts with one role each (seeded when APP_ENV=test).
+  /** Carrow and Dunmore. */
   hrbp2: 'priya.raman@example.com',
+  /** Teams C and G. */
   manager: 'sam.whitlock@example.com',
-  /** Test-only: Team D. */
+  /** Team D. */
   managerD: 'dana.okafor@example.com',
-  /** Test-only: Team QQ. */
+  /** Team QQ. */
   managerQQ: 'luis.ortega@example.com',
   leader: 'avery.lindqvist@example.com',
   reviewer: 'morgan.adeyemi@example.com',
   admin: 'riley.tanaka@example.com',
+}
+
+/** Adds a one-role account straight to a test database (the app itself adds none, D35); returns its id and password. */
+export async function addAccount(db: Db, a: { name: string; email: string; role: Role; unitIds?: string[]; teamIds?: string[] }) {
+  const pw = `Test-${randomUUID()}`
+  const u = await db.user.create({ data: { name: a.name, email: a.email, role: a.role, passwordHash: await bcrypt.hash(pw, 4) } })
+  for (const unitId of a.unitIds ?? []) await db.userUnit.create({ data: { userId: u.id, unitId } })
+  for (const teamId of a.teamIds ?? []) await db.managerTeam.create({ data: { userId: u.id, teamId } })
+  return { id: u.id, email: u.email, password: pw }
 }
 
 export interface Res<T = any> {

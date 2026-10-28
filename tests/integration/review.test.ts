@@ -2,7 +2,7 @@
 // random 1-in-10 spot-check (FR-23); the risk register, reviewer modes and playbook withdrawal (FR-24).
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ROLE_LABELS } from '../../shared/domain'
-import { EMAIL, startApp, type Client } from '../helpers/app'
+import { EMAIL, addAccount, startApp, type Client } from '../helpers/app'
 import { FakeLlm } from '../helpers/fake-llm'
 
 type Who = 'hrbp' | 'hrbp2' | 'manager' | 'leader' | 'reviewer' | 'admin'
@@ -17,12 +17,11 @@ let hrbpC: Client
 /** The organization's current date is Monday 2026-10-26; three working days later (FR-23). */
 const DUE = '2026-10-29'
 
-/** Invites an account through the admin API and signs it in with its temporary password. */
-async function invite(name: string, email: string) {
-  const r = await c.admin.post('/api/admin/users', { name, email, role: 'hrbp', unitIds: ['ashford', 'bellmont'] })
-  expect(r.status).toBe(201)
+/** Adds a one-role HR business partner to the test database and signs it in. */
+async function addHrbp(name: string, email: string) {
+  const a = await addAccount(app.db, { name, email, role: 'hrbp', unitIds: ['ashford', 'bellmont'] })
   const client = app.client()
-  await client.login(email, r.json.temporaryPassword)
+  await client.login(a.email, a.password)
   return client
 }
 
@@ -32,8 +31,8 @@ beforeAll(async () => {
     c[k] = await app.as(EMAIL[k])
     userId[k] = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL[k] } })).id
   }
-  hrbpB = await invite('Alex Brightwater', 'alex.brightwater@example.com')
-  hrbpC = await invite('Robin Castellan', 'robin.castellan@example.com')
+  hrbpB = await addHrbp('Alex Brightwater', 'alex.brightwater@example.com')
+  hrbpC = await addHrbp('Robin Castellan', 'robin.castellan@example.com')
 })
 afterAll(async () => app?.close())
 

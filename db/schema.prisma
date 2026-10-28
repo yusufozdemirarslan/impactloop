@@ -166,6 +166,8 @@ model User {
   role             String
   passwordHash     String
   active           Boolean             @default(true)
+  /// The single demo account holds every role and switches between them (D35); `role` is the one it signs in as.
+  allRoles         Boolean             @default(false)
   noticeAcceptedAt DateTime?
   lastLoginAt      DateTime?
   createdAt        DateTime            @default(now())

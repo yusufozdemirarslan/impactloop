@@ -77,3 +77,15 @@ test.describe('phone width', () => {
     expect(Math.min(help.width, help.height), 'Help is under 24 by 24 px').toBeGreaterThanOrEqual(24)
   })
 })
+
+test.describe('narrow phone width', () => {
+  test.use({ viewport: { width: 360, height: 800 } })
+  test('the logo and the header actions share the first row', async ({ page }) => {
+    await signIn(page, 'jordan')
+    const logo = (await page.getByRole('link', { name: 'ImpactLoop home' }).boundingBox())!
+    const bell = (await page.getByRole('button', { name: /notices/i }).boundingBox())!
+    expect(Math.abs(bell.y + bell.height / 2 - (logo.y + logo.height / 2)), 'the bell sits on the logo row').toBeLessThan(8)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(overflow, `the page is ${overflow}px wider than the screen`).toBeLessThanOrEqual(1)
+  })
+})

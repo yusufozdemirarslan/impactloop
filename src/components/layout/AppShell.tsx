@@ -178,8 +178,9 @@ function TopNav() {
   }, [pathname])
   return (
     <div className="no-print sticky top-0 z-30 border-b border-line bg-canvas/95 backdrop-blur">
-      {/* Below lg the nav takes its own full-width row under the logo, scrolling sideways, so phones keep every item (PRD Screens and devices). */}
-      <Container className="flex flex-wrap items-center gap-x-4 lg:h-[68px] lg:flex-nowrap xl:gap-x-8">
+      {/* Below lg the nav takes its own full-width row under the logo, scrolling sideways, so phones keep every item (PRD Screens and devices).
+          Phones drop the logo's gap and tighten the actions, so the logo and actions share the first row down to 360 px wide. */}
+      <Container className="flex flex-wrap items-center sm:gap-x-4 lg:h-[68px] lg:flex-nowrap xl:gap-x-8">
         <Link to={user.home} className="flex h-14 shrink-0 items-center no-underline hover:no-underline lg:h-auto" aria-label="ImpactLoop home">
           <Wordmark />
         </Link>
@@ -201,7 +202,7 @@ function TopNav() {
             </NavLink>
           ))}
         </nav>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           <Notices />
           {user.screens.includes('log') && (
             <Link to="/log" title="Log intervention" className="ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-sm bg-brand-strong px-2.5 text-[13px] font-semibold text-on-dark no-underline hover:bg-brand-hover hover:no-underline xl:px-3.5">

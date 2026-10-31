@@ -1,7 +1,7 @@
 // Human review (FR-22, FR-23), the risk register and reviewer modes (FR-24), playbook withdrawals.
 import { Router } from 'express'
 import { z } from 'zod'
-import { addWorkingDays, formatDate } from '../../shared/dates'
+import { addDays, addWorkingDays, formatDate } from '../../shared/dates'
 import { requireRole } from '../auth'
 import { checkExplanation } from '../agent/check'
 import type { Services } from '../services'
@@ -96,7 +96,7 @@ export function reviewRoutes(s: Services) {
     if (action === 'retract') await s.db.agentQuery.updateMany({ where: sameAnswer, data: { retracted: true } })
     const status = action === 'confirm' ? 'Confirmed' : action === 'correct' ? 'Corrected' : 'Retracted'
     const st = await s.data.state()
-    await s.db.reviewItem.update({ where: { id }, data: { status, reviewerId: userOf(req).id, reviewNote: note ?? null, reviewedAt: onAppDate(st.currentDate) } })
+    await s.db.reviewItem.update({ where: { id }, data: { status, reviewerId: userOf(req).id, reviewNote: note ?? null, reviewedAt: await reviewStamp(s, st.currentDate, item.receivedAt) } })
     const outcome = action === 'confirm' ? 'confirmed it' : action === 'correct' ? 'corrected its explanation' : 'retracted it'
     // The notice opens the asker's conversation, where the outcome shows (FR-22). It names the turn, so the bell lists it
     // only in a role that may reopen that turn (R-16).
@@ -171,5 +171,18 @@ export function reviewRoutes(s: Services) {
 export const dueBy = (from: string) => addWorkingDays(from, 3)
 
 /** A review step's time on the app's clock (D23): the synthetic current date at the time of day now, so an item is never
- * received after its due date or reviewed before it arrived, and items of one day keep their order. */
+ * received after its due date. */
 export const onAppDate = (date: string) => new Date(`${date}T${new Date().toISOString().slice(11)}`)
+
+/**
+ * When a review is made, on the app's clock (D23): after the item's receipt and after every review already made on the
+ * same app day, whatever the real time of day, so "Reviewed answers" (newest first) keeps the order reviews were made
+ * in. It stays within the app day, so the date shown is the app date.
+ */
+async function reviewStamp(s: Services, date: string, receivedAt: Date) {
+  const start = new Date(`${date}T00:00:00.000Z`)
+  const end = new Date(`${addDays(date, 1)}T00:00:00.000Z`)
+  const last = await s.db.reviewItem.findFirst({ where: { reviewedAt: { gte: start, lt: end } }, orderBy: { reviewedAt: 'desc' }, select: { reviewedAt: true } })
+  const after = Math.max(last?.reviewedAt?.getTime() ?? 0, receivedAt >= start && receivedAt < end ? receivedAt.getTime() : 0) + 1
+  return new Date(Math.min(Math.max(onAppDate(date).getTime(), after), end.getTime() - 1))
+}

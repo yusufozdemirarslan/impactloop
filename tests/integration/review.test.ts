@@ -240,6 +240,20 @@ describe('FR-23 human review and spot-checks', () => {
     expect(log[0].userId).toBe(userId.reviewer)
   })
 
+  it('stamps each review after those already made that app day, so the reviewed list keeps its order', async () => {
+    const today = (await c.hrbp.get('/api/meta')).json.currentDate
+    const first = await flag(c.hrbp, (await ask(c.hrbp, 'Did coaching on Team S make a difference?')).id)
+    expect((await c.reviewer.post(`/api/review/${first.id}`, { action: 'confirm' })).status).toBe(200)
+    // As if that review had been made late one evening, and the next one early the following real day.
+    const late = new Date(`${today}T23:59:00.000Z`)
+    await app.db.reviewItem.update({ where: { id: first.id }, data: { reviewedAt: late } })
+    const second = await flag(c.hrbp, (await ask(c.hrbp, 'Did coaching on Team M make a difference?')).id)
+    expect((await c.reviewer.post(`/api/review/${second.id}`, { action: 'confirm' })).status).toBe(200)
+    const stamp = (await app.db.reviewItem.findUniqueOrThrow({ where: { id: second.id } })).reviewedAt!
+    expect(stamp.getTime()).toBeGreaterThan(late.getTime())
+    expect(stamp.toISOString().slice(0, 10)).toBe(today)
+  })
+
   it('accepts a correction only if it passes the answer check, and later stored answers show it', async () => {
     const q = 'Did workload rebalancing on Team D work?'
     const a = await ask(hrbpB, q)

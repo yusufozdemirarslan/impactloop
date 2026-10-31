@@ -1,10 +1,10 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useId, useState, type ReactNode } from 'react'
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, CircleSlash, EyeOff, Hourglass, Minus, PauseCircle, ShieldOff, XCircle } from 'lucide-react'
 import { measureMeta, type DataGuideDto, type FirstRunStep, type MetaDto, type SuccessMetricsDto } from '../types'
 import { useApi } from '../lib/api'
 import { andList, formatChange, formatDate, formatRange, midSentence, plural, quarterLabel } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader, Tabs } from '../components/ui/primitives'
+import { Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 
 type Section = 'overview' | 'stories' | 'contract' | 'reports'
@@ -41,6 +41,7 @@ export default function DataGuidePage() {
   const guide = useApi<DataGuideDto>('/data-guide')
   const { meta } = useAuth()
   const [section, setSection] = useState<Section>('overview')
+  const panelId = useId()
   return (
     <>
       <Container>
@@ -53,8 +54,8 @@ export default function DataGuidePage() {
       <Loadable state={guide} label="Loading the data guide">
         {(g) => (
           <Container>
-            <Tabs label="Data guide sections" value={section} onChange={setSection} options={SECTIONS} />
-            <div role="tabpanel" aria-label={SECTIONS.find((o) => o.value === section)?.label} className="mt-8">
+            <Tabs label="Data guide sections" value={section} onChange={setSection} options={SECTIONS} panelId={panelId} />
+            <div {...tabPanelProps(panelId, section)} className="mt-8">
               {section === 'overview' && <Overview guide={g} meta={meta} />}
               {section === 'stories' && <PlantedStories truth={g.truth} />}
               {section === 'contract' && <Contract contract={g.contract} />}

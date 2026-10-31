@@ -7,7 +7,7 @@ import { ROLE_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate, shortDay } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader, Select, Tabs } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -53,6 +53,7 @@ const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.m
 
 export default function ReviewQueuePage() {
   const [tab, setTab] = useState<Tab>('queue')
+  const panelId = useId()
   const review = useApi<{ items: ReviewItemDto[] }>('/review')
   const risks = useApi<{ risks: RiskDto[] }>('/risks')
   return (
@@ -70,9 +71,11 @@ export default function ReviewQueuePage() {
           { value: 'queue', label: 'Answers to review', count: review.data?.items.filter((i) => i.status === 'Open').length },
           { value: 'risks', label: 'Risk register', count: risks.data?.risks.length },
         ]}
+        panelId={panelId}
       />
+      {/* One panel at a time, named by the chosen tab. */}
       {tab === 'queue' ? (
-        <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div {...tabPanelProps(panelId, tab)} className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0">
             <Loadable state={review} label="Loading the review queue">
               {(d) => <Queue items={d.items} reload={review.reload} onOpenRisks={() => setTab('risks')} />}
@@ -81,7 +84,7 @@ export default function ReviewQueuePage() {
           <ModesCard />
         </div>
       ) : (
-        <div className="mt-8">
+        <div {...tabPanelProps(panelId, tab)} className="mt-8">
           <Loadable state={risks} label="Loading the risk register">
             {(d) => <RiskRegister risks={d.risks} reload={risks.reload} />}
           </Loadable>

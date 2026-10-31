@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleMinus, CircleX, Clock, EyeOff, LoaderCircle } from 'lucide-react'
 import { LOCK_DAYS, MAX_FUTURE_START_DAYS, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
@@ -8,7 +8,7 @@ import { logLink } from '../lib/logLink'
 import { useTrack } from '../lib/metrics'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, Select, SuppressedPanel, Tabs, TextLink, cx } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, Select, SuppressedPanel, Tabs, TextLink, cx, tabPanelProps } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 import { CaveatsList, DiscussionQuestions, NextStepCard, ShowYourWork, VerdictCard } from '../components/ui/verdict'
@@ -194,6 +194,7 @@ function Disclosure({ eyebrow, title, children, flush = false }: { eyebrow: stri
 function HeadlineChart({ d }: { d: InterventionDetailDto }) {
   const a = d.intervention.assessment
   const [measure, setMeasure] = useState<string>(d.charts[0]?.measure ?? '')
+  const panelId = useId()
   if (a.state === 'not-reportable') return <NotReportable a={a} teamName={d.team.name} />
   const chart = d.charts.find((c) => c.measure === measure) ?? d.charts[0]
   if (!chart) return null
@@ -202,10 +203,16 @@ function HeadlineChart({ d }: { d: InterventionDetailDto }) {
       <CardHeader eyebrow={chart.hasComparison ? 'Team vs similar teams' : 'Team vs its own baseline'} title="Headline measures by quarter" />
       {d.charts.length > 1 && (
         <div className="px-4 pt-4 sm:px-6">
-          <Tabs label="Headline measure" value={chart.measure as string} onChange={setMeasure} options={d.charts.map((c) => ({ value: c.measure as string, label: c.name }))} />
+          <Tabs
+            label="Headline measure"
+            value={chart.measure as string}
+            onChange={setMeasure}
+            options={d.charts.map((c) => ({ value: c.measure as string, label: c.name }))}
+            panelId={panelId}
+          />
         </div>
       )}
-      <div className="px-4 py-5 sm:px-6">
+      <div {...tabPanelProps(panelId, chart.measure as string, d.charts.length > 1)} className="px-4 py-5 sm:px-6">
         <BeforeAfterChart chart={chart} teamLabel={d.team.name} />
         <p className="mt-3 text-[12px] leading-relaxed text-muted">{chartNote(a, chart.hasComparison)}</p>
       </div>

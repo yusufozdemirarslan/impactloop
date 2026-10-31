@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { EyeOff, PauseCircle } from 'lucide-react'
 import { FUNCTIONS, PLAYBOOK_MIN, VERDICT_LABELS, measureName, type FunctionName, type PlaybookCell, type PlaybookDto, type VerdictLabel } from '../types'
 import { useApi } from '../lib/api'
 import { logLink } from '../lib/logLink'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Container, Eyebrow, PageHeader, Select, Tabs, TextLink, cx } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Container, Eyebrow, PageHeader, Select, Tabs, TextLink, cx, tabPanelProps } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { VerdictBars } from '../components/charts/charts'
 
@@ -28,6 +28,7 @@ export default function PlaybookPage() {
   const { meta } = useAuth()
   const [fn, setFn] = useState<FunctionName>('Customer service')
   const [outcome, setOutcome] = useState('all')
+  const panelId = useId()
   return (
     <>
       <Container>
@@ -45,10 +46,12 @@ export default function PlaybookPage() {
             />
           }
         />
-        <Tabs label="Function" value={fn} onChange={setFn} options={FUNCTIONS.map((f) => ({ value: f, label: f }))} />
+        <Tabs label="Function" value={fn} onChange={setFn} options={FUNCTIONS.map((f) => ({ value: f, label: f }))} panelId={panelId} />
       </Container>
-      {/* Keyed by outcome so a slower, older response can never replace the newer one. */}
-      <PlaybookResults key={outcome} outcome={outcome} fn={fn} onShowAll={() => setOutcome('all')} />
+      <div {...tabPanelProps(panelId, fn)}>
+        {/* Keyed by outcome so a slower, older response can never replace the newer one. */}
+        <PlaybookResults key={outcome} outcome={outcome} fn={fn} onShowAll={() => setOutcome('all')} />
+      </div>
     </>
   )
 }
@@ -139,7 +142,7 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
           <h2 className="mb-3 font-sans text-sm font-semibold text-ink">Verdict counts by type · {fn}</h2>
           {bars.length ? (
             // Axis plus a fixed band per type, so one bar is as thick as five.
-            <VerdictBars data={bars} height={34 + bars.length * 37} />
+            <VerdictBars data={bars} height={34 + bars.length * 37} label={`Verdict counts by type · ${fn}`} />
           ) : (
             <p className="text-sm text-ink-soft">{p.paused ? 'No counts while verdicts are paused.' : `No type has verdicts from at least ${PLAYBOOK_MIN} teams in this function yet.`}</p>
           )}

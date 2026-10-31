@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import { measureName, VERDICT_LABELS, type InterventionsDto, type InterventionView, type ShownIntervention } from '../types'
@@ -7,7 +7,7 @@ import { formatShortDate, plural } from '../lib/format'
 import { useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Card, Container, PageHeader, SearchField, Select, Tabs } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, Container, PageHeader, SearchField, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { ConfidenceMeter, TierBadge, VerdictBadge } from '../components/ui/verdict'
 
@@ -48,6 +48,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   const { user, meta } = useAuth()
   const isHrbp = user.role === 'hrbp'
   const [params, setParams] = useSearchParams()
+  const panelId = useId()
 
   // Filter options come from the list itself: units by name, types in menu order with "Other" last.
   const units = [...new Set(rows.map((iv) => iv.unitName))].sort((x, y) => x.localeCompare(y))
@@ -120,11 +121,13 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
       ) : (
         <>
           <div className="flex flex-wrap items-end justify-between gap-6">
+            {/* Arrow keys choose a view as a click does, replacing the URL, so stepping through views adds no history entries. */}
             <Tabs
               label="Result filter"
               value={view.value}
               onChange={(v) => setParam('view', v)}
               options={VIEWS.map((v) => ({ value: v.value, label: v.label, count: filtered.filter((iv) => inView(iv, v.value)).length }))}
+              panelId={panelId}
             />
             <div className="flex flex-wrap gap-4 pb-2">
               {searchable && <SearchField label="Team" value={team} onChange={searchTeam} placeholder="For example, Team C" className="w-52" />}
@@ -149,99 +152,101 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
               />
             </div>
           </div>
-          {shown.length === 0 ? (
-            <EmptyState
-              className="mt-6"
-              title={view.empty.title}
-              text={emptyText}
-              action={
-                <Button variant="secondary" size="sm" onClick={showAll}>
-                  Show all interventions
-                </Button>
-              }
-            />
-          ) : (
-            <Card className="mt-6">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[960px] text-left text-sm">
-                  <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
-                    <tr>
-                      <th scope="col" className="px-6 py-3 font-semibold">
-                        Team
-                      </th>
-                      <th scope="col" className="px-3 py-3 font-semibold">
-                        Intervention
-                      </th>
-                      <th scope="col" className="px-3 py-3 font-semibold">
-                        Focus item · intended outcome
-                      </th>
-                      <th scope="col" className="px-3 py-3 font-semibold">
-                        Started
-                      </th>
-                      <th scope="col" className="px-3 py-3 font-semibold">
-                        Carried out?
-                      </th>
-                      <th scope="col" className="px-3 py-3 font-semibold">
-                        Current result
-                      </th>
-                      <th scope="col" className="hidden px-6 py-3 font-semibold xl:table-cell">
-                        Confidence
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {shown.map((iv) => (
-                      <tr key={iv.id} className="align-top hover:bg-surface-raised">
-                        <td className="px-6 py-4">
-                          <span className="whitespace-nowrap font-semibold text-ink">{iv.teamName}</span>
-                          <div className="text-[12px] text-muted">{iv.unitName}</div>
-                        </td>
-                        <td className="px-3 py-4">
-                          <Link to={`/interventions/${iv.id}`} className="font-semibold">
-                            {iv.typeLabel}
-                          </Link>
-                          <div className="text-[12px] text-muted">
-                            {iv.id} · {iv.status}
-                          </div>
-                        </td>
-                        <td className="px-3 py-4 text-ink-soft">
-                          {measureName(iv.focusItem)}
-                          <div className="text-[13px]">{measureName(iv.outcome)}</div>
-                        </td>
-                        <td className="tabular px-3 py-4 text-ink-soft">
-                          <span className="whitespace-nowrap">{formatShortDate(iv.startDate)}</span>
-                          {iv.loggedDate !== iv.startDate && <div className="text-[12px] text-muted">Logged {formatShortDate(iv.loggedDate)}</div>}
-                        </td>
-                        <td className="px-3 py-4 text-ink-soft">
-                          {iv.status === 'Stopped' ? 'Stopped by the team' : iv.assessment.completion}
-                          {iv.overdue > 0 && (
-                            <div className="text-[12px] font-semibold text-caution">
-                              {plural(iv.overdue, 'check-in')} overdue
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-3 py-4">
-                          <VerdictBadge a={iv.assessment} size="sm" />
-                          <div className="mt-1">
-                            <TierBadge a={iv.assessment} />
-                          </div>
-                          {/* Narrower screens fold the confidence column in here, so it always shows with the verdict. */}
-                          {iv.assessment.confidence && (
-                            <div className="mt-1.5 xl:hidden">
-                              <ConfidenceMeter confidence={iv.assessment.confidence} />
-                            </div>
-                          )}
-                        </td>
-                        <td className="hidden px-6 py-4 xl:table-cell">
-                          {iv.assessment.confidence ? <ConfidenceMeter confidence={iv.assessment.confidence} /> : <span className="text-[12px] text-muted">No verdict</span>}
-                        </td>
+          <div {...tabPanelProps(panelId, view.value)}>
+            {shown.length === 0 ? (
+              <EmptyState
+                className="mt-6"
+                title={view.empty.title}
+                text={emptyText}
+                action={
+                  <Button variant="secondary" size="sm" onClick={showAll}>
+                    Show all interventions
+                  </Button>
+                }
+              />
+            ) : (
+              <Card className="mt-6">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[960px] text-left text-sm">
+                    <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
+                      <tr>
+                        <th scope="col" className="px-6 py-3 font-semibold">
+                          Team
+                        </th>
+                        <th scope="col" className="px-3 py-3 font-semibold">
+                          Intervention
+                        </th>
+                        <th scope="col" className="px-3 py-3 font-semibold">
+                          Focus item · intended outcome
+                        </th>
+                        <th scope="col" className="px-3 py-3 font-semibold">
+                          Started
+                        </th>
+                        <th scope="col" className="px-3 py-3 font-semibold">
+                          Carried out?
+                        </th>
+                        <th scope="col" className="px-3 py-3 font-semibold">
+                          Current result
+                        </th>
+                        <th scope="col" className="hidden px-6 py-3 font-semibold xl:table-cell">
+                          Confidence
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          )}
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {shown.map((iv) => (
+                        <tr key={iv.id} className="align-top hover:bg-surface-raised">
+                          <td className="px-6 py-4">
+                            <span className="whitespace-nowrap font-semibold text-ink">{iv.teamName}</span>
+                            <div className="text-[12px] text-muted">{iv.unitName}</div>
+                          </td>
+                          <td className="px-3 py-4">
+                            <Link to={`/interventions/${iv.id}`} className="font-semibold">
+                              {iv.typeLabel}
+                            </Link>
+                            <div className="text-[12px] text-muted">
+                              {iv.id} · {iv.status}
+                            </div>
+                          </td>
+                          <td className="px-3 py-4 text-ink-soft">
+                            {measureName(iv.focusItem)}
+                            <div className="text-[13px]">{measureName(iv.outcome)}</div>
+                          </td>
+                          <td className="tabular px-3 py-4 text-ink-soft">
+                            <span className="whitespace-nowrap">{formatShortDate(iv.startDate)}</span>
+                            {iv.loggedDate !== iv.startDate && <div className="text-[12px] text-muted">Logged {formatShortDate(iv.loggedDate)}</div>}
+                          </td>
+                          <td className="px-3 py-4 text-ink-soft">
+                            {iv.status === 'Stopped' ? 'Stopped by the team' : iv.assessment.completion}
+                            {iv.overdue > 0 && (
+                              <div className="text-[12px] font-semibold text-caution">
+                                {plural(iv.overdue, 'check-in')} overdue
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-4">
+                            <VerdictBadge a={iv.assessment} size="sm" />
+                            <div className="mt-1">
+                              <TierBadge a={iv.assessment} />
+                            </div>
+                            {/* Narrower screens fold the confidence column in here, so it always shows with the verdict. */}
+                            {iv.assessment.confidence && (
+                              <div className="mt-1.5 xl:hidden">
+                                <ConfidenceMeter confidence={iv.assessment.confidence} />
+                              </div>
+                            )}
+                          </td>
+                          <td className="hidden px-6 py-4 xl:table-cell">
+                            {iv.assessment.confidence ? <ConfidenceMeter confidence={iv.assessment.confidence} /> : <span className="text-[12px] text-muted">No verdict</span>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            )}
+          </div>
         </>
       )}
     </Container>

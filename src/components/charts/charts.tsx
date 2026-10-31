@@ -12,6 +12,7 @@ import {
   YAxis,
 } from 'recharts'
 import type { InterventionChart, VerdictLabel } from '../../types'
+import { beforeAfterTable, chartValue, trendTable, verdictTable, type ChartTableData } from '../../lib/chartTables'
 
 // Colors come only from theme tokens (src/styles/theme.css).
 const C = {
@@ -27,9 +28,40 @@ const C = {
 
 const axisTick = { fill: C.muted, fontSize: 12 }
 
+/** The numbers a chart plots, as a table only screen readers get (R-17). The clipped box keeps the table, which would otherwise size to its content, from widening the page. */
+function ChartTable({ table }: { table: ChartTableData }) {
+  return (
+    <div className="sr-only">
+      <table>
+        <caption>{table.caption}</caption>
+        <thead>
+          <tr>
+            {table.columns.map((c, i) => (
+              <th key={i} scope="col">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((r, i) => (
+            <tr key={i}>
+              <th scope="row">{r.header}</th>
+              {r.cells.map((cell, j) => (
+                <td key={j}>{cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** Explains the line styles to sighted readers; the chart's table names each series for screen readers. */
 export function LineKey({ comparison = true, baseline = true, teamLabel = 'Team', comparisonLabel = 'Similar teams (combined average)' }: { comparison?: boolean; baseline?: boolean; teamLabel?: string; comparisonLabel?: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-ink-soft">
+    <div aria-hidden className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-ink-soft">
       <span className="inline-flex items-center gap-2">
         <svg width="28" height="8" aria-hidden>
           <line x1="0" y1="4" x2="28" y2="4" stroke={C.team} strokeWidth="2.5" />
@@ -57,8 +89,6 @@ export function LineKey({ comparison = true, baseline = true, teamLabel = 'Team'
   )
 }
 
-const fmt = (v: unknown, d: number, suffix: string) => (typeof v === 'number' ? `${v.toFixed(d)}${suffix}` : 'Not reportable')
-
 /** FR-09: headline measure by quarter, with start date, baseline average and (Tier 3) the comparison group. */
 export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: InterventionChart; height?: number; teamLabel: string }) {
   const after = chart.points.filter((p) => p.phase === 'After')
@@ -68,13 +98,15 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
   const pad = (hi - lo) * 0.25 || 1
   return (
     <figure>
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <figcaption className="text-sm font-semibold text-ink">{chart.name} by quarter</figcaption>
+      {/* A direct child of the figure, so the figure is named by it (R-17). */}
+      <figcaption className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <span className="text-sm font-semibold text-ink">{chart.name} by quarter</span>
         <LineKey comparison={chart.hasComparison} teamLabel={teamLabel} />
-      </div>
-      <div style={{ height }}>
+      </figcaption>
+      {/* The drawing is for sighted readers and takes no focus; the table below gives the same numbers (R-17). */}
+      <div style={{ height }} aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={chart.points} margin={{ top: 18, right: 16, bottom: 4, left: 0 }}>
+          <LineChart accessibilityLayer={false} data={chart.points} margin={{ top: 18, right: 16, bottom: 4, left: 0 }}>
             <CartesianGrid stroke={C.grid} vertical={false} />
             {after.length > 0 && <ReferenceArea x1={after[0].label} x2={after[after.length - 1].label} fill={C.tint} fillOpacity={1} ifOverflow="extendDomain" label={{ value: 'After quarters', position: 'insideTopRight', fill: C.muted, fontSize: 11 }} />}
             <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={{ stroke: C.grid }} />
@@ -93,7 +125,7 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
             )}
             <Tooltip
               contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }}
-              formatter={(v, name) => [fmt(v, chart.decimals, chart.unitSuffix), name === 'team' ? teamLabel : 'Similar teams']}
+              formatter={(v, name) => [chartValue(v, chart.decimals, chart.unitSuffix), name === 'team' ? teamLabel : 'Similar teams']}
             />
             {chart.hasComparison && (
               <Line type="linear" dataKey="comparison" stroke={C.comparison} strokeWidth={2} strokeDasharray="5 4" dot={false} isAnimationActive={false} connectNulls />
@@ -102,11 +134,12 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
           </LineChart>
         </ResponsiveContainer>
       </div>
+      <ChartTable table={beforeAfterTable(chart, teamLabel)} />
     </figure>
   )
 }
 
-/** Small trend line for team results and answers. */
+/** Small trend line for team results, answers and the leadership summary; `label` captions its table. */
 export function TrendChart({
   data,
   height = 120,
@@ -128,17 +161,21 @@ export function TrendChart({
   const pad = (hi - lo) * 0.2 || 0.5
   const hasCompany = data.some((d) => typeof d.company === 'number')
   return (
-    <div style={{ height }} role="img" aria-label={label}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-          <CartesianGrid stroke={C.grid} vertical={false} />
-          <XAxis dataKey="label" tick={{ ...axisTick, fontSize: 11 }} tickLine={false} axisLine={{ stroke: C.grid }} interval="preserveStartEnd" minTickGap={18} />
-          <YAxis domain={[Math.max(0, lo - pad), hi + pad]} hide />
-          <Tooltip contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} formatter={(v, n) => [fmt(v, decimals, suffix), n === 'value' ? seriesLabel : 'Company average']} />
-          {hasCompany && <Line dataKey="company" stroke={C.comparison} strokeWidth={1.5} strokeDasharray="5 4" dot={false} isAnimationActive={false} />}
-          <Line dataKey="value" stroke={C.team} strokeWidth={2.25} dot={{ r: 2.5, fill: C.team, strokeWidth: 0 }} isAnimationActive={false} connectNulls={false} />
-        </LineChart>
-      </ResponsiveContainer>
+    <div>
+      {/* The drawing is for sighted readers and takes no focus; the table gives the same numbers, gaps included (R-17). */}
+      <div style={{ height }} aria-hidden>
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart accessibilityLayer={false} data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <CartesianGrid stroke={C.grid} vertical={false} />
+            <XAxis dataKey="label" tick={{ ...axisTick, fontSize: 11 }} tickLine={false} axisLine={{ stroke: C.grid }} interval="preserveStartEnd" minTickGap={18} />
+            <YAxis domain={[Math.max(0, lo - pad), hi + pad]} hide />
+            <Tooltip contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} formatter={(v, n) => [chartValue(v, decimals, suffix), n === 'value' ? seriesLabel : 'Company average']} />
+            {hasCompany && <Line dataKey="company" stroke={C.comparison} strokeWidth={1.5} strokeDasharray="5 4" dot={false} isAnimationActive={false} />}
+            <Line dataKey="value" stroke={C.team} strokeWidth={2.25} dot={{ r: 2.5, fill: C.team, strokeWidth: 0 }} isAnimationActive={false} connectNulls={false} />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <ChartTable table={trendTable({ label, seriesLabel, data, decimals, suffix })} />
     </div>
   )
 }
@@ -163,25 +200,29 @@ export function VerdictKey({ labels }: { labels: VerdictLabel[] }) {
   )
 }
 
-/** Verdict counts by intervention type (playbook answers and the leadership summary). */
-export function VerdictBars({ data, height = 220 }: { data: ({ name: string } & Record<VerdictLabel, number | null>)[]; height?: number }) {
+/** Verdict counts by intervention type (playbook, playbook answers and the leadership summary); `label` captions its table. */
+export function VerdictBars({ data, height = 220, label }: { data: ({ name: string } & Record<VerdictLabel, number | null>)[]; height?: number; label: string }) {
   const labels = Object.keys(VERDICT_COLORS) as VerdictLabel[]
   return (
     <div>
-      <VerdictKey labels={labels} />
-      <div style={{ height }} className="mt-2">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 8 }} barCategoryGap={10}>
-            <CartesianGrid stroke={C.grid} horizontal={false} />
-            <XAxis type="number" allowDecimals={false} tick={axisTick} tickLine={false} axisLine={{ stroke: C.grid }} />
-            <YAxis type="category" dataKey="name" width={160} tick={{ ...axisTick, fill: C.ink }} tickLine={false} axisLine={false} />
-            <Tooltip cursor={{ fill: C.tint }} contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} />
-            {labels.map((l) => (
-              <Bar key={l} dataKey={l} stackId="v" fill={VERDICT_COLORS[l]} stroke={C.canvas} strokeWidth={1} isAnimationActive={false} />
-            ))}
-          </BarChart>
-        </ResponsiveContainer>
+      {/* The key and the drawing are for sighted readers; the table gives the same counts, one row per bar (R-17). */}
+      <div aria-hidden>
+        <VerdictKey labels={labels} />
+        <div style={{ height }} className="mt-2">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart accessibilityLayer={false} data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 8 }} barCategoryGap={10}>
+              <CartesianGrid stroke={C.grid} horizontal={false} />
+              <XAxis type="number" allowDecimals={false} tick={axisTick} tickLine={false} axisLine={{ stroke: C.grid }} />
+              <YAxis type="category" dataKey="name" width={160} tick={{ ...axisTick, fill: C.ink }} tickLine={false} axisLine={false} />
+              <Tooltip cursor={{ fill: C.tint }} contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} />
+              {labels.map((l) => (
+                <Bar key={l} dataKey={l} stackId="v" fill={VERDICT_COLORS[l]} stroke={C.canvas} strokeWidth={1} isAnimationActive={false} />
+              ))}
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
       </div>
+      <ChartTable table={verdictTable(label, data)} />
     </div>
   )
 }

@@ -423,7 +423,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
           <h2 className="font-serif text-[22px]">Verdicts by intervention type</h2>
           {bars.length > 0 ? (
             <div className="mt-4">
-              <VerdictBars data={bars} height={bars.length * 40 + 40} />
+              <VerdictBars data={bars} height={bars.length * 40 + 40} label="Verdicts by intervention type" />
             </div>
           ) : (
             <p className="mt-4 text-[13px] text-ink-soft">No intervention type has verdicts from at least 4 teams yet.</p>
@@ -465,7 +465,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
           {reported.length > 0 ? (
             <>
               <div className="mt-3">
-                <TrendChart data={turnover} height={170} decimals={1} suffix="%" label="Voluntary turnover by quarter" />
+                <TrendChart data={turnover} height={170} decimals={1} suffix="%" label="Voluntary turnover by quarter" seriesLabel="Average across reportable teams" />
               </div>
               <p className="tabular mt-1 flex justify-between gap-4 text-[12px] text-muted">
                 <span>

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronRight, Minus } from 'lucide-react'
 import { measureName, type LibraryDto, type ShownIntervention, type TeamResultsDto, type TrendPoint } from '../types'
@@ -6,7 +6,7 @@ import { useApi } from '../lib/api'
 import { formatChange, formatShortDate } from '../lib/format'
 import { logLink } from '../lib/logLink'
 import { useAuth } from '../components/layout/AuthContext'
-import { ButtonLink, Card, CardHeader, Container, Eyebrow, SuppressedPanel, Tabs, TextLink, cx } from '../components/ui/primitives'
+import { ButtonLink, Card, CardHeader, Container, Eyebrow, SuppressedPanel, Tabs, TextLink, cx, tabPanelProps } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 import { DiscussionQuestions, TierBadge, VerdictBadge } from '../components/ui/verdict'
 import { TrendChart } from '../components/charts/charts'
@@ -343,6 +343,7 @@ const weekLabel = (iso: string) => formatShortDate(iso).replace(/, \d{4}$/, '')
 
 function Trends({ r, className }: { r: TeamResultsDto; className?: string }) {
   const [view, setView] = useState<'quarter' | 'week'>('quarter')
+  const panelId = useId()
   const quarterly = (key: string) => r.trends[key] ?? []
   const series: Series[] = [
     { key: 'engagement', label: 'Engagement score', note: 'Average of the 12 item averages', points: quarterly('engagement'), decimals: 2, suffix: '' },
@@ -375,9 +376,10 @@ function Trends({ r, className }: { r: TeamResultsDto; className?: string }) {
             { value: 'quarter', label: 'By quarter' },
             { value: 'week', label: 'Weekly operations' },
           ]}
+          panelId={panelId}
         />
       )}
-      <div className="mt-5 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
+      <div {...tabPanelProps(panelId, view, hasWeekly)} className="mt-5 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
         {(showWeekly ? weekly : series).map((s) => (
           <TrendTile key={s.key} s={s} team={r.team.name} period={showWeekly ? 'by week' : 'by quarter'} />
         ))}
@@ -400,7 +402,7 @@ function TrendTile({ s, team, period }: { s: Series; team: string; period: strin
         {s.note && <span className="block text-[12px] text-muted">{s.note}</span>}
       </figcaption>
       {hasValues ? (
-        <TrendChart data={data} decimals={s.decimals} suffix={s.suffix} label={`${team} ${s.label} ${period}`} />
+        <TrendChart data={data} decimals={s.decimals} suffix={s.suffix} label={`${team} ${s.label} ${period}`} seriesLabel={team} />
       ) : (
         <p className="py-6 text-[13px] text-muted">No reportable values in this period.</p>
       )}

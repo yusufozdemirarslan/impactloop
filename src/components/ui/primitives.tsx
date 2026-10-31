@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
+import type { ButtonHTMLAttributes, KeyboardEvent, ReactNode, Ref } from 'react'
 import { Link } from 'react-router'
 import { ArrowRight, EyeOff, Search } from 'lucide-react'
 
@@ -141,14 +141,50 @@ export function StatTile({ label, value, sub, link, linkText }: { label: string;
   )
 }
 
-export function Tabs<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[]; label: string }) {
+/** The id of the tab that shows a panel's content for one value (ids hold no spaces). */
+export const tabId = (panelId: string, value: string) => `${panelId}-tab-${value.replace(/\s+/g, '-')}`
+
+/** Makes an element the panel a Tabs list controls, named by the chosen tab (R-17); nothing while no tab list shows. */
+export const tabPanelProps = (panelId: string, value: string, shown = true): { role?: string; id?: string; 'aria-labelledby'?: string } =>
+  shown ? { role: 'tabpanel', id: panelId, 'aria-labelledby': tabId(panelId, value) } : {}
+
+/** Where each key moves from a tab; the arrows wrap around. */
+const TAB_KEYS: Record<string, (from: number, last: number) => number> = {
+  ArrowRight: (from, last) => (from === last ? 0 : from + 1),
+  ArrowLeft: (from, last) => (from === 0 ? last : from - 1),
+  Home: () => 0,
+  End: (_, last) => last,
+}
+
+/**
+ * WAI-ARIA tabs (R-17): the chosen tab is the list's one tab stop; Left and Right (wrapping), Home and End move to
+ * another tab and choose it. With panelId, every tab controls the panel marked with tabPanelProps.
+ */
+export function Tabs<T extends string>({ value, onChange, options, label, panelId }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[]; label: string; panelId?: string }) {
+  const chosen = Math.max(0, options.findIndex((o) => o.value === value))
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const move = TAB_KEYS[e.key]
+    // Keys pressed with Alt, Ctrl or Cmd stay with the browser, so Alt+Left still goes back.
+    if (!move || e.altKey || e.ctrlKey || e.metaKey) return
+    const tabs = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+    const from = tabs.indexOf(e.target as HTMLButtonElement)
+    if (from < 0) return
+    const to = move(from, tabs.length - 1)
+    e.preventDefault()
+    tabs[to].focus()
+    if (options[to].value !== value) onChange(options[to].value)
+  }
   return (
-    <div role="tablist" aria-label={label} className="flex flex-wrap gap-6 border-b border-line">
-      {options.map((o) => (
+    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex flex-wrap gap-6 border-b border-line">
+      {options.map((o, i) => (
         <button
           key={o.value}
+          type="button"
           role="tab"
+          id={panelId ? tabId(panelId, o.value) : undefined}
           aria-selected={value === o.value}
+          aria-controls={panelId}
+          tabIndex={i === chosen ? 0 : -1}
           onClick={() => onChange(o.value)}
           className={cx(
             '-mb-px border-b-[3px] pb-3 pt-1 text-sm font-semibold transition-colors',

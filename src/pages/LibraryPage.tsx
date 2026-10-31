@@ -1,13 +1,13 @@
 // Reference library (FR-20), open to every role. Gallup wording, discussion questions and review
 // questions appear unaltered and attributed; administrators may edit only ImpactLoop's own entries.
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { ChevronRight, PenLine } from 'lucide-react'
 import type { LibraryDto } from '../types'
 import { measureName, outcomeDef } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { plural } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Card, CardHeader, Chip, Container, cx, Eyebrow, KeyValue, PageHeader, Tabs } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, CardHeader, Chip, Container, cx, Eyebrow, KeyValue, PageHeader, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -24,6 +24,7 @@ const INPUT = 'w-full rounded-sm border border-line-strong bg-canvas px-3 text-s
 
 export default function LibraryPage() {
   const [tab, setTab] = useState<Tab>('items')
+  const panelId = useId()
   const lib = useApi<LibraryDto>('/library')
   return (
     <Container>
@@ -32,8 +33,8 @@ export default function LibraryPage() {
         title="Definitions, items, and method notes"
         description="Everything ImpactLoop cites in its answers. Gallup content appears unaltered and attributed."
       />
-      <Tabs label="Library sections" value={tab} onChange={setTab} options={TABS} />
-      <div role="tabpanel" aria-label={TABS.find((t) => t.value === tab)?.label} className="mt-8">
+      <Tabs label="Library sections" value={tab} onChange={setTab} options={TABS} panelId={panelId} />
+      <div {...tabPanelProps(panelId, tab)} className="mt-8">
         <Loadable state={lib} label="Loading the library">
           {(d) => (
             <>

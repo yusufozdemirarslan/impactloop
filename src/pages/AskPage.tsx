@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, MessageSquareText, PauseCircle, Plus, Send, ShieldAlert, Sparkles, Undo2 } from 'lucide-react'
 import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type ConversationsDto, type InterventionChart, type ShownAssessment } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, plural } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, Chip, Container, cx, Eyebrow, SuppressedPanel, Tabs, TextLink } from '../components/ui/primitives'
+import { Button, Card, Chip, Container, cx, Eyebrow, SuppressedPanel, tabPanelProps, Tabs, TextLink } from '../components/ui/primitives'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 import { CaveatsList, ConfidenceMeter, DiscussionQuestions, explanationSourceLabel, NextStepCard, RateFlag, ResultLineRow, ShowYourWork, TierBadge, VerdictBadge, VerdictCard } from '../components/ui/verdict'
@@ -687,16 +687,23 @@ function PrivacyPanel({ teamName, reason }: { teamName: string; reason?: string 
 
 function ChartSwitcher({ charts, teamName }: { charts: InterventionChart[]; teamName: string }) {
   const [tab, setTab] = useState('0')
+  const panelId = useId()
   const chart = charts[Number(tab)] ?? charts[0]
   const plotted = chart.points.some((p) => typeof p.team === 'number')
   return (
     <div>
       {charts.length > 1 && (
         <div className="mb-4">
-          <Tabs label="Chart measure" value={tab} onChange={setTab} options={charts.map((c, i) => ({ value: String(i), label: c.role }))} />
+          <Tabs label="Chart measure" value={tab} onChange={setTab} options={charts.map((c, i) => ({ value: String(i), label: c.role }))} panelId={panelId} />
         </div>
       )}
-      {plotted ? <BeforeAfterChart chart={chart} teamLabel={teamName} height={220} /> : <p className="text-sm text-ink-soft">No reportable values for {chart.name} yet, so there is nothing to chart.</p>}
+      <div {...tabPanelProps(panelId, tab, charts.length > 1)}>
+        {plotted ? (
+          <BeforeAfterChart chart={chart} teamLabel={teamName} height={220} />
+        ) : (
+          <p className="text-sm text-ink-soft">No reportable values for {chart.name} yet, so there is nothing to chart.</p>
+        )}
+      </div>
     </div>
   )
 }
@@ -735,7 +742,7 @@ function TrendBlock({ trend }: { trend: NonNullable<AnswerDto['trend']> }) {
         </p>
       </div>
       <div className="mt-3">
-        <TrendChart data={data} label={`${trend.teamName} ${title}`} decimals={decimals} suffix={suffix} height={180} />
+        <TrendChart data={data} label={`${trend.teamName} ${title}`} decimals={decimals} suffix={suffix} height={180} seriesLabel={trend.teamName} />
       </div>
       <TextLink to={`/teams/${trend.teamId}`} className="mt-3">
         Open team results
@@ -752,7 +759,7 @@ function PlaybookBlock({ pb, focusChoice }: { pb: NonNullable<AnswerDto['playboo
       <p className="text-sm font-semibold text-ink">Playbook verdict counts by type · {outcome}</p>
       {bars.length ? (
         <div className="mt-3">
-          <VerdictBars data={bars} height={Math.max(140, bars.length * 52)} />
+          <VerdictBars data={bars} height={Math.max(140, bars.length * 52)} label={`Playbook verdict counts by type · ${outcome}`} />
         </div>
       ) : (
         <p className="mt-2 text-sm text-ink-soft">No intervention type has verdicts from at least {pb.minimumTeams} teams for this outcome yet.</p>

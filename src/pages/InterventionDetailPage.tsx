@@ -263,7 +263,7 @@ function CheckInList({ d }: { d: InterventionDetailDto }) {
   const active = d.intervention.status === 'Active'
   if (!d.checkIns.length)
     return (
-      <div className="p-5">
+      <div className="p-6">
         <EmptyState title="No check-ins scheduled" text="Check-ins run from the start date until a stop or the final verdict, and none remain for this intervention." />
       </div>
     )
@@ -273,7 +273,7 @@ function CheckInList({ d }: { d: InterventionDetailDto }) {
   const recordable = active && user.screens.includes('checkins') && (rows.some((c) => c.overdue) || (!!next && daysBetween(meta.currentDate, next.dueDate) <= 14))
   if (!rows.length)
     return (
-      <div className="p-5">
+      <div className="p-6">
         <EmptyState title="No check-ins recorded" text="Check-ins ended before any was due, so there is nothing to record." />
       </div>
     )
@@ -281,7 +281,7 @@ function CheckInList({ d }: { d: InterventionDetailDto }) {
     <>
       <ul className="max-h-[320px] divide-y divide-line overflow-y-auto">
         {rows.map((c) => (
-          <li key={c.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-[13px]">
+          <li key={c.id} className="flex items-center justify-between gap-3 px-6 py-2.5 text-[13px]">
             <span className="flex items-center gap-2">
               <CheckInIcon c={c} />
               <span className="text-ink">{c.recordedDate ? c.response : c.overdue ? (active ? 'Overdue' : 'Not recorded') : 'Upcoming'}</span>
@@ -298,7 +298,7 @@ function CheckInList({ d }: { d: InterventionDetailDto }) {
         ))}
       </ul>
       {(later.length > 0 || recordable) && (
-        <div className="space-y-2 border-t border-line px-5 py-3 text-[12px] text-muted">
+        <div className="space-y-2 border-t border-line px-6 py-3 text-[12px] text-muted">
           {later.length > 0 && (
             <p>
               {later.length} more scheduled, through {formatShortDate(later[later.length - 1].dueDate)}.

@@ -208,7 +208,8 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
                             ●
                           </span>
                         )}
-                        {focus && <span className="ml-2 whitespace-nowrap text-[12px] text-muted">Current focus item</span>}
+                        {/* On its own line, like the item's wording below, so it never splits the item name. */}
+                        {focus && <span className="block text-[12px] text-muted">Current focus item</span>}
                         {wording && <span className="block text-[12px] italic text-muted">&ldquo;{wording}&rdquo;</span>}
                         {/* The focus item links to its intervention's result, so the change column and the verdict read side by side (R-07). */}
                         {focus && focusIv && (

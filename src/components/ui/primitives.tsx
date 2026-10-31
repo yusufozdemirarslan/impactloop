@@ -87,11 +87,15 @@ export function ButtonLink({ to, variant = 'primary', size = 'md', children, cla
 }
 
 export function TextLink({ to, children, className, onClick }: { to: string; children: ReactNode; className?: string; onClick?: () => void }) {
-  // Inline, not flex: when a label wraps, the arrow follows its last word at full size.
+  // Inline, not flex: when a label wraps, the arrow follows its last word at full size. A word joiner and nowrap keep it
+  // on that word's line (a line may otherwise break before an inline icon).
   return (
     <Link to={to} onClick={onClick} className={cx('inline-block text-sm font-semibold text-brand-strong', className)}>
       {children}
-      <ArrowRight className="ml-1 inline-block h-3.5 w-3.5 shrink-0 align-[-2px]" aria-hidden />
+      <span aria-hidden className="whitespace-nowrap">
+        {'\u2060'}
+        <ArrowRight className="ml-1 inline-block h-3.5 w-3.5 align-[-2px]" />
+      </span>
     </Link>
   )
 }

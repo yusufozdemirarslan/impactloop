@@ -70,7 +70,7 @@ function TeamResults({ r }: { r: TeamResultsDto }) {
         /* Phones read engagement and outcomes first, then the items; wider screens keep the two columns. */
         <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
           <div className="contents lg:block lg:space-y-8">
-            <ItemsCard r={r} focusItem={focusIv?.focusItem} className="order-2" />
+            <ItemsCard r={r} focusIv={focusIv} className="order-2" />
             <Trends r={r} className="order-5" />
           </div>
           <div className="contents lg:block lg:space-y-6">
@@ -149,7 +149,7 @@ function Metric({ label, sub, value, company }: { label: string; sub?: string; v
 
 // ---------------------------------------------------------------- the 12 items
 
-function ItemsCard({ r, focusItem, className }: { r: TeamResultsDto; focusItem?: string; className?: string }) {
+function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: ShownIntervention; className?: string }) {
   const { meta } = useAuth()
   const levels = [...new Set(r.items.map((i) => i.level))]
   return (
@@ -177,7 +177,7 @@ function ItemsCard({ r, focusItem, className }: { r: TeamResultsDto; focusItem?:
                 Team average
               </th>
               <th scope="col" className="px-3 py-2.5 text-right font-semibold">
-                Since {r.previousQuarter}
+                Change since {r.previousQuarter} <span className="block">(last quarter)</span>
               </th>
               <th scope="col" className="px-4 py-2.5 text-right font-semibold sm:px-6">
                 Company average
@@ -194,7 +194,7 @@ function ItemsCard({ r, focusItem, className }: { r: TeamResultsDto; focusItem?:
               {r.items
                 .filter((i) => i.level === level)
                 .map((i) => {
-                  const focus = i.id === focusItem
+                  const focus = i.id === focusIv?.focusItem
                   const wording = focus ? meta.items.find((m) => m.id === i.id)?.wording : undefined
                   return (
                     <tr key={i.id} className="border-t border-line">
@@ -209,6 +209,12 @@ function ItemsCard({ r, focusItem, className }: { r: TeamResultsDto; focusItem?:
                         )}
                         {focus && <span className="ml-2 text-[12px] text-muted">Current focus item</span>}
                         {wording && <span className="block text-[12px] italic text-muted">&ldquo;{wording}&rdquo;</span>}
+                        {/* The focus item links to its intervention's result, so the change column and the verdict read side by side (R-07). */}
+                        {focus && focusIv && (
+                          <Link to={`/interventions/${focusIv.id}`} className="mt-1 block w-fit text-[12px] font-semibold">
+                            {focusIv.typeLabel} · {focusIv.assessment.stateLabel}
+                          </Link>
+                        )}
                       </th>
                       <td className="tabular px-3 py-2.5 text-right font-serif text-[17px] text-ink">
                         {i.latest === null ? <span className="font-sans text-[12px] text-muted">Not reportable</span> : i.latest.toFixed(2)}
@@ -224,7 +230,11 @@ function ItemsCard({ r, focusItem, className }: { r: TeamResultsDto; focusItem?:
           ))}
         </table>
       </div>
-      <p className="border-t border-line px-4 py-3 text-[12px] leading-relaxed text-muted sm:px-6">Item names abbreviate Gallup&rsquo;s Q12 items. {meta.gallupNotice}</p>
+      <div className="space-y-1 border-t border-line px-4 py-3 text-[12px] leading-relaxed text-muted sm:px-6">
+        {/* The change column compares with last quarter; verdicts pair seasons and, at Tier 3, compare with similar teams (PRD Section 7). */}
+        {r.interventions.length > 0 && <p>Verdicts compare each quarter after the start with the same season before it, and at Tier 3 with similar teams.</p>}
+        <p>Item names abbreviate Gallup&rsquo;s Q12 items. {meta.gallupNotice}</p>
+      </div>
     </Card>
   )
 }

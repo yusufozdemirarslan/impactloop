@@ -26,8 +26,10 @@ test('a manager logs coaching for Team G; it appears on the timeline as too earl
   // The team's timeline lists the new entry first, too early to tell.
   await page.goto('/teams/G')
   await expect(page.getByRole('heading', { name: 'Interventions on this team' })).toBeVisible()
-  // The entry this test logged (each browser project logs its own, so pick it by id).
-  const logged = page.locator(`a[href="/interventions/${created[0].id}"]`)
+  // The entry this test logged (each browser project logs its own, so pick it by id), in the team's list:
+  // the items table's current focus item links to the newest active intervention too.
+  const list = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Interventions on this team' }) })
+  const logged = list.locator(`a[href="/interventions/${created[0].id}"]`)
   await expect(logged).toContainText('Coaching')
   await expect(logged).toContainText('Below the evidence minimum')
   await logged.click()

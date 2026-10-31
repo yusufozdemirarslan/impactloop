@@ -206,7 +206,7 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
                         </ButtonLink>
                       ) : (
                         <ButtonLink to="/log" variant="secondary" size="sm">
-                          Log an intervention
+                          Log intervention
                         </ButtonLink>
                       )
                     }

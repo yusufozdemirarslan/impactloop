@@ -25,3 +25,6 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
 
 /** A timestamp's day, short ("Oct 26, 2026"); empty when there is none. */
 export const shortDay = (iso: string | null | undefined) => (iso ? formatShortDate(iso.slice(0, 10)) : '')
+
+/** Lower-cases a leading capital for use mid-sentence; codes and acronyms such as "Q00" or "HR" stay as they are. */
+export const midSentence = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s)

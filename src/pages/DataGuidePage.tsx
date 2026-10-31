@@ -2,7 +2,7 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, CircleSlash, EyeOff, Hourglass, Minus, PauseCircle, ShieldOff, XCircle } from 'lucide-react'
 import { measureMeta, type DataGuideDto, type MetaDto } from '../types'
 import { useApi } from '../lib/api'
-import { andList, formatChange, formatDate, formatRange, plural, quarterLabel } from '../lib/format'
+import { andList, formatChange, formatDate, formatRange, midSentence, plural, quarterLabel } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
 import { Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader, Tabs } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
@@ -25,9 +25,6 @@ const humanize = (key: string) => {
     .toLowerCase()
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
-
-/** Lower-cases a leading capital for use mid-sentence; codes such as "Q00" stay as they are. */
-const midSentence = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s)
 
 /** Teams are always listed alphabetically (never ranked); a team's decisions follow in id order. */
 const byTeam = (a: { team: string; decision: string }, b: { team: string; decision: string }) => a.team.localeCompare(b.team) || a.decision.localeCompare(b.decision)
@@ -562,11 +559,7 @@ function Reports({ reports, falseStart }: { reports: Report[]; falseStart: Truth
           <EmptyState
             className="mt-4"
             title="No evaluation report yet"
-            text={
-              <>
-                Run <code className="font-mono text-[13px] text-ink">npm run eval</code> to create one.
-              </>
-            }
+            text="An administrator can run the evaluation to create one."
           />
         )}
       </section>
@@ -618,7 +611,8 @@ function ReportRow({ r, open }: { r: Report; open: boolean }) {
       summary={
         <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <span>
-            <span className="block text-[15px] font-semibold text-ink">{humanize(r.kind)}</span>
+            {/* The title leaves out the requirement id (for example "(FR-25)"), an internal term. */}
+            <span className="block text-[15px] font-semibold text-ink">{humanize(r.kind.replace(/\s*\(FR-\d+\)/g, ''))}</span>
             <span className="block text-[13px] text-muted">{formatDate(r.createdAt.slice(0, 10))}</span>
           </span>
           <PassChip passed={r.passed} />

@@ -205,10 +205,20 @@ function TopNav() {
         <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           <Notices />
           {user.screens.includes('log') && (
-            <Link to="/log" title="Log intervention" className="ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-sm bg-brand-strong px-2.5 text-[13px] font-semibold text-on-dark no-underline hover:bg-brand-hover hover:no-underline xl:px-3.5">
+            // On /log the shortcut steps back to the secondary style, so "Save intervention" is the one primary action there.
+            <NavLink
+              to="/log"
+              title="Log intervention"
+              className={({ isActive }) =>
+                cx(
+                  'ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-sm border px-2.5 text-[13px] font-semibold no-underline hover:no-underline xl:px-3.5',
+                  isActive ? 'border-line-strong bg-canvas text-ink hover:border-ink-soft' : 'border-brand-strong bg-brand-strong text-on-dark hover:bg-brand-hover',
+                )
+              }
+            >
               <Plus className="h-4 w-4" aria-hidden /> <span className="hidden xl:inline">Log intervention</span>
               <span className="sr-only xl:hidden">Log intervention</span>
-            </Link>
+            </NavLink>
           )}
           <UserMenu />
         </div>

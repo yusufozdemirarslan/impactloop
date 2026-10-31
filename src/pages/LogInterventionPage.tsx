@@ -635,7 +635,7 @@ function LoggedPanel({ logged, teams, onAnother }: { logged: Logged; teams: Team
         ))}
       </ul>
       <Button className="mt-6 w-full sm:w-auto" onClick={onAnother}>
-        Log another
+        Log another intervention
       </Button>
     </Card>
   )

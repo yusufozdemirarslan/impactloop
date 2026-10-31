@@ -5,6 +5,10 @@ import { expect, signIn, test } from './fixtures'
 test('a manager logs coaching for Team G; it appears on the timeline as too early to tell', async ({ page }) => {
   await signIn(page, 'sam')
   await page.goto('/log')
+  // On its own page the header shortcut is secondary, so "Save intervention" is the one primary action.
+  const shortcut = page.getByRole('link', { name: 'Log intervention', exact: true })
+  await expect(shortcut).toHaveAttribute('aria-current', 'page')
+  await expect(shortcut).toHaveCSS('background-color', 'rgb(255, 255, 255)')
   await page.getByRole('radio', { name: /^Coaching/ }).check()
   await page.getByRole('group', { name: 'Team' }).getByRole('button', { name: 'Team G' }).click()
   await page.getByLabel('Focus item').selectOption('Q06')
@@ -21,6 +25,7 @@ test('a manager logs coaching for Team G; it appears on the timeline as too earl
   const { created } = await res.json()
   expect(created).toEqual([expect.objectContaining({ teamId: 'G', earliestVerdictDate: '2027-07-01' })])
   await expect(page.getByRole('heading', { name: 'Intervention logged' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Log another intervention', exact: true })).toBeVisible()
   await expect(page.getByText('July 1, 2027').filter({ visible: true }).first()).toBeVisible()
 
   // The team's timeline lists the new entry first, too early to tell.

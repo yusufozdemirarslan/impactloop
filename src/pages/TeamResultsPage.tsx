@@ -259,7 +259,8 @@ function InterventionList({ r, className }: { r: TeamResultsDto; className?: str
   const rows = [...r.interventions].reverse()
   return (
     <Card className={className}>
-      <CardHeader eyebrow="Results" title="Interventions on this team" action={canLog ? <TextLink to="/log">Log</TextLink> : undefined} />
+      {/* One "Log intervention" per card: with no interventions yet, the empty state carries it. */}
+      <CardHeader eyebrow="Results" title="Interventions on this team" action={canLog && rows.length > 0 ? <TextLink to="/log">Log intervention</TextLink> : undefined} />
       {rows.length ? (
         <ul className="divide-y divide-line">
           {rows.map((iv) => (
@@ -285,7 +286,7 @@ function InterventionList({ r, className }: { r: TeamResultsDto; className?: str
             action={
               canLog ? (
                 <ButtonLink to="/log" variant="secondary" size="sm">
-                  Log an intervention
+                  Log intervention
                 </ButtonLink>
               ) : undefined
             }

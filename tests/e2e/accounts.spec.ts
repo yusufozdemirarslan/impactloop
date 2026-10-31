@@ -74,6 +74,10 @@ test(`${ACCOUNT.jordan.name} holds every role: all 48 teams as HR business partn
   // Back to HR business partner: every team again.
   await switchRole(page, 'HR business partner', /\/$/)
   expect(await homeTeams(page)).toHaveLength(48)
+  // Another role's screen names the role as written (exact: the default match ignores case).
+  allowed.statuses.add('403 /review')
+  await page.goto('/review')
+  await expect(page.getByRole('heading', { name: 'Not available for the HR business partner role', exact: true })).toBeVisible()
   await signOut(page)
 
   // The next sign-in starts as HR business partner.

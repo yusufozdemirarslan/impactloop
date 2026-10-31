@@ -161,7 +161,7 @@ function AnswerBox({ q }: { q: ReviewItemDto['query'] }) {
   return (
     <div className="mt-4 break-words rounded-sm border border-line bg-surface-raised px-4 py-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <Eyebrow>{['Answer', q.answerType, q.model].filter(Boolean).join(' · ')}</Eyebrow>
+        <Eyebrow>{['Answer', q.answerType].filter(Boolean).join(' · ')}</Eyebrow>
         <span className="text-[12px] text-muted">{CHECK_LABEL[q.checkStatus] ?? q.checkStatus}</span>
       </div>
       {q.restatement && <p className="mt-2 text-[13px] italic leading-relaxed text-ink-soft">{q.restatement}</p>}
@@ -484,7 +484,7 @@ function Withdrawals() {
 
 function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void }) {
   const [editing, setEditing] = useState<string | null>(null)
-  if (!risks.length) return <EmptyState title="The risk register is empty" text="It is seeded from the PRD's risk table when ImpactLoop is set up. Ask an administrator to run the setup again." />
+  if (!risks.length) return <EmptyState title="The risk register is empty" text="It is seeded from the risk table in the product requirements when ImpactLoop is set up. Ask an administrator to run the setup again." />
   return (
     <Card>
       <div className="overflow-x-auto">

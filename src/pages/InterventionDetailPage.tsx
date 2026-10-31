@@ -94,7 +94,8 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
       <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div className="contents lg:block lg:space-y-8">
           <div className="order-1">
-            <VerdictCard a={a} source="rule-based" />
+            {/* Not reportable: the privacy panel states the reason, so the card does not repeat it (as on Ask). */}
+            <VerdictCard a={a.state === 'not-reportable' ? { ...a, missing: [] } : a} source="rule-based" />
           </div>
           {(a.state === 'not-reportable' || d.charts.length > 0) && (
             <div className="order-3">
@@ -212,7 +213,7 @@ function chartNote(a: ShownAssessment, hasComparison: boolean) {
   return parts.join(' ')
 }
 
-/** Results below the privacy minimum show no numbers or charts. */
+/** Results below the privacy minimum show no numbers or charts. The panel states the privacy reason once; the verdict card leaves it out, as on Ask. */
 function NotReportable({ a, teamName }: { a: ShownAssessment; teamName: string }) {
   if (a.missing.some((m) => m.includes(`fewer than ${PRIVACY_MIN} members`))) return <SuppressedPanel teamName={teamName} />
   return (
@@ -221,7 +222,7 @@ function NotReportable({ a, teamName }: { a: ShownAssessment; teamName: string }
       <div>
         <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
         <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-          Too few survey quarters before the start meet the privacy minimum, so this result shows no numbers or charts. Check-ins can still be recorded.
+          {a.missing[0] ?? 'Too few survey quarters before the start meet the privacy minimum.'} This result shows no numbers or charts. Check-ins can still be recorded.
         </p>
       </div>
     </div>

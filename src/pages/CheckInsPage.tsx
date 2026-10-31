@@ -21,7 +21,6 @@ interface UndoneDto {
 
 /** A check-in recorded on this visit: its row stays in place with Undo until the page is left (R-02). */
 interface Recorded {
-  row: CheckInRowDto
   response: CheckInResponse
   late: boolean
 }
@@ -58,8 +57,11 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
   const toast = useToast()
   const [pending, setPending] = useState<Record<number, CheckInResponse | 'undo'>>({})
   const [recorded, setRecorded] = useState<Record<number, Recorded>>({})
-  // Rows recorded on this visit keep their place (due date order), so the answer and Undo show where the tap was.
-  const rows = [...data.due.filter((c) => !recorded[c.id]), ...Object.values(recorded).map((r) => r.row)].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id - b.id)
+  // Rows answered or undone on this visit keep their place (due date order), so the answer and Undo show where the
+  // tap was and focus can follow, even while the list reloads; the server's own copy wins once it has one.
+  const [touched, setTouched] = useState<Record<number, CheckInRowDto>>({})
+  const byId = new Map<number, CheckInRowDto>([...Object.values(touched), ...data.due].map((c) => [c.id, c]))
+  const rows = [...byId.values()].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id - b.id)
   const overdue = rows.filter((c) => c.overdue)
   const upcoming = rows.filter((c) => !c.overdue)
   const overdueLeft = overdue.filter((c) => !recorded[c.id]).length
@@ -90,7 +92,8 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
     busyWith(row, response)
     try {
       const res = await api<RecordedDto>(`/check-ins/${row.id}`, { body: { response } })
-      setRecorded((r) => ({ ...r, [row.id]: { row, response, late: res.late } }))
+      setTouched((t) => ({ ...t, [row.id]: row }))
+      setRecorded((r) => ({ ...r, [row.id]: { response, late: res.late } }))
       toast(res.message)
       reload()
     } catch (e) {
@@ -119,6 +122,11 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
       // Someone else already changed it: show the check-in as the server now has it.
       if (e instanceof ApiError && e.status === 409) {
         forget()
+        setTouched((t) => {
+          const next = { ...t }
+          delete next[row.id]
+          return next
+        })
         reload()
       }
     } finally {
@@ -233,6 +241,17 @@ function DueRow({
 }) {
   const { intervention: iv } = row
   const busy = sending !== undefined
+  // The tapped control disappears, so focus moves to its replacement instead of falling to the page: Undo after
+  // an answer, the answers group (not an answer, which one key press would record) after Undo.
+  const undoRef = useRef<HTMLButtonElement>(null)
+  const answersRef = useRef<HTMLDivElement>(null)
+  const shown = useRef(!!recorded)
+  useEffect(() => {
+    if (shown.current === !!recorded) return
+    shown.current = !!recorded
+    if (recorded) undoRef.current?.focus()
+    else answersRef.current?.focus()
+  }, [recorded])
   return (
     <li
       data-highlight={highlighted || undefined}
@@ -261,14 +280,21 @@ function DueRow({
               Late
             </Chip>
           )}
-          <Button variant="ghost" size="sm" disabled={busy} onClick={onUndo} aria-label={`Undo the check-in for ${iv.typeLabel}, ${iv.teamName}`}>
+          <Button ref={undoRef} variant="ghost" size="sm" disabled={busy} onClick={onUndo} aria-label={`Undo the check-in for ${iv.typeLabel}, ${iv.teamName}`}>
             {sending === 'undo' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
             Undo
           </Button>
         </div>
       ) : (
         // The three answers look alike, so none is nudged (R-02); phones show them side by side, wrapping long labels.
-        <div role="group" aria-label={`Record the check-in for ${iv.typeLabel}, ${iv.teamName}`} aria-busy={busy} className="grid grid-cols-3 gap-2 md:flex md:shrink-0">
+        <div
+          ref={answersRef}
+          tabIndex={-1}
+          role="group"
+          aria-label={`Record the check-in for ${iv.typeLabel}, ${iv.teamName}`}
+          aria-busy={busy}
+          className="grid grid-cols-3 gap-2 outline-offset-4 md:flex md:shrink-0"
+        >
           {CHECK_IN_RESPONSES.map((r) => (
             <Button
               key={r}

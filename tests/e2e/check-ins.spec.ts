@@ -1,9 +1,10 @@
 // Check-ins (FR-03): the three answers look alike, a recorded check-in stays in place with its answer and
-// Undo, the confirmation names it, and Undo brings the answers back. Overdue work leads, with the upcoming
-// check-ins waiting under their count.
+// Undo, the confirmation names it, and Undo brings the answers back, with focus following each step. Overdue
+// work leads, with the upcoming check-ins waiting under their count. Each run undoes what it records.
+import type { Page } from '@playwright/test'
 import { expect, signIn, test } from './fixtures'
 
-test('a manager records a check-in, sees what was recorded, and undoes it', async ({ page }) => {
+async function recordAndUndo(page: Page) {
   await signIn(page, 'sam')
   await page.goto('/check-ins')
   const main = page.locator('main')
@@ -24,8 +25,19 @@ test('a manager records a check-in, sees what was recorded, and undoes it', asyn
   await expect(row.getByText('Recorded:')).toBeVisible()
   await expect(row).toContainText('Partly done')
   await expect(page.getByRole('status').filter({ hasText: `Partly done for ${typeLabel} on ${team}` })).toBeVisible()
+  const undo = row.getByRole('button', { name: /^Undo/ })
+  await expect(undo).toBeFocused()
 
-  await row.getByRole('button', { name: /^Undo/ }).click()
-  await expect(row.getByRole('group', { name: label })).toBeVisible()
+  await undo.click()
+  const answers = row.getByRole('group', { name: label })
+  await expect(answers).toBeVisible()
+  await expect(answers).toBeFocused()
   await expect(page.getByRole('status').filter({ hasText: /^Undone: Partly done/ })).toBeVisible()
+}
+
+test('a manager records a check-in, sees what was recorded, and undoes it', async ({ page }) => recordAndUndo(page))
+
+test.describe('phone width', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+  test('a manager records and undoes a check-in on a phone', async ({ page }) => recordAndUndo(page))
 })

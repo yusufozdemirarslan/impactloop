@@ -536,14 +536,15 @@ function describe(key: string, v: unknown): string | null {
 }
 
 /** A short, readable summary of a report whose figures vary by report kind. */
-/** Internal details a reviewer does not need: the run's file name and the AI model's name (R-09). */
-const INTERNAL_KEYS = new Set(['run', 'model'])
+/** Left out of a report's facts: the run's file name and the AI model's name, internal details (R-09), and the pass
+ * result, which the card's chip already shows. */
+const SKIPPED_KEYS = new Set(['run', 'model', 'passed'])
 
 function reportFacts(summary: Record<string, unknown>) {
   const headlineKey = HEADLINE_KEYS.find((k) => typeof summary[k] === 'string')
   const rows = Object.entries(summary)
-    .filter(([k]) => k !== headlineKey && !INTERNAL_KEYS.has(k))
-    .map(([k, v]) => ({ label: humanize(k), value: describe(k, v) }))
+    .filter(([k]) => k !== headlineKey && !SKIPPED_KEYS.has(k))
+    .map(([k, v]) => (k === 'durationSeconds' && typeof v === 'number' ? { label: 'Duration', value: duration(v) } : { label: humanize(k), value: describe(k, v) }))
     .filter((r): r is { label: string; value: string } => r.value !== null)
   return { headline: headlineKey ? String(summary[headlineKey]) : null, rows: rows.slice(0, 8), more: Math.max(0, rows.length - 8) }
 }

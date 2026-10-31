@@ -224,6 +224,11 @@ describe('FR-23 human review and spot-checks', () => {
     const done = (await reviewItem(a.id))!
     expect(done).toMatchObject({ status: 'Confirmed', reviewerId: userId.reviewer, reviewNote: 'Matches the rule-based result.' })
     expect(done.reviewedAt).toBeInstanceOf(Date)
+    // Received and reviewed on the app's clock (D23), like the due date, so neither reads later than the other.
+    const today = (await c.hrbp.get('/api/meta')).json.currentDate
+    expect(done.receivedAt.toISOString().slice(0, 10)).toBe(today)
+    expect(done.reviewedAt!.toISOString().slice(0, 10)).toBe(today)
+    expect(done.dueBy > today).toBe(true)
     expect(await queued(item.id)).toMatchObject({ status: 'Confirmed', reviewNote: 'Matches the rule-based result.', reviewedAt: expect.any(String) })
 
     const after = await notices(c.hrbp, 'review')

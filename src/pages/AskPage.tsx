@@ -164,6 +164,7 @@ export default function AskPage() {
     if (CONVERSATION_ID.test(linked)) openConversation(linked)
     const next = new URLSearchParams(window.location.search)
     next.delete('c')
+    next.delete('turn')
     setParams(next, { replace: true })
   }, [linked])
 

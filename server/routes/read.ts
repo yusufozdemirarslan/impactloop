@@ -54,20 +54,23 @@ export async function scopedIntervention(s: Services, user: AuthUser, id: string
 
 /**
  * The notices a user sees in the role they act in (R-16): kinds meant for that role, an intervention's notice only
- * when the role's scope holds its team, so no notice leads to a screen the role cannot open, and a review outcome only
- * when the role may reopen the turn it quotes. Newest first, at most 30.
+ * when the role's scope holds its team, so no notice leads to a screen the role cannot open, and, for the all-roles
+ * account, a review outcome only when the role may reopen the turn it quotes. Newest first, at most 30, counted after
+ * these checks, so notices hidden in this role never push visible ones out.
  */
 async function visibleNotices(s: Services, user: AuthUser) {
-  const list = await s.db.notification.findMany({ where: { userId: user.id, kind: { notIn: hiddenNoticeKinds(user.role) } }, orderBy: { createdAt: 'desc' }, take: 30 })
+  const all = await s.db.notification.findMany({ where: { userId: user.id, kind: { notIn: hiddenNoticeKinds(user.role) } }, orderBy: { createdAt: 'desc' }, take: 300 })
   const ivOf = (link: string | null) => /^\/interventions\/(IL-\d+)$/.exec(link ?? '')?.[1]
-  // A review outcome links to the asker's conversation and, since R-16, names the reviewed turn.
+  // A review outcome links to the asker's conversation and, since R-16, names the reviewed turn. An account with one role
+  // reads every outcome of its own questions (FR-22, FR-23); only the all-roles account (D35) acts in roles other than
+  // the one it asked in.
   const askOf = (n: { kind: string; link: string | null }) => {
-    const m = n.kind === 'review' ? /^\/ask\?c=([a-f0-9-]{36})(?:&turn=(\d+))?$/.exec(n.link ?? '') : null
+    const m = n.kind === 'review' && user.roles.length > 1 ? /^\/ask\?c=([a-f0-9-]{36})(?:&turn=(\d+))?$/.exec(n.link ?? '') : null
     return m ? { conversationId: m[1], turn: m[2] ? Number(m[2]) : null } : null
   }
-  const ids = list.flatMap((n) => ivOf(n.link) ?? [])
-  const conversations = [...new Set(list.flatMap((n) => askOf(n)?.conversationId ?? []))]
-  if (!ids.length && !conversations.length) return list
+  const ids = all.flatMap((n) => ivOf(n.link) ?? [])
+  const conversations = [...new Set(all.flatMap((n) => askOf(n)?.conversationId ?? []))]
+  if (!ids.length && !conversations.length) return all.slice(0, 30)
   const scope = await s.scope(user)
   // An intervention removed by a reset has no team, so its notice is not listed either.
   const teamOf = new Map((ids.length ? await s.db.intervention.findMany({ where: { id: { in: ids } }, select: { id: true, teamId: true } }) : []).map((x) => [x.id, x.teamId]))
@@ -78,15 +81,17 @@ async function visibleNotices(s: Services, user: AuthUser) {
   const view = turns.length ? askerView(await s.data.engine(), user, scope) : null
   const corrections = await correctionsFor(s, turns)
   const visible = new Map(turns.map((q) => [q.id, !!view && visibleTurn(q.question, currentAnswer(q, corrections), view)]))
-  return list.filter((n) => {
-    const id = ivOf(n.link)
-    if (id) return scope.teamIds.has(teamOf.get(id) ?? '')
-    const ask = askOf(n)
-    if (!ask) return true
-    if (ask.turn !== null) return visible.get(ask.turn) === true
-    const own = turns.filter((q) => q.conversationId === ask.conversationId)
-    return own.length > 0 && own.every((q) => visible.get(q.id))
-  })
+  return all
+    .filter((n) => {
+      const id = ivOf(n.link)
+      if (id) return scope.teamIds.has(teamOf.get(id) ?? '')
+      const ask = askOf(n)
+      if (!ask) return true
+      if (ask.turn !== null) return visible.get(ask.turn) === true
+      const own = turns.filter((q) => q.conversationId === ask.conversationId)
+      return own.length > 0 && own.every((q) => visible.get(q.id))
+    })
+    .slice(0, 30)
 }
 
 /** Home's "Start here" example (R-08): the PRD's flagship story, weekly one-on-ones on Team C (Section 5, acceptance scenario 1). */

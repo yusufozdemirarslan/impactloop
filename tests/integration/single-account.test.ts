@@ -165,6 +165,35 @@ describe('D35 one account that holds every role', () => {
     await switchTo(jordan, 'hrbp')
   })
 
+  it('fills the bell with the newest notices the role may see, past newer ones it may not (R-16)', async () => {
+    const userId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.hrbp } })).id
+    const at = Date.now() + 60_000
+    // One notice about Team C (IL-1042), then 30 newer ones about a team outside the manager's Teams C and G.
+    const seen = await app.db.notification.create({ data: { userId, kind: 'logged', text: 'Bell window test: Team C', link: '/interventions/IL-1042', createdAt: new Date(at) } })
+    await app.db.notification.createMany({ data: Array.from({ length: 30 }, (_, i) => ({ userId, kind: 'logged', text: `Bell window test: another team ${i}`, link: '/interventions/IL-0970', createdAt: new Date(at + (i + 1) * 1000) })) })
+    try {
+      await switchTo(jordan, 'manager')
+      const listed = (await jordan.get('/api/notifications')).json.notifications.map((n: { id: number; link: string }) => n)
+      expect(listed.map((n: { id: number }) => n.id)).toContain(seen.id)
+      expect(listed.filter((n: { link: string }) => n.link === '/interventions/IL-0970')).toEqual([])
+    } finally {
+      await app.db.notification.deleteMany({ where: { userId, text: { startsWith: 'Bell window test' } } })
+      await switchTo(jordan, 'hrbp')
+    }
+  })
+
+  it('lists every outcome of a one-role account’s own questions, which no other role could show (FR-22, FR-23)', async () => {
+    const sam = await app.as(EMAIL.manager)
+    const samId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.manager } })).id
+    // A withheld answer to a question naming a team outside Sam's (FR-21): Ask leaves the turn out, but its outcome is Sam's to read.
+    const q = await app.db.agentQuery.create({
+      data: { userId: samId, conversationId: '00000000-0000-4000-8000-0000000000aa', question: 'How did the flexible hours pilot on Team QQ go?', answerType: 'verdict', answer: JSON.stringify({ answerType: 'verdict', restatement: 'You asked about a pilot.', explanation: null, verdicts: [], notes: ['Withheld for review.'] }), toolsCalled: '[]', latencyMs: 1, cacheKey: 'one-role-outcome-test', checkStatus: 'withheld' },
+    })
+    await app.db.notification.create({ data: { userId: samId, kind: 'review', text: `A reviewer confirmed it: "${q.question}"`, link: `/ask?c=${q.conversationId}&turn=${q.id}` } })
+    const outcomes = (await sam.get('/api/notifications')).json.notifications.filter((n: { kind: string; link: string }) => n.kind === 'review' && n.link.endsWith(`&turn=${q.id}`))
+    expect(outcomes).toHaveLength(1)
+  })
+
   it('lists an intervention’s notice only in a role whose teams include it (R-16)', async () => {
     const priya = await app.as(EMAIL.hrbp2)
     const r = await priya.post('/api/interventions', { teamIds: ['CC'], type: 'Coaching', focusItem: 'Q06', outcome: 'csat', startDate: '2026-10-26', owner: 'Manager', checkInWeeks: 4 })

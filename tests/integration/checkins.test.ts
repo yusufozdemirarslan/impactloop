@@ -205,6 +205,46 @@ describe('FR-03 recording a check-in', () => {
     expect(await checkIn('IL-1042', 10, manager)).toMatchObject({ recordedDate: '2026-10-15', response: 'Done as planned' })
   })
 
+  it('undoes a check-in recorded on the current date, keeping the earlier answer in the change history and reassessing', async () => {
+    // Recorded as Not done in the lateness test above, which made the intervention partly carried out.
+    const c = await checkIn('IL-1000', 5)
+    expect(c).toMatchObject({ recordedDate: TODAY, response: 'Not done' })
+    const r = await hrbp.post(`/api/check-ins/${c.id}/undo`, {})
+    expect(r.status).toBe(200)
+    expect(r.json.message).toMatch(/^Undone: Not done for .+ on Team \w+ is no longer recorded\.$/)
+    expect(await checkIn('IL-1000', 5)).toMatchObject({ recordedDate: null, response: null, overdue: true })
+    expect((await hrbp.get('/api/check-ins')).json.due.some((x: Row) => x.id === c.id)).toBe(true)
+    const d = await detail('IL-1000')
+    expect(d.history).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'check-in', field: 'Check-in 5', from: 'Not done', to: null, affectsAssessment: true })]))
+    expect(d.intervention.assessment.completion).toBe('Carried out')
+    // The right answer can then be recorded, and the confirmation names what was recorded.
+    const again = await hrbp.post(`/api/check-ins/${c.id}`, { response: 'Done as planned' })
+    expect(again.status).toBe(200)
+    expect(again.json.message).toMatch(/^Recorded: Done as planned for .+ on Team \w+\. It counts, and is marked late/)
+    expect(await checkIn('IL-1000', 5)).toMatchObject({ recordedDate: TODAY, response: 'Done as planned', late: true })
+    expect((await detail('IL-1000')).intervention.assessment.completion).toBe('Carried out')
+  })
+
+  it('undoes only answers recorded on the current date, and only for the user’s own teams', async () => {
+    // Seeded answers, recorded before the current date, may already stand behind a verdict.
+    const seeded = await checkIn('IL-1042', 10, manager)
+    const old = await manager.post(`/api/check-ins/${seeded.id}/undo`, {})
+    expect(old.status).toBe(409)
+    expect(old.json.error).toMatch(/current date/)
+    expect(await checkIn('IL-1042', 10, manager)).toMatchObject({ recordedDate: '2026-10-15', response: 'Done as planned' })
+    const open = await checkIn('IL-1050', 6, manager)
+    expect(open.recordedDate).toBeNull()
+    expect((await manager.post(`/api/check-ins/${open.id}/undo`, {})).status).toBe(409)
+    // Recorded today by the HR business partner, on a team outside the manager's and the second HR business partner's scope.
+    const t25 = await checkIn('IL-0970', 25)
+    expect(t25).toMatchObject({ recordedDate: TODAY, response: 'Done as planned' })
+    expect((await manager.post(`/api/check-ins/${t25.id}/undo`, {})).status).toBe(403)
+    expect((await (await app.as(EMAIL.hrbp2)).post(`/api/check-ins/${t25.id}/undo`, {})).status).toBe(403)
+    for (const email of [EMAIL.leader, EMAIL.reviewer, EMAIL.admin]) expect((await (await app.as(email)).post(`/api/check-ins/${t25.id}/undo`, {})).status).toBe(403)
+    expect((await hrbp.post('/api/check-ins/99999999/undo', {})).status).toBe(404)
+    expect(await checkIn('IL-0970', 25)).toMatchObject({ recordedDate: TODAY, response: 'Done as planned' })
+  })
+
   it('rejects check-ins that are not due yet', async () => {
     for (const [iv, number, as] of [
       ['IL-1077', 3, hrbp],
@@ -311,5 +351,12 @@ describe('FR-16 check-ins due when a quarter is added', () => {
     expect.soft(r11.json.late, 'check-in due 2026-12-21').toBe(false)
     const history = (await manager.get('/api/check-ins')).json.history
     expect.soft(history.find((c: Row) => c.id === tenth.id)?.late, 'history row for check-in 10').toBe(false)
+  })
+
+  it('no longer undoes an answer recorded before the quarter was added', async () => {
+    const c = await checkIn('IL-1000', 5)
+    expect(c).toMatchObject({ recordedDate: TODAY, response: 'Done as planned' })
+    expect((await hrbp.post(`/api/check-ins/${c.id}/undo`, {})).status).toBe(409)
+    expect((await checkIn('IL-1000', 5)).response).toBe('Done as planned')
   })
 })

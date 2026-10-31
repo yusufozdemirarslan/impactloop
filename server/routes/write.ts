@@ -7,7 +7,7 @@ import { addDays, daysBetween, formatDate, isIsoDate } from '../../shared/dates'
 import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, OUTCOME_IDS, OWNERS, measureName } from '../../shared/domain'
 import { requireRole, type AuthUser } from '../auth'
 import { isLate } from '../analysis/checkins'
-import { planQuarters, requiredAfter } from '../analysis/engine'
+import { planQuarters, requiredAfter, typeLabel } from '../analysis/engine'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { plainError } from '../validation'
@@ -263,7 +263,7 @@ export function writeRoutes(s: Services) {
     const id = Number(req.params.id)
     const response = req.body?.response
     if (!CHECK_IN_RESPONSES.includes(response)) return void res.status(400).json({ error: 'Choose Done as planned, Partly done or Not done.' })
-    const c = Number.isInteger(id) ? await s.db.checkIn.findUnique({ where: { id }, include: { intervention: true } }) : null
+    const c = Number.isInteger(id) ? await s.db.checkIn.findUnique({ where: { id }, include: { intervention: { include: { team: true } } } }) : null
     if (!c) return void res.status(404).json({ error: 'No check-in with that id.' })
     if (!(await teamInScope(s, user, c.intervention.teamId))) return void res.status(403).json({ error: 'This check-in is outside your teams.' })
     const st = await s.data.state()
@@ -277,7 +277,34 @@ export function writeRoutes(s: Services) {
     await s.data.bump()
     await s.audit(user.id, 'record check-in', c.interventionId, { number: c.number, response })
     const late = isLate(c.dueDate, st.currentDate, true)
-    res.json({ recordedDate: st.currentDate, late, message: late ? 'Recorded. It counts, and is marked late because it is more than 7 days past due.' : 'Recorded on time.' })
+    // The confirmation names what was recorded, so a tap on the wrong row is noticed (R-02).
+    const what = `${response} for ${typeLabel(c.intervention)} on ${c.intervention.team.name}`
+    res.json({ recordedDate: st.currentDate, late, message: late ? `Recorded: ${what}. It counts, and is marked late because it is more than 7 days past due.` : `Recorded on time: ${what}.` })
+  })
+
+  // A check-in recorded by mistake can be undone until the next quarter's results move the current date on;
+  // the earlier answer stays in the intervention's change history (FR-03), and completion is reassessed.
+  r.post('/check-ins/:id/undo', work, async (req, res) => {
+    const user = userOf(req)
+    const id = Number(req.params.id)
+    const c = Number.isInteger(id) ? await s.db.checkIn.findUnique({ where: { id }, include: { intervention: { include: { team: true } } } }) : null
+    if (!c) return void res.status(404).json({ error: 'No check-in with that id.' })
+    if (!(await teamInScope(s, user, c.intervention.teamId))) return void res.status(403).json({ error: 'This check-in is outside your teams.' })
+    const st = await s.data.state()
+    if (!c.recordedDate || c.recordedDate > st.currentDate) return void res.status(409).json({ error: 'This check-in is not recorded.' })
+    // Only answers recorded in ImpactLoop on the current date; earlier ones may already stand behind a verdict.
+    if (c.recordedDate !== st.currentDate || c.recordedById === null) return void res.status(409).json({ error: `Only check-ins recorded on the current date (${formatDate(st.currentDate)}) can be undone.` })
+    if (c.intervention.stoppedDate) return void res.status(409).json({ error: 'Check-ins ended when the intervention stopped.' })
+    const engine = await s.data.engine()
+    const raw = engine.interventions.get(c.interventionId)
+    if (raw && engine.endDate(raw) <= st.currentDate) return void res.status(409).json({ error: 'Check-ins ended with the final verdict.' })
+    await s.db.$transaction(async (tx) => {
+      await tx.checkIn.update({ where: { id }, data: { recordedDate: null, response: null, recordedById: null } })
+      await tx.interventionChange.create({ data: { interventionId: c.interventionId, changedById: user.id, kind: 'check-in', field: `Check-in ${c.number}`, oldValue: c.response, newValue: null, affectsAssessment: true } })
+      await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
+    })
+    await s.audit(user.id, 'undo check-in', c.interventionId, { number: c.number, response: c.response })
+    res.json({ message: `Undone: ${c.response} for ${typeLabel(c.intervention)} on ${c.intervention.team.name} is no longer recorded.` })
   })
 
   const menuBody = z.object({

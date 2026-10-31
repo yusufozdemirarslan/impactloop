@@ -58,6 +58,8 @@ const ROUTES: RouteCase[] = [
   { method: 'POST', route: '/api/interventions/:id/stop', path: '/api/interventions/IL-1042/stop', roles: WORK, body: { stoppedDate: '2020-01-06' }, admit: 400 },
   { method: 'POST', route: '/api/interventions/:id/categorize', path: '/api/interventions/IL-0995/categorize', roles: ['hrbp'], body: { category: 'Not a menu type' }, admit: 400 },
   { method: 'POST', route: '/api/check-ins/:id', path: '/api/check-ins/{checkIn}', roles: WORK, body: { response: 'Maybe' }, admit: 400 },
+  // {checkIn} is not recorded, so there is nothing to undo.
+  { method: 'POST', route: '/api/check-ins/:id/undo', path: '/api/check-ins/{checkIn}/undo', roles: WORK, admit: 409 },
   { method: 'POST', route: '/api/menu', path: '/api/menu', roles: ['hrbp'], body: {}, admit: 400 },
   { method: 'PATCH', route: '/api/menu/:id', path: '/api/menu/{menu}', roles: ['hrbp'], body: { description: 'x' }, admit: 400 },
   // review.ts (rating and flagging are for the asker only, so the other admitted role gets 404)

@@ -310,7 +310,7 @@ const FIELD_LABELS: Record<string, string> = {
   otherName: 'Name',
   playbookCategory: 'Playbook category',
 }
-const KIND_LABELS: Record<string, string> = { correct: 'Correction', stop: 'Stop', categorize: 'Categorized' }
+const KIND_LABELS: Record<string, string> = { correct: 'Correction', stop: 'Stop', categorize: 'Categorized', 'check-in': 'Check-in undone' }
 
 const asDate = (v: string) => (isIsoDate(v.slice(0, 10)) ? formatShortDate(v.slice(0, 10)) : v)
 
@@ -324,10 +324,13 @@ function changeValue(field: string, v: string | null) {
 
 function describeChange(h: HistoryEntry) {
   if (h.kind === 'stop') return `Stopped as of ${h.to ? asDate(h.to) : 'the stop date'}`
+  // An undone check-in (R-02): the field is its name, such as "Check-in 3".
+  if (h.kind === 'check-in') return `${h.field}: ${h.from ?? 'not recorded'} → ${h.to ?? 'not recorded'}`
   return `${FIELD_LABELS[h.field] ?? h.field}: ${changeValue(h.field, h.from)} → ${changeValue(h.field, h.to)}`
 }
 
 function assessmentNote(h: HistoryEntry) {
+  if (h.kind === 'check-in') return 'Completion is reassessed'
   if (!['focusItem', 'outcome', 'startDate'].includes(h.field)) return null
   if (h.affectsAssessment) return 'The assessment uses the new value'
   return h.field === 'startDate' ? 'The assessment keeps the original start date' : 'The assessment keeps the original; the new measure is exploratory'
@@ -335,7 +338,7 @@ function assessmentNote(h: HistoryEntry) {
 
 function HistoryList({ history }: { history: HistoryEntry[] }) {
   if (!history.length)
-    return <EmptyState title="Nothing corrected or stopped" text="Corrections and stops appear here with the earlier value, the date, and whether the assessment uses the change." />
+    return <EmptyState title="Nothing corrected or stopped" text="Corrections, stops and undone check-ins appear here with the earlier value, the date, and whether the assessment uses the change." />
   return (
     <ol className="divide-y divide-line">
       {history.map((h, i) => (

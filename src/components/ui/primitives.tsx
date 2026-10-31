@@ -203,13 +203,14 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
   const chosen = Math.max(0, options.findIndex((o) => o.value === value))
   const [fade, updateFade] = useEdgeFade(listRef)
   const widths = options.map((o) => `${o.label}${o.count ?? ''}`).join('|')
-  // Only the list moves, never the page.
+  // Only the list moves, never the page, and only when another tab is chosen: a count changing keeps the reader's scroll.
   useEffect(() => {
     const list = listRef.current
     const tab = list?.querySelector<HTMLElement>('[aria-selected="true"]')
     if (list && tab && list.scrollWidth > list.clientWidth) list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2
     updateFade()
-  }, [value, widths, updateFade])
+  }, [value, updateFade])
+  useEffect(updateFade, [widths, updateFade])
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const move = TAB_KEYS[e.key]
     // Keys pressed with Alt, Ctrl or Cmd stay with the browser, so Alt+Left still goes back.

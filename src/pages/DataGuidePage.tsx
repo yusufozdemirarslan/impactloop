@@ -1,11 +1,11 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, CircleSlash, EyeOff, Hourglass, Minus, PauseCircle, ShieldOff, XCircle } from 'lucide-react'
-import { measureMeta, type DataGuideDto, type MetaDto } from '../types'
+import { measureMeta, type DataGuideDto, type FirstRunStep, type MetaDto, type SuccessMetricsDto } from '../types'
 import { useApi } from '../lib/api'
 import { andList, formatChange, formatDate, formatRange, midSentence, plural, quarterLabel } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
 import { Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader, Tabs } from '../components/ui/primitives'
-import { EmptyState, Loadable } from '../components/ui/states'
+import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 
 type Section = 'overview' | 'stories' | 'contract' | 'reports'
 type Truth = DataGuideDto['truth']
@@ -599,6 +599,8 @@ function Reports({ reports, falseStart }: { reports: Report[]; falseStart: Truth
           </table>
         </Card>
       </section>
+
+      <SuccessMetrics />
     </div>
   )
 }
@@ -634,5 +636,130 @@ function ReportRow({ r, open }: { r: Report; open: boolean }) {
       )}
       {facts.more > 0 && <p className="mt-2 text-[12px] text-muted">{facts.more} more figures are in the full report.</p>}
     </Disclosure>
+  )
+}
+
+// ---------------------------------------------------------------- success metrics (R-11)
+
+/** "45 s", "1 min 5 s", "2 min". */
+const duration = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`)
+/** Counts, never percentages: "3 of 5", or "None yet" before there is anything to count. */
+const outOf = (n: number, total: number) => (total ? `${n} of ${total}` : 'None yet')
+
+type MetricRow = [label: string, value: string]
+
+/** PRD Section 10 followed in use, from first-party events with no names, ids or free text (R-11). */
+function SuccessMetrics() {
+  const state = useApi<SuccessMetricsDto>('/success-metrics')
+  const m = state.data
+  return (
+    <section aria-label="Success metrics from use">
+      <h2 className="font-serif text-[22px] leading-tight">Success metrics from use</h2>
+      <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-soft">
+        ImpactLoop records a few actions with no names, ids or free text, so the success metrics in the product requirements can be followed in use. One account holds every
+        role, so the figures count sign-ins and actions, not people. Restating a verdict is still checked with testers.
+      </p>
+      {state.error ? (
+        <ErrorState className="mt-4" error={state.error} onRetry={state.reload} />
+      ) : !m ? (
+        <LoadingState label="Loading the success metrics" className="py-8" />
+      ) : m.events === 0 ? (
+        <EmptyState className="mt-4" title="Nothing measured yet" text="Counts start with the next sign-in." />
+      ) : (
+        <>
+          <Card className="mt-4 px-6">
+            {metricGroups(m).map((g) => (
+              <MetricGroup key={g.title} title={g.title} note={g.note} rows={g.rows} />
+            ))}
+          </Card>
+          {m.activation.signIns < 10 && <p className="mt-2 text-[12px] text-muted">Fewer than 10 sign-ins so far, so read these as early counts, not rates.</p>}
+        </>
+      )}
+    </section>
+  )
+}
+
+/** The five groups, each counted on the server (server/analysis/successMetrics.ts) and only worded here. */
+function metricGroups({ activation: a, logging: l, checkIns: c, filters: f, firstRun }: SuccessMetricsDto): { title: string; note: string; rows: MetricRow[] }[] {
+  const reached = (step: FirstRunStep) => firstRun.find((x) => x.step === step)?.signIns ?? 0
+  const shown = reached('shown')
+  return [
+    {
+      title: 'Opening a verdict',
+      note: 'Sign-ins as an HR business partner or manager, and whether an intervention page or Ask answer with a verdict followed in the same session.',
+      rows: [
+        ['Sign-ins', String(a.signIns)],
+        ['Opened a verdict in the same session', outOf(a.openedVerdict, a.signIns)],
+        ['Within 10 minutes of signing in', outOf(a.within10Minutes, a.signIns)],
+        ['Verdicts opened (intervention page · Ask)', `${a.fromDetail} · ${a.fromAsk}`],
+        ['Showing a meaningful improvement', outOf(a.improvements, a.verdictsOpened)],
+      ],
+    },
+    {
+      title: 'Logging an intervention',
+      note: 'Time from opening Log intervention to saving it. The product requirements’ target is at least 8 of 10 first-time users under two minutes, with a median under two minutes.',
+      rows: [
+        ['Saves', String(l.saves)],
+        ...l.byDevice.flatMap((d): MetricRow[] => {
+          const prefix = d.device === 'phone' ? 'On a phone' : 'On a computer'
+          return [
+            [`${prefix}: median time`, d.medianSeconds === null ? 'No timed saves yet' : `${duration(d.medianSeconds)} from ${plural(d.timed, 'save')}`],
+            [`${prefix}: under two minutes`, outOf(d.underTwoMinutes, d.timed)],
+          ]
+        }),
+        ['Filled from a description', outOf(l.withAiFill, l.saves)],
+      ],
+    },
+    {
+      title: 'Check-in answers',
+      note: 'Answers recorded in ImpactLoop. An undone answer is a correction, such as a mis-tap.',
+      rows: [
+        ['Recorded', String(c.recorded)],
+        ...c.responses.map((r): MetricRow => [r.response, outOf(r.count, c.recorded)]),
+        ['Marked late', outOf(c.late, c.recorded)],
+        ['Recorded on a phone', outOf(c.onPhone, c.recorded)],
+        // A plain count: an undone answer may have been recorded before measuring began.
+        ['Undone', String(c.undone)],
+      ],
+    },
+    {
+      title: 'Narrowing the interventions list',
+      note: 'Counted when the list opens and each time a view or filter changes. Typed team names are never recorded, only that a search was used.',
+      rows: [
+        ['List views', String(f.listViews)],
+        ['With a result chosen', outOf(f.withResult, f.listViews)],
+        ['Meaningful improvement chosen', outOf(f.improvements, f.listViews)],
+        ['With a team search', outOf(f.searched, f.listViews)],
+      ],
+    },
+    {
+      title: 'First-run path',
+      note: 'Sign-ins that reached each step of the Start here card on Home.',
+      rows: [
+        ['Card shown', String(shown)],
+        ['Opened the example verdict', outOf(reached('verdict'), shown)],
+        ['Opened Ask with the example question', outOf(reached('ask'), shown)],
+        ['Opened Log intervention', outOf(reached('log'), shown)],
+        ['Dismissed the card', outOf(reached('dismissed'), shown)],
+      ],
+    },
+  ]
+}
+
+/** One group in the evaluation reports' two-column row style. */
+function MetricGroup({ title, note, rows }: { title: string; note: string; rows: MetricRow[] }) {
+  return (
+    <div className="border-t border-line py-5 first:border-t-0">
+      <h3 className="font-sans text-[15px] font-semibold text-ink">{title}</h3>
+      <p className="mt-0.5 max-w-3xl text-[13px] text-muted">{note}</p>
+      <dl className="mt-2 grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex items-baseline justify-between gap-4 border-b border-line py-2 text-sm">
+            <dt className="text-ink-soft">{label}</dt>
+            <dd className="tabular text-right font-semibold text-ink">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   )
 }

@@ -86,9 +86,9 @@ export function ButtonLink({ to, variant = 'primary', size = 'md', children, cla
   )
 }
 
-export function TextLink({ to, children, className }: { to: string; children: ReactNode; className?: string }) {
+export function TextLink({ to, children, className, onClick }: { to: string; children: ReactNode; className?: string; onClick?: () => void }) {
   return (
-    <Link to={to} className={cx('inline-flex items-center gap-1 text-sm font-semibold text-brand-strong', className)}>
+    <Link to={to} onClick={onClick} className={cx('inline-flex items-center gap-1 text-sm font-semibold text-brand-strong', className)}>
       {children}
       <ArrowRight className="h-3.5 w-3.5" aria-hidden />
     </Link>

@@ -15,6 +15,7 @@ import type { Config } from './env'
 import { adminRoutes } from './routes/admin'
 import { askRoutes } from './routes/ask'
 import { authRoutes } from './routes/auth'
+import { metricRoutes } from './routes/metrics'
 import { readRoutes } from './routes/read'
 import { reviewRoutes } from './routes/review'
 import { summaryRoutes } from './routes/summaries'
@@ -78,7 +79,7 @@ export async function createApp(opts: AppOptions) {
   app.get('/api/health', (_req, res) => void res.json({ ok: true }))
   app.use('/api', sameOriginJson)
   app.use('/api/auth', authRoutes(services, passport))
-  app.use('/api', readRoutes(services), writeRoutes(services), reviewRoutes(services), adminRoutes(services), summaryRoutes(services), askRoutes(services))
+  app.use('/api', readRoutes(services), writeRoutes(services), reviewRoutes(services), adminRoutes(services), summaryRoutes(services), askRoutes(services), metricRoutes(services))
   app.use('/api', (_req, res) => void res.status(404).json({ error: 'Not found.' }))
 
   // ---------- The React app ----------

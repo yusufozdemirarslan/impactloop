@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, Circ
 import { LOCK_DAYS, MAX_FUTURE_START_DAYS, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, formatShortDate, plural } from '../lib/format'
+import { useTrack } from '../lib/metrics'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, Select, SuppressedPanel, Tabs, TextLink, cx } from '../components/ui/primitives'
@@ -27,6 +28,8 @@ export default function InterventionDetailPage() {
 
 function InterventionLoader({ id }: { id: string }) {
   const state = useApi<InterventionDetailDto>(`/interventions/${encodeURIComponent(id)}`)
+  // R-11: one verdict view per opened page, once it has loaded; the server looks up what it showed and keeps no id.
+  useTrack(state.data ? { event: 'verdict_viewed', source: 'detail', interventionId: state.data.intervention.id } : null)
   if (state.error && (state.error.status === 403 || state.error.status === 404))
     return (
       <Container className="py-10">

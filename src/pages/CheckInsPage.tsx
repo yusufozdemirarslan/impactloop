@@ -5,6 +5,7 @@ import { daysBetween } from '../../shared/dates'
 import { CHECK_IN_RESPONSES, LATE_DAYS, type CheckInResponse, type CheckInRowDto, type CheckInsDto } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, formatShortDate, plural } from '../lib/format'
+import { deviceKind } from '../lib/metrics'
 import { Button, ButtonLink, Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
@@ -91,7 +92,8 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
   const record = async (row: CheckInRowDto, response: CheckInResponse) => {
     busyWith(row, response)
     try {
-      const res = await api<RecordedDto>(`/check-ins/${row.id}`, { body: { response } })
+      // The device only feeds the success metrics (R-11).
+      const res = await api<RecordedDto>(`/check-ins/${row.id}`, { body: { response, device: deviceKind() } })
       setTouched((t) => ({ ...t, [row.id]: row }))
       setRecorded((r) => ({ ...r, [row.id]: { response, late: res.late } }))
       toast(res.message)
@@ -113,7 +115,7 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
         return next
       })
     try {
-      const res = await api<UndoneDto>(`/check-ins/${row.id}/undo`, { body: {} })
+      const res = await api<UndoneDto>(`/check-ins/${row.id}/undo`, { body: { device: deviceKind() } })
       forget()
       toast(res.message)
       reload()

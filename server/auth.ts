@@ -7,6 +7,7 @@ import { Passport } from 'passport'
 import { Strategy as LocalStrategy } from 'passport-local'
 import { CAN_ASK, ROLE_HOME, ROLE_SCREENS } from '../shared/access'
 import { ROLE_LABELS, type Role } from '../shared/domain'
+import type { Device } from '../shared/metrics'
 import type { SessionUser } from '../shared/types'
 import type { Db } from './db'
 
@@ -41,6 +42,11 @@ declare module 'express-session' {
   interface SessionData {
     /** The role an all-roles account switched to; signing in again starts from its own role. */
     activeRole?: Role
+    /** A random key for this visit's success-metric events and when the visit began, set at sign-in (R-11); never the session id. */
+    visit?: string
+    signedInAt?: number
+    /** The Log form this session last opened (R-11): when, on what device, and whether the AI fill was used since. */
+    logForm?: { openedAt: number; device: Device; aiFill: boolean }
   }
 }
 

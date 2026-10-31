@@ -1,6 +1,7 @@
 // Response shapes of the JSON API, shared by the server and the front end.
 import type { dashboard, leaderDashboard, PlaybookCell, SummaryFacts, teamResults } from '../server/analysis/reports'
-import type { FunctionName, ItemId, OutcomeDef, Role } from './domain'
+import type { CheckInResponse, FunctionName, ItemId, OutcomeDef, Role } from './domain'
+import type { Device, FirstRunStep } from './metrics'
 import type { Assessment, CheckInDto, InterventionChart, InterventionSummary, SessionUser, TeamSummary, TrendPoint } from './types'
 
 export type { PlaybookCell, SummaryFacts }
@@ -264,4 +265,15 @@ export interface DataGuideDto {
   }
   contract: Record<string, { file: string; description: string; columns: { name: string; type: string; required: boolean; description: string; unit?: string; allowed?: string[]; min?: number; max?: number }[] }>
   reports: { id: number; kind: string; passed: boolean; createdAt: string; summary: Record<string, unknown> }[]
+}
+
+/** GET /api/success-metrics (reviewers, R-11): counts only, never shares. */
+export interface SuccessMetricsDto {
+  /** Measured rows: sign-ins with a visit key, plus events. 0 until anything is measured. */
+  events: number
+  activation: { signIns: number; openedVerdict: number; within10Minutes: number; verdictsOpened: number; fromDetail: number; fromAsk: number; improvements: number }
+  logging: { saves: number; withAiFill: number; byDevice: { device: Device; timed: number; medianSeconds: number | null; underTwoMinutes: number }[] }
+  checkIns: { recorded: number; responses: { response: CheckInResponse; count: number }[]; late: number; onPhone: number; undone: number }
+  filters: { listViews: number; withResult: number; improvements: number; searched: number }
+  firstRun: { step: FirstRunStep; signIns: number }[]
 }

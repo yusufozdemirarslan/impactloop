@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
-import { measureName, VERDICT_LABELS, type InterventionsDto, type ShownIntervention } from '../types'
+import { measureName, VERDICT_LABELS, type InterventionsDto, type InterventionView, type ShownIntervention } from '../types'
 import { useApi } from '../lib/api'
 import { formatShortDate, plural } from '../lib/format'
+import { useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, ButtonLink, Card, Container, PageHeader, SearchField, Select, Tabs } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { ConfidenceMeter, TierBadge, VerdictBadge } from '../components/ui/verdict'
 
-type View = 'all' | 'verdicts' | 'waiting' | 'attention' | 'ended'
+/** The same views the success metrics accept (shared/metrics.ts), so the two cannot drift. */
+type View = InterventionView
 
 const VIEWS: { value: View; label: string; empty: { title: string; text: string } }[] = [
   { value: 'all', label: 'All', empty: { title: 'No interventions match these filters', text: 'Pick another intervention type.' } },
@@ -64,6 +66,8 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   // The box keeps its own text and copies it to the URL: the router applies URL changes later, so a box
   // bound straight to the URL could drop keystrokes.
   const [team, setTeam] = useState(() => (searchable ? (params.get('team') ?? '') : ''))
+  // R-11: how the list is narrowed, once when it opens and on each change; never the typed team, only whether a search is in use.
+  useTrack({ event: 'interventions_filtered', view: view.value, result, type, searched: team.trim() !== '' })
   const setParam = (key: 'view' | 'unit' | 'type' | 'result' | 'team', value: string) => {
     // Build on the live URL: the router's copy can lag a render behind a quick second change.
     const next = new URLSearchParams(window.location.search)

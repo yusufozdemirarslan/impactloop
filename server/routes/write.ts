@@ -10,6 +10,7 @@ import { isLate } from '../analysis/checkins'
 import { planQuarters, requiredAfter, typeLabel } from '../analysis/engine'
 import type { Services } from '../services'
 import { userOf } from '../services'
+import { changeSession, deviceOf, recordMetric } from '../services/metrics'
 import { plainError } from '../validation'
 import { scopedIntervention, teamInScope } from './read'
 
@@ -173,6 +174,13 @@ export function writeRoutes(s: Services) {
       const audience = (await s.teamAudience(c.teamId)).filter((id) => id !== user.id)
       await s.notify(audience, 'logged', `${b.type === 'Other' ? `Other: ${b.otherName}` : b.type} was logged for Team ${c.teamId}.`, `/interventions/${c.id}`)
     }
+    // R-11: time to log, measured from the form opening this session last reported (log_form_opened); one event per save.
+    // A refused save records nothing and keeps the opening, so a corrected save is timed from the first open.
+    const form = req.session.logForm
+    await recordMetric(s, req, 'log_saved', { durationSeconds: form ? Math.round((Date.now() - form.openedAt) / 1000) : null, teamCount: created.length, device: form?.device ?? null, aiFillUsed: form?.aiFill ?? false })
+    await changeSession(req, () => {
+      delete req.session.logForm
+    })
     res.status(201).json({ created })
   })
 
@@ -277,6 +285,8 @@ export function writeRoutes(s: Services) {
     await s.data.bump()
     await s.audit(user.id, 'record check-in', c.interventionId, { number: c.number, response })
     const late = isLate(c.dueDate, st.currentDate, true)
+    // R-11: the answer mix, lateness and device; an unknown device is stored as null, never refused.
+    await recordMetric(s, req, 'checkin_recorded', { response, late, device: deviceOf(req.body?.device) })
     // The confirmation names what was recorded, so a tap on the wrong row is noticed (R-02).
     const what = `${response} for ${typeLabel(c.intervention)} on ${c.intervention.team.name}`
     res.json({ recordedDate: st.currentDate, late, message: late ? `Recorded: ${what}. It counts, and is marked late because it is more than 7 days past due.` : `Recorded on time: ${what}.` })
@@ -304,6 +314,7 @@ export function writeRoutes(s: Services) {
       await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
     })
     await s.audit(user.id, 'undo check-in', c.interventionId, { number: c.number, response: c.response })
+    await recordMetric(s, req, 'checkin_undone', { response: c.response, device: deviceOf(req.body?.device) })
     res.json({ message: `Undone: ${c.response} for ${typeLabel(c.intervention)} on ${c.intervention.team.name} is no longer recorded.` })
   })
 

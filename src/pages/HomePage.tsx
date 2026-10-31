@@ -2,9 +2,10 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { AlertCircle, ArrowRight, Ban, ChevronDown, CircleHelp, ClipboardCheck, EyeOff, Tag, X } from 'lucide-react'
 import { screenForPath } from '../../shared/access'
-import type { DashboardDto, ShownAssessment, ShownIntervention, StartHereDto, TeamDashboardDto, UnitDashboardDto } from '../types'
+import type { DashboardDto, FirstRunStep, ShownAssessment, ShownIntervention, StartHereDto, TeamDashboardDto, UnitDashboardDto } from '../types'
 import { useApi } from '../lib/api'
 import { formatShortDate, pct, plural } from '../lib/format'
+import { track, useTrack } from '../lib/metrics'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, ButtonLink, Card, CardHeader, Chip, Container, Eyebrow, PageHeader, StatTile, TextLink } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
@@ -88,12 +89,16 @@ function StartHere({ example }: { example: StartHereDto }) {
   const key = startHereKey(user.id)
   const [dismissed, setDismissed] = useState(() => startHereDismissed(key))
   const ref = useRef<HTMLElement>(null)
-  const steps: { label: string; to: string; link: string }[] = []
-  if (user.screens.includes('interventions')) steps.push({ label: 'See a verdict', to: `/interventions/${example.interventionId}`, link: `${example.typeLabel} on ${example.teamName}` })
-  if (user.canAsk) steps.push({ label: 'Ask about it in your own words', to: `/ask?q=${encodeURIComponent(example.question)}`, link: `“${example.question}”` })
-  if (user.screens.includes('log')) steps.push({ label: 'Record what a team commits to', to: '/log', link: 'Log intervention' })
-  if (dismissed || steps.length === 0) return null
+  const steps: { label: string; to: string; link: string; step: FirstRunStep }[] = []
+  if (user.screens.includes('interventions')) steps.push({ label: 'See a verdict', to: `/interventions/${example.interventionId}`, link: `${example.typeLabel} on ${example.teamName}`, step: 'verdict' })
+  if (user.canAsk) steps.push({ label: 'Ask about it in your own words', to: `/ask?q=${encodeURIComponent(example.question)}`, link: `“${example.question}”`, step: 'ask' })
+  if (user.screens.includes('log')) steps.push({ label: 'Record what a team commits to', to: '/log', link: 'Log intervention', step: 'log' })
+  const hidden = dismissed || steps.length === 0
+  // R-11: how far newcomers follow the card: once each time Home shows it, then its links and the dismissal.
+  useTrack(hidden ? null : { event: 'first_run_step', step: 'shown' })
+  if (hidden) return null
   const dismiss = () => {
+    track({ event: 'first_run_step', step: 'dismissed' })
     // Keyboard users keep their place: focus moves to the first link after the card.
     ref.current?.nextElementSibling?.querySelector<HTMLElement>('a, button')?.focus()
     setDismissed(true)
@@ -122,7 +127,7 @@ function StartHere({ example }: { example: StartHereDto }) {
             </span>
             <span className="min-w-0">
               <span className="block text-[13px] leading-5 text-ink-soft">{s.label}</span>
-              <TextLink to={s.to} className="mt-0.5">
+              <TextLink to={s.to} className="mt-0.5" onClick={() => track({ event: 'first_run_step', step: s.step })}>
                 {s.link}
               </TextLink>
             </span>

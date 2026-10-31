@@ -3,6 +3,7 @@ import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Loader2, Search,
 import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OWNERS, type MetaDto } from '../types'
 import { api, ApiError } from '../lib/api'
 import { formatDate } from '../lib/format'
+import { deviceKind, useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
@@ -129,6 +130,10 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const today = meta.currentDate
   const maxStart = addDays(today, MAX_FUTURE_START_DAYS)
   const minStart = addDays(today, -365)
+
+  // R-11: the form opened; the server times the save from here (log_saved). The device is read once, so a rotated phone does not restart the clock.
+  const [device] = useState(deviceKind)
+  useTrack({ event: 'log_form_opened', device })
 
   const [type, setType] = useState('')
   const [otherName, setOtherName] = useState('')

@@ -9,6 +9,7 @@ import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
 import { LlmError } from '../agent/llm'
 import type { Services } from '../services'
 import { userOf } from '../services'
+import { changeSession, recordMetric, verdictView } from '../services/metrics'
 
 export function askRoutes(s: Services) {
   const r = Router()
@@ -20,7 +21,13 @@ export function askRoutes(s: Services) {
     const question = typeof req.body?.question === 'string' ? req.body.question : ''
     const conversationId = typeof req.body?.conversationId === 'string' ? req.body.conversationId : undefined
     try {
-      res.json(await ask(s, userOf(req), question, conversationId))
+      const answer = await ask(s, userOf(req), question, conversationId)
+      // R-11: an answer that shows a result card counts as a verdict view (its first labeled card, else its first card).
+      // Only verdict and completion answers show cards (src/pages/AskPage.tsx); answers reopened from history are not counted.
+      const cards = answer.answerType === 'verdict' || answer.answerType === 'completion' ? (answer.verdicts ?? []) : []
+      const card = cards.find((v) => v.assessment.label) ?? cards[0]
+      if (card) await recordMetric(s, req, 'verdict_viewed', verdictView(req, 'ask', card.assessment))
+      res.json(answer)
     } catch (e) {
       if (e instanceof AskError) return void res.status(e.status).json({ error: e.message, code: e.code })
       next(e)
@@ -82,6 +89,10 @@ export function askRoutes(s: Services) {
         .safeParse(JSON.parse(out.content ?? '{}'))
       if (!parsed.success) return void res.status(502).json({ error: 'The AI could not fill the form. Fill it in directly.' })
       await s.audit(user.id, 'ai form fill', undefined, { fields: Object.entries(parsed.data).filter(([, v]) => v !== null).map(([k]) => k) })
+      // R-11: the save that follows counts as filled from a description.
+      await changeSession(req, () => {
+        if (req.session.logForm) req.session.logForm.aiFill = true
+      })
       res.json({ fields: { ...parsed.data, team_ids: parsed.data.team_ids.filter((t) => scope.teamIds.has(t)) }, note: 'Check each field before saving. Your description was not stored.' })
     } catch (e) {
       const limit = e instanceof LlmError && e.kind === 'limit'

@@ -57,6 +57,15 @@ test.describe('phone width', () => {
     })
   }
 
+  test('/ask puts the question box on the first screen, before the suggested questions', async ({ page }) => {
+    await signIn(page, 'sam')
+    await expectScreen(page, '/ask')
+    const box = (await page.getByLabel('Your question').boundingBox())!
+    expect(box.y + box.height, 'the question box ends below the first screen').toBeLessThanOrEqual(844)
+    const suggestions = (await page.getByRole('region', { name: 'Suggested questions' }).boundingBox())!
+    expect(suggestions.y, 'the suggested questions come after the question box').toBeGreaterThan(box.y + box.height)
+  })
+
   test('the main navigation reaches every screen, and the synthetic label and date stay readable', async ({ page }) => {
     // The HR business partner has the longest navigation (seven items).
     await signIn(page, 'jordan')
@@ -76,6 +85,14 @@ test.describe('phone width', () => {
     const help = (await page.getByRole('link', { name: 'Help' }).boundingBox())!
     expect(Math.min(help.width, help.height), 'Help is under 24 by 24 px').toBeGreaterThanOrEqual(24)
   })
+})
+
+test('Ask keeps the suggested questions beside the conversation on a computer', async ({ page }) => {
+  await signIn(page, 'sam')
+  await expectScreen(page, '/ask')
+  const suggestions = (await page.getByRole('region', { name: 'Suggested questions' }).boundingBox())!
+  const conversation = (await page.getByRole('region', { name: 'Conversation', exact: true }).boundingBox())!
+  expect(suggestions.x + suggestions.width, 'the suggestions sit left of the conversation').toBeLessThanOrEqual(conversation.x)
 })
 
 test.describe('narrow phone width', () => {

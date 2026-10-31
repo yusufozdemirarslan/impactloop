@@ -128,19 +128,24 @@ export default function AskPage() {
 
   return (
     <Container className="grid grid-cols-1 gap-10 pt-10 lg:grid-cols-[300px_minmax(0,1fr)]">
-      {/* Left: title and suggested questions, kept in view while the conversation scrolls. */}
-      <div className="min-w-0 lg:sticky lg:top-[92px] lg:self-start">
-        <Eyebrow tone="brand">Ask ImpactLoop</Eyebrow>
-        <h1 className="mt-2 font-serif text-[32px] leading-tight">Ask about your interventions</h1>
-        <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-          Answers cover {user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Please don&rsquo;t type names.
-        </p>
-        {thread.length > 0 && (
-          <Button variant="secondary" size="sm" className="mt-5" onClick={startOver} disabled={busy}>
-            <Plus className="h-4 w-4" aria-hidden /> New conversation
-          </Button>
-        )}
-        <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} />
+      {/* Left: title and suggested questions, kept in view while the conversation scrolls. Below lg the column
+          dissolves, so phones read the title, then the conversation and question box, then the suggestions (R-06). */}
+      <div className="contents min-w-0 lg:sticky lg:top-[92px] lg:block lg:self-start">
+        <div className="min-w-0">
+          <Eyebrow tone="brand">Ask ImpactLoop</Eyebrow>
+          <h1 className="mt-2 font-serif text-[32px] leading-tight">Ask about your interventions</h1>
+          <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+            Answers cover {user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Please don&rsquo;t type names.
+          </p>
+          {thread.length > 0 && (
+            <Button variant="secondary" size="sm" className="mt-5" onClick={startOver} disabled={busy}>
+              <Plus className="h-4 w-4" aria-hidden /> New conversation
+            </Button>
+          )}
+        </div>
+        <div className="order-last min-w-0 lg:mt-8">
+          <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} />
+        </div>
       </div>
 
       {/* Right: the conversation in chat order, with the question box at the bottom. */}
@@ -180,9 +185,10 @@ export default function AskPage() {
               readOnly={busy}
               rows={1}
               maxLength={500}
+              enterKeyHint="send"
               placeholder={awaitingClarification ? 'Answer the question above' : 'Ask about an intervention, a team, or the playbook'}
               aria-describedby="ask-hint"
-              className="field-sizing-content max-h-48 min-h-12 min-w-0 flex-1 resize-none bg-transparent py-3 text-[15px] leading-6 text-ink outline-none placeholder:text-muted"
+              className="field-sizing-content max-h-48 min-h-12 min-w-0 flex-1 resize-none bg-transparent py-3 text-base leading-6 text-ink outline-none placeholder:text-muted sm:text-[15px]"
             />
             <button
               type="submit"
@@ -229,7 +235,7 @@ function Suggestions({
   busy: boolean
 }) {
   return (
-    <section aria-label="Suggested questions" className="mt-8">
+    <section aria-label="Suggested questions">
       <Eyebrow className="mb-2">Suggested questions</Eyebrow>
       {state.error ? (
         <ErrorState error={state.error} onRetry={state.reload} />

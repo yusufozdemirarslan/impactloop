@@ -16,9 +16,9 @@ export const ROLE_HOME: Record<Role, string> = { hrbp: '/', manager: '/', leader
 
 export const CAN_ASK: Record<Role, boolean> = { hrbp: true, manager: true, leader: false, reviewer: false, admin: false }
 
-/** The screen a page path belongs to, or null for unknown paths. */
+/** The screen a page path belongs to, or null for unknown paths. A query string (such as a filter) is ignored. */
 export function screenForPath(path: string): Screen | null {
-  const p = path.replace(/\/+$/, '') || '/'
+  const p = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
   if (p === '/') return 'home'
   if (p === '/ask') return 'ask'
   if (p === '/interventions' || /^\/interventions\/IL-\d{4,}$/.test(p)) return 'interventions'

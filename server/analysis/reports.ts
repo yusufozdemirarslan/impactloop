@@ -94,7 +94,8 @@ export function dashboard(engine: Engine, teamIds: Set<string>, canCategorize = 
   })
   const notices = rows.flatMap((r) => {
     const out: { kind: string; title: string; text: string; link: string; interventionId: string }[] = []
-    if (r.overdue > 0) out.push({ kind: 'overdue', title: `${r.overdue} overdue check-in${r.overdue === 1 ? '' : 's'}`, text: `${r.typeLabel} on ${r.teamName}, started ${formatShortDate(r.startDate)}. Completion stays unknown until it is recorded.`, link: '/check-ins', interventionId: r.id })
+    // The link opens Check-ins at this intervention's rows, marked, instead of the whole list.
+    if (r.overdue > 0) out.push({ kind: 'overdue', title: `${r.overdue} overdue check-in${r.overdue === 1 ? '' : 's'}`, text: `${r.typeLabel} on ${r.teamName}, started ${formatShortDate(r.startDate)}. Completion stays unknown until it is recorded.`, link: `/check-ins?intervention=${r.id}`, interventionId: r.id })
     else if (r.assessment.state === 'not-carried-out') out.push({ kind: 'not-carried-out', title: 'Not carried out', text: `${r.typeLabel} on ${r.teamName} was mostly not done. Complete or re-plan it before assessing.`, link: `/interventions/${r.id}`, interventionId: r.id })
     // A missing check-in can be recorded only while check-ins are open (FR-03).
     else if (r.assessment.state === 'completion-unknown' && r.checkInsOpen) out.push({ kind: 'completion-unknown', title: 'Completion unknown', text: `${r.typeLabel} on ${r.teamName}. Record the missing check-in.`, link: `/interventions/${r.id}`, interventionId: r.id })

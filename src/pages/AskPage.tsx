@@ -537,7 +537,7 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
       )}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <TextLink to={`/interventions/${v.interventionId}`}>Open intervention</TextLink>
-        {a.state === 'completion-unknown' && user.screens.includes('checkins') && <TextLink to="/check-ins">Record the check-in</TextLink>}
+        {a.state === 'completion-unknown' && user.screens.includes('checkins') && <TextLink to={`/check-ins?intervention=${v.interventionId}`}>Record the check-in</TextLink>}
       </div>
     </section>
   )

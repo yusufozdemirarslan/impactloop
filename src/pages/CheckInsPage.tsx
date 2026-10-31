@@ -1,11 +1,11 @@
-import { useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { CheckCircle2, ChevronDown, Clock, Loader2 } from 'lucide-react'
 import { daysBetween } from '../../shared/dates'
 import { CHECK_IN_RESPONSES, LATE_DAYS, type CheckInResponse, type CheckInRowDto, type CheckInsDto } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, formatShortDate, plural } from '../lib/format'
-import { Button, ButtonLink, Card, CardHeader, Chip, Container, Eyebrow, PageHeader } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -65,6 +65,19 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
   const overdueLeft = overdue.filter((c) => !recorded[c.id]).length
   const started = data.history.length > 0 || overdue.length > 0
 
+  // A Home notice opens this page at its intervention's check-ins (R-03): they are marked, and the first takes focus.
+  const [params] = useSearchParams()
+  const marked = params.get('intervention')
+  const isMarked = (c: CheckInRowDto) => c.intervention.id === marked
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const first = list.current?.querySelector<HTMLElement>('li[data-highlight] a')
+    if (!first) return
+    first.focus({ preventScroll: true })
+    first.scrollIntoView({ block: 'center' })
+    // Only on arrival: reloads after recording keep focus where the user is.
+  }, [marked])
+
   const busyWith = (row: CheckInRowDto, what: CheckInResponse | 'undo' | null) =>
     setPending((p) => {
       const next = { ...p }
@@ -114,7 +127,7 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
   }
 
   const dueRow = (c: CheckInRowDto) => (
-    <DueRow key={c.id} row={c} currentDate={data.currentDate} sending={pending[c.id]} recorded={recorded[c.id]} onRecord={(r) => record(c, r)} onUndo={() => undo(c)} />
+    <DueRow key={c.id} row={c} currentDate={data.currentDate} sending={pending[c.id]} recorded={recorded[c.id]} highlighted={isMarked(c)} onRecord={(r) => record(c, r)} onUndo={() => undo(c)} />
   )
 
   return (
@@ -140,7 +153,7 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
       </section>
 
       <div className="mt-10 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_400px]">
-        <div className="space-y-8">
+        <div ref={list} className="space-y-8">
           <Card>
             <CardHeader eyebrow="Overdue" title={overdueLeft ? `${plural(overdueLeft, 'check-in')} to catch up on` : 'Nothing overdue'} />
             {overdue.length ? (
@@ -153,7 +166,7 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
             )}
           </Card>
           {/* Overdue work leads: while any is left, the upcoming list waits under its count (R-02). */}
-          <details open={overdueLeft === 0} className="group rounded-sm border border-line bg-canvas">
+          <details open={overdueLeft === 0 || upcoming.some(isMarked)} className="group rounded-sm border border-line bg-canvas">
             <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">
                 <span className="eyebrow mb-1 block">Upcoming</span>
@@ -206,6 +219,7 @@ function DueRow({
   currentDate,
   sending,
   recorded,
+  highlighted,
   onRecord,
   onUndo,
 }: {
@@ -213,13 +227,19 @@ function DueRow({
   currentDate: string
   sending?: CheckInResponse | 'undo'
   recorded?: Recorded
+  highlighted: boolean
   onRecord: (response: CheckInResponse) => void
   onUndo: () => void
 }) {
   const { intervention: iv } = row
   const busy = sending !== undefined
   return (
-    <li className="flex flex-col gap-4 px-6 py-5 md:flex-row md:items-center md:justify-between md:gap-6">
+    <li
+      data-highlight={highlighted || undefined}
+      aria-current={highlighted || undefined}
+      // A marked row gets the brand bar used for next steps; the tint alone is too faint to find.
+      className={cx('flex flex-col gap-4 py-5 md:flex-row md:items-center md:justify-between md:gap-6', highlighted ? 'border-l-[3px] border-l-brand bg-brand-tint pl-[21px] pr-6' : 'px-6')}
+    >
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Link to={`/interventions/${iv.id}`} className="text-[15px] font-semibold">

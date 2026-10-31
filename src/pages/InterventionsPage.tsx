@@ -1,10 +1,12 @@
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
-import { measureName, type InterventionsDto, type ShownIntervention } from '../types'
+import { measureName, VERDICT_LABELS, type InterventionsDto, type ShownIntervention } from '../types'
 import { useApi } from '../lib/api'
 import { formatShortDate, plural } from '../lib/format'
+import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Card, Container, PageHeader, Select, Tabs } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, Container, PageHeader, SearchField, Select, Tabs } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { ConfidenceMeter, TierBadge, VerdictBadge } from '../components/ui/verdict'
 
@@ -54,17 +56,36 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   const view = VIEWS.find((v) => v.value === params.get('view')) ?? VIEWS[0]
   const unit = (isHrbp && units.find((u) => u === params.get('unit'))) || 'all'
   const type = types.find((t) => t === params.get('type')) ?? 'all'
-  const setParam = (key: 'view' | 'unit' | 'type', value: string) => {
+  // Result and team narrow the list to what is ready to decide on (R-03); teams keep their alphabetical order.
+  // While reviewers pause verdicts there are no labels, so there is no result filter either.
+  const paused = meta.modes.pauseVerdicts
+  const result = (!paused && VERDICT_LABELS.find((l) => l === params.get('result'))) || 'all'
+  const searchable = new Set(rows.map((iv) => iv.teamId)).size > TEAM_SEARCH_ABOVE
+  // The box keeps its own text and copies it to the URL: the router applies URL changes later, so a box
+  // bound straight to the URL could drop keystrokes.
+  const [team, setTeam] = useState(() => (searchable ? (params.get('team') ?? '') : ''))
+  const setParam = (key: 'view' | 'unit' | 'type' | 'result' | 'team', value: string) => {
     // Build on the live URL: the router's copy can lag a render behind a quick second change.
     const next = new URLSearchParams(window.location.search)
-    if (value === 'all') next.delete(key)
+    if (value === 'all' || value === '') next.delete(key)
     else next.set(key, value)
     setParams(next, { replace: true })
   }
+  const searchTeam = (v: string) => {
+    setTeam(v)
+    setParam('team', v.trim())
+  }
+  const showAll = () => {
+    setTeam('')
+    setParams({}, { replace: true })
+  }
 
-  const filtered = rows.filter((iv) => (unit === 'all' || iv.unitName === unit) && (type === 'all' || iv.type === type))
+  const filtered = rows.filter(
+    (iv) => (unit === 'all' || iv.unitName === unit) && (type === 'all' || iv.type === type) && (result === 'all' || iv.assessment.label === result) && teamMatches(iv.teamName, team),
+  )
   const shown = filtered.filter((iv) => inView(iv, view.value))
-  const emptyText = view.value === 'all' && isHrbp ? 'Pick another unit or intervention type.' : view.empty.text
+  const filtering = unit !== 'all' || type !== 'all' || result !== 'all' || team.trim() !== ''
+  const emptyText = filtering ? 'Change or clear the filters above, or show every intervention.' : view.empty.text
 
   return (
     <Container>
@@ -102,6 +123,16 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
               options={VIEWS.map((v) => ({ value: v.value, label: v.label, count: filtered.filter((iv) => inView(iv, v.value)).length }))}
             />
             <div className="flex flex-wrap gap-4 pb-2">
+              {searchable && <SearchField label="Team" value={team} onChange={searchTeam} placeholder="For example, Team C" className="w-52" />}
+              {!paused && (
+                <Select
+                  label="Result"
+                  value={result}
+                  onChange={(v) => setParam('result', v)}
+                  options={[{ value: 'all', label: 'All results' }, ...VERDICT_LABELS.map((l) => ({ value: l, label: l }))]}
+                  className="w-56"
+                />
+              )}
               {isHrbp && (
                 <Select label="Unit" value={unit} onChange={(v) => setParam('unit', v)} options={[{ value: 'all', label: 'All units' }, ...units.map((u) => ({ value: u, label: u }))]} className="w-48" />
               )}
@@ -120,7 +151,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
               title={view.empty.title}
               text={emptyText}
               action={
-                <Button variant="secondary" size="sm" onClick={() => setParams({}, { replace: true })}>
+                <Button variant="secondary" size="sm" onClick={showAll}>
                   Show all interventions
                 </Button>
               }

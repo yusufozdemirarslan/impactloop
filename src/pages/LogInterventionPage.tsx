@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Loader2, Sparkles } from 'lucide-react'
+import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Loader2, Search, Sparkles } from 'lucide-react'
 import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, OWNERS, type MetaDto } from '../types'
 import { api, ApiError } from '../lib/api'
 import { formatDate } from '../lib/format'
+import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, Card, Container, cx, Eyebrow, PageHeader, TextLink } from '../components/ui/primitives'
@@ -99,6 +100,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const [type, setType] = useState('')
   const [otherName, setOtherName] = useState('')
   const [teamIds, setTeamIds] = useState<string[]>(teams.length === 1 ? [teams[0].id] : [])
+  const [teamQuery, setTeamQuery] = useState('')
   const [start, setStart] = useState(today)
   const [focus, setFocus] = useState('')
   const [outcome, setOutcome] = useState('')
@@ -114,6 +116,8 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const focusOther = useRef(false)
 
   const option = menu.find((m) => m.type === type)
+  // Chosen teams stay in view whatever is typed, so a selection never seems to disappear.
+  const shownTeams = teams.filter((t) => teamIds.includes(t.id) || teamMatches(t.name, teamQuery))
   const validStart = isIsoDate(start)
   const loggedLate = validStart && daysBetween(start, today) > LOG_LIMIT_DAYS
   const canPreview = focus !== '' && validStart
@@ -335,21 +339,39 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
               <p id="log-teams" className={labelCls}>
                 {multi ? 'Teams (each becomes a separate entry)' : 'Team'}
               </p>
-              <div role="group" aria-labelledby="log-teams" className="mt-1 flex flex-wrap gap-2 rounded-sm border border-line-strong p-2">
-                {teams.map((t) => {
-                  const on = teamIds.includes(t.id)
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => toggleTeam(t.id)}
-                      className={cx('h-9 rounded-sm border px-3 text-[13px] font-semibold', on ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line text-ink-soft hover:border-line-strong')}
-                    >
-                      {t.name}
-                    </button>
-                  )
-                })}
+              <div className="mt-1 rounded-sm border border-line-strong p-2">
+                {teams.length > TEAM_SEARCH_ABOVE && (
+                  <span className="relative mb-2 block">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+                    <input
+                      type="search"
+                      aria-label="Find a team"
+                      value={teamQuery}
+                      onChange={(e) => setTeamQuery(e.target.value)}
+                      // Enter here only searches; it must not submit the whole form.
+                      onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                      placeholder="Find a team, for example Team C"
+                      className="h-11 w-full rounded-sm border border-line bg-canvas pl-9 pr-3 text-base text-ink placeholder:text-muted focus:border-brand-strong sm:h-9 sm:text-sm"
+                    />
+                  </span>
+                )}
+                <div role="group" aria-labelledby="log-teams" className="flex flex-wrap gap-2">
+                  {shownTeams.map((t) => {
+                    const on = teamIds.includes(t.id)
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => toggleTeam(t.id)}
+                        className={cx('h-9 rounded-sm border px-3 text-[13px] font-semibold', on ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line text-ink-soft hover:border-line-strong')}
+                      >
+                        {t.name}
+                      </button>
+                    )
+                  })}
+                  {shownTeams.length === 0 && <p className="px-1 py-2 text-[13px] text-muted">No team matches &ldquo;{teamQuery.trim()}&rdquo;.</p>}
+                </div>
               </div>
               {multi && teamIds.length > 0 && <span className={hintCls}>{teamIds.length} selected</span>}
             </div>

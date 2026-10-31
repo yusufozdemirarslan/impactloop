@@ -192,12 +192,13 @@ function KpiTiles({ d, paused }: { d: TeamDashboardDto; paused: boolean }) {
       {paused ? (
         <StatTile label="Interventions logged" value={k.interventions} sub={`${k.active} active; verdicts are paused by reviewers`} link="/interventions" linkText="View interventions" />
       ) : (
+        // The link opens exactly the improvements counted here, the candidates to expand (R-03).
         <StatTile
           label="Verdicts available"
           value={k.verdicts}
           sub={`${k.improvements} with a meaningful improvement, from ${plural(k.interventions, 'intervention')} logged`}
-          link="/interventions"
-          linkText="View interventions"
+          link={k.improvements > 0 ? `/interventions?result=${encodeURIComponent('Meaningful improvement')}` : '/interventions?view=verdicts'}
+          linkText={k.improvements > 0 ? `View the ${plural(k.improvements, 'improvement')}` : 'View interventions'}
         />
       )}
       <StatTile

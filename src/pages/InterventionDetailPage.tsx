@@ -285,7 +285,7 @@ function CheckInList({ d }: { d: InterventionDetailDto }) {
               {later.length} more scheduled, through {formatShortDate(later[later.length - 1].dueDate)}.
             </p>
           )}
-          {recordable && <TextLink to="/check-ins">Record check-ins</TextLink>}
+          {recordable && <TextLink to={`/check-ins?intervention=${d.intervention.id}`}>Record check-ins</TextLink>}
         </div>
       )}
     </>

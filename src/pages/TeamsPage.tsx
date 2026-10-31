@@ -3,7 +3,8 @@ import { ArrowRight, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { FUNCTIONS, VERDICT_LABELS, type ResultState, type ShownAssessment, type TeamsDto } from '../types'
 import { useApi } from '../lib/api'
-import { Button, Chip, Container, Eyebrow, PageHeader, Select } from '../components/ui/primitives'
+import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
+import { Button, Chip, Container, Eyebrow, PageHeader, SearchField, Select } from '../components/ui/primitives'
 import { useAuth } from '../components/layout/AuthContext'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { VerdictBadge } from '../components/ui/verdict'
@@ -16,11 +17,12 @@ export default function TeamsPage() {
   const { user } = useAuth()
   const [unit, setUnit] = useState('all')
   const [fn, setFn] = useState('all')
+  const [query, setQuery] = useState('')
   return (
     <Loadable state={state} label="Loading teams">
       {(d) => {
         const units = [...new Map(d.teams.map((t) => [t.team.unitId, t.team.unitName])).entries()]
-        const shown = d.teams.filter((t) => (unit === 'all' || t.team.unitId === unit) && (fn === 'all' || t.team.function === fn))
+        const shown = d.teams.filter((t) => (unit === 'all' || t.team.unitId === unit) && (fn === 'all' || t.team.function === fn) && teamMatches(t.team.name, query))
         return (
           <Container>
             <PageHeader
@@ -30,6 +32,7 @@ export default function TeamsPage() {
               actions={
                 d.teams.length > 0 && (
                   <div className="flex flex-wrap gap-4">
+                    {d.teams.length > TEAM_SEARCH_ABOVE && <SearchField label="Team" value={query} onChange={setQuery} placeholder="For example, Team C" className="w-52" />}
                     {user.role === 'hrbp' && units.length > 1 && (
                       <Select label="Unit" value={unit} onChange={setUnit} options={[{ value: 'all', label: 'All units' }, ...units.map(([id, name]) => ({ value: id, label: name }))]} className="w-44" />
                     )}
@@ -43,13 +46,14 @@ export default function TeamsPage() {
             ) : shown.length === 0 ? (
               <EmptyState
                 title="No teams match these filters"
-                text="Choose another unit or function to see its teams."
+                text="Choose another unit or function, or clear the team search, to see its teams."
                 action={
                   <Button
                     variant="secondary"
                     onClick={() => {
                       setUnit('all')
                       setFn('all')
+                      setQuery('')
                     }}
                   >
                     Show all teams

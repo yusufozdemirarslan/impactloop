@@ -140,7 +140,8 @@ describe('FR-13 intervention dashboard', () => {
     expect(overdue.size).toBeGreaterThan(0)
     const overdueNotices = d.notices.filter((n: any) => n.kind === 'overdue')
     expect(overdueNotices.map((n: any) => n.interventionId).sort()).toEqual([...overdue.keys()].sort())
-    for (const n of overdueNotices) expect(n.link).toBe('/check-ins')
+    // Each opens Check-ins at its own intervention's rows.
+    for (const n of overdueNotices) expect(n.link).toBe(`/check-ins?intervention=${n.interventionId}`)
     for (const row of d.rows) {
       const n = mine.filter((iv) => iv.teamId === row.team.id).reduce((s, iv) => s + (overdue.get(iv.id) ?? 0), 0)
       expect(row.overdue, row.team.id).toBe(n)

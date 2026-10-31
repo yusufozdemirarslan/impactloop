@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { Link } from 'react-router'
-import { ArrowRight, EyeOff } from 'lucide-react'
+import { ArrowRight, EyeOff, Search } from 'lucide-react'
 
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 
@@ -178,6 +178,25 @@ export function Select({ label, value, onChange, options, className }: { label: 
           </option>
         ))}
       </select>
+    </label>
+  )
+}
+
+/** A labeled search box styled like Select; phones get 16 px text so the browser does not zoom in. */
+export function SearchField({ label, value, onChange, placeholder, className }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; className?: string }) {
+  return (
+    <label className={cx('flex flex-col gap-1 text-[13px] font-semibold text-ink-soft', className)}>
+      {label}
+      <span className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+        <input
+          type="search"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className="h-10 w-full rounded-sm border border-line-strong bg-canvas pl-9 pr-3 text-base font-normal text-ink placeholder:text-muted focus:border-brand-strong sm:text-sm"
+        />
+      </span>
     </label>
   )
 }

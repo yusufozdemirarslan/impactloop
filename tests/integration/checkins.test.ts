@@ -309,7 +309,8 @@ describe('FR-03 reminders appear in the app', () => {
   it('shows overdue check-ins as notices on the home screen, linking to the in-app check-ins', async () => {
     const r = await manager.get('/api/dashboard')
     expect(r.status).toBe(200)
-    expect(r.json.notices).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'overdue', interventionId: 'IL-1050', link: '/check-ins' })]))
+    // The link opens Check-ins at this intervention's rows.
+    expect(r.json.notices).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'overdue', interventionId: 'IL-1050', link: '/check-ins?intervention=IL-1050' })]))
     for (const n of r.json.notices) expect(n.link).toMatch(/^\/[a-z-]*/)
     const row = r.json.rows.find((x: { team: { id: string } }) => x.team.id === 'G')
     expect(row.overdue).toBeGreaterThan(0)

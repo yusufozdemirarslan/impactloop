@@ -95,9 +95,9 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
     setParams({}, { replace: true })
   }
 
-  const filtered = rows.filter(
-    (iv) => (unit === 'all' || iv.unitName === unit) && (type === 'all' || iv.type === type) && (result === 'all' || iv.assessment.label === result) && teamMatches(iv.teamName, team),
-  )
+  // A menu type also takes in the "Other" entries categorized as it, which the playbook counts under it (FR-01).
+  const ofType = (iv: ShownIntervention) => type === 'all' || iv.type === type || iv.playbookCategory === type
+  const filtered = rows.filter((iv) => (unit === 'all' || iv.unitName === unit) && ofType(iv) && (result === 'all' || iv.assessment.label === result) && teamMatches(iv.teamName, team))
   const shown = filtered.filter((iv) => inView(iv, view.value))
   const filtering = unit !== 'all' || type !== 'all' || result !== 'all' || team.trim() !== ''
   const emptyText = filtering ? 'Change or clear the filters above, or show every intervention.' : view.empty.text
@@ -221,6 +221,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                             <div className="text-[12px] text-muted">
                               {iv.id} · {iv.status}
                             </div>
+                            {iv.playbookCategory && <div className="text-[12px] text-muted">In the playbook as {iv.playbookCategory}</div>}
                           </td>
                           <td className="px-3 py-4 text-ink-soft">
                             {measureName(iv.focusItem)}

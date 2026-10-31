@@ -45,6 +45,7 @@ export function interventionSummary(engine: Engine, iv: RawIntervention): Interv
     typeLabel: typeLabel(iv),
     otherName: iv.otherName,
     categorized: iv.type !== 'Other' || !!iv.playbookCategory,
+    playbookCategory: iv.type === 'Other' ? (iv.playbookCategory ?? null) : null,
     focusItem: iv.focusItem,
     outcome: iv.outcome as InterventionSummary['outcome'],
     startDate: iv.startDate,

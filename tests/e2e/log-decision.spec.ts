@@ -180,7 +180,9 @@ test.describe('links into Log carry their context', () => {
     await page.getByRole('link', { name: 'View interventions: Coaching', exact: true }).click()
     await expect(page).toHaveURL(/\/interventions\?type=Coaching$/)
     await expect(page.getByLabel('Intervention type')).toHaveValue('Coaching')
-    for (const cell of await page.locator('main tbody tr td:nth-child(2) a').allInnerTexts()) expect(cell).toContain('Coaching')
+    // "Other" entries categorized as Coaching are listed too, as the playbook counts them.
+    for (const cell of await page.locator('main tbody tr td:nth-child(2)').allInnerTexts()) expect(cell).toContain('Coaching')
+    await expect(page.getByText('In the playbook as Coaching').first()).toBeVisible()
   })
 
   test('reviewers, who cannot log or open interventions, get no Log or list links on the playbook', async ({ page }) => {

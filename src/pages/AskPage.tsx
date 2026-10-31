@@ -193,31 +193,25 @@ export default function AskPage() {
   }
 
   return (
-    <Container className="grid grid-cols-1 gap-10 pt-10 lg:grid-cols-[300px_minmax(0,1fr)]">
-      {/* Left: title, suggested questions and earlier conversations, kept in view while the conversation scrolls. Below
-          lg the column dissolves, so phones read the title, then the conversation and question box, then the suggestions
-          and earlier conversations (R-06, R-13). */}
-      <div className="contents min-w-0 lg:sticky lg:top-[92px] lg:block lg:self-start">
-        <div className="min-w-0">
-          <Eyebrow tone="brand">Ask ImpactLoop</Eyebrow>
-          <h1 className="mt-2 font-serif text-[32px] leading-tight">Ask about your interventions</h1>
-          <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-            Answers cover {user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Please don&rsquo;t type names.
-          </p>
-          {(thread.length > 0 || !!loaded?.hidden) && (
-            <Button variant="secondary" size="sm" className="mt-5" onClick={startOver} disabled={busy}>
-              <Plus className="h-4 w-4" aria-hidden /> New conversation
-            </Button>
-          )}
-        </div>
-        <div className="order-last min-w-0 lg:mt-8">
-          <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} />
-          <Conversations state={conversations} openId={conversationId} onOpen={openConversation} busy={busy} />
-        </div>
+    // The page reads title, conversation and question box, then suggested questions and earlier conversations, so on
+    // phones the box comes first and reading and Tab order follow the screen (R-06, R-13). On a computer the grid puts the
+    // title and, under it, the suggestions in the left column, the suggestions staying in view while the conversation scrolls.
+    <Container className="grid grid-cols-1 gap-10 pt-10 lg:grid-cols-[300px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-y-8">
+      <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+        <Eyebrow tone="brand">Ask ImpactLoop</Eyebrow>
+        <h1 className="mt-2 font-serif text-[32px] leading-tight">Ask about your interventions</h1>
+        <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+          Answers cover {user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Please don&rsquo;t type names.
+        </p>
+        {(thread.length > 0 || !!loaded?.hidden) && (
+          <Button variant="secondary" size="sm" className="mt-5" onClick={startOver} disabled={busy}>
+            <Plus className="h-4 w-4" aria-hidden /> New conversation
+          </Button>
+        )}
       </div>
 
-      {/* Right: the conversation in chat order, with the question box at the bottom. */}
-      <section aria-label="Conversation" className="min-w-0">
+      {/* The conversation in chat order, with the question box at the bottom. */}
+      <section aria-label="Conversation" className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <div className="space-y-8 pb-6">
           <AgentBubble>
             <p className="text-[15px] leading-relaxed text-ink">
@@ -291,6 +285,11 @@ export default function AskPage() {
           {busy ? 'Checking the data.' : latestId !== null ? 'Answer ready above the question box.' : ''}
         </p>
       </section>
+
+      <div className="min-w-0 lg:sticky lg:top-[92px] lg:col-start-1 lg:row-start-2 lg:self-start">
+        <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} />
+        <Conversations state={conversations} openId={conversationId} onOpen={openConversation} busy={busy} />
+      </div>
     </Container>
   )
 }

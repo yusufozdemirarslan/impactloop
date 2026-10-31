@@ -30,8 +30,8 @@ function RoleSwitch() {
   // The chosen role stays shown while its home screen loads; a failed switch goes back to the current role.
   const [pending, setPending] = useState<Role | null>(null)
   return (
-    <label className="inline-flex items-center gap-2">
-      <span className="sr-only sm:not-sr-only">Demo role</span>
+    <label className="inline-flex shrink-0 items-center gap-2">
+      <span>Demo role</span>
       <select
         value={pending ?? user.role}
         disabled={pending !== null}
@@ -56,21 +56,20 @@ function UtilityBar() {
   const { meta, user } = useAuth()
   return (
     <div className="no-print bg-utility text-[13px] text-on-dark-muted">
-      <Container className="flex h-9 items-center justify-between gap-4">
+      {/* Below lg the bar wraps instead of overlapping: phones drop the workspace name, never the synthetic label or the date. */}
+      <Container className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1.5 py-1.5 sm:gap-x-5 lg:flex-nowrap lg:py-0">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="truncate font-semibold text-on-dark">{meta.workspace}</span>
+          <span className="hidden truncate font-semibold text-on-dark md:inline">{meta.workspace}</span>
           <span className="shrink-0 rounded-sm border border-on-dark-muted/40 px-1.5 py-px text-[11px] font-semibold uppercase tracking-[0.08em] text-on-dark-muted">Synthetic data</span>
         </div>
-        <div className="flex shrink-0 items-center gap-4 sm:gap-5">
-          {/* Every screen shows the current date, phones included (PRD Screens and devices). */}
-          <span className="inline-flex items-center gap-1.5">
-            <Calendar className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Current date:</span> <span className="text-on-dark">{formatDate(meta.currentDate)}</span>
-          </span>
-          <Link to="/library" className="inline-flex items-center gap-1.5 text-on-dark-muted hover:text-on-dark">
-            <CircleHelp className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Help</span>
-          </Link>
-          {user.roles.length > 1 && <RoleSwitch />}
-        </div>
+        {/* Every screen shows the current date, phones included (PRD Screens and devices). */}
+        <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+          <Calendar className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Current date:</span> <span className="text-on-dark">{formatDate(meta.currentDate)}</span>
+        </span>
+        <Link to="/library" className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 text-on-dark-muted hover:text-on-dark">
+          <CircleHelp className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Help</span>
+        </Link>
+        {user.roles.length > 1 && <RoleSwitch />}
       </Container>
     </div>
   )
@@ -103,13 +102,14 @@ function Notices() {
     }
   }
   return (
-    <div ref={ref} className="relative">
+    // On phones the panel spans the header (the bell sits mid-row, so a bell-aligned panel would run off the left edge).
+    <div ref={ref} className="sm:relative">
       <button onClick={toggle} className="relative flex h-9 w-9 items-center justify-center rounded-sm text-ink-soft hover:bg-surface" aria-label={unread ? `${unread} unread notices` : 'Notices'} aria-expanded={open}>
         <Bell className="h-[18px] w-[18px]" />
         {unread > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-on-dark">{unread}</span>}
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-40 mt-2 w-80 rounded-sm border border-line bg-canvas shadow-pop">
+        <div className="absolute inset-x-4 top-full z-40 mt-2 rounded-sm border border-line bg-canvas shadow-pop sm:inset-x-auto sm:right-0 sm:w-80">
           <p className="border-b border-line px-4 py-3 text-sm font-semibold text-ink">Notices</p>
           {data && data.notifications.length > 0 ? (
             <ul className="max-h-80 divide-y divide-line overflow-y-auto">
@@ -164,30 +164,44 @@ function UserMenu() {
 
 function TopNav() {
   const { user } = useAuth()
+  const { pathname } = useLocation()
+  const navRef = useRef<HTMLElement>(null)
   // Library and Menu stay reachable through Help and in-page links, keeping the bar uncrowded.
   const compact = user.role === 'hrbp' || user.role === 'manager'
   const items = NAV.filter((n) => user.screens.includes(n.key) && !(compact && (n.key === 'menu' || n.key === 'library')))
+  // When the nav scrolls sideways (narrow screens), keep the current screen's item in view; only the nav moves, never the page.
+  useEffect(() => {
+    const nav = navRef.current
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return
+    nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2
+  }, [pathname])
   return (
     <div className="no-print sticky top-0 z-30 border-b border-line bg-canvas/95 backdrop-blur">
-      <Container className="flex h-[68px] items-center gap-4 xl:gap-8">
-        <Link to={user.home} className="shrink-0 no-underline hover:no-underline" aria-label="ImpactLoop home">
+      {/* Below lg the nav takes its own full-width row under the logo, scrolling sideways, so phones keep every item (PRD Screens and devices). */}
+      <Container className="flex flex-wrap items-center gap-x-4 lg:h-[68px] lg:flex-nowrap xl:gap-x-8">
+        <Link to={user.home} className="flex h-14 shrink-0 items-center no-underline hover:no-underline lg:h-auto" aria-label="ImpactLoop home">
           <Wordmark />
         </Link>
-        <nav aria-label="Main" className="flex min-w-0 flex-1 items-center gap-3.5 self-stretch overflow-x-auto xl:gap-5">
+        <nav
+          ref={navRef}
+          aria-label="Main"
+          className="relative order-last -mx-6 flex h-11 w-[calc(100%+3rem)] items-center gap-5 overflow-x-auto border-t border-line px-6 [scrollbar-width:none] lg:order-none lg:mx-0 lg:h-auto lg:w-auto lg:min-w-0 lg:flex-1 lg:gap-3.5 lg:self-stretch lg:border-t-0 lg:px-0 xl:gap-5"
+        >
           {items.map((n) => (
             <NavLink
               key={n.key}
               to={n.to}
               end={n.to === '/'}
               className={({ isActive }) =>
-                cx('flex h-full items-center whitespace-nowrap border-b-[3px] pt-[3px] text-[14px] font-semibold no-underline hover:text-ink hover:no-underline', isActive ? 'border-brand text-ink' : 'border-transparent text-ink-soft')
+                cx('flex h-full shrink-0 items-center whitespace-nowrap border-b-[3px] pt-[3px] text-[14px] font-semibold no-underline hover:text-ink hover:no-underline', isActive ? 'border-brand text-ink' : 'border-transparent text-ink-soft')
               }
             >
               {n.label}
             </NavLink>
           ))}
         </nav>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           <Notices />
           {user.screens.includes('log') && (
             <Link to="/log" title="Log intervention" className="ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-sm bg-brand-strong px-2.5 text-[13px] font-semibold text-on-dark no-underline hover:bg-brand-hover hover:no-underline xl:px-3.5">

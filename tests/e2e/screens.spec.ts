@@ -56,4 +56,24 @@ test.describe('phone width', () => {
       expect(overflow, `${path} is ${overflow}px wider than the screen`).toBeLessThanOrEqual(1)
     })
   }
+
+  test('the main navigation reaches every screen, and the synthetic label and date stay readable', async ({ page }) => {
+    // The HR business partner has the longest navigation (seven items).
+    await signIn(page, 'jordan')
+    await page.goto('/summary')
+    const nav = page.getByRole('navigation', { name: 'Main' })
+    // The current screen's item starts in view, even at the end of a row that scrolls sideways.
+    await expect(nav.getByRole('link', { name: 'Leadership summary', exact: true })).toBeInViewport()
+    for (const name of ['Home', 'Ask', 'Interventions', 'Check-ins', 'Team results', 'Playbook', 'Leadership summary']) {
+      const link = nav.getByRole('link', { name, exact: true })
+      await link.scrollIntoViewIfNeeded()
+      await expect(link, name).toBeInViewport()
+    }
+    const chip = (await page.getByText('Synthetic data', { exact: true }).boundingBox())!
+    const date = (await page.getByText(formatDate(CURRENT_DATE), { exact: true }).boundingBox())!
+    const apart = chip.x + chip.width <= date.x || date.x + date.width <= chip.x || chip.y + chip.height <= date.y || date.y + date.height <= chip.y
+    expect(apart, 'the synthetic label and the current date overlap').toBe(true)
+    const help = (await page.getByRole('link', { name: 'Help' }).boundingBox())!
+    expect(Math.min(help.width, help.height), 'Help is under 24 by 24 px').toBeGreaterThanOrEqual(24)
+  })
 })

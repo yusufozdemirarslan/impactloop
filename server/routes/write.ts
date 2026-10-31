@@ -4,7 +4,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { quarterById } from '../../shared/calendar'
 import { addDays, daysBetween, formatDate, isIsoDate } from '../../shared/dates'
-import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, OUTCOME_IDS, OWNERS, measureName } from '../../shared/domain'
+import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, measureName } from '../../shared/domain'
 import { requireRole, type AuthUser } from '../auth'
 import { isLate } from '../analysis/checkins'
 import { planQuarters, requiredAfter, typeLabel } from '../analysis/engine'
@@ -20,10 +20,10 @@ const otherName = z
   .trim()
   .min(2, 'The "Other" name needs at least 2 characters.')
   .max(60, 'Keep the "Other" name under 60 characters.')
-  .regex(/^[\p{L}\p{N} '’&()/,.-]+$/u, 'Use letters, numbers and simple punctuation only.')
+  .regex(OTHER_NAME_PATTERN, 'Use letters, numbers and simple punctuation only.')
 
 const logSchema = z.object({
-  teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).min(1).max(30),
+  teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).min(1).max(MAX_LOG_TEAMS),
   type: z.string().min(1).max(60),
   otherName: otherName.optional(),
   focusItem,
@@ -78,7 +78,7 @@ export function writeRoutes(s: Services) {
   const work = requireRole('hrbp', 'manager')
 
   r.post('/interventions/preview', work, async (req, res) => {
-    const parsed = z.object({ startDate: z.string().refine(isIsoDate), focusItem, teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).max(30).optional() }).safeParse(req.body)
+    const parsed = z.object({ startDate: z.string().refine(isIsoDate), focusItem, teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).max(MAX_LOG_TEAMS).optional() }).safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: 'Choose a start date and a focus item.' })
     const st = await s.data.state()
     const loaded = new Set((await s.db.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))

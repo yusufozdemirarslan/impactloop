@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { addDays, daysBetween } from '../../shared/dates'
-import { BANNED_PHRASES, REVIEW_QUESTIONS } from '../../shared/domain'
+import { BANNED_PHRASES, MAX_LOG_TEAMS, REVIEW_QUESTIONS } from '../../shared/domain'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 import { FakeLlm, defaultScript, reply } from '../helpers/fake-llm'
 
@@ -315,12 +315,14 @@ describe('FR-02 quick logging', () => {
     expect(iv).toMatchObject({ type: 'Other', otherName: 'Peer lunch rota', typeLabel: 'Other: Peer lunch rota', categorized: false, owner: 'Team member', focusItem: 'Q10' })
   })
 
-  it('rejects a start date more than 90 days ahead, an unnamed "Other", a retired type, an interval outside 2 to 8 weeks and a named owner', async () => {
+  it('rejects a start date more than 90 days ahead, an unnamed or symbol-named "Other", a retired type, an interval outside 2 to 8 weeks and a named owner', async () => {
     const count = await app.db.intervention.count()
     const rejected = [
       form({ startDate: addDays(TODAY, 91) }),
       form({ type: 'Other', focusItem: 'Q10' }),
       form({ type: 'Other', otherName: '   ', focusItem: 'Q10' }),
+      // The characters the Log form also checks at its field (shared OTHER_NAME_PATTERN).
+      form({ type: 'Other', otherName: 'Huddle!', focusItem: 'Q10' }),
       form({ type: 'Team offsite' }),
       form({ checkInWeeks: 1 }),
       form({ checkInWeeks: 9 }),
@@ -341,6 +343,15 @@ describe('FR-02 quick logging', () => {
     expect((await manager.post('/api/interventions', form({ type: 'Daily stand-up', focusItem: 'Q01', outcome: 'productivity' }))).status).toBe(400)
     // Only the one accepted entry was created.
     expect(await app.db.intervention.count()).toBe(count + 1)
+  })
+
+  it('refuses more than MAX_LOG_TEAMS teams in one save, the limit the Log form checks at its team field', async () => {
+    const count = await app.db.intervention.count()
+    const ids = ((await hrbp.get('/api/meta')).json.teams as { id: string }[]).map((t) => t.id).slice(0, MAX_LOG_TEAMS + 1)
+    expect(ids).toHaveLength(MAX_LOG_TEAMS + 1)
+    expect((await hrbp.post('/api/interventions', form({ teamIds: ids }))).status).toBe(400)
+    expect((await hrbp.post('/api/interventions/preview', { startDate: '2026-11-02', focusItem: 'Q05', teamIds: ids })).status).toBe(400)
+    expect(await app.db.intervention.count()).toBe(count)
   })
 
   it('keeps managers to one of their own teams at a time', async () => {

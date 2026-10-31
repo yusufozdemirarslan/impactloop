@@ -17,6 +17,10 @@ export const LOG_LIMIT_DAYS = 30
 export const LOCK_DAYS = 14
 export const MAX_FUTURE_START_DAYS = 90
 export const MIN_WEEKS_PER_QUARTER = 7
+/** Most teams one save can log, one entry each (FR-02). */
+export const MAX_LOG_TEAMS = 30
+/** Characters an "Other" entry's short name may use: letters, numbers and simple punctuation (FR-01). */
+export const OTHER_NAME_PATTERN = /^[\p{L}\p{N} '’&()/,.-]+$/u
 
 export type Role = 'hrbp' | 'manager' | 'leader' | 'reviewer' | 'admin'
 export const ROLE_LABELS: Record<Role, string> = {

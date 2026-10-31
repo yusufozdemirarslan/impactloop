@@ -35,3 +35,81 @@ test('a manager logs coaching for Team G; it appears on the timeline as too earl
   await expect(page.getByRole('heading', { level: 2, name: 'Below the evidence minimum' })).toBeVisible()
   await expect(page.getByText('Earliest verdict date', { exact: false }).first()).toBeVisible()
 })
+
+// Problems show at their own fields (R-05): Save moves focus to the first one, each message sits under its
+// field, and a message clears as soon as its field is fixed. Nothing is saved while a problem remains.
+test.describe('problems show at their fields', () => {
+  test.use({ reducedMotion: 'reduce' })
+
+  test('Save takes the manager to each problem, and each message clears once its field is fixed', async ({ page }) => {
+    let posts = 0
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/interventions') posts++
+    })
+    await signIn(page, 'sam')
+    await page.goto('/log')
+    await page.getByRole('button', { name: 'Save intervention' }).click()
+    await expect(page.getByRole('radio', { name: /^Weekly one-on-ones/ })).toBeFocused()
+    // Exact names: the "2. Team and timing" fieldset also contains "Team".
+    const types = page.getByRole('group', { name: '1. Intervention', exact: true })
+    const teams = page.getByRole('group', { name: 'Team', exact: true })
+    await expect(types).toHaveAttribute('aria-invalid', 'true')
+    await expect(types).toHaveAccessibleDescription('Choose an intervention.')
+    await expect(teams).toHaveAttribute('aria-invalid', 'true')
+    await expect(teams).toHaveAccessibleDescription('Choose a team.')
+    await expect(page.getByLabel('Focus item')).toHaveAccessibleDescription('Choose a focus item.')
+    await expect(page.getByRole('alert')).toHaveText('Check the form: Choose an intervention. Choose a team. Choose a focus item. Choose an intended outcome.')
+
+    // Coaching fills the focus item and outcome, so only the team is left.
+    await page.getByRole('radio', { name: /^Coaching/ }).check()
+    await expect(types).not.toHaveAttribute('aria-invalid')
+    await expect(page.getByLabel('Focus item')).not.toHaveAttribute('aria-invalid')
+    await expect(page.getByRole('alert')).toHaveText('Choose a team.')
+    await teams.getByRole('button', { name: 'Team G' }).click()
+    await expect(teams).not.toHaveAttribute('aria-invalid')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+
+    const start = page.getByLabel('Start date')
+    await start.fill('2027-06-01')
+    await page.getByRole('button', { name: 'Save intervention' }).click()
+    await expect(start).toBeFocused()
+    await expect(start).toHaveAccessibleDescription('The start date can be at most 90 days ahead.')
+    await start.fill('2026-11-02')
+    await expect(start).not.toHaveAttribute('aria-invalid')
+    expect(posts).toBe(0)
+  })
+
+  test('the "Other" name is checked at its field with the server’s own rule', async ({ page }) => {
+    await signIn(page, 'sam')
+    await page.goto('/log')
+    await page.getByRole('radio', { name: /^Other/ }).check()
+    const name = page.getByRole('textbox', { name: /^Short name/ })
+    await name.fill('Huddle!')
+    await page.getByRole('group', { name: 'Team', exact: true }).getByRole('button', { name: 'Team G' }).click()
+    await page.getByLabel('Focus item').selectOption('Q10')
+    await page.getByLabel('Intended outcome').selectOption('turnover')
+    await page.getByRole('button', { name: 'Save intervention' }).click()
+    await expect(name).toBeFocused()
+    await expect(name).toHaveAttribute('aria-invalid', 'true')
+    await expect(name).toHaveAccessibleDescription('Use letters, numbers and simple punctuation only.')
+    await name.fill('Huddle')
+    await expect(name).not.toHaveAttribute('aria-invalid')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  })
+})
+
+test.describe('problems at phone width', () => {
+  test.use({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+
+  test('a missing team is shown at the team picker, clear of the sticky header', async ({ page }) => {
+    await signIn(page, 'sam')
+    await page.goto('/log')
+    await page.getByRole('radio', { name: /^Coaching/ }).check()
+    await page.getByRole('button', { name: 'Save intervention' }).click()
+    await expect(page.getByRole('group', { name: 'Team', exact: true }).getByRole('button', { name: 'Team C' })).toBeFocused()
+    await expect(page.locator('#log-error-teams')).toBeInViewport()
+    const label = (await page.locator('#log-teams').boundingBox())!
+    const nav = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!
+    expect(label.y, 'the team label sits under the sticky header').toBeGreaterThanOrEqual(nav.y + nav.height)
+  })
+})

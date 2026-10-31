@@ -12,20 +12,21 @@ async function recordAndUndo(page: Page) {
   await expect(upcoming.locator('summary')).toContainText('due in the next two weeks')
   await expect(upcoming).not.toHaveAttribute('open')
 
-  const group = main.getByRole('group', { name: /^Record the check-in for/ }).first()
+  const group = main.getByRole('group', { name: /^Record the check-in due / }).first()
   const label = (await group.getAttribute('aria-label'))!
-  const [, typeLabel, team] = /^Record the check-in for (.+), (Team \w+)$/.exec(label)!
+  // Each name carries its due date, since one intervention can have several check-ins due.
+  const [, due, typeLabel, team] = /^Record the check-in due (.+?) for (.+), (Team \w+)$/.exec(label)!
   // No answer is styled as the expected one.
   const styles = await group.getByRole('button').evaluateAll((buttons) => buttons.map((b) => b.className))
   expect(styles).toHaveLength(3)
   expect(new Set(styles).size).toBe(1)
 
-  const row = main.locator('li').filter({ has: page.getByRole('link', { name: typeLabel, exact: true }) }).filter({ hasText: `· ${team}` }).first()
+  const row = main.locator('li').filter({ has: page.getByRole('link', { name: typeLabel, exact: true }) }).filter({ hasText: `· ${team}` }).filter({ hasText: `Due ${due}` }).first()
   await group.getByRole('button', { name: 'Partly done' }).click()
   await expect(row.getByText('Recorded:')).toBeVisible()
   await expect(row).toContainText('Partly done')
   await expect(page.getByRole('status').filter({ hasText: `Partly done for ${typeLabel} on ${team}` })).toBeVisible()
-  const undo = row.getByRole('button', { name: /^Undo/ })
+  const undo = row.getByRole('button', { name: `Undo the check-in due ${due} for ${typeLabel}, ${team}` })
   await expect(undo).toBeFocused()
 
   await undo.click()

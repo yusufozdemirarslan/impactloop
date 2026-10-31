@@ -175,7 +175,9 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
               </p>
             )}
           </Card>
-          {/* Overdue work leads: while any is left, the upcoming list waits under its count (R-02). */}
+          {/* Overdue work leads: while any is left, the upcoming list waits under its count (R-02). The heading sits outside
+              the summary, whose content is read as one button, so heading navigation still finds the list. */}
+          <h2 className="sr-only">Next check-ins</h2>
           <details open={overdueLeft === 0 || upcoming.some(isMarked)} className="group rounded-sm border border-line bg-canvas">
             <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">
@@ -282,7 +284,7 @@ function DueRow({
               Late
             </Chip>
           )}
-          <Button ref={undoRef} variant="ghost" size="sm" disabled={busy} onClick={onUndo} aria-label={`Undo the check-in for ${iv.typeLabel}, ${iv.teamName}`}>
+          <Button ref={undoRef} variant="ghost" size="sm" disabled={busy} onClick={onUndo} aria-label={`Undo the check-in due ${formatDate(row.dueDate)} for ${iv.typeLabel}, ${iv.teamName}`}>
             {sending === 'undo' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
             Undo
           </Button>
@@ -293,7 +295,8 @@ function DueRow({
           ref={answersRef}
           tabIndex={-1}
           role="group"
-          aria-label={`Record the check-in for ${iv.typeLabel}, ${iv.teamName}`}
+          // One intervention can have several check-ins due, so each name carries its due date.
+          aria-label={`Record the check-in due ${formatDate(row.dueDate)} for ${iv.typeLabel}, ${iv.teamName}`}
           aria-busy={busy}
           className="grid grid-cols-3 gap-2 outline-offset-4 md:flex md:shrink-0"
         >

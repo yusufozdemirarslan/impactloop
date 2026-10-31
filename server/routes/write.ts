@@ -314,7 +314,10 @@ export function writeRoutes(s: Services) {
     const raw = engine.interventions.get(c.interventionId)
     if (raw && engine.endDate(raw) <= st.currentDate) return void res.status(409).json({ error: 'Check-ins ended with the final verdict.' })
     if (c.dueDate > addDays(st.currentDate, 14)) return void res.status(400).json({ error: 'This check-in is not due yet.' })
-    await s.db.checkIn.update({ where: { id }, data: { recordedDate: st.currentDate, response, recordedById: user.id } })
+    // Only while the check-in is still open, so of two answers sent at once (two tabs, a resent request) one is recorded.
+    const open = { OR: [{ recordedDate: null }, { recordedDate: { gt: st.currentDate } }] }
+    const { count } = await s.db.checkIn.updateMany({ where: { id, ...open }, data: { recordedDate: st.currentDate, response, recordedById: user.id } })
+    if (!count) return void res.status(409).json({ error: 'This check-in is already recorded.' })
     await s.data.bump()
     await s.audit(user.id, 'record check-in', c.interventionId, { number: c.number, response })
     const late = isLate(c.dueDate, st.currentDate, true)
@@ -341,11 +344,16 @@ export function writeRoutes(s: Services) {
     const engine = await s.data.engine()
     const raw = engine.interventions.get(c.interventionId)
     if (raw && engine.endDate(raw) <= st.currentDate) return void res.status(409).json({ error: 'Check-ins ended with the final verdict.' })
-    await s.db.$transaction(async (tx) => {
-      await tx.checkIn.update({ where: { id }, data: { recordedDate: null, response: null, recordedById: null } })
+    const undone = await s.db.$transaction(async (tx) => {
+      // Only while the check-in still holds the answer being undone, so two undos sent at once take back one answer,
+      // and a late one never clears an answer recorded since.
+      const { count } = await tx.checkIn.updateMany({ where: { id, recordedDate: st.currentDate, response: c.response, recordedById: { not: null } }, data: { recordedDate: null, response: null, recordedById: null } })
+      if (!count) return false
       await tx.interventionChange.create({ data: { interventionId: c.interventionId, changedById: user.id, kind: 'check-in', field: `Check-in ${c.number}`, oldValue: c.response, newValue: null, affectsAssessment: true } })
       await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
+      return true
     })
+    if (!undone) return void res.status(409).json({ error: 'This answer was already undone or changed. Reload the page to see the check-in as it is now.' })
     await s.audit(user.id, 'undo check-in', c.interventionId, { number: c.number, response: c.response })
     await recordMetric(s, req, 'checkin_undone', { response: c.response, device: deviceOf(req.body?.device) })
     res.json({ message: `Undone: ${c.response} for ${typeLabel(c.intervention)} on ${c.intervention.team.name} is no longer recorded.` })

@@ -245,6 +245,22 @@ describe('FR-03 recording a check-in', () => {
     expect(await checkIn('IL-0970', 25)).toMatchObject({ recordedDate: TODAY, response: 'Done as planned' })
   })
 
+  it('records one answer, and takes back one, when two requests arrive together', async () => {
+    const open = await checkIn('IL-1050', 6, manager)
+    expect(open.recordedDate).toBeNull()
+    const changes = async () => (await detail('IL-1050', manager)).history.filter((h: { field: string }) => h.field === 'Check-in 6').length
+    const before = await changes()
+    // Two tabs, or a resent request: one answer is recorded and the other refused.
+    const recorded = await Promise.all(['Partly done', 'Not done'].map((response) => manager.post(`/api/check-ins/${open.id}`, { response })))
+    expect(recorded.map((r) => r.status).sort()).toEqual([200, 409])
+    expect(['Partly done', 'Not done']).toContain((await checkIn('IL-1050', 6, manager)).response)
+    // Two undos take back that one answer, with one change-history row.
+    const undone = await Promise.all([0, 1].map(() => manager.post(`/api/check-ins/${open.id}/undo`, {})))
+    expect(undone.map((r) => r.status).sort()).toEqual([200, 409])
+    expect(await checkIn('IL-1050', 6, manager)).toMatchObject({ recordedDate: null, response: null })
+    expect(await changes()).toBe(before + 1)
+  })
+
   it('rejects check-ins that are not due yet', async () => {
     for (const [iv, number, as] of [
       ['IL-1077', 3, hrbp],

@@ -81,7 +81,7 @@ describe('R-08 example leadership summary', () => {
     expect(r.status).toBe(200)
     expect(r.text).toContain('Synthetic data')
     expect(r.text).toContain(SYNTHETIC_NOTICE)
-    expect(r.text).toContain(`Approved by Jordan Ellery on ${formatDate(CURRENT_DATE)}`)
+    expect(r.text).toContain(`Approved ${formatDate(CURRENT_DATE)} by Jordan Ellery`)
     expect(r.text).not.toMatch(/Team [A-Z]{1,2}\b/)
   })
 

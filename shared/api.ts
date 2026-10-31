@@ -108,7 +108,7 @@ export interface LibraryDto {
 
 export interface MenuDto {
   menu: { id: number; type: string; description: string; definitionOfDone: string; focusItem: ItemId; outcome: string; status: string }[]
-  uncategorized: { id: string; otherName: string | null; teamId: string; teamName: string; startDate: string; focusItem: string; outcome: string }[]
+  uncategorized: { id: string; otherName: string | null; teamId: string; teamName: string; startDate: string; focusItem: string; outcome: string; loggedDuringUse: boolean }[]
 }
 
 export interface NotificationsDto {

@@ -1,6 +1,6 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { AlertCircle, Loader2, Plus, Tag } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Loader2, Plus, Tag } from 'lucide-react'
 import { measureName, type MenuDto } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate } from '../lib/format'
@@ -11,6 +11,12 @@ import { useToast } from '../components/ui/Toast'
 
 type Option = MenuDto['menu'][number]
 type Entry = MenuDto['uncategorized'][number]
+
+/** Reply to POST /api/interventions/:id/categorize/undo (server/routes/write.ts); not yet in shared/api.ts. */
+interface UndoneDto {
+  category: string | null
+  message: string
+}
 
 const labelCls = 'block text-[13px] font-semibold text-ink-soft'
 const control = 'mt-1 w-full rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong sm:text-sm'
@@ -83,7 +89,7 @@ export default function MenuPage() {
               menu={data.menu}
               canEdit={canEdit}
               onChanged={(message) => {
-                toast(message)
+                if (message) toast(message)
                 state.reload()
               }}
             />
@@ -324,18 +330,47 @@ function OptionForm({ option, taken = [], onCancel, onSaved }: { option?: Option
   )
 }
 
+/** A copy of a record without one key. */
+function without<T>(record: Record<string, T>, key: string) {
+  const next = { ...record }
+  delete next[key]
+  return next
+}
+
 /** The side card: "Other" entries in the HR business partner's units that still need a menu category. */
-function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[]; menu: Option[]; canEdit: boolean; onChanged: (message: string) => void }) {
-  const sorted = [...entries].sort((a, b) => a.teamName.localeCompare(b.teamName, 'en', { numeric: true }) || a.startDate.localeCompare(b.startDate))
+function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[]; menu: Option[]; canEdit: boolean; onChanged: (message?: string) => void }) {
+  // Entries categorized or undone on this visit keep their place, with the category and Undo, until the page is left
+  // (R-15, as on Check-ins), so focus can follow even while the list reloads; the server's own copy wins once it has one.
+  const [touched, setTouched] = useState<Record<string, Entry>>({})
+  const [categorized, setCategorized] = useState<Record<string, string>>({})
+  const byId = new Map<string, Entry>([...Object.values(touched), ...entries].map((e) => [e.id, e]))
+  const rows = [...byId.values()].sort((a, b) => a.teamName.localeCompare(b.teamName, 'en', { numeric: true }) || a.startDate.localeCompare(b.startDate))
   return (
     <Card className="min-w-0">
       <CardHeader eyebrow="“Other” entries" title="Waiting to be categorized" />
       {!canEdit ? (
         <p className="px-6 py-4 text-sm text-ink-soft">HR business partners categorize these entries for the teams in their units.</p>
-      ) : sorted.length ? (
+      ) : rows.length ? (
         <ul className="divide-y divide-line">
-          {sorted.map((e) => (
-            <EntryRow key={e.id} entry={e} menu={menu} onDone={onChanged} />
+          {rows.map((e) => (
+            <EntryRow
+              key={e.id}
+              entry={e}
+              menu={menu}
+              savedAs={categorized[e.id]}
+              onSaved={(category, message) => {
+                setTouched((t) => ({ ...t, [e.id]: e }))
+                setCategorized((c) => ({ ...c, [e.id]: category }))
+                onChanged(message)
+              }}
+              onUndone={(undone) => {
+                setCategorized((c) => without(c, e.id))
+                // Waiting again: the row stays, with the category list. Refused, or back to an earlier category (two people
+                // categorized it at once): the entry shows as the server has it.
+                if (!undone || undone.category) setTouched((t) => without(t, e.id))
+                onChanged(undone?.message)
+              }}
+            />
           ))}
         </ul>
       ) : (
@@ -346,19 +381,75 @@ function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[];
   )
 }
 
-function EntryRow({ entry, menu, onDone }: { entry: Entry; menu: Option[]; onDone: (message: string) => void }) {
+function EntryRow({
+  entry,
+  menu,
+  savedAs,
+  onSaved,
+  onUndone,
+}: {
+  entry: Entry
+  menu: Option[]
+  savedAs?: string
+  onSaved: (category: string, message: string) => void
+  /** The server's reply, or null when it refused because the category changed meanwhile. */
+  onUndone: (undone: UndoneDto | null) => void
+}) {
   const toast = useToast()
+  const id = `categorize-${entry.id}`
   const [category, setCategory] = useState('')
+  // Categorizing takes a second step, since an entry from the original data then joins the playbook (R-15).
+  const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState(false)
   const name = entry.otherName ?? 'Unnamed entry'
+  // Which entry a control is for: one "Other" entry logged for several teams is listed once per team (as on Check-ins).
+  const which = `${name}, ${entry.teamName}`
+
+  // The pressed control disappears, so focus moves to its replacement instead of falling to the page (as on Check-ins):
+  // Confirm category when the confirmation opens, Undo after a save, and the category list after Cancel or Undo.
+  const view = savedAs ? 'saved' : confirming ? 'confirm' : 'choose'
+  const selectRef = useRef<HTMLSelectElement>(null)
+  const confirmRef = useRef<HTMLButtonElement>(null)
+  const undoRef = useRef<HTMLButtonElement>(null)
+  const shown = useRef(view)
+  useEffect(() => {
+    if (shown.current === view) return
+    shown.current = view
+    if (view === 'saved') undoRef.current?.focus()
+    else if (view === 'confirm') confirmRef.current?.focus()
+    else selectRef.current?.focus()
+  }, [view])
+  // A failed save or undo leaves the row as it was, so focus that fell to the page while its button was busy goes back to it.
+  const wasSaving = useRef(false)
+  useEffect(() => {
+    if (wasSaving.current && !saving && document.activeElement === document.body) (view === 'saved' ? undoRef : confirmRef).current?.focus()
+    wasSaving.current = saving
+  }, [saving, view])
 
   const save = async () => {
     setSaving(true)
     try {
       const res = await api<{ category: string }>(`/interventions/${entry.id}/categorize`, { body: { category } })
-      onDone(`${name} is now categorized as ${res.category}.`)
+      setConfirming(false)
+      setCategory('')
+      onSaved(res.category, `${name} is now categorized as ${res.category}.`)
     } catch (e) {
       toast(errorText(e, 'The category could not be saved. Try again.'), 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const undo = async () => {
+    setSaving(true)
+    try {
+      const res = await api<UndoneDto>(`/interventions/${entry.id}/categorize/undo`, { body: {} })
+      onUndone(res)
+    } catch (e) {
+      toast(errorText(e, 'The category could not be undone. Try again.'), 'error')
+      // Someone else already changed it: show the entry as the server now has it.
+      if (e instanceof ApiError && e.status === 409) onUndone(null)
+    } finally {
       setSaving(false)
     }
   }
@@ -372,26 +463,59 @@ function EntryRow({ entry, menu, onDone }: { entry: Entry; menu: Option[]; onDon
       <p className="mt-0.5 text-[13px] text-ink-soft">
         {entry.teamName} · started {formatShortDate(entry.startDate)} · {measureName(entry.focusItem)}
       </p>
-      <div className="mt-3 flex gap-2">
-        <select
-          aria-label={`Category for ${name}`}
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          className="h-10 min-w-0 flex-1 rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong sm:text-sm"
-        >
-          <option value="">Categorize as…</option>
-          {menu.map((m) => (
-            <option key={m.id} value={m.type}>
-              {m.type}
-              {m.status === 'Retired' ? ' (retired)' : ''}
-            </option>
-          ))}
-        </select>
-        <Button variant="secondary" onClick={save} disabled={!category || saving}>
-          {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-          Categorize
-        </Button>
-      </div>
+      {savedAs ? (
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="inline-flex items-center gap-1.5 text-sm text-ink">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-strong" aria-hidden />
+            Categorized as <span className="font-semibold">{savedAs}</span>
+          </p>
+          <Button ref={undoRef} variant="ghost" size="sm" disabled={saving} onClick={undo} aria-label={`Undo the category for ${which}`}>
+            {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            Undo
+          </Button>
+        </div>
+      ) : confirming ? (
+        // The confirm style of "Approve for leaders"; the question names the group, and the sentence describes the confirm button.
+        <div role="group" aria-labelledby={`${id}-ask`} className="mt-3 rounded-sm border-l-[3px] border-brand bg-brand-tint px-4 py-3">
+          <p id={`${id}-ask`} className="text-sm font-semibold text-ink">Categorize as {category}?</p>
+          {/* Entries logged during use never join the playbook (PRD Section 8, D27), so the sentence says so for them. */}
+          <p id={`${id}-means`} className="mt-1 text-[13px] leading-relaxed text-ink">
+            {entry.loggedDuringUse
+              ? `${name} is categorized as ${category} and keeps its own name, focus item and intended outcome. Entries logged during use stay out of the playbook.`
+              : `${name} joins the playbook as ${category} and keeps its own name, focus item and intended outcome.`}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button ref={confirmRef} size="sm" disabled={saving} onClick={save} aria-describedby={`${id}-means`}>
+              {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+              Confirm category
+            </Button>
+            <Button size="sm" variant="secondary" disabled={saving} onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-3 flex gap-2">
+          <select
+            ref={selectRef}
+            aria-label={`Category for ${which}`}
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="h-10 min-w-0 flex-1 rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong sm:text-sm"
+          >
+            <option value="">Categorize as…</option>
+            {menu.map((m) => (
+              <option key={m.id} value={m.type}>
+                {m.type}
+                {m.status === 'Retired' ? ' (retired)' : ''}
+              </option>
+            ))}
+          </select>
+          <Button variant="secondary" onClick={() => setConfirming(true)} disabled={!category}>
+            Categorize
+          </Button>
+        </div>
+      )}
     </li>
   )
 }

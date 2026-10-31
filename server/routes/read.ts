@@ -246,7 +246,7 @@ export function readRoutes(s: Services) {
     const scope = await s.scope(userOf(_req))
     const uncategorized = [...engine.interventions.values()]
       .filter((iv) => iv.type === 'Other' && !iv.playbookCategory && scope.teamIds.has(iv.teamId))
-      .map((iv) => ({ id: iv.id, otherName: iv.otherName, teamId: iv.teamId, teamName: engine.teams.get(iv.teamId)!.name, startDate: iv.startDate, focusItem: iv.focusItem, outcome: iv.outcome }))
+      .map((iv) => ({ id: iv.id, otherName: iv.otherName, teamId: iv.teamId, teamName: engine.teams.get(iv.teamId)!.name, startDate: iv.startDate, focusItem: iv.focusItem, outcome: iv.outcome, loggedDuringUse: iv.loggedDuringUse }))
     res.json({ menu, uncategorized })
   })
 
@@ -279,7 +279,8 @@ export async function interventionDetail(s: Services, engine: Engine, id: string
   const assessment = applyModes(summary.assessment, modes)
   const item = await s.db.gallupItem.findUnique({ where: { id: iv.assessedFocusItem } })
   const gallup = JSON.parse((await s.db.referenceDoc.findUniqueOrThrow({ where: { key: 'gallup' } })).content)
-  const changes = await s.db.interventionChange.findMany({ where: { interventionId: id }, orderBy: { changedAt: 'asc' } })
+  // In the order made, also for changes saved within the same millisecond (a category and its undo, R-15).
+  const changes = await s.db.interventionChange.findMany({ where: { interventionId: id }, orderBy: [{ changedAt: 'asc' }, { id: 'asc' }] })
   const checkIns = await s.db.checkIn.findMany({ where: { interventionId: id }, orderBy: { number: 'asc' } })
   return {
     intervention: { ...summary, assessment },

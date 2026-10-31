@@ -1,6 +1,7 @@
 // The intervention menu (FR-01): five options plus "Other", each with a description, a definition of
 // done and an editable suggested focus item and outcome; upkeep by HR business partners only, never
-// altering past entries; and categorizing "Other" entries so they join the playbook.
+// altering past entries; and categorizing "Other" entries so they join the playbook, with an undo that
+// takes them out again (R-15).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 
@@ -38,7 +39,7 @@ const option = (over: Record<string, unknown> = {}) => ({ type: 'Team huddle', d
 async function menu(as: Client = hrbp) {
   const r = await as.get('/api/menu')
   expect(r.status).toBe(200)
-  return r.json as { menu: Option[]; uncategorized: { id: string; otherName: string; teamId: string }[] }
+  return r.json as { menu: Option[]; uncategorized: { id: string; otherName: string; teamId: string; loggedDuringUse: boolean }[] }
 }
 
 const optionId = async (type: string) => (await menu()).menu.find((m) => m.type === type)!.id
@@ -81,7 +82,7 @@ describe('FR-01 intervention menu', () => {
     const r = await hrbp.post('/api/interventions', { teamIds: ['J'], type: 'Other', otherName: 'Walking meetings', focusItem: 'Q10', outcome: 'turnover', startDate: '2026-11-02', owner: 'Manager', checkInWeeks: 4 })
     expect(r.status).toBe(201)
     const id = r.json.created[0].id
-    expect((await menu()).uncategorized).toEqual(expect.arrayContaining([expect.objectContaining({ id, otherName: 'Walking meetings', teamId: 'J' })]))
+    expect((await menu()).uncategorized).toEqual(expect.arrayContaining([expect.objectContaining({ id, otherName: 'Walking meetings', teamId: 'J', loggedDuringUse: true })]))
     expect((await detail(id)).intervention).toMatchObject({ type: 'Other', typeLabel: 'Other: Walking meetings', categorized: false })
   })
 
@@ -221,6 +222,73 @@ describe('FR-01 categorizing "Other" entries', () => {
     expect(after.counts['No meaningful change']).toBe(before.counts['No meaningful change'] + 1)
     expect(after.tier3).toBe(before.tier3 + 1)
     for (const label of ['Meaningful improvement', 'Mixed result', 'Decline']) expect(after.counts[label]).toBe(before.counts[label])
+  })
+
+  it('undoes a category set in ImpactLoop: the entry waits again, leaves the playbook, and its history keeps both steps (R-15)', async () => {
+    // The test above categorized Team G's "Weekly team huddle" (IL-0995) as Coaching.
+    expect((await app.db.intervention.findUniqueOrThrow({ where: { id: 'IL-0995' } })).playbookCategory).toBe('Coaching')
+    const cell = async () => (await playbookCells()).find((c) => c.type === 'Coaching' && c.function === 'Customer service')!
+    const categorized = await cell()
+    const r = await hrbp.post('/api/interventions/IL-0995/categorize/undo')
+    expect(r.status).toBe(200)
+    expect(r.json).toEqual({ category: null, message: 'Undone: Weekly team huddle on Team G is no longer categorized as Coaching. It is waiting to be categorized again.' })
+    expect((await menu()).uncategorized.map((u) => u.id)).toContain('IL-0995')
+    expect((await hrbp.get('/api/dashboard')).json.notices.filter((n: { kind: string; interventionId: string }) => n.kind === 'uncategorized' && n.interventionId === 'IL-0995')).toHaveLength(1)
+    const after = await cell()
+    expect(after.teams).toBe(categorized.teams - 1)
+    expect(after.counts['No meaningful change']).toBe(categorized.counts['No meaningful change'] - 1)
+    expect(after.tier3).toBe(categorized.tier3 - 1)
+    const d = await detail('IL-0995')
+    // The verdict never depended on the category.
+    expect(d.intervention).toMatchObject({ categorized: false, assessment: { state: 'verdict', label: 'No meaningful change', tier: 3 } })
+    expect(d.history.map((h: { kind: string; from: string | null; to: string | null; affectsAssessment: boolean }) => [h.kind, h.from, h.to, h.affectsAssessment])).toEqual([
+      ['categorize', null, 'Coaching', false],
+      ['uncategorize', 'Coaching', null, false],
+    ])
+    expect(await app.db.auditLog.count({ where: { action: 'undo categorize other entry', target: 'IL-0995' } })).toBe(1)
+    expect((await hrbp.post('/api/interventions/IL-0995/categorize/undo')).status).toBe(409)
+  })
+
+  it('lets only an HR business partner of the entry’s units undo a category, and only one set in ImpactLoop (R-15)', async () => {
+    const categoryOf = async (id: string) => (await app.db.intervention.findUniqueOrThrow({ where: { id } })).playbookCategory
+    // Team E's "Peer buddy program" (IL-1068) was categorized in the first test of this block.
+    expect(await categoryOf('IL-1068')).toBe('Weekly one-on-ones')
+    expect((await manager.post('/api/interventions/IL-1068/categorize/undo')).status).toBe(403)
+    for (const email of [EMAIL.leader, EMAIL.reviewer, EMAIL.admin]) expect((await (await app.as(email)).post('/api/interventions/IL-1068/categorize/undo')).status, email).toBe(403)
+    // Carrow and Dunmore only (test-only account): Team E is in Ashford.
+    expect((await (await app.as(EMAIL.hrbp2)).post('/api/interventions/IL-1068/categorize/undo')).status).toBe(403)
+    // A write from another site never reaches the route.
+    expect((await hrbp.req('POST', '/api/interventions/IL-1068/categorize/undo', {}, { origin: 'https://evil.example' })).status).toBe(403)
+    expect((await hrbp.post('/api/interventions/IL-1042/categorize/undo')).status).toBe(400)
+    expect((await hrbp.post('/api/interventions/IL-9999/categorize/undo')).status).toBe(404)
+    // Team VV's "Mentoring circles" came categorized with the original data: nothing to undo.
+    const seeded = await hrbp.post('/api/interventions/IL-0936/categorize/undo')
+    expect(seeded.status).toBe(409)
+    expect(seeded.json.error).toMatch(/original data/)
+    expect(await categoryOf('IL-0936')).toBe('Coaching')
+    expect(await categoryOf('IL-1068')).toBe('Weekly one-on-ones')
+  })
+
+  it('takes back one step only, to the category before, and only once when two undos arrive together (R-15)', async () => {
+    const categoryOf = async () => (await app.db.intervention.findUniqueOrThrow({ where: { id: 'IL-1068' } })).playbookCategory
+    // Team E's "Peer buddy program" (IL-1068), categorized as Weekly one-on-ones, gets a second category.
+    expect((await hrbp.post('/api/interventions/IL-1068/categorize', { category: 'Coaching' })).json).toEqual({ category: 'Coaching' })
+    const tries = await Promise.all([hrbp.post('/api/interventions/IL-1068/categorize/undo'), hrbp.post('/api/interventions/IL-1068/categorize/undo')])
+    expect(tries.map((t) => t.status).sort((a, b) => a - b)).toEqual([200, 409])
+    expect(tries.find((t) => t.status === 200)!.json).toEqual({ category: 'Weekly one-on-ones', message: 'Undone: Peer buddy program on Team E is categorized as Weekly one-on-ones again.' })
+    expect(await categoryOf()).toBe('Weekly one-on-ones')
+    // The first category stays: an undo is not undone in turn.
+    const again = await hrbp.post('/api/interventions/IL-1068/categorize/undo')
+    expect(again.status).toBe(409)
+    expect(again.json.error).toMatch(/already undone/)
+    expect(await categoryOf()).toBe('Weekly one-on-ones')
+    expect((await menu()).uncategorized.map((u) => u.id)).not.toContain('IL-1068')
+    expect((await detail('IL-1068')).history.map((h: { kind: string; from: string | null; to: string | null }) => [h.kind, h.from, h.to])).toEqual([
+      ['categorize', null, 'Weekly one-on-ones'],
+      ['categorize', 'Weekly one-on-ones', 'Coaching'],
+      ['uncategorize', 'Coaching', 'Weekly one-on-ones'],
+    ])
+    expect(await app.db.auditLog.count({ where: { action: 'undo categorize other entry', target: 'IL-1068' } })).toBe(1)
   })
 
   it('places an "Other" entry categorized under a newly added option in the playbook', async () => {

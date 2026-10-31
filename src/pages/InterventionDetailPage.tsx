@@ -322,7 +322,7 @@ const FIELD_LABELS: Record<string, string> = {
   otherName: 'Name',
   playbookCategory: 'Playbook category',
 }
-const KIND_LABELS: Record<string, string> = { correct: 'Correction', stop: 'Stop', categorize: 'Categorized', 'check-in': 'Check-in undone' }
+const KIND_LABELS: Record<string, string> = { correct: 'Correction', stop: 'Stop', categorize: 'Categorized', uncategorize: 'Category undone', 'check-in': 'Check-in undone' }
 
 const asDate = (v: string) => (isIsoDate(v.slice(0, 10)) ? formatShortDate(v.slice(0, 10)) : v)
 

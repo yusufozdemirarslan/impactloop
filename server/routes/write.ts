@@ -1,4 +1,4 @@
-// Routes that change data: logging (FR-02), corrections, stops and categorization (FR-01, FR-03),
+// Routes that change data: logging (FR-02), corrections, stops, categorization and its undo (FR-01, FR-03),
 // check-ins (FR-03) and menu upkeep (FR-01). Scope and roles are checked on the server.
 import { Router } from 'express'
 import { z } from 'zod'
@@ -264,6 +264,39 @@ export function writeRoutes(s: Services) {
     await s.data.bump()
     await s.audit(user.id, 'categorize other entry', iv.id, { category: menu.type })
     res.json({ category: menu.type })
+  })
+
+  // A category set by mistake can be undone (R-15): the entry gets back the category it had before, which for a
+  // first category means waiting again and leaving the playbook. Categories from the original data have no change
+  // to undo. Like the category itself, the step joins the change history; no verdict depends on it.
+  r.post('/interventions/:id/categorize/undo', requireRole('hrbp'), async (req, res) => {
+    const user = userOf(req)
+    const iv = await scopedIntervention(s, user, String(req.params.id), res)
+    if (!iv) return
+    if (iv.type !== 'Other') return void res.status(400).json({ error: 'Only "Other" entries are categorized.' })
+    const current = iv.playbookCategory
+    if (!current) return void res.status(409).json({ error: 'This entry is not categorized, so there is nothing to undo.' })
+    const last = await s.db.interventionChange.findFirst({ where: { interventionId: iv.id, field: 'playbookCategory' }, orderBy: { id: 'desc' } })
+    if (!last) return void res.status(409).json({ error: 'This category came with the original data, so it cannot be undone here.' })
+    const undone = { error: 'The latest category change was already undone.' }
+    if (last.kind !== 'categorize' || last.newValue !== current) return void res.status(409).json(undone)
+    const previous = last.oldValue
+    const changed = await s.db.$transaction(async (tx) => {
+      // Only while the entry still has the category being undone, so two undos sent at once take back one step.
+      const { count } = await tx.intervention.updateMany({ where: { id: iv.id, playbookCategory: current }, data: { playbookCategory: previous } })
+      if (!count) return false
+      await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'uncategorize', field: 'playbookCategory', oldValue: current, newValue: previous, affectsAssessment: false } })
+      await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
+      return true
+    })
+    if (!changed) return void res.status(409).json(undone)
+    await s.audit(user.id, 'undo categorize other entry', iv.id, { from: current, to: previous })
+    const team = (await s.db.team.findUnique({ where: { id: iv.teamId } }))?.name ?? `Team ${iv.teamId}`
+    const name = iv.otherName ?? 'This entry'
+    res.json({
+      category: previous,
+      message: previous ? `Undone: ${name} on ${team} is categorized as ${previous} again.` : `Undone: ${name} on ${team} is no longer categorized as ${current}. It is waiting to be categorized again.`,
+    })
   })
 
   r.post('/check-ins/:id', work, async (req, res) => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router'
 import { ArrowRight, EyeOff, Search } from 'lucide-react'
 
@@ -153,6 +153,37 @@ export const tabId = (panelId: string, value: string) => `${panelId}-tab-${value
 export const tabPanelProps = (panelId: string, value: string, shown = true): { role?: string; id?: string; 'aria-labelledby'?: string } =>
   shown ? { role: 'tabpanel', id: panelId, 'aria-labelledby': tabId(panelId, value) } : {}
 
+/**
+ * Fades a sideways-scrolling row at each edge it can still scroll toward, so items out of view show they are there.
+ * The mask uses only transparency; returns the style and a function to re-check after the content changes.
+ */
+function useEdgeFade(ref: { current: HTMLElement | null }): [CSSProperties | undefined, () => void] {
+  const [edges, setEdges] = useState({ start: false, end: false })
+  const update = useRef(() => {
+    const el = ref.current
+    if (!el) return
+    const start = el.scrollLeft > 1
+    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+    setEdges((e) => (e.start === start && e.end === end ? e : { start, end }))
+  }).current
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    const resized = new ResizeObserver(update)
+    resized.observe(el)
+    return () => {
+      el.removeEventListener('scroll', update)
+      resized.disconnect()
+    }
+  }, [ref, update])
+  if (!edges.start && !edges.end) return [undefined, update]
+  // Wider than the 24 px gap between tabs, so the fade always reaches the edge of a tab, never only empty space.
+  const mask = `linear-gradient(to right, ${edges.start ? 'transparent, black 40px' : 'black'}, ${edges.end ? 'black calc(100% - 40px), transparent' : 'black'})`
+  return [{ maskImage: mask, WebkitMaskImage: mask }, update]
+}
+
 /** Where each key moves from a tab; the arrows wrap around. */
 const TAB_KEYS: Record<string, (from: number, last: number) => number> = {
   ArrowRight: (from, last) => (from === last ? 0 : from + 1),
@@ -170,13 +201,15 @@ const TAB_KEYS: Record<string, (from: number, last: number) => number> = {
 export function Tabs<T extends string>({ value, onChange, options, label, panelId }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[]; label: string; panelId?: string }) {
   const listRef = useRef<HTMLDivElement>(null)
   const chosen = Math.max(0, options.findIndex((o) => o.value === value))
+  const [fade, updateFade] = useEdgeFade(listRef)
+  const widths = options.map((o) => `${o.label}${o.count ?? ''}`).join('|')
   // Only the list moves, never the page.
   useEffect(() => {
     const list = listRef.current
     const tab = list?.querySelector<HTMLElement>('[aria-selected="true"]')
-    if (!list || !tab || list.scrollWidth <= list.clientWidth) return
-    list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2
-  }, [value])
+    if (list && tab && list.scrollWidth > list.clientWidth) list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2
+    updateFade()
+  }, [value, widths, updateFade])
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const move = TAB_KEYS[e.key]
     // Keys pressed with Alt, Ctrl or Cmd stay with the browser, so Alt+Left still goes back.
@@ -195,6 +228,7 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
       role="tablist"
       aria-label={label}
       onKeyDown={onKeyDown}
+      style={fade}
       className="relative -m-1 flex gap-6 overflow-x-auto bg-[image:linear-gradient(var(--color-line),var(--color-line))] bg-[length:100%_1px] bg-bottom bg-no-repeat bg-origin-content bg-clip-content p-1 [scrollbar-width:none]"
     >
       {options.map((o, i) => (

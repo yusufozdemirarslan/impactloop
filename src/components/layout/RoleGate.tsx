@@ -12,7 +12,7 @@ export function RoleGate({ screen, children }: { screen: string; children: React
     <Container className="py-24">
       <div className="mx-auto max-w-xl text-center">
         <Lock className="mx-auto h-8 w-8 text-muted" aria-hidden />
-        <h1 className="mt-4 font-serif text-[32px]">Not available for the {midSentence(user.roleLabel)} role</h1>
+        <h1 className="mt-4 font-serif text-[32px] leading-[1.1]">Not available for the {midSentence(user.roleLabel)} role</h1>
         <p className="mt-3 text-ink-soft">
           {user.roles.length > 1 ? 'Each role sees only what it needs. Choose another demo role at the top of the screen.' : 'Each account has one role, and each role sees only what it needs.'}
         </p>

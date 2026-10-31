@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { Bell, Calendar, ChevronDown, CircleHelp, Plus } from 'lucide-react'
-import { noticeTarget } from '../../../shared/access'
+import { noticeTarget, screenForPath, type Screen } from '../../../shared/access'
 import type { NotificationsDto, Role } from '../../types'
 import { ROLE_LABELS } from '../../types'
 import { api, ApiError, useApi } from '../../lib/api'
@@ -230,10 +230,17 @@ function UserMenu() {
   )
 }
 
+/** Screens with a primary action of their own: saving a log, asking, adding a menu option, requesting or approving a summary. */
+const OWN_PRIMARY: Screen[] = ['log', 'ask', 'menu', 'summary']
+
 function TopNav() {
   const { user } = useAuth()
   const { pathname } = useLocation()
   const navRef = useRef<HTMLElement>(null)
+  // The header's Log shortcut steps back to the secondary style where the page has its own primary action, and on the
+  // not-found and not-available pages, whose one primary action leads home, so each screen keeps one primary action.
+  const screen = screenForPath(pathname)
+  const quietLog = screen === null || !user.screens.includes(screen) || OWN_PRIMARY.includes(screen)
   // Library and Menu stay reachable through Help and in-page links, keeping the bar uncrowded.
   const compact = user.role === 'hrbp' || user.role === 'manager'
   const items = NAV.filter((n) => user.screens.includes(n.key) && !(compact && (n.key === 'menu' || n.key === 'library')))
@@ -273,16 +280,13 @@ function TopNav() {
         <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           <Notices />
           {user.screens.includes('log') && (
-            // On /log the shortcut steps back to the secondary style, so "Save intervention" is the one primary action there.
             <NavLink
               to="/log"
               title="Log intervention"
-              className={({ isActive }) =>
-                cx(
-                  'ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-sm border px-2.5 text-[13px] font-semibold no-underline hover:no-underline xl:px-3.5',
-                  isActive ? 'border-line-strong bg-canvas text-ink hover:border-ink-soft' : 'border-brand-strong bg-brand-strong text-on-dark hover:bg-brand-hover',
-                )
-              }
+              className={cx(
+                'ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-sm border px-2.5 text-[13px] font-semibold no-underline hover:no-underline xl:px-3.5',
+                quietLog ? 'border-line-strong bg-canvas text-ink hover:border-ink-soft' : 'border-brand-strong bg-brand-strong text-on-dark hover:bg-brand-hover',
+              )}
             >
               <Plus className="h-4 w-4" aria-hidden /> <span className="hidden xl:inline">Log intervention</span>
               <span className="sr-only xl:hidden">Log intervention</span>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, CircleHelp, CircleSlash, Flag, Hourglass, Minus, PauseCircle, ShieldOff, ThumbsDown, ThumbsUp } from 'lucide-react'
 import type { Confidence, DiscussionDto, ResultLine, ShownAssessment } from '../../types'
 import { api, ApiError } from '../../lib/api'
@@ -141,12 +141,14 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
   )
 }
 
-export function NextStepCard({ a }: { a: ShownAssessment }) {
+/** FR-08: the rules' next step, with an optional way to act on it (the intervention page offers to log for more teams, R-12). */
+export function NextStepCard({ a, action }: { a: ShownAssessment; action?: ReactNode }) {
   return (
     <div className="rounded-sm border-l-[3px] border-brand bg-brand-tint px-5 py-4">
       <Eyebrow tone="brand">Recommended next step</Eyebrow>
       <p className="mt-1 font-serif text-[20px] leading-snug text-ink">{a.nextStep}</p>
       <p className="mt-1 text-sm text-ink-soft">{a.nextStepReason} The manager and team decide.</p>
+      {action && <div className="no-print mt-3">{action}</div>}
     </div>
   )
 }

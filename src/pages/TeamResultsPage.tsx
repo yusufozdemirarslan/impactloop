@@ -4,6 +4,7 @@ import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronRight, Minus } from '
 import { measureName, type LibraryDto, type ShownIntervention, type TeamResultsDto, type TrendPoint } from '../types'
 import { useApi } from '../lib/api'
 import { formatChange, formatShortDate } from '../lib/format'
+import { logLink } from '../lib/logLink'
 import { useAuth } from '../components/layout/AuthContext'
 import { ButtonLink, Card, CardHeader, Container, Eyebrow, SuppressedPanel, Tabs, TextLink, cx } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
@@ -256,11 +257,13 @@ function ItemChange({ value }: { value: number | null }) {
 function InterventionList({ r, className }: { r: TeamResultsDto; className?: string }) {
   const { user } = useAuth()
   const canLog = user.screens.includes('log')
+  // Logging from a team's page starts with that team chosen (R-12).
+  const logTo = logLink({ team: r.team.id })
   const rows = [...r.interventions].reverse()
   return (
     <Card className={className}>
       {/* One "Log intervention" per card: with no interventions yet, the empty state carries it. */}
-      <CardHeader eyebrow="Results" title="Interventions on this team" action={canLog && rows.length > 0 ? <TextLink to="/log">Log intervention</TextLink> : undefined} />
+      <CardHeader eyebrow="Results" title="Interventions on this team" action={canLog && rows.length > 0 ? <TextLink to={logTo}>Log intervention</TextLink> : undefined} />
       {rows.length ? (
         <ul className="divide-y divide-line">
           {rows.map((iv) => (
@@ -285,7 +288,7 @@ function InterventionList({ r, className }: { r: TeamResultsDto; className?: str
             text={`Interventions logged for ${r.team.name} appear here with their results.`}
             action={
               canLog ? (
-                <ButtonLink to="/log" variant="secondary" size="sm">
+                <ButtonLink to={logTo} variant="secondary" size="sm">
                   Log intervention
                 </ButtonLink>
               ) : undefined

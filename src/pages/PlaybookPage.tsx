@@ -2,8 +2,9 @@ import { useState, type ReactNode } from 'react'
 import { EyeOff, PauseCircle } from 'lucide-react'
 import { FUNCTIONS, PLAYBOOK_MIN, VERDICT_LABELS, measureName, type FunctionName, type PlaybookCell, type PlaybookDto, type VerdictLabel } from '../types'
 import { useApi } from '../lib/api'
+import { logLink } from '../lib/logLink'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Container, Eyebrow, PageHeader, Select, Tabs, cx } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Container, Eyebrow, PageHeader, Select, Tabs, TextLink, cx } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { VerdictBars } from '../components/charts/charts'
 
@@ -66,7 +67,7 @@ function PlaybookResults({ outcome, fn, onShowAll }: { outcome: string; fn: Func
 }
 
 function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onShowAll: () => void }) {
-  const { meta } = useAuth()
+  const { user, meta } = useAuth()
   if (!p.cells.length)
     return <EmptyState title="No playbook results yet" text="Results appear once intervention types have verdicts. Log interventions and record check-ins so verdicts can follow." />
 
@@ -118,6 +119,7 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
               cell={cell}
               paused={p.paused}
               reason={p.withdrawals.find((w) => w.type === type && w.function === fn)?.reason}
+              canLog={user.screens.includes('log')}
             />
           ))}
         </ol>
@@ -149,7 +151,7 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
   )
 }
 
-function TypeRow({ n, type, menu, cell, paused, reason }: { n: number; type: string; menu?: MenuEntry; cell?: PlaybookCell; paused: boolean; reason?: string }) {
+function TypeRow({ n, type, menu, cell, paused, reason, canLog }: { n: number; type: string; menu?: MenuEntry; cell?: PlaybookCell; paused: boolean; reason?: string; canLog: boolean }) {
   const shown = !!cell && !cell.suppressed
   return (
     <li className="grid grid-cols-[44px_minmax(0,1fr)] gap-3 px-6 py-5 sm:grid-cols-[56px_minmax(0,1fr)] sm:gap-4">
@@ -172,6 +174,14 @@ function TypeRow({ n, type, menu, cell, paused, reason }: { n: number; type: str
           </>
         ) : paused ? null : (
           <Hidden>Too few teams</Hidden>
+        )}
+        {/* Every active option can be logged from here, whatever its results: a link, never a recommendation (R-12). */}
+        {canLog && menu?.status === 'Active' && (
+          <TextLink to={logLink({ type })} className="no-print mt-3">
+            {/* Screen readers hear the type too, so each row's link differs: one whole hidden name, as in the table below (a hidden ": type" alone is read with a space before the colon). */}
+            <span aria-hidden>Log this intervention</span>
+            <span className="sr-only">Log this intervention: {type}</span>
+          </TextLink>
         )}
       </div>
     </li>

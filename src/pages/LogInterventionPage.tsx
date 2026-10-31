@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router'
 import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Loader2, Search, Sparkles } from 'lucide-react'
 import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OWNERS, type MetaDto } from '../types'
 import { api, ApiError } from '../lib/api'
 import { formatDate } from '../lib/format'
+import { logPrefill } from '../lib/logLink'
 import { deviceKind, useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
@@ -125,6 +127,7 @@ export default function LogInterventionPage() {
 function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; onLogged: (logged: Logged) => void }) {
   const { meta } = useAuth()
   const toast = useToast()
+  const [params] = useSearchParams()
   const menu = useMemo(() => meta.menu.filter((m) => m.status === 'Active'), [meta.menu])
   const items = useMemo(() => meta.items.filter((i) => i.id !== 'Q00'), [meta.items])
   const today = meta.currentDate
@@ -135,13 +138,16 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const [device] = useState(deviceKind)
   useTrack({ event: 'log_form_opened', device })
 
-  const [type, setType] = useState('')
-  const [otherName, setOtherName] = useState('')
-  const [teamIds, setTeamIds] = useState<string[]>(teams.length === 1 ? [teams[0].id] : [])
+  // A link from Team results, a verdict or the playbook fills some fields (R-12). Read once, when the form opens,
+  // so a later change of address never overwrites what the user chose.
+  const [prefill] = useState(() => logPrefill(params, { teams, menu, items, outcomes: meta.outcomes, multi }))
+  const [type, setType] = useState(prefill.type)
+  const [otherName, setOtherName] = useState(prefill.otherName)
+  const [teamIds, setTeamIds] = useState<string[]>(prefill.teamIds)
   const [teamQuery, setTeamQuery] = useState('')
   const [start, setStart] = useState(today)
-  const [focus, setFocus] = useState('')
-  const [outcome, setOutcome] = useState('')
+  const [focus, setFocus] = useState(prefill.focus)
+  const [outcome, setOutcome] = useState(prefill.outcome)
   const [owner, setOwner] = useState<Owner>('Manager')
   const [weeks, setWeeks] = useState(4)
   const [description, setDescription] = useState('')

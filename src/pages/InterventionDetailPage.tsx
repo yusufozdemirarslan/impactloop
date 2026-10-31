@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, Circ
 import { LOCK_DAYS, MAX_FUTURE_START_DAYS, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, formatShortDate, plural } from '../lib/format'
+import { logLink } from '../lib/logLink'
 import { useTrack } from '../lib/metrics'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
@@ -47,9 +48,13 @@ function InterventionLoader({ id }: { id: string }) {
 }
 
 function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: () => void }) {
-  const { meta } = useAuth()
+  const { user, meta } = useAuth()
   const iv = d.intervention
   const a = iv.assessment
+  // The rules' "Expand to similar teams, or continue" can be acted on here (R-12): the same type, focus item and outcome,
+  // with no team chosen, since similar teams stay unnamed (FR-06). expansionQualifies is false while verdicts are paused.
+  const loggable = iv.type === 'Other' || meta.menu.some((m) => m.type === iv.type && m.status === 'Active')
+  const expand = a.expansionQualifies && loggable && user.screens.includes('log') && meta.teams.length > 1
   const [panel, setPanel] = useState<'correct' | 'stop' | null>(null)
   const active = iv.status === 'Active'
   const toggle = (p: 'correct' | 'stop') => setPanel((current) => (current === p ? null : p))
@@ -116,7 +121,10 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
         </div>
         <aside className="contents lg:block lg:space-y-6">
           <div className="order-2">
-            <NextStepCard a={a} />
+            <NextStepCard
+              a={a}
+              action={expand ? <TextLink to={logLink({ type: iv.type, focus: iv.focusItem, outcome: iv.outcome, name: iv.otherName })}>Log the same intervention for more teams</TextLink> : undefined}
+            />
           </div>
           <div className="order-4">
             <DetailsCard d={d} />

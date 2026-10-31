@@ -309,6 +309,15 @@ describe('Section 4 screens: every page path is guarded on the server', () => {
     }
   })
 
+  it('guards Log links that carry context like the bare Log page, keeping the query through sign-in', async () => {
+    // R-12: Team results, verdicts and the playbook link to /log with a team, type, focus item or outcome.
+    const p = '/log?team=C&type=Coaching'
+    for (const role of ROLES) expect((await as[role].get(p)).status, role).toBe(OPENS[role].includes('/log') ? 200 : 403)
+    const r = await app.client().get(p)
+    expect(r.status).toBe(302)
+    expect(r.headers.get('location')).toBe(`/login?next=${encodeURIComponent(p)}`)
+  })
+
   it('sends signed-in users from /login and /welcome to their home page, which they may open', async () => {
     for (const role of ROLES) {
       for (const p of ['/login', '/welcome']) {

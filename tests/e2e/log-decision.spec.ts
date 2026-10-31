@@ -105,6 +105,69 @@ test.describe('problems show at their fields', () => {
   })
 })
 
+// Links into Log carry their context (R-12): Team results opens it with that team chosen, a verdict whose next step is
+// "Expand to similar teams, or continue" with the same intervention and no team, and a playbook type with that type.
+// Values the user could not log are dropped without a message. Nothing presses Save, so no intervention is added.
+test.describe('links into Log carry their context', () => {
+  test('Team results opens Log with the team chosen, and linked values the user cannot log are ignored', async ({ page }) => {
+    await signIn(page, 'sam')
+    await page.goto('/teams/C')
+    // By address: the header's "Log intervention" shortcut opens the blank form.
+    await page.locator('a[href="/log?team=C"]').first().click()
+    await expect(page).toHaveURL(/\/log\?team=C$/)
+    const teams = page.getByRole('group', { name: 'Team', exact: true })
+    await expect(teams.getByRole('button', { name: 'Team C' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(teams.getByRole('button', { name: 'Team G' })).toHaveAttribute('aria-pressed', 'false')
+
+    // Team D is outside Sam's scope, "Nope" is not on the menu, Q00 and engagement cannot be logged, and a name needs "Other".
+    await page.goto('/log?team=D&type=Nope&focus=Q00&outcome=engagement&name=Huddle')
+    await expect(teams.getByRole('button', { name: 'Team C' })).toHaveAttribute('aria-pressed', 'false')
+    await expect(teams.locator('button[aria-pressed="true"]')).toHaveCount(0)
+    await expect(page.getByRole('radio', { checked: true })).toHaveCount(0)
+    await expect(page.getByLabel('Focus item')).toHaveValue('')
+    await expect(page.getByLabel('Intended outcome')).toHaveValue('')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  })
+
+  test('a verdict that qualifies for expansion offers to log the same intervention, with no team chosen', async ({ page }) => {
+    await signIn(page, 'jordan')
+    const offer = page.getByRole('link', { name: 'Log the same intervention for more teams', exact: true })
+    // No meaningful change: nothing to expand.
+    await page.goto('/interventions/IL-1043')
+    await expect(page.getByText('Recommended next step', { exact: true })).toBeVisible()
+    await expect(offer).toHaveCount(0)
+
+    await page.goto('/interventions/IL-1042')
+    await expect(page.getByText('Expand to similar teams, or continue', { exact: true })).toBeVisible()
+    await offer.click()
+    await expect(page).toHaveURL(/\/log\?type=Weekly\+one-on-ones&focus=Q05&outcome=turnover$/)
+    await expect(page.getByRole('radio', { name: /^Weekly one-on-ones/ })).toBeChecked()
+    await expect(page.getByLabel('Focus item')).toHaveValue('Q05')
+    await expect(page.getByLabel('Intended outcome')).toHaveValue('turnover')
+    // Similar teams stay unnamed (FR-06), so the HR business partner chooses the teams.
+    const teams = page.getByRole('group', { name: 'Teams (each becomes a separate entry)', exact: true })
+    await expect(teams.getByRole('button', { name: 'Team C', exact: true })).toBeVisible()
+    await expect(teams.locator('button[aria-pressed="true"]')).toHaveCount(0)
+  })
+
+  test('a playbook type opens Log with that type and its menu focus item and outcome', async ({ page }) => {
+    await signIn(page, 'jordan')
+    await page.goto('/playbook')
+    await page.getByRole('link', { name: 'Log this intervention: Coaching', exact: true }).click()
+    await expect(page).toHaveURL(/\/log\?type=Coaching$/)
+    await expect(page.getByRole('radio', { name: /^Coaching/ })).toBeChecked()
+    await expect(page.getByLabel('Focus item')).toHaveValue('Q06')
+    await expect(page.getByLabel('Intended outcome')).toHaveValue('csat')
+  })
+
+  test('reviewers, who cannot log, get no Log links on the playbook', async ({ page }) => {
+    await signIn(page, 'morgan')
+    await page.goto('/playbook')
+    await expect(page.getByRole('heading', { level: 3 }).first()).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Log this intervention/ })).toHaveCount(0)
+  })
+})
+
 test.describe('problems at phone width', () => {
   test.use({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
 

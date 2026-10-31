@@ -381,6 +381,10 @@ describe('FR-12 leadership summary', () => {
     const at = Date.parse(a.json.approvedAt)
     expect(Number.isNaN(at)).toBe(false)
     expect(Math.abs(Date.now() - at)).toBeLessThan(10 * 60_000)
+    // Leaders hear it is ready: every account holding the leader role, the all-roles demo account too (D35).
+    const ready = await app.db.notification.findMany({ where: { kind: 'summary', createdAt: { gte: new Date(at - 1000) } }, select: { userId: true } })
+    const leaderIds = (await app.db.user.findMany({ where: { email: { in: [EMAIL.leader, EMAIL.hrbp] } }, select: { id: true } })).map((u) => u.id)
+    for (const id of leaderIds) expect(ready.map((n) => n.userId)).toContain(id)
 
     expect((await hrbp.patch(`/api/summaries/${s.id}`, { wording: { ...good, closing: 'Teams decide what to do next.' } })).status).toBe(409)
     expect((await hrbp.post(`/api/summaries/${s.id}/approve`)).status).toBe(409)

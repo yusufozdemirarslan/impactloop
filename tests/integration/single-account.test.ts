@@ -141,6 +141,30 @@ describe('D35 one account that holds every role', () => {
     await switchTo(jordan, 'hrbp')
   })
 
+  it('lists a reviewer’s outcome only in a role that may reopen the answer it quotes (R-16)', async () => {
+    await switchTo(jordan, 'hrbp')
+    const question = 'Did workload rebalancing on Team D work?'
+    const asked = await jordan.post('/api/ask', { question })
+    expect(asked.status).toBe(200)
+    expect((await jordan.post(`/api/answers/${asked.json.id}/flag`, { reason: 'Checking where the outcome shows.' })).status).toBe(200)
+    await switchTo(jordan, 'reviewer')
+    const item = (await jordan.get('/api/review')).json.items.find((i: { query: { id: number } }) => i.query.id === asked.json.id)
+    expect((await jordan.post(`/api/review/${item.id}`, { action: 'confirm', note: 'Checked against the data guide.' })).status).toBe(200)
+    const outcomes = async () => (await jordan.get('/api/notifications')).json.notifications.filter((n: { kind: string; text: string }) => n.kind === 'review' && n.text.includes(question))
+    // As manager of Teams C and G, Team D is out of scope: Ask hides the conversation, and the bell hides its outcome.
+    await switchTo(jordan, 'manager')
+    expect(await outcomes()).toEqual([])
+    await switchTo(jordan, 'hrbp')
+    expect(await outcomes()).toEqual([expect.objectContaining({ link: `/ask?c=${asked.json.conversationId}&turn=${asked.json.id}`, readAt: null })])
+    // A notice from before notices named their turn follows every turn of its conversation.
+    const userId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.hrbp } })).id
+    await app.db.notification.create({ data: { userId, kind: 'review', text: `A reviewer confirmed it: "${question}"`, link: `/ask?c=${asked.json.conversationId}` } })
+    expect(await outcomes()).toHaveLength(2)
+    await switchTo(jordan, 'manager')
+    expect(await outcomes()).toEqual([])
+    await switchTo(jordan, 'hrbp')
+  })
+
   it('lists an intervention’s notice only in a role whose teams include it (R-16)', async () => {
     const priya = await app.as(EMAIL.hrbp2)
     const r = await priya.post('/api/interventions', { teamIds: ['CC'], type: 'Coaching', focusItem: 'Q06', outcome: 'csat', startDate: '2026-10-26', owner: 'Manager', checkInWeeks: 4 })

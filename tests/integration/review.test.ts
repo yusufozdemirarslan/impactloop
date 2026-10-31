@@ -228,7 +228,8 @@ describe('FR-23 human review and spot-checks', () => {
 
     const after = await notices(c.hrbp, 'review')
     expect(after).toHaveLength(before + 1)
-    expect(after[0].link).toBe(`/ask?c=${a.conversationId}`)
+    // It opens the conversation and names the reviewed turn, so the bell lists it only where that turn may be reopened.
+    expect(after[0].link).toBe(`/ask?c=${a.conversationId}&turn=${a.id}`)
     const log = await audits('review confirm', String(a.id))
     expect(log).toHaveLength(1)
     expect(log[0].userId).toBe(userId.reviewer)

@@ -6,6 +6,7 @@ import { OUTCOMES, REVIEW_QUESTIONS, SYNTHETIC_NOTICE, isItem, type MeasureId } 
 import type { Assessment, InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
 import { requireRole } from '../auth'
+import { askerView, correctionsFor, currentAnswer, visibleTurn } from '../agent/history'
 import { isLate } from '../analysis/checkins'
 import { typeLabel, type Engine } from '../analysis/engine'
 import { dashboard, interventionList, interventionSummary, leaderDashboard, playbook, quarterTrend, teamResults, weekTrend } from '../analysis/reports'
@@ -52,20 +53,39 @@ export async function scopedIntervention(s: Services, user: AuthUser, id: string
 }
 
 /**
- * The notices a user sees in the role they act in (R-16): kinds meant for that role, and an intervention's notice only
- * when the role's scope holds its team, so no notice leads to a screen the role cannot open. Newest first, at most 30.
+ * The notices a user sees in the role they act in (R-16): kinds meant for that role, an intervention's notice only
+ * when the role's scope holds its team, so no notice leads to a screen the role cannot open, and a review outcome only
+ * when the role may reopen the turn it quotes. Newest first, at most 30.
  */
 async function visibleNotices(s: Services, user: AuthUser) {
   const list = await s.db.notification.findMany({ where: { userId: user.id, kind: { notIn: hiddenNoticeKinds(user.role) } }, orderBy: { createdAt: 'desc' }, take: 30 })
   const ivOf = (link: string | null) => /^\/interventions\/(IL-\d+)$/.exec(link ?? '')?.[1]
+  // A review outcome links to the asker's conversation and, since R-16, names the reviewed turn.
+  const askOf = (n: { kind: string; link: string | null }) => {
+    const m = n.kind === 'review' ? /^\/ask\?c=([a-f0-9-]{36})(?:&turn=(\d+))?$/.exec(n.link ?? '') : null
+    return m ? { conversationId: m[1], turn: m[2] ? Number(m[2]) : null } : null
+  }
   const ids = list.flatMap((n) => ivOf(n.link) ?? [])
-  if (!ids.length) return list
+  const conversations = [...new Set(list.flatMap((n) => askOf(n)?.conversationId ?? []))]
+  if (!ids.length && !conversations.length) return list
   const scope = await s.scope(user)
   // An intervention removed by a reset has no team, so its notice is not listed either.
-  const teamOf = new Map((await s.db.intervention.findMany({ where: { id: { in: ids } }, select: { id: true, teamId: true } })).map((x) => [x.id, x.teamId]))
+  const teamOf = new Map((ids.length ? await s.db.intervention.findMany({ where: { id: { in: ids } }, select: { id: true, teamId: true } }) : []).map((x) => [x.id, x.teamId]))
+  // A review outcome quotes the question and the reviewer's note, so it follows Ask's own check (R-13): it shows only
+  // while the active role may reopen the turn, or, for a notice from before notices named their turn, every turn of
+  // its conversation. A turn that no longer exists hides its notice.
+  const turns = conversations.length ? await s.db.agentQuery.findMany({ where: { userId: user.id, conversationId: { in: conversations } }, select: { id: true, conversationId: true, question: true, answer: true, cacheKey: true, correctedExplanation: true } }) : []
+  const view = turns.length ? askerView(await s.data.engine(), user, scope) : null
+  const corrections = await correctionsFor(s, turns)
+  const visible = new Map(turns.map((q) => [q.id, !!view && visibleTurn(q.question, currentAnswer(q, corrections), view)]))
   return list.filter((n) => {
     const id = ivOf(n.link)
-    return !id || scope.teamIds.has(teamOf.get(id) ?? '')
+    if (id) return scope.teamIds.has(teamOf.get(id) ?? '')
+    const ask = askOf(n)
+    if (!ask) return true
+    if (ask.turn !== null) return visible.get(ask.turn) === true
+    const own = turns.filter((q) => q.conversationId === ask.conversationId)
+    return own.length > 0 && own.every((q) => visible.get(q.id))
   })
 }
 

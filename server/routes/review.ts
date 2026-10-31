@@ -32,7 +32,7 @@ export function reviewRoutes(s: Services) {
     const st = await s.data.state()
     const due = dueBy(st.currentDate)
     const before = await s.db.reviewItem.findUnique({ where: { queryId: id } })
-    await s.db.reviewItem.upsert({ where: { queryId: id }, update: { reason: 'Flagged', status: 'Open', dueBy: due }, create: { queryId: id, reason: 'Flagged', dueBy: due } })
+    await s.db.reviewItem.upsert({ where: { queryId: id }, update: { reason: 'Flagged', status: 'Open', dueBy: due }, create: { queryId: id, reason: 'Flagged', dueBy: due, receivedAt: receivedOn(st.currentDate) } })
     // Reviewers hear about a new flag in the app (R-16); flagging an answer that already waits as Flagged adds no second notice.
     if (!(before?.status === 'Open' && before.reason === 'Flagged')) await s.notify(await s.roleHolders('reviewer'), 'flag', `An answer was flagged for review, due ${formatDate(due)}: "${q.question.slice(0, 80)}"`, '/review')
     await s.audit(q.userId, 'flag answer', String(id), { reason })
@@ -97,8 +97,9 @@ export function reviewRoutes(s: Services) {
     const status = action === 'confirm' ? 'Confirmed' : action === 'correct' ? 'Corrected' : 'Retracted'
     await s.db.reviewItem.update({ where: { id }, data: { status, reviewerId: userOf(req).id, reviewNote: note ?? null, reviewedAt: new Date() } })
     const outcome = action === 'confirm' ? 'confirmed it' : action === 'correct' ? 'corrected its explanation' : 'retracted it'
-    // The notice opens the asker's conversation, where the outcome shows (FR-22).
-    await s.notify([item.query.userId], 'review', `A reviewer ${outcome}: "${item.query.question.slice(0, 80)}"${note ? ` Note: ${note}` : ''}`, `/ask?c=${item.query.conversationId}`)
+    // The notice opens the asker's conversation, where the outcome shows (FR-22). It names the turn, so the bell lists it
+    // only in a role that may reopen that turn (R-16).
+    await s.notify([item.query.userId], 'review', `A reviewer ${outcome}: "${item.query.question.slice(0, 80)}"${note ? ` Note: ${note}` : ''}`, `/ask?c=${item.query.conversationId}&turn=${item.queryId}`)
     await s.audit(userOf(req).id, `review ${action}`, String(item.queryId), { note })
     res.json({ status })
   })
@@ -167,3 +168,6 @@ export function reviewRoutes(s: Services) {
 
 /** Three working days after a date (FR-23). */
 export const dueBy = (from: string) => addWorkingDays(from, 3)
+
+/** When a review item arrives: the app's synthetic current date at the time of day now, so it never reads later than its due date (D23). */
+export const receivedOn = (date: string) => new Date(`${date}T${new Date().toISOString().slice(11)}`)

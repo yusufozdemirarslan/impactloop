@@ -152,8 +152,8 @@ export function summaryRoutes(s: Services) {
     const problems = await checkWording(s, JSON.parse(v.x.wording), JSON.parse(v.x.facts))
     if (problems.length) return void res.status(422).json({ error: 'Fix the wording before approving.', problems })
     const x = await s.db.leadershipSummary.update({ where: { id: v.x.id }, data: { status: 'Approved', approvedById: user.id, approvedAt: new Date() } })
-    const leaders = await s.db.user.findMany({ where: { role: 'leader', active: true }, select: { id: true } })
-    await s.notify(leaders.map((l) => l.id), 'summary', `The ${quarterById(x.quarterId)!.label} leadership summary is approved and ready to read.`, '/summary')
+    // Every account holding the leader role, the all-roles demo account too (D35), so "Leaders have a notice" holds.
+    await s.notify(await s.roleHolders('leader'), 'summary', `The ${quarterById(x.quarterId)!.label} leadership summary is approved and ready to read.`, '/summary')
     await s.audit(user.id, 'approve leadership summary', String(x.id))
     res.json(view(x, user.name))
   })

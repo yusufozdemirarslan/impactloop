@@ -8,7 +8,7 @@ import type { AuthUser } from '../auth'
 import type { Engine } from '../analysis/engine'
 import { interventionSummary, playbook, quarterTrend, summaryFacts, weekTrend } from '../analysis/reports'
 import { modesOf, startHere } from '../routes/read'
-import { dueBy } from '../routes/review'
+import { dueBy, receivedOn } from '../routes/review'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
 import { checkExplanation, collectNumbers, isPrivacyProblem, teamsNamed } from './check'
@@ -221,7 +221,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   })
   // FR-23: flagged, withheld and rule-based-only answers go to review, plus a random 1 in 10 of the others.
   const reason = checkStatus === 'withheld' ? 'Withheld' : checkStatus === 'rule-based-only' ? 'Rule-based only' : Math.random() < 0.1 ? 'Random spot-check' : null
-  if (reason) await s.db.reviewItem.create({ data: { queryId: row.id, reason, dueBy: dueBy(engine.currentDate) } })
+  if (reason) await s.db.reviewItem.create({ data: { queryId: row.id, reason, dueBy: dueBy(engine.currentDate), receivedAt: receivedOn(engine.currentDate) } })
   return { ...publicAnswer(answer), id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }
 }
 
@@ -250,7 +250,7 @@ async function filteredDecline(s: Services, user: AuthUser, q: string, convId: s
     data: { userId: user.id, conversationId: convId, question: q, answerType: 'decline', answer: JSON.stringify(answer), model: 'safety filter', toolsCalled: '[]', latencyMs: Date.now() - started, cacheKey, checkStatus: 'passed', checkNotes: JSON.stringify(['Request blocked by the AI service content filter.']) },
   })
   // A request the safety filter blocked gets a rule-based answer, so a reviewer always sees it (FR-23).
-  await s.db.reviewItem.create({ data: { queryId: row.id, reason: 'Rule-based only', dueBy: dueBy(currentDate) } })
+  await s.db.reviewItem.create({ data: { queryId: row.id, reason: 'Rule-based only', dueBy: dueBy(currentDate), receivedAt: receivedOn(currentDate) } })
   return { ...publicAnswer(answer), id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }
 }
 

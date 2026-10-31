@@ -153,7 +153,7 @@ describe('R-13 Ask conversations', () => {
     const fixed = "Team D's Q03 and voluntary turnover moved in an unfavorable direction compared with similar teams. Confidence is Moderate. This is learning about the intervention, not about the manager."
     expect((await reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation: fixed })).status).toBe(200)
     const notices = (await jordan.get('/api/notifications')).json.notifications.filter((n: { kind: string }) => n.kind === 'review')
-    expect(notices[0].link).toBe(`/ask?c=${a.conversationId}`)
+    expect(notices[0].link).toBe(`/ask?c=${a.conversationId}&turn=${a.id}`)
     expect((await history(jordan, a.conversationId)).turns[0]).toMatchObject({ explanation: fixed, explanationSource: 'reviewer', flagged: true, rating: null })
 
     // The same question again is served from storage, corrected, and its own conversation reopens corrected.

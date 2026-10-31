@@ -66,7 +66,8 @@ export class MeteredLlm implements LlmClient {
       level === 100
         ? `AI spending reached this month's ${limit} limit. Ask is paused until next month; every other screen still shows rule-based results.`
         : `AI spending reached ${level}% of this month's ${limit} limit.`
-    const admins = await this.db.user.findMany({ where: { role: 'admin', active: true }, select: { id: true } })
+    // Every account holding the administrator role, the all-roles demo account too (D35).
+    const admins = await this.db.user.findMany({ where: { active: true, OR: [{ role: 'admin' }, { allRoles: true }] }, select: { id: true } })
     if (admins.length) await this.db.notification.createMany({ data: admins.map((a) => ({ userId: a.id, kind: 'ai-spend', text, link: '/admin' })) })
     await this.db.auditLog.create({ data: { userId: null, action: 'ai spending alert', target: month, detail: JSON.stringify({ level, usd: Math.round(row.usd * 100) / 100 }) } })
   }

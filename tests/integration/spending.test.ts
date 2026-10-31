@@ -16,7 +16,8 @@ const QUESTION = 'Did weekly one-on-ones on Team C reduce turnover?'
 
 const spend = async () => (await app.db.aiSpend.findUnique({ where: { month } }))?.usd ?? 0
 const setSpend = (usd: number) => app.db.aiSpend.upsert({ where: { month }, update: { usd }, create: { month, usd } })
-const alerts = async () => (await app.db.notification.findMany({ where: { kind: 'ai-spend' }, orderBy: { id: 'asc' } })).map((n) => n.text)
+/** The alerts as the administrator receives them (every account holding the role gets each one). */
+const alerts = async () => (await app.db.notification.findMany({ where: { kind: 'ai-spend', user: { email: EMAIL.admin } }, orderBy: { id: 'asc' } })).map((n) => n.text)
 
 beforeAll(async () => {
   app = await startApp({ llm })
@@ -45,8 +46,10 @@ describe('PRD Section 11 AI spending limit', () => {
     expect((await hrbp.post('/api/ask', { question: 'Did the recognition routine on Team F work?' })).status).toBe(200)
     expect((await hrbp.post('/api/ask', { question: 'Did the work-schedule redesign on Team H work?' })).status).toBe(200)
     expect(await alerts()).toEqual(['AI spending reached 50% of this month\'s US$100 limit.', 'AI spending reached 80% of this month\'s US$100 limit.'])
+    // Every account holding the administrator role: the administrator and the all-roles demo account (D35).
     const adminId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.admin } })).id
-    expect(new Set((await app.db.notification.findMany({ where: { kind: 'ai-spend' } })).map((n) => n.userId))).toEqual(new Set([adminId]))
+    const allRolesId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.hrbp } })).id
+    expect(new Set((await app.db.notification.findMany({ where: { kind: 'ai-spend' } })).map((n) => n.userId))).toEqual(new Set([adminId, allRolesId]))
   })
 
   it('pauses Ask and the AI fill at the limit, while every other screen keeps working', async () => {

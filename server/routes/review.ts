@@ -93,7 +93,8 @@ export function reviewRoutes(s: Services) {
     const status = action === 'confirm' ? 'Confirmed' : action === 'correct' ? 'Corrected' : 'Retracted'
     await s.db.reviewItem.update({ where: { id }, data: { status, reviewerId: userOf(req).id, reviewNote: note ?? null, reviewedAt: new Date() } })
     const outcome = action === 'confirm' ? 'confirmed it' : action === 'correct' ? 'corrected its explanation' : 'retracted it'
-    await s.notify([item.query.userId], 'review', `A reviewer ${outcome}: "${item.query.question.slice(0, 80)}"${note ? ` Note: ${note}` : ''}`, '/ask')
+    // The notice opens the asker's conversation, where the outcome shows (FR-22).
+    await s.notify([item.query.userId], 'review', `A reviewer ${outcome}: "${item.query.question.slice(0, 80)}"${note ? ` Note: ${note}` : ''}`, `/ask?c=${item.query.conversationId}`)
     await s.audit(userOf(req).id, `review ${action}`, String(item.queryId), { note })
     res.json({ status })
   })

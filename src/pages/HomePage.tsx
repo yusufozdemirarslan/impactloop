@@ -69,7 +69,8 @@ function WorkHome({ d }: { d: TeamDashboardDto }) {
   )
 }
 
-// Remembered per person in this browser, like Ask's last conversation, so one dismissal holds in every demo role (D35).
+// Remembered per person in this browser (not per role, unlike Ask's open conversation), so one dismissal holds in every
+// demo role (D35).
 const startHereKey = (userId: number) => `impactloop.home.start-here.${userId}`
 
 function startHereDismissed(key: string) {

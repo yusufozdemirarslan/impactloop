@@ -1,0 +1,198 @@
+// Ask conversations (R-13): the asker's earlier conversations from the query log (FR-19), each stored turn checked again
+// on every read against the active role's current scope (PRD Section 4, D35), with reviewer outcomes (FR-22, FR-23)
+// and the reviewer modes in force (FR-24); the AI's follow-up context holds only what the role may see.
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { EMAIL, addAccount, startApp, type Client } from '../helpers/app'
+import { FakeLlm, defaultScript, final, reply, toolCall, type Script } from '../helpers/fake-llm'
+
+type Listed = { id: string; title: string; questions: number }
+type Turn = { question: string; [k: string]: any }
+
+// One app for the file; a test swaps in the model script it needs.
+let script: Script = defaultScript
+const llm = new FakeLlm((req, n) => script(req, n))
+let app: Awaited<ReturnType<typeof startApp>>
+let jordan: Client
+let reviewer: Client
+
+beforeAll(async () => {
+  app = await startApp({ llm })
+  jordan = await app.as(EMAIL.hrbp)
+  reviewer = await app.as(EMAIL.reviewer)
+})
+afterEach(() => {
+  script = defaultScript
+})
+afterAll(async () => app?.close())
+
+const C = 'Did weekly one-on-ones reduce turnover on Team C?'
+const F = 'Did the recognition routine on Team F work?'
+const G = 'Did weekly one-on-ones on Team G work?'
+const K = 'How is Team K doing since its weekly one-on-ones started?'
+const SUMMARY = "Summarize last quarter's intervention results for the steering committee."
+
+/** Answers the agent's turns with one final answer (no tools); reviews and rewrites as the default script does. */
+const answering =
+  (args: Partial<Record<string, unknown>>): Script =>
+  (req, n) =>
+    req.tools?.length ? reply([toolCall('final_answer', final(args))]) : defaultScript(req, n)
+
+/** Asks with the 1-in-10 spot-check draw fixed (0.99 draws none), in a conversation when one is given. */
+async function ask(client: Client, question: string, conversationId?: string) {
+  const spy = vi.spyOn(Math, 'random').mockReturnValue(0.99)
+  try {
+    const r = await client.post('/api/ask', conversationId ? { question, conversationId } : { question })
+    expect(r.status, question).toBe(200)
+    return r.json
+  } finally {
+    spy.mockRestore()
+  }
+}
+
+async function list(client: Client): Promise<Listed[]> {
+  const r = await client.get('/api/ask/conversations')
+  expect(r.status).toBe(200)
+  return r.json.conversations
+}
+
+async function history(client: Client, conversationId: string): Promise<{ conversationId: string; turns: Turn[]; hidden: number }> {
+  const r = await client.get(`/api/ask/history?conversationId=${conversationId}`)
+  expect(r.status).toBe(200)
+  return r.json
+}
+
+const questions = (h: { turns: Turn[] }) => h.turns.map((t) => t.question)
+
+async function flag(client: Client, queryId: number) {
+  expect((await client.post(`/api/answers/${queryId}/flag`, { reason: 'Checking how a review shows here.' })).status).toBe(200)
+  return app.db.reviewItem.findUniqueOrThrow({ where: { queryId } })
+}
+
+// Conversations asked as Jordan's HR business partner role in the first test, reopened in the next ones.
+let c = ''
+let k = ''
+let s = ''
+
+describe('R-13 Ask conversations', () => {
+  it('lists the asker’s own conversations, newest first, each titled by its first question', async () => {
+    c = (await ask(jordan, C)).conversationId
+    k = (await ask(jordan, K)).conversationId
+    script = answering({ answer_type: 'summary', explanation: 'Here is last quarter in brief.' })
+    const summary = await ask(jordan, SUMMARY)
+    expect(summary.summary).not.toBeNull()
+    s = summary.conversationId
+    script = defaultScript
+    expect((await ask(jordan, F, c)).conversationId).toBe(c)
+    // Listing and reopening show answers already counted: only answers from POST /api/ask are verdict views (R-11).
+    const views = await app.db.auditLog.count({ where: { action: 'verdict_viewed' } })
+    expect(views).toBeGreaterThan(0)
+
+    expect(await list(jordan)).toEqual([
+      { id: c, title: C, questions: 2 },
+      { id: s, title: SUMMARY, questions: 1 },
+      { id: k, title: K, questions: 1 },
+    ])
+    expect(questions(await history(jordan, c))).toEqual([C, F])
+    expect(await app.db.auditLog.count({ where: { action: 'verdict_viewed' } })).toBe(views)
+
+    // Another asker sees none of them, even a manager whose teams include Team C.
+    const sam = await app.as(EMAIL.manager)
+    expect((await list(sam)).map((x) => x.id)).not.toContain(c)
+    expect(await history(sam, c)).toEqual({ conversationId: c, turns: [], hidden: 0 })
+  })
+
+  it('shows only what the active role may see after a role switch (D35), and gives the AI only that as context', async () => {
+    // A general answer has no result card: only its words show that it describes Team F, the team the question named.
+    script = answering({ answer_type: 'general', explanation: 'Team F logged a recognition routine this year.' })
+    const general = (await ask(jordan, 'What has Team F logged so far?')).conversationId
+    script = defaultScript
+    expect((await jordan.post('/api/auth/role', { role: 'manager' })).status).toBe(200)
+    try {
+      // As a manager of Teams C and G: Team F's follow-up and general answer, Team K and the leadership summary are left out.
+      expect(await list(jordan)).toEqual([{ id: c, title: C, questions: 1 }])
+      const reopened = await history(jordan, c)
+      expect(questions(reopened)).toEqual([C])
+      expect(reopened.hidden).toBe(1)
+      expect(JSON.stringify(reopened)).not.toMatch(/Team F|Team K/)
+      expect(await history(jordan, k)).toMatchObject({ turns: [], hidden: 1 })
+      expect(await history(jordan, s)).toMatchObject({ turns: [], hidden: 1 })
+      expect(await history(jordan, general)).toMatchObject({ turns: [], hidden: 1 })
+
+      const from = llm.calls.length
+      expect((await ask(jordan, G, c)).conversationId).toBe(c)
+      const sent = JSON.stringify(llm.calls.slice(from).map((r) => r.messages.filter((m) => m.role !== 'system')))
+      expect(sent).toContain(C)
+      expect(sent).not.toContain('Team F')
+      expect((await list(jordan))[0]).toEqual({ id: c, title: C, questions: 2 })
+    } finally {
+      expect((await jordan.post('/api/auth/role', { role: 'hrbp' })).status).toBe(200)
+    }
+    expect(questions(await history(jordan, c))).toEqual([C, F, G])
+  })
+
+  it('checks the scope again on every read: a team removed from a manager hides its answers, and teams the asker named stay their own words', async () => {
+    const added = await addAccount(app.db, { name: 'Casey Rowe', email: 'casey.rowe@example.com', role: 'manager', teamIds: ['C', 'G'] })
+    const casey = app.client()
+    await casey.login(added.email, added.password)
+    const g = (await ask(casey, G)).conversationId
+    script = answering({ answer_type: 'decline', explanation: 'Team QQ is outside your teams.', decline_reason: 'That team is outside your scope.', alternative: 'Ask about one of your own teams.' })
+    const declined = await ask(casey, 'How did the flexible hours pilot on Team QQ go?')
+    expect(declined.checkStatus).toBe('passed')
+    const qq = declined.conversationId
+    expect((await list(casey)).map((x) => x.id)).toEqual([qq, g])
+
+    await app.db.managerTeam.delete({ where: { userId_teamId: { userId: added.id, teamId: 'G' } } })
+    expect((await list(casey)).map((x) => x.id)).toEqual([qq])
+    expect(await history(casey, g)).toMatchObject({ turns: [], hidden: 1 })
+  })
+
+  it('reopens a reviewer’s correction and retraction as they are now, with the asker’s flag, and links the notice to the conversation (FR-22, FR-23)', async () => {
+    const q = 'Did workload rebalancing on Team D work?'
+    const a = await ask(jordan, q)
+    const item = await flag(jordan, a.id)
+    const fixed = "Team D's Q03 and voluntary turnover moved in an unfavorable direction compared with similar teams. Confidence is Moderate. This is learning about the intervention, not about the manager."
+    expect((await reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation: fixed })).status).toBe(200)
+    const notices = (await jordan.get('/api/notifications')).json.notifications.filter((n: { kind: string }) => n.kind === 'review')
+    expect(notices[0].link).toBe(`/ask?c=${a.conversationId}`)
+    expect((await history(jordan, a.conversationId)).turns[0]).toMatchObject({ explanation: fixed, explanationSource: 'reviewer', flagged: true, rating: null })
+
+    // The same question again is served from storage, corrected, and its own conversation reopens corrected.
+    const again = await ask(jordan, q)
+    expect(again).toMatchObject({ fromCache: true, explanation: fixed, explanationSource: 'reviewer' })
+    expect((await history(jordan, again.conversationId)).turns[0]).toMatchObject({ explanation: fixed, explanationSource: 'reviewer', flagged: false })
+    // A copy stored without the correction (as before copies kept it) still reopens corrected, from the original
+    // answer; the asker's rating comes back too.
+    await app.db.agentQuery.update({ where: { id: again.id }, data: { correctedExplanation: null } })
+    expect((await jordan.post(`/api/answers/${again.id}/rate`, { helpful: true })).status).toBe(200)
+    expect((await history(jordan, again.conversationId)).turns[0]).toMatchObject({ explanation: fixed, explanationSource: 'reviewer', rating: 'helpful', flagged: false })
+
+    const r = await ask(jordan, 'Did workload rebalancing on Team R reduce turnover?')
+    const retract = await flag(jordan, r.id)
+    expect((await reviewer.post(`/api/review/${retract.id}`, { action: 'retract' })).status).toBe(200)
+    expect((await history(jordan, r.conversationId)).turns[0].retracted).toBe(true)
+    expect((await list(jordan)).find((x) => x.id === r.conversationId)).toMatchObject({ questions: 1 })
+  })
+
+  it('follows the reviewer modes in force now: a reopened verdict shows no label while verdicts are paused (FR-24)', async () => {
+    const a = await ask(jordan, C)
+    expect(a.verdicts[0].assessment.label).toBe('Meaningful improvement')
+    expect((await reviewer.patch('/api/reviewer-modes', { pauseVerdicts: true })).status).toBe(200)
+    try {
+      const turn = (await history(jordan, a.conversationId)).turns[0]
+      expect(turn.verdicts[0].assessment).toMatchObject({ paused: true, tier: 1, stateLabel: 'Verdicts paused by reviewers' })
+      expect(turn.verdicts[0].assessment.label).toBeUndefined()
+      expect(turn).toMatchObject({ explanation: null, explanationSource: 'rule-based' })
+      expect(JSON.stringify(turn)).not.toMatch(/Meaningful improvement|Expand to similar teams/)
+
+      // The AI's follow-up context reads the same: the explanation written before the pause is left out.
+      const from = llm.calls.length
+      await ask(jordan, 'And how complete was it?', a.conversationId)
+      const sent = JSON.stringify(llm.calls.slice(from).map((r) => r.messages.filter((m) => m.role !== 'system')))
+      expect(sent).toContain(C)
+      expect(sent).not.toMatch(/Meaningful improvement|Expand to similar teams/)
+    } finally {
+      expect((await reviewer.patch('/api/reviewer-modes', { pauseVerdicts: false })).status).toBe(200)
+    }
+    expect((await history(jordan, a.conversationId)).turns[0].verdicts[0].assessment).toMatchObject({ label: 'Meaningful improvement', tier: 3 })
+  })
+})

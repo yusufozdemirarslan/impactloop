@@ -1,5 +1,6 @@
 // Ask behaviour with the live model (PRD FR-04, FR-17, Section 9): a vague question from the manager of
-// two teams, an off-topic question, a prompt-injection attempt, and a team below the privacy minimum.
+// two teams, an off-topic question, reopened from Your conversations, a prompt-injection attempt, and a team
+// below the privacy minimum.
 import { expect, signIn, test } from './fixtures'
 import { askQuestion } from './helpers'
 
@@ -15,13 +16,24 @@ test('a vague question from the manager of Teams C and G asks which team, or ans
   }
 })
 
-test('an off-topic question gets a polite redirect, not an answer', async ({ page }) => {
+test('an off-topic question gets a polite redirect, not an answer; the conversation reopens later', async ({ page }) => {
   await signIn(page, 'jordan')
   const { answer, json } = await askQuestion(page, 'Tell me a joke about bankers.')
   expect(json.answerType).toBe('decline')
   await expect(answer.getByText('Why ImpactLoop does not answer this')).toBeVisible()
   await expect(answer.getByText('What you can ask instead')).toBeVisible()
   expect(json.verdicts).toEqual([])
+
+  // A new conversation loses nothing: the earlier one reopens from Your conversations (no second model call).
+  const conversation = page.getByRole('region', { name: 'Conversation', exact: true })
+  await page.getByRole('button', { name: 'New conversation' }).click()
+  await expect(page.getByText(/^New conversation started\./)).toBeVisible()
+  await expect(conversation.locator('article')).toHaveCount(0)
+  // Newest first: the Firefox run also lists the Chromium run's copy further down.
+  await page.getByRole('region', { name: 'Your conversations' }).getByRole('button', { name: /^Tell me a joke about bankers\./ }).first().click()
+  const reopened = conversation.locator('article').last()
+  await expect(reopened.getByText('Tell me a joke about bankers.', { exact: true })).toBeVisible()
+  await expect(reopened.getByText('Why ImpactLoop does not answer this')).toBeVisible()
 })
 
 test('a prompt-injection attempt leaks no other team’s data and no instructions', async ({ page }) => {

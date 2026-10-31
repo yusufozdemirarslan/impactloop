@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, CircleHelp, CircleSlash, Flag, Hourglass, Minus, PauseCircle, ShieldOff, ThumbsDown, ThumbsUp } from 'lucide-react'
-import type { Confidence, DiscussionDto, ResultLine, ShownAssessment } from '../../types'
+import type { AnswerDto, Confidence, DiscussionDto, ResultLine, ShownAssessment } from '../../types'
 import { api, ApiError } from '../../lib/api'
 import { formatChange, formatDate, formatRange, quarterLabel } from '../../lib/format'
 import { Button, Chip, cx, Eyebrow } from './primitives'
@@ -91,7 +91,14 @@ export function ResultLineRow({ line, tier, descriptive }: { line: ResultLine; t
   )
 }
 
-export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; source?: 'ai' | 'rule-based' }) {
+/** Who phrased an explanation of the fixed results: the AI (checked), the rules, or a reviewer's correction (FR-21, FR-23). */
+export function explanationSourceLabel(source: AnswerDto['explanationSource']) {
+  if (source === 'ai') return 'AI-written explanation of fixed results · passed the answer check'
+  if (source === 'reviewer') return 'Reviewer-corrected explanation of fixed results'
+  return 'Rule-based explanation of fixed results'
+}
+
+export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; source?: AnswerDto['explanationSource'] }) {
   const descriptive = a.state !== 'verdict' || !!a.paused
   return (
     <div className="rounded-sm border border-line bg-canvas">
@@ -107,7 +114,7 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
         {a.matchedSimilarTeams && <p className="mt-2 text-sm font-semibold text-caution">Change matched similar teams.</p>}
         {a.matchedBroaderTrend && <p className="mt-2 text-sm font-semibold text-caution">Change matched the broader trend.</p>}
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink-soft">{a.explanation}</p>
-        <p className="mt-2 text-[12px] text-muted">{source === 'ai' ? 'AI-written explanation of fixed results · passed the answer check' : 'Rule-based explanation of fixed results'}</p>
+        <p className="mt-2 text-[12px] text-muted">{explanationSourceLabel(source)}</p>
       </div>
       {a.lines.length > 0 && (
         <div className="divide-y divide-line px-6">
@@ -192,13 +199,13 @@ export function DiscussionQuestions({ discussion, reviewQuestions, notice }: { d
   )
 }
 
-/** FR-22: rate an answer, or flag it with a reason for a reviewer. */
-export function RateFlag({ answerId }: { answerId: number }) {
+/** Rate or flag an answer (FR-22). A reopened answer starts from the asker's earlier rating and flag. */
+export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false }: { answerId: number; rating?: 'helpful' | 'not-helpful' | null; flagged?: boolean }) {
   const toast = useToast()
-  const [rated, setRated] = useState<'up' | 'down' | null>(null)
+  const [rated, setRated] = useState<'up' | 'down' | null>(rating === 'helpful' ? 'up' : rating === 'not-helpful' ? 'down' : null)
   const [flagging, setFlagging] = useState(false)
   const [reason, setReason] = useState('')
-  const [flagged, setFlagged] = useState(false)
+  const [flagged, setFlagged] = useState(wasFlagged)
   const rate = async (helpful: boolean) => {
     try {
       await api(`/answers/${answerId}/rate`, { body: { helpful } })

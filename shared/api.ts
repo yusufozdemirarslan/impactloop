@@ -155,7 +155,7 @@ export interface AnswerDto {
   answerType: 'verdict' | 'completion' | 'trend' | 'playbook' | 'summary' | 'general' | 'decline' | 'clarify'
   restatement: string
   explanation: string | null
-  explanationSource: 'ai' | 'rule-based'
+  explanationSource: 'ai' | 'rule-based' | 'reviewer'
   verdicts: AnswerVerdict[]
   trend: { teamId: string; teamName: string; measure: string; measureName: string; granularity: 'quarter' | 'week'; suppressed: boolean; points: TrendPoint[] } | null
   playbook: { outcome: string; cells: PlaybookCell[]; minimumTeams: number } | null
@@ -170,6 +170,22 @@ export interface AnswerDto {
   fromCache: boolean
   latencyMs: number
   retracted?: boolean
+  /** The asker's own rating and flag, on an answer reopened from the conversation history (FR-22). */
+  rating?: 'helpful' | 'not-helpful' | null
+  flagged?: boolean
+}
+
+/** A conversation reopened in Ask: the turns the asker's active role may see, oldest first (FR-19, PRD Section 4). */
+export interface AskHistoryDto {
+  conversationId: string
+  turns: AnswerDto[]
+  /** Turns left out because the active role, or its current teams and units, cannot see them. */
+  hidden: number
+}
+
+/** The asker's earlier conversations, newest first: up to 20, each titled by the first question the active role may see. */
+export interface ConversationsDto {
+  conversations: { id: string; title: string; questions: number }[]
 }
 
 export interface ReviewItemDto {

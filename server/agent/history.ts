@@ -1,0 +1,108 @@
+// Stored answers as they read now (FR-19): what a reopened turn may show in the asker's current role (PRD Section 4,
+// D35), reviewers' corrections (FR-23) and the reviewer modes in force (FR-24). Ask's conversation list, a reopened
+// conversation and the AI's follow-up context all go through these checks (R-13).
+import type { AnswerDto, ShownAssessment } from '../../shared/api'
+import type { AuthUser } from '../auth'
+import type { Engine } from '../analysis/engine'
+import type { PlaybookCell } from '../analysis/reports'
+import { applyModes } from '../routes/read'
+import type { Scope } from '../scope'
+import type { Services } from '../services'
+import { teamsNamed } from './check'
+
+/** An answer as the query log stores it: the public answer plus the answer check's internal lists. */
+export type StoredAnswer = Omit<AnswerDto, 'id' | 'conversationId' | 'question' | 'fromCache' | 'latencyMs' | 'retracted' | 'rating' | 'flagged'> & { allowedNumbers?: number[]; allowedTeams?: string[] }
+
+export type Modes = { pauseVerdicts: boolean; limitToDescriptions: boolean }
+
+export const LIMITED_NOTE = 'Reviewers have limited answers to descriptions: changes are shown with their ranges and no verdict.'
+export const PAUSED_PLAYBOOK_NOTE = 'Reviewers have paused verdicts, so the playbook shows no counts for now.'
+export const PAUSED_SUMMARY_NOTE = 'Reviewers have paused verdicts, so leadership summaries wait until they resume.'
+
+/** A result under the reviewer modes (FR-24): paused, or limited to descriptions, it has no label, tier or confidence. */
+export function moded(a: ShownAssessment, modes: Modes): ShownAssessment {
+  const shown = applyModes(a, { pauseVerdicts: modes.pauseVerdicts || modes.limitToDescriptions })
+  return modes.limitToDescriptions && a.state === 'verdict' ? { ...shown, stateLabel: 'Descriptive only: reviewers limited answers to descriptions' } : shown
+}
+
+/** Playbook cells with every count hidden: while reviewers pause verdicts, no verdict counts show anywhere (FR-24). */
+export const pausedCells = (cells: PlaybookCell[]) =>
+  cells.map((c) => ({ ...c, suppressed: true, teams: 0, counts: Object.fromEntries(Object.keys(c.counts).map((k) => [k, 0])) as typeof c.counts, tier3: 0, tier2: 0, overlaps: 0 }))
+
+/** What a stored answer may show the asker now: the active role's current teams and units (PRD Section 4). */
+export interface AskerView {
+  teamIds: Set<string>
+  unitNames: Set<string>
+  /** Leadership summaries are for HR business partners, as when they are asked. */
+  summaries: boolean
+}
+
+export function askerView(engine: Engine, user: AuthUser, scope: Scope): AskerView {
+  return {
+    teamIds: scope.teamIds,
+    unitNames: new Set([...engine.teams.values()].filter((t) => scope.unitIds.has(t.unitId)).map((t) => t.unitName)),
+    summaries: user.role === 'hrbp',
+  }
+}
+
+/**
+ * Whether a stored turn may be shown again: every team it shows results for or names, in the question or the answer, is
+ * in the active role's scope now (in a declined question, teams the asker named are their own words), and a leadership
+ * summary only for a role that requests them, covering units still in scope. Checked on every read, so a role switch
+ * (D35) or changed team links never reopen results outside the scope, for the asker or the AI.
+ */
+export function visibleTurn(question: string, a: StoredAnswer, view: AskerView) {
+  const named = teamsNamed(question)
+  // A decline shows nothing about the teams the question named; any other answer may describe a team named while it was
+  // in scope, even with no result card (a general answer), so those teams must still be in scope.
+  const own = new Set(a.answerType === 'decline' ? named : [])
+  const text = [a.restatement, a.explanation, a.clarifyingQuestion, a.decline?.reason, a.decline?.alternative, ...(a.notes ?? [])].filter(Boolean).join(' ')
+  const teams = [...(a.verdicts ?? []).map((v) => v.teamId), ...(a.trend ? [a.trend.teamId] : []), ...[...named, ...teamsNamed(text)].filter((t) => !own.has(t))]
+  if (teams.some((t) => !view.teamIds.has(t))) return false
+  return !a.summary || (view.summaries && a.summary.facts.units.every((u) => view.unitNames.has(u)))
+}
+
+/** Reviewers' corrections by stored answer: one applies to the original and every copy served from storage, later copies included (FR-19, FR-23). */
+export async function correctionsFor(s: Services, rows: { cacheKey: string }[]) {
+  const keys = [...new Set(rows.map((r) => r.cacheKey))]
+  if (!keys.length) return new Map<string, string>()
+  const corrected = await s.db.agentQuery.findMany({ where: { cacheKey: { in: keys }, correctedExplanation: { not: null } }, select: { cacheKey: true, correctedExplanation: true } })
+  return new Map(corrected.map((r) => [r.cacheKey, r.correctedExplanation!]))
+}
+
+/** A stored answer in its current state: a reviewer's correction replaces the explanation, and says so (FR-23). */
+export function currentAnswer(row: { answer: string; cacheKey: string; correctedExplanation: string | null }, corrections?: Map<string, string>): StoredAnswer {
+  const a = JSON.parse(row.answer) as StoredAnswer
+  const correction = row.correctedExplanation ?? corrections?.get(row.cacheKey)
+  if (correction) {
+    a.explanation = correction
+    a.explanationSource = 'reviewer'
+  }
+  return a
+}
+
+/**
+ * A stored answer under the reviewer modes in force now, as a new answer would show it (FR-24): results without a
+ * label, tier or confidence, no explanation written before the mode (it may state a verdict or a count), and no
+ * playbook counts or summary while verdicts are paused. With no mode on, the answer is as stored.
+ */
+export function withModes(a: StoredAnswer, modes: Modes): StoredAnswer {
+  if (!modes.pauseVerdicts && !modes.limitToDescriptions) return a
+  const verdicts = a.verdicts ?? []
+  const pausePlaybook = modes.pauseVerdicts && !!a.playbook
+  const pauseSummary = modes.pauseVerdicts && !!a.summary
+  const restate = verdicts.some((v) => v.assessment.state === 'verdict' && !v.assessment.paused) || pausePlaybook || pauseSummary
+  const notes = [...(a.notes ?? [])]
+  if (modes.limitToDescriptions && verdicts.length) notes.push(LIMITED_NOTE)
+  if (pausePlaybook) notes.push(PAUSED_PLAYBOOK_NOTE)
+  if (pauseSummary) notes.push(PAUSED_SUMMARY_NOTE)
+  return {
+    ...a,
+    verdicts: verdicts.map((v) => ({ ...v, assessment: moded(v.assessment, modes) })),
+    explanation: restate ? null : a.explanation,
+    explanationSource: restate ? 'rule-based' : a.explanationSource,
+    playbook: pausePlaybook && a.playbook ? { ...a.playbook, cells: pausedCells(a.playbook.cells) } : a.playbook,
+    summary: pauseSummary ? null : a.summary,
+    notes: [...new Set(notes)],
+  }
+}

@@ -205,7 +205,7 @@ describe('FR-23 human review and spot-checks', () => {
 
     const after = await notices(c.hrbp, 'review')
     expect(after).toHaveLength(before + 1)
-    expect(after[0].link).toBe('/ask')
+    expect(after[0].link).toBe(`/ask?c=${a.conversationId}`)
     const log = await audits('review confirm', String(a.id))
     expect(log).toHaveLength(1)
     expect(log[0].userId).toBe(userId.reviewer)
@@ -247,9 +247,13 @@ describe('FR-23 human review and spot-checks', () => {
     const history = await hrbpB.get(`/api/ask/history?conversationId=${a.conversationId}`)
     expect(history.json.turns).toHaveLength(1)
     expect(history.json.turns[0].explanation).toBe(fixed)
+    expect(history.json.turns[0]).toMatchObject({ explanationSource: 'reviewer', flagged: true })
     const again = await ask(hrbpB, q)
     expect(again.fromCache).toBe(true)
     expect(again.explanation).toBe(fixed)
+    expect(again.explanationSource).toBe('reviewer')
+    // A copy served after the correction reopens corrected too.
+    expect((await hrbpB.get(`/api/ask/history?conversationId=${again.conversationId}`)).json.turns[0].explanation).toBe(fixed)
     expect(again.verdicts).toEqual(a.verdicts)
     expect(await queued(item.id)).toMatchObject({ status: 'Corrected', query: { explanation: fixed } })
   })

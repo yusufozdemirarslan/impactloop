@@ -1,4 +1,4 @@
-// Ask (FR-04): questions, suggestions and conversation history; plus the plain-language logging
+// Ask (FR-04): questions, suggestions, earlier conversations and their history; plus the plain-language logging
 // fill (FR-02), whose description is used once and never stored.
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
@@ -6,10 +6,12 @@ import { z } from 'zod'
 import { ITEM_IDS, OUTCOME_IDS, OWNERS } from '../../shared/domain'
 import { requireRole } from '../auth'
 import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
+import { askerView, correctionsFor, currentAnswer, visibleTurn, withModes } from '../agent/history'
 import { LlmError } from '../agent/llm'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { changeSession, recordMetric, verdictView } from '../services/metrics'
+import { modesOf } from './read'
 
 export function askRoutes(s: Services) {
   const r = Router()
@@ -38,15 +40,49 @@ export function askRoutes(s: Services) {
     res.json({ suggestions: await suggestions(s, userOf(req)) })
   })
 
+  // The asker's earlier conversations, newest first, counting only the turns the active role may see (PRD Section 4).
+  // The newest 300 questions are enough for the 20 conversations listed (R-13).
+  r.get('/ask/conversations', askers, async (req, res) => {
+    const user = userOf(req)
+    const view = askerView(await s.data.engine(), user, await s.scope(user))
+    const rows = await s.db.agentQuery.findMany({ where: { userId: user.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 300, select: { conversationId: true, question: true, answer: true, cacheKey: true, correctedExplanation: true } })
+    const corrections = await correctionsFor(s, rows)
+    const byId = new Map<string, { id: string; title: string; questions: number }>()
+    for (const q of rows) {
+      if (!visibleTurn(q.question, currentAnswer(q, corrections), view)) continue
+      const c = byId.get(q.conversationId) ?? { id: q.conversationId, title: q.question, questions: 0 }
+      // Newest first, so the title ends as the first question the role may see.
+      c.title = q.question
+      c.questions += 1
+      byId.set(q.conversationId, c)
+    }
+    res.json({ conversations: [...byId.values()].slice(0, 20) })
+  })
+
+  // One conversation, oldest turn first, as the asker may see it now: the active role's scope (PRD Section 4), reviewer
+  // corrections and retractions (FR-23), the reviewer modes in force (FR-24), and the asker's own rating and flag (FR-22).
   r.get('/ask/history', askers, async (req, res) => {
+    const user = userOf(req)
     const conversationId = String(req.query.conversationId ?? '')
-    const rows = (await s.db.agentQuery.findMany({ where: { userId: userOf(req).id, conversationId }, orderBy: { createdAt: 'desc' }, take: 20 })).reverse()
+    const view = askerView(await s.data.engine(), user, await s.scope(user))
+    const modes = await modesOf(s)
+    const rows = (await s.db.agentQuery.findMany({ where: { userId: user.id, conversationId }, include: { feedback: { where: { userId: user.id } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20 })).reverse()
+    const corrections = await correctionsFor(s, rows)
+    const shown = rows.map((q) => ({ q, a: currentAnswer(q, corrections) })).filter(({ q, a }) => visibleTurn(q.question, a, view))
     res.json({
-      turns: rows.map((q) => {
-        const a = JSON.parse(q.answer)
-        if (q.correctedExplanation) a.explanation = q.correctedExplanation
-        return { ...publicAnswer(a), id: q.id, conversationId: q.conversationId, question: q.question, fromCache: q.fromCache, latencyMs: q.latencyMs, retracted: q.retracted }
-      }),
+      conversationId,
+      turns: shown.map(({ q, a }) => ({
+        ...publicAnswer(withModes(a, modes)),
+        id: q.id,
+        conversationId: q.conversationId,
+        question: q.question,
+        fromCache: q.fromCache,
+        latencyMs: q.latencyMs,
+        retracted: q.retracted,
+        rating: q.feedback[0]?.rating ?? null,
+        flagged: !!q.feedback[0]?.flagReason,
+      })),
+      hidden: rows.length - shown.length,
     })
   })
 

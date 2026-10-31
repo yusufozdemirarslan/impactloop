@@ -92,6 +92,7 @@ const ROUTES: RouteCase[] = [
   { method: 'POST', route: '/api/ask', path: '/api/ask', roles: WORK, body: { question: '' }, admit: 400 },
   { method: 'GET', route: '/api/ask/suggestions', path: '/api/ask/suggestions', roles: WORK, admit: 200 },
   { method: 'GET', route: '/api/ask/history', path: '/api/ask/history?conversationId={conversation}', roles: WORK, admit: 200 },
+  { method: 'GET', route: '/api/ask/conversations', path: '/api/ask/conversations', roles: WORK, admit: 200 },
   { method: 'POST', route: '/api/interventions/parse', path: '/api/interventions/parse', roles: WORK, body: { description: 'short' }, admit: 400 },
   // metrics.ts
   { method: 'POST', route: '/api/events', path: '/api/events', roles: WORK, body: {}, admit: 400 },

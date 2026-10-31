@@ -1,5 +1,6 @@
 // Loads the committed synthetic data and reference content into SQLite. Every CSV passes the
 // same data-contract checks as a quarterly load (FR-16) before anything is written.
+// Outside tests and production it also adds one approved example leadership summary (R-08).
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { RULE_VERSION } from '../../shared/domain'
@@ -7,6 +8,10 @@ import type { Db } from '../db'
 import { parseCsv, type CsvRow } from '../data/csv'
 import { TABLES, checkTable, type TableName } from '../data/contract'
 import { CURRENT_DATE } from '../data/generator'
+import { summaryFacts } from '../analysis/reports'
+import { checkWording, templateWording } from '../routes/summaries'
+import { DEMO_ACCOUNTS } from './accounts'
+import { DataService } from './data'
 
 const DATA = 'data'
 const read = (path: string) => readFileSync(join(DATA, path), 'utf8')
@@ -161,4 +166,28 @@ export async function seedOriginalData(db: Db) {
     (data) => db.checkIn.createMany({ data }),
   )
   return { weeks: weeks.rows.length, surveys: surveys.rows.length, interventions: ivs.rows.length, checkIns: checkIns.rows.length }
+}
+
+/**
+ * One approved leadership summary for the latest quarter (R-08), so the leader view has a summary to read in a fresh
+ * database. The demo account requests and approves it for its units; figures come from the rules (FR-12) and the
+ * wording from the rule-based template, rechecked like any approval, and it is frozen with its approver and the
+ * synthetic current date. Tests start with no summary and production has no demo account, so neither gets one.
+ */
+export async function seedExampleSummary(db: Db, appEnv = process.env.APP_ENV) {
+  if (appEnv === 'test' || appEnv === 'production' || (await db.leadershipSummary.count())) return 0
+  const demo = await db.user.findUnique({ where: { email: DEMO_ACCOUNTS[0].email }, include: { units: true } })
+  if (!demo?.units.length) return 0
+  const st = await db.appState.findUniqueOrThrow({ where: { id: 1 } })
+  const types = (await db.menuOption.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], select: { type: true } })).map((m) => m.type)
+  // A fresh engine, built once the data is in place (a cached one could predate a reset).
+  const facts = summaryFacts(await new DataService(db).engine(), new Set(demo.units.map((u) => u.unitId)), st.loadedThrough, types)
+  const wording = templateWording(facts)
+  const problems = await checkWording({ db }, wording, facts)
+  if (problems.length) throw new Error(`The example leadership summary failed the FR-12 wording check:\n${problems.join('\n')}`)
+  const at = new Date(`${st.currentDate}T12:00:00.000Z`)
+  await db.leadershipSummary.create({
+    data: { quarterId: st.loadedThrough, unitIds: JSON.stringify(facts.units), status: 'Approved', facts: JSON.stringify(facts), wording: JSON.stringify(wording), requestedById: demo.id, approvedById: demo.id, approvedAt: at, createdAt: at },
+  })
+  return 1
 }

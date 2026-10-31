@@ -14,7 +14,8 @@ import { userOf } from '../services'
 export const WORDING_KEYS = ['intro', 'results', 'caveats', 'closing'] as const
 export type Wording = Record<(typeof WORDING_KEYS)[number], string>
 
-function templateWording(f: SummaryFacts): Wording {
+/** Rule-based connecting wording: the fallback when the AI is unavailable or fails the check, and the seeded example's wording (R-08). */
+export function templateWording(f: SummaryFacts): Wording {
   const improved = f.verdictCounts.find((v) => v.label === 'Meaningful improvement')?.teams
   const expand = f.byType.filter((t) => t.recommendation === 'Consider expanding').map((t) => t.type.toLowerCase())
   return {
@@ -26,7 +27,7 @@ function templateWording(f: SummaryFacts): Wording {
 }
 
 /** Rechecks connecting wording (FR-12): no team or person names, no money, no numbers outside the facts, no causal words. */
-export async function checkWording(s: Services, w: Wording, facts: SummaryFacts): Promise<string[]> {
+export async function checkWording(s: Pick<Services, 'db'>, w: Wording, facts: SummaryFacts): Promise<string[]> {
   const problems: string[] = []
   const numbers = [...collectNumbers(facts)]
   const people = (await s.db.user.findMany({ select: { name: true } })).flatMap((u) => u.name.split(/\s+/)).filter((n) => n.length > 2)

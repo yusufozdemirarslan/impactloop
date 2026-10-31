@@ -253,4 +253,23 @@ describe('FR-13 intervention dashboard', () => {
     expect(rowA.loggedSinceAnnual).toBe(true)
     expect(d.rows.map((r: any) => r.team.name)).toEqual(alphabetical(d.rows.map((r: any) => r.team.name)))
   })
+
+  // Last: it logs an entry and switches a reviewer mode.
+  it('offers Home’s Start here example only where Team C is in scope, never a copy logged during use, and none while verdicts are paused', async () => {
+    const example = { interventionId: 'IL-1042', teamName: 'Team C', typeLabel: 'Weekly one-on-ones', question: 'Did adding weekly one-on-ones reduce turnover on Team C?' }
+    expect((await hrbp.get('/api/dashboard')).json.startHere).toEqual(example)
+    expect((await (await app.as(EMAIL.manager)).get('/api/dashboard')).json.startHere).toEqual(example)
+    for (const c of [hrbp2, await app.as(EMAIL.managerD), await app.as(EMAIL.managerQQ)]) expect((await c.get('/api/dashboard')).json.startHere).toBeNull()
+    expect((await leader.get('/api/dashboard')).json).not.toHaveProperty('startHere')
+    const copy = await hrbp.post('/api/interventions', { teamIds: ['C'], type: 'Weekly one-on-ones', focusItem: 'Q05', outcome: 'turnover', startDate: currentDate, owner: 'Manager', checkInWeeks: 4 })
+    expect(copy.status).toBe(201)
+    expect((await hrbp.get('/api/dashboard')).json.startHere).toEqual(example)
+    const reviewer = await app.as(EMAIL.reviewer)
+    expect((await reviewer.patch('/api/reviewer-modes', { pauseVerdicts: true })).status).toBe(200)
+    try {
+      expect((await hrbp.get('/api/dashboard')).json.startHere).toBeNull()
+    } finally {
+      expect((await reviewer.patch('/api/reviewer-modes', { pauseVerdicts: false })).status).toBe(200)
+    }
+  })
 })

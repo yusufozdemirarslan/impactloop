@@ -7,7 +7,7 @@ import type { Assessment, InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
 import { requireRole } from '../auth'
 import { isLate } from '../analysis/checkins'
-import type { Engine } from '../analysis/engine'
+import { typeLabel, type Engine } from '../analysis/engine'
 import { dashboard, interventionList, interventionSummary, leaderDashboard, playbook, quarterTrend, teamResults, weekTrend } from '../analysis/reports'
 import { WORKSPACE } from '../data/org'
 import type { Services } from '../services'
@@ -49,6 +49,18 @@ export async function scopedIntervention(s: Services, user: AuthUser, id: string
   if (!iv) return void res.status(404).json({ error: 'No intervention with that id.' })
   if (!(await teamInScope(s, user, iv.teamId))) return void res.status(403).json({ error: 'This intervention is outside your teams.' })
   return iv
+}
+
+/** Home's "Start here" example (R-08): the PRD's flagship story, weekly one-on-ones on Team C (Section 5, acceptance scenario 1). */
+const START_HERE = { teamId: 'C', type: 'Weekly one-on-ones', question: 'Did adding weekly one-on-ones reduce turnover on Team C?' }
+
+/** The original intervention behind it (never one logged during use) and the question Ask opens with; null when Team C is outside the scope. */
+export function startHere(engine: Engine, teamIds: Set<string>) {
+  if (!teamIds.has(START_HERE.teamId)) return null
+  const iv = [...engine.interventions.values()]
+    .filter((x) => x.teamId === START_HERE.teamId && x.type === START_HERE.type && !x.loggedDuringUse)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate))[0]
+  return iv ? { interventionId: iv.id, teamName: engine.teams.get(iv.teamId)!.name, typeLabel: typeLabel(iv), question: START_HERE.question } : null
 }
 
 export function readRoutes(s: Services) {
@@ -94,10 +106,12 @@ export function readRoutes(s: Services) {
       return void res.json({ kind: 'units', ...l, units: modes.pauseVerdicts ? l.units.map((u) => ({ ...u, improvementTeams: null })) : l.units })
     }
     const d = dashboard(engine, scope.teamIds, user.role === 'hrbp')
-    if (!modes.pauseVerdicts) return void res.json({ kind: 'teams', ...d })
+    // Home's Start here card leads with a verdict, so it waits while reviewers pause verdicts (FR-24).
+    if (!modes.pauseVerdicts) return void res.json({ kind: 'teams', ...d, startHere: startHere(engine, scope.teamIds) })
     res.json({
       kind: 'teams',
       ...d,
+      startHere: null,
       kpis: { ...d.kpis, verdicts: null, improvements: null },
       recent: d.recent.map((x) => ({ ...x, assessment: applyModes(x.assessment, modes) })),
       rows: d.rows.map((row) => ({ ...row, latest: row.latest && { ...row.latest, label: null, tier: row.latest.state === 'verdict' ? 1 : row.latest.tier, stateLabel: row.latest.state === 'verdict' ? 'Verdicts paused by reviewers' : row.latest.stateLabel } })),

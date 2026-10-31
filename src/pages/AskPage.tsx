@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router'
 import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, MessageSquareText, PauseCircle, Plus, Send, ShieldAlert, Sparkles, Undo2 } from 'lucide-react'
 import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type InterventionChart, type ShownAssessment } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
@@ -40,6 +41,7 @@ function mergeTurns(history: AnswerDto[], local: AnswerDto[]) {
 
 export default function AskPage() {
   const { user } = useAuth()
+  const [params, setParams] = useSearchParams()
   const key = storageKey(user.id)
   const [restoreId] = useState(() => readConversation(key))
   const [restoring, setRestoring] = useState(restoreId !== null)
@@ -48,7 +50,8 @@ export default function AskPage() {
 
   const [conversationId, setConversationId] = useState<string | null>(restoreId)
   const [turns, setTurns] = useState<AnswerDto[]>([])
-  const [draft, setDraft] = useState('')
+  // A question handed over in the link (?q=, from Home's Start here card) is typed in for the asker, never sent.
+  const [draft, setDraft] = useState(() => (params.get('q') ?? '').trim().slice(0, 500))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paused, setPaused] = useState<string | null>(null)
@@ -69,6 +72,18 @@ export default function AskPage() {
     restoredView.current = true
     boxRef.current?.scrollIntoView({ block: 'end' })
   }, [restoring, history.data])
+
+  // Once read, ?q= leaves the address, so a reload or a later visit starts with an empty box.
+  useEffect(() => {
+    if (!params.has('q')) return
+    setParams(
+      (p) => {
+        p.delete('q')
+        return p
+      },
+      { replace: true },
+    )
+  }, [params, setParams])
 
   // Bring a new answer into view only when it landed off screen (for example after "Ask again" further up).
   useEffect(() => {

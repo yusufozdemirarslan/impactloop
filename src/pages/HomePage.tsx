@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { AlertCircle, ArrowRight, Ban, ChevronDown, CircleHelp, ClipboardCheck, EyeOff, Tag } from 'lucide-react'
+import { AlertCircle, ArrowRight, Ban, ChevronDown, CircleHelp, ClipboardCheck, EyeOff, Tag, X } from 'lucide-react'
 import { screenForPath } from '../../shared/access'
-import type { DashboardDto, ShownAssessment, ShownIntervention, TeamDashboardDto, UnitDashboardDto } from '../types'
+import type { DashboardDto, ShownAssessment, ShownIntervention, StartHereDto, TeamDashboardDto, UnitDashboardDto } from '../types'
 import { useApi } from '../lib/api'
 import { formatShortDate, pct, plural } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
@@ -53,6 +53,7 @@ function WorkHome({ d }: { d: TeamDashboardDto }) {
           title={isHrbp ? 'Interventions across your units' : 'Your teams’ interventions'}
           description={`Verdicts and follow-through as of the ${d.latestQuarter} results.`}
         />
+        {d.startHere && <StartHere example={d.startHere} />}
         <KpiTiles d={d} paused={paused} />
       </Container>
       {user.canAsk && <Band label="Ask ImpactLoop" title="Did your last intervention make a difference?" to="/ask" cta="Ask a question" />}
@@ -64,6 +65,71 @@ function WorkHome({ d }: { d: TeamDashboardDto }) {
         <TeamTable d={d} title={isHrbp ? 'Every team in your units' : 'Your teams'} />
       </Container>
     </>
+  )
+}
+
+// Remembered per person in this browser, like Ask's last conversation, so one dismissal holds in every demo role (D35).
+const startHereKey = (userId: number) => `impactloop.home.start-here.${userId}`
+
+function startHereDismissed(key: string) {
+  try {
+    return window.localStorage.getItem(key) === 'dismissed'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * First-run path (R-08): the PRD's flagship example, from its verdict to Ask (question typed in, not sent) and Log.
+ * The server picks the example inside the user's scope; a step shows only when this role can open its screen.
+ */
+function StartHere({ example }: { example: StartHereDto }) {
+  const { user } = useAuth()
+  const key = startHereKey(user.id)
+  const [dismissed, setDismissed] = useState(() => startHereDismissed(key))
+  const ref = useRef<HTMLElement>(null)
+  const steps: { label: string; to: string; link: string }[] = []
+  if (user.screens.includes('interventions')) steps.push({ label: 'See a verdict', to: `/interventions/${example.interventionId}`, link: `${example.typeLabel} on ${example.teamName}` })
+  if (user.canAsk) steps.push({ label: 'Ask about it in your own words', to: `/ask?q=${encodeURIComponent(example.question)}`, link: `“${example.question}”` })
+  if (user.screens.includes('log')) steps.push({ label: 'Record what a team commits to', to: '/log', link: 'Log intervention' })
+  if (dismissed || steps.length === 0) return null
+  const dismiss = () => {
+    // Keyboard users keep their place: focus moves to the first link after the card.
+    ref.current?.nextElementSibling?.querySelector<HTMLElement>('a, button')?.focus()
+    setDismissed(true)
+    try {
+      window.localStorage.setItem(key, 'dismissed')
+    } catch {
+      // Storage blocked: the card stays hidden until the page loads again.
+    }
+  }
+  return (
+    <section ref={ref} aria-label="Start here" className="mb-10 rounded-sm border-l-[3px] border-l-brand bg-brand-tint px-5 py-5 sm:px-6">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <Eyebrow tone="brand">Start here</Eyebrow>
+          <h2 className="mt-1 font-serif text-[20px] leading-tight text-ink">Follow one example through ImpactLoop</h2>
+        </div>
+        <Button variant="ghost" size="sm" onClick={dismiss} className="shrink-0">
+          <X className="h-4 w-4" aria-hidden /> <span className="sr-only sm:not-sr-only">Dismiss</span>
+        </Button>
+      </div>
+      <ol className="mt-4 grid grid-cols-1 gap-x-8 gap-y-4 lg:grid-cols-3">
+        {steps.map((s, i) => (
+          <li key={s.to} className="flex gap-3">
+            <span className="font-serif text-[15px] leading-5 text-brand-strong" aria-hidden>
+              {String(i + 1).padStart(2, '0')}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[13px] leading-5 text-ink-soft">{s.label}</span>
+              <TextLink to={s.to} className="mt-0.5">
+                {s.link}
+              </TextLink>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }
 

@@ -31,7 +31,15 @@ export interface MeDto {
 export type ShownAssessment = Assessment & { paused?: boolean }
 export type ShownIntervention = Omit<InterventionSummary, 'assessment'> & { assessment: ShownAssessment }
 
-export type TeamDashboardDto = { kind: 'teams' } & Omit<ReturnType<typeof dashboard>, 'recent'> & { recent: ShownIntervention[] }
+/** Home's "Start here" example (R-08): an intervention in the user's scope and the question Ask opens with. */
+export interface StartHereDto {
+  interventionId: string
+  teamName: string
+  typeLabel: string
+  question: string
+}
+
+export type TeamDashboardDto = { kind: 'teams' } & Omit<ReturnType<typeof dashboard>, 'recent'> & { recent: ShownIntervention[]; startHere: StartHereDto | null }
 export type UnitDashboardDto = { kind: 'units' } & ReturnType<typeof leaderDashboard>
 export type DashboardDto = TeamDashboardDto | UnitDashboardDto
 

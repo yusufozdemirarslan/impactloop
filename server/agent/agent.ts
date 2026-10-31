@@ -7,7 +7,7 @@ import type { InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
 import type { Engine } from '../analysis/engine'
 import { interventionSummary, playbook, quarterTrend, summaryFacts, weekTrend } from '../analysis/reports'
-import { applyModes, modesOf } from '../routes/read'
+import { applyModes, modesOf, startHere } from '../routes/read'
 import { dueBy } from '../routes/review'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
@@ -395,8 +395,11 @@ export async function suggestions(s: Services, user: AuthUser) {
   const rows = [...engine.interventions.values()].filter((iv) => scope.teamIds.has(iv.teamId)).map((iv) => interventionSummary(engine, iv))
   const out: string[] = []
   const verdict = rows.filter((r) => r.assessment.state === 'verdict').sort((a, b) => b.startDate.localeCompare(a.startDate))
-  const pick = verdict.find((r) => r.assessment.label === 'Meaningful improvement') ?? verdict[0]
-  if (pick) out.push(`Did ${pick.typeLabel.toLowerCase().replace(/^other: /, '')} on ${pick.teamName} make a difference to ${measureName(pick.assessment.lines.find((l) => l.role === 'Intended outcome')?.measure ?? pick.outcome).toLowerCase()}?`)
+  // The PRD's flagship question (acceptance scenario 1) leads whenever Team C is in scope, as on Home's Start here card (R-08).
+  const example = startHere(engine, scope.teamIds)
+  const pick = example ? rows.find((r) => r.id === example.interventionId) : (verdict.find((r) => r.assessment.label === 'Meaningful improvement') ?? verdict[0])
+  if (example) out.push(example.question)
+  else if (pick) out.push(`Did ${pick.typeLabel.toLowerCase().replace(/^other: /, '')} on ${pick.teamName} make a difference to ${measureName(pick.assessment.lines.find((l) => l.role === 'Intended outcome')?.measure ?? pick.outcome).toLowerCase()}?`)
   const confounded = verdict.find((r) => r.assessment.matchedSimilarTeams && r !== pick)
   if (confounded) out.push(`${measureName(confounded.outcome)} changed on ${confounded.teamName} after ${confounded.typeLabel.toLowerCase().replace(/^other: /, '')}. Did that make the difference?`)
   const pending = rows.find((r) => ['descriptive', 'completion-unknown', 'not-reportable'].includes(r.assessment.state) && r.status === 'Active')

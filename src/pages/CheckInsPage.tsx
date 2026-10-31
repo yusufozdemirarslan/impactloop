@@ -67,7 +67,7 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
   const overdueLeft = overdue.filter((c) => !recorded[c.id]).length
   const started = data.history.length > 0 || overdue.length > 0
 
-  // A Home notice opens this page at its intervention's check-ins (R-03): they are marked, and the first takes focus.
+  // A Needs attention row on Home opens this page at its intervention's check-ins (R-03): they are marked, and the first takes focus.
   const [params] = useSearchParams()
   const marked = params.get('intervention')
   const isMarked = (c: CheckInRowDto) => c.intervention.id === marked

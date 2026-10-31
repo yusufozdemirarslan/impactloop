@@ -94,7 +94,8 @@ function NeedsAttention({ notices }: { notices: Notice[] }) {
   }
   return (
     <Card>
-      <CardHeader eyebrow={sorted.length ? plural(sorted.length, 'notice') : 'Notices'} title="Needs attention" />
+      {/* "Notices" belongs to the bell; these are items, as on the Interventions "Needs attention" tab (R-04). */}
+      <CardHeader eyebrow={plural(sorted.length, 'item')} title="Needs attention" />
       {sorted.length === 0 ? (
         <EmptyState
           className="m-6"

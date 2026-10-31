@@ -25,7 +25,16 @@ test('Home lists the meaningful improvements in one click, and the team search n
   await expect(page.getByRole('combobox', { name: 'Result', exact: true })).toHaveValue('Meaningful improvement')
 })
 
-test('a Needs attention notice opens Check-ins at its intervention, marked and focused', async ({ page }) => {
+test('Home counts its to-do list in items, keeping "notices" for the bell', async ({ page }) => {
+  await signIn(page, 'jordan')
+  const n = (await (await page.request.get('/api/dashboard')).json()).notices.length
+  const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Needs attention', exact: true }) })
+  await expect(card.getByText(n === 1 ? '1 item' : `${n} items`, { exact: true })).toBeVisible()
+  await expect(card.getByText(/notices?\b/i)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /notices/i })).toBeVisible()
+})
+
+test('a Needs attention row opens Check-ins at its intervention, marked and focused', async ({ page }) => {
   await signIn(page, 'sam')
   const notice = page.locator('main a[href^="/check-ins?intervention="]').first()
   const id = new URLSearchParams((await notice.getAttribute('href'))!.split('?')[1]).get('intervention')!

@@ -71,13 +71,21 @@ test.describe('phone width', () => {
     await signIn(page, 'jordan')
     await page.goto('/summary')
     const nav = page.getByRole('navigation', { name: 'Main' })
-    // The current screen's item starts in view, even at the end of a row that scrolls sideways.
-    await expect(nav.getByRole('link', { name: 'Leadership summary', exact: true })).toBeInViewport()
-    for (const name of ['Home', 'Ask', 'Interventions', 'Check-ins', 'Team results', 'Playbook', 'Leadership summary']) {
-      const link = nav.getByRole('link', { name, exact: true })
-      await link.scrollIntoViewIfNeeded()
-      await expect(link, name).toBeInViewport()
+    // The navigation is a full-width row of its own, never squeezed beside the logo (F-01).
+    const row = (await nav.boundingBox())!
+    expect(row.width, 'the navigation spans the screen').toBeGreaterThanOrEqual(388)
+    expect(row.height, 'the navigation row has room for its links').toBeGreaterThanOrEqual(40)
+    // The current screen's item starts fully in view, even at the end of a row that scrolls sideways.
+    await expect(nav.getByRole('link', { name: 'Leadership summary', exact: true })).toBeInViewport({ ratio: 1 })
+    const names = ['Home', 'Ask', 'Interventions', 'Check-ins', 'Team results', 'Playbook', 'Leadership summary']
+    for (const name of names) {
+      const box = (await nav.getByRole('link', { name, exact: true }).boundingBox())!
+      expect(box.width, `${name} fits the row`).toBeLessThanOrEqual(row.width)
     }
+    // A reader scrolls the row back to its first items with a swipe or the wheel, not from a script.
+    await nav.hover()
+    await page.mouse.wheel(-2000, 0)
+    await expect(nav.getByRole('link', { name: 'Home', exact: true })).toBeInViewport({ ratio: 1 })
     const chip = (await page.getByText('Synthetic data', { exact: true }).boundingBox())!
     const date = (await page.getByText(formatDate(CURRENT_DATE), { exact: true }).boundingBox())!
     const apart = chip.x + chip.width <= date.x || date.x + date.width <= chip.x || chip.y + chip.height <= date.y || date.y + date.height <= chip.y

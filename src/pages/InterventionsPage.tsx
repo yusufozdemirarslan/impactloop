@@ -1,5 +1,5 @@
-import { useId, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useEffect, useId, useState } from 'react'
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import { measureName, VERDICT_LABELS, type InterventionsDto, type InterventionView, type ShownIntervention } from '../types'
 import { useApi } from '../lib/api'
@@ -67,6 +67,13 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   // The box keeps its own text and copies it to the URL: the router applies URL changes later, so a box
   // bound straight to the URL could drop keystrokes.
   const [team, setTeam] = useState(() => (searchable ? (params.get('team') ?? '') : ''))
+  // The box's own edits replace the history entry; a link (such as the main navigation) or Back and Forward can change
+  // ?team= while the list stays open, and the box follows those.
+  const location = useLocation()
+  const navigation = useNavigationType()
+  useEffect(() => {
+    if (navigation !== 'REPLACE') setTeam(searchable ? (new URLSearchParams(location.search).get('team') ?? '') : '')
+  }, [location.key, location.search, navigation, searchable])
   // R-11: how the list is narrowed, once when it opens and on each change; never the typed team, only whether a search is in use.
   useTrack({ event: 'interventions_filtered', view: view.value, result, type, searched: team.trim() !== '' })
   const setParam = (key: 'view' | 'unit' | 'type' | 'result' | 'team', value: string) => {
@@ -121,34 +128,38 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
       ) : (
         <>
           <div className="flex flex-wrap items-end justify-between gap-6">
-            {/* Arrow keys choose a view as a click does, replacing the URL, so stepping through views adds no history entries. */}
-            <Tabs
-              label="Result filter"
-              value={view.value}
-              onChange={(v) => setParam('view', v)}
-              options={VIEWS.map((v) => ({ value: v.value, label: v.label, count: filtered.filter((iv) => inView(iv, v.value)).length }))}
-              panelId={panelId}
-            />
-            <div className="flex flex-wrap gap-4 pb-2">
-              {searchable && <SearchField label="Team" value={team} onChange={searchTeam} placeholder="For example, Team C" className="w-52" />}
+            {/* The rule under the tabs runs on to the filters, or across the row when the filters wrap below it. Arrow keys
+                choose a view as a click does, replacing the URL, so stepping through views adds no history entries. */}
+            <div className="min-w-0 flex-auto">
+              <Tabs
+                label="Result filter"
+                value={view.value}
+                onChange={(v) => setParam('view', v)}
+                options={VIEWS.map((v) => ({ value: v.value, label: v.label, count: filtered.filter((iv) => inView(iv, v.value)).length }))}
+                panelId={panelId}
+              />
+            </div>
+            {/* On phones the filters stack at full width. */}
+            <div className="flex w-full flex-wrap gap-4 pb-2 sm:w-auto">
+              {searchable && <SearchField label="Team" value={team} onChange={searchTeam} placeholder="For example, Team C" className="w-full sm:w-52" />}
               {!paused && (
                 <Select
                   label="Result"
                   value={result}
                   onChange={(v) => setParam('result', v)}
                   options={[{ value: 'all', label: 'All results' }, ...VERDICT_LABELS.map((l) => ({ value: l, label: l }))]}
-                  className="w-56"
+                  className="w-full sm:w-56"
                 />
               )}
               {isHrbp && (
-                <Select label="Unit" value={unit} onChange={(v) => setParam('unit', v)} options={[{ value: 'all', label: 'All units' }, ...units.map((u) => ({ value: u, label: u }))]} className="w-48" />
+                <Select label="Unit" value={unit} onChange={(v) => setParam('unit', v)} options={[{ value: 'all', label: 'All units' }, ...units.map((u) => ({ value: u, label: u }))]} className="w-full sm:w-48" />
               )}
               <Select
                 label="Intervention type"
                 value={type}
                 onChange={(v) => setParam('type', v)}
                 options={[{ value: 'all', label: 'All types' }, ...types.map((t) => ({ value: t, label: t }))]}
-                className="w-56"
+                className="w-full sm:w-56"
               />
             </div>
           </div>
@@ -229,6 +240,8 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                             <div className="mt-1">
                               <TierBadge a={iv.assessment} />
                             </div>
+                            {/* A verdict's next step, as on Home, so the list shows what to expand or stop without opening each row (F-05). */}
+                            {iv.assessment.state === 'verdict' && <div className="mt-1.5 max-w-56 text-[12px] leading-snug text-ink-soft">Next step: {iv.assessment.nextStep}</div>}
                             {/* Narrower screens fold the confidence column in here, so it always shows with the verdict. */}
                             {iv.assessment.confidence && (
                               <div className="mt-1.5 xl:hidden">

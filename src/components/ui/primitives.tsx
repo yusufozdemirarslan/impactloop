@@ -125,7 +125,7 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow: 
         <h1 className="font-serif text-[40px] font-normal leading-[1.1] tracking-[-0.01em]">{title}</h1>
         {description && <p className="mt-3 text-[17px] leading-relaxed text-ink-soft">{description}</p>}
       </div>
-      {actions && <div className="no-print flex flex-wrap items-center gap-3">{actions}</div>}
+      {actions && <div className="no-print flex flex-wrap items-center gap-3 max-sm:w-full">{actions}</div>}
     </header>
   )
 }

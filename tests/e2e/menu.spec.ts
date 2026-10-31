@@ -47,3 +47,13 @@ test.describe('phone width', () => {
   test.use({ viewport: { width: 390, height: 844 } })
   test('an HR business partner confirms and undoes a category on a phone', async ({ page }) => categorizeAndUndo(page))
 })
+
+test('a Needs attention item opens Menu at its entry, marked, with focus on it', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await page.goto('/menu?entry=IL-1016')
+  const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Waiting to be categorized' }) })
+  const marked = card.locator('li[aria-current="true"]')
+  await expect(marked).toHaveCount(1)
+  await expect(marked.getByRole('link')).toHaveAttribute('href', '/interventions/IL-1016')
+  await expect(marked.getByRole('link')).toBeFocused()
+})

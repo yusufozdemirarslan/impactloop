@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { AlertCircle, CheckCircle2, Loader2, Plus, Tag } from 'lucide-react'
 import { measureName, type MenuDto } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
@@ -345,18 +345,31 @@ function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[];
   const [categorized, setCategorized] = useState<Record<string, string>>({})
   const byId = new Map<string, Entry>([...Object.values(touched), ...entries].map((e) => [e.id, e]))
   const rows = [...byId.values()].sort((a, b) => a.teamName.localeCompare(b.teamName, 'en', { numeric: true }) || a.startDate.localeCompare(b.startDate))
+  // A Needs attention item opens this page at its entry (?entry=, as Check-ins does with ?intervention=): the entry is
+  // marked and its link takes focus.
+  const [params] = useSearchParams()
+  const marked = params.get('entry')
+  const list = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    const first = list.current?.querySelector<HTMLElement>('li[data-highlight] a')
+    if (!first) return
+    first.focus({ preventScroll: true })
+    first.scrollIntoView({ block: 'center' })
+    // Only on arrival: reloads after categorizing keep focus where the user is.
+  }, [marked])
   return (
     <Card className="min-w-0">
       <CardHeader eyebrow="“Other” entries" title="Waiting to be categorized" />
       {!canEdit ? (
         <p className="px-6 py-4 text-sm text-ink-soft">HR business partners categorize these entries for the teams in their units.</p>
       ) : rows.length ? (
-        <ul className="divide-y divide-line">
+        <ul ref={list} className="divide-y divide-line">
           {rows.map((e) => (
             <EntryRow
               key={e.id}
               entry={e}
               menu={menu}
+              highlighted={e.id === marked}
               savedAs={categorized[e.id]}
               onSaved={(category, message) => {
                 setTouched((t) => ({ ...t, [e.id]: e }))
@@ -384,12 +397,15 @@ function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[];
 function EntryRow({
   entry,
   menu,
+  highlighted,
   savedAs,
   onSaved,
   onUndone,
 }: {
   entry: Entry
   menu: Option[]
+  /** The entry a Needs attention item links to. */
+  highlighted: boolean
   savedAs?: string
   onSaved: (category: string, message: string) => void
   /** The server's reply, or null when it refused because the category changed meanwhile. */
@@ -455,7 +471,12 @@ function EntryRow({
   }
 
   return (
-    <li className="px-6 py-4">
+    <li
+      data-highlight={highlighted || undefined}
+      aria-current={highlighted || undefined}
+      // The brand bar and tint Check-ins uses for a linked row.
+      className={cx('py-4', highlighted ? 'border-l-[3px] border-l-brand bg-brand-tint pl-[21px] pr-6' : 'px-6')}
+    >
       <p className="flex items-center gap-2 text-sm font-semibold">
         <Tag className="h-4 w-4 shrink-0 text-info" aria-hidden />
         <Link to={`/interventions/${entry.id}`}>{name}</Link>

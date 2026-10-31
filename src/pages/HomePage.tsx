@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router'
 import { AlertCircle, ArrowRight, Ban, ChevronDown, CircleHelp, ClipboardCheck, EyeOff, Tag, X } from 'lucide-react'
 import { screenForPath } from '../../shared/access'
 import type { DashboardDto, FirstRunStep, ShownAssessment, ShownIntervention, StartHereDto, TeamDashboardDto, UnitDashboardDto } from '../types'
@@ -290,18 +290,31 @@ function KpiTiles({ d, paused }: { d: TeamDashboardDto; paused: boolean }) {
           </>
         }
         sub={`Teams with an intervention logged since the ${d.latestAnnualSurvey} survey`}
-        link="/teams"
-        linkText="Team results"
+        // The dashboard below shows which teams these are, in its Logging column (R-03).
+        link={`#${DASHBOARD_ID}`}
+        linkText="See logging by team"
       />
     </div>
   )
 }
 
+const DASHBOARD_ID = 'intervention-dashboard'
+
 /** FR-13 team dashboard: alphabetical, never sortable, ranked or scored. Open by default for small scopes. */
 function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
   const rows = d.rows
+  // A link to #intervention-dashboard (the "Logged since annual survey" tile) opens the table and brings it into view.
+  const ref = useRef<HTMLDetailsElement>(null)
+  const { hash, key } = useLocation()
+  useEffect(() => {
+    const table = ref.current
+    if (hash !== `#${DASHBOARD_ID}` || !table) return
+    table.open = true
+    table.scrollIntoView({ block: 'start' })
+    table.querySelector('summary')?.focus({ preventScroll: true })
+  }, [hash, key])
   return (
-    <details open={rows.length <= 6} className="group mt-14 rounded-sm border border-line bg-canvas">
+    <details ref={ref} id={DASHBOARD_ID} open={rows.length <= 6} className="group mt-14 scroll-mt-28 rounded-sm border border-line bg-canvas">
       <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="eyebrow mb-1 block">Intervention dashboard</span>

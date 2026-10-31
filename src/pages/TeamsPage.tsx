@@ -31,12 +31,13 @@ export default function TeamsPage() {
               description={`Latest results for ${d.latestQuarter}, listed alphabetically and never ranked. Open a team for its items, trends and verdicts.`}
               actions={
                 d.teams.length > 0 && (
-                  <div className="flex flex-wrap gap-4">
-                    {d.teams.length > TEAM_SEARCH_ABOVE && <SearchField label="Team" value={query} onChange={setQuery} placeholder="For example, Team C" className="w-52" />}
+                  // On phones the filters stack at full width.
+                  <div className="flex w-full flex-wrap gap-4 sm:w-auto">
+                    {d.teams.length > TEAM_SEARCH_ABOVE && <SearchField label="Team" value={query} onChange={setQuery} placeholder="For example, Team C" className="w-full sm:w-52" />}
                     {user.role === 'hrbp' && units.length > 1 && (
-                      <Select label="Unit" value={unit} onChange={setUnit} options={[{ value: 'all', label: 'All units' }, ...units.map(([id, name]) => ({ value: id, label: name }))]} className="w-44" />
+                      <Select label="Unit" value={unit} onChange={setUnit} options={[{ value: 'all', label: 'All units' }, ...units.map(([id, name]) => ({ value: id, label: name }))]} className="w-full sm:w-44" />
                     )}
-                    <Select label="Function" value={fn} onChange={setFn} options={[{ value: 'all', label: 'All functions' }, ...FUNCTIONS.map((f) => ({ value: f, label: f }))]} className="w-56" />
+                    <Select label="Function" value={fn} onChange={setFn} options={[{ value: 'all', label: 'All functions' }, ...FUNCTIONS.map((f) => ({ value: f, label: f }))]} className="w-full sm:w-56" />
                   </div>
                 )
               }
@@ -119,10 +120,11 @@ function TeamCard({ t }: { t: TeamCardData }) {
 }
 
 function Figure({ label, value }: { label: string; value: string | null }) {
+  // The two figures share a line even when one label wraps.
   return (
-    <div>
+    <div className="flex flex-col">
       <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{label}</dt>
-      <dd className="tabular mt-1">
+      <dd className="tabular mt-auto pt-1">
         {value === null ? <span className="text-[13px] leading-snug text-ink-soft">Not reportable this quarter</span> : <span className="font-serif text-[24px] leading-none">{value}</span>}
       </dd>
     </div>

@@ -1,5 +1,6 @@
 // Decision-ready lists (FR-13): Home's improvements link opens exactly those interventions, the result
-// filter and team search live in the URL, and a Needs attention notice opens its check-ins, marked.
+// filter and team search live in the URL, a Needs attention notice opens its check-ins, marked, and the logging
+// tile opens the team dashboard that shows which teams logged.
 import { expect, signIn, test } from './fixtures'
 
 test('Home lists the meaningful improvements in one click, and the team search narrows them', async ({ page }) => {
@@ -12,7 +13,11 @@ test('Home lists the meaningful improvements in one click, and the team search n
   await expect(page.getByRole('combobox', { name: 'Result', exact: true })).toHaveValue('Meaningful improvement')
   const rows = page.locator('main tbody tr')
   await expect(rows).toHaveCount(count)
-  for (const label of await rows.locator('td:nth-child(6)').allInnerTexts()) expect(label).toContain('Meaningful improvement')
+  // Each verdict shows its next step, so the list is ready to decide on without opening every row (F-05).
+  for (const cell of await rows.locator('td:nth-child(6)').allInnerTexts()) {
+    expect(cell).toContain('Meaningful improvement')
+    expect(cell).toContain('Next step: ')
+  }
 
   await page.getByLabel('Team', { exact: true }).fill('Team C')
   await expect(page).toHaveURL(/team=Team(%20|\+)C/)
@@ -23,6 +28,12 @@ test('Home lists the meaningful improvements in one click, and the team search n
   await page.reload()
   await expect(page.getByLabel('Team', { exact: true })).toHaveValue('Team C')
   await expect(page.getByRole('combobox', { name: 'Result', exact: true })).toHaveValue('Meaningful improvement')
+  // The main navigation opens the whole list again: the team search follows the address.
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Interventions', exact: true }).click()
+  await expect(page).toHaveURL(/\/interventions$/)
+  await expect(page.getByLabel('Team', { exact: true })).toHaveValue('')
+  await page.goBack()
+  await expect(page.getByLabel('Team', { exact: true })).toHaveValue('Team C')
 })
 
 test('Home counts its to-do list in items, keeping "notices" for the bell', async ({ page }) => {
@@ -45,4 +56,14 @@ test('a Needs attention row opens Check-ins at its intervention, marked and focu
   await expect(marked.first()).toBeInViewport()
   for (const href of await marked.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))) expect(href).toBe(`/interventions/${id}`)
   await expect(marked.first().getByRole('link')).toBeFocused()
+})
+
+test('the logging tile opens the team dashboard, which shows each team’s logging', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await page.getByRole('link', { name: 'See logging by team' }).click()
+  await expect(page).toHaveURL(/\/#intervention-dashboard$/)
+  const dashboard = page.locator('details#intervention-dashboard')
+  await expect(dashboard).toHaveAttribute('open', '')
+  await expect(dashboard.locator('summary')).toBeFocused()
+  await expect(dashboard.getByRole('columnheader', { name: 'Logging' })).toBeVisible()
 })

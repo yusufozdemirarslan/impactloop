@@ -158,7 +158,8 @@ describe('FR-13 intervention dashboard', () => {
     expect(others.map((o) => o.id).sort()).toEqual(['IL-0938', 'IL-0995', 'IL-1016', 'IL-1068'])
     const uncategorized = d.notices.filter((n: any) => n.kind === 'uncategorized')
     expect(uncategorized.map((n: any) => n.interventionId).sort()).toEqual(['IL-0938', 'IL-0995', 'IL-1016', 'IL-1068'])
-    for (const n of uncategorized) expect(n.link).toBe('/menu')
+    // Each opens Menu at its own entry, marked (R-03).
+    for (const n of uncategorized) expect(n.link).toBe(`/menu?entry=${n.interventionId}`)
   })
 
   it('shows a manager only their own teams', async () => {

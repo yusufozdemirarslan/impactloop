@@ -81,6 +81,8 @@ export default function AskPage() {
   const newest = thread[thread.length - 1]
   const awaitingClarification = newest?.answerType === 'clarify' && !newest.retracted
   const asked = new Set(thread.map((t) => t.question))
+  // A conversation is under way (or reopened with hidden turns), so it can be set aside for a new one.
+  const started = thread.length > 0 || !!loaded?.hidden
 
   // A reopened conversation opens at its newest turn, next to the question box at the bottom.
   const scrollFor = useRef<string | null>(initialId)
@@ -203,10 +205,11 @@ export default function AskPage() {
         <p className="mt-3 text-sm leading-relaxed text-ink-soft">
           Answers cover {user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Please don&rsquo;t type names.
         </p>
-        {(thread.length > 0 || !!loaded?.hidden) && (
-          <Button variant="secondary" size="sm" className="mt-5" onClick={startOver} disabled={busy}>
-            <Plus className="h-4 w-4" aria-hidden /> New conversation
-          </Button>
+        {/* On a computer the button sits above the suggestions instead, which stay in view while the conversation scrolls. */}
+        {started && (
+          <div className="mt-5 lg:hidden">
+            <NewConversation onClick={startOver} busy={busy} />
+          </div>
         )}
       </div>
 
@@ -287,6 +290,11 @@ export default function AskPage() {
       </section>
 
       <div className="min-w-0 lg:sticky lg:top-[92px] lg:col-start-1 lg:row-start-2 lg:self-start">
+        {started && (
+          <div className="mb-8 hidden lg:block">
+            <NewConversation onClick={startOver} busy={busy} />
+          </div>
+        )}
         <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} />
         <Conversations state={conversations} openId={conversationId} onOpen={openConversation} busy={busy} />
       </div>
@@ -295,6 +303,14 @@ export default function AskPage() {
 }
 
 // ---------------------------------------------------------------- page-level states
+
+function NewConversation({ onClick, busy }: { onClick: () => void; busy: boolean }) {
+  return (
+    <Button variant="secondary" size="sm" onClick={onClick} disabled={busy}>
+      <Plus className="h-4 w-4" aria-hidden /> New conversation
+    </Button>
+  )
+}
 
 function Suggestions({
   state,

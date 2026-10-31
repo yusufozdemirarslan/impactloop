@@ -1,6 +1,6 @@
 // Review queue (FR-22 to FR-24), reviewers only: answers to confirm, correct or retract; the risk
 // register; reviewer modes; and playbook withdrawals. The server saves, logs and notifies.
-import { Fragment, useState, type ComponentProps, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { ChevronRight, PenLine } from 'lucide-react'
 import type { MetaDto, PlaybookDto, ReviewItemDto, RiskDto } from '../types'
 import { ROLE_LABELS } from '../types'
@@ -15,6 +15,7 @@ type Tab = 'queue' | 'risks'
 type Tone = ComponentProps<typeof Chip>['tone']
 type Action = 'confirm' | 'correct' | 'retract'
 type Modes = MetaDto['modes']
+type ModeConfirm = { title: string; text: string; submit: string }
 
 const REASON_TONE: Record<string, Tone> = { Flagged: 'caution', Withheld: 'danger', 'Rule-based only': 'info', 'Random spot-check': 'neutral' }
 const STATUS_TONE: Record<ReviewItemDto['status'], Tone> = { Open: 'outline', Confirmed: 'brand', Corrected: 'brand', Retracted: 'neutral' }
@@ -28,6 +29,20 @@ const ACTION_TEXT: Record<Action, { title: string; hint: string; submit: string 
   confirm: { title: 'Confirm this answer', hint: 'The answer stays as it is, and the asker is notified.', submit: 'Confirm answer' },
   correct: { title: 'Correct the explanation', hint: 'The new explanation must pass the answer check: only this answer’s figures and teams, and no causal wording.', submit: 'Save correction' },
   retract: { title: 'Retract this answer', hint: 'The asker sees the answer as retracted and is notified.', submit: 'Retract answer' },
+}
+/**
+ * Each mode changes what every user sees, so the reviewer confirms it first, turning it on or off (R-16). Limiting
+ * applies to reopened answers as well as new ones (R-13).
+ */
+const MODE_CONFIRM: Record<keyof Modes, { on: ModeConfirm; off: ModeConfirm }> = {
+  limitToDescriptions: {
+    on: { title: 'Limit answers to descriptions?', text: 'Answers, for every user, show changes with likely ranges and no verdict label until a reviewer turns this off.', submit: 'Limit for everyone' },
+    off: { title: 'Let answers show verdicts again?', text: 'Answers, for every user, can show verdict labels, tiers and confidence again.', submit: 'Turn off for everyone' },
+  },
+  pauseVerdicts: {
+    on: { title: 'Pause verdicts?', text: 'Every screen and answer, for every user, shows changes without verdict labels until a reviewer resumes them.', submit: 'Pause for everyone' },
+    off: { title: 'Resume verdicts?', text: 'Verdict labels, tiers and confidence return to every screen and answer, for every user.', submit: 'Resume for everyone' },
+  },
 }
 const LEVELS: RiskDto['likelihood'][] = ['Low', 'Medium', 'High']
 const RISK_STATUSES = ['Monitored', 'Correction active', 'Closed']
@@ -306,12 +321,16 @@ function ModesCard() {
     setModes(meta.modes)
   }
   const [busy, setBusy] = useState<keyof Modes | null>(null)
+  // The mode waiting for the reviewer to confirm it (R-16).
+  const [confirming, setConfirming] = useState<keyof Modes | null>(null)
 
   const toggle = async (key: keyof Modes) => {
     setBusy(key)
     try {
       const next = await api<Modes>('/reviewer-modes', { method: 'PATCH', body: { [key]: !modes[key] } })
       setModes(next)
+      // Closes this mode's confirmation, never one the reviewer opened for the other mode meanwhile.
+      setConfirming((c) => (c === key ? null : c))
       const on = next[key]
       toast(
         key === 'limitToDescriptions'
@@ -329,6 +348,9 @@ function ModesCard() {
       setBusy(null)
     }
   }
+  // A switch opens its mode's confirmation, or closes it again; the wording follows the change it would make.
+  const toggleConfirm = (key: keyof Modes) => setConfirming((c) => (c === key ? null : key))
+  const confirmFor = (key: keyof Modes) => (confirming === key ? MODE_CONFIRM[key][modes[key] ? 'off' : 'on'] : null)
 
   return (
     <Card>
@@ -339,14 +361,20 @@ function ModesCard() {
           text="Answers show changes with likely ranges and no verdict label."
           on={modes.limitToDescriptions}
           busy={busy === 'limitToDescriptions'}
-          onToggle={() => toggle('limitToDescriptions')}
+          confirm={confirmFor('limitToDescriptions')}
+          onToggle={() => toggleConfirm('limitToDescriptions')}
+          onConfirm={() => toggle('limitToDescriptions')}
+          onCancel={() => setConfirming(null)}
         />
         <ModeSwitch
           label="Pause verdicts"
           text="Every screen and answer shows changes without verdict labels until you resume."
           on={modes.pauseVerdicts}
           busy={busy === 'pauseVerdicts'}
-          onToggle={() => toggle('pauseVerdicts')}
+          confirm={confirmFor('pauseVerdicts')}
+          onToggle={() => toggleConfirm('pauseVerdicts')}
+          onConfirm={() => toggle('pauseVerdicts')}
+          onCancel={() => setConfirming(null)}
         />
         <li className="px-6 py-4">
           <Withdrawals />
@@ -356,24 +384,78 @@ function ModesCard() {
   )
 }
 
-function ModeSwitch({ label, text, on, busy, onToggle }: { label: string; text: string; on: boolean; busy: boolean; onToggle: () => void }) {
+function ModeSwitch({
+  label,
+  text,
+  on,
+  busy,
+  confirm,
+  onToggle,
+  onConfirm,
+  onCancel,
+}: {
+  label: string
+  text: string
+  on: boolean
+  busy: boolean
+  confirm: ModeConfirm | null
+  onToggle: () => void
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  const id = useId()
+  const switchRef = useRef<HTMLButtonElement>(null)
+  const confirmRef = useRef<HTMLButtonElement>(null)
+  // Once the reviewer confirms or cancels, focus that fell to the page goes to the switch when the confirmation closes,
+  // or back to the confirm button after a change that failed, so keyboard users keep their place. Focus the reviewer
+  // moved elsewhere meanwhile stays there.
+  const decided = useRef(false)
+  useEffect(() => {
+    if (busy || !decided.current) return
+    decided.current = false
+    if (document.activeElement === document.body) (confirm ? confirmRef : switchRef).current?.focus()
+  }, [confirm, busy])
+  const decide = (action: () => void) => () => {
+    decided.current = true
+    action()
+  }
   return (
-    <li className="flex items-start justify-between gap-4 px-6 py-4">
-      <div>
-        <p className="text-sm font-semibold text-ink">{label}</p>
-        <p className="mt-0.5 text-[13px] leading-relaxed text-ink-soft">{text}</p>
+    <li className="px-6 py-4">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold text-ink">{label}</p>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-ink-soft">{text}</p>
+        </div>
+        {/* The switch shows the mode in force: it changes only once the confirmed change is saved. */}
+        <button
+          ref={switchRef}
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label={label}
+          onClick={onToggle}
+          disabled={busy}
+          className={cx('relative mt-1 h-6 w-10 shrink-0 rounded-full transition-colors disabled:cursor-wait disabled:opacity-60', on ? 'bg-brand-strong' : 'bg-subtle')}
+        >
+          <span className={cx('absolute left-1 top-1 h-4 w-4 rounded-full bg-canvas transition-transform', on && 'translate-x-4')} />
+        </button>
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label={label}
-        onClick={onToggle}
-        disabled={busy}
-        className={cx('relative mt-1 h-6 w-10 shrink-0 rounded-full transition-colors disabled:cursor-wait disabled:opacity-60', on ? 'bg-brand-strong' : 'bg-subtle')}
-      >
-        <span className={cx('absolute left-1 top-1 h-4 w-4 rounded-full bg-canvas transition-transform', on && 'translate-x-4')} />
-      </button>
+      {confirm && (
+        // The confirm style of "Add next quarter" and "Reset data", which also change every user's screens. The question
+        // names the group, and the sentence describes the confirm button.
+        <div role="group" aria-labelledby={`${id}-ask`} className="mt-3 rounded-sm border-l-[3px] border-caution bg-caution-tint px-4 py-3">
+          <p id={`${id}-ask`} className="text-sm font-semibold text-ink">{confirm.title}</p>
+          <p id={`${id}-means`} className="mt-1 text-[13px] leading-relaxed text-ink">{confirm.text}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button ref={confirmRef} size="sm" autoFocus onClick={decide(onConfirm)} disabled={busy} aria-describedby={`${id}-means`}>
+              {busy ? 'Saving…' : confirm.submit}
+            </Button>
+            <Button size="sm" variant="secondary" onClick={decide(onCancel)} disabled={busy}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
     </li>
   )
 }

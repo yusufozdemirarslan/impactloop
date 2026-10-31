@@ -36,3 +36,11 @@ export function screenForPath(path: string): Screen | null {
 }
 
 export const canOpen = (role: Role, screen: Screen) => ROLE_SCREENS[role].includes(screen)
+
+/** Where a notice opens for a role (R-16): its own link when the role may open that screen, the role's own home for a Home link, otherwise nowhere. */
+export function noticeTarget(link: string | null, role: Role): string | null {
+  if (!link) return null
+  const screen = screenForPath(link)
+  if (screen && canOpen(role, screen)) return link
+  return screen === 'home' ? ROLE_HOME[role] : null
+}

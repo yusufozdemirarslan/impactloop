@@ -1,7 +1,7 @@
 // Human review (FR-22, FR-23), the risk register and reviewer modes (FR-24), playbook withdrawals.
 import { Router } from 'express'
 import { z } from 'zod'
-import { addWorkingDays } from '../../shared/dates'
+import { addWorkingDays, formatDate } from '../../shared/dates'
 import { requireRole } from '../auth'
 import { checkExplanation } from '../agent/check'
 import type { Services } from '../services'
@@ -30,7 +30,11 @@ export function reviewRoutes(s: Services) {
     if (reason.length < 3) return void res.status(400).json({ error: 'Give a short reason for the flag.' })
     await s.db.answerFeedback.upsert({ where: { queryId_userId: { queryId: id, userId: q.userId } }, update: { flagReason: reason }, create: { queryId: id, userId: q.userId, flagReason: reason } })
     const st = await s.data.state()
-    await s.db.reviewItem.upsert({ where: { queryId: id }, update: { reason: 'Flagged', status: 'Open', dueBy: dueBy(st.currentDate) }, create: { queryId: id, reason: 'Flagged', dueBy: dueBy(st.currentDate) } })
+    const due = dueBy(st.currentDate)
+    const before = await s.db.reviewItem.findUnique({ where: { queryId: id } })
+    await s.db.reviewItem.upsert({ where: { queryId: id }, update: { reason: 'Flagged', status: 'Open', dueBy: due }, create: { queryId: id, reason: 'Flagged', dueBy: due } })
+    // Reviewers hear about a new flag in the app (R-16); flagging an answer that already waits as Flagged adds no second notice.
+    if (!(before?.status === 'Open' && before.reason === 'Flagged')) await s.notify(await s.roleHolders('reviewer'), 'flag', `An answer was flagged for review, due ${formatDate(due)}: "${q.question.slice(0, 80)}"`, '/review')
     await s.audit(q.userId, 'flag answer', String(id), { reason })
     res.json({ flagged: true, message: 'Thanks. A reviewer will look at this answer within three working days, and you will see the outcome in your notices.' })
   })

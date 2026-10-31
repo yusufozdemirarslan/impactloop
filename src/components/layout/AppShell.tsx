@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { Bell, Calendar, ChevronDown, CircleHelp, Plus } from 'lucide-react'
+import { noticeTarget } from '../../../shared/access'
 import type { NotificationsDto, Role } from '../../types'
 import { ROLE_LABELS } from '../../types'
 import { api, ApiError, useApi } from '../../lib/api'
@@ -142,6 +143,7 @@ function useMenu() {
 }
 
 function Notices() {
+  const { user } = useAuth()
   const { open, setOpen, ref, button, onBlur } = useMenu()
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -167,20 +169,33 @@ function Notices() {
           <p className="border-b border-line px-4 py-3 text-sm font-semibold text-ink">Notices</p>
           {data && data.notifications.length > 0 ? (
             <ul className="max-h-80 divide-y divide-line overflow-y-auto">
-              {data.notifications.map((n) => (
-                <li key={n.id}>
-                  <button
-                    className="block w-full px-4 py-3 text-left text-[13px] leading-snug text-ink-soft hover:bg-surface-raised"
-                    onClick={() => {
-                      setOpen(false)
-                      if (n.link) navigate(n.link)
-                    }}
-                  >
+              {data.notifications.map((n) => {
+                // The bell opens only screens this role may open; a Home notice opens the role's own home (R-16).
+                const to = noticeTarget(n.link, user.role)
+                const body = (
+                  <>
                     {n.text}
                     <span className="mt-1 block text-[12px] text-muted">{formatShortDate(n.createdAt.slice(0, 10))}</span>
-                  </button>
-                </li>
-              ))}
+                  </>
+                )
+                return (
+                  <li key={n.id}>
+                    {to ? (
+                      <button
+                        className="block w-full px-4 py-3 text-left text-[13px] leading-snug text-ink-soft hover:bg-surface-raised"
+                        onClick={() => {
+                          setOpen(false)
+                          navigate(to)
+                        }}
+                      >
+                        {body}
+                      </button>
+                    ) : (
+                      <p className="px-4 py-3 text-[13px] leading-snug text-ink-soft">{body}</p>
+                    )}
+                  </li>
+                )
+              })}
             </ul>
           ) : (
             <p className="px-4 py-4 text-[13px] text-muted">No notices yet. Quarterly results, reviews and new logs appear here, never by email or text.</p>

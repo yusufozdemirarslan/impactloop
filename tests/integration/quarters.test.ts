@@ -194,6 +194,8 @@ describe('FR-16 add next quarter', () => {
 
     expect(await app.db.user.count({ where: { active: true } })).toBe(Object.keys(EMAIL).length)
     for (const k of Object.keys(EMAIL) as Who[]) expect(await quarterNotices(k), k).toHaveLength(1)
+    // Each notice opens its reader's own home screen; reviewers and administrators have their own (R-16).
+    for (const k of Object.keys(EMAIL) as Who[]) expect((await quarterNotices(k))[0].link, k).toBe(k === 'reviewer' ? '/review' : k === 'admin' ? '/admin' : '/')
 
     const data = (await c.admin.get('/api/admin/data')).json
     expect(data.loads[0]).toMatchObject({ quarterId: '2026Q4', action: 'add', status: 'loaded' })
@@ -289,8 +291,12 @@ describe('FR-16 reset', () => {
     expect(auditAfter.slice(0, auditBefore.length)).toEqual(auditBefore)
     expect(auditAfter.map((x) => x.action)).toContain('reset data')
 
-    // Everyone hears about the reset in the app.
+    // Everyone hears about the reset in the app, and the notice opens each reader's own home screen (R-16).
     for (const k of Object.keys(EMAIL) as Who[]) expect((await c[k].get('/api/notifications')).json.notifications.some((n: { kind: string }) => n.kind === 'reset'), k).toBe(true)
+    const resetLink = async (k: Who) => (await c[k].get('/api/notifications')).json.notifications.find((n: { kind: string }) => n.kind === 'reset').link
+    expect(await resetLink('reviewer')).toBe('/review')
+    expect(await resetLink('admin')).toBe('/admin')
+    expect(await resetLink('manager')).toBe('/')
   })
 
   it('can add the prepared quarters again after a reset, with the same recorded results', async () => {

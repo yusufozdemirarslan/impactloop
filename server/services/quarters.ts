@@ -93,8 +93,7 @@ export async function addNextQuarter(s: Services, userId: number, dirOverride?: 
     await tx.appState.update({ where: { id: 1 }, data: { loadedThrough: next.id, currentDate: q.arrives, dataRevision: { increment: 1 } } })
     await tx.dataLoad.create({ data: { quarterId: next.id, action: 'add', status: 'loaded', checks: JSON.stringify(results), userId } })
   })
-  const users = await s.db.user.findMany({ where: { active: true }, select: { id: true } })
-  await s.notify(users.map((u) => u.id), 'quarter', `${q.label} results arrived. Every intervention was reassessed; check-ins due now count as on time if recorded before the next quarter is added.`, '/')
+  await s.notifyEveryone('quarter', `${q.label} results arrived. Every intervention was reassessed; check-ins due now count as on time if recorded before the next quarter is added.`)
   await s.audit(userId, 'add quarter', next.id)
   return { ok: true as const, quarter: next.id, label: q.label, currentDate: q.arrives, checks: results }
 }
@@ -118,6 +117,5 @@ export async function resetData(s: Services, userId: number) {
   await seedExampleSummary(s.db, s.cfg.appEnv)
   await s.db.dataLoad.create({ data: { action: 'reset', status: 'loaded', checks: '[]', userId } })
   await s.audit(userId, 'reset data')
-  const users = await s.db.user.findMany({ where: { active: true }, select: { id: true } })
-  await s.notify(users.map((u) => u.id), 'reset', 'The data was reset to the original synthetic data.', '/')
+  await s.notifyEveryone('reset', 'The data was reset to the original synthetic data.')
 }

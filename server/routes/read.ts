@@ -11,7 +11,7 @@ import { typeLabel, type Engine } from '../analysis/engine'
 import { dashboard, interventionList, interventionSummary, leaderDashboard, playbook, quarterTrend, teamResults, weekTrend } from '../analysis/reports'
 import { WORKSPACE } from '../data/org'
 import type { Services } from '../services'
-import { userOf } from '../services'
+import { hiddenNoticeKinds, userOf } from '../services'
 
 /** Reviewer mode "pause verdicts" (FR-24): results stay descriptive, with no label, tier or confidence. */
 export function applyModes(a: Assessment, modes: { pauseVerdicts: boolean }): Assessment & { paused?: boolean } {
@@ -49,6 +49,24 @@ export async function scopedIntervention(s: Services, user: AuthUser, id: string
   if (!iv) return void res.status(404).json({ error: 'No intervention with that id.' })
   if (!(await teamInScope(s, user, iv.teamId))) return void res.status(403).json({ error: 'This intervention is outside your teams.' })
   return iv
+}
+
+/**
+ * The notices a user sees in the role they act in (R-16): kinds meant for that role, and an intervention's notice only
+ * when the role's scope holds its team, so no notice leads to a screen the role cannot open. Newest first, at most 30.
+ */
+async function visibleNotices(s: Services, user: AuthUser) {
+  const list = await s.db.notification.findMany({ where: { userId: user.id, kind: { notIn: hiddenNoticeKinds(user.role) } }, orderBy: { createdAt: 'desc' }, take: 30 })
+  const ivOf = (link: string | null) => /^\/interventions\/(IL-\d+)$/.exec(link ?? '')?.[1]
+  const ids = list.flatMap((n) => ivOf(n.link) ?? [])
+  if (!ids.length) return list
+  const scope = await s.scope(user)
+  // An intervention removed by a reset has no team, so its notice is not listed either.
+  const teamOf = new Map((await s.db.intervention.findMany({ where: { id: { in: ids } }, select: { id: true, teamId: true } })).map((x) => [x.id, x.teamId]))
+  return list.filter((n) => {
+    const id = ivOf(n.link)
+    return !id || scope.teamIds.has(teamOf.get(id) ?? '')
+  })
 }
 
 /** Home's "Start here" example (R-08): the PRD's flagship story, weekly one-on-ones on Team C (Section 5, acceptance scenario 1). */
@@ -251,12 +269,14 @@ export function readRoutes(s: Services) {
   })
 
   r.get('/notifications', requireRole(), async (req, res) => {
-    const list = await s.db.notification.findMany({ where: { userId: userOf(req).id }, orderBy: { createdAt: 'desc' }, take: 30 })
+    const list = await visibleNotices(s, userOf(req))
     res.json({ notifications: list, unread: list.filter((n) => !n.readAt).length })
   })
 
+  // Opening the bell marks read only what this role sees: the all-roles account's other notices stay unread.
   r.post('/notifications/read', requireRole(), async (req, res) => {
-    await s.db.notification.updateMany({ where: { userId: userOf(req).id, readAt: null }, data: { readAt: new Date() } })
+    const ids = (await visibleNotices(s, userOf(req))).filter((n) => !n.readAt).map((n) => n.id)
+    if (ids.length) await s.db.notification.updateMany({ where: { id: { in: ids } }, data: { readAt: new Date() } })
     res.status(204).end()
   })
 

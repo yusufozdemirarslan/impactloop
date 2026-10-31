@@ -1,6 +1,6 @@
 // The single demo account (D35): Jordan Ellery holds every role. It signs in as the HR business partner of all
-// four sites and switches to any role; each request then gets that role's screens, data and limits on the
-// server, exactly as a one-role account would.
+// four sites and switches to any role; each request then gets that role's screens, data, limits and notices on
+// the server, exactly as a one-role account would.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ROLE_HOME, ROLE_SCREENS, screenForPath } from '../../shared/access'
 import { ROLE_LABELS, type Role } from '../../shared/domain'
@@ -116,5 +116,42 @@ describe('D35 one account that holds every role', () => {
     const id = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.hrbp } })).id
     const switches = await app.db.auditLog.findMany({ where: { userId: id, action: 'switch role' }, orderBy: { id: 'desc' }, take: 2 })
     expect(switches.map((x) => x.target)).toEqual(['hrbp', 'leader'])
+  })
+
+  it('shows each notice only in the roles it is for, so a flag waits for the Reviewer role (R-16)', async () => {
+    await switchTo(jordan, 'hrbp')
+    const asked = await jordan.post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Team C?' })
+    expect(asked.status).toBe(200)
+    expect((await jordan.post(`/api/answers/${asked.json.id}/flag`, { reason: 'Checking who hears about flags.' })).status).toBe(200)
+    const flags = async () => (await jordan.get('/api/notifications')).json.notifications.filter((n: { kind: string }) => n.kind === 'flag')
+    for (const role of ['hrbp', 'manager', 'leader', 'admin'] as const) {
+      await switchTo(jordan, role)
+      expect(await flags(), role).toEqual([])
+      // Opening the bell in another role leaves the reviewer's notice unread.
+      expect((await jordan.post('/api/notifications/read')).status).toBe(204)
+    }
+    await switchTo(jordan, 'reviewer')
+    const shown = await flags()
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toMatchObject({ link: '/review', readAt: null })
+    expect(shown[0].text).toContain('Did weekly one-on-ones reduce turnover on Team C?')
+    // Opening the bell as Reviewer marks it read.
+    expect((await jordan.post('/api/notifications/read')).status).toBe(204)
+    expect((await flags())[0].readAt).not.toBeNull()
+    await switchTo(jordan, 'hrbp')
+  })
+
+  it('lists an intervention’s notice only in a role whose teams include it (R-16)', async () => {
+    const priya = await app.as(EMAIL.hrbp2)
+    const r = await priya.post('/api/interventions', { teamIds: ['CC'], type: 'Coaching', focusItem: 'Q06', outcome: 'csat', startDate: '2026-10-26', owner: 'Manager', checkInWeeks: 4 })
+    expect(r.status).toBe(201)
+    const link = `/interventions/${r.json.created[0].id}`
+    const listed = async () => (await jordan.get('/api/notifications')).json.notifications.filter((n: { link: string | null }) => n.link === link)
+    // As manager of Teams C and G, Team CC is out of scope: not listed, and not marked read.
+    await switchTo(jordan, 'manager')
+    expect(await listed()).toEqual([])
+    expect((await jordan.post('/api/notifications/read')).status).toBe(204)
+    await switchTo(jordan, 'hrbp')
+    expect(await listed()).toEqual([expect.objectContaining({ kind: 'logged', readAt: null })])
   })
 })

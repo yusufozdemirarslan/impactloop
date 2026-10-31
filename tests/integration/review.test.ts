@@ -1,5 +1,6 @@
-// Rating and flagging answers (FR-22); the review queue with confirm, correct and retract, and the
-// random 1-in-10 spot-check (FR-23); the risk register, reviewer modes and playbook withdrawal (FR-24).
+// Rating and flagging answers, with a notice to reviewers for each new flag (FR-22, R-16); the review queue with
+// confirm, correct and retract, and the random 1-in-10 spot-check (FR-23); the risk register, reviewer modes and
+// playbook withdrawal (FR-24).
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ROLE_LABELS } from '../../shared/domain'
 import { EMAIL, addAccount, startApp, type Client } from '../helpers/app'
@@ -136,6 +137,28 @@ describe('FR-22 rate or flag answers', () => {
     const item = await flag(c.hrbp, a.id)
     expect(item).toMatchObject({ id: spot!.id, reason: 'Flagged', status: 'Open', dueBy: DUE })
     expect(await app.db.reviewItem.count({ where: { queryId: a.id } })).toBe(1)
+  })
+
+  it('tells every reviewer in the app about a new flag, once while the answer waits (R-16)', async () => {
+    const count = async () => (await notices(c.reviewer, 'flag')).length
+    const q = 'Did weekly one-on-ones reduce turnover on Team C?'
+    const a = await ask(hrbpB, q)
+    const before = await count()
+    await flag(hrbpB, a.id, 'The comparison group looks too small.')
+    const shown = await notices(c.reviewer, 'flag')
+    expect(shown).toHaveLength(before + 1)
+    expect(shown[0]).toMatchObject({ link: '/review', text: `An answer was flagged for review, due October 29, 2026: "${q}"` })
+    // A second flag on the same waiting answer updates its reason without a second notice.
+    await flag(hrbpB, a.id, 'And the range is wide.')
+    expect(await count()).toBe(before + 1)
+    // A spot-check that becomes a flag is news to reviewers.
+    const spot = await ask(hrbpB, 'Did coaching help Team S?', 0.05)
+    expect(await reviewItem(spot.id)).toMatchObject({ reason: 'Random spot-check' })
+    await flag(hrbpB, spot.id)
+    expect(await count()).toBe(before + 2)
+    // Only reviewers see flag notices: not the asker or other roles (the all-roles account, acting as HR business
+    // partner here, sees them only as Reviewer: single-account.test.ts).
+    for (const who of [hrbpB, c.hrbp, c.hrbp2, c.manager, c.leader, c.admin]) expect(await notices(who, 'flag')).toEqual([])
   })
 })
 

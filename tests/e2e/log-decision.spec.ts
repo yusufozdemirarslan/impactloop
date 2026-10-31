@@ -174,11 +174,21 @@ test.describe('links into Log carry their context', () => {
     await expect(page.getByLabel('Intended outcome')).toHaveValue('csat')
   })
 
-  test('reviewers, who cannot log, get no Log links on the playbook', async ({ page }) => {
+  test('a playbook type opens Interventions filtered to that type', async ({ page }) => {
+    await signIn(page, 'jordan')
+    await page.goto('/playbook')
+    await page.getByRole('link', { name: 'View interventions: Coaching', exact: true }).click()
+    await expect(page).toHaveURL(/\/interventions\?type=Coaching$/)
+    await expect(page.getByLabel('Intervention type')).toHaveValue('Coaching')
+    for (const cell of await page.locator('main tbody tr td:nth-child(2) a').allInnerTexts()) expect(cell).toContain('Coaching')
+  })
+
+  test('reviewers, who cannot log or open interventions, get no Log or list links on the playbook', async ({ page }) => {
     await signIn(page, 'morgan')
     await page.goto('/playbook')
     await expect(page.getByRole('heading', { level: 3 }).first()).toBeVisible()
     await expect(page.getByRole('link', { name: /^Log this intervention/ })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: /^View interventions/ })).toHaveCount(0)
   })
 })
 

@@ -123,6 +123,7 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
               paused={p.paused}
               reason={p.withdrawals.find((w) => w.type === type && w.function === fn)?.reason}
               canLog={user.screens.includes('log')}
+              canList={user.screens.includes('interventions')}
             />
           ))}
         </ol>
@@ -154,8 +155,9 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
   )
 }
 
-function TypeRow({ n, type, menu, cell, paused, reason, canLog }: { n: number; type: string; menu?: MenuEntry; cell?: PlaybookCell; paused: boolean; reason?: string; canLog: boolean }) {
+function TypeRow({ n, type, menu, cell, paused, reason, canLog, canList }: { n: number; type: string; menu?: MenuEntry; cell?: PlaybookCell; paused: boolean; reason?: string; canLog: boolean; canList: boolean }) {
   const shown = !!cell && !cell.suppressed
+  const loggable = canLog && menu?.status === 'Active'
   return (
     <li className="grid grid-cols-[44px_minmax(0,1fr)] gap-3 px-6 py-5 sm:grid-cols-[56px_minmax(0,1fr)] sm:gap-4">
       <span aria-hidden className={cx('font-serif text-[30px] font-light leading-none sm:text-[36px]', shown ? 'text-brand-strong' : 'text-subtle')}>
@@ -178,13 +180,24 @@ function TypeRow({ n, type, menu, cell, paused, reason, canLog }: { n: number; t
         ) : paused ? null : (
           <Hidden>Too few teams</Hidden>
         )}
-        {/* Every active option can be logged from here, whatever its results: a link, never a recommendation (R-12). */}
-        {canLog && menu?.status === 'Active' && (
-          <TextLink to={logLink({ type })} className="no-print mt-3">
-            {/* Screen readers hear the type too, so each row's link differs: one whole hidden name, as in the table below (a hidden ": type" alone is read with a space before the colon). */}
-            <span aria-hidden>Log this intervention</span>
-            <span className="sr-only">Log this intervention: {type}</span>
-          </TextLink>
+        {/* The type's interventions in the reader's teams, and, for every active option whatever its results, Log: links,
+            never a recommendation (R-12). Screen readers hear the type too, so each row's links differ: one whole hidden
+            name, as in the table below (a hidden ": type" alone is read with a space before the colon). */}
+        {(canList || loggable) && (
+          <div className="no-print mt-3 flex flex-wrap gap-x-5 gap-y-2">
+            {canList && (
+              <TextLink to={`/interventions?type=${encodeURIComponent(type)}`}>
+                <span aria-hidden>View interventions</span>
+                <span className="sr-only">View interventions: {type}</span>
+              </TextLink>
+            )}
+            {loggable && (
+              <TextLink to={logLink({ type })}>
+                <span aria-hidden>Log this intervention</span>
+                <span className="sr-only">Log this intervention: {type}</span>
+              </TextLink>
+            )}
+          </div>
         )}
       </div>
     </li>

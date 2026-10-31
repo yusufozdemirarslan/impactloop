@@ -54,7 +54,10 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   const units = [...new Set(rows.map((iv) => iv.unitName))].sort((x, y) => x.localeCompare(y))
   const menuOrder = new Map(meta.menu.map((m, i) => [m.type, i]))
   const rank = (t: string) => (t === 'Other' ? Number.MAX_SAFE_INTEGER : (menuOrder.get(t) ?? menuOrder.size))
-  const types = [...new Set(rows.map((iv) => iv.type))].sort((x, y) => rank(x) - rank(y) || x.localeCompare(y))
+  // A playbook type opens this list filtered to it, even when no team in scope has logged that type yet.
+  const asked = params.get('type')
+  const listed = asked && meta.menu.some((m) => m.type === asked) ? [asked] : []
+  const types = [...new Set([...rows.map((iv) => iv.type), ...listed])].sort((x, y) => rank(x) - rank(y) || x.localeCompare(y))
 
   const view = VIEWS.find((v) => v.value === params.get('view')) ?? VIEWS[0]
   const unit = (isHrbp && units.find((u) => u === params.get('unit'))) || 'all'

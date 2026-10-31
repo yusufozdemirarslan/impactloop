@@ -154,7 +154,7 @@ export interface InterventionSummary {
   typeLabel: string
   otherName: string | null
   categorized: boolean
-  /** The menu type an "Other" entry is categorized as, under which the playbook counts it (FR-01); null otherwise. */
+  /** The menu type an "Other" entry is categorized as (FR-01), under which the playbook counts it unless it was logged during use (D27); null otherwise. */
   playbookCategory: string | null
   focusItem: ItemId
   outcome: OutcomeId

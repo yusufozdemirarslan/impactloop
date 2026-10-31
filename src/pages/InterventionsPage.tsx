@@ -95,7 +95,8 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
     setParams({}, { replace: true })
   }
 
-  // A menu type also takes in the "Other" entries categorized as it, which the playbook counts under it (FR-01).
+  // A menu type also takes in the "Other" entries categorized as it, as the playbook groups them (FR-01); entries logged
+  // during use are listed too but stay out of the playbook (D27).
   const ofType = (iv: ShownIntervention) => type === 'all' || iv.type === type || iv.playbookCategory === type
   const filtered = rows.filter((iv) => (unit === 'all' || iv.unitName === unit) && ofType(iv) && (result === 'all' || iv.assessment.label === result) && teamMatches(iv.teamName, team))
   const shown = filtered.filter((iv) => inView(iv, view.value))
@@ -221,7 +222,11 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                             <div className="text-[12px] text-muted">
                               {iv.id} · {iv.status}
                             </div>
-                            {iv.playbookCategory && <div className="text-[12px] text-muted">In the playbook as {iv.playbookCategory}</div>}
+                            {iv.playbookCategory && (
+                              <div className="text-[12px] text-muted">
+                                {iv.loggedDuringUse ? `Categorized as ${iv.playbookCategory}; logged during use, so not in the playbook` : `In the playbook as ${iv.playbookCategory}`}
+                              </div>
+                            )}
                           </td>
                           <td className="px-3 py-4 text-ink-soft">
                             {measureName(iv.focusItem)}

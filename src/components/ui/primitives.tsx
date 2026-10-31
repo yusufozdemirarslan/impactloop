@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, KeyboardEvent, ReactNode, Ref } from 'react'
+import { useEffect, useRef, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router'
 import { ArrowRight, EyeOff, Search } from 'lucide-react'
 
@@ -159,10 +159,20 @@ const TAB_KEYS: Record<string, (from: number, last: number) => number> = {
 
 /**
  * WAI-ARIA tabs (R-17): the chosen tab is the list's one tab stop; Left and Right (wrapping), Home and End move to
- * another tab and choose it. With panelId, every tab controls the panel marked with tabPanelProps.
+ * another tab and choose it. With panelId, every tab controls the panel marked with tabPanelProps. The tabs stay on one
+ * line over the rule; where they do not fit (phones) the list scrolls sideways like the main navigation, keeping the
+ * chosen tab in view, and its 4 px inner margin keeps focus outlines whole.
  */
 export function Tabs<T extends string>({ value, onChange, options, label, panelId }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[]; label: string; panelId?: string }) {
+  const listRef = useRef<HTMLDivElement>(null)
   const chosen = Math.max(0, options.findIndex((o) => o.value === value))
+  // Only the list moves, never the page.
+  useEffect(() => {
+    const list = listRef.current
+    const tab = list?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!list || !tab || list.scrollWidth <= list.clientWidth) return
+    list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2
+  }, [value])
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const move = TAB_KEYS[e.key]
     // Keys pressed with Alt, Ctrl or Cmd stay with the browser, so Alt+Left still goes back.
@@ -176,7 +186,13 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
     if (options[to].value !== value) onChange(options[to].value)
   }
   return (
-    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex flex-wrap gap-6 border-b border-line">
+    <div
+      ref={listRef}
+      role="tablist"
+      aria-label={label}
+      onKeyDown={onKeyDown}
+      className="relative -m-1 flex gap-6 overflow-x-auto bg-[image:linear-gradient(var(--color-line),var(--color-line))] bg-[length:100%_1px] bg-bottom bg-no-repeat bg-origin-content bg-clip-content p-1 [scrollbar-width:none]"
+    >
       {options.map((o, i) => (
         <button
           key={o.value}
@@ -188,7 +204,7 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
           tabIndex={i === chosen ? 0 : -1}
           onClick={() => onChange(o.value)}
           className={cx(
-            '-mb-px border-b-[3px] pb-3 pt-1 text-sm font-semibold transition-colors',
+            'shrink-0 whitespace-nowrap border-b-[3px] pb-3 pt-1 text-sm font-semibold transition-colors',
             value === o.value ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink',
           )}
         >

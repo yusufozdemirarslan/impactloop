@@ -20,7 +20,7 @@ Requires Node.js 22.12 or later and Git. All commands are PowerShell, from the r
    npm run dev      # development with hot reload: http://localhost:3000
    npm start        # production build: http://localhost:3000
    ```
-4. Sign in as jordan.ellery@example.com (password in `ACCOUNTS.md`), the only account. It holds every role: it starts as HR business partner and switches with "Demo role" in the top bar. It accepts the data-use notice once.
+4. Sign in as jordan.ellery@example.com (password in `ACCOUNTS.md`), the only account. It holds every role: it starts as HR business partner and switches with "Demo role" and "Switch" in the top bar. It accepts the data-use notice once.
 
 Other commands:
 

@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { Bell, Calendar, ChevronDown, CircleHelp, Plus } from 'lucide-react'
 import type { NotificationsDto, Role } from '../../types'
 import { ROLE_LABELS } from '../../types'
-import { api, useApi } from '../../lib/api'
+import { api, ApiError, useApi } from '../../lib/api'
 import { formatDate, formatShortDate } from '../../lib/format'
 import { useAuth } from './AuthContext'
 import { Wordmark } from './Logo'
 import { Container, cx } from '../ui/primitives'
+import { useToast } from '../ui/Toast'
 
 const NAV: { key: string; to: string; label: string }[] = [
   { key: 'home', to: '/', label: 'Home' },
@@ -24,36 +25,73 @@ const NAV: { key: string; to: string; label: string }[] = [
   { key: 'library', to: '/library', label: 'Library' },
 ]
 
-/** The approved demo role switch, for the account that holds every role. The server applies the chosen role's limits. */
+/** The approved demo role switch, for the account that holds every role. Choosing a role only selects it; "Switch" applies it, so arrow keys never reload the app or lose an unsaved form. The server applies the chosen role's limits. */
 function RoleSwitch() {
   const { user, switchRole } = useAuth()
-  // The chosen role stays shown while its home screen loads; a failed switch goes back to the current role.
-  const [pending, setPending] = useState<Role | null>(null)
+  const toast = useToast()
+  const select = useRef<HTMLSelectElement>(null)
+  const [choice, setChoice] = useState<Role>(user.role)
+  // The chosen role stays shown while its home screen loads; a failed switch goes back to the current role and says why.
+  const [busy, setBusy] = useState(false)
+  // A failed switch also takes "Switch" away, so focus that fell to the page goes back to the select.
+  const wasBusy = useRef(false)
+  useEffect(() => {
+    if (wasBusy.current && !busy && document.activeElement === document.body) select.current?.focus()
+    wasBusy.current = busy
+  }, [busy])
+  const apply = () => {
+    setBusy(true)
+    switchRole(choice).catch((e: unknown) => {
+      setBusy(false)
+      setChoice(user.role)
+      toast(e instanceof ApiError ? e.message : 'The role could not be switched. Check your connection and try again.', 'error')
+    })
+  }
   return (
-    <label className="inline-flex shrink-0 items-center gap-2">
-      <span>Demo role</span>
-      <select
-        value={pending ?? user.role}
-        disabled={pending !== null}
-        onChange={(e) => {
-          const role = e.target.value as Role
-          setPending(role)
-          switchRole(role).catch(() => setPending(null))
-        }}
-        className="h-6 rounded-sm border border-on-dark-muted/40 bg-utility px-1.5 text-[13px] font-semibold text-on-dark"
-      >
-        {user.roles.map((r) => (
-          <option key={r} value={r}>
-            {ROLE_LABELS[r]}
-          </option>
-        ))}
-      </select>
-    </label>
+    // If the select and "Switch" don't fit side by side on a narrow phone, "Switch" wraps below rather than widening the page.
+    <div
+      className="inline-flex max-w-full shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5"
+      onKeyDown={(e) => {
+        // Escape keeps the current role.
+        if (e.key !== 'Escape' || busy || choice === user.role) return
+        setChoice(user.role)
+        select.current?.focus()
+      }}
+    >
+      <label className="inline-flex items-center gap-2">
+        <span>Demo role</span>
+        <select
+          ref={select}
+          value={choice}
+          disabled={busy}
+          onChange={(e) => setChoice(e.target.value as Role)}
+          className="h-6 rounded-sm border border-on-dark-muted/40 bg-utility px-1.5 text-[13px] font-semibold text-on-dark"
+        >
+          {user.roles.map((r) => (
+            <option key={r} value={r}>
+              {ROLE_LABELS[r]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {/* Kept outside the label, so the select's name stays "Demo role". */}
+      {choice !== user.role && (
+        <button
+          type="button"
+          onClick={apply}
+          disabled={busy}
+          className="h-6 rounded-sm border border-canvas bg-canvas px-2 text-[13px] font-semibold text-brand-deep hover:bg-brand-tint disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Switch
+        </button>
+      )}
+    </div>
   )
 }
 
 function UtilityBar() {
   const { meta, user } = useAuth()
+  const { pathname } = useLocation()
   return (
     <div className="no-print bg-utility text-[13px] text-on-dark-muted">
       {/* Below lg the bar wraps instead of overlapping: phones drop the workspace name, never the synthetic label or the date. */}
@@ -69,29 +107,45 @@ function UtilityBar() {
         <Link to="/library" className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 text-on-dark-muted hover:text-on-dark">
           <CircleHelp className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Help</span>
         </Link>
-        {user.roles.length > 1 && <RoleSwitch />}
+        {/* A role chosen but not switched to is dropped when the page changes. */}
+        {user.roles.length > 1 && <RoleSwitch key={pathname} />}
       </Container>
     </div>
   )
 }
 
-function useOutsideClose(open: boolean, close: () => void) {
+/** Header menus close on a click outside, on Escape (focus returns to the menu's button) and when keyboard focus moves out of them. */
+function useMenu() {
+  const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!open) return
-    const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && close()
+    const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      button.current?.focus()
+    }
     document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [open, close])
-  return ref
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+  // Tab or Shift+Tab out of an open menu closes it; a click on the menu's own text moves focus nowhere and keeps it open.
+  const onBlur = (e: FocusEvent<HTMLDivElement>) => {
+    if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false)
+  }
+  return { open, setOpen, ref, button, onBlur }
 }
 
 function Notices() {
-  const [open, setOpen] = useState(false)
+  const { open, setOpen, ref, button, onBlur } = useMenu()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const { data, reload } = useApi<NotificationsDto>(`/notifications?at=${encodeURIComponent(pathname)}`)
-  const ref = useOutsideClose(open, () => setOpen(false))
   const unread = data?.unread ?? 0
   const toggle = async () => {
     const next = !open
@@ -103,8 +157,8 @@ function Notices() {
   }
   return (
     // On phones the panel spans the header (the bell sits mid-row, so a bell-aligned panel would run off the left edge).
-    <div ref={ref} className="sm:relative">
-      <button onClick={toggle} className="relative flex h-9 w-9 items-center justify-center rounded-sm text-ink-soft hover:bg-surface" aria-label={unread ? `${unread} unread notices` : 'Notices'} aria-expanded={open}>
+    <div ref={ref} onBlur={onBlur} className="sm:relative">
+      <button ref={button} onClick={toggle} className="relative flex h-9 w-9 items-center justify-center rounded-sm text-ink-soft hover:bg-surface" aria-label={unread ? `${unread} unread notices` : 'Notices'} aria-expanded={open}>
         <Bell className="h-[18px] w-[18px]" />
         {unread > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-on-dark">{unread}</span>}
       </button>
@@ -139,11 +193,10 @@ function Notices() {
 
 function UserMenu() {
   const { user, signOut } = useAuth()
-  const [open, setOpen] = useState(false)
-  const ref = useOutsideClose(open, () => setOpen(false))
+  const { open, setOpen, ref, button, onBlur } = useMenu()
   return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-1.5 rounded-sm py-1 pl-1 pr-1.5 hover:bg-surface" aria-expanded={open} aria-label={`${user.name}, ${user.roleLabel}`}>
+    <div ref={ref} onBlur={onBlur} className="relative">
+      <button ref={button} onClick={() => setOpen((o) => !o)} className="flex items-center gap-1.5 rounded-sm py-1 pl-1 pr-1.5 hover:bg-surface" aria-expanded={open} aria-label={`${user.name}, ${user.roleLabel}`}>
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-deep text-[12px] font-bold text-on-dark">{user.initials}</span>
         <ChevronDown className="h-4 w-4 text-muted" aria-hidden />
       </button>

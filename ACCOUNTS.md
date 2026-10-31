@@ -6,7 +6,7 @@ ImpactLoop runs with one local demo account on synthetic data. It holds every ro
 |---|---|---|---|
 | Jordan Ellery | Every role | jordan.ellery@example.com | Harbor-Lantern-4821 |
 
-Jordan signs in as the HR business partner and accepts the data-use notice once. To see another role, pick it under **Demo role** in the top bar: the app opens that role's home screen and applies that role's limits.
+Jordan signs in as the HR business partner and accepts the data-use notice once. To see another role, pick it under **Demo role** in the top bar and select **Switch**: the app opens that role's home screen and applies that role's limits.
 
 | Demo role | What it shows | Try |
 |---|---|---|

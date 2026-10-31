@@ -20,10 +20,10 @@ export function templateWording(f: SummaryFacts): Wording {
   const improved = f.verdictCounts.find((v) => v.label === 'Meaningful improvement')?.teams
   const expand = f.byType.filter((t) => t.recommendation === 'Consider expanding').map((t) => t.type.toLowerCase())
   return {
-    intro: `This summary covers interventions started by the end of ${f.quarterLabel} in ${f.units.join(' and ')}. Each figure covers at least 4 teams and names no team or person.`,
+    intro: `This summary covers interventions started by the end of ${f.quarterLabel} in ${andList(f.units)}. Each figure covers at least 4 teams and names no team or person.`,
     results: improved ? `Meaningful improvements coincided with interventions on ${improved} teams, alongside results that showed no meaningful change.` : 'Verdicts so far are spread across too few teams per result to show each one.',
     caveats: 'These results describe what coincided with each intervention. They are not proof, and teams that chose an intervention may differ from teams that did not.',
-    closing: expand.length ? `The rules point to considering wider use of ${expand.join(' and ')}; teams and managers decide what to do next.` : 'Teams and managers decide what to do next, using these results in their team reviews.',
+    closing: expand.length ? `The rules point to considering wider use of ${andList(expand)}; teams and managers decide what to do next.` : 'Teams and managers decide what to do next, using these results in their team reviews.',
   }
 }
 
@@ -359,7 +359,7 @@ export function renderSummaryHtml(doc: { quarterLabel: string; units: string[]; 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ImpactLoop leadership summary, ${q}</title><style>${CSS}</style></head><body>
 <header><div class="top"><p class="eyebrow">Leadership summary · ${q}</p><span class="tag">Synthetic data</span></div>
 <h1>Engagement interventions: what was tried and what followed</h1>
-<p class="lede">${esc(doc.units.join(' and '))} · ${f.teamsCovered} teams · ${esc(started)}, with verdicts as of that quarter</p>
+<p class="lede">${esc(andList(doc.units))} · ${f.teamsCovered} teams · ${esc(started)}, with verdicts as of that quarter</p>
 <p class="status">${status}</p></header>
 <section aria-label="Verdict counts" class="counts">${counts}</section>
 <section>${words(doc.wording.intro)}</section>

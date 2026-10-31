@@ -103,7 +103,7 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
 
   const sameUnits = data.summaries.every((x) => x.units.join() === data.summaries[0].units.join())
   const optionLabel = (x: SummaryDto) =>
-    [x.quarterLabel, sameUnits ? null : x.units.join(' and '), x.status === 'Approved' ? `approved ${shortDay(x.approvedAt)}` : `draft, ${shortDay(x.createdAt)}`]
+    [x.quarterLabel, sameUnits ? null : andList(x.units), x.status === 'Approved' ? `approved ${shortDay(x.approvedAt)}` : `draft, ${shortDay(x.createdAt)}`]
       .filter(Boolean)
       .join(' · ')
 
@@ -352,7 +352,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         </div>
         <h1 className="mt-2 font-serif text-[30px] font-normal leading-[1.1] sm:text-[38px]">Engagement interventions: what was tried and what followed</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-          {s.units.join(' and ')} · {f.teamsCovered} teams · {started}, with verdicts as of that quarter
+          {andList(s.units)} · {f.teamsCovered} teams · {started}, with verdicts as of that quarter
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-ink-soft">
           {s.status === 'Approved' ? (

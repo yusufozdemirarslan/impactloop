@@ -98,14 +98,14 @@ function Disclosure({ eyebrow, title, children, className, onOpen, lazy = false,
         if (isOpen) onOpen?.()
       }}
     >
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-5 py-4 transition-colors hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="eyebrow block">{eyebrow}</span>
-          <span className="mt-1 block font-serif text-[18px] leading-snug text-ink">{title}</span>
+          <span className="mt-1 block font-serif text-[20px] leading-tight text-ink">{title}</span>
         </span>
         <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
       </summary>
-      <div className="border-t border-line px-5 py-4">{!lazy || open ? children : null}</div>
+      <div className="border-t border-line px-6 py-4">{!lazy || open ? children : null}</div>
     </details>
   )
 }
@@ -208,7 +208,7 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
                             ●
                           </span>
                         )}
-                        {focus && <span className="ml-2 text-[12px] text-muted">Current focus item</span>}
+                        {focus && <span className="ml-2 whitespace-nowrap text-[12px] text-muted">Current focus item</span>}
                         {wording && <span className="block text-[12px] italic text-muted">&ldquo;{wording}&rdquo;</span>}
                         {/* The focus item links to its intervention's result, so the change column and the verdict read side by side (R-07). */}
                         {focus && focusIv && (
@@ -233,7 +233,7 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
       </div>
       <div className="space-y-1 border-t border-line px-4 py-3 text-[12px] leading-relaxed text-muted sm:px-6">
         {/* The change column compares with last quarter; verdicts pair seasons and, at Tier 3, compare with similar teams (PRD Section 7). */}
-        {r.interventions.length > 0 && <p>Verdicts compare each quarter after the start with the same season before it, and at Tier 3 with similar teams.</p>}
+        {r.interventions.length > 0 && <p>Verdicts compare each after quarter with the same season&rsquo;s baseline quarter, and at Tier 3 with similar teams.</p>}
         <p>Item names abbreviate Gallup&rsquo;s Q12 items. {meta.gallupNotice}</p>
       </div>
     </Card>

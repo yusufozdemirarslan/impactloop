@@ -177,14 +177,14 @@ function DetailsCard({ d }: { d: InterventionDetailDto }) {
 function Disclosure({ eyebrow, title, children, flush = false }: { eyebrow: string; title: ReactNode; children: ReactNode; flush?: boolean }) {
   return (
     <details className="group rounded-sm border border-line bg-canvas">
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-5 py-4 transition-colors hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="eyebrow block">{eyebrow}</span>
-          <span className="mt-1 block font-serif text-[18px] leading-snug text-ink">{title}</span>
+          <span className="mt-1 block font-serif text-[20px] leading-tight text-ink">{title}</span>
         </span>
         <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
       </summary>
-      <div className={cx('border-t border-line', !flush && 'px-5 py-4')}>{children}</div>
+      <div className={cx('border-t border-line', !flush && 'px-6 py-4')}>{children}</div>
     </details>
   )
 }

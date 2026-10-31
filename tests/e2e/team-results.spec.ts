@@ -6,7 +6,8 @@ test('Team C names the change column, says how verdicts compare, and links its f
   await signIn(page, 'jordan')
   await page.goto('/teams/C')
   await expect(page.getByRole('columnheader', { name: /^change since q\d \d{4}\s+\(last quarter\)$/i })).toBeVisible()
-  await expect(page.getByText('Verdicts compare each quarter after the start with the same season before it, and at Tier 3 with similar teams.', { exact: true })).toBeVisible()
+  // PRD Section 7's wording (FR-05).
+  await expect(page.getByText('Verdicts compare each after quarter with the same season’s baseline quarter, and at Tier 3 with similar teams.', { exact: true })).toBeVisible()
   const focus = page.getByRole('rowheader', { name: /^Q05 Someone Cares About Me/ })
   await expect(focus.getByText('Current focus item', { exact: true })).toBeVisible()
   await focus.getByRole('link', { name: 'Weekly one-on-ones · Meaningful improvement', exact: true }).click()

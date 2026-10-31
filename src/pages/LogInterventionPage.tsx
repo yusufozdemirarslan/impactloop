@@ -75,6 +75,10 @@ type Problems = Partial<Record<Field, string>>
 /** Marks a field that has a problem and points it at the message under it. */
 const invalidProps = (field: Field, message?: string) => (message ? { 'aria-invalid': true, 'aria-describedby': `log-error-${field}` } : {})
 
+/** Points each control of a grouped field (an option, a team, the team search) at the field's message, so the control
+ * that Save focuses reads it too; a radio or button cannot carry aria-invalid, which stays on the group. */
+const describedBy = (field: Field, message?: string) => (message ? { 'aria-describedby': `log-error-${field}` } : {})
+
 /** The control a problem moves focus to: the first option, the team search (or else the first team), or the field itself. */
 const FOCUS: Record<Field, string> = { type: 'input[type="radio"]', other: 'input', teams: 'input[type="search"], [role="group"] button', start: 'input', focus: 'select', outcome: 'select' }
 
@@ -365,6 +369,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                       chooseType(o.type)
                     }}
                     className="mt-1 h-4 w-4 shrink-0 accent-brand-strong"
+                    {...describedBy('type', errors.type)}
                   />
                   <span className="min-w-0">
                     <span className="block text-[15px] font-semibold text-ink">{o.type}</span>
@@ -427,6 +432,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                       onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
                       placeholder="Find a team, for example Team C"
                       className="h-11 w-full rounded-sm border border-line bg-canvas pl-9 pr-3 text-base text-ink placeholder:text-muted focus:border-brand-strong sm:h-9 sm:text-sm"
+                      {...describedBy('teams', errors.teams)}
                     />
                   </span>
                 )}
@@ -439,6 +445,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                         type="button"
                         aria-pressed={on}
                         onClick={() => toggleTeam(t.id)}
+                        {...describedBy('teams', errors.teams)}
                         className={cx('h-9 rounded-sm border px-3 text-[13px] font-semibold', on ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line text-ink-soft hover:border-line-strong')}
                       >
                         {t.name}

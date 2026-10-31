@@ -56,7 +56,9 @@ test.describe('problems show at their fields', () => {
     await signIn(page, 'sam')
     await page.goto('/log')
     await page.getByRole('button', { name: 'Save intervention' }).click()
+    // The focused option reads the problem too, not only its group.
     await expect(page.getByRole('radio', { name: /^Weekly one-on-ones/ })).toBeFocused()
+    await expect(page.getByRole('radio', { name: /^Weekly one-on-ones/ })).toHaveAccessibleDescription('Choose an intervention.')
     // Exact names: the "2. Team and timing" fieldset also contains "Team".
     const types = page.getByRole('group', { name: '1. Intervention', exact: true })
     const teams = page.getByRole('group', { name: 'Team', exact: true })
@@ -64,6 +66,7 @@ test.describe('problems show at their fields', () => {
     await expect(types).toHaveAccessibleDescription('Choose an intervention.')
     await expect(teams).toHaveAttribute('aria-invalid', 'true')
     await expect(teams).toHaveAccessibleDescription('Choose a team.')
+    await expect(teams.getByRole('button', { name: 'Team G' })).toHaveAccessibleDescription('Choose a team.')
     await expect(page.getByLabel('Focus item')).toHaveAccessibleDescription('Choose a focus item.')
     await expect(page.getByRole('alert')).toHaveText('Check the form: Choose an intervention. Choose a team. Choose a focus item. Choose an intended outcome.')
 
@@ -84,6 +87,17 @@ test.describe('problems show at their fields', () => {
     await start.fill('2026-11-02')
     await expect(start).not.toHaveAttribute('aria-invalid')
     expect(posts).toBe(0)
+  })
+
+  test('with more than eight teams, Save goes to the team search, which reads the problem', async ({ page }) => {
+    await signIn(page, 'jordan')
+    await page.goto('/log')
+    // Coaching fills the focus item and outcome, so the teams are the first problem.
+    await page.getByRole('radio', { name: /^Coaching/ }).check()
+    await page.getByRole('button', { name: 'Save intervention' }).click()
+    const search = page.getByRole('searchbox', { name: 'Find a team' })
+    await expect(search).toBeFocused()
+    await expect(search).toHaveAccessibleDescription('Choose at least one team.')
   })
 
   test('the "Other" name is checked at its field with the server’s own rule', async ({ page }) => {

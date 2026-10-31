@@ -12,10 +12,14 @@ test('a flag reaches the reviewer as a notice that opens the review queue', asyn
   await answer.getByRole('button', { name: 'Send flag' }).click()
   await expect(answer.getByText('Flagged for review')).toBeVisible()
   // As HR business partner, the bell holds no reviewer notice. It loads its list with the page, so reload first.
+  // The list itself is read through the API: Firefox may answer the reload's request from its cache (304, no body).
   const listed = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/notifications')
   await page.reload()
-  expect((await (await listed).json()).notifications.filter((n: { kind: string }) => n.kind === 'flag')).toEqual([])
+  await listed
+  const { notifications } = await (await page.request.get('/api/notifications')).json()
+  expect(notifications.filter((n: { kind: string }) => n.kind === 'flag')).toEqual([])
   await page.getByRole('button', { name: /notices/i }).click()
+  await expect(page.getByText('Notices', { exact: true })).toBeVisible()
   await expect(page.getByText(/flagged for review, due/)).toHaveCount(0)
   await page.keyboard.press('Escape')
   await signOut(page)

@@ -30,7 +30,7 @@ export function CardHeader({ eyebrow, title, action, className }: { eyebrow?: Re
       <div className="min-w-0">
         {/* A quiet line, not a kicker: Gallup puts no capitals above a section title. */}
         {eyebrow && <p className="mb-1 text-xs font-semibold text-muted">{eyebrow}</p>}
-        <h2 className="font-serif text-xl leading-tight text-ink">{title}</h2>
+        <h2 className="text-balance font-serif text-xl leading-tight text-ink">{title}</h2>
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>

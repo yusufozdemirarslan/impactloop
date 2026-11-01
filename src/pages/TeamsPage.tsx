@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { ArrowRight, EyeOff } from 'lucide-react'
+import { ChevronRight, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { FUNCTIONS, VERDICT_LABELS, type ResultState, type ShownAssessment, type TeamsDto } from '../types'
 import { useApi } from '../lib/api'
@@ -80,16 +80,16 @@ function TeamCard({ t }: { t: TeamCardData }) {
   return (
     <Link
       to={`/teams/${team.id}`}
-      className="group flex flex-col rounded-sm border border-line bg-canvas p-5 text-ink no-underline transition-colors hover:border-ink-soft hover:no-underline"
+      className="group flex flex-col border border-line bg-canvas p-5 text-ink no-underline transition-colors hover:border-ink-soft hover:no-underline"
     >
       <Eyebrow>{team.function}</Eyebrow>
       <div className="mt-1 flex items-start justify-between gap-3">
-        <h2 className="font-serif text-2xl leading-tight">{team.name}</h2>
-        <ArrowRight className="mt-1.5 h-4 w-4 shrink-0 text-brand-strong transition-transform group-hover:translate-x-0.5" aria-hidden />
+        <h2 className="font-serif text-xl leading-tight">{team.name}</h2>
+        <ChevronRight className="mt-0.5 h-5 w-5 shrink-0 text-ink-soft transition-colors group-hover:text-brand-strong" aria-hidden />
       </div>
       {team.suppressed ? (
         // Below the privacy minimum: no numbers of any kind, including headcount.
-        <div className="mt-4 flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface p-4">
+        <div className="mt-4 flex items-start gap-3 border-l-[3px] border-subtle bg-surface p-4">
           <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
           <div>
             <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
@@ -125,7 +125,7 @@ function Figure({ label, value }: { label: string; value: string | null }) {
     <div className="flex flex-col">
       <dt className="text-xs font-semibold text-muted">{label}</dt>
       <dd className="tabular mt-auto pt-1">
-        {value === null ? <span className="text-sm leading-snug text-ink-soft">Not reportable this quarter</span> : <span className="font-serif text-2xl leading-none">{value}</span>}
+        {value === null ? <span className="text-sm leading-snug text-ink-soft">Not reportable this quarter</span> : <span className="font-serif text-2xl font-semibold leading-none">{value}</span>}
       </dd>
     </div>
   )

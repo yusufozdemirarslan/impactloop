@@ -176,6 +176,8 @@ export function TrendChart({
   const lo = Math.min(...vals)
   const hi = Math.max(...vals)
   const pad = (hi - lo) * 0.2 || 0.5
+  const ticks = niceTicks(lo - pad, hi + pad)
+  const places = Math.max(...ticks.map(decimalsOf))
   const hasCompany = data.some((d) => typeof d.company === 'number')
   return (
     <div>
@@ -184,8 +186,9 @@ export function TrendChart({
         <ResponsiveContainer width="100%" height="100%">
           <LineChart accessibilityLayer={false} data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid stroke={C.grid} vertical={false} />
-            <XAxis dataKey="label" tick={{ ...axisTick, fontSize: 11 }} tickLine={false} axisLine={{ stroke: C.grid }} interval="preserveStartEnd" minTickGap={18} />
-            <YAxis domain={[Math.max(0, lo - pad), hi + pad]} hide />
+            <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={{ stroke: C.baseline }} interval="preserveStartEnd" minTickGap={18} />
+            {/* A labeled scale, so the gridlines carry values and a small change is not mistaken for a large one. */}
+            <YAxis domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} tick={axisTick} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => `${v.toFixed(places)}${suffix}`} />
             <Tooltip contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} formatter={(v, n) => [chartValue(v, decimals, suffix), n === 'value' ? seriesLabel : 'Company average']} />
             {hasCompany && <Line dataKey="company" stroke={C.comparison} strokeWidth={1.5} strokeDasharray="5 4" dot={false} isAnimationActive={false} />}
             <Line dataKey="value" stroke={C.team} strokeWidth={2.25} dot={{ r: 2.5, fill: C.team, strokeWidth: 0 }} isAnimationActive={false} connectNulls={false} />

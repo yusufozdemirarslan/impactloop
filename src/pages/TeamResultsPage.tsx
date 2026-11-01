@@ -55,14 +55,14 @@ function TeamResults({ r }: { r: TeamResultsDto }) {
         <Eyebrow tone="brand">{t.suppressed ? t.function : `${t.function} · ${t.members} members`}</Eyebrow>
         <h1 className="mt-2 font-serif text-3xl leading-[1.1] sm:text-4xl">{t.name}</h1>
         {!t.suppressed && (
-          <p className="mt-3 max-w-3xl text-base text-ink-soft">
+          <p className="mt-3 max-w-3xl text-pretty text-lg font-light text-ink">
             {r.latestQuarter} results for the State of the Team conversation. Descriptive only: no rankings, strength labels, percentiles or recommendations.
           </p>
         )}
       </header>
 
       {t.suppressed ? (
-        <div className="space-y-8">
+        <div className="max-w-3xl space-y-8">
           <SuppressedPanel teamName={t.name} />
           <InterventionList r={r} />
           {focusIv && <TeamDiscussion iv={focusIv} />}
@@ -91,7 +91,7 @@ function Disclosure({ eyebrow, title, children, className, onOpen, lazy = false,
   return (
     <details
       open={defaultOpen || undefined}
-      className={cx('group rounded-sm border border-line bg-canvas', className)}
+      className={cx('group border border-line bg-canvas', className)}
       onToggle={(e) => {
         const isOpen = e.currentTarget.open
         setOpen(isOpen)
@@ -100,8 +100,8 @@ function Disclosure({ eyebrow, title, children, className, onOpen, lazy = false,
     >
       <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
-          <span className="eyebrow block">{eyebrow}</span>
-          <span className="mt-1 block font-serif text-xl leading-tight text-ink">{title}</span>
+          <span className="block text-xs font-semibold text-muted">{eyebrow}</span>
+          <span className="mt-1 block text-balance font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
         </span>
         <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
       </summary>
@@ -117,7 +117,8 @@ const unitSuffix = (unit: string) => (unit === 'pp' ? '%' : '')
 
 function OutcomesCard({ r, className }: { r: TeamResultsDto; className?: string }) {
   return (
-    <Card className={cx('p-6', className)}>
+    // The team's key numbers in the key-number style: a 3 px ink rule over open white, no box.
+    <Card className={cx('border-x-0 border-b-0 border-t-[3px] border-t-ink pt-4', className)}>
       <Eyebrow className="mb-3">Engagement and outcomes · {r.latestQuarter}</Eyebrow>
       <dl className="divide-y divide-line">
         <Metric label="Engagement score" value={fixed(r.engagement.value, 2)} company={fixed(r.engagement.company, 2)} />
@@ -141,7 +142,7 @@ function Metric({ label, sub, value, company }: { label: string; sub?: string; v
         {sub && <span className="block text-xs text-muted">{sub}</span>}
       </dt>
       <dd className="text-right">
-        {value === null ? <span className="text-sm text-muted">Not reportable</span> : <span className="tabular font-serif text-2xl leading-none text-ink">{value}</span>}
+        {value === null ? <span className="text-sm text-muted">Not reportable</span> : <span className="tabular font-serif text-2xl font-semibold leading-none text-ink">{value}</span>}
         {company !== null && <span className="ml-1.5 whitespace-nowrap text-xs text-muted">company {company}</span>}
       </dd>
     </div>
@@ -168,19 +169,19 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
         }
       />
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[520px] text-left text-sm">
+        <table className="w-full text-left text-sm">
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
-              <th scope="col" className="px-4 py-2.5 font-semibold sm:px-6">
+              <th scope="col" className="py-2.5 pl-4 pr-2 font-semibold sm:px-6">
                 Item
               </th>
-              <th scope="col" className="px-3 py-2.5 text-right font-semibold">
+              <th scope="col" className="px-2 py-2.5 text-right font-semibold sm:whitespace-nowrap sm:px-3">
                 Team average
               </th>
-              <th scope="col" className="px-3 py-2.5 text-right font-semibold">
+              <th scope="col" className="px-2 py-2.5 text-right font-semibold sm:whitespace-nowrap sm:px-3">
                 Change since {r.previousQuarter} <span className="block">(last quarter)</span>
               </th>
-              <th scope="col" className="px-4 py-2.5 text-right font-semibold sm:px-6">
+              <th scope="col" className="py-2.5 pl-2 pr-4 text-right font-semibold sm:whitespace-nowrap sm:px-6">
                 Company average
               </th>
             </tr>
@@ -199,7 +200,7 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
                   const wording = focus ? meta.items.find((m) => m.id === i.id)?.wording : undefined
                   return (
                     <tr key={i.id} className="border-t border-line">
-                      <th scope="row" className="px-4 py-2.5 text-left font-normal sm:px-6">
+                      <th scope="row" className="py-2.5 pl-4 pr-2 text-left font-normal sm:px-6">
                         <span className="font-semibold text-ink">
                           {i.id} {i.name}
                         </span>
@@ -218,13 +219,13 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
                           </Link>
                         )}
                       </th>
-                      <td className="tabular px-3 py-2.5 text-right font-serif text-lg text-ink">
-                        {i.latest === null ? <span className="font-sans text-xs text-muted">Not reportable</span> : i.latest.toFixed(2)}
+                      <td className="tabular px-2 py-2.5 text-right font-semibold text-ink sm:px-3">
+                        {i.latest === null ? <span className="text-xs font-normal text-muted">Not reportable</span> : i.latest.toFixed(2)}
                       </td>
-                      <td className="tabular px-3 py-2.5 text-right">
+                      <td className="tabular px-2 py-2.5 text-right sm:px-3">
                         <ItemChange value={i.change} />
                       </td>
-                      <td className="tabular px-4 py-2.5 text-right text-ink-soft sm:px-6">{i.company === null ? '—' : i.company.toFixed(2)}</td>
+                      <td className="tabular py-2.5 pl-2 pr-4 text-right text-ink-soft sm:px-6">{i.company === null ? '—' : i.company.toFixed(2)}</td>
                     </tr>
                   )
                 })}

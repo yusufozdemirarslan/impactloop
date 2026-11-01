@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
-import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, MessageSquareText, PauseCircle, Plus, Send, ShieldAlert, Undo2 } from 'lucide-react'
+import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, ShieldAlert, Undo2 } from 'lucide-react'
 import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type ConversationsDto, type InterventionChart, type ShownAssessment } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, plural } from '../lib/format'
@@ -203,7 +203,7 @@ export default function AskPage() {
     <Container className="grid grid-cols-1 gap-10 pt-10 lg:grid-cols-[300px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-y-8">
       <div className="min-w-0 lg:col-start-1 lg:row-start-1">
         <Eyebrow tone="brand">Ask ImpactLoop</Eyebrow>
-        <h1 className="mt-2 font-serif text-3xl leading-[1.1] sm:text-4xl">Ask about your interventions</h1>
+        <h1 className="mt-2 font-serif text-3xl leading-display sm:text-4xl">Ask about your interventions</h1>
         <p className="mt-3 text-lg font-light text-ink">
           Answers cover {user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Please don&rsquo;t type names.
         </p>
@@ -234,7 +234,7 @@ export default function AskPage() {
             </p>
           )}
           {thread.map((t) => (
-            <article key={t.id} ref={t.id === latestId ? latestRef : undefined} className="scroll-mt-28 space-y-4">
+            <article key={t.id} ref={t.id === latestId ? latestRef : undefined} className="space-y-4">
               <UserBubble text={t.question} />
               <AgentBubble>{t.retracted ? <RetractedNotice onAskAgain={() => void ask(t.question)} busy={busy} /> : <AnswerView answer={t} />}</AgentBubble>
             </article>
@@ -250,7 +250,6 @@ export default function AskPage() {
           </label>
           {/* Gallup's field, with the focus ring drawn around the whole field instead of the bare textarea. */}
           <div className="flex items-end gap-3 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-4 transition-colors focus-within:border-brand has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-brand">
-            <MessageSquareText className="mt-3.5 hidden h-5 w-5 shrink-0 self-start text-muted sm:block" aria-hidden />
             <textarea
               id="ask-question"
               ref={boxRef}
@@ -269,7 +268,7 @@ export default function AskPage() {
               type="submit"
               disabled={busy || draft.trim().length < 3}
               className={cx(
-                'mb-1.5 flex h-9 shrink-0 items-center gap-1.5 rounded-sm border border-brand bg-brand px-3 text-xs font-medium uppercase tracking-kicker text-ink transition-colors hover:bg-canvas',
+                'mb-1.5 flex h-9 shrink-0 items-center gap-1.5 rounded-sm border border-brand bg-brand px-3 text-xs font-medium uppercase tracking-kicker text-ink transition-colors not-disabled:hover:bg-canvas active:bg-surface',
                 busy ? 'cursor-wait' : 'disabled:cursor-not-allowed disabled:opacity-50',
               )}
             >
@@ -279,7 +278,7 @@ export default function AskPage() {
                 </>
               ) : (
                 <>
-                  <Send className="h-4 w-4" aria-hidden /> Ask
+                  Ask
                 </>
               )}
             </button>
@@ -293,7 +292,7 @@ export default function AskPage() {
         </p>
       </section>
 
-      <div className="min-w-0 lg:sticky lg:top-[76px] lg:col-start-1 lg:row-start-2 lg:self-start">
+      <div className="min-w-0 lg:sticky lg:top-19 lg:col-start-1 lg:row-start-2 lg:self-start">
         {started && (
           <div className="mb-8 hidden lg:block">
             <NewConversation onClick={startOver} busy={busy} />
@@ -347,10 +346,10 @@ function Suggestions({
                   type="button"
                   onClick={() => onAsk(q)}
                   disabled={busy}
-                  className="flex w-full gap-3 pr-3 text-left text-sm leading-snug text-ink transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex w-full gap-3 pr-3 text-left text-sm leading-snug text-ink transition-colors not-disabled:hover:bg-surface active:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {/* Gallup's list rule instead of number badges: green once asked in this conversation. */}
-                  <span aria-hidden className={cx('shrink-0 border-l-[3px]', done ? 'border-brand' : 'border-line-strong')} />
+                  <span aria-hidden className={cx('shrink-0 border-l-3', done ? 'border-brand' : 'border-line-strong')} />
                   <span className="py-3">{q}</span>
                 </button>
               </li>
@@ -386,7 +385,7 @@ function Conversations({ state, openId, onOpen, busy }: { state: ReturnType<type
                     onClick={() => onOpen(c.id)}
                     disabled={busy}
                     aria-current={current ? 'true' : undefined}
-                    className={cx('block w-full border-l-[3px] p-3 text-left transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50', current ? 'border-brand' : 'border-line-strong')}
+                    className={cx('block w-full border-l-3 p-3 text-left transition-colors not-disabled:hover:bg-surface active:bg-surface disabled:cursor-not-allowed disabled:opacity-50', current ? 'border-brand' : 'border-line-strong')}
                   >
                     <span className={cx('line-clamp-2 break-words text-sm leading-snug text-ink', current && 'font-semibold')}>{c.title}</span>
                     <span className="mt-0.5 block text-xs text-muted">{plural(c.questions, 'question')}</span>
@@ -412,7 +411,7 @@ function PausedPanel({ message }: { message: string }) {
   const rest = message.replace(/^Ask is paused(?::|\s+because)?\s*/i, '')
   const detail = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : 'The AI service is unavailable right now.'
   return (
-    <div role="status" className="flex items-start gap-3 border-l-[3px] border-subtle bg-surface p-4 sm:p-5">
+    <div role="status" className="flex items-start gap-3 bg-surface p-4 sm:p-5">
       <PauseCircle className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Ask is paused</p>
@@ -431,7 +430,7 @@ function PausedPanel({ message }: { message: string }) {
 
 function AskError({ message }: { message: string }) {
   return (
-    <div role="alert" className="flex items-start gap-3 border-l-[3px] border-danger bg-canvas p-4">
+    <div role="alert" className="flex items-start gap-3 border-l-3 border-danger bg-canvas p-4">
       <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">The question could not be answered</p>
@@ -477,7 +476,7 @@ function Collapsible({ title, children }: { title: ReactNode; children: ReactNod
 
 function RetractedNotice({ onAskAgain, busy }: { onAskAgain: () => void; busy: boolean }) {
   return (
-    <div className="flex items-start gap-3 border-l-[3px] border-subtle bg-surface p-4">
+    <div className="flex items-start gap-3 bg-surface p-4">
       <Undo2 className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Retracted by a reviewer</p>
@@ -526,7 +525,7 @@ function AnswerView({ answer }: { answer: AnswerDto }) {
 function WithheldNotice({ notes }: { notes: string[] }) {
   const lines = notes.length ? notes : ['It may have shown information outside your scope or below the privacy minimum. A reviewer will check it.']
   return (
-    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface p-4">
+    <div className="flex items-start gap-3 bg-surface p-4">
       <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Answer withheld</p>
@@ -557,7 +556,7 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
         </div>
       )}
       {answer.clarifyingQuestion && (
-        <div className="border-l-[3px] border-brand bg-brand-tint px-5 py-4">
+        <div className="border-l-3 border-brand bg-brand-tint px-5 py-4">
           <p className="text-xs font-semibold text-muted">One question first</p>
           <p className="mt-1 font-serif text-xl font-semibold leading-snug text-ink">{answer.clarifyingQuestion}</p>
           <p className="mt-1 text-sm text-ink-soft">Type your answer in the question box below.</p>
@@ -577,7 +576,8 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
       {answer.summary && <SummaryBlock summary={answer.summary} />}
       {library.length > 0 && <LibraryBlock entries={library} />}
       {answer.decline && (
-        <div className="border-l-[3px] border-subtle bg-surface p-4 sm:p-5">
+        // A rule-only note, so ImpactLoop's reply does not read like the asker's gray question.
+        <div className="border-l-3 border-subtle py-1 pl-4 sm:pl-5">
           <p className="text-base font-semibold text-ink">Why ImpactLoop does not answer this</p>
           <p className="mt-1 max-w-2xl text-base leading-relaxed text-ink">{answer.decline.reason}</p>
           <p className="mt-3 text-base font-semibold text-ink">What you can ask instead</p>
@@ -660,9 +660,10 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
         <PrivacyPanel teamName={v.teamName} reason={v.assessment.missing[0]} />
       ) : (
         v.charts.length > 0 && (
-          <Card className="p-4 sm:p-5">
+          // Charts sit on open white, as on Gallup News, not in another box.
+          <section>
             <ChartSwitcher charts={v.charts} teamName={v.teamName} />
-          </Card>
+          </section>
         )
       )}
       <NextStepCard a={a} />
@@ -690,7 +691,7 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
 function PrivacyPanel({ teamName, reason }: { teamName: string; reason?: string }) {
   if (!reason || /members/i.test(reason)) return <SuppressedPanel teamName={teamName} compact />
   return (
-    <div className="flex items-start gap-3 border-l-[3px] border-subtle bg-surface p-4">
+    <div className="flex items-start gap-3 bg-surface p-4">
       <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
@@ -836,7 +837,7 @@ function LibraryBlock({ entries }: { entries: AnswerDto['library'] }) {
   return (
     <div className="space-y-3">
       {entries.map((e) => (
-        <div key={e.id} className="border-l-[3px] border-line pl-4">
+        <div key={e.id} className="border-l-3 border-line pl-4">
           <p className="text-sm font-semibold text-ink">{e.title}</p>
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">{e.body}</p>
           <p className="mt-1 text-xs text-muted">{e.source}</p>

@@ -1,7 +1,7 @@
 // Administration (PRD Section 4, FR-16): the accounts list (one account holds every role, D35), and the
 // quarterly data loads and reset. Administrators see no results data.
 import { Fragment, useState, type ReactNode } from 'react'
-import { CalendarPlus, ChevronRight, RotateCcw } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import type { AdminDataDto, AdminUsersDto, LoadCheck, Role } from '../types'
 import { LOAD_CHECKS, ROLE_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
@@ -51,7 +51,7 @@ export default function AdminPage() {
             )}
           </Pane>
         </div>
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-8">
           <Pane state={data} label="Loading the data status">
             {(d) => <QuarterlyData d={d} reload={data.reload} />}
           </Pane>
@@ -120,7 +120,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
       <CardHeader eyebrow="Accounts" title={plural(u.users.length, 'account')} />
       {/* Relative, so the screen-reader-only header stays inside the scroll area on a phone. */}
       <div className="relative overflow-x-auto">
-        <table className="w-full min-w-[560px] text-left text-sm">
+        <table className="w-full min-w-140 text-left text-sm">
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
               <th className="px-6 py-3 font-semibold">Name</th>
@@ -195,7 +195,7 @@ function SitesAndTeams({ u }: { u: AdminUsersDto }) {
             const teams = u.teams.filter((t) => t.unitId === n.id).map((t) => t.name)
             return (
               <div key={n.id}>
-                <h3 className="font-sans text-sm font-semibold text-ink">{n.name}</h3>
+                <h3 className="text-base font-semibold text-ink">{n.name}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-ink-soft">{teams.length ? teams.join(', ') : 'No teams yet'}</p>
               </div>
             )
@@ -227,7 +227,7 @@ function LinkEditor({ account, u, onCancel, onSaved }: { account: Account; u: Ad
   }
   return (
     // Pinned to the left edge and no wider than the screen, so it stays in view when the table scrolls sideways on a phone.
-    <div className="sticky left-0 max-w-[calc(100vw-5rem)] px-6 py-5">
+    <div className="sticky left-0 max-w-[calc(100vw-3rem)] px-6 py-5">
       <p className="text-sm font-semibold text-ink">{isHrbp ? `Units ${account.name} supports` : `Teams ${account.name} manages`}</p>
       <p className="mt-0.5 text-sm text-ink-soft">{isHrbp ? 'HR business partners see every team in their units.' : 'Managers see only their own teams.'}</p>
       <div className="mt-4">
@@ -289,7 +289,7 @@ function ScopePicker({ role, u, picked, onChange }: { role: Role; u: AdminUsersD
 
 function CheckOption({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
   return (
-    <label className="inline-flex items-center gap-2 text-sm text-ink">
+    <label className="inline-flex min-h-6 items-center gap-2 text-sm text-ink">
       <input type="checkbox" checked={checked} onChange={onChange} className="h-4 w-4 accent-brand-strong" />
       {label}
     </label>
@@ -357,9 +357,9 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
   return (
     <>
       <Card>
-        <div className="p-6">
+        <div className="px-6 pb-6 pt-4">
           <p className="text-xs font-semibold text-muted">Quarterly data</p>
-          <p className="mt-1 font-serif text-2xl font-semibold leading-tight text-ink">Current date: {formatDate(d.currentDate)}</p>
+          <p className="mt-1 text-balance font-serif text-2xl font-semibold leading-tight text-ink">Current date: {formatDate(d.currentDate)}</p>
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">
             Data loaded through {loadedLabel}. {nextText}
           </p>
@@ -367,15 +367,15 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
           <div className="mt-5 flex flex-wrap gap-3 *:grow">
             {canAdd && (
               <Button onClick={() => setConfirmAdd(true)} disabled={busy !== null || confirmAdd || confirmReset}>
-                <CalendarPlus className="h-4 w-4" aria-hidden /> Add next quarter
+                Add next quarter
               </Button>
             )}
             <Button variant="secondary" onClick={() => setConfirmReset(true)} disabled={busy !== null || confirmReset || confirmAdd}>
-              <RotateCcw className="h-4 w-4" aria-hidden /> Reset data
+              Reset data
             </Button>
           </div>
           {confirmAdd && d.next && (
-            <div className="mt-5 border-l-[3px] border-caution bg-caution-tint px-5 py-4">
+            <div className="mt-5 border-l-3 border-caution bg-caution-tint px-5 py-4">
               <p className="text-sm font-semibold text-ink">Add {d.next.label}?</p>
               <p className="mt-1 text-sm leading-relaxed text-ink">
                 The current date moves to {formatDate(d.next.arrives)} for everyone, every intervention is reassessed, and every user gets a notice. Only Reset undoes it.
@@ -391,7 +391,7 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
             </div>
           )}
           {confirmReset && (
-            <div className="mt-5 border-l-[3px] border-caution bg-caution-tint px-5 py-4">
+            <div className="mt-5 border-l-3 border-caution bg-caution-tint px-5 py-4">
               <p className="text-sm font-semibold text-ink">Reset to the original data?</p>
               <p className="mt-1 text-sm leading-relaxed text-ink">
                 This restores the original synthetic data and current date, and removes added quarters, leadership summaries, and any interventions, check-ins or menu changes made since.
@@ -468,7 +468,7 @@ function LoadChecks({ d, load }: { d: AdminDataDto; load: Load | undefined }) {
 function LoadHistory({ d }: { d: AdminDataDto }) {
   return (
     <details className="group border-t border-line">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-6 py-3.5 text-sm font-semibold text-ink hover:text-brand-strong [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-6 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-surface [&::-webkit-details-marker]:hidden">
         <ChevronRight className="h-4 w-4 text-muted transition-transform group-open:rotate-90" aria-hidden />
         Load history <span className="font-normal text-muted">{d.loads.length}</span>
       </summary>
@@ -489,7 +489,7 @@ function LoadHistory({ d }: { d: AdminDataDto }) {
           <p className="px-6 py-4 text-sm text-ink-soft">No quarter has been added and no reset has run yet. Each one is listed here.</p>
         )}
         <p className="border-t border-line px-6 py-3 text-xs leading-relaxed text-muted">
-          In the database: {d.counts.teams} teams · {d.counts.weeks.toLocaleString('en-US')} team-weeks · {d.counts.interventions} interventions · {d.counts.users} accounts
+          In the database: {d.counts.teams} teams · {d.counts.weeks.toLocaleString('en-US')} team-weeks · {d.counts.interventions} interventions · {plural(d.counts.users, 'account')}
         </p>
       </div>
     </details>

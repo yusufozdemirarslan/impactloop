@@ -2,13 +2,13 @@
 // partners request a draft, edit only its connecting wording (rechecked on save) and approve it,
 // which freezes it for leaders. Leaders read approved summaries only.
 import { useState, type ReactNode } from 'react'
-import { AlertCircle, CheckCircle2, Download, FilePlus2, Lock, PenLine, Printer } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Download, FilePlus2, PenLine, Printer } from 'lucide-react'
 import type { Confidence, SummariesDto, SummaryDto, VerdictLabel, Wording } from '../types'
 import { outcomeDef, VERDICT_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { andList, formatChange, formatDate, pct, shortDay } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Chip, Container, cx, Eyebrow, PageHeader, Select } from '../components/ui/primitives'
+import { Button, ButtonLink, Chip, Container, cx, Eyebrow, linkButtonClass, PageHeader, Select, type ChipTone } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 import { TrendChart, VerdictBars } from '../components/charts/charts'
@@ -29,17 +29,16 @@ const COUNT_LABEL: Record<VerdictLabel, string> = {
   Decline: 'teams with a decline',
 }
 
-const RECOMMENDATION_STYLE: Record<string, string> = {
-  'Consider expanding': 'bg-brand-tint text-brand-strong',
-  'Keep testing': 'bg-surface text-ink-soft',
-  'Review or retire': 'bg-caution-tint text-caution',
+const RECOMMENDATION_TONE: Record<string, ChipTone> = {
+  'Consider expanding': 'brand',
+  'Keep testing': 'neutral',
+  'Review or retire': 'caution',
 }
 
 const CONFIDENCE_ORDER: Confidence[] = ['High', 'Moderate', 'Low']
 
 /** The secondary Button's look, for the download link beside Print. */
-const LINK_BUTTON =
-  'inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-brand bg-canvas px-4 text-xs font-medium uppercase tracking-kicker text-ink no-underline transition-colors hover:bg-surface hover:no-underline'
+const LINK_BUTTON = linkButtonClass('secondary', 'md')
 
 const day = (iso: string | null) => (iso ? formatDate(iso.slice(0, 10)) : '')
 const countWords = (t: string) => t.split(/\s+/).filter(Boolean).length
@@ -120,7 +119,7 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
         />
       )}
       {isHrbp && !requesting && (
-        <Button variant="ghost" onClick={() => setRequesting(true)}>
+        <Button variant="secondary" onClick={() => setRequesting(true)}>
           <FilePlus2 className="h-4 w-4" aria-hidden /> New summary
         </Button>
       )}
@@ -291,7 +290,7 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
       {extra}
 
       {confirming && (
-        <div className="no-print mx-auto mb-6 flex max-w-240 flex-wrap items-center justify-between gap-4 border-l-[3px] border-brand bg-brand-tint px-5 py-4">
+        <div className="no-print mx-auto mb-6 flex max-w-240 flex-wrap items-center justify-between gap-4 border-l-3 border-brand bg-brand-tint px-5 py-4">
           <p className="max-w-2xl text-sm leading-relaxed text-ink">Approving freezes this summary with your name and today&rsquo;s date and notifies leaders. It cannot be edited afterwards.</p>
           <div className="flex flex-wrap gap-3">
             <Button variant="secondary" onClick={() => setConfirming(false)} disabled={busy !== null}>
@@ -305,7 +304,7 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
       )}
 
       {failure && (
-        <div role="alert" className="no-print mx-auto mb-6 flex max-w-240 items-start gap-3 border-l-[3px] border-danger bg-canvas p-5">
+        <div role="alert" className="no-print mx-auto mb-6 flex max-w-240 items-start gap-3 border-l-3 border-danger bg-canvas p-5">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden />
           <div>
             <p className="text-sm font-semibold text-ink">{failure}</p>
@@ -345,21 +344,21 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
   const hiddenCompletion = f.completion.filter((c) => c.teams === null).map((c) => c.label.toLowerCase())
 
   return (
-    // A square, framed sheet from sm up; on phones the frame goes so the content keeps the full width.
-    <article className="print-page mx-auto max-w-240 border-line bg-canvas py-8 sm:border sm:px-10 sm:py-12 lg:px-14">
-      <header className="border-b-[3px] border-ink pb-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    // An open sheet on the toolbar's column, like a Gallup report page: its black and gray rules give the structure.
+    <article className="print-page mx-auto max-w-240 break-words bg-canvas py-8">
+      <header className="border-b-3 border-ink pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <Eyebrow tone="brand">Leadership summary · {s.quarterLabel}</Eyebrow>
           <span className="rounded-sm border border-line-strong px-1.5 py-px text-2xs font-semibold uppercase tracking-kicker text-muted">Synthetic data</span>
         </div>
-        <h1 className="mt-2 font-serif text-3xl leading-[1.1] sm:text-4xl">Engagement interventions: what was tried and what followed</h1>
+        <h1 className="mt-2 font-serif text-3xl leading-display sm:text-4xl">Engagement interventions: what was tried and what followed</h1>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-soft">
           {andList(s.units)} · {f.teamsCovered} teams · {started}, with verdicts as of that quarter
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-soft">
           {s.status === 'Approved' ? (
             <>
-              <Chip tone="brand" icon={<Lock className="h-3 w-3" aria-hidden />}>
+              <Chip tone="brand">
                 Approved · frozen
               </Chip>
               <span>
@@ -382,7 +381,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
             {v.teams === null ? (
               <p className="flex h-13 items-end font-serif text-xl leading-tight text-muted">Fewer than 4</p>
             ) : (
-              <p className="tabular w-fit bg-[linear-gradient(transparent_55%,var(--color-brand-tint-strong)_55%)] font-serif text-5xl font-semibold leading-none text-ink">{v.teams}</p>
+              <p className="tabular w-fit highlight font-serif text-5xl font-semibold leading-none text-ink">{v.teams}</p>
             )}
             <p className="mt-2 text-sm leading-snug text-ink-soft">{COUNT_LABEL[v.label]}</p>
           </div>
@@ -405,11 +404,11 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
             <tbody className="divide-y divide-line">
               {f.byType.map((t) => (
                 <tr key={t.type}>
-                  <td className="py-2 pr-3 text-ink">{t.type}</td>
-                  <td className="tabular py-2 text-right text-ink">
+                  <td className="py-2.5 pr-3 text-ink">{t.type}</td>
+                  <td className="tabular py-2.5 text-right text-ink">
                     <TeamCount n={t.started} />
                   </td>
-                  <td className="tabular py-2 pl-3 text-right text-ink">
+                  <td className="tabular py-2.5 pl-3 text-right text-ink">
                     <TeamCount n={t.completedTeams} />
                   </td>
                 </tr>
@@ -439,8 +438,8 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         <div className="mt-3">{words('results')}</div>
         {/* On phones the table scrolls edge to edge, so the cut falls at the screen edge. */}
         <div className="-mx-6 mt-5 overflow-x-auto px-6 sm:mx-0 sm:px-0">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-ink text-xs text-ink">
+          <table className="w-full min-w-160 text-left text-sm">
+            <thead className="border-b border-ink align-bottom text-xs text-ink">
               <tr>
                 <th className="py-2 pr-4 font-semibold">Intervention type</th>
                 <th className="py-2 pr-4 font-semibold">Verdicts</th>
@@ -521,7 +520,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
       <section className="border-t border-line py-8">
         <h2 className="font-serif text-2xl">Main caveats</h2>
         <div className="mt-3">{words('caveats', true)}</div>
-        <ul className="mt-4 grid grid-cols-1 gap-x-10 gap-y-2 text-sm leading-relaxed text-ink-soft md:grid-cols-2">
+        <ul className="mt-4 grid list-disc grid-cols-1 gap-x-10 gap-y-2 pl-5 text-sm leading-relaxed text-ink-soft marker:text-subtle md:grid-cols-2">
           {f.caveats.map((c) => (
             <li key={c}>{c}</li>
           ))}
@@ -544,7 +543,7 @@ function TeamCount({ n }: { n: number | null }) {
 
 function ResultRow({ t }: { t: TypeFacts }) {
   const recommendation = t.recommendation ? (
-    <span className={cx('inline-flex items-center whitespace-nowrap rounded-sm border border-transparent px-2 py-0.5 text-xs font-semibold leading-5', RECOMMENDATION_STYLE[t.recommendation])}>{t.recommendation}</span>
+    <Chip tone={RECOMMENDATION_TONE[t.recommendation]}>{t.recommendation}</Chip>
   ) : (
     <span className="text-xs text-muted">None yet</span>
   )
@@ -602,7 +601,7 @@ function Words({ part, text, draft, onChange, problems, quiet }: { part: Part; t
         <label htmlFor={id} className="eyebrow">
           {partName(part)} wording
         </label>
-        <span className={cx('text-xs', count > MAX_WORDS ? 'font-semibold text-danger' : 'text-muted')}>
+        <span className={cx('tabular text-xs', count > MAX_WORDS ? 'font-semibold text-danger' : 'text-muted')}>
           {count} of {MAX_WORDS} words
         </span>
       </div>

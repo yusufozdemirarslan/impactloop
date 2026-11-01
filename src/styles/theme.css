@@ -38,6 +38,8 @@
 
   /* Gallup's small uppercase labels and kickers: 1.1 px at 11 px. */
   --tracking-kicker: 0.1em;
+  /* Page titles and display figures: Gallup's 39 px headlines set at about 1.05 to 1.1. */
+  --leading-display: 1.1;
 
   /* Neutrals (text) */
   --color-ink: #000000;
@@ -91,9 +93,13 @@
   --radius-sm: 2px;
   --radius-md: 4px;
   --shadow-pop: 0 3px 6px 0 rgba(0, 0, 0, 0.16);
+  /* Hairline edges for table columns pinned on phones: a sticky cell's own borders stay where the cell started. */
+  --shadow-edge-l: inset 1px 0 0 0 var(--color-line);
+  --shadow-edge-r: inset -1px 0 0 0 var(--color-line);
 
   /* Motion: short, and only to show a change (reduced motion turns it off, global.css). */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --default-transition-timing-function: var(--ease-standard);
 
   /* Layout */
   --container-page: 1232px;

@@ -1,13 +1,13 @@
 // Review queue (FR-22 to FR-24), reviewers only: answers to confirm, correct or retract; the risk
 // register; reviewer modes; and playbook withdrawals. The server saves, logs and notifies.
 import { Fragment, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
-import { ChevronRight, PenLine } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import type { MetaDto, PlaybookDto, ReviewItemDto, RiskDto } from '../types'
 import { ROLE_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate, shortDay } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -48,7 +48,7 @@ const LEVELS: RiskDto['likelihood'][] = ['Low', 'Medium', 'High']
 const RISK_STATUSES = ['Monitored', 'Correction active', 'Closed']
 const LEVEL_STYLE: Record<string, string> = { High: 'text-danger', Medium: 'text-caution', Low: 'text-ink-soft' }
 // Gallup's field: a gray fill with a 2 px rule that turns green on focus (red while it has a problem).
-const INPUT = 'rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-sm font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand'
+const INPUT = 'rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-brand sm:text-sm'
 
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
@@ -180,7 +180,8 @@ function AnswerBox({ q }: { q: ReviewItemDto['query'] }) {
   return (
     <div className="mt-4 break-words bg-surface px-4 py-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <Eyebrow>{['Answer', q.answerType].filter(Boolean).join(' · ')}</Eyebrow>
+        {/* The quiet label, as for Check notes below, not a second kicker inside the panel. */}
+        <p className="text-xs font-semibold text-muted">{['Answer', q.answerType].filter(Boolean).join(' · ')}</p>
         <span className="text-xs text-muted">{CHECK_LABEL[q.checkStatus] ?? q.checkStatus}</span>
       </div>
       {q.restatement && <p className="mt-2 text-sm italic leading-relaxed text-ink-soft">{q.restatement}</p>}
@@ -258,7 +259,7 @@ function ReviewForm({ item, action, onCancel, reload }: { item: ReviewItemDto; a
             maxLength={700}
             aria-invalid={!!error}
             aria-describedby={error ? `${id}-error` : undefined}
-            className={cx(INPUT, 'mt-1 w-full py-2 leading-relaxed', error && 'border-danger')}
+            className={cx(INPUT, 'mt-1.5 w-full py-2 leading-relaxed aria-[invalid=true]:border-danger')}
           />
           {error && (
             <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm text-danger">
@@ -270,7 +271,7 @@ function ReviewForm({ item, action, onCancel, reload }: { item: ReviewItemDto; a
       <label htmlFor={`${id}-note`} className="mt-3 block text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
         Note to the asker <span className="font-normal text-muted">(optional)</span>
       </label>
-      <input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={400} className={cx(INPUT, 'mt-1 h-10 w-full')} />
+      <input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={400} className={cx(INPUT, 'mt-1.5 h-10 w-full')} />
       <div className="mt-4 flex flex-wrap gap-2">
         <Button size="sm" onClick={submit} disabled={busy || (action === 'correct' && text.trim().length < 10)}>
           {busy ? 'Saving…' : t.submit}
@@ -439,7 +440,7 @@ function ModeSwitch({
           aria-label={label}
           onClick={onToggle}
           disabled={busy}
-          className={cx('relative mt-1 h-6 w-10 shrink-0 rounded-full transition-colors disabled:cursor-wait disabled:opacity-60', on ? 'bg-brand-strong' : 'bg-subtle')}
+          className={cx('relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:cursor-wait disabled:opacity-60', on ? 'bg-brand-strong not-disabled:hover:bg-brand-hover' : 'bg-subtle not-disabled:hover:bg-muted')}
         >
           <span className={cx('absolute left-1 top-1 h-4 w-4 rounded-full bg-canvas transition-transform', on && 'translate-x-4')} />
         </button>
@@ -447,7 +448,7 @@ function ModeSwitch({
       {confirm && (
         // The confirm style of "Add next quarter" and "Reset data", which also change every user's screens. The question
         // names the group, and the sentence describes the confirm button.
-        <div role="group" aria-labelledby={`${id}-ask`} className="mt-3 border-l-[3px] border-caution bg-caution-tint px-4 py-3">
+        <div role="group" aria-labelledby={`${id}-ask`} className="mt-3 border-l-3 border-caution bg-caution-tint px-4 py-3">
           <p id={`${id}-ask`} className="text-sm font-semibold text-ink">{confirm.title}</p>
           <p id={`${id}-means`} className="mt-1 text-sm leading-relaxed text-ink">{confirm.text}</p>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -574,11 +575,11 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
   return (
     <Card>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1080px] text-left text-sm">
+        <table className="w-full min-w-270 text-left text-sm">
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
               <th className="px-6 py-3 font-semibold">Risk</th>
-              <th className="px-3 py-3 font-semibold">Who could be harmed</th>
+              <th className="whitespace-nowrap px-3 py-3 font-semibold">Who could be harmed</th>
               <th className="px-3 py-3 font-semibold">Likelihood</th>
               <th className="px-3 py-3 font-semibold">Harm</th>
               <th className="px-3 py-3 font-semibold">Warning signal</th>
@@ -593,7 +594,7 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
                 <tr className={cx('align-top', editing === r.id && 'bg-brand-tint')}>
                   <td className="px-6 py-3">
                     <span className="font-semibold text-ink">{r.description}</span>
-                    <span className="mt-0.5 block text-muted">
+                    <span className="mt-0.5 block text-balance text-muted">
                       {r.id} · last correction test {formatShortDate(r.lastTest)}
                     </span>
                     {editing !== r.id && (
@@ -603,7 +604,7 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
                         aria-label={`Edit ${r.id}, ${r.description}`}
                         className="mt-1 inline-flex min-h-6 items-center gap-1 text-sm font-semibold text-brand-strong hover:underline"
                       >
-                        <PenLine className="h-3.5 w-3.5" aria-hidden /> Edit
+                        Edit
                       </button>
                     )}
                   </td>
@@ -613,7 +614,7 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
                   <td className="px-3 py-3 text-ink-soft">{r.signal}</td>
                   <td className="px-3 py-3 text-ink-soft">{r.correction}</td>
                   <td className="px-3 py-3 text-ink-soft">{r.owner}</td>
-                  <td className="px-6 py-3 text-ink-soft">
+                  <td className="whitespace-nowrap px-6 py-3 text-ink-soft">
                     {r.status}
                     <span className="block text-muted">review {formatShortDate(r.reviewDate)}</span>
                   </td>
@@ -666,7 +667,7 @@ function RiskForm({ risk, onCancel, onSaved }: { risk: RiskDto; onCancel: () => 
 
   return (
     // Pinned to the left edge so it stays in view when the table scrolls sideways on a phone.
-    <div className="sticky left-0 w-[calc(100vw-5rem)] max-w-5xl px-6 py-4">
+    <div className="sticky left-0 w-[calc(100vw-3rem)] max-w-5xl px-6 py-4">
       <p className="text-sm font-semibold text-ink">Edit {risk.id}</p>
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Select label="Likelihood" value={v.likelihood} onChange={set('likelihood')} options={LEVELS.map((l) => ({ value: l, label: l }))} />
@@ -700,7 +701,7 @@ function DateField({ label, value, onChange }: { label: string; value: string; o
 
 function BlockSummary({ children }: { children: ReactNode }) {
   return (
-    <summary className="flex cursor-pointer list-none items-center gap-2 px-6 py-4 text-sm font-semibold text-ink hover:text-brand-strong [&::-webkit-details-marker]:hidden">
+    <summary className="flex cursor-pointer list-none items-center gap-2 px-6 py-4 text-sm font-semibold text-ink transition-colors hover:bg-surface [&::-webkit-details-marker]:hidden">
       <ChevronRight className="h-4 w-4 text-muted transition-transform group-open:rotate-90" aria-hidden />
       {children}
     </summary>
@@ -709,7 +710,7 @@ function BlockSummary({ children }: { children: ReactNode }) {
 
 function InlineSummary({ children }: { children: ReactNode }) {
   return (
-    <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover [&::-webkit-details-marker]:hidden">
+    <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover [&::-webkit-details-marker]:hidden">
       <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
       {children}
     </summary>

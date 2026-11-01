@@ -16,9 +16,9 @@ export function LoadingState({ label = 'Loading', className }: { label?: string;
 /** Error state with a retry. */
 export function ErrorState({ error, onRetry, className }: { error?: ApiError | Error; onRetry?: () => void; className?: string }) {
   return (
-    <div role="alert" className={cx('flex items-start gap-3 border-l-[3px] border-danger bg-canvas p-5', className)}>
+    <div role="alert" className={cx('flex items-start gap-3 border-l-3 border-danger bg-canvas p-5', className)}>
       <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden />
-      <div>
+      <div className="min-w-0 break-words">
         <p className="text-sm font-semibold text-ink">This could not be loaded</p>
         <p className="mt-1 text-sm text-ink-soft">{error?.message ?? 'Something went wrong. Try again.'}</p>
         {onRetry && (
@@ -36,7 +36,7 @@ export function EmptyState({ title, text, action, className }: { title: string; 
   return (
     <div className={cx('flex items-start gap-3 bg-surface p-6', className)}>
       <Inbox className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
-      <div>
+      <div className="min-w-0 break-words">
         <p className="text-sm font-semibold text-ink">{title}</p>
         <p className="mt-1 text-sm leading-relaxed text-ink-soft">{text}</p>
         {action && <div className="mt-3">{action}</div>}

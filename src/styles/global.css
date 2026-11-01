@@ -7,6 +7,16 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    /* Light only: the palette is Gallup's, so browsers must not force-darken it. */
+    color-scheme: only light;
+    -webkit-tap-highlight-color: transparent;
+    /* Keyboard focus and in-page jumps stop below the sticky nav (phone header 100 px, computer nav 52 px). */
+    scroll-padding-top: calc(var(--spacing) * 28);
+  }
+  @media (width >= 64rem) {
+    html {
+      scroll-padding-top: calc(var(--spacing) * 19);
+    }
   }
   body {
     margin: 0;
@@ -21,9 +31,21 @@
     font-family: var(--font-serif);
     font-weight: 600;
     color: var(--color-ink);
+    text-wrap: balance;
   }
   a {
     color: var(--color-brand-strong);
+  }
+  /* A quick second tap acts as a tap, never as double-tap zoom. */
+  a,
+  button,
+  select,
+  input,
+  label,
+  summary,
+  [role='tab'],
+  [role='switch'] {
+    touch-action: manipulation;
   }
   a:hover {
     text-decoration-line: underline;
@@ -62,6 +84,10 @@
   }
   .tabular {
     font-variant-numeric: tabular-nums;
+  }
+  /* Gallup's key-number treatment: a pale green band under the lower half of a display figure. */
+  .highlight {
+    background: linear-gradient(transparent 55%, var(--color-brand-tint-strong) 55%);
   }
 }
 

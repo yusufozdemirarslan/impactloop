@@ -41,8 +41,8 @@ export default function LoginPage() {
       <main className="flex flex-1 items-center justify-center px-6 py-16">
         <div className="w-full max-w-md">
           <Wordmark />
-          <h1 className="mt-8 font-serif text-3xl leading-[1.1] sm:text-4xl">Sign in</h1>
-          <p className="mt-3 text-lg font-light text-ink">Learn whether your team&rsquo;s engagement interventions made a difference, with the confidence and limits stated plainly.</p>
+          <h1 className="mt-8 font-serif text-3xl leading-display sm:text-4xl">Sign in</h1>
+          <p className="mt-3 text-pretty text-lg font-light text-ink">Learn whether your team&rsquo;s engagement interventions made a difference, with the confidence and limits stated plainly.</p>
           <form onSubmit={submit} noValidate className="mt-8 space-y-5">
             <label className="block">
               <Eyebrow>Email</Eyebrow>
@@ -69,7 +69,7 @@ export default function LoginPage() {
               />
             </label>
             {error && (
-              <p role="alert" className="flex items-start gap-2 border-l-[3px] border-danger bg-danger-tint px-3 py-2.5 text-sm text-danger">
+              <p role="alert" className="flex items-start gap-2 border-l-3 border-danger px-3 py-2.5 text-sm text-danger">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                 {error}
               </p>

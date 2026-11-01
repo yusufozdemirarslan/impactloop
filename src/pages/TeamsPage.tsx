@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { ChevronRight, EyeOff } from 'lucide-react'
+import { EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { FUNCTIONS, VERDICT_LABELS, type ResultState, type ShownAssessment, type TeamsDto } from '../types'
 import { useApi } from '../lib/api'
@@ -83,13 +83,12 @@ function TeamCard({ t }: { t: TeamCardData }) {
       className="group flex flex-col border border-line bg-canvas p-5 text-ink no-underline transition-colors hover:border-ink-soft hover:no-underline"
     >
       <Eyebrow>{team.function}</Eyebrow>
-      <div className="mt-1 flex items-start justify-between gap-3">
+      <div className="mt-1">
         <h2 className="font-serif text-xl leading-tight">{team.name}</h2>
-        <ChevronRight className="mt-0.5 h-5 w-5 shrink-0 text-ink-soft transition-colors group-hover:text-brand-strong" aria-hidden />
       </div>
       {team.suppressed ? (
         // Below the privacy minimum: no numbers of any kind, including headcount.
-        <div className="mt-4 flex items-start gap-3 border-l-[3px] border-subtle bg-surface p-4">
+        <div className="mt-4 flex items-start gap-3 bg-surface p-4">
           <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
           <div>
             <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
@@ -104,7 +103,7 @@ function TeamCard({ t }: { t: TeamCardData }) {
             <Figure label="Response rate" value={t.responseRate === null ? null : `${Math.round(t.responseRate)}%`} />
           </dl>
           <div className="mt-auto pt-4">
-            <div className="border-t border-line pt-3">
+            <div>
               <p className="text-xs text-muted">{t.interventions === 0 ? 'No interventions logged' : t.interventions === 1 ? '1 intervention' : `${t.interventions} interventions · latest`}</p>
               {t.latest && (
                 <div className="mt-1">

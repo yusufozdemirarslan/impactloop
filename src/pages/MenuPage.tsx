@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { AlertCircle, CheckCircle2, Loader2, Plus, Tag } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Loader2, Plus } from 'lucide-react'
 import { measureName, type MenuDto } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate } from '../lib/format'
@@ -20,14 +20,14 @@ interface UndoneDto {
 
 // Gallup's field: the label in tracked capitals over a gray field with a 2 px rule.
 const labelCls = 'block text-2xs font-semibold uppercase tracking-kicker text-ink-soft'
-const control = 'mt-1.5 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors focus:border-brand sm:text-sm'
+const control = 'mt-1.5 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors placeholder:text-muted focus:border-brand sm:text-sm'
 /** The table's row actions (Edit, Retire, Restore) share one quiet text style, each at least a 24 px target. */
 const rowAction = 'inline-flex min-h-6 min-w-6 items-center text-sm font-semibold text-brand-strong hover:underline disabled:cursor-not-allowed disabled:opacity-50'
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
 function Alert({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="flex items-start gap-2 border-l-[3px] border-danger bg-danger-tint px-3 py-2.5 text-sm text-danger">
+    <p role="alert" className="flex items-start gap-2 border-l-3 border-danger px-3 py-2.5 text-sm text-danger">
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       {children}
     </p>
@@ -139,7 +139,7 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
   return (
     <Card>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[580px] text-left text-sm">
+        <table className="w-full min-w-145 text-left text-sm">
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
               <th scope="col" className="px-6 py-3 font-semibold">
@@ -148,10 +148,11 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
               <th scope="col" className="px-3 py-3 font-semibold">
                 Definition of done
               </th>
-              <th scope="col" className="px-3 py-3 font-semibold">
+              <th scope="col" className="whitespace-nowrap px-3 py-3 font-semibold">
                 Suggested focus · outcome
               </th>
-              <th scope="col" className="px-6 py-3 font-semibold">
+              {/* On phones Status and its row actions stay pinned at the right while the middle columns scroll. */}
+              <th scope="col" className="px-6 py-3 font-semibold max-sm:sticky max-sm:right-0 max-sm:shadow-edge-l max-sm:bg-canvas">
                 Status
               </th>
             </tr>
@@ -160,7 +161,8 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
             {menu.map((m) =>
               editing === m.id ? (
                 <tr key={m.id}>
-                  <td colSpan={4} className="bg-brand-tint px-6 py-5">
+                  {/* On phones the editor stays in view while the wide table scrolls, as the risk editor does. */}
+                  <td colSpan={4} className="bg-brand-tint px-6 py-5 max-sm:*:sticky max-sm:*:left-6 max-sm:*:w-[calc(100vw-6rem)]">
                     <p className="mb-4 text-base font-semibold text-ink">Edit {m.type}</p>
                     <OptionForm
                       option={m}
@@ -183,8 +185,8 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
                     {measureName(m.focusItem)}
                     <span className="mt-1 block">{outcomeName(m.outcome)}</span>
                   </td>
-                  <td className="px-6 py-4">
-                    <Chip tone={m.status === 'Retired' ? 'outline' : 'brand'}>{m.status}</Chip>
+                  <td className="px-6 py-4 max-sm:sticky max-sm:right-0 max-sm:shadow-edge-l max-sm:bg-canvas">
+                    <Chip tone={m.status === 'Retired' ? 'outline' : 'neutral'}>{m.status}</Chip>
                     {canEdit && (
                       <div className="mt-2 flex flex-col items-start gap-1">
                         <button type="button" onClick={() => setEditing(m.id)} aria-label={`Edit ${m.type}`} className={rowAction}>
@@ -323,7 +325,7 @@ function OptionForm({ option, taken = [], onCancel, onSaved }: { option?: Option
           {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
           {option ? 'Save changes' : 'Add option'}
         </Button>
-        <Button variant="secondary" onClick={onCancel} disabled={saving}>
+        <Button variant="ghost" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>
       </div>
@@ -476,10 +478,9 @@ function EntryRow({
       data-highlight={highlighted || undefined}
       aria-current={highlighted || undefined}
       // The brand bar and tint Check-ins uses for a linked row.
-      className={cx('py-4', highlighted ? 'border-l-[3px] border-l-brand bg-brand-tint pl-[21px] pr-6' : 'px-6')}
+      className={cx('break-words py-4', highlighted ? 'border-l-3 border-l-brand bg-brand-tint pl-5.25 pr-6' : 'px-6')}
     >
-      <p className="flex items-center gap-2 text-sm font-semibold">
-        <Tag className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+      <p className="text-sm font-semibold">
         <Link to={`/interventions/${entry.id}`}>{name}</Link>
       </p>
       <p className="mt-0.5 text-sm text-ink-soft">
@@ -498,7 +499,7 @@ function EntryRow({
         </div>
       ) : confirming ? (
         // The confirm style of "Approve for leaders"; the question names the group, and the sentence describes the confirm button.
-        <div role="group" aria-labelledby={`${id}-ask`} className="mt-3 border-l-[3px] border-brand bg-brand-tint px-4 py-3">
+        <div role="group" aria-labelledby={`${id}-ask`} className="mt-3 border-l-3 border-brand bg-brand-tint px-4 py-3">
           <p id={`${id}-ask`} className="text-sm font-semibold text-ink">Categorize as {category}?</p>
           {/* Entries logged during use never join the playbook (PRD Section 8, D27), so the sentence says so for them. */}
           <p id={`${id}-means`} className="mt-1 text-sm leading-relaxed text-ink">

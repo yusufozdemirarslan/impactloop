@@ -110,7 +110,7 @@ function StartHere({ example }: { example: StartHereDto }) {
     }
   }
   return (
-    <section ref={ref} aria-label="Start here" className="mb-10 border-l-[3px] border-l-brand bg-brand-tint px-5 py-5 sm:px-6">
+    <section ref={ref} aria-label="Start here" className="mb-10 border-l-3 border-l-brand bg-brand-tint px-5 py-5 sm:px-6">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-muted">Start here</p>
@@ -123,7 +123,7 @@ function StartHere({ example }: { example: StartHereDto }) {
       <ol className="mt-4 grid grid-cols-1 gap-x-8 gap-y-4 lg:grid-cols-3">
         {steps.map((s, i) => (
           <li key={s.to} className="flex gap-3">
-            <span className="font-serif text-lg font-semibold leading-5 text-brand-strong" aria-hidden>
+            <span className="font-serif text-lg font-semibold leading-5 text-ink-soft" aria-hidden>
               {i + 1}
             </span>
             <span className="min-w-0">
@@ -236,7 +236,7 @@ function ResultRow({ iv }: { iv: ShownIntervention }) {
         className="grid gap-2 px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline sm:grid-cols-[1fr_auto] sm:items-center sm:gap-4"
       >
         <div className="min-w-0">
-          <Eyebrow>
+          <Eyebrow className="break-words">
             {iv.typeLabel} · {iv.teamName}
           </Eyebrow>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -314,11 +314,11 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
     table.querySelector('summary')?.focus({ preventScroll: true })
   }, [hash, key])
   return (
-    <details ref={ref} id={DASHBOARD_ID} open={rows.length <= 6} className="group mt-14 scroll-mt-28 border border-line bg-canvas">
+    <details ref={ref} id={DASHBOARD_ID} open={rows.length <= 6} className="group mt-14 border border-line bg-canvas">
       <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="mb-1 block text-xs font-semibold text-muted">Intervention dashboard</span>
-          <span className="block font-serif text-xl leading-tight text-ink">{title}</span>
+          <span className="block font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
           <span className="mt-1 block text-sm text-muted">
             {plural(rows.length, 'team')} · Listed alphabetically. Teams cannot be sorted, ranked, or scored.
           </span>
@@ -332,7 +332,7 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
       {rows.length === 0 ? (
         <EmptyState className="m-6" title="No teams in your scope" text="Your account has no teams assigned yet. Ask an administrator to assign your teams." />
       ) : (
-        <div className="overflow-x-auto border-t border-line">
+        <div className="overflow-x-auto">
           <table className="w-full min-w-4xl text-left text-sm">
             <thead className="border-b border-ink text-xs text-ink">
               <tr>
@@ -450,11 +450,11 @@ function UnitCard({ u }: { u: Unit }) {
   const noneYet = <span className="text-3xl text-muted">None yet</span>
   return (
     // An open section under a thin rule, as Gallup Access sets its key numbers: no box around ruled numbers.
-    <section className="border-t border-line pt-6">
+    <section>
       <p className="text-xs font-semibold text-muted">Unit</p>
       <h2 className="mt-1 font-serif text-2xl leading-tight">{u.unitName}</h2>
       {u.teamsWithInterventions === null ? (
-        <div className="mt-6 flex items-start gap-3 border-l-[3px] border-subtle bg-surface p-4">
+        <div className="mt-6 flex items-start gap-3 border-l-3 border-subtle bg-surface p-4">
           <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
           <p className="text-sm text-ink-soft">
             <span className="font-semibold text-ink">Not shown: fewer than 4 teams.</span> Unit figures appear once at least 4 of its {u.teams} teams have an intervention

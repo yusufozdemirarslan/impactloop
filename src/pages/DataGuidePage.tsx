@@ -1,5 +1,5 @@
 import { Fragment, useId, useState, type ReactNode } from 'react'
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, CircleSlash, EyeOff, Hourglass, Minus, PauseCircle, ShieldOff, XCircle } from 'lucide-react'
+import { ChevronDown, ChevronRight, EyeOff } from 'lucide-react'
 import { measureMeta, type DataGuideDto, type FirstRunStep, type MetaDto, type SuccessMetricsDto } from '../types'
 import { useApi } from '../lib/api'
 import { andList, formatChange, formatDate, formatRange, midSentence, plural, quarterLabel } from '../lib/format'
@@ -73,7 +73,7 @@ export default function DataGuidePage() {
 function Disclosure({ summary, children, open = false, className }: { summary: ReactNode; children: ReactNode; open?: boolean; className?: string }) {
   return (
     <details className={cx('group border-t border-line first:border-t-0', className)} {...(open ? { open: true } : {})}>
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-3 py-4 [&::-webkit-details-marker]:hidden">
+      <summary className="-mx-6 flex cursor-pointer list-none items-start justify-between gap-3 px-6 py-4 transition-colors hover:bg-surface [&::-webkit-details-marker]:hidden">
         <span className="block min-w-0 flex-1">{summary}</span>
         {/* A left chevron that turns down when open, as on the story rows. */}
         <ChevronDown className="order-first mt-1 h-4 w-4 shrink-0 -rotate-90 text-muted transition-transform group-open:rotate-0" aria-hidden />
@@ -83,40 +83,31 @@ function Disclosure({ summary, children, open = false, className }: { summary: R
   )
 }
 
-const icon = 'h-3.5 w-3.5'
-const RESULT_STYLES: [RegExp, 'brand' | 'neutral' | 'caution' | 'danger' | 'outline', ReactNode][] = [
-  [/^Meaningful improvement/, 'brand', <ArrowUpRight className={icon} aria-hidden />],
-  [/^No meaningful change/, 'neutral', <Minus className={icon} aria-hidden />],
-  [/^Mixed result/, 'caution', <AlertTriangle className={icon} aria-hidden />],
-  [/^Decline/, 'danger', <ArrowDownRight className={icon} aria-hidden />],
-  [/^Not reportable/, 'outline', <ShieldOff className={icon} aria-hidden />],
-  [/^Below the evidence minimum/, 'outline', <Hourglass className={icon} aria-hidden />],
-  [/^Descriptive only/, 'outline', <CircleSlash className={icon} aria-hidden />],
-  [/^Not carried out/, 'caution', <Ban className={icon} aria-hidden />],
-  [/^Completion unknown/, 'caution', <CircleHelp className={icon} aria-hidden />],
-  [/^Stopped/, 'outline', <PauseCircle className={icon} aria-hidden />],
+const RESULT_TONES: [RegExp, 'brand' | 'neutral' | 'caution' | 'danger' | 'outline'][] = [
+  [/^Meaningful improvement/, 'brand'],
+  [/^No meaningful change/, 'neutral'],
+  [/^Mixed result/, 'caution'],
+  [/^Decline/, 'danger'],
+  [/^Not reportable/, 'outline'],
+  [/^Below the evidence minimum/, 'outline'],
+  [/^Descriptive only/, 'outline'],
+  [/^Not carried out/, 'caution'],
+  [/^Completion unknown/, 'caution'],
+  [/^Stopped/, 'outline'],
 ]
 
-/** Expected result as the same chip the app shows for live results. */
+/** Expected result as the same chip the app shows for live results: the words on a flat tint, no icon. */
 function ResultChip({ label }: { label: string }) {
-  const style = RESULT_STYLES.find(([re]) => re.test(label))
+  const tone = RESULT_TONES.find(([re]) => re.test(label))?.[1]
   return (
-    <Chip tone={style?.[1] ?? 'outline'} icon={style?.[2]} className="whitespace-normal!">
+    <Chip tone={tone ?? 'outline'} className="whitespace-normal!">
       {label}
     </Chip>
   )
 }
 
 function PassChip({ passed }: { passed: boolean }) {
-  return passed ? (
-    <Chip tone="brand" icon={<CheckCircle2 className={icon} aria-hidden />}>
-      Passed
-    </Chip>
-  ) : (
-    <Chip tone="danger" icon={<XCircle className={icon} aria-hidden />}>
-      Failed
-    </Chip>
-  )
+  return passed ? <Chip tone="brand">Passed</Chip> : <Chip tone="danger">Failed</Chip>
 }
 
 const th = 'py-2.5 pr-4 text-xs font-semibold text-ink'
@@ -240,7 +231,7 @@ function PlantedResults({ truth }: { truth: Truth }) {
   const decisions = [...truth.decisions].sort(byTeam)
   return (
     <Card>
-      <CardHeader eyebrow="Reviewers only" title="Planted stories and their results in the original data" />
+      <CardHeader eyebrow="Reviewers only" title="Planted stories and their results in the original data" className="border-b-0" />
       {decisions.length ? (
         <table className="block w-full text-left text-sm lg:table">
           <thead className="hidden border-b border-ink text-xs text-ink lg:table-header-group">
@@ -296,7 +287,7 @@ function PlantedResults({ truth }: { truth: Truth }) {
 function PlantedStories({ truth }: { truth: Truth }) {
   const decisions = [...truth.decisions].sort(byTeam)
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       <Card>
         <CardHeader eyebrow="Reviewers only" title="Planted stories and their sizes" />
         {decisions.length ? (
@@ -351,7 +342,7 @@ function StoryValues({ d }: { d: Decision }) {
 function StoryMetrics({ d }: { d: Decision }) {
   if (d.kind === 'privacy' || /^Not reportable/.test(d.expected_verdict))
     return (
-      <div className="flex items-start gap-3 border-l-[3px] border-subtle bg-canvas p-4">
+      <div className="flex items-start gap-3 bg-canvas p-4">
         <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
         <div>
           <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
@@ -362,7 +353,7 @@ function StoryMetrics({ d }: { d: Decision }) {
   if (!d.metrics.some((m) => m.approximate_size !== null)) return <p className="text-sm text-ink-soft">No sizes are recorded for this story in the original data.</p>
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[540px] text-left text-sm">
+      <table className="w-full min-w-135 text-left text-sm">
         <thead className="border-b border-ink">
           <tr>
             <th className={th}>Metric</th>
@@ -411,7 +402,7 @@ function AddedQuarterResults({ q }: { q: AddedQuarter }) {
       </dl>
       <p className="mb-1 mt-6 text-xs font-semibold text-muted">Planted stories</p>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-left text-sm">
+        <table className="w-full min-w-160 text-left text-sm">
           <thead className="border-b border-ink">
             <tr>
               <th className={th}>Team</th>
@@ -485,7 +476,7 @@ function ContractTableRow({ t }: { t: ContractTable }) {
       }
     >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-left text-sm">
+        <table className="w-full min-w-190 text-left text-sm">
           <thead className="border-b border-ink">
             <tr>
               <th className={th}>Column</th>
@@ -503,7 +494,7 @@ function ContractTableRow({ t }: { t: ContractTable }) {
                 <td className={cx(td, 'text-ink-soft')}>{c.type}</td>
                 <td className={cx(td, c.required ? 'text-ink' : 'text-muted')}>{c.required ? 'Required' : 'Optional'}</td>
                 <td className={cx(td, 'text-ink-soft')}>{c.unit ?? '—'}</td>
-                <td className={cx(td, 'max-w-[220px] text-ink-soft')}>{allowedValues(c) ?? '—'}</td>
+                <td className={cx(td, 'max-w-55 text-ink-soft')}>{allowedValues(c) ?? '—'}</td>
                 <td className={cx(td, 'text-ink-soft')}>{c.description}</td>
               </tr>
             ))}
@@ -579,7 +570,7 @@ function Reports({ reports, falseStart }: { reports: Report[]; falseStart: Truth
           The rules run on made-up start dates where nothing happened; false meaningful improvements are counted by team size.
         </p>
         <Card className="mt-4 overflow-x-auto px-6">
-          <table className="w-full min-w-[520px] text-left text-sm">
+          <table className="w-full min-w-130 text-left text-sm">
             <thead className="border-b border-ink">
               <tr>
                 <th className={th}>Team size</th>
@@ -756,7 +747,7 @@ function metricGroups({ activation: a, logging: l, checkIns: c, filters: f, firs
 function MetricGroup({ title, note, rows }: { title: string; note: string; rows: MetricRow[] }) {
   return (
     <div className="border-t border-line py-5 first:border-t-0">
-      <h3 className="font-sans text-base font-semibold text-ink">{title}</h3>
+      <h3 className="text-base font-semibold text-ink">{title}</h3>
       <p className="mt-0.5 max-w-3xl text-sm text-muted">{note}</p>
       <dl className="mt-2 grid grid-cols-1 gap-x-8 sm:grid-cols-2">
         {rows.map(([label, value]) => (

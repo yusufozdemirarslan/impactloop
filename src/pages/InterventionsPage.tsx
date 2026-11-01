@@ -181,12 +181,12 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
               />
             ) : (
               // An open table under the header rule, as on Gallup News: no frame, only rules between rows.
-              <Card className="mt-6 border-x-0 border-t-0">
+              <Card className="mt-6 border-0">
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[960px] text-left text-sm">
-                    <thead className="border-b border-ink text-xs text-ink">
+                  <table className="w-full min-w-240 text-left text-sm">
+                    <thead className="border-b border-ink align-bottom text-xs text-ink">
                       <tr>
-                        <th scope="col" className="sticky left-0 z-10 bg-canvas py-3 pl-0 pr-3 font-semibold max-sm:border-r max-sm:border-line">
+                        <th scope="col" className="sticky left-0 z-10 bg-canvas py-3 pl-0 pr-3 font-semibold max-sm:shadow-edge-r">
                           Team
                         </th>
                         <th scope="col" className="px-3 py-3 font-semibold">
@@ -211,9 +211,9 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                     </thead>
                     <tbody className="divide-y divide-line">
                       {shown.map((iv) => (
-                        <tr key={iv.id} className="group align-top hover:bg-surface">
+                        <tr key={iv.id} className="align-top">
                           {/* On phones the table scrolls sideways under a pinned Team column. */}
-                          <td className="sticky left-0 z-10 bg-canvas py-4 pl-0 pr-3 group-hover:bg-surface max-sm:border-r max-sm:border-line">
+                          <td className="sticky left-0 z-10 bg-canvas py-4 pl-0 pr-3 max-sm:shadow-edge-r">
                             <span className="whitespace-nowrap font-semibold text-ink">{iv.teamName}</span>
                             <div className="whitespace-nowrap text-xs text-muted">{iv.unitName}</div>
                           </td>
@@ -232,7 +232,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                           </td>
                           <td className="px-3 py-4 text-ink">
                             {measureName(iv.focusItem)}
-                            <div className="mt-1 text-sm">{measureName(iv.outcome)}</div>
+                            <div className="mt-1.5 text-sm text-ink-soft">{measureName(iv.outcome)}</div>
                           </td>
                           <td className="tabular px-3 py-4 text-ink">
                             <span className="whitespace-nowrap">{formatShortDate(iv.startDate)}</span>
@@ -261,7 +261,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                             )}
                           </td>
                           <td className="hidden py-4 pl-3 pr-0 xl:table-cell">
-                            {iv.assessment.confidence ? <ConfidenceMeter confidence={iv.assessment.confidence} /> : <span className="text-xs text-muted">No verdict</span>}
+                            {iv.assessment.confidence ? <ConfidenceMeter confidence={iv.assessment.confidence} size="sm" /> : <span className="text-xs text-muted">No verdict</span>}
                           </td>
                         </tr>
                       ))}

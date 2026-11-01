@@ -61,7 +61,7 @@ function PlaybookResults({ outcome, fn, onShowAll }: { outcome: string; fn: Func
   return (
     <Loadable state={state} label="Loading the playbook">
       {(p) => (
-        <Container className="pb-16 pt-8">
+        <Container className="pt-8">
           <Playbook p={p} fn={fn} onShowAll={onShowAll} />
         </Container>
       )}
@@ -139,7 +139,7 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
 
       <div className="space-y-8">
         <Card className="p-6">
-          <h2 className="mb-3 font-sans text-base font-bold text-ink">Verdict counts by type · {fn}</h2>
+          <h2 className="mb-3 text-balance font-sans text-base font-bold text-ink">Verdict counts by type · {fn}</h2>
           {bars.length ? (
             // Axis plus a fixed band per type, so one bar is as thick as five.
             <VerdictBars data={bars} height={34 + bars.length * 37} label={`Verdict counts by type · ${fn}`} />
@@ -155,12 +155,9 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
 }
 
 function TypeRow({ type, menu, cell, paused, reason, canLog, canList }: { type: string; menu?: MenuEntry; cell?: PlaybookCell; paused: boolean; reason?: string; canLog: boolean; canList: boolean }) {
-  const shown = !!cell && !cell.suppressed
   const loggable = canLog && menu?.status === 'Active'
   return (
-    // Gallup's list rule instead of number badges (menu order is not a ranking): green where the type has verdicts shown.
-    <li className="grid grid-cols-[3px_minmax(0,1fr)] gap-4 px-6 py-5 sm:gap-5">
-      <span aria-hidden className={cx('self-stretch border-l-[3px]', shown ? 'border-brand' : 'border-line-strong')} />
+    <li className="px-6 py-5">
       <div className="min-w-0">
         {menu && (
           <Eyebrow>
@@ -182,7 +179,7 @@ function TypeRow({ type, menu, cell, paused, reason, canLog, canList }: { type: 
             never a recommendation (R-12). Screen readers hear the type too, so each row's links differ: one whole hidden
             name, as in the table below (a hidden ": type" alone is read with a space before the colon). */}
         {(canList || loggable) && (
-          <div className="no-print mt-3 flex flex-wrap gap-x-5 gap-y-2">
+          <div className="no-print mt-3 flex flex-wrap gap-x-5 gap-y-1">
             {canList && (
               <TextLink to={`/interventions?type=${encodeURIComponent(type)}`}>
                 <span aria-hidden>View interventions</span>
@@ -237,7 +234,7 @@ function Counts({ c }: { c: PlaybookCell }) {
 function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f: FunctionName) => PlaybookCell | undefined }) {
   return (
     <Card>
-      <CardHeader eyebrow="All cells" title="Meaningful improvement by type and function" />
+      <CardHeader eyebrow="All cells" title="Meaningful improvement by type and function" className="border-b-0" />
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-ink text-xs text-ink">
@@ -256,7 +253,7 @@ function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f
           <tbody className="divide-y divide-line">
             {types.map((type) => (
               <tr key={type}>
-                <th scope="row" className="py-2.5 pl-6 pr-2 text-left font-semibold text-ink">
+                <th scope="row" className="py-2.5 pl-6 pr-2 text-left font-normal text-ink">
                   {type}
                 </th>
                 {FUNCTIONS.map((f) => {

@@ -1,40 +1,19 @@
 import { useState, type ReactNode } from 'react'
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, CircleHelp, CircleSlash, Flag, Hourglass, Minus, PauseCircle, ShieldOff, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { AlertTriangle, Flag, ThumbsDown, ThumbsUp } from 'lucide-react'
 import type { AnswerDto, Confidence, DiscussionDto, ResultLine, ShownAssessment } from '../../types'
 import { api, ApiError } from '../../lib/api'
 import { formatChange, formatDate, formatRange, quarterLabel } from '../../lib/format'
 import { Button, Chip, cx, Eyebrow } from './primitives'
 import { useToast } from './Toast'
 
-export function VerdictBadge({ a, size = 'md' }: { a: ShownAssessment; size?: 'sm' | 'md' }) {
-  const s = size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4'
+/** A verdict or state as Gallup labels it: the words on a flat tint, no icon. Callers may still pass a size. */
+export function VerdictBadge({ a }: { a: ShownAssessment; size?: 'sm' | 'md' }) {
   if (a.state === 'verdict' && a.label) {
-    const map = {
-      'Meaningful improvement': { tone: 'brand' as const, icon: <ArrowUpRight className={s} aria-hidden /> },
-      'No meaningful change': { tone: 'neutral' as const, icon: <Minus className={s} aria-hidden /> },
-      'Mixed result': { tone: 'caution' as const, icon: <AlertTriangle className={s} aria-hidden /> },
-      Decline: { tone: 'danger' as const, icon: <ArrowDownRight className={s} aria-hidden /> },
-    }[a.label]
-    return (
-      <Chip tone={map.tone} icon={map.icon}>
-        {a.label}
-      </Chip>
-    )
+    const tone = ({ 'Meaningful improvement': 'brand', 'No meaningful change': 'neutral', 'Mixed result': 'caution', Decline: 'danger' } as const)[a.label]
+    return <Chip tone={tone}>{a.label}</Chip>
   }
-  const other = {
-    verdict: { tone: 'outline' as const, icon: <PauseCircle className={s} aria-hidden /> },
-    descriptive: { tone: 'outline' as const, icon: <Hourglass className={s} aria-hidden /> },
-    'not-reportable': { tone: 'outline' as const, icon: <ShieldOff className={s} aria-hidden /> },
-    unreliable: { tone: 'outline' as const, icon: <CircleSlash className={s} aria-hidden /> },
-    'not-carried-out': { tone: 'caution' as const, icon: <Ban className={s} aria-hidden /> },
-    'completion-unknown': { tone: 'caution' as const, icon: <CircleHelp className={s} aria-hidden /> },
-    stopped: { tone: 'outline' as const, icon: <PauseCircle className={s} aria-hidden /> },
-  }[a.state]
-  return (
-    <Chip tone={other.tone} icon={other.icon}>
-      {a.stateLabel}
-    </Chip>
-  )
+  const tone = ({ verdict: 'outline', descriptive: 'outline', 'not-reportable': 'outline', unreliable: 'outline', 'not-carried-out': 'caution', 'completion-unknown': 'caution', stopped: 'outline' } as const)[a.state]
+  return <Chip tone={tone}>{a.stateLabel}</Chip>
 }
 
 export function TierBadge({ a }: { a: ShownAssessment }) {
@@ -52,9 +31,9 @@ export function ConfidenceMeter({ confidence, showLabel = true, size = 'md' }: {
   const n = LEVELS.indexOf(confidence) + 1
   return (
     <span className="inline-flex items-center gap-2" aria-label={`${confidence} confidence`}>
-      <span className="flex items-end gap-[3px]" aria-hidden>
+      <span className="flex items-end gap-0.75" aria-hidden>
         {[1, 2, 3].map((i) => (
-          <span key={i} className={cx('w-[5px]', i <= n ? 'bg-ink' : 'bg-line-strong')} style={{ height: 6 + i * 4 }} />
+          <span key={i} className={cx('w-1.25', i <= n ? 'bg-ink' : 'bg-line-strong')} style={{ height: 6 + i * 4 }} />
         ))}
       </span>
       {showLabel && <span className={cx('whitespace-nowrap font-semibold', size === 'sm' ? 'text-xs text-ink-soft' : 'text-sm text-ink')}>{confidence} confidence</span>}
@@ -63,8 +42,6 @@ export function ConfidenceMeter({ confidence, showLabel = true, size = 'md' }: {
 }
 
 export function ResultLineRow({ line, tier, descriptive }: { line: ResultLine; tier: number; descriptive: boolean }) {
-  const icon =
-    line.direction === 'improved' ? <ArrowUpRight className="h-4 w-4 text-brand-strong" aria-hidden /> : line.direction === 'declined' ? <ArrowDownRight className="h-4 w-4 text-danger" aria-hidden /> : <Minus className="h-4 w-4 text-muted" aria-hidden />
   return (
     // On phones the figure sits under its description instead of squeezing it into a narrow column.
     <div className="grid grid-cols-1 items-start gap-x-6 gap-y-1 py-3 sm:grid-cols-[1fr_auto]">
@@ -83,8 +60,7 @@ export function ResultLineRow({ line, tier, descriptive }: { line: ResultLine; t
       <div className="sm:text-right">
         <p className="tabular font-serif text-2xl font-semibold leading-none text-ink">{formatChange(line.estimate, line.decimals, line.unit)}</p>
         {!descriptive && (
-          <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-ink-soft">
-            {icon}
+          <p className="mt-1 text-xs font-semibold text-ink-soft">
             {line.direction === 'no meaningful change' ? 'No meaningful change' : line.direction === 'improved' ? 'Meaningful improvement' : 'Meaningful decline'}
           </p>
         )}
@@ -104,7 +80,7 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
   const descriptive = a.state !== 'verdict' || !!a.paused
   return (
     <div className="border border-line bg-canvas">
-      <div className="border-b border-line px-6 py-5">
+      <div className="px-6 py-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="text-xs font-semibold text-muted">{a.state === 'verdict' && !a.paused ? 'Verdict' : 'Result'}</p>
           <TierBadge a={a} />
@@ -119,7 +95,7 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
         <p className="mt-2 text-xs text-muted">{explanationSourceLabel(source)}</p>
       </div>
       {a.lines.length > 0 && (
-        <div className="divide-y divide-line px-6">
+        <div className="divide-y divide-line border-t border-line px-6">
           {a.lines.map((l) => (
             <ResultLineRow key={l.measure} line={l} tier={a.tier} descriptive={descriptive} />
           ))}
@@ -153,9 +129,9 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
 /** FR-08: the rules' next step, with an optional way to act on it (the intervention page offers to log for more teams, R-12). */
 export function NextStepCard({ a, action }: { a: ShownAssessment; action?: ReactNode }) {
   return (
-    <div className="border-l-[3px] border-brand bg-brand-tint px-5 py-4">
+    <div className="border-l-3 border-brand bg-brand-tint px-5 py-4">
       <p className="text-xs font-semibold text-muted">Recommended next step</p>
-      <p className="mt-1 font-serif text-xl font-semibold leading-snug text-ink">{a.nextStep}</p>
+      <p className="mt-1 text-balance font-serif text-xl font-semibold leading-snug text-ink">{a.nextStep}</p>
       <p className="mt-1 text-sm text-ink-soft">{a.nextStepReason} The manager and team decide.</p>
       {action && <div className="no-print mt-3">{action}</div>}
     </div>
@@ -252,7 +228,7 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false 
           <label className="sr-only" htmlFor={`flag-${answerId}`}>
             Reason for the flag
           </label>
-          <input id={`flag-${answerId}`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="What looks wrong?" className="h-8 min-w-[240px] flex-1 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-2 text-sm text-ink transition-colors focus:border-brand" />
+          <input id={`flag-${answerId}`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="What looks wrong?" className="h-8 min-w-60 flex-1 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-2 text-base text-ink transition-colors placeholder:text-muted focus:border-brand sm:text-sm" />
           <Button size="sm" onClick={flag} disabled={reason.trim().length < 3}>
             Send flag
           </Button>

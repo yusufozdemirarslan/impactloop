@@ -1,13 +1,13 @@
 // Reference library (FR-20), open to every role. Gallup wording, discussion questions and review
 // questions appear unaltered and attributed; administrators may edit only ImpactLoop's own entries.
 import { useId, useState, type ReactNode } from 'react'
-import { ChevronRight, PenLine } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import type { LibraryDto } from '../types'
 import { measureName, outcomeDef } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { plural } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Card, CardHeader, Chip, Container, cx, Eyebrow, KeyValue, PageHeader, tabPanelProps, Tabs } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, CardHeader, Container, cx, Eyebrow, KeyValue, PageHeader, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -21,7 +21,7 @@ const TABS: { value: Tab; label: string }[] = [
 ]
 
 // Gallup's field: a gray fill with a 2 px rule that turns green on focus.
-const INPUT = 'w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-sm font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand'
+const INPUT = 'w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-brand sm:text-sm'
 
 export default function LibraryPage() {
   const [tab, setTab] = useState<Tab>('items')
@@ -60,13 +60,13 @@ export default function LibraryPage() {
 function Items({ d }: { d: LibraryDto }) {
   if (!d.items.length) return <EmptyState title="No survey items loaded" text="The Q12 wording loads with the reference data at setup. Ask an administrator to run the setup again." />
   return (
-    <Card className="max-sm:border-x-0">
+    <Card className="max-sm:border-x-0 max-sm:border-t-0">
       <ul className="divide-y divide-line">
         {d.items.map((i) => {
           const detail = [i.level !== i.name ? i.level : null, i.foundation ? 'foundation item' : null, i.id === 'Q00' ? 'December annual survey only' : null].filter(Boolean).join(' · ')
           return (
             <li key={i.id} className="grid grid-cols-[40px_minmax(0,1fr)] gap-3 px-0 py-5 sm:grid-cols-[48px_minmax(0,1fr)] sm:gap-4 sm:px-6">
-              <span className="tabular text-base font-semibold leading-6 text-ink">{i.id}</span>
+              <span className="tabular text-base font-normal leading-6 text-ink-soft">{i.id}</span>
               <div>
                 <p className="text-base font-semibold text-ink">{i.name}</p>
                 {detail && <p className="text-xs text-muted">{detail}</p>}
@@ -101,9 +101,10 @@ function Items({ d }: { d: LibraryDto }) {
 function ReviewQuestions({ d }: { d: LibraryDto }) {
   if (!d.reviewQuestions.length) return <EmptyState title="No review questions loaded" text="They load with the reference data at setup. Ask an administrator to run the setup again." />
   return (
-    <aside aria-labelledby="library-review-questions">
-      <Card as="div" className="p-6">
-        <h2 id="library-review-questions" className="-mx-6 -mt-6 mb-5 border-b border-line px-6 py-4 font-serif text-xl leading-tight text-ink">
+    // Stays in view beside the long item list on wide screens.
+    <aside aria-labelledby="library-review-questions" className="lg:sticky lg:top-19">
+      <Card as="div" className="p-6 max-sm:border-x-0 max-sm:border-t-0 max-sm:px-0 max-sm:pt-0">
+        <h2 id="library-review-questions" className="mb-4 font-serif text-xl leading-tight text-ink">
           Review questions
         </h2>
         <ol className="space-y-2 font-serif text-lg italic text-ink">
@@ -176,10 +177,10 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
 
   return (
     // Open entries under a thin rule, as Gallup lists its teasers, instead of a grid of identical boxes.
-    <Card as="article" className="flex flex-col border-x-0 border-b-0 pt-4">
+    <Card as="article" className="flex flex-col break-words border-x-0 border-b-0 pt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Eyebrow>{e.category}</Eyebrow>
-        <Chip tone="neutral">{e.source}</Chip>
+        <span className="whitespace-nowrap text-xs font-semibold text-muted">{e.source}</span>
       </div>
       {editing ? (
         <div className="mt-3 space-y-3">
@@ -191,7 +192,7 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
             Text
             <textarea value={body} onChange={(ev) => setBody(ev.target.value)} rows={6} maxLength={800} className={cx(INPUT, 'py-2 leading-relaxed')} />
           </label>
-          <p className="text-xs text-muted">{800 - body.length} characters left.</p>
+          <p className="tabular text-xs text-muted">{800 - body.length} characters left.</p>
           <div className="flex flex-wrap gap-3">
             <Button size="sm" onClick={save} disabled={busy || !valid || !changed}>
               {busy ? 'Saving…' : 'Save entry'}
@@ -211,7 +212,7 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
         <p className="text-xs text-muted">Entry {e.id}</p>
         {editable && !editing && (
           <Button size="sm" variant="ghost" className="-my-1.5 -mr-3" onClick={start} aria-label={`Edit ${e.id}, ${e.title}`}>
-            <PenLine className="h-3.5 w-3.5" aria-hidden /> Edit
+            Edit
           </Button>
         )}
       </div>
@@ -237,11 +238,11 @@ function Menu({ d }: { d: LibraryDto }) {
       />
     )
   return (
-    <Card>
-      <CardHeader eyebrow="Intervention menu" title={`${plural(d.menu.length, 'option')} plus Other`} />
+    <Card className="max-sm:border-x-0">
+      <CardHeader eyebrow="Intervention menu" title={`${plural(d.menu.length, 'option')} plus Other`} className="max-sm:px-0" />
       <ul className="divide-y divide-line">
         {d.menu.map((m) => (
-          <li key={m.id} className="px-6 py-5">
+          <li key={m.id} className="px-0 py-5 sm:px-6">
             <p className="text-base font-semibold text-ink">{m.type}</p>
             <p className="mt-0.5 text-sm text-ink-soft">{m.description}</p>
             <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-6">
@@ -259,8 +260,8 @@ function Menu({ d }: { d: LibraryDto }) {
 /** A styled disclosure summary for secondary details inside a list item. */
 function InlineSummary({ children }: { children: ReactNode }) {
   return (
-    <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover [&::-webkit-details-marker]:hidden">
-      <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
+    <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover [&::-webkit-details-marker]:hidden">
+      <ChevronRight className="-ml-1.5 h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
       {children}
     </summary>
   )

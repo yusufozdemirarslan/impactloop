@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronRight, Minus } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { measureName, type LibraryDto, type ShownIntervention, type TeamResultsDto, type TrendPoint } from '../types'
 import { useApi } from '../lib/api'
 import { formatChange, formatShortDate } from '../lib/format'
@@ -45,15 +45,17 @@ function TeamResults({ r }: { r: TeamResultsDto }) {
   const focusIv = r.interventions.filter((x) => x.status === 'Active').sort((x, y) => y.startDate.localeCompare(x.startDate))[0]
 
   return (
-    <Container className="pb-16">
+    <Container>
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 pt-8 text-sm text-muted">
-        <Link to="/teams">Team results</Link>
+        <Link to="/teams" className="inline-flex min-h-6 items-center">
+          Team results
+        </Link>
         <ChevronRight className="h-3.5 w-3.5" aria-hidden />
         <span aria-current="page">{t.name}</span>
       </nav>
       <header className="pb-8 pt-4">
         <Eyebrow tone="brand">{t.suppressed ? t.function : `${t.function} · ${t.members} members`}</Eyebrow>
-        <h1 className="mt-2 font-serif text-3xl leading-[1.1] sm:text-4xl">{t.name}</h1>
+        <h1 className="mt-2 font-serif text-3xl leading-display sm:text-4xl">{t.name}</h1>
         {!t.suppressed && (
           <p className="mt-3 max-w-3xl text-pretty text-lg font-light text-ink">
             {r.latestQuarter} results for the State of the Team conversation. Descriptive only: no rankings, strength labels, percentiles or recommendations.
@@ -118,7 +120,7 @@ const unitSuffix = (unit: string) => (unit === 'pp' ? '%' : '')
 function OutcomesCard({ r, className }: { r: TeamResultsDto; className?: string }) {
   return (
     // The team's key numbers in the key-number style: a 3 px ink rule over open white, no box.
-    <Card className={cx('border-x-0 border-b-0 border-t-[3px] border-t-ink pt-4', className)}>
+    <Card className={cx('border-x-0 border-b-0 border-t-3 border-t-ink pt-4', className)}>
       <Eyebrow className="mb-3">Engagement and outcomes · {r.latestQuarter}</Eyebrow>
       <dl className="divide-y divide-line">
         <Metric label="Engagement score" value={fixed(r.engagement.value, 2)} company={fixed(r.engagement.company, 2)} />
@@ -141,7 +143,7 @@ function Metric({ label, sub, value, company }: { label: string; sub?: string; v
         {label}
         {sub && <span className="block text-xs text-muted">{sub}</span>}
       </dt>
-      <dd className="text-right">
+      <dd className="tabular text-right">
         {value === null ? <span className="text-sm text-muted">Not reportable</span> : <span className="tabular font-serif text-2xl font-semibold leading-none text-ink">{value}</span>}
         {company !== null && <span className="ml-1.5 whitespace-nowrap text-xs text-muted">company {company}</span>}
       </dd>
@@ -159,6 +161,7 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
       <CardHeader
         eyebrow={`The 12 items by level · ${r.latestQuarter}`}
         title="Item averages"
+        className="border-b-transparent max-sm:px-4"
         action={
           <span className="text-xs text-muted">
             <span className="text-brand-strong" aria-hidden>
@@ -214,7 +217,7 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
                         {wording && <span className="block text-xs italic text-muted">&ldquo;{wording}&rdquo;</span>}
                         {/* The focus item links to its intervention's result, so the change column and the verdict read side by side (R-07). */}
                         {focus && focusIv && (
-                          <Link to={`/interventions/${focusIv.id}`} className="mt-1 block w-fit text-xs font-semibold">
+                          <Link to={`/interventions/${focusIv.id}`} className="mt-1 flex min-h-6 w-fit items-center text-xs font-semibold">
                             {focusIv.typeLabel} · {focusIv.assessment.stateLabel}
                           </Link>
                         )}
@@ -245,13 +248,8 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
 function ItemChange({ value }: { value: number | null }) {
   if (value === null) return <span className="text-muted">—</span>
   const v = Math.abs(value) < 0.005 ? 0 : value
-  const Icon = v > 0 ? ArrowUpRight : v < 0 ? ArrowDownRight : Minus
-  return (
-    <span className="inline-flex items-center gap-1 text-ink-soft">
-      <Icon className="h-3.5 w-3.5" aria-hidden />
-      {formatChange(v, 2, '')}
-    </span>
-  )
+  // The signed figure gives the direction, as in Gallup News change columns.
+  return <span className="text-ink-soft">{formatChange(v, 2, '')}</span>
 }
 
 // ---------------------------------------------------------------- interventions and discussion (FR-14)
@@ -270,7 +268,7 @@ function InterventionList({ r, className }: { r: TeamResultsDto; className?: str
         <ul className="divide-y divide-line">
           {rows.map((iv) => (
             <li key={iv.id}>
-              <Link to={`/interventions/${iv.id}`} className="block px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline">
+              <Link to={`/interventions/${iv.id}`} className="block break-words px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline">
                 <p className="text-sm font-semibold">{iv.typeLabel}</p>
                 <p className="text-xs text-muted">
                   Started {formatShortDate(iv.startDate)} · {iv.status}
@@ -399,7 +397,7 @@ function TrendTile({ s, team, period }: { s: Series; team: string; period: strin
   const hasValues = data.some((p) => p.value !== null)
   return (
     <figure className="min-w-0">
-      <figcaption className="min-h-[40px]">
+      <figcaption className="sm:min-h-10">
         <span className="block text-sm font-semibold text-ink">{s.label}</span>
         {s.note && <span className="block text-xs text-muted">{s.note}</span>}
       </figcaption>

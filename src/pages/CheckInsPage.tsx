@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { CheckCircle2, ChevronDown, Clock, Loader2 } from 'lucide-react'
+import { CheckCircle2, ChevronDown, Loader2 } from 'lucide-react'
 import { daysBetween } from '../../shared/dates'
 import { CHECK_IN_RESPONSES, LATE_DAYS, type CheckInResponse, type CheckInRowDto, type CheckInsDto } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
@@ -261,15 +261,20 @@ function DueRow({
       data-highlight={highlighted || undefined}
       aria-current={highlighted || undefined}
       // A marked row gets the brand bar used for next steps; the tint alone is too faint to find.
-      className={cx('flex flex-col gap-4 py-5 md:flex-row md:items-center md:justify-between md:gap-6', highlighted ? 'border-l-[3px] border-l-brand bg-brand-tint pl-[21px] pr-6' : 'px-6')}
+      className={cx('flex flex-col gap-4 py-5 md:flex-row md:items-center md:justify-between md:gap-6', highlighted ? 'border-l-3 border-l-brand bg-brand-tint pl-5.25 pr-6' : 'px-6')}
     >
       <div className="min-w-0">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Link to={`/interventions/${iv.id}`} className="text-base font-semibold">
+        {/* The overdue count always takes its own line, so every row has the same shape. */}
+        <p className="grid grid-cols-[auto_1fr] items-baseline gap-x-1 gap-y-1">
+          <Link to={`/interventions/${iv.id}`} className="min-w-0 break-words text-base font-semibold">
             {iv.typeLabel}
           </Link>
           <span className="text-sm text-ink-soft">· {iv.teamName}</span>
-          {row.overdue && !recorded && <Chip tone="caution">{plural(daysBetween(row.dueDate, currentDate), 'day')} overdue</Chip>}
+          {row.overdue && !recorded && (
+            <Chip tone="caution" className="col-span-2 justify-self-start">
+              {plural(daysBetween(row.dueDate, currentDate), 'day')} overdue
+            </Chip>
+          )}
         </p>
         <p className="mt-1 text-sm text-ink-soft">Due {formatDate(row.dueDate)}</p>
       </div>
@@ -280,7 +285,7 @@ function DueRow({
             Recorded: <span className="font-semibold">{recorded.response}</span>
           </p>
           {recorded.late && (
-            <Chip tone="caution" icon={<Clock className="h-3 w-3" aria-hidden />}>
+            <Chip tone="caution">
               Late
             </Chip>
           )}
@@ -332,7 +337,7 @@ function History({ rows }: { rows: CheckInRowDto[] }) {
                     <span className="block text-balance font-semibold text-ink">
                       {h.intervention.teamName} · {h.intervention.typeLabel}
                     </span>
-                    <span className="block text-balance text-muted">
+                    <span className="block text-balance text-xs text-muted">
                       Due {formatShortDate(h.dueDate)}
                       {h.recordedDate && ` · recorded ${formatShortDate(h.recordedDate)}`}
                     </span>
@@ -340,7 +345,7 @@ function History({ rows }: { rows: CheckInRowDto[] }) {
                   <span className="flex shrink-0 flex-col items-end gap-1 max-sm:flex-row max-sm:items-center max-sm:gap-2">
                     <span className="text-ink">{h.response}</span>
                     {h.late && (
-                      <Chip tone="caution" icon={<Clock className="h-3 w-3" aria-hidden />}>
+                      <Chip tone="caution">
                         Late
                       </Chip>
                     )}

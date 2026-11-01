@@ -4,7 +4,8 @@ import {
   CartesianGrid,
   LabelList,
   Line,
-  Text,
+  ZIndexLayer,
+  DefaultZIndexes,
   LineChart,
   ReferenceArea,
   ReferenceLine,
@@ -32,16 +33,30 @@ const C = {
 const axisTick = { fill: C.muted, fontSize: 12 }
 
 /** Round, evenly spaced ticks covering [from, to] (steps of 1, 2, 2.5 or 5 times a power of ten), as on Gallup News; never below zero. */
-function niceTicks(lowest: number, to: number) {
+function niceTicks(lowest: number, to: number, parts = 4) {
   const from = Math.max(0, lowest)
   const span = to - from || 1
-  const magnitude = 10 ** Math.floor(Math.log10(span / 4))
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= span / 4)!
+  const magnitude = 10 ** Math.floor(Math.log10(span / parts))
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= span / parts)!
   const first = Math.max(0, Math.floor(from / step) * step)
   const last = Math.ceil(to / step) * step
   return Array.from({ length: Math.round((last - first) / step) + 1 }, (_, i) => +(first + i * step).toFixed(10))
 }
 const decimalsOf = (n: number) => (String(n).split('.')[1] ?? '').length
+/** 'After quarters' in the shaded band's top right, wrapping to the band so it never crosses the Start line; drawn above the
+ *  gridlines. Wrapped labels are HTML in a foreignObject, so the browser wraps them in the real font: Recharts' own word
+ *  measuring can read a stale 16 px style in Chrome and keeps those widths for the session. */
+function afterQuartersLabel({ viewBox }: LabelProps) {
+  const v = viewBox as { x: number; y: number; width: number } | undefined
+  if (!v) return null
+  return (
+    <ZIndexLayer zIndex={DefaultZIndexes.label}>
+      <foreignObject x={v.x + 5} y={v.y + 5} width={Math.max(0, v.width - 10)} height={32} className="overflow-visible">
+        <p className="text-right text-xs leading-tight text-muted">After quarters</p>
+      </foreignObject>
+    </ZIndexLayer>
+  )
+}
 
 /** The numbers a chart plots, as a table only screen readers get (R-17). The clipped box keeps the table, which would otherwise size to its content, from widening the page. */
 function ChartTable({ table }: { table: ChartTableData }) {
@@ -121,11 +136,12 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
         <LineKey comparison={chart.hasComparison} teamLabel={teamLabel} />
       </figcaption>
       {/* The drawing is for sighted readers and takes no focus; the table below gives the same numbers (R-17). */}
-      <div style={{ height }} aria-hidden>
+      <div style={{ height }} aria-hidden className="tabular">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart accessibilityLayer={false} data={chart.points} margin={{ top: 18, right: 16, bottom: 4, left: 0 }}>
-            <CartesianGrid stroke={C.grid} vertical={false} />
-            {after.length > 0 && <ReferenceArea x1={after[0].label} x2={after[after.length - 1].label} fill={C.tint} fillOpacity={1} ifOverflow="extendDomain" label={{ value: 'After quarters', position: 'insideTopRight', fill: C.muted, fontSize: 12 }} />}
+            {/* The after-start band sits under the grid lines. Both use Recharts' own layers, since any other z-index adds an SVG group. */}
+            <CartesianGrid stroke={C.grid} vertical={false} zIndex={DefaultZIndexes.barBackground} />
+            {after.length > 0 && <ReferenceArea x1={after[0].label} x2={after[after.length - 1].label} fill={C.tint} fillOpacity={1} ifOverflow="extendDomain" zIndex={DefaultZIndexes.grid} label={afterQuartersLabel} />}
             <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={{ stroke: C.grid }} />
             <YAxis
               // Every measure here is a rate, score or index, so the axis never runs below zero.
@@ -142,6 +158,7 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
               <ReferenceLine x={chart.startQuarter} stroke={C.ink} strokeWidth={1} label={{ value: 'Start', position: 'top', fill: C.ink, fontSize: 12, fontWeight: 600 }} />
             )}
             <Tooltip
+              isAnimationActive={false}
               contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }}
               formatter={(v, name) => [chartValue(v, chart.decimals, chart.unitSuffix), name === 'team' ? teamLabel : 'Similar teams']}
             />
@@ -177,20 +194,21 @@ export function TrendChart({
   const lo = Math.min(...vals)
   const hi = Math.max(...vals)
   const pad = (hi - lo) * 0.2 || 0.5
-  const ticks = niceTicks(lo - pad, hi + pad)
+  // A small tile has room for three to five gridlines.
+  const ticks = niceTicks(lo - pad, hi + pad, 3)
   const places = Math.max(...ticks.map(decimalsOf))
   const hasCompany = data.some((d) => typeof d.company === 'number')
   return (
     <div>
       {/* The drawing is for sighted readers and takes no focus; the table gives the same numbers, gaps included (R-17). */}
-      <div style={{ height }} aria-hidden>
+      <div style={{ height }} aria-hidden className="tabular">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart accessibilityLayer={false} data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid stroke={C.grid} vertical={false} />
-            <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={{ stroke: C.baseline }} interval="preserveStartEnd" minTickGap={18} />
+            <XAxis dataKey="label" tick={axisTick} tickMargin={8} tickLine={false} axisLine={{ stroke: C.baseline }} interval="preserveStartEnd" minTickGap={18} />
             {/* A labeled scale, so the gridlines carry values and a small change is not mistaken for a large one. */}
-            <YAxis domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} tick={axisTick} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => `${v.toFixed(places)}${suffix}`} />
-            <Tooltip contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} formatter={(v, n) => [chartValue(v, decimals, suffix), n === 'value' ? seriesLabel : 'Company average']} />
+            <YAxis domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} interval={0} tick={axisTick} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => `${v.toFixed(places)}${suffix}`} />
+            <Tooltip isAnimationActive={false} contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} formatter={(v, n) => [chartValue(v, decimals, suffix), n === 'value' ? seriesLabel : 'Company average']} />
             {hasCompany && <Line dataKey="company" stroke={C.comparison} strokeWidth={1.5} strokeDasharray="5 4" dot={false} isAnimationActive={false} />}
             <Line dataKey="value" stroke={C.team} strokeWidth={2.25} dot={{ r: 2.5, fill: C.team, strokeWidth: 0 }} isAnimationActive={false} connectNulls={false} />
           </LineChart>
@@ -218,10 +236,12 @@ const VERDICT_LABEL_INK: Record<VerdictLabel, string> = {
 
 /** A category label flush left under the legend, as on Gallup News, wrapping inside the label column. */
 function CategoryTick({ y, payload }: { y?: number; payload?: { value: string } }) {
+  if (y === undefined) return null
+  // Centred on its bar and wrapped by the browser, as the band label above.
   return (
-    <Text x={0} y={y} width={152} textAnchor="start" verticalAnchor="middle" fill={C.ink} fontSize={12}>
-      {payload?.value}
-    </Text>
+    <foreignObject x={0} y={y - 18} width={152} height={36} className="overflow-visible">
+      <div className="flex h-full items-center text-xs leading-tight text-ink">{payload?.value}</div>
+    </foreignObject>
   )
 }
 
@@ -256,7 +276,7 @@ export function VerdictBars({ data, height = 220, label }: { data: ({ name: stri
   return (
     <div>
       {/* The key and the drawing are for sighted readers; the table gives the same counts, one row per bar (R-17). */}
-      <div aria-hidden>
+      <div aria-hidden className="tabular">
         <VerdictKey labels={labels} />
         <div style={{ height }} className="mt-2">
           <ResponsiveContainer width="100%" height="100%">
@@ -264,7 +284,7 @@ export function VerdictBars({ data, height = 220, label }: { data: ({ name: stri
             <BarChart accessibilityLayer={false} data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 8 }} barCategoryGap={10}>
               <XAxis type="number" allowDecimals={false} hide domain={[0, 'dataMax']} />
               <YAxis type="category" dataKey="name" width={160} tick={<CategoryTick />} tickLine={false} axisLine={false} />
-              <Tooltip cursor={{ fill: C.tint }} contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} />
+              <Tooltip isAnimationActive={false} cursor={{ fill: C.tint }} contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} />
               {labels.map((l) => (
                 <Bar key={l} dataKey={l} stackId="v" fill={VERDICT_COLORS[l]} stroke={C.canvas} strokeWidth={1} isAnimationActive={false}>
                   <LabelList dataKey={l} content={segmentLabel(VERDICT_LABEL_INK[l])} />

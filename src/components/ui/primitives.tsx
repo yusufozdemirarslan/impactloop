@@ -26,7 +26,7 @@ export function Card({ children, className, as: As = 'section' }: { children: Re
 
 export function CardHeader({ eyebrow, title, action, className }: { eyebrow?: ReactNode; title: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={cx('flex items-end justify-between gap-4 border-b border-line px-6 py-4', className)}>
+    <div className={cx('flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-line px-6 py-4', className)}>
       <div className="min-w-0">
         {/* A quiet line, not a kicker: Gallup puts no capitals above a section title. */}
         {eyebrow && <p className="mb-1 text-xs font-semibold text-muted">{eyebrow}</p>}
@@ -40,13 +40,19 @@ export function CardHeader({ eyebrow, title, action, className }: { eyebrow?: Re
 type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'inverse'
 const btnClasses: Record<BtnVariant, string> = {
   // Gallup's buttons: green with black text (5.9:1), or white with a green rule; both in tracked capitals.
-  primary: 'border-brand bg-brand text-ink hover:bg-canvas',
-  secondary: 'border-brand bg-canvas text-ink hover:bg-surface',
-  ghost: 'border-transparent bg-transparent text-brand-strong underline-offset-4 hover:bg-brand-tint hover:underline',
-  inverse: 'border-brand bg-brand text-ink hover:bg-canvas',
+  // Hover leaves disabled buttons alone; a press shows on touch screens, where hover never does.
+  primary: 'border-brand bg-brand text-ink not-disabled:hover:bg-canvas active:bg-surface',
+  secondary: 'border-brand bg-canvas text-ink not-disabled:hover:bg-surface active:bg-surface',
+  ghost: 'border-transparent bg-transparent text-brand-strong underline-offset-4 not-disabled:hover:bg-brand-tint not-disabled:hover:underline active:bg-brand-tint',
+  // On a dark band: white with the green rule, so a screen keeps one solid green button.
+  inverse: 'border-brand bg-canvas text-ink not-disabled:hover:bg-surface active:bg-surface',
 }
 
 const BTN_SIZES = { sm: 'h-8 px-3 text-2xs', md: 'h-10 px-4 text-xs', lg: 'h-12 px-6 text-sm' } as const
+
+/** A link drawn as a button: ButtonLink, and plain <a> elements such as a download. */
+export const linkButtonClass = (variant: BtnVariant = 'primary', size: keyof typeof BTN_SIZES = 'md') =>
+  cx('inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline', BTN_SIZES[size], btnClasses[variant])
 
 export function Button({
   variant = 'primary',
@@ -75,12 +81,7 @@ export function ButtonLink({ to, variant = 'primary', size = 'md', children, cla
   return (
     <Link
       to={to}
-      className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-sm border font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline',
-        BTN_SIZES[size],
-        btnClasses[variant],
-        className,
-      )}
+      className={cx(linkButtonClass(variant, size), className)}
     >
       {children}
     </Link>
@@ -91,7 +92,7 @@ export function TextLink({ to, children, className, onClick }: { to: string; chi
   // Inline, not flex: when a label wraps, the chevron follows its last word at full size. A word joiner and nowrap keep it
   // on that word's line (a line may otherwise break before an inline icon).
   return (
-    <Link to={to} onClick={onClick} className={cx('inline-block text-sm font-semibold text-brand-strong', className)}>
+    <Link to={to} onClick={onClick} className={cx('inline-block py-0.5 text-sm font-semibold text-brand-strong', className)}>
       {children}
       <span aria-hidden className="whitespace-nowrap">
         {'\u2060'}
@@ -101,7 +102,7 @@ export function TextLink({ to, children, className, onClick }: { to: string; chi
   )
 }
 
-type ChipTone = 'neutral' | 'brand' | 'danger' | 'caution' | 'info' | 'outline' | 'dark'
+export type ChipTone = 'neutral' | 'brand' | 'danger' | 'caution' | 'info' | 'outline' | 'dark'
 const chipTones: Record<ChipTone, string> = {
   neutral: 'bg-surface text-ink-soft border-transparent',
   brand: 'bg-brand-tint text-brand-strong border-transparent',
@@ -128,7 +129,7 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow: 
         <Eyebrow tone="brand" className="mb-2">
           {eyebrow}
         </Eyebrow>
-        <h1 className="font-serif text-3xl leading-[1.1] sm:text-4xl">{title}</h1>
+        <h1 className="font-serif text-3xl leading-display sm:text-4xl">{title}</h1>
         {description && <p className="mt-3 text-pretty text-lg font-light text-ink">{description}</p>}
       </div>
       {actions && <div className="no-print flex flex-wrap items-center gap-3 max-sm:w-full">{actions}</div>}
@@ -138,11 +139,11 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow: 
 
 export function StatTile({ label, value, sub, link, linkText }: { label: string; value: ReactNode; sub: ReactNode; link?: string; linkText?: string }) {
   return (
-    <div className="flex flex-col border-t-[3px] border-ink pt-4">
+    <div className="flex flex-col border-t-3 border-ink pt-4">
       <Eyebrow>{label}</Eyebrow>
       {/* Gallup's key-number treatment: the serif figure on a pale green highlight. */}
-      <p className="tabular mt-2 w-fit bg-[linear-gradient(transparent_55%,var(--color-brand-tint-strong)_55%)] font-serif text-5xl font-semibold leading-none text-ink">{value}</p>
-      <p className="my-2 text-sm leading-snug text-ink-soft">{sub}</p>
+      <p className="tabular mt-2 w-fit highlight font-serif text-5xl font-semibold leading-none text-ink">{value}</p>
+      <p className="my-2 text-pretty text-sm leading-snug text-ink-soft">{sub}</p>
       {link && linkText && (
         <TextLink to={link} className="mt-auto self-start">
           {linkText}
@@ -163,7 +164,7 @@ export const tabPanelProps = (panelId: string, value: string, shown = true): { r
  * Fades a sideways-scrolling row at each edge it can still scroll toward, so items out of view show they are there.
  * The mask uses only transparency; returns the style and a function to re-check after the content changes.
  */
-function useEdgeFade(ref: { current: HTMLElement | null }): [CSSProperties | undefined, () => void] {
+export function useEdgeFade(ref: { current: HTMLElement | null }): [CSSProperties | undefined, () => void] {
   const [edges, setEdges] = useState({ start: false, end: false })
   const update = useRef(() => {
     const el = ref.current
@@ -249,12 +250,12 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
           tabIndex={i === chosen ? 0 : -1}
           onClick={() => onChange(o.value)}
           className={cx(
-            'shrink-0 whitespace-nowrap border-b-[3px] pb-3 pt-1 text-sm font-semibold transition-colors',
+            'shrink-0 whitespace-nowrap border-b-3 pb-3 pt-1 text-sm font-semibold transition-colors',
             value === o.value ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink',
           )}
         >
           {o.label}
-          {o.count !== undefined && <span className="ml-1.5 font-normal text-muted">{o.count}</span>}
+          {o.count !== undefined && <span className="tabular ml-1.5 font-normal text-muted">{o.count}</span>}
         </button>
       ))}
     </div>
@@ -268,7 +269,7 @@ export function Select({ label, value, onChange, options, className }: { label: 
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-10 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-sm font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand"
+        className="h-11 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand sm:h-10 sm:text-sm"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -292,7 +293,7 @@ export function SearchField({ label, value, onChange, placeholder, className }: 
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="h-10 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface pl-9 pr-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-brand sm:text-sm"
+          className="h-11 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface pl-9 pr-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-brand sm:text-sm"
         />
       </span>
     </label>
@@ -301,9 +302,10 @@ export function SearchField({ label, value, onChange, placeholder, className }: 
 
 export function SuppressedPanel({ teamName, compact = false }: { teamName: string; compact?: boolean }) {
   return (
-    <div className={cx('flex items-start gap-3 border-l-[3px] border-subtle bg-surface', compact ? 'p-4' : 'p-6')}>
+    // Gallup's quiet note: a gray band with one muted icon.
+    <div className={cx('flex items-start gap-3 bg-surface', compact ? 'p-4' : 'p-6')}>
       <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
-      <div>
+      <div className="min-w-0 break-words">
         <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
         <p className="mt-1 text-sm leading-relaxed text-ink-soft">
           {teamName} has fewer than 4 members, so its survey results, outcomes, and response rate are excluded from every view and calculation, including totals.

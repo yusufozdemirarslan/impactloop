@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
-import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Loader2, PenLine, Search } from 'lucide-react'
+import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Loader2, Search } from 'lucide-react'
 import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OWNERS, type MetaDto } from '../types'
 import { api, ApiError } from '../lib/api'
 import { formatDate } from '../lib/format'
@@ -61,7 +61,7 @@ const joinWords = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(
 
 function Alert({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="flex items-start gap-2 border-l-[3px] border-danger bg-danger-tint px-4 py-3 text-sm text-danger">
+    <p role="alert" className="flex items-start gap-2 border-l-3 border-danger px-4 py-3 text-sm text-danger">
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       {children}
     </p>
@@ -314,8 +314,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
     <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0 space-y-10">
         <details className="group border border-line bg-canvas">
-          <summary className={cx(summaryCls, 'flex items-center gap-3 px-5 py-4')}>
-            <PenLine className="h-5 w-5 shrink-0 text-muted" aria-hidden />
+          <summary className={cx(summaryCls, 'flex items-center gap-3 px-5 py-4 transition-colors hover:bg-surface')}>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold text-ink">Prefer to describe it?</span>
               <span className="block text-sm text-ink-soft">Write a sentence and ImpactLoop fills the form for you to check.</span>
@@ -350,7 +349,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
           </div>
         </details>
 
-        <fieldset id="log-field-type" className="min-w-0 scroll-mt-28" {...invalidProps('type', errors.type)}>
+        <fieldset id="log-field-type" className="min-w-0" {...invalidProps('type', errors.type)}>
           <legend className={legendCls}>1. Intervention</legend>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {[...menu.map((m) => ({ type: m.type, text: m.description })), { type: OTHER, text: 'Something not on the menu. Give it a short name.' }].map((o) => {
@@ -358,7 +357,8 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
               return (
                 <label
                   key={o.type}
-                  className={cx('flex cursor-pointer items-start gap-3 rounded-sm border px-4 py-3 transition-colors', active ? 'border-brand-strong bg-brand-tint' : 'border-line hover:border-line-strong')}
+                  // The focus ring goes around the whole option, not only its small radio.
+                  className={cx('flex cursor-pointer items-start gap-3 rounded-sm border px-4 py-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand', active ? 'border-brand-strong bg-brand-tint' : 'border-line hover:border-line-strong')}
                 >
                   <input
                     type="radio"
@@ -369,7 +369,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                       focusOther.current = o.type === OTHER
                       chooseType(o.type)
                     }}
-                    className="mt-1 h-4 w-4 shrink-0 accent-brand-strong"
+                    className="mt-1 h-4 w-4 shrink-0 accent-brand-strong focus-visible:outline-none"
                     {...describedBy('type', errors.type)}
                   />
                   <span className="min-w-0">
@@ -382,7 +382,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
           </div>
           <FieldError field="type" message={errors.type} />
           {type === OTHER && (
-            <div id="log-field-other" className="mt-4 scroll-mt-28">
+            <div id="log-field-other" className="mt-4">
               <label className="block">
                 <span className={labelCls}>Short name</span>
                 <input
@@ -401,12 +401,12 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
           )}
           {option && (
             <details className="group mt-3">
-              <summary className={cx(summaryCls, 'inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold text-brand-strong')}>
+              <summary className={cx(summaryCls, 'inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover hover:underline')}>
                 <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
                 Definition of done
                 <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden />
               </summary>
-              <p className="mt-1.5 pl-[22px] text-sm leading-relaxed text-ink-soft">{option.definitionOfDone}</p>
+              <p className="mt-1.5 pl-5.5 text-sm leading-relaxed text-ink-soft">{option.definitionOfDone}</p>
             </details>
           )}
         </fieldset>
@@ -415,13 +415,13 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
           <legend className={legendCls}>2. Team and timing</legend>
           <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
             {/* A long team list spans both columns instead of leaving a hole beside it. */}
-            <div id="log-field-teams" className={cx('scroll-mt-28', teams.length > TEAM_SEARCH_ABOVE && 'sm:col-span-2')}>
+            <div id="log-field-teams" className={cx(teams.length > TEAM_SEARCH_ABOVE && 'sm:col-span-2')}>
               <p id="log-teams" className={labelCls}>
                 {multi ? 'Teams (each becomes a separate entry)' : 'Team'}
               </p>
               {/* Under the label, not the picker: an HR business partner's picker is taller than a phone screen. */}
               <FieldError field="teams" message={errors.teams} />
-              <div className={cx('mt-1', errors.teams && 'border-l-[3px] border-danger pl-3')}>
+              <div className={cx('mt-1', errors.teams && 'border-l-3 border-danger pl-3')}>
                 {teams.length > TEAM_SEARCH_ABOVE && (
                   <span className="relative mb-2 block">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -448,7 +448,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                         aria-pressed={on}
                         onClick={() => toggleTeam(t.id)}
                         {...describedBy('teams', errors.teams)}
-                        className={cx('h-9 rounded-sm border px-3 text-sm font-semibold transition-colors', on ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong text-ink hover:border-ink-soft')}
+                        className={cx('h-9 rounded-sm border px-3 text-sm font-semibold transition-colors sm:h-10', on ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong text-ink hover:border-ink-soft')}
                       >
                         {t.name}
                       </button>
@@ -459,7 +459,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
               </div>
               {multi && teamIds.length > 0 && <span className={hintCls}>{teamIds.length} selected</span>}
             </div>
-            <div id="log-field-start" className="scroll-mt-28">
+            <div id="log-field-start">
               <label className="block">
                 <span className={labelCls}>Start date</span>
                 <input type="date" value={start} min={minStart} max={maxStart} onChange={(e) => setStart(e.target.value)} className={controlCls(!!errors.start)} {...invalidProps('start', errors.start)} />
@@ -512,7 +512,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
             {type === OTHER ? 'Choose what the team is working on.' : 'Pre-filled from the menu. Edit them to match the team’s State of the Team conversation.'}
           </p>
           <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <div id="log-field-focus" className="scroll-mt-28">
+            <div id="log-field-focus">
               <label className="block">
                 <span className={labelCls}>Focus item</span>
                 <select value={focus} onChange={(e) => setFocus(e.target.value)} className={controlCls(!!errors.focus)} {...invalidProps('focus', errors.focus)}>
@@ -530,7 +530,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
               </label>
               <FieldError field="focus" message={errors.focus} />
             </div>
-            <div id="log-field-outcome" className="scroll-mt-28">
+            <div id="log-field-outcome">
               <label className="block">
                 <span className={labelCls}>Intended outcome</span>
                 <select value={outcome} onChange={(e) => setOutcome(e.target.value)} className={controlCls(!!errors.outcome)} {...invalidProps('outcome', errors.outcome)}>
@@ -552,8 +552,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
         </fieldset>
 
         <div className="space-y-4 border-t border-line pt-6">
-          <div aria-live="polite" className={cx('flex items-start gap-3 border-l-[3px] border-brand bg-brand-tint px-4 py-3 transition-opacity lg:hidden', copy.loading && 'opacity-60')}>
-            <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-brand-strong" aria-hidden />
+          <div aria-live="polite" className={cx('flex items-start gap-3 border-l-3 border-brand bg-brand-tint px-4 py-3 transition-opacity lg:hidden', copy.loading && 'opacity-60')}>
             <p className="text-sm text-ink-soft">
               {copy.date ? (
                 <>
@@ -578,11 +577,10 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
       </div>
 
       <aside className="hidden lg:block">
-        <div className="sticky top-[76px]">
+        <div className="sticky top-19">
           <Card as="div" className="p-6">
             <p className="text-xs font-semibold text-muted">When you&rsquo;ll get a verdict</p>
             <div aria-live="polite" className={cx('mt-3 flex items-start gap-3 transition-opacity', copy.loading && 'opacity-60')}>
-              <CalendarClock className="mt-1 h-6 w-6 shrink-0 text-muted" aria-hidden />
               {copy.date ? (
                 <div>
                   <p className="font-serif text-2xl font-semibold leading-tight text-ink">{copy.date}</p>
@@ -632,13 +630,13 @@ function LoggedPanel({ logged, teams, onAnother }: { logged: Logged; teams: Team
         <CheckCircle2 className="mt-1.5 h-6 w-6 shrink-0 text-brand-strong" aria-hidden />
         <div className="min-w-0">
           <h2 className="font-serif text-3xl leading-tight">{created.length === 1 ? 'Intervention logged' : `${created.length} interventions logged`}</h2>
-          <p className="mt-1 text-base text-ink-soft">
+          <p className="mt-1 break-words text-base text-ink-soft">
             {typeLabel}
             {created.length > 1 ? ', one separate entry per team' : ''}.
           </p>
         </div>
       </div>
-      <div className="mt-6 flex items-start gap-3 border-l-[3px] border-brand bg-brand-tint px-5 py-4">
+      <div className="mt-6 flex items-start gap-3 border-l-3 border-brand bg-brand-tint px-5 py-4">
         <CalendarClock className="mt-1 h-6 w-6 shrink-0 text-brand-strong" aria-hidden />
         <div>
           <p className="font-serif text-2xl font-semibold leading-tight text-ink">{date ? formatDate(date) : 'Not yet known'}</p>
@@ -648,7 +646,7 @@ function LoggedPanel({ logged, teams, onAnother }: { logged: Logged; teams: Team
       <ul className="mt-6 divide-y divide-line border-y border-line">
         {rows.map((c) => (
           <li key={c.id} className="py-3">
-            <TextLink to={`/interventions/${c.id}`}>
+            <TextLink to={`/interventions/${c.id}`} className="break-words">
               {teamName(c.teamId)} · {typeLabel}
             </TextLink>
           </li>

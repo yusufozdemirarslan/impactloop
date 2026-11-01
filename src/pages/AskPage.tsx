@@ -290,7 +290,7 @@ export default function AskPage() {
         </p>
       </section>
 
-      <div className="min-w-0 lg:sticky lg:top-[92px] lg:col-start-1 lg:row-start-2 lg:self-start">
+      <div className="min-w-0 lg:sticky lg:top-[76px] lg:col-start-1 lg:row-start-2 lg:self-start">
         {started && (
           <div className="mb-8 hidden lg:block">
             <NewConversation onClick={startOver} busy={busy} />

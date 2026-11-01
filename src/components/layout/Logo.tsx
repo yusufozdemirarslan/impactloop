@@ -1,29 +1,22 @@
-interface Props {
-  inverted?: boolean
-  size?: number
-}
-
-/** ImpactLoop loop mark: an open loop closing on its starting point, around a team dot. */
-export function LoopMark({ size = 28, inverted = false }: Props) {
+/** ImpactLoop loop mark: an open loop closing on its starting point, around a team dot, in Gallup green. */
+export function LoopMark({ size = 24 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
-      <rect width="32" height="32" rx="7" className={inverted ? 'fill-on-dark' : 'fill-brand-strong'} />
-      <g transform="translate(4 4)" className={inverted ? 'stroke-brand-strong fill-brand-strong' : 'stroke-on-dark fill-on-dark'}>
-        <path d="M17.66 6.34A8 8 0 1 0 20 12" fill="none" strokeWidth="2.6" strokeLinecap="round" />
-        <path d="M17.2 12.4h5.6L20 8.6z" stroke="none" />
-        <circle cx="12" cy="12" r="2.4" stroke="none" />
-      </g>
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0 fill-brand stroke-brand">
+      <path d="M17.66 6.34A8 8 0 1 0 20 12" fill="none" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M17.2 12.4h5.6L20 8.6z" stroke="none" />
+      <circle cx="12" cy="12" r="2.4" stroke="none" />
     </svg>
   )
 }
 
-export function Wordmark({ inverted = false }: { inverted?: boolean }) {
+/** The mark beside the name, set in the headline serif in one color, as Gallup sets its own wordmark. */
+export function Wordmark() {
   return (
-    <span className="flex items-center gap-2.5">
-      <LoopMark inverted={inverted} />
-      <span className={`text-xl leading-none tracking-tight ${inverted ? 'text-on-dark' : 'text-ink'}`}>
-        <span className="font-bold">Impact</span>
-        <span className={`font-normal ${inverted ? 'text-on-dark-muted' : 'text-brand-strong'}`}>Loop</span>
+    <span className="flex items-center gap-2">
+      <LoopMark />
+      <span className="font-serif text-xl font-semibold leading-none text-ink sm:text-2xl">
+        <span>Impact</span>
+        <span>Loop</span>
       </span>
     </span>
   )

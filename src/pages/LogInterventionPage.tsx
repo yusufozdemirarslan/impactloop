@@ -576,7 +576,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
       </div>
 
       <aside className="hidden lg:block">
-        <div className="sticky top-[92px]">
+        <div className="sticky top-[76px]">
           <Card as="div" className="p-6">
             <Eyebrow tone="brand">When you&rsquo;ll get a verdict</Eyebrow>
             <div aria-live="polite" className={cx('mt-3 flex items-start gap-3 transition-opacity', copy.loading && 'opacity-60')}>

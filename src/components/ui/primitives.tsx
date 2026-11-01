@@ -318,5 +318,5 @@ export function KeyValue({ label, children }: { label: string; children: ReactNo
 }
 
 export function Container({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx('mx-auto w-full max-w-page px-6 xl:px-10', className)}>{children}</div>
+  return <div className={cx('mx-auto w-full max-w-page px-6 xl:px-0', className)}>{children}</div>
 }

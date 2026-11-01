@@ -51,7 +51,7 @@ function RoleSwitch() {
   return (
     // If the select and "Switch" don't fit side by side on a narrow phone, "Switch" wraps below rather than widening the page.
     <div
-      className="inline-flex max-w-full shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5"
+      className="inline-flex max-w-full shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 lg:border-l lg:border-line-strong lg:pl-5"
       onKeyDown={(e) => {
         // Escape keeps the current role.
         if (e.key !== 'Escape' || busy || choice === user.role) return
@@ -66,7 +66,7 @@ function RoleSwitch() {
           value={choice}
           disabled={busy}
           onChange={(e) => setChoice(e.target.value as Role)}
-          className="h-6 rounded-sm border border-on-dark-muted/40 bg-utility px-1.5 text-sm font-semibold text-on-dark"
+          className="h-6 rounded-sm border-0 border-b-2 border-ink-soft bg-surface px-1.5 text-xs font-semibold normal-case tracking-normal text-ink focus:border-brand"
         >
           {user.roles.map((r) => (
             <option key={r} value={r}>
@@ -81,7 +81,7 @@ function RoleSwitch() {
           type="button"
           onClick={apply}
           disabled={busy}
-          className="h-6 rounded-sm border border-canvas bg-canvas px-2 text-sm font-semibold text-brand-deep hover:bg-brand-tint disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-6 rounded-sm border border-brand bg-brand px-2 font-medium text-ink transition-colors hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50"
         >
           Switch
         </button>
@@ -94,18 +94,19 @@ function UtilityBar() {
   const { meta, user } = useAuth()
   const { pathname } = useLocation()
   return (
-    <div className="no-print bg-utility text-sm text-on-dark-muted">
+    // Gallup's utility bar: white, small tracked capitals, items set apart by thin rules from sm up.
+    <div className="no-print border-b border-line bg-canvas text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
       {/* Below lg the bar wraps instead of overlapping: phones drop the workspace name, never the synthetic label or the date. */}
       <Container className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1.5 py-1.5 sm:gap-x-5 lg:flex-nowrap lg:py-0">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="hidden truncate font-semibold text-on-dark md:inline">{meta.workspace}</span>
-          <span className="shrink-0 rounded-sm border border-on-dark-muted/40 px-1.5 py-px text-2xs font-semibold uppercase tracking-kicker text-on-dark-muted">Synthetic data</span>
+          <span className="hidden truncate text-ink md:inline">{meta.workspace}</span>
+          <span className="shrink-0 rounded-sm border border-ink-soft px-1.5 py-px text-ink">Synthetic data</span>
         </div>
         {/* Every screen shows the current date, phones included (PRD Screens and devices). */}
         <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-          <Calendar className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Current date:</span> <span className="text-on-dark">{formatDate(meta.currentDate)}</span>
+          <Calendar className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Current date:</span> <span className="text-ink">{formatDate(meta.currentDate)}</span>
         </span>
-        <Link to="/library" className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 text-on-dark-muted hover:text-on-dark">
+        <Link to="/library" className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 text-ink no-underline hover:text-brand-strong hover:no-underline lg:border-l lg:border-line-strong lg:pl-5">
           <CircleHelp className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Help</span>
         </Link>
         {/* A role chosen but not switched to is dropped when the page changes. */}
@@ -160,13 +161,13 @@ function Notices() {
   return (
     // On phones the panel spans the header (the bell sits mid-row, so a bell-aligned panel would run off the left edge).
     <div ref={ref} onBlur={onBlur} className="sm:relative">
-      <button ref={button} onClick={toggle} className="relative flex h-9 w-9 items-center justify-center rounded-sm text-ink-soft hover:bg-surface" aria-label={unread ? `${unread} unread notices` : 'Notices'} aria-expanded={open}>
+      <button ref={button} onClick={toggle} className="relative flex h-9 w-9 items-center justify-center rounded-sm text-ink transition-colors hover:bg-surface" aria-label={unread ? `${unread} unread notices` : 'Notices'} aria-expanded={open}>
         <Bell className="h-[18px] w-[18px]" />
         {unread > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-2xs font-bold text-on-dark">{unread}</span>}
       </button>
       {open && (
         <div className="absolute inset-x-4 top-full z-40 mt-2 rounded-sm border border-line bg-canvas shadow-pop sm:inset-x-auto sm:right-0 sm:w-80">
-          <p className="border-b border-line px-4 py-3 text-sm font-semibold text-ink">Notices</p>
+          <p className="eyebrow border-b border-line px-4 py-3">Notices</p>
           {data && data.notifications.length > 0 ? (
             <ul className="max-h-80 divide-y divide-line overflow-y-auto">
               {data.notifications.map((n) => {
@@ -211,7 +212,7 @@ function UserMenu() {
   const { open, setOpen, ref, button, onBlur } = useMenu()
   return (
     <div ref={ref} onBlur={onBlur} className="relative">
-      <button ref={button} onClick={() => setOpen((o) => !o)} className="flex items-center gap-1.5 rounded-sm py-1 pl-1 pr-1.5 hover:bg-surface" aria-expanded={open} aria-label={`${user.name}, ${user.roleLabel}`}>
+      <button ref={button} onClick={() => setOpen((o) => !o)} className="flex items-center gap-1.5 rounded-sm py-1 pl-1 pr-1.5 transition-colors hover:bg-surface" aria-expanded={open} aria-label={`${user.name}, ${user.roleLabel}`}>
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-deep text-xs font-bold text-on-dark">{user.initials}</span>
         <ChevronDown className="h-4 w-4 text-muted" aria-hidden />
       </button>
@@ -252,10 +253,11 @@ function TopNav() {
     nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2
   }, [pathname])
   return (
-    <div className="no-print sticky top-0 z-30 border-b border-line bg-canvas/95 backdrop-blur">
+    // Gallup's sticky nav: solid white, a 1 px rule and its shadow, 52 px tall on a computer.
+    <div className="no-print sticky top-0 z-30 border-b border-line bg-canvas shadow-pop">
       {/* Below lg the nav takes its own full-width row under the logo, scrolling sideways, so phones keep every item (PRD Screens and devices).
           Phones drop the logo's gap and tighten the actions, so the logo and actions share the first row down to 360 px wide. */}
-      <Container className="flex flex-wrap items-center sm:gap-x-4 lg:h-[68px] lg:flex-nowrap xl:gap-x-8">
+      <Container className="flex flex-wrap items-center sm:gap-x-4 lg:h-13 lg:flex-nowrap xl:gap-x-8">
         <Link to={user.home} className="flex h-14 shrink-0 items-center no-underline hover:no-underline lg:h-auto" aria-label="ImpactLoop home">
           <Wordmark />
         </Link>
@@ -270,7 +272,7 @@ function TopNav() {
               to={n.to}
               end={n.to === '/'}
               className={({ isActive }) =>
-                cx('flex h-full shrink-0 items-center whitespace-nowrap border-b-[3px] pt-[3px] text-sm font-semibold no-underline hover:text-ink hover:no-underline', isActive ? 'border-brand text-ink' : 'border-transparent text-ink-soft')
+                cx('flex h-full shrink-0 items-center whitespace-nowrap border-b-[3px] pt-[3px] text-sm no-underline transition-colors hover:text-ink hover:no-underline', isActive ? 'border-brand text-ink' : 'border-transparent text-ink-soft')
               }
             >
               {n.label}
@@ -284,8 +286,8 @@ function TopNav() {
               to="/log"
               title="Log intervention"
               className={cx(
-                'ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-sm border px-2.5 text-sm font-semibold no-underline hover:no-underline xl:px-3.5',
-                quietLog ? 'border-line-strong bg-canvas text-ink hover:border-ink-soft' : 'border-brand-strong bg-brand-strong text-on-dark hover:bg-brand-hover',
+                'ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-sm border border-brand px-2.5 text-xs font-medium uppercase tracking-kicker text-ink no-underline transition-colors hover:no-underline xl:px-3.5',
+                quietLog ? 'bg-canvas hover:bg-surface' : 'bg-brand hover:bg-canvas',
               )}
             >
               <Plus className="h-4 w-4" aria-hidden /> <span className="hidden xl:inline">Log intervention</span>
@@ -302,11 +304,12 @@ function TopNav() {
 function Footer() {
   const { meta } = useAuth()
   return (
-    <footer className="mt-24 bg-utility text-on-dark-muted">
+    // Gallup's footer: white under a full-width green rule.
+    <footer className="mt-24 border-t-4 border-brand bg-canvas text-ink-soft">
       <Container className="py-10">
-        <Wordmark inverted />
-        <div className="mt-6 border-t border-on-dark-muted/25 pt-6 text-sm leading-relaxed">
-          <p className="font-semibold text-on-dark">All data shown is synthetic: a fictional bank&rsquo;s contact centers with no real employees.</p>
+        <Wordmark />
+        <div className="mt-6 max-w-4xl border-t border-line pt-6 text-sm leading-relaxed">
+          <p className="font-semibold text-ink">All data shown is synthetic: a fictional bank&rsquo;s contact centers with no real employees.</p>
           <p className="mt-1">ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. {meta.gallupNotice}</p>
         </div>
       </Container>
@@ -321,7 +324,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [pathname])
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:bg-canvas focus:p-2">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-sm focus:bg-canvas focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:shadow-pop">
         Skip to content
       </a>
       <UtilityBar />

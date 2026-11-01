@@ -242,7 +242,7 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false 
             <Flag className="h-3.5 w-3.5" /> Flagged for review
           </span>
         ) : (
-          <button onClick={() => setFlagging((f) => !f)} className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-sm border border-line-strong px-2.5 transition-colors hover:border-ink-soft" aria-expanded={flagging}>
+          <button onClick={() => setFlagging((f) => !f)} className="inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-2xs font-medium uppercase tracking-kicker text-brand-strong transition-colors hover:bg-brand-tint sm:ml-1" aria-expanded={flagging}>
             <Flag className="h-3.5 w-3.5" /> Flag with a reason
           </button>
         )}

@@ -31,7 +31,8 @@ const C = {
 const axisTick = { fill: C.muted, fontSize: 12 }
 
 /** Round, evenly spaced ticks covering [from, to] (steps of 1, 2, 2.5 or 5 times a power of ten), as on Gallup News; never below zero. */
-function niceTicks(from: number, to: number) {
+function niceTicks(lowest: number, to: number) {
+  const from = Math.max(0, lowest)
   const span = to - from || 1
   const magnitude = 10 ** Math.floor(Math.log10(span / 4))
   const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= span / 4)!
@@ -123,7 +124,7 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
         <ResponsiveContainer width="100%" height="100%">
           <LineChart accessibilityLayer={false} data={chart.points} margin={{ top: 18, right: 16, bottom: 4, left: 0 }}>
             <CartesianGrid stroke={C.grid} vertical={false} />
-            {after.length > 0 && <ReferenceArea x1={after[0].label} x2={after[after.length - 1].label} fill={C.tint} fillOpacity={1} ifOverflow="extendDomain" label={{ value: 'After quarters', position: 'insideTopRight', fill: C.muted, fontSize: 11 }} />}
+            {after.length > 0 && <ReferenceArea x1={after[0].label} x2={after[after.length - 1].label} fill={C.tint} fillOpacity={1} ifOverflow="extendDomain" label={{ value: 'After quarters', position: 'insideTopRight', fill: C.muted, fontSize: 12 }} />}
             <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={{ stroke: C.grid }} />
             <YAxis
               // Every measure here is a rate, score or index, so the axis never runs below zero.
@@ -137,7 +138,7 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
             />
             {chart.baselineAverage !== null && <ReferenceLine y={chart.baselineAverage} stroke={C.baseline} strokeDasharray="1 3" strokeLinecap="round" strokeWidth={1.5} />}
             {chart.startQuarter && (
-              <ReferenceLine x={chart.startQuarter} stroke={C.ink} strokeWidth={1} label={{ value: 'Start', position: 'top', fill: C.ink, fontSize: 11, fontWeight: 600 }} />
+              <ReferenceLine x={chart.startQuarter} stroke={C.ink} strokeWidth={1} label={{ value: 'Start', position: 'top', fill: C.ink, fontSize: 12, fontWeight: 600 }} />
             )}
             <Tooltip
               contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }}

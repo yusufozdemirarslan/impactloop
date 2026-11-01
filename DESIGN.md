@@ -184,6 +184,8 @@ These are enforced by `tests/parity`:
   - IDs, `data-*` attributes, or the meaning of any label.
 - **Don't add, remove, merge or reorder** screens, sections or controls.
 - **Existing content** may be restyled, but not hidden or reworded. Typo and capitalization fixes are the only wording changes, and each one is listed in the change's report.
-- **The records are frozen:**
-  - `tests/parity/baseline` (ARIA snapshots, control inventories and axe results) is never updated to make a test pass.
-  - A difference means usage changed, so revert it.
+- **The records change only with an approved change (D63):**
+  - A looks-only change leaves `tests/parity/baseline` (ARIA snapshots, control inventories and axe results) as it is, and a record is never updated to make a test pass. A difference means usage changed, so revert it.
+  - A behavior, ARIA or copy change the owner approved item by item (D62) re-records only the screens it touches: `npm run parity:rerecord -- <screen keys>` (a key is a screen at both sizes, or one record such as `hrbp-menu-phone`). It prints which records changed. The records go in their own commit after the code commit, `test(parity): re-record <screens> for <ID>`, whose message lists every changed record, and `npm run test:parity` must pass on the result.
+  - Axe counts may only go down. PRD wording changes only as CNT-03's approved list allows.
+  - Administration's "Last sign-in" date comes from the real clock, so its records match it with a pattern. A re-record writes the day's date, and the suite fails until the pattern is restored by hand (`design-review/BASELINE.md`).

@@ -3,8 +3,9 @@ import { defineConfig } from '@playwright/test'
 import { VIEWPORTS } from './support'
 
 // Functional-parity suite for the Gallup UI redesign (design-review/): looks may change, what each screen contains and
-// how it is used may not. A production build on its own copy of the parity database (prepare-db.ts), on port 3300.
-// The AI key is a dummy, so nothing reaches the model; Ask replays stored answers. Run: npm run test:parity
+// how it is used may not, unless the owner approved the change, which then re-records its screens (npm run
+// parity:rerecord, D63). A production build on a parity database seeded afresh for the run (prepare-db.ts), on port
+// 3300. The AI key is a dummy, so nothing reaches the model; Ask replays stored answers. Run: npm run test:parity
 const PORT = 3300
 
 export default defineConfig({

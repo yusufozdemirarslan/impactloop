@@ -15,16 +15,18 @@ ImpactLoop must read as a Gallup product. `DESIGN.md` has the sources and ration
   - which sections or controls exist.
 - **Restyle, never hide or reword.** Typo and capitalization fixes are the only wording changes allowed; list each one in the change's report.
 - **Decorative, `aria-hidden` glyphs** (icons, index numbers) may be restyled or replaced.
+- **Approved changes are the one exception:** a behavior, ARIA or copy change the owner approved item by item (D62) may change the items above, and re-records the parity records of only the screens it touches (D63). PRD wording changes only as CNT-03's approved list allows.
 - **Verify every change:**
 
   ```bash
   npm run build && npm run lint:content && npm run typecheck
-  npm run test:parity                                  # ARIA snapshots, control inventories, axe: must stay identical
+  npm run test:parity                                  # ARIA snapshots, control inventories, axe: a looks-only change keeps them identical
   npm test                                             # the project's check; it resets db/verify-scratch.db, never db/impactloop.db
   npm run design:shoot -- after [filter]               # screenshots at 1440 and 390 into design-review/after/
+  npm run parity:rerecord -- <screen keys>             # approved changes only: re-records those screens, then prints what changed
   ```
 
-  Never update `tests/parity/baseline`. A difference there means usage changed, so revert it. Look at the screenshots; don't judge a screen from code alone.
+  A looks-only change never updates `tests/parity/baseline`: a difference there means usage changed, so revert it. An approved change re-records only its own screens (a key is a screen at both sizes, or one record such as `hrbp-menu-phone`), in its own commit after the code commit: `test(parity): re-record <screens> for <ID>`, listing every changed record. `npm run test:parity` must pass on the result, and axe counts may only go down. Look at the screenshots; don't judge a screen from code alone.
 
 ## 2. Tokens (use these only)
 

@@ -1,0 +1,84 @@
+// Checks on the parity records that need no browser (tests/parity/records.ts): which axe rules got worse, the guard on
+// Administration's real-clock sign-in date, and the Playwright runs npm run parity:rerecord makes, matched the way
+// Playwright matches a filter (a case-insensitive pattern tested against "project file title").
+import { readdirSync, readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { literalSignInDates, newViolations, rerecordRuns, type Violation } from '../../tests/parity/records'
+
+const ARIA = new URL('../parity/baseline/aria/', import.meta.url)
+const SCREENS = ['hrbp-home', 'hrbp-ask', 'hrbp-ask-verdict', 'hrbp-ask-decline', 'hrbp-log', 'hrbp-log-problems', 'hrbp-menu', 'admin-menu', 'admin-admin', 'hrbp-intervention-IL-1042']
+const rule = (id: string, nodes: number): Violation => ({ id, impact: 'serious', nodes, targets: Array.from({ length: nodes }, (_, i) => `#n${i}`) })
+
+/** The tests a run's filter selects among `titles` ("project file title"), as Playwright's --grep does. */
+function selected(grep: string | undefined, titles: string[]) {
+  if (!grep) return titles
+  const re = new RegExp(grep, 'gi')
+  return titles.filter((t) => {
+    re.lastIndex = 0
+    return re.test(t)
+  })
+}
+const screenTitles = (project: string) => SCREENS.map((k) => `${project} screens.spec.ts ${k}`)
+const NOTICE_TITLES = ['notice notice.spec.ts desktop sign-in page and data-use notice (desktop)', 'notice notice.spec.ts phone sign-in page and data-use notice (phone)']
+
+describe('axe against a record', () => {
+  it('reports a rule with more failing elements than recorded, and a rule the record did not have', () => {
+    const before = [rule('label-content-name-mismatch', 1), rule('target-size', 2)]
+    expect(newViolations([rule('label-content-name-mismatch', 1), rule('target-size', 3)], before).map((v) => v.id)).toEqual(['target-size'])
+    expect(newViolations([rule('label-content-name-mismatch', 1), rule('color-contrast', 1)], before).map((v) => v.id)).toEqual(['color-contrast'])
+    expect(newViolations([rule('target-size', 1)], before)).toEqual([])
+  })
+})
+
+describe("Administration's sign-in date in a record", () => {
+  const row = (when: string) => `      - row "Jordan Ellery (you) jordan.ellery@example.com Last sign-in ${when} Every role":\n`
+
+  it('passes the pattern the committed records use, the app date, and an account that never signed in', () => {
+    expect(literalSignInDates(readFileSync(new URL('admin-admin-desktop.yml', ARIA), 'utf8'))).toEqual([])
+    expect(literalSignInDates(row('Oct 26, 2026'))).toEqual([])
+    expect(literalSignInDates('        - cell "Alex Rivers alex.rivers@example.com Never signed in"\n')).toEqual([])
+  })
+
+  it('fails a real-clock date, as a re-record writes it', () => {
+    expect(literalSignInDates(row('Nov 1, 2026') + row('Dec 14, 2026'))).toEqual(['Nov 1, 2026', 'Dec 14, 2026'])
+  })
+
+  it('finds no literal sign-in date in any committed record', () => {
+    const found = readdirSync(ARIA).flatMap((f) => literalSignInDates(readFileSync(new URL(f, ARIA), 'utf8')).map((d) => `${f}: ${d}`))
+    expect(found).toEqual([])
+  })
+})
+
+describe('the re-record command', () => {
+  it('refuses an empty list and a screen it does not know', () => {
+    expect(() => rerecordRuns([], SCREENS)).toThrow(/Name the screens to re-record/)
+    expect(() => rerecordRuns(['hrbp-home', 'hrbp-homes', 'ask'], SCREENS)).toThrow(/No screen called hrbp-homes, ask\./)
+  })
+
+  it('re-records a screen at both sizes, and no screen whose key merely starts the same way', () => {
+    const [run, ...more] = rerecordRuns(['hrbp-ask', 'hrbp-log'], SCREENS)
+    expect(more).toEqual([])
+    expect(run.projects).toEqual(['desktop', 'phone'])
+    expect(run.records).toEqual(['hrbp-ask-desktop', 'hrbp-ask-phone', 'hrbp-log-desktop', 'hrbp-log-phone'])
+    const titles = [...screenTitles('desktop'), ...screenTitles('phone')]
+    expect(selected(run.grep, titles)).toEqual(['desktop screens.spec.ts hrbp-ask', 'desktop screens.spec.ts hrbp-log', 'phone screens.spec.ts hrbp-ask', 'phone screens.spec.ts hrbp-log'])
+    // Playwright may also prefix the root suite's empty title.
+    expect(selected(run.grep, [' desktop screens.spec.ts hrbp-ask', ' desktop screens.spec.ts hrbp-ask-verdict'])).toEqual([' desktop screens.spec.ts hrbp-ask'])
+  })
+
+  it('re-records one size when the key names a record, without repeating a record named twice', () => {
+    const [run] = rerecordRuns(['admin-admin-phone', 'hrbp-menu', 'hrbp-menu-desktop'], SCREENS)
+    expect(run.projects).toEqual(['desktop', 'phone'])
+    expect(run.records).toEqual(['admin-admin-phone', 'hrbp-menu-desktop', 'hrbp-menu-phone'])
+    expect(selected(run.grep, [...screenTitles('desktop'), ...screenTitles('phone')])).toEqual(['desktop screens.spec.ts hrbp-menu', 'phone screens.spec.ts hrbp-menu', 'phone screens.spec.ts admin-admin'])
+  })
+
+  it('runs the notice project only for the sign-in page and the data-use notice, on its own and first', () => {
+    const runs = rerecordRuns(['hrbp-home', 'welcome-phone'], SCREENS)
+    expect(runs.map((r) => r.projects)).toEqual([['notice'], ['desktop', 'phone']])
+    expect(runs[0].records).toEqual(['login-phone', 'welcome-phone'])
+    expect(selected(runs[0].grep, NOTICE_TITLES)).toEqual([NOTICE_TITLES[1]])
+    const [both] = rerecordRuns(['login'], SCREENS)
+    expect(both).toEqual({ projects: ['notice'], grep: undefined, records: ['login-desktop', 'welcome-desktop', 'login-phone', 'welcome-phone'] })
+  })
+})

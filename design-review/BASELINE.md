@@ -43,14 +43,14 @@ The suite lives in `tests/parity/` and runs on its own scratch database. That da
 Results on the untouched app:
 
 - **Records:** all 90 matched on a second run, so they are stable.
-- **One edit before freezing:** Administration's "Last sign-in" shows the real date, so that date alone is matched by a pattern.
+- **One edit before freezing:** Administration's "Last sign-in" shows the real date, so that date alone is matched by a pattern. A re-record writes the day's date literally, and the suite then fails (`tests/parity/records.ts`) until the pattern is restored by hand, as in the committed `admin-admin-desktop.yml` and `admin-admin-phone.yml`.
 - **Flows:** all pass.
 - **Mutation checks:**
   - Renaming one nav item failed both the ARIA snapshot and the inventory.
   - Renaming "Sign out" failed the screen.
   - A looks-only change to the eyebrow style passed.
 
-The records are frozen. A difference means a change in what a screen contains or how it is used, and the change must be reverted. Records are never updated to make a test pass.
+The records were frozen for the redesign: a difference means a change in what a screen contains or how it is used, and a looks-only change that makes one is reverted. Records are never updated to make a test pass. Since D63 (November 1, 2026), a behavior, ARIA or copy change the owner approved (D62) re-records the records of only the screens it touches, with `npm run parity:rerecord -- <screen keys>`, in its own commit after the code commit, so `git log -- tests/parity/baseline` lists every re-record with the change it belongs to. Axe counts may only go down.
 
 ## Accessibility baseline (axe)
 

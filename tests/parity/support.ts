@@ -1,7 +1,9 @@
 // Shared setup for the parity suite (playwright.config.ts): the screens it checks, sign-in, waiting for a screen to
 // settle, and the three records each screen is compared against: its ARIA snapshot, its interactive-element
 // inventory and its axe violations. The records were taken on the untouched app before the Gallup UI redesign
-// (tag pre-gallup-ui) and are frozen: a difference means a change in what a screen contains or how it is used.
+// (tag pre-gallup-ui). A difference means a change in what a screen contains or how it is used: a looks-only change
+// that makes one is reverted. A change the owner approved (D62) re-records only the screens it touches, with
+// npm run parity:rerecord -- <screen keys>, in its own commit (D63).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,8 +12,9 @@ import axe from 'axe-core'
 import { expect, type Page } from '@playwright/test'
 import { DEMO_ACCOUNTS } from '../../server/services/accounts'
 import type { Role } from '../../shared/domain'
+import { literalSignInDates, newViolations, type Violation } from './records'
 
-/** PARITY_UPDATE=1 records the baseline instead of comparing; used once, on the untouched app. */
+/** PARITY_UPDATE=1 records instead of comparing. npm run parity:rerecord sets it for the screens it names; never set it for a whole run. */
 export const UPDATE = process.env.PARITY_UPDATE === '1'
 export const DEMO = DEMO_ACCOUNTS[0]
 /** Conversations stored in fixtures/ask-conversations.json: a Team C verdict and a declined question. */
@@ -179,13 +182,6 @@ export async function inventory(page: Page): Promise<Control[]> {
   }, INTERACTIVE)
 }
 
-export interface Violation {
-  id: string
-  impact: string
-  nodes: number
-  targets: string[]
-}
-
 /** axe violations for WCAG 2.0, 2.1 and 2.2 A and AA, one entry per rule. */
 export async function axeViolations(page: Page): Promise<Violation[]> {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
@@ -194,25 +190,28 @@ export async function axeViolations(page: Page): Promise<Violation[]> {
     .sort((a, b) => a.id.localeCompare(b.id))
 }
 
-/** Rules with more failing elements than the baseline had (a rule absent from the baseline had none). */
-export const newViolations = (now: Violation[], before: Violation[]) => now.filter((v) => v.nodes > (before.find((b) => b.id === v.id)?.nodes ?? 0))
+const SIGN_IN_DATE = `Administration's "Last sign-in" date is literal in this record, so it fails from the next day: restore the pattern the committed record uses (design-review/BASELINE.md)`
 
 /**
  * Records (PARITY_UPDATE=1) or checks one screen: its whole-page ARIA snapshot must match exactly (deep-equal: any
  * control or text added, removed, renamed or moved fails), its inventory must be identical, and axe may find no
- * violation the baseline did not have.
+ * violation the baseline did not have. Either way, a record holding a real-clock sign-in date fails.
  */
 export async function checkScreen(page: Page, name: string) {
   await freeze(page)
   const controls = await inventory(page)
   const violations = await axeViolations(page)
   if (UPDATE) {
-    baseline.write('aria', `${name}.yml`, `${await page.locator('body').ariaSnapshot()}\n`)
+    const recorded = `${await page.locator('body').ariaSnapshot()}\n`
+    baseline.write('aria', `${name}.yml`, recorded)
     baseline.write('inventory', `${name}.json`, `${JSON.stringify(controls, null, 1)}\n`)
     baseline.write('axe', `${name}.json`, `${JSON.stringify(violations, null, 1)}\n`)
+    expect(literalSignInDates(recorded), `${name}: ${SIGN_IN_DATE}`).toEqual([])
     return
   }
-  await expect.soft(page.locator('body'), `${name}: ARIA snapshot`).toMatchAriaSnapshot(`- /children: deep-equal\n${baseline.read('aria', `${name}.yml`)}`)
+  const aria = baseline.read('aria', `${name}.yml`)
+  expect.soft(literalSignInDates(aria), `${name}: ${SIGN_IN_DATE}`).toEqual([])
+  await expect.soft(page.locator('body'), `${name}: ARIA snapshot`).toMatchAriaSnapshot(`- /children: deep-equal\n${aria}`)
   expect.soft(controls, `${name}: interactive elements`).toEqual(JSON.parse(baseline.read('inventory', `${name}.json`)) as Control[])
   expect.soft(newViolations(violations, JSON.parse(baseline.read('axe', `${name}.json`)) as Violation[]), `${name}: axe violations beyond the baseline`).toEqual([])
 }

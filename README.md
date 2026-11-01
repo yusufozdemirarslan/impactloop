@@ -34,7 +34,7 @@ npm run ai:spend      # real AI spending on this computer, by month
 ```
 
 - **Fast check:** resets a scratch database (`db/verify-scratch.db`, never `db/impactloop.db`), then runs the type check, content check, data check, unit and integration tests, two live-model questions (the smoke test and IL-1042), Chromium end-to-end without the tests that ask the live model (tagged `@live`), and parity when a file that can change a screen differs from `main` (`src`, `shared`, `server`, `data`, `db/migrations`, `public`, `tests/parity`, `index.html`, `vite.config.ts`, the package files or `scripts/reset-db.ts`, committed or not).
-- **Full check:** everything on Chromium and Firefox with every live-model question, about 40 (the smoke test, 19 ground-truth questions and 10 Ask questions in each browser), then parity and the evaluation suite's 198 questions. The end-to-end live-model tests get one retry, which helps only when the AI service failed.
+- **Full check:** everything on Chromium and Firefox with every live-model question, about 40 (the smoke test, 19 ground-truth questions and 10 Ask questions in each browser), then parity and the evaluation suite's 198 questions. The end-to-end live-model tests get one retry, for an AI service failure: a retried question gets its stored answer back, so a wrong answer fails again, but a withheld answer is never stored, so the retry asks the model again.
 - **AI spending:** each call the app's meter makes through the real Azure client is also logged in `reports/ai-spend.jsonl` (gitignored), whichever database metered it; `npm run ai:spend` totals it by month. The figures are estimates at the configured token prices, not the Azure bill.
 
 Before a long run (low memory stops the browser checks):

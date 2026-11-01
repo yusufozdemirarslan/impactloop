@@ -180,8 +180,8 @@ test('a failed role switch keeps the current role and says why', async ({ page }
 })
 
 test.describe('live model', { tag: '@live' }, () => {
-  // One retry, which helps only when the AI service failed: a question that got an answer gets the same stored answer
-  // back on the retry (FR-19), so a wrong answer still fails.
+  // One retry, for an AI service failure. Any answer but a withheld one comes back from the cache on the retry (FR-19),
+  // so a wrong answer still fails; a withheld answer is not stored, so the retry asks again (the eval counts those).
   test.describe.configure({ retries: 1 })
 
   test('as HR business partner, Ask answers with a verdict and its chart', async ({ page }) => {

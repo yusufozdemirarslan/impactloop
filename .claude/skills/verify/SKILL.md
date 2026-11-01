@@ -17,14 +17,14 @@ Run from the repo root in PowerShell.
   npm run verify:full
   ```
 
-Both print a PASS/FAIL table and exit non-zero on any failure. Step 1 resets a scratch database, `db/verify-scratch.db` (`VERIFY_DATABASE_URL` picks another), never `db/impactloop.db`, so your local data survives. Only the full check's live-model end-to-end tests get a retry (one, which helps only when the AI service failed: a retried question gets its stored answer back); everything else runs once.
+Both print a PASS/FAIL table and exit non-zero on any failure. Step 1 resets a scratch database, `db/verify-scratch.db` (`VERIFY_DATABASE_URL` picks another), never `db/impactloop.db`, so your local data survives. Only the full check's live-model end-to-end tests get a retry (one, for an AI service failure: a retried question gets its stored answer back, so a wrong answer fails again, but a withheld answer is never stored, so the retry asks the model again); everything else runs once.
 
 ## Before a long run
 
 Low free memory stops Playwright workers ("worker process exited unexpectedly", exit code 3221225794). Before `npm test`, the full check or `npm run test:parity`:
 
 1. Close Chrome and Edge, and stop the VS Code Playwright test server.
-2. Check free memory: `(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB` (GB). Under 4 GB, the checks warn and browser steps may stop; if one does, wait a minute and run it again.
+2. Check free memory: `(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB` (GB). Under 4 GB, `npm test` and the full check warn, and browser steps may stop; if one does, wait a minute and run it again.
 3. Run one check at a time: never parity, end-to-end and the eval together (`npm test` runs its steps one after another).
 4. Nothing may listen on ports 3100, 3101 or 3300 (the test servers). Keep the dev server (port 3000) stopped during long runs, and start it with `npm run dev` only when you want to use the app.
 

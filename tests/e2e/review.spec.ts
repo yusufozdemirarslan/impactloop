@@ -7,8 +7,8 @@ import { askQuestion, storeAnswer } from './helpers'
 const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Team C?'
 
 test.describe('live model', { tag: '@live' }, () => {
-  // One retry, which helps only when the AI service failed. Running first keeps the question on the stored answer the
-  // planted Ask test just got, when nothing has changed the data since.
+  // One retry, for an AI service failure (a withheld answer is not stored, so the retry asks again). Running first keeps
+  // the question on the stored answer the planted Ask test just got, when nothing has changed the data since.
   test.describe.configure({ retries: 1 })
 
   test('a live answer can be flagged for review', async ({ page }) => {

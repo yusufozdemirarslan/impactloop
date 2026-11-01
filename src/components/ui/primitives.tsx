@@ -26,7 +26,7 @@ export function Card({ children, className, as: As = 'section' }: { children: Re
 
 export function CardHeader({ eyebrow, title, action, className }: { eyebrow?: ReactNode; title: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={cx('flex items-start justify-between gap-4 border-b border-line px-6 py-4', className)}>
+    <div className={cx('flex items-end justify-between gap-4 border-b border-line px-6 py-4', className)}>
       <div className="min-w-0">
         {/* A quiet line, not a kicker: Gallup puts no capitals above a section title. */}
         {eyebrow && <p className="mb-1 text-xs font-semibold text-muted">{eyebrow}</p>}
@@ -42,7 +42,7 @@ const btnClasses: Record<BtnVariant, string> = {
   // Gallup's buttons: green with black text (5.9:1), or white with a green rule; both in tracked capitals.
   primary: 'border-brand bg-brand text-ink hover:bg-canvas',
   secondary: 'border-brand bg-canvas text-ink hover:bg-surface',
-  ghost: 'border-transparent bg-transparent text-brand-strong hover:bg-brand-tint',
+  ghost: 'border-transparent bg-transparent text-brand-strong underline-offset-4 hover:bg-brand-tint hover:underline',
   inverse: 'border-brand bg-brand text-ink hover:bg-canvas',
 }
 
@@ -142,8 +142,12 @@ export function StatTile({ label, value, sub, link, linkText }: { label: string;
       <Eyebrow>{label}</Eyebrow>
       {/* Gallup's key-number treatment: the serif figure on a pale green highlight. */}
       <p className="tabular mt-2 w-fit bg-[linear-gradient(transparent_55%,var(--color-brand-tint-strong)_55%)] font-serif text-5xl font-semibold leading-none text-ink">{value}</p>
-      <p className="mt-2 min-h-[42px] text-sm leading-snug text-ink-soft">{sub}</p>
-      {link && linkText && <TextLink to={link} className="mt-2">{linkText}</TextLink>}
+      <p className="my-2 text-sm leading-snug text-ink-soft">{sub}</p>
+      {link && linkText && (
+        <TextLink to={link} className="mt-auto self-start">
+          {linkText}
+        </TextLink>
+      )}
     </div>
   )
 }

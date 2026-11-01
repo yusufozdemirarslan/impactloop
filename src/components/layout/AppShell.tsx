@@ -161,13 +161,13 @@ function Notices() {
   return (
     // On phones the panel spans the header (the bell sits mid-row, so a bell-aligned panel would run off the left edge).
     <div ref={ref} onBlur={onBlur} className="sm:relative">
-      <button ref={button} onClick={toggle} className="relative flex h-9 w-9 items-center justify-center rounded-sm text-ink transition-colors hover:bg-surface" aria-label={unread ? `${unread} unread notices` : 'Notices'} aria-expanded={open}>
+      <button ref={button} onClick={toggle} className="relative flex h-9 w-9 items-center justify-center rounded-sm text-ink transition-colors hover:bg-surface aria-expanded:bg-surface" aria-label={unread ? `${unread} unread notices` : 'Notices'} aria-expanded={open}>
         <Bell className="h-[18px] w-[18px]" />
         {unread > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-2xs font-bold text-on-dark">{unread}</span>}
       </button>
       {open && (
         <div className="absolute inset-x-4 top-full z-40 mt-2 rounded-sm border border-line bg-canvas shadow-pop sm:inset-x-auto sm:right-0 sm:w-80">
-          <p className="eyebrow border-b border-line px-4 py-3">Notices</p>
+          <p className="border-b border-line px-4 py-3 text-sm font-semibold text-ink">Notices</p>
           {data && data.notifications.length > 0 ? (
             <ul className="max-h-80 divide-y divide-line overflow-y-auto">
               {data.notifications.map((n) => {
@@ -212,7 +212,7 @@ function UserMenu() {
   const { open, setOpen, ref, button, onBlur } = useMenu()
   return (
     <div ref={ref} onBlur={onBlur} className="relative">
-      <button ref={button} onClick={() => setOpen((o) => !o)} className="flex items-center gap-1.5 rounded-sm py-1 pl-1 pr-1.5 transition-colors hover:bg-surface" aria-expanded={open} aria-label={`${user.name}, ${user.roleLabel}`}>
+      <button ref={button} onClick={() => setOpen((o) => !o)} className="flex items-center gap-1.5 rounded-sm py-1 pl-1 pr-1.5 transition-colors hover:bg-surface aria-expanded:bg-surface" aria-expanded={open} aria-label={`${user.name}, ${user.roleLabel}`}>
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-deep text-xs font-bold text-on-dark">{user.initials}</span>
         <ChevronDown className="h-4 w-4 text-muted" aria-hidden />
       </button>
@@ -222,7 +222,7 @@ function UserMenu() {
           <p className="text-sm text-muted">{user.roleLabel}</p>
           <p className="mt-2 text-sm text-ink-soft">{user.scope}</p>
           <p className="mt-3 border-t border-line pt-3 text-sm text-ink-soft">ImpactLoop information never feeds ratings, rankings, or pay.</p>
-          <button onClick={signOut} className="mt-3 text-sm font-semibold text-brand-strong">
+          <button onClick={signOut} className="mt-2 inline-flex min-h-6 items-center text-sm font-semibold text-brand-strong transition-colors hover:text-brand-hover hover:underline">
             Sign out
           </button>
         </div>

@@ -46,7 +46,8 @@ export function TierBadge({ a }: { a: ShownAssessment }) {
 }
 
 const LEVELS: Confidence[] = ['Low', 'Moderate', 'High']
-export function ConfidenceMeter({ confidence, showLabel = true }: { confidence?: Confidence; showLabel?: boolean }) {
+/** `sm` keeps the label below the verdict's weight in result rows. */
+export function ConfidenceMeter({ confidence, showLabel = true, size = 'md' }: { confidence?: Confidence; showLabel?: boolean; size?: 'sm' | 'md' }) {
   if (!confidence) return <span className="text-xs text-muted">No confidence level: no verdict</span>
   const n = LEVELS.indexOf(confidence) + 1
   return (
@@ -56,7 +57,7 @@ export function ConfidenceMeter({ confidence, showLabel = true }: { confidence?:
           <span key={i} className={cx('w-[5px]', i <= n ? 'bg-ink' : 'bg-line-strong')} style={{ height: 6 + i * 4 }} />
         ))}
       </span>
-      {showLabel && <span className="whitespace-nowrap text-sm font-semibold text-ink">{confidence} confidence</span>}
+      {showLabel && <span className={cx('whitespace-nowrap font-semibold', size === 'sm' ? 'text-xs text-ink-soft' : 'text-sm text-ink')}>{confidence} confidence</span>}
     </span>
   )
 }

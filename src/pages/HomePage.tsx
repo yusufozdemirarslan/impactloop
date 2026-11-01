@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { AlertCircle, ArrowRight, Ban, ChevronDown, CircleHelp, ClipboardCheck, EyeOff, Tag, X } from 'lucide-react'
+import { AlertCircle, Ban, ChevronDown, ChevronRight, CircleHelp, ClipboardCheck, EyeOff, Tag, X } from 'lucide-react'
 import { screenForPath } from '../../shared/access'
 import type { DashboardDto, FirstRunStep, ShownAssessment, ShownIntervention, StartHereDto, TeamDashboardDto, UnitDashboardDto } from '../types'
 import { useApi } from '../lib/api'
@@ -31,9 +31,9 @@ function Band({ label, title, to, cta }: { label: string; title: string; to: str
   return (
     <section aria-label={label} className="mt-14 bg-brand-deep text-on-dark">
       <Container className="grid grid-cols-1 items-center gap-x-10 gap-y-4 py-7 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <h2 className="max-w-3xl font-serif text-2xl font-semibold leading-snug !text-on-dark sm:text-3xl">{title}</h2>
+        <h2 className="max-w-3xl text-balance font-serif text-2xl font-semibold leading-snug !text-on-dark sm:text-3xl">{title}</h2>
         <ButtonLink to={to} variant="inverse" className="justify-self-start">
-          {cta} <ArrowRight className="h-4 w-4" aria-hidden />
+          {cta} <ChevronRight className="h-4 w-4" aria-hidden />
         </ButtonLink>
       </Container>
     </section>
@@ -58,7 +58,7 @@ function WorkHome({ d }: { d: TeamDashboardDto }) {
         <KpiTiles d={d} paused={paused} />
       </Container>
       {user.canAsk && <Band label="Ask ImpactLoop" title="Did your last intervention make a difference?" to="/ask" cta="Ask a question" />}
-      <Container className="grid grid-cols-1 gap-8 pt-14 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <Container className="grid grid-cols-1 gap-8 pt-14 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
         <LatestResults recent={d.recent} />
         <NeedsAttention notices={d.notices} />
       </Container>
@@ -110,10 +110,10 @@ function StartHere({ example }: { example: StartHereDto }) {
     }
   }
   return (
-    <section ref={ref} aria-label="Start here" className="mb-10 rounded-sm border-l-[3px] border-l-brand bg-brand-tint px-5 py-5 sm:px-6">
+    <section ref={ref} aria-label="Start here" className="mb-10 border-l-[3px] border-l-brand bg-brand-tint px-5 py-5 sm:px-6">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <Eyebrow tone="brand">Start here</Eyebrow>
+          <p className="text-xs font-semibold text-muted">Start here</p>
           <h2 className="mt-1 font-serif text-xl leading-tight text-ink">Follow one example through ImpactLoop</h2>
         </div>
         <Button variant="ghost" size="sm" onClick={dismiss} className="shrink-0">
@@ -123,8 +123,8 @@ function StartHere({ example }: { example: StartHereDto }) {
       <ol className="mt-4 grid grid-cols-1 gap-x-8 gap-y-4 lg:grid-cols-3">
         {steps.map((s, i) => (
           <li key={s.to} className="flex gap-3">
-            <span className="font-serif text-base leading-5 text-brand-strong" aria-hidden>
-              {String(i + 1).padStart(2, '0')}
+            <span className="font-serif text-lg font-semibold leading-5 text-brand-strong" aria-hidden>
+              {i + 1}
             </span>
             <span className="min-w-0">
               <span className="block text-sm leading-5 text-ink-soft">{s.label}</span>
@@ -247,7 +247,7 @@ function ResultRow({ iv }: { iv: ShownIntervention }) {
         </div>
         <div className="sm:text-right">
           {a.confidence ? (
-            <ConfidenceMeter confidence={a.confidence} />
+            <ConfidenceMeter confidence={a.confidence} size="sm" />
           ) : (
             a.earliestVerdictDate && <p className="text-xs text-muted">Earliest verdict {formatShortDate(a.earliestVerdictDate)}</p>
           )}
@@ -314,16 +314,16 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
     table.querySelector('summary')?.focus({ preventScroll: true })
   }, [hash, key])
   return (
-    <details ref={ref} id={DASHBOARD_ID} open={rows.length <= 6} className="group mt-14 scroll-mt-28 rounded-sm border border-line bg-canvas">
+    <details ref={ref} id={DASHBOARD_ID} open={rows.length <= 6} className="group mt-14 scroll-mt-28 border border-line bg-canvas">
       <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
-          <span className="eyebrow mb-1 block">Intervention dashboard</span>
+          <span className="mb-1 block text-xs font-semibold text-muted">Intervention dashboard</span>
           <span className="block font-serif text-xl leading-tight text-ink">{title}</span>
           <span className="mt-1 block text-sm text-muted">
             {plural(rows.length, 'team')} · Listed alphabetically. Teams cannot be sorted, ranked, or scored.
           </span>
         </span>
-        <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-strong">
+        <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-2xs font-medium uppercase tracking-kicker text-brand-strong">
           <span className="group-open:hidden">Show</span>
           <span className="hidden group-open:inline">Hide</span>
           <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
@@ -333,7 +333,7 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
         <EmptyState className="m-6" title="No teams in your scope" text="Your account has no teams assigned yet. Ask an administrator to assign your teams." />
       ) : (
         <div className="overflow-x-auto border-t border-line">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <table className="w-full min-w-4xl text-left text-sm">
             <thead className="border-b border-ink text-xs text-ink">
               <tr>
                 <th scope="col" className="px-6 py-3 font-semibold">
@@ -351,7 +351,7 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
                 <th scope="col" className="px-3 py-3 font-semibold">
                   Logging
                 </th>
-                <th scope="col" className="px-6 py-3 font-semibold">
+                <th scope="col" className="px-6 py-3 text-right font-semibold">
                   Overdue
                 </th>
               </tr>
@@ -371,7 +371,7 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
 function TeamRowView({ row, annual }: { row: TeamRow; annual: string }) {
   const { team, latest } = row
   return (
-    <tr className="hover:bg-surface">
+    <tr className="align-top hover:bg-surface">
       <th scope="row" className="px-6 py-3 text-left font-normal">
         <Link to={`/teams/${team.id}`} className="font-semibold">
           {team.name}
@@ -389,26 +389,26 @@ function TeamRowView({ row, annual }: { row: TeamRow; annual: string }) {
         <>
           <td className="px-3 py-3">
             {row.interventions.map((iv) => (
-              <Link key={iv.id} to={`/interventions/${iv.id}`} className="block text-sm">
+              <Link key={iv.id} to={`/interventions/${iv.id}`} className="block py-0.5 text-sm">
                 {iv.typeLabel}
               </Link>
             ))}
           </td>
-          <td className="px-3 py-3 text-ink-soft">{latest.status === 'Stopped' ? 'Stopped' : latest.completion}</td>
+          <td className="px-3 py-3 text-ink">{latest.status === 'Stopped' ? 'Stopped' : latest.completion}</td>
           <td className="px-3 py-3">
             <LatestBadge latest={latest} />
           </td>
         </>
       ) : (
-        <td colSpan={3} className="px-3 py-3 text-ink-soft">
+        <td colSpan={3} className="px-3 py-3 text-ink">
           No interventions logged
         </td>
       )}
       <td className="px-3 py-3">
-        <span className="block text-ink-soft">{row.loggedSinceAnnual ? `Logged since ${annual} survey` : `None since ${annual} survey`}</span>
+        <span className="block text-ink">{row.loggedSinceAnnual ? `Logged since ${annual} survey` : `None since ${annual} survey`}</span>
         <span className="block text-xs text-muted">{row.onTimeShare === null ? 'No check-ins recorded yet' : `${pct(row.onTimeShare)} of check-ins on time`}</span>
       </td>
-      <td className="tabular px-6 py-3">{row.overdue > 0 ? <Chip tone="caution">{row.overdue}</Chip> : <span className="text-muted">0</span>}</td>
+      <td className="tabular px-6 py-3 text-right">{row.overdue > 0 ? <Chip tone="caution">{row.overdue}</Chip> : <span className="text-muted">0</span>}</td>
     </tr>
   )
 }
@@ -434,7 +434,7 @@ function LeaderHome({ d }: { d: UnitDashboardDto }) {
         {d.units.length === 0 ? (
           <EmptyState title="No units to show" text="No units are assigned to your account yet. Ask an administrator to add them." />
         ) : (
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
             {d.units.map((u) => (
               <UnitCard key={u.unitId} u={u} />
             ))}
@@ -449,11 +449,12 @@ function LeaderHome({ d }: { d: UnitDashboardDto }) {
 function UnitCard({ u }: { u: Unit }) {
   const noneYet = <span className="text-3xl text-muted">None yet</span>
   return (
-    <Card className="p-6 sm:p-8">
-      <Eyebrow tone="brand">Unit</Eyebrow>
-      <h2 className="mt-1 font-serif text-3xl leading-tight">{u.unitName}</h2>
+    // An open section under a thin rule, as Gallup Access sets its key numbers: no box around ruled numbers.
+    <section className="border-t border-line pt-6">
+      <p className="text-xs font-semibold text-muted">Unit</p>
+      <h2 className="mt-1 font-serif text-2xl leading-tight">{u.unitName}</h2>
       {u.teamsWithInterventions === null ? (
-        <div className="mt-6 flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface p-4">
+        <div className="mt-6 flex items-start gap-3 border-l-[3px] border-subtle bg-surface p-4">
           <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
           <p className="text-sm text-ink-soft">
             <span className="font-semibold text-ink">Not shown: fewer than 4 teams.</span> Unit figures appear once at least 4 of its {u.teams} teams have an intervention
@@ -471,6 +472,6 @@ function UnitCard({ u }: { u: Unit }) {
           />
         </div>
       )}
-    </Card>
+    </section>
   )
 }

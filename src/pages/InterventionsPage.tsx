@@ -183,7 +183,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
               <Card className="mt-6">
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[960px] text-left text-sm">
-                    <thead className="border-b border-line text-xs uppercase tracking-kicker text-muted">
+                    <thead className="border-b border-ink text-xs text-ink">
                       <tr>
                         <th scope="col" className="px-6 py-3 font-semibold">
                           Team

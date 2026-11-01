@@ -574,7 +574,7 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
     <Card>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1080px] text-left text-sm">
-          <thead className="border-b border-line text-2xs uppercase tracking-kicker text-muted">
+          <thead className="border-b border-ink text-xs text-ink">
             <tr>
               <th className="px-6 py-3 font-semibold">Risk</th>
               <th className="px-3 py-3 font-semibold">Who could be harmed</th>

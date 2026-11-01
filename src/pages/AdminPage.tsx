@@ -121,7 +121,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
       {/* Relative, so the screen-reader-only header stays inside the scroll area on a phone. */}
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[560px] text-left text-sm">
-          <thead className="border-b border-line text-xs uppercase tracking-kicker text-muted">
+          <thead className="border-b border-ink text-xs text-ink">
             <tr>
               <th className="px-6 py-3 font-semibold">Name</th>
               <th className="px-3 py-3 font-semibold">Role</th>

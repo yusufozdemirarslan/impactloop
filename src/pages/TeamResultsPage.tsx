@@ -169,7 +169,7 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
       />
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] text-left text-sm">
-          <thead className="border-b border-line text-xs uppercase tracking-kicker text-muted">
+          <thead className="border-b border-ink text-xs text-ink">
             <tr>
               <th scope="col" className="px-4 py-2.5 font-semibold sm:px-6">
                 Item
@@ -188,7 +188,7 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
           {levels.map((level) => (
             <tbody key={level} className="border-b border-line last:border-0">
               <tr>
-                <th colSpan={4} scope="colgroup" className="bg-surface px-4 py-2 text-2xs font-semibold uppercase tracking-kicker text-ink-soft sm:px-6">
+                <th colSpan={4} scope="colgroup" className="bg-surface px-4 py-2 text-xs font-semibold text-ink sm:px-6">
                   {level}
                 </th>
               </tr>

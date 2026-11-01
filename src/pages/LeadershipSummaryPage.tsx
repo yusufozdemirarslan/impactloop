@@ -393,7 +393,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         <div className="min-w-0">
           <h2 className="font-serif text-2xl">What was tried and completed</h2>
           <table className="mt-4 w-full text-left text-sm">
-            <thead className="border-b border-line text-2xs uppercase tracking-kicker text-muted">
+            <thead className="border-b border-ink text-xs text-ink">
               <tr>
                 <th className="py-2 pr-3 font-semibold">Intervention type</th>
                 <th className="py-2 text-right font-semibold">Teams started</th>
@@ -437,7 +437,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         <div className="mt-3">{words('results')}</div>
         <div className="mt-5 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-line text-2xs uppercase tracking-kicker text-muted">
+            <thead className="border-b border-ink text-xs text-ink">
               <tr>
                 <th className="py-2 pr-4 font-semibold">Intervention type</th>
                 <th className="py-2 pr-4 font-semibold">Verdicts</th>
@@ -485,7 +485,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         <div className="min-w-0">
           <h2 className="font-serif text-2xl">Follow-through by unit</h2>
           <table className="mt-4 w-full text-left text-sm">
-            <thead className="border-b border-line text-2xs uppercase tracking-kicker text-muted">
+            <thead className="border-b border-ink text-xs text-ink">
               <tr>
                 <th className="py-2 pr-3 font-semibold">Unit</th>
                 <th className="py-2 text-right font-semibold">Teams</th>

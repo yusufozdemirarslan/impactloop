@@ -118,7 +118,7 @@ function PassChip({ passed }: { passed: boolean }) {
   )
 }
 
-const th = 'py-2.5 pr-4 text-2xs font-semibold uppercase tracking-kicker text-muted'
+const th = 'py-2.5 pr-4 text-xs font-semibold text-ink'
 const td = 'py-2.5 pr-4 align-top'
 
 // ---------------------------------------------------------------- overview
@@ -242,7 +242,7 @@ function PlantedResults({ truth }: { truth: Truth }) {
       <CardHeader eyebrow="Reviewers only" title="Planted stories and their results in the original data" />
       {decisions.length ? (
         <table className="block w-full text-left text-sm lg:table">
-          <thead className="hidden border-b border-line text-xs uppercase tracking-kicker text-muted lg:table-header-group">
+          <thead className="hidden border-b border-ink text-xs text-ink lg:table-header-group">
             <tr>
               <th scope="col" className="px-6 py-3 font-semibold">
                 Team
@@ -362,7 +362,7 @@ function StoryMetrics({ d }: { d: Decision }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[540px] text-left text-sm">
-        <thead className="border-b border-line">
+        <thead className="border-b border-ink">
           <tr>
             <th className={th}>Metric</th>
             <th className={th}>Approximate size</th>
@@ -411,7 +411,7 @@ function AddedQuarterResults({ q }: { q: AddedQuarter }) {
       <Eyebrow className="mb-1 mt-6">Planted stories</Eyebrow>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="border-b border-line">
+          <thead className="border-b border-ink">
             <tr>
               <th className={th}>Team</th>
               <th className={th}>Result</th>
@@ -485,7 +485,7 @@ function ContractTableRow({ t }: { t: ContractTable }) {
     >
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-left text-sm">
-          <thead className="border-b border-line">
+          <thead className="border-b border-ink">
             <tr>
               <th className={th}>Column</th>
               <th className={th}>Type</th>
@@ -579,7 +579,7 @@ function Reports({ reports, falseStart }: { reports: Report[]; falseStart: Truth
         </p>
         <Card className="mt-4 overflow-x-auto px-6">
           <table className="w-full min-w-[520px] text-left text-sm">
-            <thead className="border-b border-line">
+            <thead className="border-b border-ink">
               <tr>
                 <th className={th}>Team size</th>
                 <th className={th}>Assessed</th>

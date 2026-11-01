@@ -123,7 +123,7 @@ function Figure({ label, value }: { label: string; value: string | null }) {
   // The two figures share a line even when one label wraps.
   return (
     <div className="flex flex-col">
-      <dt className="text-2xs font-semibold uppercase tracking-kicker text-muted">{label}</dt>
+      <dt className="text-xs font-semibold text-muted">{label}</dt>
       <dd className="tabular mt-auto pt-1">
         {value === null ? <span className="text-sm leading-snug text-ink-soft">Not reportable this quarter</span> : <span className="font-serif text-2xl leading-none">{value}</span>}
       </dd>

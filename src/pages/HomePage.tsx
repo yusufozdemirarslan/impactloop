@@ -334,7 +334,7 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
       ) : (
         <div className="overflow-x-auto border-t border-line">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="border-b border-line text-xs uppercase tracking-kicker text-muted">
+            <thead className="border-b border-ink text-xs text-ink">
               <tr>
                 <th scope="col" className="px-6 py-3 font-semibold">
                   Team

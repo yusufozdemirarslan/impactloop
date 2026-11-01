@@ -242,7 +242,7 @@ function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f
       <CardHeader eyebrow="All cells" title="Meaningful improvement by type and function" />
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-line text-2xs uppercase tracking-kicker text-muted">
+          <thead className="border-b border-ink text-xs text-ink">
             <tr>
               <th scope="col" className="py-2 pl-6 pr-2 font-semibold">
                 Type

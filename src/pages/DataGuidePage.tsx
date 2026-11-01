@@ -4,7 +4,7 @@ import { measureMeta, type DataGuideDto, type FirstRunStep, type MetaDto, type S
 import { useApi } from '../lib/api'
 import { andList, formatChange, formatDate, formatRange, midSentence, plural, quarterLabel } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader, tabPanelProps, Tabs } from '../components/ui/primitives'
+import { Card, CardHeader, Chip, Container, cx, PageHeader, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 
 type Section = 'overview' | 'stories' | 'contract' | 'reports'
@@ -75,7 +75,8 @@ function Disclosure({ summary, children, open = false, className }: { summary: R
     <details className={cx('group border-t border-line first:border-t-0', className)} {...(open ? { open: true } : {})}>
       <summary className="flex cursor-pointer list-none items-start justify-between gap-3 py-4 [&::-webkit-details-marker]:hidden">
         <span className="block min-w-0 flex-1">{summary}</span>
-        <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+        {/* A left chevron that turns down when open, as on the story rows. */}
+        <ChevronDown className="order-first mt-1 h-4 w-4 shrink-0 -rotate-90 text-muted transition-transform group-open:rotate-0" aria-hidden />
       </summary>
       <div className="pb-6">{children}</div>
     </details>
@@ -223,8 +224,8 @@ function Organization({ truth, contract, meta }: { truth: Truth; contract: Contr
 
   return (
     <Card className="p-6">
-      <h2 className="font-serif text-2xl">The synthetic organization</h2>
-      <ul className="mt-3 text-sm leading-relaxed text-ink-soft lg:columns-2 lg:gap-x-12">
+      <h2 className="font-serif text-xl leading-tight">The synthetic organization</h2>
+      <ul className="mt-3 text-sm leading-relaxed text-ink lg:columns-2 lg:gap-x-12">
         {lines.map((l) => (
           <li key={l.key} className="break-inside-avoid pb-2 last:pb-0">
             {l.text}
@@ -263,9 +264,9 @@ function PlantedResults({ truth }: { truth: Truth }) {
           </thead>
           <tbody className="block divide-y divide-line lg:table-row-group">
             {decisions.map((d) => (
-              <tr key={d.decision} className="block space-y-1.5 px-6 py-4 lg:table-row lg:space-y-0 lg:p-0">
-                <td className="block font-semibold lg:table-cell lg:px-6 lg:py-3">{d.team}</td>
-                <td className="block text-ink-soft lg:table-cell lg:px-3 lg:py-3">{d.intervention}</td>
+              <tr key={d.decision} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-6 py-4 lg:table-row lg:p-0">
+                <td className="block basis-full font-semibold lg:table-cell lg:px-6 lg:py-3">{d.team}</td>
+                <td className="block basis-full text-ink-soft lg:table-cell lg:px-3 lg:py-3">{d.intervention}</td>
                 <td className="block lg:table-cell lg:px-3 lg:py-3">
                   <ResultChip label={d.expected_verdict} />
                 </td>
@@ -273,7 +274,7 @@ function PlantedResults({ truth }: { truth: Truth }) {
                   Tier {d.expected_tier}
                   {d.expected_confidence ? ` · ${d.expected_confidence}` : ''}
                 </td>
-                <td className="block text-ink-soft lg:table-cell lg:px-6 lg:py-3">{d.expected_next_step}</td>
+                <td className="block basis-full text-ink-soft lg:table-cell lg:px-6 lg:py-3">{d.expected_next_step}</td>
               </tr>
             ))}
           </tbody>
@@ -340,7 +341,7 @@ function StoryValues({ d }: { d: Decision }) {
           <span className="mt-1 block max-w-3xl text-sm leading-relaxed text-ink-soft">{d.story}</span>
         </span>
       </summary>
-      <div className="border-t border-line bg-surface px-6 py-5 sm:pl-[52px]">
+      <div className="border-t border-line bg-surface px-6 py-5 sm:pl-13">
         <StoryMetrics d={d} />
       </div>
     </details>
@@ -350,7 +351,7 @@ function StoryValues({ d }: { d: Decision }) {
 function StoryMetrics({ d }: { d: Decision }) {
   if (d.kind === 'privacy' || /^Not reportable/.test(d.expected_verdict))
     return (
-      <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-canvas p-4">
+      <div className="flex items-start gap-3 border-l-[3px] border-subtle bg-canvas p-4">
         <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
         <div>
           <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
@@ -399,7 +400,7 @@ function AddedQuarterResults({ q }: { q: AddedQuarter }) {
         </>
       }
     >
-      <Eyebrow className="mb-1">All interventions by result</Eyebrow>
+      <p className="mb-1 text-xs font-semibold text-muted">All interventions by result</p>
       <dl className="grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
         {Object.entries(q.verdict_counts).map(([label, n]) => (
           <div key={label} className="flex items-baseline justify-between gap-4 border-b border-line py-2 text-sm">
@@ -408,7 +409,7 @@ function AddedQuarterResults({ q }: { q: AddedQuarter }) {
           </div>
         ))}
       </dl>
-      <Eyebrow className="mb-1 mt-6">Planted stories</Eyebrow>
+      <p className="mb-1 mt-6 text-xs font-semibold text-muted">Planted stories</p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-left text-sm">
           <thead className="border-b border-ink">
@@ -574,7 +575,7 @@ function Reports({ reports, falseStart }: { reports: Report[]; falseStart: Truth
           <h2 className="font-serif text-2xl leading-tight">False-start test</h2>
           <PassChip passed={falseStart.passed} />
         </div>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-soft">
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink">
           The rules run on made-up start dates where nothing happened; false meaningful improvements are counted by team size.
         </p>
         <Card className="mt-4 overflow-x-auto px-6">
@@ -660,7 +661,7 @@ function SuccessMetrics() {
   return (
     <section aria-label="Success metrics from use">
       <h2 className="font-serif text-2xl leading-tight">Success metrics from use</h2>
-      <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-soft">
+      <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink">
         ImpactLoop records a few actions with no names, ids or free text, so the success metrics in the product requirements can be followed in use. One account holds every
         role, so the figures count sign-ins and actions, not people. Restating a verdict is still checked with testers.
       </p>

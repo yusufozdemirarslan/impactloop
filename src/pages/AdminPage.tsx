@@ -7,7 +7,7 @@ import { LOAD_CHECKS, ROLE_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { andList, formatDate, plural, quarterLabel, shortDay } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, cx, PageHeader } from '../components/ui/primitives'
 import { ErrorState, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -144,7 +144,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
                     <span className="block text-sm text-ink-soft">{x.email}</span>
                     <span className="block text-xs text-muted">{x.lastLoginAt ? `Last sign-in ${shortDay(x.lastLoginAt)}` : 'Never signed in'}</span>
                   </td>
-                  <td className="px-3 py-3 text-ink-soft">{x.roleLabel}</td>
+                  <td className="whitespace-nowrap px-3 py-3 text-ink-soft">{x.roleLabel}</td>
                   <td className="px-3 py-3 text-ink-soft">{linkedTo(x)}</td>
                   <td className="py-3 pl-3 pr-6">
                     <div className="flex flex-col items-end gap-1">
@@ -358,12 +358,13 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
     <>
       <Card>
         <div className="p-6">
-          <Eyebrow tone="brand">Quarterly data</Eyebrow>
-          <p className="mt-2 font-serif text-2xl leading-tight">Current date: {formatDate(d.currentDate)}</p>
+          <p className="text-xs font-semibold text-muted">Quarterly data</p>
+          <p className="mt-1 font-serif text-2xl font-semibold leading-tight text-ink">Current date: {formatDate(d.currentDate)}</p>
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">
             Data loaded through {loadedLabel}. {nextText}
           </p>
-          <div className="mt-5 flex flex-wrap gap-3">
+          {/* A wrapped button fills its row, so the pair reads as a deliberate stack. */}
+          <div className="mt-5 flex flex-wrap gap-3 *:grow">
             {canAdd && (
               <Button onClick={() => setConfirmAdd(true)} disabled={busy !== null || confirmAdd || confirmReset}>
                 <CalendarPlus className="h-4 w-4" aria-hidden /> Add next quarter
@@ -374,7 +375,7 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
             </Button>
           </div>
           {confirmAdd && d.next && (
-            <div className="mt-5 rounded-sm border-l-[3px] border-caution bg-caution-tint px-5 py-4">
+            <div className="mt-5 border-l-[3px] border-caution bg-caution-tint px-5 py-4">
               <p className="text-sm font-semibold text-ink">Add {d.next.label}?</p>
               <p className="mt-1 text-sm leading-relaxed text-ink">
                 The current date moves to {formatDate(d.next.arrives)} for everyone, every intervention is reassessed, and every user gets a notice. Only Reset undoes it.
@@ -390,7 +391,7 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
             </div>
           )}
           {confirmReset && (
-            <div className="mt-5 rounded-sm border-l-[3px] border-caution bg-caution-tint px-5 py-4">
+            <div className="mt-5 border-l-[3px] border-caution bg-caution-tint px-5 py-4">
               <p className="text-sm font-semibold text-ink">Reset to the original data?</p>
               <p className="mt-1 text-sm leading-relaxed text-ink">
                 This restores the original synthetic data and current date, and removes added quarters, leadership summaries, and any interventions, check-ins or menu changes made since.

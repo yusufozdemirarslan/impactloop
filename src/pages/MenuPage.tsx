@@ -18,15 +18,16 @@ interface UndoneDto {
   message: string
 }
 
-const labelCls = 'block text-sm font-semibold text-ink-soft'
-const control = 'mt-1 w-full rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong sm:text-sm'
-/** The table's row actions (Edit, Retire, Restore) share one quiet text style. */
-const rowAction = 'text-sm font-semibold text-brand-strong hover:underline disabled:cursor-not-allowed disabled:opacity-50'
+// Gallup's field: the label in tracked capitals over a gray field with a 2 px rule.
+const labelCls = 'block text-2xs font-semibold uppercase tracking-kicker text-ink-soft'
+const control = 'mt-1.5 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors focus:border-brand sm:text-sm'
+/** The table's row actions (Edit, Retire, Restore) share one quiet text style, each at least a 24 px target. */
+const rowAction = 'inline-flex min-h-6 min-w-6 items-center text-sm font-semibold text-brand-strong hover:underline disabled:cursor-not-allowed disabled:opacity-50'
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
 function Alert({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="flex items-start gap-2 rounded-sm bg-danger-tint px-3 py-2.5 text-sm text-danger">
+    <p role="alert" className="flex items-start gap-2 border-l-[3px] border-danger bg-danger-tint px-3 py-2.5 text-sm text-danger">
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       {children}
     </p>
@@ -159,7 +160,7 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
             {menu.map((m) =>
               editing === m.id ? (
                 <tr key={m.id}>
-                  <td colSpan={4} className="bg-surface px-6 py-5">
+                  <td colSpan={4} className="bg-brand-tint px-6 py-5">
                     <p className="mb-4 text-base font-semibold text-ink">Edit {m.type}</p>
                     <OptionForm
                       option={m}
@@ -180,7 +181,7 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
                   <td className="px-3 py-4 text-sm text-ink-soft">{m.definitionOfDone}</td>
                   <td className="px-3 py-4 text-sm text-ink-soft">
                     {measureName(m.focusItem)}
-                    <span className="block">{outcomeName(m.outcome)}</span>
+                    <span className="mt-1 block">{outcomeName(m.outcome)}</span>
                   </td>
                   <td className="px-6 py-4">
                     <Chip tone={m.status === 'Retired' ? 'outline' : 'brand'}>{m.status}</Chip>
@@ -478,7 +479,7 @@ function EntryRow({
       className={cx('py-4', highlighted ? 'border-l-[3px] border-l-brand bg-brand-tint pl-[21px] pr-6' : 'px-6')}
     >
       <p className="flex items-center gap-2 text-sm font-semibold">
-        <Tag className="h-4 w-4 shrink-0 text-info" aria-hidden />
+        <Tag className="h-4 w-4 shrink-0 text-muted" aria-hidden />
         <Link to={`/interventions/${entry.id}`}>{name}</Link>
       </p>
       <p className="mt-0.5 text-sm text-ink-soft">
@@ -497,7 +498,7 @@ function EntryRow({
         </div>
       ) : confirming ? (
         // The confirm style of "Approve for leaders"; the question names the group, and the sentence describes the confirm button.
-        <div role="group" aria-labelledby={`${id}-ask`} className="mt-3 rounded-sm border-l-[3px] border-brand bg-brand-tint px-4 py-3">
+        <div role="group" aria-labelledby={`${id}-ask`} className="mt-3 border-l-[3px] border-brand bg-brand-tint px-4 py-3">
           <p id={`${id}-ask`} className="text-sm font-semibold text-ink">Categorize as {category}?</p>
           {/* Entries logged during use never join the playbook (PRD Section 8, D27), so the sentence says so for them. */}
           <p id={`${id}-means`} className="mt-1 text-sm leading-relaxed text-ink">
@@ -522,7 +523,7 @@ function EntryRow({
             aria-label={`Category for ${which}`}
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="h-10 min-w-0 flex-1 rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong sm:text-sm"
+            className="h-10 min-w-0 flex-1 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors focus:border-brand sm:text-sm"
           >
             <option value="">Categorize as…</option>
             {menu.map((m) => (

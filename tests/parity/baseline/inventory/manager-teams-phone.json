@@ -1,0 +1,156 @@
+[
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Skip to content",
+  "attributes": {
+   "href": "#main"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Help",
+  "attributes": {
+   "href": "/library",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Demo role",
+  "attributes": {},
+  "value": "manager",
+  "options": [
+   "hrbp = HR business partner",
+   "manager = People manager",
+   "leader = Leader",
+   "reviewer = Reviewer",
+   "admin = Administrator"
+  ]
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "ImpactLoop home",
+  "attributes": {
+   "aria-label": "ImpactLoop home",
+   "href": "/",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Home",
+  "attributes": {
+   "href": "/",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Ask",
+  "attributes": {
+   "href": "/ask",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Interventions",
+  "attributes": {
+   "href": "/interventions",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Check-ins",
+  "attributes": {
+   "href": "/check-ins",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team results",
+  "attributes": {
+   "aria-current": "page",
+   "href": "/teams",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Playbook",
+  "attributes": {
+   "href": "/playbook",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Notices",
+  "attributes": {
+   "aria-label": "Notices",
+   "aria-expanded": "false"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Log intervention",
+  "attributes": {
+   "title": "Log intervention",
+   "href": "/log",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Jordan Ellery, People manager",
+  "attributes": {
+   "aria-expanded": "false",
+   "aria-label": "Jordan Ellery, People manager"
+  }
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Function",
+  "attributes": {},
+  "value": "all",
+  "options": [
+   "all = All functions",
+   "Customer service = Customer service",
+   "Card disputes and fraud = Card disputes and fraud"
+  ]
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team C 17 members Engagement score 4.60 Response rate 89% 1 intervention Meaningful improvement",
+  "attributes": {
+   "href": "/teams/C",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team G 10 members Engagement score 4.44 Response rate 80% 2 interventions · latest Completion unknown",
+  "attributes": {
+   "href": "/teams/G",
+   "data-discover": "true"
+  }
+ }
+]

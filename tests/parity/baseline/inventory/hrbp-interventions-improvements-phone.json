@@ -1,0 +1,424 @@
+[
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Skip to content",
+  "attributes": {
+   "href": "#main"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Help",
+  "attributes": {
+   "href": "/library",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Demo role",
+  "attributes": {},
+  "value": "hrbp",
+  "options": [
+   "hrbp = HR business partner",
+   "manager = People manager",
+   "leader = Leader",
+   "reviewer = Reviewer",
+   "admin = Administrator"
+  ]
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "ImpactLoop home",
+  "attributes": {
+   "aria-label": "ImpactLoop home",
+   "href": "/",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Home",
+  "attributes": {
+   "href": "/",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Ask",
+  "attributes": {
+   "href": "/ask",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Interventions",
+  "attributes": {
+   "aria-current": "page",
+   "href": "/interventions",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Check-ins",
+  "attributes": {
+   "href": "/check-ins",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team results",
+  "attributes": {
+   "href": "/teams",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Playbook",
+  "attributes": {
+   "href": "/playbook",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Leadership summary",
+  "attributes": {
+   "href": "/summary",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Notices",
+  "attributes": {
+   "aria-label": "Notices",
+   "aria-expanded": "false"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Log intervention",
+  "attributes": {
+   "title": "Log intervention",
+   "href": "/log",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Jordan Ellery, HR business partner",
+  "attributes": {
+   "aria-expanded": "false",
+   "aria-label": "Jordan Ellery, HR business partner"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Manage menu",
+  "attributes": {
+   "href": "/menu",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "tab",
+  "name": "All18",
+  "attributes": {
+   "type": "button",
+   "role": "tab",
+   "id": "_r_0_-tab-all",
+   "aria-selected": "true",
+   "aria-controls": "_r_0_",
+   "tabindex": "0"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "tab",
+  "name": "With a verdict18",
+  "attributes": {
+   "type": "button",
+   "role": "tab",
+   "id": "_r_0_-tab-verdicts",
+   "aria-selected": "false",
+   "aria-controls": "_r_0_",
+   "tabindex": "-1"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "tab",
+  "name": "No verdict yet0",
+  "attributes": {
+   "type": "button",
+   "role": "tab",
+   "id": "_r_0_-tab-waiting",
+   "aria-selected": "false",
+   "aria-controls": "_r_0_",
+   "tabindex": "-1"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "tab",
+  "name": "Needs attention1",
+  "attributes": {
+   "type": "button",
+   "role": "tab",
+   "id": "_r_0_-tab-attention",
+   "aria-selected": "false",
+   "aria-controls": "_r_0_",
+   "tabindex": "-1"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "tab",
+  "name": "Stopped or final11",
+  "attributes": {
+   "type": "button",
+   "role": "tab",
+   "id": "_r_0_-tab-ended",
+   "aria-selected": "false",
+   "aria-controls": "_r_0_",
+   "tabindex": "-1"
+  }
+ },
+ {
+  "tag": "input",
+  "role": "searchbox",
+  "name": "TeamFor example, Team C",
+  "attributes": {
+   "type": "search"
+  },
+  "value": ""
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Result",
+  "attributes": {},
+  "value": "Meaningful improvement",
+  "options": [
+   "all = All results",
+   "Meaningful improvement = Meaningful improvement",
+   "No meaningful change = No meaningful change",
+   "Mixed result = Mixed result",
+   "Decline = Decline"
+  ]
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Unit",
+  "attributes": {},
+  "value": "all",
+  "options": [
+   "all = All units",
+   "Ashford Center = Ashford Center",
+   "Bellmont Center = Bellmont Center",
+   "Carrow Center = Carrow Center",
+   "Dunmore Center = Dunmore Center"
+  ]
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Intervention type",
+  "attributes": {},
+  "value": "all",
+  "options": [
+   "all = All types",
+   "Weekly one-on-ones = Weekly one-on-ones",
+   "Recognition routine = Recognition routine",
+   "Coaching = Coaching",
+   "Workload rebalancing = Workload rebalancing",
+   "Work-schedule redesign = Work-schedule redesign",
+   "Other = Other"
+  ]
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Workload rebalancing",
+  "attributes": {
+   "href": "/interventions/IL-0960",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Coaching",
+  "attributes": {
+   "href": "/interventions/IL-0932",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones",
+  "attributes": {
+   "href": "/interventions/IL-0942",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-0920",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Work-schedule redesign",
+  "attributes": {
+   "href": "/interventions/IL-0956",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-0982",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Work-schedule redesign",
+  "attributes": {
+   "href": "/interventions/IL-0918",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-1045",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Coaching",
+  "attributes": {
+   "href": "/interventions/IL-1046",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Workload rebalancing",
+  "attributes": {
+   "href": "/interventions/IL-0962",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Workload rebalancing",
+  "attributes": {
+   "href": "/interventions/IL-0926",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Work-schedule redesign",
+  "attributes": {
+   "href": "/interventions/IL-0961",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: Mentoring circles",
+  "attributes": {
+   "href": "/interventions/IL-0936",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: Shift-swap app",
+  "attributes": {
+   "href": "/interventions/IL-0944",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Coaching",
+  "attributes": {
+   "href": "/interventions/IL-0916",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-1047",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-0930",
+   "data-discover": "true"
+  }
+ }
+]

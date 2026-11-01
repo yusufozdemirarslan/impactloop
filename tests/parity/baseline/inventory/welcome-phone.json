@@ -1,0 +1,16 @@
+[
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "I understand and agree",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Sign out",
+  "attributes": {}
+ }
+]

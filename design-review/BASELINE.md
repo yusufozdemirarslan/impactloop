@@ -1,0 +1,63 @@
+# Baseline before the Gallup UI redesign
+
+The untouched app is commit `c2f70f9` (tag `pre-gallup-ui`). Every result below was measured on that code on October 31, 2026, using scratch databases only.
+
+## Build and checks
+
+| Check | Command | Result |
+|---|---|---|
+| Production build | `npm run build` (`tsc -b && vite build`) | Pass. CSS 47.5 kB, JS 932 kB (one chunk, as before) |
+| Lint | `npm run lint:content` (the repo has no ESLint) | Pass |
+| Type check | `npm run typecheck` | Pass |
+| Full fast check | `npm test` on `db/verify-scratch.db` | Pass |
+
+`npm test` covered these:
+
+- **Unit:** 176 passed.
+- **Integration:** 431 passed.
+- **Live model:** smoke test and one question passed. The other 18 live tests run only in `verify:full`.
+- **End-to-end, Chromium:** 65 passed.
+
+## Parity suite (`npm run test:parity`)
+
+The suite lives in `tests/parity/` and runs on its own scratch database. That database is a fresh seed plus 8 stored Ask answers, so Ask is checked with no model call. The suite has 100 tests:
+
+- **90 screen records:** 45 screen states at 1440×900 and at 390×844. Each record has three parts:
+  - a whole-page ARIA snapshot, matched `deep-equal`;
+  - an inventory of every rendered interactive element: role, accessible name, order, identifying attributes, value and options;
+  - its axe results for WCAG 2.0, 2.1 and 2.2 A and AA.
+- **10 flows:**
+  - every main-menu item of every role;
+  - Demo role and Switch, and Help;
+  - notices, Escape and Sign out;
+  - Ask: reopening a stored conversation, a new conversation, and asking with a replayed answer;
+  - the Interventions filters;
+  - Team results to a verdict, and the chart tooltip;
+  - check-in record and Undo;
+  - Log, both its problems and a save;
+  - the Menu category confirmation and Undo;
+  - the summary download;
+  - the Data guide tabs, by mouse and by arrow keys;
+  - the phone navigation.
+
+Results on the untouched app:
+
+- **Records:** all 90 matched on a second run, so they are stable.
+- **One edit before freezing:** Administration's "Last sign-in" shows the real date, so that date alone is matched by a pattern.
+- **Flows:** all pass.
+- **Mutation checks:**
+  - Renaming one nav item failed both the ARIA snapshot and the inventory.
+  - Renaming "Sign out" failed the screen.
+  - A looks-only change to the eyebrow style passed.
+
+The records are frozen. A difference means a change in what a screen contains or how it is used, and the change must be reverted. Records are never updated to make a test pass.
+
+## Accessibility baseline (axe)
+
+86 of the 90 records have at least one violation, all under three rules:
+
+| Rule | Where | Elements | Fixable looks-only? |
+|---|---|---|---|
+| `label-content-name-mismatch` (serious) | The account button: visible initials "JE", name "Jordan Ellery, …", on every signed-in screen | 86 | No: it needs a different accessible name |
+| `target-size` (serious) | Menu's Edit and Retire icon buttons; two small links on a manager's Home | 22 | Yes: larger hit areas |
+| `scrollable-region-focusable` (serious) | Wide tables that scroll sideways on phones (Administration, Menu, Leadership summary) | 4 | No: it needs a new keyboard stop |

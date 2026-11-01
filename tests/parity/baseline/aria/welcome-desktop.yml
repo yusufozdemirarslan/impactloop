@@ -1,0 +1,12 @@
+- main:
+  - text: ImpactLoop
+  - paragraph: Before you start
+  - heading "How ImpactLoop uses this information" [level=1]
+  - list:
+    - listitem: ImpactLoop shows team-level results only. It never shows individual answers, who responded, or groups of fewer than 4 people.
+    - listitem: Please do not type people’s names into questions or forms.
+    - listitem: ImpactLoop information never feeds ratings, rankings, or pay, and it never evaluates managers.
+    - listitem: Fixed rules produce every number and verdict; the AI only explains them, and people decide what to do next.
+    - listitem: "All data in this release is synthetic: a fictional bank’s contact centers with no real employees."
+  - button "I understand and agree"
+  - button "Sign out"

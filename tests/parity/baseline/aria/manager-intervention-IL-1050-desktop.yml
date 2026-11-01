@@ -1,0 +1,136 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Corvane Bank · Contact Centers Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner"
+  - option "People manager" [selected]
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+- button "Notices"
+- link "Log intervention":
+  - /url: /log
+- button "Jordan Ellery, People manager": JE
+- main:
+  - navigation "Breadcrumb":
+    - link "Interventions":
+      - /url: /interventions
+    - text: IL-1050
+  - paragraph: Customer service · Ashford Center
+  - heading "Recognition routine on Team G" [level=1]
+  - paragraph:
+    - text: Focus item
+    - strong: Q04 Recognition or Praise
+    - text: · Intended outcome
+    - strong: productivity
+    - text: · Started February 16, 2026
+  - button "Correct"
+  - button "Stop intervention"
+  - paragraph: Result
+  - text: Tier 1 · Descriptive
+  - heading "Completion unknown" [level=2]
+  - paragraph: A check-in is missing for an after quarter, so completion is unknown. Once it is recorded, ImpactLoop reassesses this intervention.
+  - paragraph: Rule-based explanation of fixed results
+  - paragraph: Focus item
+  - paragraph: Q04 Recognition or Praise
+  - paragraph: Change since the baseline · likely range −0.44 to +0.51
+  - paragraph: "+0.04"
+  - paragraph: Intended outcome
+  - paragraph: Productivity
+  - paragraph: Change since the baseline · likely range +1.2 to +2.8
+  - paragraph: +2.0 pts
+  - paragraph: What is missing
+  - list:
+    - listitem: No check-in recorded in Q3 2026. A verdict is possible once it is recorded.
+  - paragraph: Team vs its own baseline
+  - heading "Headline measures by quarter" [level=2]
+  - tablist "Headline measure":
+    - tab "Productivity" [selected]
+    - tab "Q04 Recognition or Praise"
+  - tabpanel "Productivity":
+    - figure "Productivity by quarter":
+      - text: Productivity by quarter
+      - table "Productivity by quarter, Team G. The start is marked at Q1 '26. Baseline average 100.9.":
+        - caption: Productivity by quarter, Team G. The start is marked at Q1 '26. Baseline average 100.9.
+        - rowgroup:
+          - row "Quarter Period Team G":
+            - columnheader "Quarter"
+            - columnheader "Period"
+            - columnheader "Team G"
+        - rowgroup:
+          - row "Q1 '25 Baseline 101.7":
+            - rowheader "Q1 '25"
+            - cell "Baseline"
+            - cell "101.7"
+          - row "Q2 '25 Baseline 100.8":
+            - rowheader "Q2 '25"
+            - cell "Baseline"
+            - cell "100.8"
+          - row "Q3 '25 Baseline 100.1":
+            - rowheader "Q3 '25"
+            - cell "Baseline"
+            - cell "100.1"
+          - row "Q4 '25 Baseline 101.1":
+            - rowheader "Q4 '25"
+            - cell "Baseline"
+            - cell "101.1"
+          - row "Q1 '26 Skipped 101.4":
+            - rowheader "Q1 '26"
+            - cell "Skipped"
+            - cell "101.4"
+          - row "Q2 '26 After quarter 103.2":
+            - rowheader "Q2 '26"
+            - cell "After quarter"
+            - cell "103.2"
+          - row "Q3 '26 After quarter 101.7":
+            - rowheader "Q3 '26"
+            - cell "After quarter"
+            - cell "101.7"
+    - paragraph: "Baseline: 4 quarters before the start, with the quarter in between skipped. Shaded: after quarters used (2 of 4)."
+  - group: Show your work Data, method and rules behind this result
+  - group: Change history No changes since logging
+  - complementary:
+    - paragraph: Recommended next step
+    - paragraph: Record the missing check-in
+    - paragraph: Completion is unknown until every after quarter has a check-in. The manager and team decide.
+    - paragraph: Intervention details
+    - term: Team
+    - definition:
+      - link "Team G":
+        - /url: /teams/G
+    - term: Owner
+    - definition: Manager
+    - term: Logged
+    - definition: Feb 17, 2026 1 day after start
+    - term: Check-in interval
+    - definition: Every 4 weeks
+    - term: Completion
+    - definition: Completion unknown
+    - term: Status
+    - definition: Active
+    - group: Completion check-ins 4 recorded, next due Oct 26, 2026 · 4 overdue
+    - group: Caveats 4 limits to keep in mind
+    - group: Discussion questions For the team review on Q04 Recognition or Praise
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

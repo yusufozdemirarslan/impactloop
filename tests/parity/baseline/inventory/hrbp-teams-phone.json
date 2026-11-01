@@ -1,0 +1,602 @@
+[
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Skip to content",
+  "attributes": {
+   "href": "#main"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Help",
+  "attributes": {
+   "href": "/library",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Demo role",
+  "attributes": {},
+  "value": "hrbp",
+  "options": [
+   "hrbp = HR business partner",
+   "manager = People manager",
+   "leader = Leader",
+   "reviewer = Reviewer",
+   "admin = Administrator"
+  ]
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "ImpactLoop home",
+  "attributes": {
+   "aria-label": "ImpactLoop home",
+   "href": "/",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Home",
+  "attributes": {
+   "href": "/",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Ask",
+  "attributes": {
+   "href": "/ask",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Interventions",
+  "attributes": {
+   "href": "/interventions",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Check-ins",
+  "attributes": {
+   "href": "/check-ins",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team results",
+  "attributes": {
+   "aria-current": "page",
+   "href": "/teams",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Playbook",
+  "attributes": {
+   "href": "/playbook",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Leadership summary",
+  "attributes": {
+   "href": "/summary",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Notices",
+  "attributes": {
+   "aria-label": "Notices",
+   "aria-expanded": "false"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Log intervention",
+  "attributes": {
+   "title": "Log intervention",
+   "href": "/log",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Jordan Ellery, HR business partner",
+  "attributes": {
+   "aria-expanded": "false",
+   "aria-label": "Jordan Ellery, HR business partner"
+  }
+ },
+ {
+  "tag": "input",
+  "role": "searchbox",
+  "name": "TeamFor example, Team C",
+  "attributes": {
+   "type": "search"
+  },
+  "value": ""
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Unit",
+  "attributes": {},
+  "value": "all",
+  "options": [
+   "all = All units",
+   "ashford = Ashford Center",
+   "carrow = Carrow Center",
+   "bellmont = Bellmont Center",
+   "dunmore = Dunmore Center"
+  ]
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Function",
+  "attributes": {},
+  "value": "all",
+  "options": [
+   "all = All functions",
+   "Customer service = Customer service",
+   "Card disputes and fraud = Card disputes and fraud"
+  ]
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team A 15 members Engagement score 4.36 Response rate 80% 2 interventions · latest Descriptive only: dates unreliable",
+  "attributes": {
+   "href": "/teams/A",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team AA 13 members Engagement score 4.70 Response rate 69% 2 interventions · latest Meaningful improvement",
+  "attributes": {
+   "href": "/teams/AA",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team B 12 members Engagement score 4.42 Response rate 67% 1 intervention Stopped",
+  "attributes": {
+   "href": "/teams/B",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team BB 11 members Engagement score 4.45 Response rate 73% 3 interventions · latest No meaningful change",
+  "attributes": {
+   "href": "/teams/BB",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team C 17 members Engagement score 4.60 Response rate 89% 1 intervention Meaningful improvement",
+  "attributes": {
+   "href": "/teams/C",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team CC 16 members Engagement score 4.54 Response rate 69% 1 intervention No meaningful change",
+  "attributes": {
+   "href": "/teams/CC",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Card disputes and fraud Team D 11 members Engagement score 4.58 Response rate 73% 1 intervention Decline",
+  "attributes": {
+   "href": "/teams/D",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team DD 12 members Engagement score 4.43 Response rate 73% 4 interventions · latest Below the evidence minimum",
+  "attributes": {
+   "href": "/teams/DD",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team E 12 members Engagement score 4.47 Response rate 82% 1 intervention Below the evidence minimum",
+  "attributes": {
+   "href": "/teams/E",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team EE 9 members Engagement score 4.46 Response rate 78% 2 interventions · latest Not carried out",
+  "attributes": {
+   "href": "/teams/EE",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team F 14 members Engagement score 4.45 Response rate 64% 1 intervention No meaningful change",
+  "attributes": {
+   "href": "/teams/F",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team FF 13 members Engagement score 4.55 Response rate 67% 1 intervention No meaningful change",
+  "attributes": {
+   "href": "/teams/FF",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team G 10 members Engagement score 4.44 Response rate 80% 2 interventions · latest Completion unknown",
+  "attributes": {
+   "href": "/teams/G",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team GG 16 members Engagement score 4.42 Response rate 76% 3 interventions · latest Below the evidence minimum",
+  "attributes": {
+   "href": "/teams/GG",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team H 14 members Engagement score 4.58 Response rate 85% 1 intervention No meaningful change",
+  "attributes": {
+   "href": "/teams/H",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team HH 12 members Engagement score 4.57 Response rate 73% 2 interventions · latest Meaningful improvement",
+  "attributes": {
+   "href": "/teams/HH",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team J 12 members Engagement score 4.43 Response rate 73% 2 interventions · latest No meaningful change",
+  "attributes": {
+   "href": "/teams/J",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team JJ 10 members Engagement score 4.31 Response rate 67% 2 interventions · latest Below the evidence minimum",
+  "attributes": {
+   "href": "/teams/JJ",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Card disputes and fraud Team K Not reportable: below the privacy minimum Fewer than 4 members, so no results are shown or used in any total.",
+  "attributes": {
+   "href": "/teams/K",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Card disputes and fraud Team KK 12 members Engagement score 4.41 Response rate 58% 3 interventions · latest Below the evidence minimum",
+  "attributes": {
+   "href": "/teams/KK",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team L 5 members Engagement score 4.71 Response rate 80% 1 intervention Not reportable",
+  "attributes": {
+   "href": "/teams/L",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Card disputes and fraud Team LL 4 members Engagement score Not reportable this quarter Response rate 75% No interventions logged",
+  "attributes": {
+   "href": "/teams/LL",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team M 9 members Engagement score 4.34 Response rate 78% 1 intervention Below the evidence minimum",
+  "attributes": {
+   "href": "/teams/M",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Card disputes and fraud Team MM 10 members Engagement score 4.50 Response rate 70% 3 interventions · latest Below the evidence minimum",
+  "attributes": {
+   "href": "/teams/MM",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Card disputes and fraud Team N 11 members Engagement score 4.30 Response rate 73% 3 interventions · latest No meaningful change",
+  "attributes": {
+   "href": "/teams/N",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team NN 13 members Engagement score 4.33 Response rate 67% 2 interventions · latest No meaningful change",
+  "attributes": {
+   "href": "/teams/NN",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team P 13 members Engagement score 4.65 Response rate 69% 2 interventions · latest Meaningful improvement",
+  "attributes": {
+   "href": "/teams/P",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team PP 12 members Engagement score 4.65 Response rate 92% 2 interventions · latest Below the evidence minimum",
+  "attributes": {
+   "href": "/teams/PP",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team Q 15 members Engagement score 4.59 Response rate 75% 1 intervention Below the evidence minimum",
+  "attributes": {
+   "href": "/teams/Q",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team QQ 20 members Engagement score 4.49 Response rate 85% 1 intervention No meaningful change",
+  "attributes": {
+   "href": "/teams/QQ",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team R 12 members Engagement score 4.69 Response rate 75% 1 intervention Not carried out",
+  "attributes": {
+   "href": "/teams/R",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team RR 11 members Engagement score 4.57 Response rate 73% 3 interventions · latest Below the evidence minimum",
+  "attributes": {
+   "href": "/teams/RR",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team S 14 members Engagement score 4.58 Response rate 79% 1 intervention Mixed result",
+  "attributes": {
+   "href": "/teams/S",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team SS 15 members Engagement score 4.42 Response rate 71% 2 interventions · latest No meaningful change",
+  "attributes": {
+   "href": "/teams/SS",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team T 14 members Engagement score 4.58 Response rate 62% 2 interventions · latest No meaningful change",
+  "attributes": {
+   "href": "/teams/T",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team TT 8 members Engagement score 4.45 Response rate 88% 3 interventions · latest Below the evidence minimum",
+  "attributes": {
+   "href": "/teams/TT",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Card disputes and fraud Team U 5 members Engagement score 4.53 Response rate 80% 2 interventions · latest Not reportable",
+  "attributes": {
+   "href": "/teams/U",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team UU 13 members Engagement score 4.55 Response rate 85% 2 interventions · latest Not carried out",
+  "attributes": {
+   "href": "/teams/UU",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team V 12 members Engagement score 4.58 Response rate 75% 1 intervention Meaningful improvement",
+  "attributes": {
+   "href": "/teams/V",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team VV 12 members Engagement score 4.41 Response rate 83% 2 interventions · latest Below the evidence minimum",
+  "attributes": {
+   "href": "/teams/VV",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team W 13 members Engagement score 4.58 Response rate 77% 1 intervention Descriptive only: dates unreliable",
+  "attributes": {
+   "href": "/teams/W",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team WW 14 members Engagement score 4.47 Response rate 79% 1 intervention Completion unknown",
+  "attributes": {
+   "href": "/teams/WW",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Customer service Team X 10 members Engagement score 4.40 Response rate 60% 3 interventions · latest No meaningful change",
+  "attributes": {
+   "href": "/teams/X",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Card disputes and fraud Team XX 10 members Engagement score 4.46 Response rate 70% 3 interventions · latest Below the evidence minimum",
+  "attributes": {
+   "href": "/teams/XX",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Card disputes and fraud Team Y 11 members Engagement score 4.41 Response rate 73% 1 intervention Meaningful improvement",
+  "attributes": {
+   "href": "/teams/Y",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Card disputes and fraud Team YY 13 members Engagement score 4.60 Response rate 85% 1 intervention Descriptive only: dates unreliable",
+  "attributes": {
+   "href": "/teams/YY",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Card disputes and fraud Team Z 9 members Engagement score 4.58 Response rate 78% 2 interventions · latest No meaningful change",
+  "attributes": {
+   "href": "/teams/Z",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Card disputes and fraud Team ZZ 9 members Engagement score 4.35 Response rate 67% 2 interventions · latest Below the evidence minimum",
+  "attributes": {
+   "href": "/teams/ZZ",
+   "data-discover": "true"
+  }
+ }
+]

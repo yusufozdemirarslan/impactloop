@@ -1,0 +1,154 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Corvane Bank · Contact Centers Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner"
+  - option "People manager"
+  - option "Leader"
+  - option "Reviewer" [selected]
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /review
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Playbook":
+    - /url: /playbook
+  - link "Review queue":
+    - /url: /review
+  - link "Data guide":
+    - /url: /data-guide
+  - link "Library":
+    - /url: /library
+- button "Notices"
+- button "Jordan Ellery, Reviewer": JE
+- main:
+  - paragraph: Playbook · organization-wide
+  - heading "What has worked for similar teams" [level=1]
+  - paragraph: Verdicts that followed each intervention type across the organization, unsuccessful ones included. They show what coincided with each type, not what it will do for your team.
+  - text: Intended outcome
+  - combobox "Intended outcome":
+    - option "All intended outcomes" [selected]
+    - option "Lower voluntary turnover"
+    - option "Lower absenteeism"
+    - option "Higher productivity"
+    - option "Higher customer satisfaction"
+  - tablist "Function":
+    - tab "Customer service" [selected]
+    - tab "Card disputes and fraud"
+  - tabpanel "Customer service":
+    - paragraph: In menu order · Customer service
+    - heading "Intervention types" [level=2]
+    - list:
+      - listitem:
+        - paragraph: Q05 · Voluntary turnover
+        - heading "Weekly one-on-ones" [level=3]
+        - paragraph:
+          - strong: 2 of 6
+          - text: verdicts showed a meaningful improvement · 6 teams · 5 at Tier 3, 1 at Tier 2
+        - paragraph: 2 meaningful improvement · 4 no meaningful change
+      - listitem:
+        - paragraph: Q04 · Productivity
+        - heading "Recognition routine" [level=3]
+        - paragraph:
+          - strong: 2 of 6
+          - text: verdicts showed a meaningful improvement · 6 teams · 6 at Tier 3, 0 at Tier 2 · 1 with overlapping interventions
+        - paragraph: 2 meaningful improvement · 4 no meaningful change
+      - listitem:
+        - paragraph: Q06 · Customer satisfaction
+        - heading "Coaching" [level=3]
+        - paragraph:
+          - strong: 3 of 7
+          - text: verdicts showed a meaningful improvement · 7 teams · 5 at Tier 3, 2 at Tier 2 · 1 with overlapping interventions
+        - paragraph: 3 meaningful improvement · 3 no meaningful change · 1 mixed result
+      - listitem:
+        - paragraph: Q03 · Voluntary turnover
+        - heading "Workload rebalancing" [level=3]
+        - paragraph:
+          - strong: 3 of 7
+          - text: verdicts showed a meaningful improvement · 7 teams · 5 at Tier 3, 2 at Tier 2
+        - paragraph: 3 meaningful improvement · 4 no meaningful change
+      - listitem:
+        - paragraph: Q02 · Absenteeism
+        - heading "Work-schedule redesign" [level=3]
+        - paragraph:
+          - strong: 3 of 10
+          - text: verdicts showed a meaningful improvement · 10 teams · 10 at Tier 3, 0 at Tier 2
+        - paragraph: 3 meaningful improvement · 6 no meaningful change · 1 decline
+    - heading "Verdict counts by type · Customer service" [level=2]
+    - table "Verdict counts by type · Customer service":
+      - caption: Verdict counts by type · Customer service
+      - rowgroup:
+        - row "Intervention type Meaningful improvement No meaningful change Mixed result Decline":
+          - columnheader "Intervention type"
+          - columnheader "Meaningful improvement"
+          - columnheader "No meaningful change"
+          - columnheader "Mixed result"
+          - columnheader "Decline"
+      - rowgroup:
+        - row "Weekly one-on-ones 2 4 0 0":
+          - rowheader "Weekly one-on-ones"
+          - cell "2"
+          - cell "4"
+          - cell "0"
+          - cell "0"
+        - row "Recognition routine 2 4 0 0":
+          - rowheader "Recognition routine"
+          - cell "2"
+          - cell "4"
+          - cell "0"
+          - cell "0"
+        - row "Coaching 3 3 1 0":
+          - rowheader "Coaching"
+          - cell "3"
+          - cell "3"
+          - cell "1"
+          - cell "0"
+        - row "Workload rebalancing 3 4 0 0":
+          - rowheader "Workload rebalancing"
+          - cell "3"
+          - cell "4"
+          - cell "0"
+          - cell "0"
+        - row "Work-schedule redesign 3 6 0 1":
+          - rowheader "Work-schedule redesign"
+          - cell "3"
+          - cell "6"
+          - cell "0"
+          - cell "1"
+    - paragraph: All cells
+    - heading "Meaningful improvement by type and function" [level=2]
+    - table:
+      - rowgroup:
+        - row "Type Customer service Card disputes and fraud":
+          - columnheader "Type"
+          - columnheader "Customer service"
+          - columnheader "Card disputes and fraud"
+      - rowgroup:
+        - row "Weekly one-on-ones 2 of 6 Too few teams":
+          - rowheader "Weekly one-on-ones"
+          - cell "2 of 6"
+          - cell "Too few teams"
+        - row "Recognition routine 2 of 6 3 of 4":
+          - rowheader "Recognition routine"
+          - cell "2 of 6"
+          - cell "3 of 4"
+        - row "Coaching 3 of 7 Too few teams":
+          - rowheader "Coaching"
+          - cell "3 of 7"
+          - cell "Too few teams"
+        - row "Workload rebalancing 3 of 7 Too few teams":
+          - rowheader "Workload rebalancing"
+          - cell "3 of 7"
+          - cell "Too few teams"
+        - row "Work-schedule redesign 3 of 10 Too few teams":
+          - rowheader "Work-schedule redesign"
+          - cell "3 of 10"
+          - cell "Too few teams"
+    - paragraph: Cells need verdicts from at least 4 teams. “Other” entries join only after an HR business partner categorizes them. Interventions logged during use are not included.
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

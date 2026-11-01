@@ -1,0 +1,84 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner" [selected]
+  - option "People manager"
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+  - link "Leadership summary":
+    - /url: /summary
+- button "Notices"
+- link "Log intervention":
+  - /url: /log
+- button "Jordan Ellery, HR business partner": JE
+- main:
+  - navigation "Breadcrumb":
+    - link "Interventions":
+      - /url: /interventions
+    - text: IL-1051
+  - paragraph: Card disputes and fraud · Ashford Center
+  - heading "Weekly one-on-ones on Team K" [level=1]
+  - paragraph:
+    - text: Focus item
+    - strong: Q05 Someone Cares About Me
+    - text: · Intended outcome
+    - strong: voluntary turnover
+    - text: · Started February 2, 2026
+  - button "Correct"
+  - button "Stop intervention"
+  - paragraph: Result
+  - text: Tier 1 · Descriptive
+  - heading "Not reportable" [level=2]
+  - paragraph: Team K's results are not reportable because the team is below the privacy minimum. ImpactLoop shows no numbers for this team, but it can keep logging interventions and check-ins.
+  - paragraph: Rule-based explanation of fixed results
+  - paragraph: "Not reportable: below the privacy minimum"
+  - paragraph: Team K has fewer than 4 members, so its survey results, outcomes, and response rate are excluded from every view and calculation, including totals. The team can still log interventions and record check-ins.
+  - group: Show your work Data, method and rules behind this result
+  - group: Change history No changes since logging
+  - complementary:
+    - paragraph: Recommended next step
+    - paragraph: No verdict possible; discuss in team reviews
+    - paragraph: The results are not reportable under the privacy minimum. The manager and team decide.
+    - paragraph: Intervention details
+    - term: Team
+    - definition:
+      - link "Team K":
+        - /url: /teams/K
+    - term: Owner
+    - definition: Manager
+    - term: Logged
+    - definition: Feb 3, 2026 1 day after start
+    - term: Check-in interval
+    - definition: Every 4 weeks
+    - term: Completion
+    - definition: Carried out
+    - term: Status
+    - definition: Active
+    - group: Completion check-ins 9 recorded, next due Nov 9, 2026
+    - group: Caveats 3 limits to keep in mind
+    - group: Discussion questions For the team review on Q05 Someone Cares About Me
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

@@ -1,0 +1,59 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner" [selected]
+  - option "People manager"
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+  - link "Leadership summary":
+    - /url: /summary
+- button "Notices"
+- link "Log intervention":
+  - /url: /log
+- button "Jordan Ellery, HR business partner": JE
+- main:
+  - navigation "Breadcrumb":
+    - link "Team results":
+      - /url: /teams
+    - text: Team K
+  - paragraph: Card disputes and fraud
+  - heading "Team K" [level=1]
+  - paragraph: "Not reportable: below the privacy minimum"
+  - paragraph: Team K has fewer than 4 members, so its survey results, outcomes, and response rate are excluded from every view and calculation, including totals. The team can still log interventions and record check-ins.
+  - paragraph: Results
+  - heading "Interventions on this team" [level=2]
+  - link "Log intervention":
+    - /url: /log?team=K
+  - list:
+    - listitem:
+      - link "Weekly one-on-ones Started Feb 2, 2026 · Active Not reportable Tier 1 · Descriptive":
+        - /url: /interventions/IL-1051
+        - paragraph: Weekly one-on-ones
+        - paragraph: Started Feb 2, 2026 · Active
+        - text: Not reportable Tier 1 · Descriptive
+  - group: Discussion questions For the team review on Q05 Someone Cares About Me
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

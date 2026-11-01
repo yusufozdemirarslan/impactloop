@@ -1,0 +1,470 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner"
+  - option "People manager" [selected]
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+- button "Notices"
+- link "Log intervention":
+  - /url: /log
+- button "Jordan Ellery, People manager": JE
+- main:
+  - navigation "Breadcrumb":
+    - link "Team results":
+      - /url: /teams
+    - text: Team G
+  - paragraph: Customer service · 10 members
+  - heading "Team G" [level=1]
+  - paragraph: "Q3 2026 results for the State of the Team conversation. Descriptive only: no rankings, strength labels, percentiles or recommendations."
+  - paragraph: The 12 items by level · Q3 2026
+  - heading "Item averages" [level=2]
+  - text: Foundation item
+  - table:
+    - rowgroup:
+      - row "Item Team average Change since Q2 2026 (last quarter) Company average":
+        - columnheader "Item"
+        - columnheader "Team average"
+        - columnheader "Change since Q2 2026 (last quarter)"
+        - columnheader "Company average"
+    - rowgroup:
+      - row "Basic needs":
+        - columnheader "Basic needs"
+      - row "Q01 Know What's ExpectedFoundation item 4.54 −0.10 4.69":
+        - rowheader "Q01 Know What's ExpectedFoundation item":
+          - text: Q01 Know What's Expected
+          - img "Foundation item": ●
+        - cell "4.54"
+        - cell "−0.10"
+        - cell "4.69"
+      - row "Q02 Materials and EquipmentFoundation item 4.81 0.00 4.64":
+        - rowheader "Q02 Materials and EquipmentFoundation item":
+          - text: Q02 Materials and Equipment
+          - img "Foundation item": ●
+        - cell "4.81"
+        - cell "0.00"
+        - cell "4.64"
+    - rowgroup:
+      - row "Individual":
+        - columnheader "Individual"
+      - row "Q03 Do What I Do BestFoundation item 4.16 −0.60 4.37":
+        - rowheader "Q03 Do What I Do BestFoundation item":
+          - text: Q03 Do What I Do Best
+          - img "Foundation item": ●
+        - cell "4.16"
+        - cell "−0.60"
+        - cell "4.37"
+      - row "Q04 Recognition or PraiseFoundation item Current focus item “In the last seven days, I have received recognition or praise for doing good work.” Recognition routine · Completion unknown 4.43 +0.28 4.36":
+        - rowheader "Q04 Recognition or PraiseFoundation item Current focus item “In the last seven days, I have received recognition or praise for doing good work.” Recognition routine · Completion unknown":
+          - text: Q04 Recognition or Praise
+          - img "Foundation item": ●
+          - text: Current focus item “In the last seven days, I have received recognition or praise for doing good work.”
+          - link "Recognition routine · Completion unknown":
+            - /url: /interventions/IL-1050
+        - cell "4.43"
+        - cell "+0.28"
+        - cell "4.36"
+      - row "Q05 Someone Cares About MeFoundation item 4.17 −0.37 4.54":
+        - rowheader "Q05 Someone Cares About MeFoundation item":
+          - text: Q05 Someone Cares About Me
+          - img "Foundation item": ●
+        - cell "4.17"
+        - cell "−0.37"
+        - cell "4.54"
+      - row "Q06 Encourages My DevelopmentFoundation item 4.38 −0.27 4.45":
+        - rowheader "Q06 Encourages My DevelopmentFoundation item":
+          - text: Q06 Encourages My Development
+          - img "Foundation item": ●
+        - cell "4.38"
+        - cell "−0.27"
+        - cell "4.45"
+    - rowgroup:
+      - row "Teamwork":
+        - columnheader "Teamwork"
+      - row "Q07 Opinions Count 4.70 −0.03 4.46":
+        - rowheader "Q07 Opinions Count"
+        - cell "4.70"
+        - cell "−0.03"
+        - cell "4.46"
+      - row "Q08 Mission or Purpose 4.48 −0.31 4.52":
+        - rowheader "Q08 Mission or Purpose"
+        - cell "4.48"
+        - cell "−0.31"
+        - cell "4.52"
+      - row "Q09 Committed to Quality 4.75 −0.07 4.68":
+        - rowheader "Q09 Committed to Quality"
+        - cell "4.75"
+        - cell "−0.07"
+        - cell "4.68"
+      - row "Q10 Best Friend at Work 4.08 −0.28 4.22":
+        - rowheader "Q10 Best Friend at Work"
+        - cell "4.08"
+        - cell "−0.28"
+        - cell "4.22"
+    - rowgroup:
+      - row "Growth":
+        - columnheader "Growth"
+      - row "Q11 Talk About Progress 4.52 +0.16 4.52":
+        - rowheader "Q11 Talk About Progress"
+        - cell "4.52"
+        - cell "+0.16"
+        - cell "4.52"
+      - row "Q12 Learn and Grow 4.28 +0.14 4.55":
+        - rowheader "Q12 Learn and Grow"
+        - cell "4.28"
+        - cell "+0.14"
+        - cell "4.55"
+  - paragraph: Verdicts compare each after quarter with the same season’s baseline quarter, and at Tier 3 with similar teams.
+  - paragraph: Item names abbreviate Gallup’s Q12 items. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - group:
+    - text: Trends Engagement, outcomes and response rate over time
+    - tablist "Trend period":
+      - tab "By quarter" [selected]
+      - tab "Weekly operations"
+    - tabpanel "By quarter":
+      - figure "Engagement score Average of the 12 item averages":
+        - text: Engagement score Average of the 12 item averages
+        - table "Team G Engagement score by quarter":
+          - caption: Team G Engagement score by quarter
+          - rowgroup:
+            - row "Period Team G":
+              - columnheader "Period"
+              - columnheader "Team G"
+          - rowgroup:
+            - row "Q4 '23 4.46":
+              - rowheader "Q4 '23"
+              - cell "4.46"
+            - row "Q1 '24 4.29":
+              - rowheader "Q1 '24"
+              - cell "4.29"
+            - row "Q2 '24 4.33":
+              - rowheader "Q2 '24"
+              - cell "4.33"
+            - row "Q3 '24 4.40":
+              - rowheader "Q3 '24"
+              - cell "4.40"
+            - row "Q4 '24 4.31":
+              - rowheader "Q4 '24"
+              - cell "4.31"
+            - row "Q1 '25 4.37":
+              - rowheader "Q1 '25"
+              - cell "4.37"
+            - row "Q2 '25 4.40":
+              - rowheader "Q2 '25"
+              - cell "4.40"
+            - row "Q3 '25 4.52":
+              - rowheader "Q3 '25"
+              - cell "4.52"
+            - row "Q4 '25 4.42":
+              - rowheader "Q4 '25"
+              - cell "4.42"
+            - row "Q1 '26 4.54":
+              - rowheader "Q1 '26"
+              - cell "4.54"
+            - row "Q2 '26 4.56":
+              - rowheader "Q2 '26"
+              - cell "4.56"
+            - row "Q3 '26 4.44":
+              - rowheader "Q3 '26"
+              - cell "4.44"
+      - figure "Q00 Overall satisfaction December annual survey only":
+        - text: Q00 Overall satisfaction December annual survey only
+        - table "Team G Q00 Overall satisfaction by quarter":
+          - caption: Team G Q00 Overall satisfaction by quarter
+          - rowgroup:
+            - row "Period Team G":
+              - columnheader "Period"
+              - columnheader "Team G"
+          - rowgroup:
+            - row "Q4 '23 4.29":
+              - rowheader "Q4 '23"
+              - cell "4.29"
+            - row "Q4 '24 4.49":
+              - rowheader "Q4 '24"
+              - cell "4.49"
+            - row "Q4 '25 4.80":
+              - rowheader "Q4 '25"
+              - cell "4.80"
+      - figure "Voluntary turnover":
+        - text: Voluntary turnover
+        - table "Team G Voluntary turnover by quarter":
+          - caption: Team G Voluntary turnover by quarter
+          - rowgroup:
+            - row "Period Team G":
+              - columnheader "Period"
+              - columnheader "Team G"
+          - rowgroup:
+            - row "Q4 '23 41.1%":
+              - rowheader "Q4 '23"
+              - cell "41.1%"
+            - row "Q1 '24 0.0%":
+              - rowheader "Q1 '24"
+              - cell "0.0%"
+            - row "Q2 '24 84.2%":
+              - rowheader "Q2 '24"
+              - cell "84.2%"
+            - row "Q3 '24 0.0%":
+              - rowheader "Q3 '24"
+              - cell "0.0%"
+            - row "Q4 '24 41.4%":
+              - rowheader "Q4 '24"
+              - cell "41.4%"
+            - row "Q1 '25 42.4%":
+              - rowheader "Q1 '25"
+              - cell "42.4%"
+            - row "Q2 '25 0.0%":
+              - rowheader "Q2 '25"
+              - cell "0.0%"
+            - row "Q3 '25 41.7%":
+              - rowheader "Q3 '25"
+              - cell "41.7%"
+            - row "Q4 '25 89.2%":
+              - rowheader "Q4 '25"
+              - cell "89.2%"
+            - row "Q1 '26 47.9%":
+              - rowheader "Q1 '26"
+              - cell "47.9%"
+            - row "Q2 '26 0.0%":
+              - rowheader "Q2 '26"
+              - cell "0.0%"
+            - row "Q3 '26 0.0%":
+              - rowheader "Q3 '26"
+              - cell "0.0%"
+      - figure "Absenteeism":
+        - text: Absenteeism
+        - table "Team G Absenteeism by quarter":
+          - caption: Team G Absenteeism by quarter
+          - rowgroup:
+            - row "Period Team G":
+              - columnheader "Period"
+              - columnheader "Team G"
+          - rowgroup:
+            - row "Q4 '23 10.6%":
+              - rowheader "Q4 '23"
+              - cell "10.6%"
+            - row "Q1 '24 11.1%":
+              - rowheader "Q1 '24"
+              - cell "11.1%"
+            - row "Q2 '24 10.7%":
+              - rowheader "Q2 '24"
+              - cell "10.7%"
+            - row "Q3 '24 11.1%":
+              - rowheader "Q3 '24"
+              - cell "11.1%"
+            - row "Q4 '24 10.6%":
+              - rowheader "Q4 '24"
+              - cell "10.6%"
+            - row "Q1 '25 11.3%":
+              - rowheader "Q1 '25"
+              - cell "11.3%"
+            - row "Q2 '25 10.8%":
+              - rowheader "Q2 '25"
+              - cell "10.8%"
+            - row "Q3 '25 10.7%":
+              - rowheader "Q3 '25"
+              - cell "10.7%"
+            - row "Q4 '25 10.8%":
+              - rowheader "Q4 '25"
+              - cell "10.8%"
+            - row "Q1 '26 8.7%":
+              - rowheader "Q1 '26"
+              - cell "8.7%"
+            - row "Q2 '26 8.2%":
+              - rowheader "Q2 '26"
+              - cell "8.2%"
+            - row "Q3 '26 8.7%":
+              - rowheader "Q3 '26"
+              - cell "8.7%"
+      - figure "Productivity":
+        - text: Productivity
+        - table "Team G Productivity by quarter":
+          - caption: Team G Productivity by quarter
+          - rowgroup:
+            - row "Period Team G":
+              - columnheader "Period"
+              - columnheader "Team G"
+          - rowgroup:
+            - row "Q4 '23 101.6":
+              - rowheader "Q4 '23"
+              - cell "101.6"
+            - row "Q1 '24 101.8":
+              - rowheader "Q1 '24"
+              - cell "101.8"
+            - row "Q2 '24 101.3":
+              - rowheader "Q2 '24"
+              - cell "101.3"
+            - row "Q3 '24 100.5":
+              - rowheader "Q3 '24"
+              - cell "100.5"
+            - row "Q4 '24 100.3":
+              - rowheader "Q4 '24"
+              - cell "100.3"
+            - row "Q1 '25 101.7":
+              - rowheader "Q1 '25"
+              - cell "101.7"
+            - row "Q2 '25 100.8":
+              - rowheader "Q2 '25"
+              - cell "100.8"
+            - row "Q3 '25 100.1":
+              - rowheader "Q3 '25"
+              - cell "100.1"
+            - row "Q4 '25 101.1":
+              - rowheader "Q4 '25"
+              - cell "101.1"
+            - row "Q1 '26 101.4":
+              - rowheader "Q1 '26"
+              - cell "101.4"
+            - row "Q2 '26 103.2":
+              - rowheader "Q2 '26"
+              - cell "103.2"
+            - row "Q3 '26 101.7":
+              - rowheader "Q3 '26"
+              - cell "101.7"
+      - figure "Customer satisfaction":
+        - text: Customer satisfaction
+        - table "Team G Customer satisfaction by quarter":
+          - caption: Team G Customer satisfaction by quarter
+          - rowgroup:
+            - row "Period Team G":
+              - columnheader "Period"
+              - columnheader "Team G"
+          - rowgroup:
+            - row "Q4 '23 78.5":
+              - rowheader "Q4 '23"
+              - cell "78.5"
+            - row "Q1 '24 79.5":
+              - rowheader "Q1 '24"
+              - cell "79.5"
+            - row "Q2 '24 79.0":
+              - rowheader "Q2 '24"
+              - cell "79.0"
+            - row "Q3 '24 79.9":
+              - rowheader "Q3 '24"
+              - cell "79.9"
+            - row "Q4 '24 79.0":
+              - rowheader "Q4 '24"
+              - cell "79.0"
+            - row "Q1 '25 79.3":
+              - rowheader "Q1 '25"
+              - cell "79.3"
+            - row "Q2 '25 80.6":
+              - rowheader "Q2 '25"
+              - cell "80.6"
+            - row "Q3 '25 79.8":
+              - rowheader "Q3 '25"
+              - cell "79.8"
+            - row "Q4 '25 78.5":
+              - rowheader "Q4 '25"
+              - cell "78.5"
+            - row "Q1 '26 79.8":
+              - rowheader "Q1 '26"
+              - cell "79.8"
+            - row "Q2 '26 79.6":
+              - rowheader "Q2 '26"
+              - cell "79.6"
+            - row "Q3 '26 79.4":
+              - rowheader "Q3 '26"
+              - cell "79.4"
+      - figure "Response rate A data-quality signal only":
+        - text: Response rate A data-quality signal only
+        - table "Team G Response rate by quarter":
+          - caption: Team G Response rate by quarter
+          - rowgroup:
+            - row "Period Team G":
+              - columnheader "Period"
+              - columnheader "Team G"
+          - rowgroup:
+            - row "Q4 '23 80%":
+              - rowheader "Q4 '23"
+              - cell "80%"
+            - row "Q1 '24 70%":
+              - rowheader "Q1 '24"
+              - cell "70%"
+            - row "Q2 '24 67%":
+              - rowheader "Q2 '24"
+              - cell "67%"
+            - row "Q3 '24 60%":
+              - rowheader "Q3 '24"
+              - cell "60%"
+            - row "Q4 '24 70%":
+              - rowheader "Q4 '24"
+              - cell "70%"
+            - row "Q1 '25 60%":
+              - rowheader "Q1 '25"
+              - cell "60%"
+            - row "Q2 '25 70%":
+              - rowheader "Q2 '25"
+              - cell "70%"
+            - row "Q3 '25 67%":
+              - rowheader "Q3 '25"
+              - cell "67%"
+            - row "Q4 '25 70%":
+              - rowheader "Q4 '25"
+              - cell "70%"
+            - row "Q1 '26 70%":
+              - rowheader "Q1 '26"
+              - cell "70%"
+            - row "Q2 '26 70%":
+              - rowheader "Q2 '26"
+              - cell "70%"
+            - row "Q3 '26 80%":
+              - rowheader "Q3 '26"
+              - cell "80%"
+    - paragraph: Gaps mark periods below the privacy minimum.
+  - paragraph: Engagement and outcomes · Q3 2026
+  - term: Engagement score
+  - definition: 4.44company 4.50
+  - term: Q00 Overall satisfaction Q4 2025 annual survey
+  - definition: 4.80company 4.55
+  - term: Voluntary turnover
+  - definition: 0.0%company 37.8%
+  - term: Absenteeism
+  - definition: 8.7%company 6.9%
+  - term: Productivity
+  - definition: 101.7company 103.5
+  - term: Customer satisfaction
+  - definition: 79.4company 78.4
+  - paragraph: Response rate 80%, a data-quality signal only.
+  - paragraph: Results
+  - heading "Interventions on this team" [level=2]
+  - link "Log intervention":
+    - /url: /log?team=G
+  - list:
+    - listitem:
+      - link "Recognition routine Started Feb 16, 2026 · Active Completion unknown Tier 1 · Descriptive":
+        - /url: /interventions/IL-1050
+        - paragraph: Recognition routine
+        - paragraph: Started Feb 16, 2026 · Active
+        - text: Completion unknown Tier 1 · Descriptive
+    - listitem:
+      - 'link "Other: Weekly team huddle Started Mar 3, 2025 · Final verdict No meaningful change Tier 3 · Compared with similar teams"':
+        - /url: /interventions/IL-0995
+        - paragraph: "Other: Weekly team huddle"
+        - paragraph: Started Mar 3, 2025 · Final verdict
+        - text: No meaningful change Tier 3 · Compared with similar teams
+  - group: Discussion questions For the team review on Q04 Recognition or Praise
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

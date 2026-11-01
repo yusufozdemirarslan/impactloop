@@ -29,6 +29,8 @@
     "test:live": "vitest run --project live",
     "test:e2e": "tsx scripts/e2e-prep.ts && playwright test --project=chromium",
     "test:e2e:full": "tsx scripts/e2e-prep.ts && playwright test",
+    "test:parity": "playwright test -c tests/parity/playwright.config.ts",
+    "design:shoot": "tsx design-review/shoot.ts",
     "verify": "tsx scripts/verify.ts",
     "verify:full": "tsx scripts/verify.ts full",
     "postinstall": "prisma generate"
@@ -54,6 +56,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "1.64.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/express": "^5.0.6",

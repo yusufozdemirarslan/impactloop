@@ -1,0 +1,430 @@
+[
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Skip to content",
+  "attributes": {
+   "href": "#main"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Help",
+  "attributes": {
+   "href": "/library",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Demo role",
+  "attributes": {},
+  "value": "manager",
+  "options": [
+   "hrbp = HR business partner",
+   "manager = People manager",
+   "leader = Leader",
+   "reviewer = Reviewer",
+   "admin = Administrator"
+  ]
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "ImpactLoop home",
+  "attributes": {
+   "aria-label": "ImpactLoop home",
+   "href": "/",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Home",
+  "attributes": {
+   "href": "/",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Ask",
+  "attributes": {
+   "href": "/ask",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Interventions",
+  "attributes": {
+   "href": "/interventions",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Check-ins",
+  "attributes": {
+   "aria-current": "page",
+   "href": "/check-ins",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team results",
+  "attributes": {
+   "href": "/teams",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Playbook",
+  "attributes": {
+   "href": "/playbook",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Notices",
+  "attributes": {
+   "aria-label": "Notices",
+   "aria-expanded": "false"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Log intervention",
+  "attributes": {
+   "title": "Log intervention",
+   "href": "/log",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Jordan Ellery, People manager",
+  "attributes": {
+   "aria-expanded": "false",
+   "aria-label": "Jordan Ellery, People manager"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "div",
+  "role": "group",
+  "name": "Record the check-in due July 6, 2026 for Recognition routine, Team G",
+  "attributes": {
+   "tabindex": "-1",
+   "role": "group",
+   "aria-label": "Record the check-in due July 6, 2026 for Recognition routine, Team G"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Done as planned",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Partly done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Not done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "div",
+  "role": "group",
+  "name": "Record the check-in due August 3, 2026 for Recognition routine, Team G",
+  "attributes": {
+   "tabindex": "-1",
+   "role": "group",
+   "aria-label": "Record the check-in due August 3, 2026 for Recognition routine, Team G"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Done as planned",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Partly done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Not done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "div",
+  "role": "group",
+  "name": "Record the check-in due August 31, 2026 for Recognition routine, Team G",
+  "attributes": {
+   "tabindex": "-1",
+   "role": "group",
+   "aria-label": "Record the check-in due August 31, 2026 for Recognition routine, Team G"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Done as planned",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Partly done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Not done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "div",
+  "role": "group",
+  "name": "Record the check-in due September 28, 2026 for Recognition routine, Team G",
+  "attributes": {
+   "tabindex": "-1",
+   "role": "group",
+   "aria-label": "Record the check-in due September 28, 2026 for Recognition routine, Team G"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Done as planned",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Partly done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Not done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "UpcomingNext check-ins1 check-in due in the next two weeksShow",
+  "attributes": {}
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team C · Weekly one-on-onesDue Oct 15, 2026 · recorded Oct 15, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team C · Weekly one-on-onesDue Sep 17, 2026 · recorded Sep 17, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team C · Weekly one-on-onesDue Aug 20, 2026 · recorded Aug 20, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team C · Weekly one-on-onesDue Jul 23, 2026 · recorded Jul 23, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team C · Weekly one-on-onesDue Jun 25, 2026 · recorded Jun 25, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team G · Recognition routineDue Jun 8, 2026 · recorded Jun 8, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team C · Weekly one-on-onesDue May 28, 2026 · recorded May 28, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team G · Recognition routineDue May 11, 2026 · recorded May 11, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team C · Weekly one-on-onesDue Apr 30, 2026 · recorded Apr 30, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team G · Recognition routineDue Apr 13, 2026 · recorded Apr 15, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team C · Weekly one-on-onesDue Apr 2, 2026 · recorded Apr 2, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team G · Other: Weekly team huddleDue Mar 30, 2026 · recorded Apr 1, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-0995",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team G · Recognition routineDue Mar 16, 2026 · recorded Mar 16, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team C · Weekly one-on-onesDue Mar 5, 2026 · recorded Mar 5, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ }
+]

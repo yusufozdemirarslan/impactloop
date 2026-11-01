@@ -1,0 +1,80 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner"
+  - option "People manager"
+  - option "Leader" [selected]
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Leadership summary":
+    - /url: /summary
+  - link "Library":
+    - /url: /library
+- button "Notices"
+- button "Jordan Ellery, Leader": JE
+- main:
+  - paragraph: Home · Dashboard by unit
+  - heading "Engagement interventions by unit" [level=1]
+  - paragraph: Follow-through and results by unit as of Q3 2026; each figure covers at least 4 teams.
+  - paragraph: Unit
+  - heading "Ashford Center" [level=2]
+  - paragraph: Teams
+  - paragraph: "12"
+  - paragraph: of 12 with an intervention logged
+  - paragraph: Check-ins on time
+  - paragraph: 97%
+  - paragraph: of recorded check-ins
+  - paragraph: Carried out
+  - paragraph: 85%
+  - paragraph: of assessed interventions
+  - paragraph: Unit
+  - heading "Bellmont Center" [level=2]
+  - paragraph: Teams
+  - paragraph: "12"
+  - paragraph: of 12 with an intervention logged
+  - paragraph: Check-ins on time
+  - paragraph: 90%
+  - paragraph: of recorded check-ins
+  - paragraph: Carried out
+  - paragraph: 94%
+  - paragraph: of assessed interventions
+  - paragraph: Unit
+  - heading "Carrow Center" [level=2]
+  - paragraph: Teams
+  - paragraph: "11"
+  - paragraph: of 12 with an intervention logged
+  - paragraph: Check-ins on time
+  - paragraph: 96%
+  - paragraph: of recorded check-ins
+  - paragraph: Carried out
+  - paragraph: 68%
+  - paragraph: of assessed interventions
+  - paragraph: Unit
+  - heading "Dunmore Center" [level=2]
+  - paragraph: Teams
+  - paragraph: "12"
+  - paragraph: of 12 with an intervention logged
+  - paragraph: Check-ins on time
+  - paragraph: 94%
+  - paragraph: of recorded check-ins
+  - paragraph: Carried out
+  - paragraph: 64%
+  - paragraph: of assessed interventions
+  - region "Leadership summary":
+    - heading "One-page leadership summaries, approved by your HR business partner" [level=2]
+    - link "Read the summary":
+      - /url: /summary
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

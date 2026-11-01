@@ -125,7 +125,7 @@ These rules apply to type throughout:
 | Inverse button | On a dark band: white with the green border and black text, so a screen keeps one solid green button. |
 | Ghost button | Green text in capitals, no border. Hover adds a green tint. Hover never restyles a disabled button, and a press shows as a fill on touch screens. |
 | Text link | Green (`brand-strong`), 14 px semibold, followed by a chevron (›), with 2 px of padding so the target is at least 24 px tall. |
-| Form field | `surface` fill with a 2 px `ink-soft` bottom rule that turns green on focus, and red when the field is invalid. The label is an 11 px tracked capital kicker. Text is 16 px on phones, so iOS does not zoom, and 14 px from 640 px. Placeholders are `muted`. |
+| Form field | `surface` fill with a 2 px `ink-soft` bottom rule that turns green on focus, and red when the field is invalid. The label is an 11 px tracked capital kicker. Text is 16 px on phones, so iOS does not zoom, and 14 px from 640 px. Placeholders are `muted`. Only the top corners are rounded (`rounded-t-sm`), and the bottom rule sits on the square edge. The design hook's `border-accent-on-rounded` rule reads that rule as an accent stripe, so it is off in the 11 files that use the field (`.impeccable/config.json`, D69); check any new accent stripe on a rounded card in those files by eye. |
 | Tabs | 14 px semibold. The current tab is black with a 3 px green underline; the others are muted. |
 | Card | White and square, with a 1 px `line` border and no shadow. Use it only where content really is a card. The title is 20 px serif; a pre-title label is a quiet sentence-case line, not a kicker. |
 | Page header | A green kicker, a 39 px serif title (31 px on phones), and an 18 px light lede in black. |
@@ -136,7 +136,7 @@ These rules apply to type throughout:
 | Quiet note, empty, loading | A plain `surface` panel with one icon in `muted`, and no rule. |
 | Error | `danger` text with a 3 px `danger` left rule and one alert icon, on white, with no tint. The spinner stops with reduced motion. |
 | Icons | Only where they carry meaning or mark a control: chevrons, the bell, search, alerts, the empty-state glyph, and one leading icon on a page's main actions (Log, Download, Print). No decorative glyphs beside labels, chips or list items, and none repeated down a list or table. |
-| Footer | White under a full-width 4 px green rule, with the wordmark and 14 px text, as on gallup.com. |
+| Footer | White under a full-width 4 px green rule, with the wordmark and 14 px text, as on gallup.com. The text ends with Gallup's notice on every app screen. Gallup content (the Library's Q12 items, Team results' item table, Discussion questions) repeats the notice beside it, by design (FR-14, FR-20; D67). |
 | Wordmark | The loop mark in Gallup green, without a tile, and "ImpactLoop" in the serif at 600 in black. |
 
 ## Charts
@@ -147,10 +147,11 @@ These follow Gallup News:
 - **Gridlines:** light horizontal gridlines only. No vertical gridlines, and no axis lines except the baseline.
 - **Labels:** direct labels where possible (values in or beside bars). Legends use square swatches, above the chart and left-aligned.
 - **Type:** the title is 16 px bold sans. Ticks and labels are 12 px with tabular figures, in `muted`; category labels are 12 px in `ink`.
+- **Titles and sources:** a title names the measure in plain words, as FR-09's fixed, plainly labeled charts require; the verdict or answer beside the chart states the finding. There is no "Source:" line: a method caption under the chart, where there is one, does that job, and the synthetic-data label is global (FR-26). FR-09 takes precedence over the redesign prompt's finding-stating titles and source notes (D68).
 - **Wrapped labels:** labels that wrap (bar categories, and "After quarters" in the shaded band) are HTML in a `foreignObject`, so the browser wraps them in the real font. Recharts' own word measuring can read a stale 16 px style in Chrome and keeps those widths for the session.
 - **Layers:** the after-start band is `brand-tint` under the gridlines. Layering uses only Recharts' default z-indexes (the band on the `grid` layer, the gridlines on `barBackground`). Any other z-index adds an SVG group with `tabindex="-1"`, which the parity inventory counts.
 - **Numbers:** rounded; percentages carry `%` on axes and labels.
-- **Captions:** a method or source line under a chart is 12 px in `muted`.
+- **Captions:** a method caption under a chart is 12 px in `muted`.
 - **Accessibility:** every chart keeps its text alternative, the screen-reader table (R-17).
 
 ## Do and don't
@@ -168,6 +169,10 @@ These follow Gallup News:
   - Use number badges such as 01 or 02 on things that aren't a sequence.
   - Use hover lifts, entrance animations, icons in colored circles, decorative icons beside text, or emoji.
   - Box a box: a framed panel inside a card, or a rule on a panel that already has a fill.
+
+## How the design was checked
+
+The redesign was checked with custom reviews instead of the Impeccable skill's own flow (init, then critique, audit and polish for each screen): eight critique reviews of the screens, then six visual reviews and three Web Interface Guidelines reviews of the result, alongside the parity suite and its axe runs. Impeccable's detector ran only in regex mode, through its edit and Stop hooks and once by hand over all of `src`. Its page-level detector, which checks rendered pages for problems such as tiny text and low contrast, never ran, and there is no `PRODUCT.md`. Run that detector on the key screens (Home, Ask, Intervention detail, Playbook, Leadership summary and Log, at 1440 and 390 px) at the start of the next visual phase, and fix what it finds as looks-only changes (D69).
 
 ## Looks-only rules
 

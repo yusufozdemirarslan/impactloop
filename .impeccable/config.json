@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "src/components/ui/primitives.tsx",
+          "src/components/ui/verdict.tsx",
+          "src/pages/AskPage.tsx",
+          "src/pages/InterventionDetailPage.tsx",
+          "src/pages/LeadershipSummaryPage.tsx",
+          "src/pages/LibraryPage.tsx",
+          "src/pages/LogInterventionPage.tsx",
+          "src/pages/LoginPage.tsx",
+          "src/pages/MenuPage.tsx",
+          "src/pages/ReviewQueuePage.tsx"
+        ],
+        "createdAt": "2026-11-01T06:01:15.065Z",
+        "reason": "Agent: every hit in these files is Gallup's filled form field (DESIGN.md Form field row; gallup-design-system skill Field recipe): rounded-t-sm rounds only the top corners and the 2 px border-b-2 rule sits on the square bottom edge, so it never meets a rounded corner. Checked with impeccable detect src: no other rule fires."
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "src/components/layout/AppShell.tsx"
+        ],
+        "createdAt": "2026-11-01T06:10:47.138Z",
+        "reason": "Agent: the Demo role select is Gallup's filled form field once fixed to rounded-t-sm (DESIGN.md Form field row): only the top corners are rounded and the 2 px border-b-2 rule sits on the square bottom edge."
+      }
+    ]
+  }
+}

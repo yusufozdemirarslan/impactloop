@@ -2,7 +2,25 @@
 
 The redesign is on the branch `gallup-ui-redesign`. It starts from `ux-audit-implementation` (the original branch) at `c2f70f9`. That commit is also saved as the tag `pre-gallup-ui` and the branch `backup/pre-gallup-ui`. The original branch has no redesign commits.
 
-The repo has no remote, so these backups exist only on this computer.
+The open-issues fixes are on the branch `open-issues`, which starts from the redesign's last commit, `b576bdd`. That commit is also saved as the tag `pre-open-issues`.
+
+## Backups
+
+The repo has no remote. On November 1, 2026, before the open-issues fixes, two backup files were made in `C:\Users\yusuf\impactloop-backup\`, outside the repo and outside the Google Drive-synced Desktop (D65):
+
+- `impactloop-2026-11-01.bundle` (about 2 MB): a git bundle of every branch and tag, with complete history. It holds the branches `main`, `ux-audit-implementation`, `gallup-ui-redesign`, `backup/pre-gallup-ui` and `open-issues`, and the tags `pre-ux-audit`, `pre-gallup-ui` and `pre-open-issues` (the restore point at `b576bdd`).
+- `artifacts-2026-11-01.zip` (about 48 MB): the ignored files that are hard to recreate. It holds `design-review/before`, `design-review/after` and `design-review/gallup-ref`, `reports/` (the eval reports), `db/impactloop.db` (the local demo database) and `.impeccable/`. It holds no `.env`.
+
+Both files are still only on this computer. Copy them off the PC, to a USB drive, another disk or a manual cloud upload of the two files, and make new ones after each milestone (the merge, the release).
+
+**Restore from the backups:**
+
+```powershell
+git bundle verify C:\Users\yusuf\impactloop-backup\impactloop-2026-11-01.bundle
+git clone C:\Users\yusuf\impactloop-backup\impactloop-2026-11-01.bundle C:\dev\impactloop-restore
+```
+
+The clone lists the branches under `origin/` (`git branch -a`). The zip keeps each folder at its top level: put `before`, `after` and `gallup-ref` in `design-review/`, `impactloop.db` in `db/`, and `reports` and `.impeccable` at the repo root. Then `npm run setup` installs the packages and writes a new `.env` (put the key in it by hand); it keeps the restored database.
 
 **Throw away the redesign.** The original branch is untouched:
 
@@ -15,6 +33,12 @@ git branch -D gallup-ui-redesign   # optional
 
 ```bash
 git switch -c restore-pre-gallup pre-gallup-ui
+```
+
+**Restore the state before the open-issues fixes:**
+
+```bash
+git switch -c restore-pre-open-issues pre-open-issues
 ```
 
 **Undo just the last step on the redesign branch:**

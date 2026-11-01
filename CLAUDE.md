@@ -28,6 +28,6 @@ Intervention-effectiveness agent for the Gallup-sponsored GWSB case competition.
 1. Secrets live only in `.env` (gitignored). Never print, log, commit or send the key to the browser.
 2. Data scope and roles are enforced on the server (`requireRole`, `scope.ts`, tool checks), never only in the UI. Below the privacy minimum (4), no numbers anywhere.
 3. Numbers come from code: the rules engine computes every number, label, tier and confidence; the model only routes questions and writes checked explanations.
-4. Declutter, don't redesign: keep the approved palette, fonts, components, navigation and page structure (Gallup's design language: `DESIGN.md` and the `gallup-design-system` skill); theme tokens only; visual changes must leave `npm run test:parity` green.
+4. Gallup's design language is the approved design (`DESIGN.md` and the `gallup-design-system` skill): theme tokens only; keep components, navigation and page structure; visual changes must leave `npm run test:parity` green. Behavior, ARIA, copy and structure change only as the owner approves, item by item (D62); such a change re-records the parity records of only the screens it touches, in its own commit listing every changed record, axe counts may only go down, and PRD wording changes come only from the approved list (CNT-03, D63).
 5. PRD wording exactly; never causal words (caused, proved, because of, due to, led to, drove, resulted in).
 6. Run the `verify` skill (`npm test`) before each commit; `full` before releases.

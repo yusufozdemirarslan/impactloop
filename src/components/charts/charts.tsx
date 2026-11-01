@@ -2,6 +2,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  LabelList,
   Line,
   LineChart,
   ReferenceArea,
@@ -10,6 +11,7 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type LabelProps,
 } from 'recharts'
 import type { InterventionChart, VerdictLabel } from '../../types'
 import { beforeAfterTable, chartValue, trendTable, verdictTable, type ChartTableData } from '../../lib/chartTables'
@@ -100,7 +102,7 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
     <figure>
       {/* A direct child of the figure, so the figure is named by it (R-17). */}
       <figcaption className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-sm font-semibold text-ink">{chart.name} by quarter</span>
+        <span className="text-base font-bold text-ink">{chart.name} by quarter</span>
         <LineKey comparison={chart.hasComparison} teamLabel={teamLabel} />
       </figcaption>
       {/* The drawing is for sighted readers and takes no focus; the table below gives the same numbers (R-17). */}
@@ -187,12 +189,32 @@ export const VERDICT_COLORS: Record<VerdictLabel, string> = {
   Decline: 'var(--color-chart-decline)',
 }
 
+/** Label color inside each verdict's bar: white on green and red, black on orange and gray (each at least 4.5:1). */
+const VERDICT_LABEL_INK: Record<VerdictLabel, string> = {
+  'Meaningful improvement': C.canvas,
+  'No meaningful change': C.ink,
+  'Mixed result': C.ink,
+  Decline: C.canvas,
+}
+
+/** A count centered in its bar segment; a segment too narrow for the number shows none (the table has every count). */
+const segmentLabel = (fill: string) =>
+  function SegmentLabel({ x, y, width, height, value }: LabelProps) {
+    const [left, top, w, h] = [x, y, width, height].map(Number)
+    if (!value || w < 18) return null
+    return (
+      <text x={left + w / 2} y={top + h / 2} fill={fill} fontSize={12} fontWeight={600} textAnchor="middle" dominantBaseline="central">
+        {value}
+      </text>
+    )
+  }
+
 export function VerdictKey({ labels }: { labels: VerdictLabel[] }) {
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-soft">
       {labels.map((l) => (
         <span key={l} className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-[1px]" style={{ background: VERDICT_COLORS[l] }} aria-hidden />
+          <span className="h-3 w-3" style={{ background: VERDICT_COLORS[l] }} aria-hidden />
           {l}
         </span>
       ))}
@@ -210,13 +232,15 @@ export function VerdictBars({ data, height = 220, label }: { data: ({ name: stri
         <VerdictKey labels={labels} />
         <div style={{ height }} className="mt-2">
           <ResponsiveContainer width="100%" height="100%">
+            {/* Gallup News bars: no gridlines or value axis; each segment carries its count. */}
             <BarChart accessibilityLayer={false} data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 8 }} barCategoryGap={10}>
-              <CartesianGrid stroke={C.grid} horizontal={false} />
-              <XAxis type="number" allowDecimals={false} tick={axisTick} tickLine={false} axisLine={{ stroke: C.grid }} />
+              <XAxis type="number" allowDecimals={false} hide />
               <YAxis type="category" dataKey="name" width={160} tick={{ ...axisTick, fill: C.ink }} tickLine={false} axisLine={false} />
               <Tooltip cursor={{ fill: C.tint }} contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} />
               {labels.map((l) => (
-                <Bar key={l} dataKey={l} stackId="v" fill={VERDICT_COLORS[l]} stroke={C.canvas} strokeWidth={1} isAnimationActive={false} />
+                <Bar key={l} dataKey={l} stackId="v" fill={VERDICT_COLORS[l]} stroke={C.canvas} strokeWidth={1} isAnimationActive={false}>
+                  <LabelList dataKey={l} content={segmentLabel(VERDICT_LABEL_INK[l])} />
+                </Bar>
               ))}
             </BarChart>
           </ResponsiveContainer>

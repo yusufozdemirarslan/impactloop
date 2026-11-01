@@ -53,7 +53,7 @@ export function ConfidenceMeter({ confidence, showLabel = true }: { confidence?:
     <span className="inline-flex items-center gap-2" aria-label={`${confidence} confidence`}>
       <span className="flex items-end gap-[3px]" aria-hidden>
         {[1, 2, 3].map((i) => (
-          <span key={i} className={cx('w-[5px] rounded-[1px]', i <= n ? 'bg-ink' : 'bg-line-strong')} style={{ height: 6 + i * 4 }} />
+          <span key={i} className={cx('w-[5px]', i <= n ? 'bg-ink' : 'bg-line-strong')} style={{ height: 6 + i * 4 }} />
         ))}
       </span>
       {showLabel && <span className="whitespace-nowrap text-sm font-semibold text-ink">{confidence} confidence</span>}
@@ -79,7 +79,7 @@ export function ResultLineRow({ line, tier, descriptive }: { line: ResultLine; t
         )}
       </div>
       <div className="text-right">
-        <p className="tabular font-serif text-2xl leading-none text-ink">{formatChange(line.estimate, line.decimals, line.unit)}</p>
+        <p className="tabular font-serif text-2xl font-semibold leading-none text-ink">{formatChange(line.estimate, line.decimals, line.unit)}</p>
         {!descriptive && (
           <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-ink-soft">
             {icon}
@@ -101,7 +101,7 @@ export function explanationSourceLabel(source: AnswerDto['explanationSource']) {
 export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; source?: AnswerDto['explanationSource'] }) {
   const descriptive = a.state !== 'verdict' || !!a.paused
   return (
-    <div className="rounded-sm border border-line bg-canvas">
+    <div className="border border-line bg-canvas">
       <div className="border-b border-line px-6 py-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Eyebrow tone="brand">{a.state === 'verdict' && !a.paused ? 'Verdict' : 'Result'}</Eyebrow>
@@ -113,7 +113,7 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
         </div>
         {a.matchedSimilarTeams && <p className="mt-2 text-sm font-semibold text-caution">Change matched similar teams.</p>}
         {a.matchedBroaderTrend && <p className="mt-2 text-sm font-semibold text-caution">Change matched the broader trend.</p>}
-        <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-soft">{a.explanation}</p>
+        <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink">{a.explanation}</p>
         <p className="mt-2 text-xs text-muted">{explanationSourceLabel(source)}</p>
       </div>
       {a.lines.length > 0 && (
@@ -125,7 +125,7 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
       )}
       {a.confidenceReasons.length > 0 && (
         <div className="border-t border-line bg-surface px-6 py-4">
-          <Eyebrow className="mb-2">Why confidence was lowered</Eyebrow>
+          <p className="mb-2 text-xs font-semibold text-muted">Why confidence was lowered</p>
           <ul className="space-y-1 text-sm text-ink-soft">
             {a.confidenceReasons.map((r) => (
               <li key={r}>{r}</li>
@@ -135,7 +135,7 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
       )}
       {a.missing.length > 0 && (
         <div className="border-t border-line bg-surface px-6 py-4">
-          <Eyebrow className="mb-2">What is missing</Eyebrow>
+          <p className="mb-2 text-xs font-semibold text-muted">What is missing</p>
           <ul className="space-y-1 text-sm text-ink-soft">
             {a.missing.map((m) => (
               <li key={m}>{m}</li>
@@ -151,9 +151,9 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
 /** FR-08: the rules' next step, with an optional way to act on it (the intervention page offers to log for more teams, R-12). */
 export function NextStepCard({ a, action }: { a: ShownAssessment; action?: ReactNode }) {
   return (
-    <div className="rounded-sm border-l-[3px] border-brand bg-brand-tint px-5 py-4">
+    <div className="border-l-[3px] border-brand bg-brand-tint px-5 py-4">
       <Eyebrow tone="brand">Recommended next step</Eyebrow>
-      <p className="mt-1 font-serif text-xl leading-snug text-ink">{a.nextStep}</p>
+      <p className="mt-1 font-serif text-xl font-semibold leading-snug text-ink">{a.nextStep}</p>
       <p className="mt-1 text-sm text-ink-soft">{a.nextStepReason} The manager and team decide.</p>
       {action && <div className="no-print mt-3">{action}</div>}
     </div>
@@ -229,10 +229,10 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false 
     <div className="no-print text-sm text-ink-soft">
       <div className="flex flex-wrap items-center gap-2">
         <span>Was this answer helpful?</span>
-        <button onClick={() => rate(true)} aria-pressed={rated === 'up'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border', rated === 'up' ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line hover:border-line-strong')} aria-label="Helpful">
+        <button onClick={() => rate(true)} aria-pressed={rated === 'up'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border transition-colors', rated === 'up' ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong hover:border-ink-soft')} aria-label="Helpful">
           <ThumbsUp className="h-4 w-4" />
         </button>
-        <button onClick={() => rate(false)} aria-pressed={rated === 'down'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border', rated === 'down' ? 'border-ink bg-surface text-ink' : 'border-line hover:border-line-strong')} aria-label="Not helpful">
+        <button onClick={() => rate(false)} aria-pressed={rated === 'down'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border transition-colors', rated === 'down' ? 'border-ink bg-surface text-ink' : 'border-line-strong hover:border-ink-soft')} aria-label="Not helpful">
           <ThumbsDown className="h-4 w-4" />
         </button>
         {flagged ? (
@@ -240,7 +240,7 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false 
             <Flag className="h-3.5 w-3.5" /> Flagged for review
           </span>
         ) : (
-          <button onClick={() => setFlagging((f) => !f)} className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-sm border border-line px-2.5 hover:border-line-strong" aria-expanded={flagging}>
+          <button onClick={() => setFlagging((f) => !f)} className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-sm border border-line-strong px-2.5 transition-colors hover:border-ink-soft" aria-expanded={flagging}>
             <Flag className="h-3.5 w-3.5" /> Flag with a reason
           </button>
         )}
@@ -250,7 +250,7 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false 
           <label className="sr-only" htmlFor={`flag-${answerId}`}>
             Reason for the flag
           </label>
-          <input id={`flag-${answerId}`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="What looks wrong?" className="h-8 min-w-[240px] flex-1 rounded-sm border border-line-strong px-2 text-sm text-ink" />
+          <input id={`flag-${answerId}`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="What looks wrong?" className="h-8 min-w-[240px] flex-1 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-2 text-sm text-ink transition-colors focus:border-brand" />
           <Button size="sm" onClick={flag} disabled={reason.trim().length < 3}>
             Send flag
           </Button>

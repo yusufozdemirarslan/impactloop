@@ -6,7 +6,7 @@ import { CHECK_IN_RESPONSES, LATE_DAYS, type CheckInResponse, type CheckInRowDto
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, formatShortDate, plural } from '../lib/format'
 import { deviceKind } from '../lib/metrics'
-import { Button, ButtonLink, Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, CardHeader, Chip, Container, cx, PageHeader } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -142,9 +142,9 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
 
   return (
     <Container>
-      <section aria-label="Review questions" className="grid grid-cols-1 gap-5 rounded-sm bg-surface px-5 py-5 sm:px-8 sm:py-6 md:grid-cols-3 md:gap-6">
+      <section aria-label="Review questions" className="grid grid-cols-1 gap-5 bg-surface px-5 py-5 sm:px-8 sm:py-6 md:grid-cols-3 md:gap-6">
         <div className="md:col-span-2">
-          <Eyebrow className="mb-2">The two review questions</Eyebrow>
+          <p className="mb-2 text-xs font-semibold text-muted">The two review questions</p>
           <ol className="space-y-1 font-serif text-lg italic leading-snug text-ink sm:text-xl">
             {data.reviewQuestions.map((q, i) => (
               <li key={q}>
@@ -178,14 +178,14 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
           {/* Overdue work leads: while any is left, the upcoming list waits under its count (R-02). The heading sits outside
               the summary, whose content is read as one button, so heading navigation still finds the list. */}
           <h2 className="sr-only">Next check-ins</h2>
-          <details open={overdueLeft === 0 || upcoming.some(isMarked)} className="group rounded-sm border border-line bg-canvas">
+          <details open={overdueLeft === 0 || upcoming.some(isMarked)} className="group border border-line bg-canvas">
             <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">
-                <span className="eyebrow mb-1 block">Upcoming</span>
-                <span className="block font-serif text-xl leading-tight text-ink">Next check-ins</span>
+                <span className="mb-1 block text-xs font-semibold text-muted">Upcoming</span>
+                <span className="block font-serif text-xl font-semibold leading-tight text-ink">Next check-ins</span>
                 <span className="mt-1 block text-sm text-muted">{upcoming.length ? `${plural(upcoming.length, 'check-in')} due in the next two weeks` : 'None due in the next two weeks'}</span>
               </span>
-              <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-strong">
+              <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-2xs font-medium uppercase tracking-kicker text-brand-strong">
                 <span className="group-open:hidden">Show</span>
                 <span className="hidden group-open:inline">Hide</span>
                 <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
@@ -306,7 +306,7 @@ function DueRow({
               variant="secondary"
               disabled={busy}
               onClick={() => onRecord(r)}
-              className="max-md:h-auto max-md:min-h-11 max-md:whitespace-normal max-md:px-2 max-md:leading-tight md:h-8 md:px-3 md:text-sm"
+              className="max-md:h-auto max-md:min-h-11 max-md:whitespace-normal max-md:px-2 max-md:leading-tight md:h-8 md:px-3"
             >
               {sending === r && <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />}
               {r}
@@ -327,17 +327,17 @@ function History({ rows }: { rows: CheckInRowDto[] }) {
           <ul className="divide-y divide-line">
             {rows.slice(0, HISTORY_ROWS).map((h) => (
               <li key={h.id}>
-                <Link to={`/interventions/${h.intervention.id}`} className="flex items-center justify-between gap-3 px-6 py-3 text-sm text-ink no-underline hover:bg-surface hover:no-underline">
+                <Link to={`/interventions/${h.intervention.id}`} className="flex items-center justify-between gap-3 px-6 py-3 text-sm text-ink no-underline hover:bg-surface hover:no-underline max-sm:flex-col max-sm:items-start max-sm:gap-1">
                   <span className="min-w-0">
-                    <span className="block font-semibold text-ink">
+                    <span className="block text-balance font-semibold text-ink">
                       {h.intervention.teamName} · {h.intervention.typeLabel}
                     </span>
-                    <span className="text-muted">
+                    <span className="block text-balance text-muted">
                       Due {formatShortDate(h.dueDate)}
                       {h.recordedDate && ` · recorded ${formatShortDate(h.recordedDate)}`}
                     </span>
                   </span>
-                  <span className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="flex shrink-0 flex-col items-end gap-1 max-sm:flex-row max-sm:items-center max-sm:gap-2">
                     <span className="text-ink">{h.response}</span>
                     {h.late && (
                       <Chip tone="caution" icon={<Clock className="h-3 w-3" aria-hidden />}>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
-import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Loader2, Search, Sparkles } from 'lucide-react'
+import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Loader2, PenLine, Search } from 'lucide-react'
 import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OWNERS, type MetaDto } from '../types'
 import { api, ApiError } from '../lib/api'
 import { formatDate } from '../lib/format'
@@ -9,7 +9,7 @@ import { deviceKind, useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, Container, cx, Eyebrow, PageHeader, TextLink } from '../components/ui/primitives'
+import { Button, Card, Container, cx, PageHeader, TextLink } from '../components/ui/primitives'
 import { EmptyState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -46,13 +46,14 @@ type PreviewState = { data?: PreviewDto; loading: boolean; error?: string }
 
 const OTHER = 'Other'
 const WEEKS = [2, 3, 4, 5, 6, 7, 8]
-const labelCls = 'block text-sm font-semibold text-ink-soft'
+// Gallup's field: the label in tracked capitals over a gray field with a 2 px rule (red while it has a problem).
+const labelCls = 'block text-2xs font-semibold uppercase tracking-kicker text-ink-soft'
 const hintCls = 'mt-1 block text-xs text-muted'
-const control = 'mt-1 h-11 w-full rounded-sm border bg-canvas px-3 text-base text-ink sm:h-10 sm:text-sm'
-/** A control's classes; while its field has a problem it keeps a danger border, focused or not (R-05). */
-const controlCls = (invalid: boolean) => cx(control, invalid ? 'border-danger' : 'border-line-strong focus:border-brand-strong')
+const control = 'mt-1 h-11 w-full rounded-t-sm border-0 border-b-2 bg-surface px-3 text-base text-ink placeholder:text-muted transition-colors sm:h-10 sm:text-sm'
+/** A control's classes; while its field has a problem it keeps a danger rule, focused or not (R-05). */
+const controlCls = (invalid: boolean) => cx(control, invalid ? 'border-danger' : 'border-ink-soft focus:border-brand')
 const summaryCls = 'cursor-pointer list-none [&::-webkit-details-marker]:hidden'
-const legendCls = 'font-serif text-2xl text-ink'
+const legendCls = 'font-serif text-2xl font-semibold text-ink'
 
 const byName = (a: Team, b: Team) => a.name.localeCompare(b.name, 'en', { numeric: true })
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
@@ -60,7 +61,7 @@ const joinWords = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(
 
 function Alert({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="flex items-start gap-2 rounded-sm bg-danger-tint px-3 py-2.5 text-sm text-danger">
+    <p role="alert" className="flex items-start gap-2 border-l-[3px] border-danger bg-danger-tint px-4 py-3 text-sm text-danger">
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       {children}
     </p>
@@ -312,9 +313,9 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   return (
     <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0 space-y-10">
-        <details className="group rounded-sm border border-line bg-canvas">
+        <details className="group border border-line bg-canvas">
           <summary className={cx(summaryCls, 'flex items-center gap-3 px-5 py-4')}>
-            <Sparkles className="h-5 w-5 shrink-0 text-brand-strong" aria-hidden />
+            <PenLine className="h-5 w-5 shrink-0 text-muted" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold text-ink">Prefer to describe it?</span>
               <span className="block text-sm text-ink-soft">Write a sentence and ImpactLoop fills the form for you to check.</span>
@@ -330,7 +331,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="For example: starting weekly one-on-ones next Monday to help with turnover"
-                className="mt-1 w-full rounded-sm border border-line-strong bg-canvas px-3 py-2 text-base text-ink focus:border-brand-strong sm:text-sm"
+                className="mt-1 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 py-2 text-base text-ink placeholder:text-muted transition-colors focus:border-brand sm:text-sm"
               />
             </label>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -400,7 +401,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
           )}
           {option && (
             <details className="group mt-3">
-              <summary className={cx(summaryCls, 'inline-flex items-center gap-1.5 text-sm font-semibold text-brand-strong')}>
+              <summary className={cx(summaryCls, 'inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold text-brand-strong')}>
                 <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
                 Definition of done
                 <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden />
@@ -413,13 +414,14 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
         <fieldset className="min-w-0">
           <legend className={legendCls}>2. Team and timing</legend>
           <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <div id="log-field-teams" className="scroll-mt-28">
+            {/* A long team list spans both columns instead of leaving a hole beside it. */}
+            <div id="log-field-teams" className={cx('scroll-mt-28', teams.length > TEAM_SEARCH_ABOVE && 'sm:col-span-2')}>
               <p id="log-teams" className={labelCls}>
                 {multi ? 'Teams (each becomes a separate entry)' : 'Team'}
               </p>
               {/* Under the label, not the picker: an HR business partner's picker is taller than a phone screen. */}
               <FieldError field="teams" message={errors.teams} />
-              <div className={cx('mt-1 rounded-sm border p-2', errors.teams ? 'border-danger' : 'border-line-strong')}>
+              <div className={cx('mt-1', errors.teams && 'border-l-[3px] border-danger pl-3')}>
                 {teams.length > TEAM_SEARCH_ABOVE && (
                   <span className="relative mb-2 block">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -431,7 +433,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                       // Enter here only searches; it must not submit the whole form.
                       onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
                       placeholder="Find a team, for example Team C"
-                      className="h-11 w-full rounded-sm border border-line bg-canvas pl-9 pr-3 text-base text-ink placeholder:text-muted focus:border-brand-strong sm:h-9 sm:text-sm"
+                      className="h-11 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface pl-9 pr-3 text-base text-ink placeholder:text-muted transition-colors focus:border-brand sm:h-10 sm:text-sm"
                       {...describedBy('teams', errors.teams)}
                     />
                   </span>
@@ -446,7 +448,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                         aria-pressed={on}
                         onClick={() => toggleTeam(t.id)}
                         {...describedBy('teams', errors.teams)}
-                        className={cx('h-9 rounded-sm border px-3 text-sm font-semibold', on ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line text-ink-soft hover:border-line-strong')}
+                        className={cx('h-9 rounded-sm border px-3 text-sm font-semibold transition-colors', on ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong text-ink hover:border-ink-soft')}
                       >
                         {t.name}
                       </button>
@@ -493,7 +495,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                     type="button"
                     aria-pressed={owner === o}
                     onClick={() => setOwner(o)}
-                    className={cx('h-11 flex-1 rounded-sm border text-sm font-semibold sm:h-10', owner === o ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong text-ink-soft hover:border-ink-soft')}
+                    className={cx('h-11 flex-1 rounded-sm border text-sm font-semibold transition-colors sm:h-10', owner === o ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong text-ink hover:border-ink-soft')}
                   >
                     {o}
                   </button>
@@ -550,7 +552,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
         </fieldset>
 
         <div className="space-y-4 border-t border-line pt-6">
-          <div aria-live="polite" className={cx('flex items-start gap-3 rounded-sm bg-brand-tint px-4 py-3 transition-opacity lg:hidden', copy.loading && 'opacity-60')}>
+          <div aria-live="polite" className={cx('flex items-start gap-3 border-l-[3px] border-brand bg-brand-tint px-4 py-3 transition-opacity lg:hidden', copy.loading && 'opacity-60')}>
             <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-brand-strong" aria-hidden />
             <p className="text-sm text-ink-soft">
               {copy.date ? (
@@ -578,12 +580,12 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
       <aside className="hidden lg:block">
         <div className="sticky top-[76px]">
           <Card as="div" className="p-6">
-            <Eyebrow tone="brand">When you&rsquo;ll get a verdict</Eyebrow>
+            <p className="text-xs font-semibold text-muted">When you&rsquo;ll get a verdict</p>
             <div aria-live="polite" className={cx('mt-3 flex items-start gap-3 transition-opacity', copy.loading && 'opacity-60')}>
-              <CalendarClock className="mt-1 h-6 w-6 shrink-0 text-brand-strong" aria-hidden />
+              <CalendarClock className="mt-1 h-6 w-6 shrink-0 text-muted" aria-hidden />
               {copy.date ? (
                 <div>
-                  <p className="font-serif text-2xl leading-tight text-ink">{copy.date}</p>
+                  <p className="font-serif text-2xl font-semibold leading-tight text-ink">{copy.date}</p>
                   <p className="text-sm text-ink-soft">
                     Earliest verdict date{copy.note && ` · ${copy.note}`}
                   </p>
@@ -636,10 +638,10 @@ function LoggedPanel({ logged, teams, onAnother }: { logged: Logged; teams: Team
           </p>
         </div>
       </div>
-      <div className="mt-6 flex items-start gap-3 rounded-sm bg-brand-tint px-5 py-4">
+      <div className="mt-6 flex items-start gap-3 border-l-[3px] border-brand bg-brand-tint px-5 py-4">
         <CalendarClock className="mt-1 h-6 w-6 shrink-0 text-brand-strong" aria-hidden />
         <div>
-          <p className="font-serif text-2xl leading-tight text-ink">{date ? formatDate(date) : 'Not yet known'}</p>
+          <p className="font-serif text-2xl font-semibold leading-tight text-ink">{date ? formatDate(date) : 'Not yet known'}</p>
           <p className="text-sm text-ink-soft">Earliest verdict date</p>
         </div>
       </div>

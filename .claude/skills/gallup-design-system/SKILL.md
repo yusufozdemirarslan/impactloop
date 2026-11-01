@@ -20,7 +20,7 @@ ImpactLoop must read as a Gallup product. `DESIGN.md` has the sources and ration
   ```bash
   npm run build && npm run lint:content && npm run typecheck
   npm run test:parity                                  # ARIA snapshots, control inventories, axe: must stay identical
-  DATABASE_URL=file:./db/verify-scratch.db npm test    # the project's full check, on a scratch database
+  npm test                                             # the project's check; it resets db/verify-scratch.db, never db/impactloop.db
   npm run design:shoot -- after [filter]               # screenshots at 1440 and 390 into design-review/after/
   ```
 

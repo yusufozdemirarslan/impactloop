@@ -27,14 +27,15 @@ export default function WelcomePage() {
     window.location.assign('/login')
   }
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-16">
+    <main className="flex min-h-screen items-center justify-center bg-canvas px-6 py-16">
       <div className="w-full max-w-xl">
         <Wordmark />
         <Eyebrow tone="brand" className="mt-8">
           Before you start
         </Eyebrow>
-        <h1 className="mt-2 font-serif text-4xl leading-tight">How ImpactLoop uses this information</h1>
-        <ul className="mt-6 space-y-3 text-base leading-relaxed text-ink-soft">
+        <h1 className="mt-2 font-serif text-3xl leading-[1.1] sm:text-4xl">How ImpactLoop uses this information</h1>
+        {/* A ruled list in ink, not a checkmark feature list. */}
+        <ul className="mt-6 divide-y divide-line border-y border-line text-base leading-relaxed text-ink">
           {[
             'ImpactLoop shows team-level results only. It never shows individual answers, who responded, or groups of fewer than 4 people.',
             'Please do not type people’s names into questions or forms.',
@@ -42,14 +43,14 @@ export default function WelcomePage() {
             'Fixed rules produce every number and verdict; the AI only explains them, and people decide what to do next.',
             'All data in this release is synthetic: a fictional bank’s contact centers with no real employees.',
           ].map((t) => (
-            <li key={t} className="flex gap-3">
-              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-strong" aria-hidden />
+            <li key={t} className="flex gap-3 py-3">
+              <ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-muted" aria-hidden />
               {t}
             </li>
           ))}
         </ul>
         {error && (
-          <p role="alert" className="mt-4 rounded-sm bg-danger-tint px-3 py-2.5 text-sm text-danger">
+          <p role="alert" className="mt-4 border-l-[3px] border-danger bg-danger-tint px-3 py-2.5 text-sm text-danger">
             {error}
           </p>
         )}
@@ -57,7 +58,7 @@ export default function WelcomePage() {
           <Button size="lg" onClick={accept} disabled={busy}>
             I understand and agree
           </Button>
-          <button onClick={signOut} className="text-sm font-semibold text-brand-strong">
+          <button onClick={signOut} className="inline-flex min-h-6 items-center text-sm font-semibold text-brand-strong transition-colors hover:text-brand-hover hover:underline">
             Sign out
           </button>
         </div>

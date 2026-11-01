@@ -31,17 +31,18 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
-      <div className="bg-utility text-sm text-on-dark-muted">
-        <div className="mx-auto flex h-9 w-full max-w-page items-center gap-3 px-6 xl:px-10">
-          <span className="font-semibold text-on-dark">Corvane Bank · Contact Centers</span>
-          <span className="rounded-sm border border-on-dark-muted/40 px-1.5 py-px text-2xs font-semibold uppercase tracking-kicker">Synthetic data</span>
+      {/* The shell's utility bar: white, small tracked capitals. */}
+      <div className="border-b border-line bg-canvas text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
+        <div className="mx-auto flex min-h-9 w-full max-w-page flex-wrap items-center gap-x-3 gap-y-1.5 px-6 py-1.5 lg:py-0 xl:px-0">
+          <span className="text-ink">Corvane Bank · Contact Centers</span>
+          <span className="shrink-0 rounded-sm border border-ink-soft px-1.5 py-px text-ink">Synthetic data</span>
         </div>
       </div>
-      <main className="flex flex-1 items-center justify-center px-4 py-16">
+      <main className="flex flex-1 items-center justify-center px-6 py-16">
         <div className="w-full max-w-md">
           <Wordmark />
-          <h1 className="mt-8 font-serif text-4xl leading-tight">Sign in</h1>
-          <p className="mt-2 text-base leading-relaxed text-ink-soft">Learn whether your team&rsquo;s engagement interventions made a difference, with the confidence and limits stated plainly.</p>
+          <h1 className="mt-8 font-serif text-3xl leading-[1.1] sm:text-4xl">Sign in</h1>
+          <p className="mt-3 text-lg font-light text-ink">Learn whether your team&rsquo;s engagement interventions made a difference, with the confidence and limits stated plainly.</p>
           <form onSubmit={submit} noValidate className="mt-8 space-y-5">
             <label className="block">
               <Eyebrow>Email</Eyebrow>
@@ -52,7 +53,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 aria-invalid={!!error}
-                className="mt-1.5 h-11 w-full rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong"
+                className="mt-1.5 h-11 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors focus:border-brand aria-[invalid=true]:border-danger"
               />
             </label>
             <label className="block">
@@ -64,11 +65,11 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={!!error}
-                className="mt-1.5 h-11 w-full rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong"
+                className="mt-1.5 h-11 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors focus:border-brand aria-[invalid=true]:border-danger"
               />
             </label>
             {error && (
-              <p role="alert" className="flex items-start gap-2 rounded-sm bg-danger-tint px-3 py-2.5 text-sm text-danger">
+              <p role="alert" className="flex items-start gap-2 border-l-[3px] border-danger bg-danger-tint px-3 py-2.5 text-sm text-danger">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                 {error}
               </p>

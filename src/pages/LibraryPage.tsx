@@ -20,7 +20,8 @@ const TABS: { value: Tab; label: string }[] = [
   { value: 'menu', label: 'Menu descriptions' },
 ]
 
-const INPUT = 'w-full rounded-sm border border-line-strong bg-canvas px-3 text-sm font-normal text-ink focus:border-brand-strong'
+// Gallup's field: a gray fill with a 2 px rule that turns green on focus.
+const INPUT = 'w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-sm font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand'
 
 export default function LibraryPage() {
   const [tab, setTab] = useState<Tab>('items')
@@ -34,7 +35,8 @@ export default function LibraryPage() {
         description="Everything ImpactLoop cites in its answers. Gallup content appears unaltered and attributed."
       />
       <Tabs label="Library sections" value={tab} onChange={setTab} options={TABS} panelId={panelId} />
-      <div {...tabPanelProps(panelId, tab)} className="mt-8">
+      {/* Loading and error states keep the tabs' left edge (their own Container's padding is dropped here). */}
+      <div {...tabPanelProps(panelId, tab)} className="mt-8 [&>.max-w-page]:px-0">
         <Loadable state={lib} label="Loading the library">
           {(d) => (
             <>
@@ -58,17 +60,17 @@ export default function LibraryPage() {
 function Items({ d }: { d: LibraryDto }) {
   if (!d.items.length) return <EmptyState title="No survey items loaded" text="The Q12 wording loads with the reference data at setup. Ask an administrator to run the setup again." />
   return (
-    <Card>
+    <Card className="max-sm:border-x-0">
       <ul className="divide-y divide-line">
         {d.items.map((i) => {
           const detail = [i.level !== i.name ? i.level : null, i.foundation ? 'foundation item' : null, i.id === 'Q00' ? 'December annual survey only' : null].filter(Boolean).join(' · ')
           return (
-            <li key={i.id} className="grid grid-cols-[48px_minmax(0,1fr)] gap-4 px-6 py-5 sm:grid-cols-[64px_minmax(0,1fr)]">
-              <span className="font-serif text-2xl leading-7 text-brand-strong">{i.id}</span>
+            <li key={i.id} className="grid grid-cols-[40px_minmax(0,1fr)] gap-3 px-0 py-5 sm:grid-cols-[48px_minmax(0,1fr)] sm:gap-4 sm:px-6">
+              <span className="tabular text-base font-semibold leading-6 text-ink">{i.id}</span>
               <div>
                 <p className="text-base font-semibold text-ink">{i.name}</p>
                 {detail && <p className="text-xs text-muted">{detail}</p>}
-                {i.wording && <p className="mt-2 font-serif text-lg italic leading-snug text-ink-soft">&ldquo;{i.wording}&rdquo;</p>}
+                {i.wording && <p className="mt-2 font-serif text-lg italic leading-snug text-ink">&ldquo;{i.wording}&rdquo;</p>}
                 {i.discussion.length > 0 && (
                   <details className="group mt-3">
                     <InlineSummary>
@@ -86,7 +88,7 @@ function Items({ d }: { d: LibraryDto }) {
           )
         })}
       </ul>
-      <div className="space-y-1 border-t border-line px-6 py-4 text-xs leading-relaxed text-muted">
+      <div className="space-y-1 border-t border-line px-0 py-4 text-xs leading-relaxed text-muted sm:px-6">
         <p>Q01 to Q12 are rated from 1 (strongly disagree) to 5 (strongly agree); Q00 from 1 (extremely dissatisfied) to 5 (extremely satisfied).</p>
         <p>
           {d.gallupSource} {d.gallupNotice}
@@ -101,7 +103,7 @@ function ReviewQuestions({ d }: { d: LibraryDto }) {
   return (
     <aside aria-labelledby="library-review-questions">
       <Card as="div" className="p-6">
-        <h2 id="library-review-questions" className="eyebrow mb-2 font-sans">
+        <h2 id="library-review-questions" className="-mx-6 -mt-6 mb-5 border-b border-line px-6 py-4 font-serif text-xl leading-tight text-ink">
           Review questions
         </h2>
         <ol className="space-y-2 font-serif text-lg italic text-ink">
@@ -127,7 +129,7 @@ function Entries({ d, reload }: { d: LibraryDto; reload: () => void }) {
   const { user } = useAuth()
   if (!d.entries.length) return <EmptyState title="No measures or method notes yet" text="ImpactLoop's explanations load with the reference data at setup. Ask an administrator to run the setup again." />
   return (
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
       {d.entries.map((e) => (
         // Only ImpactLoop's own entries are editable; Gallup wording never is.
         <EntryCard key={e.id} entry={e} editable={user.role === 'admin' && e.source.startsWith('ImpactLoop')} onSaved={reload} />
@@ -173,18 +175,19 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
   }
 
   return (
-    <Card as="article" className="p-6">
+    // Open entries under a thin rule, as Gallup lists its teasers, instead of a grid of identical boxes.
+    <Card as="article" className="flex flex-col border-x-0 border-b-0 pt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Eyebrow>{e.category}</Eyebrow>
-        <Chip tone="outline">{e.source}</Chip>
+        <Chip tone="neutral">{e.source}</Chip>
       </div>
       {editing ? (
         <div className="mt-3 space-y-3">
-          <label className="flex flex-col gap-1 text-sm font-semibold text-ink-soft">
+          <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
             Title
             <input value={title} onChange={(ev) => setTitle(ev.target.value)} maxLength={80} className={cx(INPUT, 'h-10')} />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-semibold text-ink-soft">
+          <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
             Text
             <textarea value={body} onChange={(ev) => setBody(ev.target.value)} rows={6} maxLength={800} className={cx(INPUT, 'py-2 leading-relaxed')} />
           </label>
@@ -201,11 +204,11 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
       ) : (
         <>
           <h2 className="mt-2 font-serif text-xl leading-snug">{e.title}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink-soft">{e.body}</p>
+          <p className="mt-2 text-sm leading-relaxed text-ink">{e.body}</p>
         </>
       )}
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <p className="text-2xs text-muted">Entry {e.id}</p>
+      <div className="mt-auto flex items-center justify-between gap-3 pt-3">
+        <p className="text-xs text-muted">Entry {e.id}</p>
         {editable && !editing && (
           <Button size="sm" variant="ghost" className="-my-1.5 -mr-3" onClick={start} aria-label={`Edit ${e.id}, ${e.title}`}>
             <PenLine className="h-3.5 w-3.5" aria-hidden /> Edit

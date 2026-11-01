@@ -31,7 +31,7 @@ function Band({ label, title, to, cta }: { label: string; title: string; to: str
   return (
     <section aria-label={label} className="mt-14 bg-brand-deep text-on-dark">
       <Container className="grid grid-cols-1 items-center gap-x-10 gap-y-4 py-7 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <h2 className="max-w-3xl font-serif text-[24px] font-light leading-snug !text-on-dark sm:text-[28px]">{title}</h2>
+        <h2 className="max-w-3xl font-serif text-2xl font-semibold leading-snug !text-on-dark sm:text-3xl">{title}</h2>
         <ButtonLink to={to} variant="inverse" className="justify-self-start">
           {cta} <ArrowRight className="h-4 w-4" aria-hidden />
         </ButtonLink>
@@ -114,7 +114,7 @@ function StartHere({ example }: { example: StartHereDto }) {
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <Eyebrow tone="brand">Start here</Eyebrow>
-          <h2 className="mt-1 font-serif text-[20px] leading-tight text-ink">Follow one example through ImpactLoop</h2>
+          <h2 className="mt-1 font-serif text-xl leading-tight text-ink">Follow one example through ImpactLoop</h2>
         </div>
         <Button variant="ghost" size="sm" onClick={dismiss} className="shrink-0">
           <X className="h-4 w-4" aria-hidden /> <span className="sr-only sm:not-sr-only">Dismiss</span>
@@ -123,11 +123,11 @@ function StartHere({ example }: { example: StartHereDto }) {
       <ol className="mt-4 grid grid-cols-1 gap-x-8 gap-y-4 lg:grid-cols-3">
         {steps.map((s, i) => (
           <li key={s.to} className="flex gap-3">
-            <span className="font-serif text-[15px] leading-5 text-brand-strong" aria-hidden>
+            <span className="font-serif text-base leading-5 text-brand-strong" aria-hidden>
               {String(i + 1).padStart(2, '0')}
             </span>
             <span className="min-w-0">
-              <span className="block text-[13px] leading-5 text-ink-soft">{s.label}</span>
+              <span className="block text-sm leading-5 text-ink-soft">{s.label}</span>
               <TextLink to={s.to} className="mt-0.5" onClick={() => track({ event: 'first_run_step', step: s.step })}>
                 {s.link}
               </TextLink>
@@ -179,13 +179,13 @@ function NeedsAttention({ notices }: { notices: Notice[] }) {
         <ul className="divide-y divide-line">
           {shown.map((n) => (
             <li key={`${n.kind}-${n.interventionId}`}>
-              <Link to={href(n)} className="flex gap-3 px-6 py-4 text-ink no-underline hover:bg-surface-raised hover:no-underline">
+              <Link to={href(n)} className="flex gap-3 px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline">
                 <span className="mt-0.5 shrink-0">
                   <NoticeIcon kind={n.kind} />
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{n.title}</span>
-                  <span className="mt-0.5 block text-[13px] leading-snug text-ink-soft">{n.text}</span>
+                  <span className="mt-0.5 block text-sm leading-snug text-ink-soft">{n.text}</span>
                 </span>
               </Link>
             </li>
@@ -233,7 +233,7 @@ function ResultRow({ iv }: { iv: ShownIntervention }) {
     <li>
       <Link
         to={`/interventions/${iv.id}`}
-        className="grid gap-2 px-6 py-4 text-ink no-underline hover:bg-surface-raised hover:no-underline sm:grid-cols-[1fr_auto] sm:items-center sm:gap-4"
+        className="grid gap-2 px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline sm:grid-cols-[1fr_auto] sm:items-center sm:gap-4"
       >
         <div className="min-w-0">
           <Eyebrow>
@@ -243,15 +243,15 @@ function ResultRow({ iv }: { iv: ShownIntervention }) {
             <VerdictBadge a={a} />
             <TierBadge a={a} />
           </div>
-          <p className="mt-1.5 text-[13px] text-ink-soft">Next step: {a.nextStep}</p>
+          <p className="mt-1.5 text-sm text-ink-soft">Next step: {a.nextStep}</p>
         </div>
         <div className="sm:text-right">
           {a.confidence ? (
             <ConfidenceMeter confidence={a.confidence} />
           ) : (
-            a.earliestVerdictDate && <p className="text-[12px] text-muted">Earliest verdict {formatShortDate(a.earliestVerdictDate)}</p>
+            a.earliestVerdictDate && <p className="text-xs text-muted">Earliest verdict {formatShortDate(a.earliestVerdictDate)}</p>
           )}
-          <p className="mt-1 text-[12px] text-muted">Started {formatShortDate(iv.startDate)}</p>
+          <p className="mt-1 text-xs text-muted">Started {formatShortDate(iv.startDate)}</p>
         </div>
       </Link>
     </li>
@@ -276,7 +276,7 @@ function KpiTiles({ d, paused }: { d: TeamDashboardDto; paused: boolean }) {
       )}
       <StatTile
         label="Check-ins on time"
-        value={k.onTimeShare === null ? <span className="text-[28px] text-muted">None yet</span> : pct(k.onTimeShare)}
+        value={k.onTimeShare === null ? <span className="text-3xl text-muted">None yet</span> : pct(k.onTimeShare)}
         sub={k.overdue > 0 ? `${plural(k.overdue, 'check-in')} overdue` : 'No check-ins overdue'}
         link="/check-ins"
         linkText="Record check-ins"
@@ -286,7 +286,7 @@ function KpiTiles({ d, paused }: { d: TeamDashboardDto; paused: boolean }) {
         value={
           <>
             {k.loggedSinceAnnual}
-            <span className="text-[28px] text-muted"> / {k.teams}</span>
+            <span className="text-3xl text-muted"> / {k.teams}</span>
           </>
         }
         sub={`Teams with an intervention logged since the ${d.latestAnnualSurvey} survey`}
@@ -315,11 +315,11 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
   }, [hash, key])
   return (
     <details ref={ref} id={DASHBOARD_ID} open={rows.length <= 6} className="group mt-14 scroll-mt-28 rounded-sm border border-line bg-canvas">
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="eyebrow mb-1 block">Intervention dashboard</span>
-          <span className="block font-serif text-[20px] leading-tight text-ink">{title}</span>
-          <span className="mt-1 block text-[13px] text-muted">
+          <span className="block font-serif text-xl leading-tight text-ink">{title}</span>
+          <span className="mt-1 block text-sm text-muted">
             {plural(rows.length, 'team')} · Listed alphabetically. Teams cannot be sorted, ranked, or scored.
           </span>
         </span>
@@ -334,7 +334,7 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
       ) : (
         <div className="overflow-x-auto border-t border-line">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
+            <thead className="border-b border-line text-xs uppercase tracking-kicker text-muted">
               <tr>
                 <th scope="col" className="px-6 py-3 font-semibold">
                   Team
@@ -371,16 +371,16 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
 function TeamRowView({ row, annual }: { row: TeamRow; annual: string }) {
   const { team, latest } = row
   return (
-    <tr className="hover:bg-surface-raised">
+    <tr className="hover:bg-surface">
       <th scope="row" className="px-6 py-3 text-left font-normal">
         <Link to={`/teams/${team.id}`} className="font-semibold">
           {team.name}
         </Link>
-        <span className="block text-[12px] text-muted">
+        <span className="block text-xs text-muted">
           {team.unitName} · {team.function}
         </span>
         {team.suppressed && (
-          <span className="mt-0.5 flex items-center gap-1 text-[12px] text-muted">
+          <span className="mt-0.5 flex items-center gap-1 text-xs text-muted">
             <EyeOff className="h-3 w-3 shrink-0" aria-hidden /> Below the privacy minimum
           </span>
         )}
@@ -389,7 +389,7 @@ function TeamRowView({ row, annual }: { row: TeamRow; annual: string }) {
         <>
           <td className="px-3 py-3">
             {row.interventions.map((iv) => (
-              <Link key={iv.id} to={`/interventions/${iv.id}`} className="block text-[13px]">
+              <Link key={iv.id} to={`/interventions/${iv.id}`} className="block text-sm">
                 {iv.typeLabel}
               </Link>
             ))}
@@ -406,7 +406,7 @@ function TeamRowView({ row, annual }: { row: TeamRow; annual: string }) {
       )}
       <td className="px-3 py-3">
         <span className="block text-ink-soft">{row.loggedSinceAnnual ? `Logged since ${annual} survey` : `None since ${annual} survey`}</span>
-        <span className="block text-[12px] text-muted">{row.onTimeShare === null ? 'No check-ins recorded yet' : `${pct(row.onTimeShare)} of check-ins on time`}</span>
+        <span className="block text-xs text-muted">{row.onTimeShare === null ? 'No check-ins recorded yet' : `${pct(row.onTimeShare)} of check-ins on time`}</span>
       </td>
       <td className="tabular px-6 py-3">{row.overdue > 0 ? <Chip tone="caution">{row.overdue}</Chip> : <span className="text-muted">0</span>}</td>
     </tr>
@@ -447,13 +447,13 @@ function LeaderHome({ d }: { d: UnitDashboardDto }) {
 }
 
 function UnitCard({ u }: { u: Unit }) {
-  const noneYet = <span className="text-[28px] text-muted">None yet</span>
+  const noneYet = <span className="text-3xl text-muted">None yet</span>
   return (
     <Card className="p-6 sm:p-8">
       <Eyebrow tone="brand">Unit</Eyebrow>
-      <h2 className="mt-1 font-serif text-[28px] leading-tight">{u.unitName}</h2>
+      <h2 className="mt-1 font-serif text-3xl leading-tight">{u.unitName}</h2>
       {u.teamsWithInterventions === null ? (
-        <div className="mt-6 flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised p-4">
+        <div className="mt-6 flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface p-4">
           <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
           <p className="text-sm text-ink-soft">
             <span className="font-semibold text-ink">Not shown: fewer than 4 teams.</span> Unit figures appear once at least 4 of its {u.teams} teams have an intervention

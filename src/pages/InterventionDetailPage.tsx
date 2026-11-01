@@ -17,7 +17,7 @@ import { BeforeAfterChart } from '../components/charts/charts'
 type CheckIn = InterventionDetailDto['checkIns'][number]
 type HistoryEntry = InterventionDetailDto['history'][number]
 
-const fieldClass = 'flex flex-col gap-1 text-[13px] font-semibold text-ink-soft'
+const fieldClass = 'flex flex-col gap-1 text-sm font-semibold text-ink-soft'
 const inputClass = 'h-10 rounded-sm border border-line-strong bg-canvas px-3 text-sm font-normal text-ink focus:border-brand-strong'
 
 /** FR-05 to FR-10 and FR-14: one intervention's result, chart, next step and history. */
@@ -65,7 +65,7 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
 
   return (
     <Container className="pb-16">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 pt-8 text-[13px] text-muted">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 pt-8 text-sm text-muted">
         <Link to="/interventions">Interventions</Link>
         <ChevronRight className="h-3.5 w-3.5" aria-hidden />
         <span aria-current="page">{iv.id}</span>
@@ -75,10 +75,10 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
           <Eyebrow tone="brand">
             {d.team.function} · {d.team.unitName}
           </Eyebrow>
-          <h1 className="mt-2 font-serif text-[32px] font-normal leading-[1.1] sm:text-[40px]">
+          <h1 className="mt-2 font-serif text-3xl leading-[1.1] sm:text-4xl">
             {iv.typeLabel} on {d.team.name}
           </h1>
-          <p className="mt-3 text-[16px] text-ink-soft">
+          <p className="mt-3 text-base text-ink-soft">
             Focus item <strong className="font-semibold text-ink">{measureName(iv.focusItem)}</strong> · Intended outcome{' '}
             <strong className="font-semibold text-ink">{measureName(iv.outcome).toLowerCase()}</strong> · Started {formatDate(iv.startDate)}
           </p>
@@ -163,7 +163,7 @@ function DetailsCard({ d }: { d: InterventionDetailDto }) {
         <KeyValue label="Owner">{iv.owner}</KeyValue>
         <KeyValue label="Logged">
           {formatShortDate(iv.loggedDate)}
-          {loggedAfter > 0 && <span className="block text-[12px] text-muted">{plural(loggedAfter, 'day')} after start</span>}
+          {loggedAfter > 0 && <span className="block text-xs text-muted">{plural(loggedAfter, 'day')} after start</span>}
         </KeyValue>
         <KeyValue label="Check-in interval">Every {iv.checkInWeeks} weeks</KeyValue>
         <KeyValue label="Completion">{iv.assessment.completion}</KeyValue>
@@ -177,10 +177,10 @@ function DetailsCard({ d }: { d: InterventionDetailDto }) {
 function Disclosure({ eyebrow, title, children, flush = false }: { eyebrow: string; title: ReactNode; children: ReactNode; flush?: boolean }) {
   return (
     <details className="group rounded-sm border border-line bg-canvas">
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="eyebrow block">{eyebrow}</span>
-          <span className="mt-1 block font-serif text-[20px] leading-tight text-ink">{title}</span>
+          <span className="mt-1 block font-serif text-xl leading-tight text-ink">{title}</span>
         </span>
         <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
       </summary>
@@ -214,7 +214,7 @@ function HeadlineChart({ d }: { d: InterventionDetailDto }) {
       )}
       <div {...tabPanelProps(panelId, chart.measure as string, d.charts.length > 1)} className="px-4 py-5 sm:px-6">
         <BeforeAfterChart chart={chart} teamLabel={d.team.name} />
-        <p className="mt-3 text-[12px] leading-relaxed text-muted">{chartNote(a, chart.hasComparison)}</p>
+        <p className="mt-3 text-xs leading-relaxed text-muted">{chartNote(a, chart.hasComparison)}</p>
       </div>
     </Card>
   )
@@ -235,7 +235,7 @@ function chartNote(a: ShownAssessment, hasComparison: boolean) {
 function NotReportable({ a, teamName }: { a: ShownAssessment; teamName: string }) {
   if (a.missing.some((m) => m.includes(`fewer than ${PRIVACY_MIN} members`))) return <SuppressedPanel teamName={teamName} />
   return (
-    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised p-6">
+    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface p-6">
       <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
@@ -281,7 +281,7 @@ function CheckInList({ d }: { d: InterventionDetailDto }) {
     <>
       <ul className="max-h-[320px] divide-y divide-line overflow-y-auto">
         {rows.map((c) => (
-          <li key={c.id} className="flex items-center justify-between gap-3 px-6 py-2.5 text-[13px]">
+          <li key={c.id} className="flex items-center justify-between gap-3 px-6 py-2.5 text-sm">
             <span className="flex items-center gap-2">
               <CheckInIcon c={c} />
               <span className="text-ink">{c.recordedDate ? c.response : c.overdue ? (active ? 'Overdue' : 'Not recorded') : 'Upcoming'}</span>
@@ -298,7 +298,7 @@ function CheckInList({ d }: { d: InterventionDetailDto }) {
         ))}
       </ul>
       {(later.length > 0 || recordable) && (
-        <div className="space-y-2 border-t border-line px-6 py-3 text-[12px] text-muted">
+        <div className="space-y-2 border-t border-line px-6 py-3 text-xs text-muted">
           {later.length > 0 && (
             <p>
               {later.length} more scheduled, through {formatShortDate(later[later.length - 1].dueDate)}.
@@ -363,7 +363,7 @@ function HistoryList({ history }: { history: HistoryEntry[] }) {
       {history.map((h, i) => (
         <li key={`${h.at}-${h.field}-${i}`} className="py-3 first:pt-0 last:pb-0">
           <p className="text-sm text-ink">{describeChange(h)}</p>
-          <p className="mt-0.5 text-[12px] text-muted">{[KIND_LABELS[h.kind] ?? h.kind, asDate(h.at), assessmentNote(h)].filter(Boolean).join(' · ')}</p>
+          <p className="mt-0.5 text-xs text-muted">{[KIND_LABELS[h.kind] ?? h.kind, asDate(h.at), assessmentNote(h)].filter(Boolean).join(' · ')}</p>
         </li>
       ))}
     </ol>
@@ -448,7 +448,7 @@ function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: 
           )}
         </div>
         {locked && (
-          <p className="mt-4 max-w-3xl text-[13px] leading-relaxed text-ink-soft">
+          <p className="mt-4 max-w-3xl text-sm leading-relaxed text-ink-soft">
             Logged more than {LOCK_DAYS} days ago: a new start date, focus item or outcome is recorded, but the assessment keeps the original and shows new measures as exploratory.
           </p>
         )}

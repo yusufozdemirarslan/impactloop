@@ -28,7 +28,7 @@ export function CardHeader({ eyebrow, title, action, className }: { eyebrow?: Re
     <div className={cx('flex items-start justify-between gap-4 border-b border-line px-6 py-4', className)}>
       <div className="min-w-0">
         {eyebrow && <Eyebrow className="mb-1">{eyebrow}</Eyebrow>}
-        <h2 className="font-serif text-[20px] leading-tight text-ink">{title}</h2>
+        <h2 className="font-serif text-xl leading-tight text-ink">{title}</h2>
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
@@ -56,9 +56,9 @@ export function Button({
       {...rest}
       className={cx(
         'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-        size === 'sm' && 'h-8 px-3 text-[13px]',
+        size === 'sm' && 'h-8 px-3 text-sm',
         size === 'md' && 'h-10 px-4 text-sm',
-        size === 'lg' && 'h-12 px-6 text-[15px]',
+        size === 'lg' && 'h-12 px-6 text-base',
         btnClasses[variant],
         className,
       )}
@@ -74,9 +74,9 @@ export function ButtonLink({ to, variant = 'primary', size = 'md', children, cla
       to={to}
       className={cx(
         'inline-flex items-center justify-center gap-2 rounded-sm border font-semibold no-underline transition-colors hover:no-underline',
-        size === 'sm' && 'h-8 px-3 text-[13px]',
+        size === 'sm' && 'h-8 px-3 text-sm',
         size === 'md' && 'h-10 px-4 text-sm',
-        size === 'lg' && 'h-12 px-6 text-[15px]',
+        size === 'lg' && 'h-12 px-6 text-base',
         btnClasses[variant],
         className,
       )}
@@ -113,7 +113,7 @@ const chipTones: Record<ChipTone, string> = {
 
 export function Chip({ tone = 'neutral', children, className, icon }: { tone?: ChipTone; children: ReactNode; className?: string; icon?: ReactNode }) {
   return (
-    <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-sm border px-2 py-0.5 text-[12px] font-semibold leading-5', chipTones[tone], className)}>
+    <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-sm border px-2 py-0.5 text-xs font-semibold leading-5', chipTones[tone], className)}>
       {icon}
       {children}
     </span>
@@ -127,8 +127,8 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow: 
         <Eyebrow tone="brand" className="mb-2">
           {eyebrow}
         </Eyebrow>
-        <h1 className="font-serif text-[40px] font-normal leading-[1.1] tracking-[-0.01em]">{title}</h1>
-        {description && <p className="mt-3 text-[17px] leading-relaxed text-ink-soft">{description}</p>}
+        <h1 className="font-serif text-3xl leading-[1.1] sm:text-4xl">{title}</h1>
+        {description && <p className="mt-3 text-lg leading-relaxed text-ink-soft">{description}</p>}
       </div>
       {actions && <div className="no-print flex flex-wrap items-center gap-3 max-sm:w-full">{actions}</div>}
     </header>
@@ -139,7 +139,7 @@ export function StatTile({ label, value, sub, link, linkText }: { label: string;
   return (
     <div className="flex flex-col border-t-[3px] border-ink pt-4">
       <Eyebrow>{label}</Eyebrow>
-      <p className="tabular mt-2 font-serif text-[52px] font-light leading-none text-ink">{value}</p>
+      <p className="tabular mt-2 font-serif text-5xl font-semibold leading-none text-ink">{value}</p>
       <p className="mt-2 min-h-[42px] text-sm leading-snug text-ink-soft">{sub}</p>
       {link && linkText && <TextLink to={link} className="mt-2">{linkText}</TextLink>}
     </div>
@@ -257,7 +257,7 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
 
 export function Select({ label, value, onChange, options, className }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; className?: string }) {
   return (
-    <label className={cx('flex flex-col gap-1 text-[13px] font-semibold text-ink-soft', className)}>
+    <label className={cx('flex flex-col gap-1 text-sm font-semibold text-ink-soft', className)}>
       {label}
       <select
         value={value}
@@ -277,7 +277,7 @@ export function Select({ label, value, onChange, options, className }: { label: 
 /** A labeled search box styled like Select; phones get 16 px text so the browser does not zoom in. */
 export function SearchField({ label, value, onChange, placeholder, className }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; className?: string }) {
   return (
-    <label className={cx('flex flex-col gap-1 text-[13px] font-semibold text-ink-soft', className)}>
+    <label className={cx('flex flex-col gap-1 text-sm font-semibold text-ink-soft', className)}>
       {label}
       <span className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -295,7 +295,7 @@ export function SearchField({ label, value, onChange, placeholder, className }: 
 
 export function SuppressedPanel({ teamName, compact = false }: { teamName: string; compact?: boolean }) {
   return (
-    <div className={cx('flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised', compact ? 'p-4' : 'p-6')}>
+    <div className={cx('flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface', compact ? 'p-4' : 'p-6')}>
       <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
@@ -311,7 +311,7 @@ export function SuppressedPanel({ teamName, compact = false }: { teamName: strin
 export function KeyValue({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-[12px] font-semibold uppercase tracking-[0.06em] text-muted">{label}</dt>
+      <dt className="text-xs font-semibold uppercase tracking-kicker text-muted">{label}</dt>
       <dd className="mt-1 text-sm text-ink">{children}</dd>
     </div>
   )

@@ -66,7 +66,7 @@ function RoleSwitch() {
           value={choice}
           disabled={busy}
           onChange={(e) => setChoice(e.target.value as Role)}
-          className="h-6 rounded-sm border border-on-dark-muted/40 bg-utility px-1.5 text-[13px] font-semibold text-on-dark"
+          className="h-6 rounded-sm border border-on-dark-muted/40 bg-utility px-1.5 text-sm font-semibold text-on-dark"
         >
           {user.roles.map((r) => (
             <option key={r} value={r}>
@@ -81,7 +81,7 @@ function RoleSwitch() {
           type="button"
           onClick={apply}
           disabled={busy}
-          className="h-6 rounded-sm border border-canvas bg-canvas px-2 text-[13px] font-semibold text-brand-deep hover:bg-brand-tint disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-6 rounded-sm border border-canvas bg-canvas px-2 text-sm font-semibold text-brand-deep hover:bg-brand-tint disabled:cursor-not-allowed disabled:opacity-50"
         >
           Switch
         </button>
@@ -94,12 +94,12 @@ function UtilityBar() {
   const { meta, user } = useAuth()
   const { pathname } = useLocation()
   return (
-    <div className="no-print bg-utility text-[13px] text-on-dark-muted">
+    <div className="no-print bg-utility text-sm text-on-dark-muted">
       {/* Below lg the bar wraps instead of overlapping: phones drop the workspace name, never the synthetic label or the date. */}
       <Container className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1.5 py-1.5 sm:gap-x-5 lg:flex-nowrap lg:py-0">
         <div className="flex min-w-0 items-center gap-3">
           <span className="hidden truncate font-semibold text-on-dark md:inline">{meta.workspace}</span>
-          <span className="shrink-0 rounded-sm border border-on-dark-muted/40 px-1.5 py-px text-[11px] font-semibold uppercase tracking-[0.08em] text-on-dark-muted">Synthetic data</span>
+          <span className="shrink-0 rounded-sm border border-on-dark-muted/40 px-1.5 py-px text-2xs font-semibold uppercase tracking-kicker text-on-dark-muted">Synthetic data</span>
         </div>
         {/* Every screen shows the current date, phones included (PRD Screens and devices). */}
         <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
@@ -162,7 +162,7 @@ function Notices() {
     <div ref={ref} onBlur={onBlur} className="sm:relative">
       <button ref={button} onClick={toggle} className="relative flex h-9 w-9 items-center justify-center rounded-sm text-ink-soft hover:bg-surface" aria-label={unread ? `${unread} unread notices` : 'Notices'} aria-expanded={open}>
         <Bell className="h-[18px] w-[18px]" />
-        {unread > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-on-dark">{unread}</span>}
+        {unread > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-2xs font-bold text-on-dark">{unread}</span>}
       </button>
       {open && (
         <div className="absolute inset-x-4 top-full z-40 mt-2 rounded-sm border border-line bg-canvas shadow-pop sm:inset-x-auto sm:right-0 sm:w-80">
@@ -175,14 +175,14 @@ function Notices() {
                 const body = (
                   <>
                     {n.text}
-                    <span className="mt-1 block text-[12px] text-muted">{formatShortDate(n.createdAt.slice(0, 10))}</span>
+                    <span className="mt-1 block text-xs text-muted">{formatShortDate(n.createdAt.slice(0, 10))}</span>
                   </>
                 )
                 return (
                   <li key={n.id}>
                     {to ? (
                       <button
-                        className="block w-full px-4 py-3 text-left text-[13px] leading-snug text-ink-soft hover:bg-surface-raised"
+                        className="block w-full px-4 py-3 text-left text-sm leading-snug text-ink-soft hover:bg-surface"
                         onClick={() => {
                           setOpen(false)
                           navigate(to)
@@ -191,14 +191,14 @@ function Notices() {
                         {body}
                       </button>
                     ) : (
-                      <p className="px-4 py-3 text-[13px] leading-snug text-ink-soft">{body}</p>
+                      <p className="px-4 py-3 text-sm leading-snug text-ink-soft">{body}</p>
                     )}
                   </li>
                 )
               })}
             </ul>
           ) : (
-            <p className="px-4 py-4 text-[13px] text-muted">No notices yet. Quarterly results, reviews and new logs appear here, never by email or text.</p>
+            <p className="px-4 py-4 text-sm text-muted">No notices yet. Quarterly results, reviews and new logs appear here, never by email or text.</p>
           )}
         </div>
       )}
@@ -212,16 +212,16 @@ function UserMenu() {
   return (
     <div ref={ref} onBlur={onBlur} className="relative">
       <button ref={button} onClick={() => setOpen((o) => !o)} className="flex items-center gap-1.5 rounded-sm py-1 pl-1 pr-1.5 hover:bg-surface" aria-expanded={open} aria-label={`${user.name}, ${user.roleLabel}`}>
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-deep text-[12px] font-bold text-on-dark">{user.initials}</span>
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-deep text-xs font-bold text-on-dark">{user.initials}</span>
         <ChevronDown className="h-4 w-4 text-muted" aria-hidden />
       </button>
       {open && (
         <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-sm border border-line bg-canvas p-4 shadow-pop">
           <p className="text-sm font-semibold text-ink">{user.name}</p>
-          <p className="text-[13px] text-muted">{user.roleLabel}</p>
-          <p className="mt-2 text-[13px] text-ink-soft">{user.scope}</p>
-          <p className="mt-3 border-t border-line pt-3 text-[13px] text-ink-soft">ImpactLoop information never feeds ratings, rankings, or pay.</p>
-          <button onClick={signOut} className="mt-3 text-[13px] font-semibold text-brand-strong">
+          <p className="text-sm text-muted">{user.roleLabel}</p>
+          <p className="mt-2 text-sm text-ink-soft">{user.scope}</p>
+          <p className="mt-3 border-t border-line pt-3 text-sm text-ink-soft">ImpactLoop information never feeds ratings, rankings, or pay.</p>
+          <button onClick={signOut} className="mt-3 text-sm font-semibold text-brand-strong">
             Sign out
           </button>
         </div>
@@ -270,7 +270,7 @@ function TopNav() {
               to={n.to}
               end={n.to === '/'}
               className={({ isActive }) =>
-                cx('flex h-full shrink-0 items-center whitespace-nowrap border-b-[3px] pt-[3px] text-[14px] font-semibold no-underline hover:text-ink hover:no-underline', isActive ? 'border-brand text-ink' : 'border-transparent text-ink-soft')
+                cx('flex h-full shrink-0 items-center whitespace-nowrap border-b-[3px] pt-[3px] text-sm font-semibold no-underline hover:text-ink hover:no-underline', isActive ? 'border-brand text-ink' : 'border-transparent text-ink-soft')
               }
             >
               {n.label}
@@ -284,7 +284,7 @@ function TopNav() {
               to="/log"
               title="Log intervention"
               className={cx(
-                'ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-sm border px-2.5 text-[13px] font-semibold no-underline hover:no-underline xl:px-3.5',
+                'ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-sm border px-2.5 text-sm font-semibold no-underline hover:no-underline xl:px-3.5',
                 quietLog ? 'border-line-strong bg-canvas text-ink hover:border-ink-soft' : 'border-brand-strong bg-brand-strong text-on-dark hover:bg-brand-hover',
               )}
             >
@@ -305,7 +305,7 @@ function Footer() {
     <footer className="mt-24 bg-utility text-on-dark-muted">
       <Container className="py-10">
         <Wordmark inverted />
-        <div className="mt-6 border-t border-on-dark-muted/25 pt-6 text-[13px] leading-relaxed">
+        <div className="mt-6 border-t border-on-dark-muted/25 pt-6 text-sm leading-relaxed">
           <p className="font-semibold text-on-dark">All data shown is synthetic: a fictional bank&rsquo;s contact centers with no real employees.</p>
           <p className="mt-1">ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. {meta.gallupNotice}</p>
         </div>

@@ -90,9 +90,9 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
       <Card className="flex flex-col">
         <CardHeader eyebrow={`In menu order · ${fn}`} title="Intervention types" />
         {p.paused ? (
-          <div className="flex items-start gap-3 border-b border-line bg-surface-raised px-6 py-4">
+          <div className="flex items-start gap-3 border-b border-line bg-surface px-6 py-4">
             <PauseCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
-            <p className="text-[13px] text-ink-soft">
+            <p className="text-sm text-ink-soft">
               <strong className="font-semibold text-ink">Verdicts are paused by reviewers.</strong> No counts are shown until reviewers resume them.
             </p>
           </div>
@@ -128,7 +128,7 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
           ))}
         </ol>
         {tooFew && (
-          <p className="mt-auto flex items-start gap-2 border-t border-line bg-surface-raised px-6 py-4 text-[13px] text-ink-soft">
+          <p className="mt-auto flex items-start gap-2 border-t border-line bg-surface px-6 py-4 text-sm text-ink-soft">
             <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
             <span>
               <strong className="font-semibold text-ink">Too few teams:</strong> verdicts from fewer than {PLAYBOOK_MIN} teams. Counts are hidden, and no total reveals them by
@@ -160,7 +160,7 @@ function TypeRow({ n, type, menu, cell, paused, reason, canLog, canList }: { n: 
   const loggable = canLog && menu?.status === 'Active'
   return (
     <li className="grid grid-cols-[44px_minmax(0,1fr)] gap-3 px-6 py-5 sm:grid-cols-[56px_minmax(0,1fr)] sm:gap-4">
-      <span aria-hidden className={cx('font-serif text-[30px] font-light leading-none sm:text-[36px]', shown ? 'text-brand-strong' : 'text-subtle')}>
+      <span aria-hidden className={cx('font-serif text-3xl font-semibold leading-none sm:text-4xl', shown ? 'text-brand-strong' : 'text-subtle')}>
         {String(n).padStart(2, '0')}
       </span>
       <div className="min-w-0">
@@ -169,13 +169,13 @@ function TypeRow({ n, type, menu, cell, paused, reason, canLog, canList }: { n: 
             {menu.focusItem} · {measureName(menu.outcome)}
           </Eyebrow>
         )}
-        <h3 className="mt-1 font-serif text-[22px] leading-tight text-ink">{type}</h3>
+        <h3 className="mt-1 font-serif text-2xl leading-tight text-ink">{type}</h3>
         {cell && !cell.suppressed ? (
           <Counts c={cell} />
         ) : cell?.withdrawn ? (
           <>
             <Hidden>Withdrawn by reviewers</Hidden>
-            {reason && <p className="mt-1 text-[12px] text-muted">{reason}</p>}
+            {reason && <p className="mt-1 text-xs text-muted">{reason}</p>}
           </>
         ) : paused ? null : (
           <Hidden>Too few teams</Hidden>
@@ -206,7 +206,7 @@ function TypeRow({ n, type, menu, cell, paused, reason, canLog, canList }: { n: 
 
 function Hidden({ children }: { children: ReactNode }) {
   return (
-    <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-muted">
+    <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted">
       <EyeOff className="h-3.5 w-3.5 shrink-0" aria-hidden />
       {children}
     </p>
@@ -231,7 +231,7 @@ function Counts({ c }: { c: PlaybookCell }) {
           <span key={l} className={cx('border-r border-canvas last:border-0', SWATCH[l])} style={{ width: `${(c.counts[l] / total) * 100}%` }} />
         ))}
       </div>
-      <p className="tabular mt-1.5 text-[12px] text-muted">{labels.map((l) => `${c.counts[l]} ${l.toLowerCase()}`).join(' · ')}</p>
+      <p className="tabular mt-1.5 text-xs text-muted">{labels.map((l) => `${c.counts[l]} ${l.toLowerCase()}`).join(' · ')}</p>
     </>
   )
 }
@@ -241,8 +241,8 @@ function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f
     <Card>
       <CardHeader eyebrow="All cells" title="Meaningful improvement by type and function" />
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-[13px]">
-          <thead className="border-b border-line text-[11px] uppercase tracking-[0.06em] text-muted">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-line text-2xs uppercase tracking-kicker text-muted">
             <tr>
               <th scope="col" className="py-2 pl-6 pr-2 font-semibold">
                 Type
@@ -274,7 +274,7 @@ function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f
           </tbody>
         </table>
       </div>
-      <p className="border-t border-line px-6 py-3 text-[12px] leading-relaxed text-muted">
+      <p className="border-t border-line px-6 py-3 text-xs leading-relaxed text-muted">
         Cells need verdicts from at least {PLAYBOOK_MIN} teams. &ldquo;Other&rdquo; entries join only after an HR business partner categorizes them. Interventions logged during use are not
         included.
       </p>

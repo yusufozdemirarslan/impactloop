@@ -1,0 +1,176 @@
+# ImpactLoop design system: Gallup's design language
+
+ImpactLoop is styled to read as a Gallup product. Use this file and the `gallup-design-system` skill for every visual change. The tokens live in one file, `src/styles/theme.css`, and components use them through Tailwind utilities (`text-ink`, `bg-brand`, `text-sm`) or `var(--color-*)` in chart code. **Looks only:** a design change never changes what a screen contains or how it is used. The parity suite (`npm run test:parity`) enforces this.
+
+## Sources
+
+The values below were measured on October 31, 2026 with headless Chromium, using `design-review/gallup-reference.ts`. Its screenshots and `computed-styles.json` are saved to `design-review/gallup-ref/`, which is not committed.
+
+- **gallup.com:** home page and global navigation, at 1440 and 390 wide.
+- **Gallup News:** the poll article "The Issues Voters Say Matter Most This Midterm" (news.gallup.com/poll/716333), and its three Datawrapper charts, opened directly.
+- **Gallup Access:** gallup.com/access/home.aspx.
+
+Gallup's logo, photos and font files are not used. ImpactLoop keeps its own name and loop mark, drawn in Gallup's style.
+
+## Principles
+
+- **Restraint.** White space, black text, one green accent per view, and the most important number obvious at a glance.
+- **Editorial hierarchy.** A heavy serif headline, light reading text, small tracked kickers, and thin rules rather than boxes.
+- **Data first.** Charts follow Gallup News: green for the focus series, grays for context, direct labels, light horizontal gridlines only, and no chart junk.
+- **Accessible by default.**
+  - WCAG 2.2 AA contrast.
+  - Visible focus on every control.
+  - Targets of at least 24×24 px.
+  - Motion only to show a change, and none with reduced motion.
+
+## Tokens
+
+### Color
+
+All values were measured on Gallup's sites unless marked otherwise.
+
+| Token | Value | Use | Source |
+|---|---|---|---|
+| `ink` | `#000000` | Headings, body text, nav, button text | gallup.com body and headings |
+| `ink-soft` | `#404040` | Secondary text, kickers, field underline | gallup.com card links and labels |
+| `muted` | `#666666` | Meta text, captions, chart ticks | Gallup gray (News bylines and descriptions) |
+| `subtle` | `#929292` | Disabled text, the baseline line in charts | gallup.com borders |
+| `line` | `#e0e0e0` | Rules, card borders, gridlines | gallup.com nav and card borders |
+| `line-strong` | `#bbbbbb` | Stronger dividers | gallup.com borders |
+| `canvas` | `#ffffff` | Page | gallup.com |
+| `surface` | `#f1f1f1` | Bands, form fields, quiet panels, row hover | gallup.com bands and inputs |
+| `utility` | `#1a1a1a` | Toasts | gallup.com dark bands |
+| `brand` | `#009d4e` | Gallup green: primary buttons, active rules, focus ring | gallup.com buttons and rules |
+| `brand-strong` | `#00754a` | Green text: links, kickers | gallup.com green text |
+| `brand-hover` | `#006030` | Pressed or hovered green text | existing ImpactLoop token |
+| `brand-deep` | `#004623` | Dark green band, avatar | existing ImpactLoop token (Gallup's featured band) |
+| `brand-tint` | `#f0f8f0` | Green panels and callouts, chart shading | Gallup News chart background |
+| `brand-tint-strong` | `#e6f5ed` | Highlight under key numbers, selection | gallup.com |
+| `success` / `success-tint` | `#00754a` / `#e6f5ed` | Success messages | Gallup green text |
+| `danger` / `danger-tint` | `#c61717` / `#f4e2e2` | Errors, decline | gallup.com red |
+| `caution` / `caution-tint` | `#8a4b00` / `#fcead9` | Warnings, overdue | existing ImpactLoop token |
+| `info` / `info-tint` | `#652292` / `#ebdcec` | Information | existing ImpactLoop token |
+
+Each status color passes AA as text on white and on its own tint, and none is the brand green. Success uses the darker text green, not the brand fill.
+
+### Charts
+
+The chart colors come from the Gallup News Datawrapper charts. Every mark has at least 3:1 contrast on white.
+
+| Token | Value | Use |
+|---|---|---|
+| `chart-team` | `#008657` | The focus series (the team) |
+| `chart-comparison` | `#404040` | Similar teams, dashed |
+| `chart-baseline` | `#929292` | Baseline average, dotted |
+| `chart-grid` | `#e0e0e0` | Horizontal gridlines |
+| `chart-improve` | `#008657` | Meaningful improvement |
+| `chart-neutral` | `#929292` | No meaningful change |
+| `chart-mixed` | `#d96931` | Mixed result (Gallup's change-chart orange) |
+| `chart-decline` | `#c61717` | Decline |
+| `chart-navy`, `chart-teal`, `chart-gray` | `#002169`, `#6a8c89`, `#797b79` | Further categories, in that order |
+
+### Typography
+
+Gallup sets text in **Aktiv Grotesk** and headlines in **Sherborne**, both licensed through Adobe Fonts, so free stand-ins are used:
+
+- **Sans: Archivo** (Google Fonts, OFL), through `@fontsource-variable/archivo`.
+  - It has the same closed-aperture grotesk shapes as Aktiv Grotesk.
+  - It is the closest of the candidates measured on width. Gallup's first body line is 622 px; Archivo sets it in 698 px, Hanken Grotesk in 700, Public Sans in 727 and Inter in 743.
+  - It has true tabular figures for data.
+  - Stack: `'Archivo Variable', 'Segoe UI', Arial, Helvetica, sans-serif`.
+- **Serif: Source Serif 4** (OFL), with its optical-size axis.
+  - At weight 600 its display cut matches the weight and contrast of Gallup's headlines.
+  - Stack: `'Source Serif 4 Variable', Charter, 'Bitstream Charter', Cambria, serif`.
+- Italic files are loaded for both, so italics are real italics.
+
+| Token | Size / line height | Use |
+|---|---|---|
+| `text-2xs` | 11 / 1.5 | Kickers, uppercase labels |
+| `text-xs` | 12 / 1.5 | Captions, chart ticks, chips |
+| `text-sm` | 14 / 1.5 | Small text, nav, tables, buttons |
+| `text-base` | 16 / 1.5 | Body |
+| `text-lg` | 18 / 1.6 | Reading text and page ledes (light weight) |
+| `text-xl` | 20 / 1.5 | Card titles (serif), large ledes |
+| `text-2xl` | 24 / 1.2 | Section titles (serif) |
+| `text-3xl` | 31 / 1.2 | Page titles on phones, verdict titles |
+| `text-4xl` | 39 / 1.05 | Page titles |
+| `text-5xl` | 52 / 1.1 | Display numbers |
+
+These rules apply to type throughout:
+
+- Headings `h1` to `h3` are serif at weight 600. Reading text of 18 px and up may be light (300), as on Gallup. Interface text is 400 to 600.
+- Numbers in tables and lists use the sans with `tabular-nums`. Display numbers are serif, at 600.
+- Kickers are `text-2xs`, weight 600, `tracking-kicker` (0.1em), in capitals.
+- Keep line length under about 80 characters (`max-w-3xl` for prose).
+
+### Spacing, shape, depth, layout
+
+- **Spacing:** a 4 px base (Tailwind's scale): 4, 8, 12, 16, 24, 32, 48, 64.
+- **Radius:** `radius-sm` 2 px for buttons, fields and chips (Gallup). `radius-md` 4 px is for toasts only. Cards and sections are square.
+- **Shadow:** `shadow-pop` is `0 3px 6px rgba(0,0,0,0.16)`, from Gallup's sticky nav and menus. Use it only for the sticky header and things that float: menus and the notices panel. Cards have no shadow.
+- **Container:** `max-w-page` 1232 px, as on gallup.com. Side padding is 24 px, and none from 1280 px.
+- **Header:** a 36 px utility bar, then a 52 px nav, as on gallup.com.
+- **Motion:** color and background transitions of 150 ms with `ease-standard`. Nothing slides, fades in on load or lifts on hover. `prefers-reduced-motion` turns all transitions and animations off (`global.css`).
+
+## Components
+
+| Component | Gallup treatment |
+|---|---|
+| Utility bar | White, with a 1 px bottom rule. Items are 11 px tracked capitals separated by thin rules. Help and Demo role sit at the right. |
+| Main navigation | White with a 1 px rule and the nav shadow. Items are 14 px regular black; the current item has a 3 px green underline. |
+| Primary button | Gallup green fill (`brand`) with black text (5.9:1), and 12 px medium tracked capitals. Hover turns it white with a green border. |
+| Secondary button | White with a 1 px green border and black text, in the same capitals. Hover adds a gray fill. |
+| Ghost button | Green text in capitals, no border. Hover adds a green tint. |
+| Text link | Green (`brand-strong`), 14 px semibold, followed by a chevron (›). |
+| Form field | `surface` fill with a 2 px `ink-soft` bottom rule that turns green on focus. The label is an 11 px tracked capital kicker. |
+| Tabs | 14 px semibold. The current tab is black with a 3 px green underline; the others are muted. |
+| Card | White and square, with a 1 px `line` border and no shadow. Use it only where content really is a card. The title is 20 px serif; a pre-title label is a quiet sentence-case line, not a kicker. |
+| Page header | A green kicker, a 39 px serif title (31 px on phones), and an 18 px light lede in black. |
+| Key number (stat tile) | A 3 px black top rule, a kicker label, and a 52 px serif number on a pale green highlight. |
+| Chip | Square-cornered and 12 px semibold, in a tinted fill with dark text in the matching tone. |
+| Callout | The green tint with a 3 px green left rule, as in Gallup's "Trending Insights". |
+| Table | Column headers are 12 px semibold sentence case over a 1 px black rule. Rows are separated by 1 px `line` rules, and numbers use the sans with tabular figures. |
+| Empty, loading, error | Quiet `surface` panels with one icon in `muted`. Errors use `danger` text with a 3 px left rule. The spinner stops with reduced motion. |
+| Footer | White under a full-width 4 px green rule, with the wordmark and 14 px text, as on gallup.com. |
+| Wordmark | The loop mark in Gallup green, without a tile, and "ImpactLoop" in the serif at 600 in black. |
+
+## Charts
+
+These follow Gallup News:
+
+- **Focus and context:** the focus series is `chart-team` green; comparison and context are grays, dashed or dotted as their keys say.
+- **Gridlines:** light horizontal gridlines only. No vertical gridlines, and no axis lines except the baseline.
+- **Labels:** direct labels where possible (values in or beside bars). Legends use square swatches, above the chart and left-aligned.
+- **Type:** the title is 16 px bold sans. Ticks and labels are 12 px in `muted`; category labels are 14 px in `ink`.
+- **Numbers:** rounded; percentages carry `%` on axes and labels.
+- **Captions:** a method or source line under a chart is 12 px in `muted`.
+- **Accessibility:** every chart keeps its text alternative, the screen-reader table (R-17).
+
+## Do and don't
+
+- **Do:**
+  - Use tokens only.
+  - Use one green accent per view.
+  - Put a kicker above the page title and on the category line of a listed item.
+  - Separate sections with rules and white space.
+- **Don't:**
+  - Add new hex values or one-off sizes.
+  - Use gradients, glows, frosted glass or decorative shadows.
+  - Put a kicker above every heading.
+  - Set two colors in one headline.
+  - Use number badges such as 01 or 02 on things that aren't a sequence.
+  - Use hover lifts, entrance animations, icons in colored circles, or emoji.
+
+## Looks-only rules
+
+These are enforced by `tests/parity`:
+
+- **Don't change:**
+  - features, data, API calls, prompts, routes, auth, form fields or validation;
+  - defaults, control order, keyboard behavior, or what a screen contains;
+  - IDs, `data-*` attributes, or the meaning of any label.
+- **Don't add, remove, merge or reorder** screens, sections or controls.
+- **Existing content** may be restyled, but not hidden or reworded. Typo and capitalization fixes are the only wording changes, and each one is listed in the change's report.
+- **The records are frozen:**
+  - `tests/parity/baseline` (ARIA snapshots, control inventories and axe results) is never updated to make a test pass.
+  - A difference means usage changed, so revert it.

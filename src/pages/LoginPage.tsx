@@ -31,17 +31,17 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
-      <div className="bg-utility text-[13px] text-on-dark-muted">
+      <div className="bg-utility text-sm text-on-dark-muted">
         <div className="mx-auto flex h-9 w-full max-w-page items-center gap-3 px-6 xl:px-10">
           <span className="font-semibold text-on-dark">Corvane Bank · Contact Centers</span>
-          <span className="rounded-sm border border-on-dark-muted/40 px-1.5 py-px text-[11px] font-semibold uppercase tracking-[0.08em]">Synthetic data</span>
+          <span className="rounded-sm border border-on-dark-muted/40 px-1.5 py-px text-2xs font-semibold uppercase tracking-kicker">Synthetic data</span>
         </div>
       </div>
       <main className="flex flex-1 items-center justify-center px-4 py-16">
         <div className="w-full max-w-md">
           <Wordmark />
-          <h1 className="mt-8 font-serif text-[36px] leading-tight">Sign in</h1>
-          <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">Learn whether your team&rsquo;s engagement interventions made a difference, with the confidence and limits stated plainly.</p>
+          <h1 className="mt-8 font-serif text-4xl leading-tight">Sign in</h1>
+          <p className="mt-2 text-base leading-relaxed text-ink-soft">Learn whether your team&rsquo;s engagement interventions made a difference, with the confidence and limits stated plainly.</p>
           <form onSubmit={submit} noValidate className="mt-8 space-y-5">
             <label className="block">
               <Eyebrow>Email</Eyebrow>
@@ -52,7 +52,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 aria-invalid={!!error}
-                className="mt-1.5 h-11 w-full rounded-sm border border-line-strong bg-canvas px-3 text-[15px] text-ink focus:border-brand-strong"
+                className="mt-1.5 h-11 w-full rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong"
               />
             </label>
             <label className="block">
@@ -64,7 +64,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={!!error}
-                className="mt-1.5 h-11 w-full rounded-sm border border-line-strong bg-canvas px-3 text-[15px] text-ink focus:border-brand-strong"
+                className="mt-1.5 h-11 w-full rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong"
               />
             </label>
             {error && (
@@ -78,8 +78,8 @@ export default function LoginPage() {
               Sign in
             </Button>
           </form>
-          <p className="mt-6 text-[13px] leading-relaxed text-muted">ImpactLoop runs with one account that holds every role. No new accounts can be added.</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-muted">
+          <p className="mt-6 text-sm leading-relaxed text-muted">ImpactLoop runs with one account that holds every role. No new accounts can be added.</p>
+          <p className="mt-2 text-sm leading-relaxed text-muted">
             The demo email and password are in <span className="font-semibold text-ink-soft">ACCOUNTS.md</span>, in the ImpactLoop project folder.
           </p>
         </div>

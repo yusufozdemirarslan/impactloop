@@ -46,13 +46,13 @@ type PreviewState = { data?: PreviewDto; loading: boolean; error?: string }
 
 const OTHER = 'Other'
 const WEEKS = [2, 3, 4, 5, 6, 7, 8]
-const labelCls = 'block text-[13px] font-semibold text-ink-soft'
-const hintCls = 'mt-1 block text-[12px] text-muted'
+const labelCls = 'block text-sm font-semibold text-ink-soft'
+const hintCls = 'mt-1 block text-xs text-muted'
 const control = 'mt-1 h-11 w-full rounded-sm border bg-canvas px-3 text-base text-ink sm:h-10 sm:text-sm'
 /** A control's classes; while its field has a problem it keeps a danger border, focused or not (R-05). */
 const controlCls = (invalid: boolean) => cx(control, invalid ? 'border-danger' : 'border-line-strong focus:border-brand-strong')
 const summaryCls = 'cursor-pointer list-none [&::-webkit-details-marker]:hidden'
-const legendCls = 'font-serif text-[22px] text-ink'
+const legendCls = 'font-serif text-2xl text-ink'
 
 const byName = (a: Team, b: Team) => a.name.localeCompare(b.name, 'en', { numeric: true })
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
@@ -95,7 +95,7 @@ function goToField(field: Field) {
 function FieldError({ field, message }: { field: Field; message?: string }) {
   if (!message) return null
   return (
-    <p id={`log-error-${field}`} className="mt-1.5 flex items-start gap-1.5 text-[13px] font-semibold text-danger">
+    <p id={`log-error-${field}`} className="mt-1.5 flex items-start gap-1.5 text-sm font-semibold text-danger">
       <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
       {message}
     </p>
@@ -317,7 +317,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
             <Sparkles className="h-5 w-5 shrink-0 text-brand-strong" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold text-ink">Prefer to describe it?</span>
-              <span className="block text-[13px] text-ink-soft">Write a sentence and ImpactLoop fills the form for you to check.</span>
+              <span className="block text-sm text-ink-soft">Write a sentence and ImpactLoop fills the form for you to check.</span>
             </span>
             <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
           </summary>
@@ -338,10 +338,10 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                 {filling && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
                 Fill the form
               </Button>
-              <span className="text-[12px] text-muted">Leave out names. The text is used once and never stored.</span>
+              <span className="text-xs text-muted">Leave out names. The text is used once and never stored.</span>
             </div>
             {fillNote && (
-              <p role="status" className="flex items-start gap-2 text-[13px] text-ink-soft">
+              <p role="status" className="flex items-start gap-2 text-sm text-ink-soft">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-strong" aria-hidden />
                 {fillNote}
               </p>
@@ -372,8 +372,8 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                     {...describedBy('type', errors.type)}
                   />
                   <span className="min-w-0">
-                    <span className="block text-[15px] font-semibold text-ink">{o.type}</span>
-                    <span className="mt-0.5 block text-[13px] leading-snug text-ink-soft">{o.text}</span>
+                    <span className="block text-base font-semibold text-ink">{o.type}</span>
+                    <span className="mt-0.5 block text-sm leading-snug text-ink-soft">{o.text}</span>
                   </span>
                 </label>
               )
@@ -400,12 +400,12 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
           )}
           {option && (
             <details className="group mt-3">
-              <summary className={cx(summaryCls, 'inline-flex items-center gap-1.5 text-[13px] font-semibold text-brand-strong')}>
+              <summary className={cx(summaryCls, 'inline-flex items-center gap-1.5 text-sm font-semibold text-brand-strong')}>
                 <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
                 Definition of done
                 <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden />
               </summary>
-              <p className="mt-1.5 pl-[22px] text-[13px] leading-relaxed text-ink-soft">{option.definitionOfDone}</p>
+              <p className="mt-1.5 pl-[22px] text-sm leading-relaxed text-ink-soft">{option.definitionOfDone}</p>
             </details>
           )}
         </fieldset>
@@ -446,13 +446,13 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                         aria-pressed={on}
                         onClick={() => toggleTeam(t.id)}
                         {...describedBy('teams', errors.teams)}
-                        className={cx('h-9 rounded-sm border px-3 text-[13px] font-semibold', on ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line text-ink-soft hover:border-line-strong')}
+                        className={cx('h-9 rounded-sm border px-3 text-sm font-semibold', on ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line text-ink-soft hover:border-line-strong')}
                       >
                         {t.name}
                       </button>
                     )
                   })}
-                  {shownTeams.length === 0 && <p className="px-1 py-2 text-[13px] text-muted">No team matches &ldquo;{teamQuery.trim()}&rdquo;.</p>}
+                  {shownTeams.length === 0 && <p className="px-1 py-2 text-sm text-muted">No team matches &ldquo;{teamQuery.trim()}&rdquo;.</p>}
                 </div>
               </div>
               {multi && teamIds.length > 0 && <span className={hintCls}>{teamIds.length} selected</span>}
@@ -465,7 +465,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                   Up to {MAX_FUTURE_START_DAYS} days ahead ({formatDate(maxStart)}).
                 </span>
                 {loggedLate && (
-                  <span className="mt-1 block text-[12px] font-semibold text-caution">
+                  <span className="mt-1 block text-xs font-semibold text-caution">
                     More than {LOG_LIMIT_DAYS} days ago. Logged this late, it can get a descriptive result but no verdict.
                   </span>
                 )}
@@ -506,7 +506,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
 
         <fieldset className="min-w-0">
           <legend className={legendCls}>3. Focus item and intended outcome</legend>
-          <p className="mt-1 text-[13px] text-ink-soft">
+          <p className="mt-1 text-sm text-ink-soft">
             {type === OTHER ? 'Choose what the team is working on.' : 'Pre-filled from the menu. Edit them to match the team’s State of the Team conversation.'}
           </p>
           <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -570,7 +570,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
               {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
               {teamIds.length > 1 ? `Save ${teamIds.length} interventions` : 'Save intervention'}
             </Button>
-            <span className="text-[13px] text-muted">After {LOCK_DAYS} days, changes to the start date, focus item, or outcome no longer alter what is assessed.</span>
+            <span className="text-sm text-muted">After {LOCK_DAYS} days, changes to the start date, focus item, or outcome no longer alter what is assessed.</span>
           </div>
         </div>
       </div>
@@ -583,8 +583,8 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
               <CalendarClock className="mt-1 h-6 w-6 shrink-0 text-brand-strong" aria-hidden />
               {copy.date ? (
                 <div>
-                  <p className="font-serif text-[26px] leading-tight text-ink">{copy.date}</p>
-                  <p className="text-[13px] text-ink-soft">
+                  <p className="font-serif text-2xl leading-tight text-ink">{copy.date}</p>
+                  <p className="text-sm text-ink-soft">
                     Earliest verdict date{copy.note && ` · ${copy.note}`}
                   </p>
                 </div>
@@ -593,7 +593,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
               )}
             </div>
             {copy.date && (
-              <dl className="mt-5 flex justify-between gap-4 border-t border-line pt-4 text-[13px]">
+              <dl className="mt-5 flex justify-between gap-4 border-t border-line pt-4 text-sm">
                 <dt className="text-muted">First after quarter</dt>
                 <dd className="text-right text-ink">{copy.firstAfter ?? 'Not yet known'}</dd>
               </dl>
@@ -629,8 +629,8 @@ function LoggedPanel({ logged, teams, onAnother }: { logged: Logged; teams: Team
       <div role="status" className="flex items-start gap-3">
         <CheckCircle2 className="mt-1.5 h-6 w-6 shrink-0 text-brand-strong" aria-hidden />
         <div className="min-w-0">
-          <h2 className="font-serif text-[28px] leading-tight">{created.length === 1 ? 'Intervention logged' : `${created.length} interventions logged`}</h2>
-          <p className="mt-1 text-[15px] text-ink-soft">
+          <h2 className="font-serif text-3xl leading-tight">{created.length === 1 ? 'Intervention logged' : `${created.length} interventions logged`}</h2>
+          <p className="mt-1 text-base text-ink-soft">
             {typeLabel}
             {created.length > 1 ? ', one separate entry per team' : ''}.
           </p>
@@ -639,8 +639,8 @@ function LoggedPanel({ logged, teams, onAnother }: { logged: Logged; teams: Team
       <div className="mt-6 flex items-start gap-3 rounded-sm bg-brand-tint px-5 py-4">
         <CalendarClock className="mt-1 h-6 w-6 shrink-0 text-brand-strong" aria-hidden />
         <div>
-          <p className="font-serif text-[26px] leading-tight text-ink">{date ? formatDate(date) : 'Not yet known'}</p>
-          <p className="text-[13px] text-ink-soft">Earliest verdict date</p>
+          <p className="font-serif text-2xl leading-tight text-ink">{date ? formatDate(date) : 'Not yet known'}</p>
+          <p className="text-sm text-ink-soft">Earliest verdict date</p>
         </div>
       </div>
       <ul className="mt-6 divide-y divide-line border-y border-line">

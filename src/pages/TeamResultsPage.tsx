@@ -46,16 +46,16 @@ function TeamResults({ r }: { r: TeamResultsDto }) {
 
   return (
     <Container className="pb-16">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 pt-8 text-[13px] text-muted">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 pt-8 text-sm text-muted">
         <Link to="/teams">Team results</Link>
         <ChevronRight className="h-3.5 w-3.5" aria-hidden />
         <span aria-current="page">{t.name}</span>
       </nav>
       <header className="pb-8 pt-4">
         <Eyebrow tone="brand">{t.suppressed ? t.function : `${t.function} · ${t.members} members`}</Eyebrow>
-        <h1 className="mt-2 font-serif text-[32px] font-normal leading-[1.1] sm:text-[40px]">{t.name}</h1>
+        <h1 className="mt-2 font-serif text-3xl leading-[1.1] sm:text-4xl">{t.name}</h1>
         {!t.suppressed && (
-          <p className="mt-3 max-w-3xl text-[16px] text-ink-soft">
+          <p className="mt-3 max-w-3xl text-base text-ink-soft">
             {r.latestQuarter} results for the State of the Team conversation. Descriptive only: no rankings, strength labels, percentiles or recommendations.
           </p>
         )}
@@ -98,10 +98,10 @@ function Disclosure({ eyebrow, title, children, className, onOpen, lazy = false,
         if (isOpen) onOpen?.()
       }}
     >
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="eyebrow block">{eyebrow}</span>
-          <span className="mt-1 block font-serif text-[20px] leading-tight text-ink">{title}</span>
+          <span className="mt-1 block font-serif text-xl leading-tight text-ink">{title}</span>
         </span>
         <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
       </summary>
@@ -126,7 +126,7 @@ function OutcomesCard({ r, className }: { r: TeamResultsDto; className?: string 
           <Metric key={o.id} label={o.name} value={fixed(o.latest, o.decimals, unitSuffix(o.unit))} company={fixed(o.company, o.decimals, unitSuffix(o.unit))} />
         ))}
       </dl>
-      <p className="mt-1 border-t border-line pt-3 text-[13px] text-ink-soft">
+      <p className="mt-1 border-t border-line pt-3 text-sm text-ink-soft">
         Response rate <span className="tabular font-semibold text-ink">{r.responseRate === null ? 'not reportable' : `${Math.round(r.responseRate)}%`}</span>, a data-quality signal only.
       </p>
     </Card>
@@ -138,11 +138,11 @@ function Metric({ label, sub, value, company }: { label: string; sub?: string; v
     <div className="flex items-baseline justify-between gap-4 py-3">
       <dt className="text-sm text-ink-soft">
         {label}
-        {sub && <span className="block text-[12px] text-muted">{sub}</span>}
+        {sub && <span className="block text-xs text-muted">{sub}</span>}
       </dt>
       <dd className="text-right">
-        {value === null ? <span className="text-[13px] text-muted">Not reportable</span> : <span className="tabular font-serif text-[22px] leading-none text-ink">{value}</span>}
-        {company !== null && <span className="ml-1.5 whitespace-nowrap text-[12px] text-muted">company {company}</span>}
+        {value === null ? <span className="text-sm text-muted">Not reportable</span> : <span className="tabular font-serif text-2xl leading-none text-ink">{value}</span>}
+        {company !== null && <span className="ml-1.5 whitespace-nowrap text-xs text-muted">company {company}</span>}
       </dd>
     </div>
   )
@@ -159,7 +159,7 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
         eyebrow={`The 12 items by level · ${r.latestQuarter}`}
         title="Item averages"
         action={
-          <span className="text-[12px] text-muted">
+          <span className="text-xs text-muted">
             <span className="text-brand-strong" aria-hidden>
               ●
             </span>{' '}
@@ -169,7 +169,7 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
       />
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] text-left text-sm">
-          <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
+          <thead className="border-b border-line text-xs uppercase tracking-kicker text-muted">
             <tr>
               <th scope="col" className="px-4 py-2.5 font-semibold sm:px-6">
                 Item
@@ -188,7 +188,7 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
           {levels.map((level) => (
             <tbody key={level} className="border-b border-line last:border-0">
               <tr>
-                <th colSpan={4} scope="colgroup" className="bg-surface-raised px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-soft sm:px-6">
+                <th colSpan={4} scope="colgroup" className="bg-surface px-4 py-2 text-2xs font-semibold uppercase tracking-kicker text-ink-soft sm:px-6">
                   {level}
                 </th>
               </tr>
@@ -209,17 +209,17 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
                           </span>
                         )}
                         {/* On its own line, like the item's wording below, so it never splits the item name. */}
-                        {focus && <span className="block text-[12px] text-muted">Current focus item</span>}
-                        {wording && <span className="block text-[12px] italic text-muted">&ldquo;{wording}&rdquo;</span>}
+                        {focus && <span className="block text-xs text-muted">Current focus item</span>}
+                        {wording && <span className="block text-xs italic text-muted">&ldquo;{wording}&rdquo;</span>}
                         {/* The focus item links to its intervention's result, so the change column and the verdict read side by side (R-07). */}
                         {focus && focusIv && (
-                          <Link to={`/interventions/${focusIv.id}`} className="mt-1 block w-fit text-[12px] font-semibold">
+                          <Link to={`/interventions/${focusIv.id}`} className="mt-1 block w-fit text-xs font-semibold">
                             {focusIv.typeLabel} · {focusIv.assessment.stateLabel}
                           </Link>
                         )}
                       </th>
-                      <td className="tabular px-3 py-2.5 text-right font-serif text-[17px] text-ink">
-                        {i.latest === null ? <span className="font-sans text-[12px] text-muted">Not reportable</span> : i.latest.toFixed(2)}
+                      <td className="tabular px-3 py-2.5 text-right font-serif text-lg text-ink">
+                        {i.latest === null ? <span className="font-sans text-xs text-muted">Not reportable</span> : i.latest.toFixed(2)}
                       </td>
                       <td className="tabular px-3 py-2.5 text-right">
                         <ItemChange value={i.change} />
@@ -232,7 +232,7 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
           ))}
         </table>
       </div>
-      <div className="space-y-1 border-t border-line px-4 py-3 text-[12px] leading-relaxed text-muted sm:px-6">
+      <div className="space-y-1 border-t border-line px-4 py-3 text-xs leading-relaxed text-muted sm:px-6">
         {/* The change column compares with last quarter; verdicts pair seasons and, at Tier 3, compare with similar teams (PRD Section 7). */}
         {r.interventions.length > 0 && <p>Verdicts compare each after quarter with the same season&rsquo;s baseline quarter, and at Tier 3 with similar teams.</p>}
         <p>Item names abbreviate Gallup&rsquo;s Q12 items. {meta.gallupNotice}</p>
@@ -269,9 +269,9 @@ function InterventionList({ r, className }: { r: TeamResultsDto; className?: str
         <ul className="divide-y divide-line">
           {rows.map((iv) => (
             <li key={iv.id}>
-              <Link to={`/interventions/${iv.id}`} className="block px-6 py-4 text-ink no-underline hover:bg-surface-raised hover:no-underline">
+              <Link to={`/interventions/${iv.id}`} className="block px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline">
                 <p className="text-sm font-semibold">{iv.typeLabel}</p>
-                <p className="text-[12px] text-muted">
+                <p className="text-xs text-muted">
                   Started {formatShortDate(iv.startDate)} · {iv.status}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -385,7 +385,7 @@ function Trends({ r, className }: { r: TeamResultsDto; className?: string }) {
           <TrendTile key={s.key} s={s} team={r.team.name} period={showWeekly ? 'by week' : 'by quarter'} />
         ))}
       </div>
-      <p className="mt-5 text-[12px] text-muted">
+      <p className="mt-5 text-xs text-muted">
         {showWeekly && lastWeek ? `Last ${WEEKS_SHOWN} weeks, through the week of ${formatShortDate(lastWeek)}. ` : ''}
         Gaps mark periods below the privacy minimum.
       </p>
@@ -400,12 +400,12 @@ function TrendTile({ s, team, period }: { s: Series; team: string; period: strin
     <figure className="min-w-0">
       <figcaption className="min-h-[40px]">
         <span className="block text-sm font-semibold text-ink">{s.label}</span>
-        {s.note && <span className="block text-[12px] text-muted">{s.note}</span>}
+        {s.note && <span className="block text-xs text-muted">{s.note}</span>}
       </figcaption>
       {hasValues ? (
         <TrendChart data={data} decimals={s.decimals} suffix={s.suffix} label={`${team} ${s.label} ${period}`} seriesLabel={team} />
       ) : (
-        <p className="py-6 text-[13px] text-muted">No reportable values in this period.</p>
+        <p className="py-6 text-sm text-muted">No reportable values in this period.</p>
       )}
     </figure>
   )

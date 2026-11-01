@@ -127,9 +127,9 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
   )
 
   const extra = requesting ? (
-    <div className="no-print mb-6 rounded-sm border border-line bg-surface-raised p-5">
+    <div className="no-print mb-6 rounded-sm border border-line bg-surface p-5">
       <p className="text-sm font-semibold text-ink">Request a summary</p>
-      <p className="mt-1 text-[13px] text-ink-soft">Figures come from the fixed rules as of the quarter you choose. The connecting wording is drafted for you to check.</p>
+      <p className="mt-1 text-sm text-ink-soft">Figures come from the fixed rules as of the quarter you choose. The connecting wording is drafted for you to check.</p>
       <div className="mt-4">
         <RequestForm quarters={data.quarters} onCreated={onCreated} onCancel={() => setRequesting(false)} />
       </div>
@@ -252,7 +252,7 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
     <>
       <div className="no-print mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-wrap items-end gap-3">
-          {draft ? <p className="max-w-xl text-[13px] text-ink-soft">Only the connecting wording can change. Figures stay fixed, and your edits are rechecked when you save.</p> : left}
+          {draft ? <p className="max-w-xl text-sm text-ink-soft">Only the connecting wording can change. Figures stay fixed, and your edits are rechecked when you save.</p> : left}
         </div>
         <div className="flex flex-wrap gap-3">
           {draft ? (
@@ -344,17 +344,17 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
   const hiddenCompletion = f.completion.filter((c) => c.teams === null).map((c) => c.label.toLowerCase())
 
   return (
-    <article className="print-page mx-auto max-w-[960px] rounded-sm border border-line bg-canvas px-4 py-8 shadow-card sm:px-10 sm:py-12 lg:px-14">
+    <article className="print-page mx-auto max-w-[960px] rounded-sm border border-line bg-canvas px-4 py-8 sm:px-10 sm:py-12 lg:px-14">
       <header className="border-b-[3px] border-ink pb-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Eyebrow tone="brand">Leadership summary · {s.quarterLabel}</Eyebrow>
-          <span className="rounded-sm border border-line-strong px-1.5 py-px text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Synthetic data</span>
+          <span className="rounded-sm border border-line-strong px-1.5 py-px text-2xs font-semibold uppercase tracking-kicker text-muted">Synthetic data</span>
         </div>
-        <h1 className="mt-2 font-serif text-[30px] font-normal leading-[1.1] sm:text-[38px]">Engagement interventions: what was tried and what followed</h1>
+        <h1 className="mt-2 font-serif text-3xl leading-[1.1] sm:text-4xl">Engagement interventions: what was tried and what followed</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
           {andList(s.units)} · {f.teamsCovered} teams · {started}, with verdicts as of that quarter
         </p>
-        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-ink-soft">
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-soft">
           {s.status === 'Approved' ? (
             <>
               <Chip tone="brand" icon={<Lock className="h-3 w-3" aria-hidden />}>
@@ -378,11 +378,11 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         {f.verdictCounts.map((v) => (
           <div key={v.label}>
             {v.teams === null ? (
-              <p className="flex h-[44px] items-end font-serif text-[19px] leading-tight text-muted">Fewer than 4</p>
+              <p className="flex h-[44px] items-end font-serif text-xl leading-tight text-muted">Fewer than 4</p>
             ) : (
-              <p className="tabular font-serif text-[44px] font-light leading-none text-ink">{v.teams}</p>
+              <p className="tabular font-serif text-5xl font-semibold leading-none text-ink">{v.teams}</p>
             )}
-            <p className="mt-2 text-[13px] leading-snug text-ink-soft">{COUNT_LABEL[v.label]}</p>
+            <p className="mt-2 text-sm leading-snug text-ink-soft">{COUNT_LABEL[v.label]}</p>
           </div>
         ))}
       </section>
@@ -391,9 +391,9 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
 
       <section className="grid grid-cols-1 gap-10 border-t border-line py-8 md:grid-cols-2">
         <div className="min-w-0">
-          <h2 className="font-serif text-[22px]">What was tried and completed</h2>
-          <table className="mt-4 w-full text-left text-[13px]">
-            <thead className="border-b border-line text-[11px] uppercase tracking-[0.06em] text-muted">
+          <h2 className="font-serif text-2xl">What was tried and completed</h2>
+          <table className="mt-4 w-full text-left text-sm">
+            <thead className="border-b border-line text-2xs uppercase tracking-kicker text-muted">
               <tr>
                 <th className="py-2 pr-3 font-semibold">Intervention type</th>
                 <th className="py-2 text-right font-semibold">Teams started</th>
@@ -414,30 +414,30 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
               ))}
             </tbody>
           </table>
-          <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">
+          <p className="mt-3 text-sm leading-relaxed text-ink-soft">
             {shownCompletion.length > 0 && <>Teams by completion, all types: {shownCompletion.join('; ')}. </>}
             {hiddenCompletion.length > 0 && <>Fewer than 4 teams each, so not shown: {andList(hiddenCompletion)}.</>}
           </p>
         </div>
         <div className="min-w-0">
-          <h2 className="font-serif text-[22px]">Verdicts by intervention type</h2>
+          <h2 className="font-serif text-2xl">Verdicts by intervention type</h2>
           {bars.length > 0 ? (
             <div className="mt-4">
               <VerdictBars data={bars} height={bars.length * 40 + 40} label="Verdicts by intervention type" />
             </div>
           ) : (
-            <p className="mt-4 text-[13px] text-ink-soft">No intervention type has verdicts from at least 4 teams yet.</p>
+            <p className="mt-4 text-sm text-ink-soft">No intervention type has verdicts from at least 4 teams yet.</p>
           )}
-          <p className="mt-2 text-[12px] text-muted">Verdicts per type, for types with verdicts from at least 4 teams.</p>
+          <p className="mt-2 text-xs text-muted">Verdicts per type, for types with verdicts from at least 4 teams.</p>
         </div>
       </section>
 
       <section className="border-t border-line py-8">
-        <h2 className="font-serif text-[22px]">What improved, what did not, and what to do next</h2>
+        <h2 className="font-serif text-2xl">What improved, what did not, and what to do next</h2>
         <div className="mt-3">{words('results')}</div>
         <div className="mt-5 overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-[13px]">
-            <thead className="border-b border-line text-[11px] uppercase tracking-[0.06em] text-muted">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead className="border-b border-line text-2xs uppercase tracking-kicker text-muted">
               <tr>
                 <th className="py-2 pr-4 font-semibold">Intervention type</th>
                 <th className="py-2 pr-4 font-semibold">Verdicts</th>
@@ -453,21 +453,21 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-[12px] leading-relaxed text-muted">
+        <p className="mt-3 text-xs leading-relaxed text-muted">
           Tier 2 Before/after uses the team&rsquo;s own baseline; Tier 3 Compared with similar teams. Outcome change is the average intended-outcome result of Tier 3 verdicts.
         </p>
       </section>
 
       <section className="grid grid-cols-1 gap-10 border-t border-line py-8 md:grid-cols-2">
         <div className="min-w-0">
-          <h2 className="font-serif text-[22px]">Voluntary turnover by quarter</h2>
-          <p className="mt-1 text-[12px] text-muted">Average across reportable teams in these units, annualized.</p>
+          <h2 className="font-serif text-2xl">Voluntary turnover by quarter</h2>
+          <p className="mt-1 text-xs text-muted">Average across reportable teams in these units, annualized.</p>
           {reported.length > 0 ? (
             <>
               <div className="mt-3">
                 <TrendChart data={turnover} height={170} decimals={1} suffix="%" label="Voluntary turnover by quarter" seriesLabel="Average across reportable teams" />
               </div>
-              <p className="tabular mt-1 flex justify-between gap-4 text-[12px] text-muted">
+              <p className="tabular mt-1 flex justify-between gap-4 text-xs text-muted">
                 <span>
                   {reported[0].label}: {reported[0].value.toFixed(1)}%
                 </span>
@@ -479,13 +479,13 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
               </p>
             </>
           ) : (
-            <p className="mt-3 text-[13px] text-ink-soft">Not shown: fewer than 4 teams reported turnover in each quarter.</p>
+            <p className="mt-3 text-sm text-ink-soft">Not shown: fewer than 4 teams reported turnover in each quarter.</p>
           )}
         </div>
         <div className="min-w-0">
-          <h2 className="font-serif text-[22px]">Follow-through by unit</h2>
-          <table className="mt-4 w-full text-left text-[13px]">
-            <thead className="border-b border-line text-[11px] uppercase tracking-[0.06em] text-muted">
+          <h2 className="font-serif text-2xl">Follow-through by unit</h2>
+          <table className="mt-4 w-full text-left text-sm">
+            <thead className="border-b border-line text-2xs uppercase tracking-kicker text-muted">
               <tr>
                 <th className="py-2 pr-3 font-semibold">Unit</th>
                 <th className="py-2 text-right font-semibold">Teams</th>
@@ -516,9 +516,9 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
       </section>
 
       <section className="border-t border-line py-8">
-        <h2 className="font-serif text-[22px]">Main caveats</h2>
+        <h2 className="font-serif text-2xl">Main caveats</h2>
         <div className="mt-3">{words('caveats', true)}</div>
-        <ul className="mt-4 grid grid-cols-1 gap-x-10 gap-y-2 text-[13px] leading-relaxed text-ink-soft md:grid-cols-2">
+        <ul className="mt-4 grid grid-cols-1 gap-x-10 gap-y-2 text-sm leading-relaxed text-ink-soft md:grid-cols-2">
           {f.caveats.map((c) => (
             <li key={c}>{c}</li>
           ))}
@@ -527,7 +527,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
 
       <section className="border-t border-line pt-8">
         {words('closing')}
-        <p className="mt-6 text-[11px] leading-relaxed text-muted">
+        <p className="mt-6 text-2xs leading-relaxed text-muted">
           ImpactLoop · Figures come from fixed rules, each covers at least 4 teams, and no team is named. Only the connecting wording is written or edited.
         </p>
       </section>
@@ -541,9 +541,9 @@ function TeamCount({ n }: { n: number | null }) {
 
 function ResultRow({ t }: { t: TypeFacts }) {
   const recommendation = t.recommendation ? (
-    <span className={cx('inline-block rounded-sm px-2 py-0.5 text-[12px] font-semibold', RECOMMENDATION_STYLE[t.recommendation])}>{t.recommendation}</span>
+    <span className={cx('inline-block rounded-sm px-2 py-0.5 text-xs font-semibold', RECOMMENDATION_STYLE[t.recommendation])}>{t.recommendation}</span>
   ) : (
-    <span className="text-[12px] text-muted">None yet</span>
+    <span className="text-xs text-muted">None yet</span>
   )
   if (!t.counts)
     return (
@@ -565,20 +565,20 @@ function ResultRow({ t }: { t: TypeFacts }) {
         {VERDICT_LABELS.filter((l) => counts[l] > 0)
           .map((l) => `${counts[l]} ${l.toLowerCase()}`)
           .join(', ')}
-        {t.verdictTeams !== null && <span className="block text-[11px] text-muted">from {t.verdictTeams} teams</span>}
+        {t.verdictTeams !== null && <span className="block text-2xs text-muted">from {t.verdictTeams} teams</span>}
       </td>
       <td className="py-3 pr-4 text-ink-soft">
         {t.tiers.length === 1 ? `Tier ${t.tiers[0]}` : `Tiers ${andList(t.tiers.map(String))}`}
-        {confidences.length > 0 && <span className="block text-[11px] text-muted">{andList(confidences)} confidence</span>}
+        {confidences.length > 0 && <span className="block text-2xs text-muted">{andList(confidences)} confidence</span>}
       </td>
       <td className="tabular py-3 text-right text-ink">
         {oc ? (
           <>
             {formatChange(oc.value, outcomeDef(oc.measure)?.decimals ?? 1, oc.unit)}
-            <span className="block text-[11px] text-muted">{oc.name.toLowerCase()}</span>
+            <span className="block text-2xs text-muted">{oc.name.toLowerCase()}</span>
           </>
         ) : (
-          <span className="text-[12px] text-muted">Fewer than 4 Tier 3 teams</span>
+          <span className="text-xs text-muted">Fewer than 4 Tier 3 teams</span>
         )}
       </td>
       <td className="py-3 pl-6">{recommendation}</td>
@@ -588,7 +588,7 @@ function ResultRow({ t }: { t: TypeFacts }) {
 
 /** One part of the connecting wording: a paragraph, or a rechecked text box while editing. */
 function Words({ part, text, draft, onChange, problems, quiet }: { part: Part; text: string; draft: Wording | null; onChange: (part: Part, value: string) => void; problems: string[]; quiet: boolean }) {
-  if (!draft) return text ? <p className={quiet ? 'text-[14px] leading-relaxed text-ink-soft' : 'text-[16px] leading-relaxed text-ink'}>{text}</p> : null
+  if (!draft) return text ? <p className={quiet ? 'text-sm leading-relaxed text-ink-soft' : 'text-base leading-relaxed text-ink'}>{text}</p> : null
   const prefix = `${partName(part)}:`
   const own = problems.filter((p) => p.startsWith(prefix)).map((p) => capitalize(p.slice(prefix.length).trim()))
   const count = countWords(draft[part])
@@ -599,7 +599,7 @@ function Words({ part, text, draft, onChange, problems, quiet }: { part: Part; t
         <label htmlFor={id} className="eyebrow !text-brand-strong">
           {partName(part)} wording
         </label>
-        <span className={cx('text-[12px]', count > MAX_WORDS ? 'font-semibold text-danger' : 'text-muted')}>
+        <span className={cx('text-xs', count > MAX_WORDS ? 'font-semibold text-danger' : 'text-muted')}>
           {count} of {MAX_WORDS} words
         </span>
       </div>
@@ -611,10 +611,10 @@ function Words({ part, text, draft, onChange, problems, quiet }: { part: Part; t
         maxLength={900}
         aria-invalid={own.length > 0}
         aria-describedby={own.length > 0 ? `${id}-problems` : undefined}
-        className={cx('w-full rounded-sm border bg-brand-tint p-3 text-[15px] leading-relaxed text-ink', own.length > 0 ? 'border-danger' : 'border-brand-strong')}
+        className={cx('w-full rounded-sm border bg-brand-tint p-3 text-base leading-relaxed text-ink', own.length > 0 ? 'border-danger' : 'border-brand-strong')}
       />
       {own.length > 0 && (
-        <ul id={`${id}-problems`} className="mt-1.5 space-y-1 text-[13px] text-danger">
+        <ul id={`${id}-problems`} className="mt-1.5 space-y-1 text-sm text-danger">
           {own.map((p) => (
             <li key={p}>{p}</li>
           ))}

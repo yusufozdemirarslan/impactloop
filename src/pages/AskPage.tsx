@@ -202,7 +202,7 @@ export default function AskPage() {
     <Container className="grid grid-cols-1 gap-10 pt-10 lg:grid-cols-[300px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-y-8">
       <div className="min-w-0 lg:col-start-1 lg:row-start-1">
         <Eyebrow tone="brand">Ask ImpactLoop</Eyebrow>
-        <h1 className="mt-2 font-serif text-[32px] leading-tight">Ask about your interventions</h1>
+        <h1 className="mt-2 font-serif text-3xl leading-tight">Ask about your interventions</h1>
         <p className="mt-3 text-sm leading-relaxed text-ink-soft">
           Answers cover {user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Please don&rsquo;t type names.
         </p>
@@ -218,7 +218,7 @@ export default function AskPage() {
       <section aria-label="Conversation" className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <div className="space-y-8 pb-6">
           <AgentBubble>
-            <p className="text-[15px] leading-relaxed text-ink">
+            <p className="text-base leading-relaxed text-ink">
               Hello {user.name.split(' ')[0]}. I can tell you whether a meaningful improvement followed an intervention, how complete it was,{' '}
               {user.screens.includes('summary') ? 'what has worked for similar teams, and summarize results for leaders' : 'and what has worked for similar teams'}. Fixed, tested
               rules produce every number and verdict; I explain them.
@@ -227,7 +227,7 @@ export default function AskPage() {
           {loadingHistory && <LoadingState label="Loading the conversation" />}
           {!!opened && history.error && <ErrorState error={history.error} onRetry={history.reload} />}
           {!!loaded?.hidden && (
-            <p className="flex items-start gap-2 rounded-sm bg-surface-raised px-3 py-2 text-[13px] leading-snug text-ink-soft">
+            <p className="flex items-start gap-2 rounded-sm bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
               Answers your current role cannot see are not shown here.
             </p>
@@ -260,13 +260,13 @@ export default function AskPage() {
               enterKeyHint="send"
               placeholder={awaitingClarification ? 'Answer the question above' : 'Ask about an intervention, a team, or the playbook'}
               aria-describedby="ask-hint"
-              className="field-sizing-content max-h-48 min-h-12 min-w-0 flex-1 resize-none bg-transparent py-3 text-base leading-6 text-ink outline-none placeholder:text-muted sm:text-[15px]"
+              className="field-sizing-content max-h-48 min-h-12 min-w-0 flex-1 resize-none bg-transparent py-3 text-base leading-6 text-ink outline-none placeholder:text-muted sm:text-base"
             />
             <button
               type="submit"
               disabled={busy || draft.trim().length < 3}
               className={cx(
-                'mb-1.5 flex h-9 shrink-0 items-center gap-1.5 rounded-sm bg-brand-strong px-3 text-[13px] font-semibold text-on-dark hover:bg-brand-hover',
+                'mb-1.5 flex h-9 shrink-0 items-center gap-1.5 rounded-sm bg-brand-strong px-3 text-sm font-semibold text-on-dark hover:bg-brand-hover',
                 busy ? 'cursor-wait' : 'disabled:cursor-not-allowed disabled:opacity-50',
               )}
             >
@@ -281,7 +281,7 @@ export default function AskPage() {
               )}
             </button>
           </div>
-          <p id="ask-hint" className="mt-2 hidden text-[12px] text-muted sm:block">
+          <p id="ask-hint" className="mt-2 hidden text-xs text-muted sm:block">
             Enter to ask · Shift+Enter for a new line
           </p>
         </form>
@@ -345,11 +345,11 @@ function Suggestions({
                   onClick={() => onAsk(q)}
                   disabled={busy}
                   className={cx(
-                    'flex w-full gap-3 rounded-sm px-3 py-2.5 text-left text-[13px] leading-snug transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                    'flex w-full gap-3 rounded-sm px-3 py-2.5 text-left text-sm leading-snug transition-colors disabled:cursor-not-allowed disabled:opacity-50',
                     done ? 'bg-brand-tint text-ink' : 'text-ink-soft hover:bg-surface hover:text-ink',
                   )}
                 >
-                  <span className={cx('font-serif text-[15px] leading-5', done ? 'text-brand-strong' : 'text-muted')} aria-hidden>
+                  <span className={cx('font-serif text-base leading-5', done ? 'text-brand-strong' : 'text-muted')} aria-hidden>
                     {String(i + 1).padStart(2, '0')}
                   </span>
                   <span>{q}</span>
@@ -389,8 +389,8 @@ function Conversations({ state, openId, onOpen, busy }: { state: ReturnType<type
                     aria-current={current ? 'true' : undefined}
                     className={cx('block w-full rounded-sm px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50', current ? 'bg-brand-tint' : 'hover:bg-surface')}
                   >
-                    <span className={cx('line-clamp-2 break-words text-[13px] leading-snug', current ? 'text-ink' : 'text-ink-soft')}>{c.title}</span>
-                    <span className="mt-0.5 block text-[12px] text-muted">{plural(c.questions, 'question')}</span>
+                    <span className={cx('line-clamp-2 break-words text-sm leading-snug', current ? 'text-ink' : 'text-ink-soft')}>{c.title}</span>
+                    <span className="mt-0.5 block text-xs text-muted">{plural(c.questions, 'question')}</span>
                   </button>
                 </li>
               )
@@ -413,7 +413,7 @@ function PausedPanel({ message }: { message: string }) {
   const rest = message.replace(/^Ask is paused(?::|\s+because)?\s*/i, '')
   const detail = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : 'The AI service is unavailable right now.'
   return (
-    <div role="status" className="flex items-start gap-3 rounded-sm border border-line bg-surface-raised p-4 sm:p-5">
+    <div role="status" className="flex items-start gap-3 rounded-sm border border-line bg-surface p-4 sm:p-5">
       <PauseCircle className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Ask is paused</p>
@@ -447,7 +447,7 @@ function AskError({ message }: { message: string }) {
 function UserBubble({ text }: { text: string }) {
   return (
     <div className="flex justify-end">
-      <p className="max-w-[85%] whitespace-pre-line break-words rounded-sm bg-ink px-4 py-3 text-[15px] leading-relaxed text-on-dark sm:max-w-[75%]">{text}</p>
+      <p className="max-w-[85%] whitespace-pre-line break-words rounded-sm bg-ink px-4 py-3 text-base leading-relaxed text-on-dark sm:max-w-[75%]">{text}</p>
     </div>
   )
 }
@@ -477,7 +477,7 @@ function Collapsible({ title, children }: { title: ReactNode; children: ReactNod
 
 function RetractedNotice({ onAskAgain, busy }: { onAskAgain: () => void; busy: boolean }) {
   return (
-    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised p-4">
+    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface p-4">
       <Undo2 className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Retracted by a reviewer</p>
@@ -495,7 +495,7 @@ function AnswerView({ answer }: { answer: AnswerDto }) {
   const withheld = answer.checkStatus === 'withheld'
   return (
     <div className="space-y-4">
-      {answer.restatement && <p className="break-words text-[13px] leading-snug text-muted">{answer.restatement}</p>}
+      {answer.restatement && <p className="break-words text-sm leading-snug text-muted">{answer.restatement}</p>}
       {withheld ? (
         <WithheldNotice notes={notes} />
       ) : (
@@ -503,7 +503,7 @@ function AnswerView({ answer }: { answer: AnswerDto }) {
           {notes.length > 0 && (
             <ul className="space-y-2">
               {notes.map((n) => (
-                <li key={n} className="flex items-start gap-2 rounded-sm bg-surface-raised px-3 py-2 text-[13px] leading-snug text-ink-soft">
+                <li key={n} className="flex items-start gap-2 rounded-sm bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
                   {n}
                 </li>
@@ -526,7 +526,7 @@ function AnswerView({ answer }: { answer: AnswerDto }) {
 function WithheldNotice({ notes }: { notes: string[] }) {
   const lines = notes.length ? notes : ['It may have shown information outside your scope or below the privacy minimum. A reviewer will check it.']
   return (
-    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised p-4">
+    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface p-4">
       <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Answer withheld</p>
@@ -552,14 +552,14 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
     <>
       {showExplanation && (
         <div>
-          <p className="max-w-2xl break-words text-[15px] leading-relaxed text-ink">{answer.explanation}</p>
-          {several && <p className="mt-1 text-[12px] text-muted">{explanationSourceLabel(answer.explanationSource)}</p>}
+          <p className="max-w-2xl break-words text-base leading-relaxed text-ink">{answer.explanation}</p>
+          {several && <p className="mt-1 text-xs text-muted">{explanationSourceLabel(answer.explanationSource)}</p>}
         </div>
       )}
       {answer.clarifyingQuestion && (
         <div className="rounded-sm border-l-[3px] border-brand bg-brand-tint px-5 py-4">
           <Eyebrow tone="brand">One question first</Eyebrow>
-          <p className="mt-1 font-serif text-[20px] leading-snug text-ink">{answer.clarifyingQuestion}</p>
+          <p className="mt-1 font-serif text-xl leading-snug text-ink">{answer.clarifyingQuestion}</p>
           <p className="mt-1 text-sm text-ink-soft">Type your answer in the question box below.</p>
         </div>
       )}
@@ -577,7 +577,7 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
       {answer.summary && <SummaryBlock summary={answer.summary} />}
       {library.length > 0 && <LibraryBlock entries={library} />}
       {answer.decline && (
-        <div className="rounded-sm border border-line bg-surface-raised p-4 sm:p-5">
+        <div className="rounded-sm border border-line bg-surface p-4 sm:p-5">
           <p className="text-sm font-semibold text-ink">Why ImpactLoop does not answer this</p>
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">{answer.decline.reason}</p>
           <p className="mt-3 text-sm font-semibold text-ink">What you can ask instead</p>
@@ -645,13 +645,13 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
                 </div>
               )}
               {a.missing.length > 0 && (
-                <ul className="mt-2 space-y-1 text-[13px] leading-snug text-ink-soft">
+                <ul className="mt-2 space-y-1 text-sm leading-snug text-ink-soft">
                   {a.missing.map((m) => (
                     <li key={m}>{m}</li>
                   ))}
                 </ul>
               )}
-              {a.earliestVerdictDate && <p className="mt-2 text-[13px] font-semibold text-ink">Earliest verdict date: {formatDate(a.earliestVerdictDate)}</p>}
+              {a.earliestVerdictDate && <p className="mt-2 text-sm font-semibold text-ink">Earliest verdict date: {formatDate(a.earliestVerdictDate)}</p>}
             </>
           )}
         </Card>
@@ -691,7 +691,7 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
 function PrivacyPanel({ teamName, reason }: { teamName: string; reason?: string }) {
   if (!reason || /members/i.test(reason)) return <SuppressedPanel teamName={teamName} compact />
   return (
-    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised p-4">
+    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface p-4">
       <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
@@ -752,7 +752,7 @@ function TrendBlock({ trend }: { trend: NonNullable<AnswerDto['trend']> }) {
         <p className="text-sm font-semibold text-ink">
           {trend.teamName} · {title}
         </p>
-        <p className="tabular text-[13px] text-ink-soft">
+        <p className="tabular text-sm text-ink-soft">
           Latest ({latest.label}): {latest.value.toFixed(decimals)}
           {suffix}
         </p>
@@ -780,7 +780,7 @@ function PlaybookBlock({ pb, focusChoice }: { pb: NonNullable<AnswerDto['playboo
       ) : (
         <p className="mt-2 text-sm text-ink-soft">No intervention type has verdicts from at least {pb.minimumTeams} teams for this outcome yet.</p>
       )}
-      <p className="mt-3 text-[12px] leading-relaxed text-muted">Cells with fewer than {pb.minimumTeams} teams are hidden. Unsuccessful results are included.</p>
+      <p className="mt-3 text-xs leading-relaxed text-muted">Cells with fewer than {pb.minimumTeams} teams are hidden. Unsuccessful results are included.</p>
       <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
         <TextLink to="/playbook">Open the playbook</TextLink>
         {focusChoice && <TextLink to="/teams">Open team results</TextLink>}
@@ -840,7 +840,7 @@ function LibraryBlock({ entries }: { entries: AnswerDto['library'] }) {
         <div key={e.id} className="border-l-[3px] border-line pl-4">
           <p className="text-sm font-semibold text-ink">{e.title}</p>
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">{e.body}</p>
-          <p className="mt-1 text-[12px] text-muted">{e.source}</p>
+          <p className="mt-1 text-xs text-muted">{e.source}</p>
         </div>
       ))}
       <TextLink to="/library">Open the library</TextLink>

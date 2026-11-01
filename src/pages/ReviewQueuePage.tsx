@@ -147,7 +147,7 @@ function OpenItem({ item, reload }: { item: ReviewItemDto; reload: () => void })
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
           <Chip tone={REASON_TONE[item.reason] ?? 'neutral'}>{item.reason}</Chip>
-          <span className="text-[12px] text-muted">
+          <span className="text-xs text-muted">
             {ROLE_LABELS[q.askerRole]} · received {shortDay(item.receivedAt)} ·{' '}
             <span className={overdue ? 'font-semibold text-danger' : undefined}>
               due {formatShortDate(item.dueBy)}
@@ -163,9 +163,9 @@ function OpenItem({ item, reload }: { item: ReviewItemDto; reload: () => void })
           ))}
         </div>
       </div>
-      <p className="mt-3 font-serif text-[19px] leading-snug text-ink">&ldquo;{q.question}&rdquo;</p>
+      <p className="mt-3 font-serif text-xl leading-snug text-ink">&ldquo;{q.question}&rdquo;</p>
       {q.flagReason && (
-        <p className="mt-2 text-[13px] text-ink-soft">
+        <p className="mt-2 text-sm text-ink-soft">
           <span className="font-semibold text-ink">Flag reason:</span> {q.flagReason}
         </p>
       )}
@@ -177,17 +177,17 @@ function OpenItem({ item, reload }: { item: ReviewItemDto; reload: () => void })
 
 function AnswerBox({ q }: { q: ReviewItemDto['query'] }) {
   return (
-    <div className="mt-4 break-words rounded-sm border border-line bg-surface-raised px-4 py-4">
+    <div className="mt-4 break-words rounded-sm border border-line bg-surface px-4 py-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <Eyebrow>{['Answer', q.answerType].filter(Boolean).join(' · ')}</Eyebrow>
-        <span className="text-[12px] text-muted">{CHECK_LABEL[q.checkStatus] ?? q.checkStatus}</span>
+        <span className="text-xs text-muted">{CHECK_LABEL[q.checkStatus] ?? q.checkStatus}</span>
       </div>
-      {q.restatement && <p className="mt-2 text-[13px] italic leading-relaxed text-ink-soft">{q.restatement}</p>}
+      {q.restatement && <p className="mt-2 text-sm italic leading-relaxed text-ink-soft">{q.restatement}</p>}
       <p className="mt-2 text-sm leading-relaxed text-ink">{q.explanation ?? 'No explanation was shown with this answer.'}</p>
       {q.checkNotes.length > 0 && (
         <div className="mt-3 border-t border-line pt-3">
           <Eyebrow className="mb-1">Check notes</Eyebrow>
-          <ul className="list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-ink-soft">
+          <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink-soft">
             {q.checkNotes.map((n) => (
               <li key={n}>{n}</li>
             ))}
@@ -199,7 +199,7 @@ function AnswerBox({ q }: { q: ReviewItemDto['query'] }) {
           <InlineSummary>
             Verdicts in this answer <span className="font-normal text-muted">{q.verdicts.length}</span>
           </InlineSummary>
-          <ul className="mt-2 space-y-1.5 pl-5.5 text-[13px] text-ink-soft">
+          <ul className="mt-2 space-y-1.5 pl-5.5 text-sm text-ink-soft">
             {q.verdicts.map((v) => (
               <li key={v.interventionId}>
                 <span className="font-semibold text-ink">{v.teamName}</span> · {v.typeLabel} · {v.stateLabel} · Tier {v.tier}
@@ -243,10 +243,10 @@ function ReviewForm({ item, action, onCancel, reload }: { item: ReviewItemDto; a
   return (
     <div className="mt-4 rounded-sm border border-line-strong px-4 py-4">
       <p className="text-sm font-semibold text-ink">{t.title}</p>
-      <p className="mt-0.5 text-[13px] leading-relaxed text-ink-soft">{t.hint}</p>
+      <p className="mt-0.5 text-sm leading-relaxed text-ink-soft">{t.hint}</p>
       {action === 'correct' && (
         <>
-          <label htmlFor={`${id}-text`} className="mt-3 block text-[13px] font-semibold text-ink-soft">
+          <label htmlFor={`${id}-text`} className="mt-3 block text-sm font-semibold text-ink-soft">
             Corrected explanation
           </label>
           <textarea
@@ -260,13 +260,13 @@ function ReviewForm({ item, action, onCancel, reload }: { item: ReviewItemDto; a
             className={cx(INPUT, 'mt-1 w-full py-2 leading-relaxed', error && 'border-danger')}
           />
           {error && (
-            <p id={`${id}-error`} role="alert" className="mt-1.5 text-[13px] text-danger">
+            <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm text-danger">
               {error}
             </p>
           )}
         </>
       )}
-      <label htmlFor={`${id}-note`} className="mt-3 block text-[13px] font-semibold text-ink-soft">
+      <label htmlFor={`${id}-note`} className="mt-3 block text-sm font-semibold text-ink-soft">
         Note to the asker <span className="font-normal text-muted">(optional)</span>
       </label>
       <input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={400} className={cx(INPUT, 'mt-1 h-10 w-full')} />
@@ -289,21 +289,21 @@ function ReviewedItem({ item }: { item: ReviewItemDto }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Chip tone={REASON_TONE[item.reason] ?? 'neutral'}>{item.reason}</Chip>
-          <span className="text-[12px] text-muted">
+          <span className="text-xs text-muted">
             received {shortDay(item.receivedAt)}
             {item.reviewedAt ? ` · reviewed ${shortDay(item.reviewedAt)}` : ''}
           </span>
         </div>
         <Chip tone={STATUS_TONE[item.status]}>{item.status}</Chip>
       </div>
-      <p className="mt-2 font-serif text-[17px] leading-snug text-ink">&ldquo;{q.question}&rdquo;</p>
+      <p className="mt-2 font-serif text-lg leading-snug text-ink">&ldquo;{q.question}&rdquo;</p>
       {item.status === 'Corrected' && q.explanation && (
-        <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
+        <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
           <span className="font-semibold text-ink">Corrected explanation:</span> {q.explanation}
         </p>
       )}
       {item.reviewNote && (
-        <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
+        <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
           <span className="font-semibold text-ink">Note to the asker:</span> {item.reviewNote}
         </p>
       )}
@@ -427,7 +427,7 @@ function ModeSwitch({
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-sm font-semibold text-ink">{label}</p>
-          <p className="mt-0.5 text-[13px] leading-relaxed text-ink-soft">{text}</p>
+          <p className="mt-0.5 text-sm leading-relaxed text-ink-soft">{text}</p>
         </div>
         {/* The switch shows the mode in force: it changes only once the confirmed change is saved. */}
         <button
@@ -448,7 +448,7 @@ function ModeSwitch({
         // names the group, and the sentence describes the confirm button.
         <div role="group" aria-labelledby={`${id}-ask`} className="mt-3 rounded-sm border-l-[3px] border-caution bg-caution-tint px-4 py-3">
           <p id={`${id}-ask`} className="text-sm font-semibold text-ink">{confirm.title}</p>
-          <p id={`${id}-means`} className="mt-1 text-[13px] leading-relaxed text-ink">{confirm.text}</p>
+          <p id={`${id}-means`} className="mt-1 text-sm leading-relaxed text-ink">{confirm.text}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button ref={confirmRef} size="sm" autoFocus onClick={decide(onConfirm)} disabled={busy} aria-describedby={`${id}-means`}>
               {busy ? 'Saving…' : confirm.submit}
@@ -513,8 +513,8 @@ function Withdrawals() {
         {pb.data.withdrawals.length > 0 ? (
           <ul className="mt-3 space-y-2">
             {pb.data.withdrawals.map((w) => (
-              <li key={`${w.type}|${w.function}`} className="flex items-start justify-between gap-3 rounded-sm bg-surface-raised px-3 py-2">
-                <div className="min-w-0 text-[13px]">
+              <li key={`${w.type}|${w.function}`} className="flex items-start justify-between gap-3 rounded-sm bg-surface px-3 py-2">
+                <div className="min-w-0 text-sm">
                   <p className="font-semibold text-ink">
                     {w.type} · {w.function}
                   </p>
@@ -529,13 +529,13 @@ function Withdrawals() {
             ))}
           </ul>
         ) : (
-          <p className="mt-3 text-[13px] text-muted">No entries withdrawn.</p>
+          <p className="mt-3 text-sm text-muted">No entries withdrawn.</p>
         )}
         {adding ? (
           <div className="mt-3 space-y-3 rounded-sm border border-line p-3">
             <Select label="Intervention type" value={pickedType} onChange={setType} options={types.map((t) => ({ value: t, label: t }))} />
             <Select label="Function" value={pickedFn} onChange={setFn} options={functions.map((f) => ({ value: f, label: f }))} />
-            <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink-soft">
+            <label className="flex flex-col gap-1 text-sm font-semibold text-ink-soft">
               Reason
               <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="What the reviewers found" className={cx(INPUT, 'h-10')} />
             </label>
@@ -559,7 +559,7 @@ function Withdrawals() {
   return (
     <div>
       <p className="text-sm font-semibold text-ink">Withdraw a playbook entry</p>
-      <p className="mt-0.5 text-[13px] leading-relaxed text-ink-soft">Hides one intervention type for one function from the playbook and its answers.</p>
+      <p className="mt-0.5 text-sm leading-relaxed text-ink-soft">Hides one intervention type for one function from the playbook and its answers.</p>
       {body}
     </div>
   )
@@ -573,8 +573,8 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
   return (
     <Card>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1080px] text-left text-[13px]">
-          <thead className="border-b border-line text-[11px] uppercase tracking-[0.06em] text-muted">
+        <table className="w-full min-w-[1080px] text-left text-sm">
+          <thead className="border-b border-line text-2xs uppercase tracking-kicker text-muted">
             <tr>
               <th className="px-6 py-3 font-semibold">Risk</th>
               <th className="px-3 py-3 font-semibold">Who could be harmed</th>
@@ -600,7 +600,7 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
                         type="button"
                         onClick={() => setEditing(r.id)}
                         aria-label={`Edit ${r.id}, ${r.description}`}
-                        className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-brand-strong hover:text-brand-hover"
+                        className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-brand-strong hover:text-brand-hover"
                       >
                         <PenLine className="h-3 w-3" aria-hidden /> Edit
                       </button>
@@ -688,7 +688,7 @@ function RiskForm({ risk, onCancel, onSaved }: { risk: RiskDto; onCancel: () => 
 
 function DateField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
-    <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink-soft">
+    <label className="flex flex-col gap-1 text-sm font-semibold text-ink-soft">
       {label}
       <input type="date" value={value} onChange={(e) => onChange(e.target.value)} required className={cx(INPUT, 'h-10')} />
     </label>
@@ -708,7 +708,7 @@ function BlockSummary({ children }: { children: ReactNode }) {
 
 function InlineSummary({ children }: { children: ReactNode }) {
   return (
-    <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold text-brand-strong hover:text-brand-hover [&::-webkit-details-marker]:hidden">
+    <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover [&::-webkit-details-marker]:hidden">
       <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
       {children}
     </summary>

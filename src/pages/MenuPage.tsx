@@ -18,10 +18,10 @@ interface UndoneDto {
   message: string
 }
 
-const labelCls = 'block text-[13px] font-semibold text-ink-soft'
+const labelCls = 'block text-sm font-semibold text-ink-soft'
 const control = 'mt-1 w-full rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong sm:text-sm'
 /** The table's row actions (Edit, Retire, Restore) share one quiet text style. */
-const rowAction = 'text-[13px] font-semibold text-brand-strong hover:underline disabled:cursor-not-allowed disabled:opacity-50'
+const rowAction = 'text-sm font-semibold text-brand-strong hover:underline disabled:cursor-not-allowed disabled:opacity-50'
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
 function Alert({ children }: { children: ReactNode }) {
@@ -139,7 +139,7 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
     <Card>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[580px] text-left text-sm">
-          <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
+          <thead className="border-b border-line text-xs uppercase tracking-kicker text-muted">
             <tr>
               <th scope="col" className="px-6 py-3 font-semibold">
                 Option
@@ -159,8 +159,8 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
             {menu.map((m) =>
               editing === m.id ? (
                 <tr key={m.id}>
-                  <td colSpan={4} className="bg-surface-raised px-6 py-5">
-                    <p className="mb-4 text-[15px] font-semibold text-ink">Edit {m.type}</p>
+                  <td colSpan={4} className="bg-surface px-6 py-5">
+                    <p className="mb-4 text-base font-semibold text-ink">Edit {m.type}</p>
                     <OptionForm
                       option={m}
                       onCancel={() => setEditing(null)}
@@ -175,10 +175,10 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
                 <tr key={m.id} className="align-top">
                   <td className="px-6 py-4">
                     <span className={cx('font-semibold', m.status === 'Retired' ? 'text-muted' : 'text-ink')}>{m.type}</span>
-                    <span className="block text-[13px] text-ink-soft">{m.description}</span>
+                    <span className="block text-sm text-ink-soft">{m.description}</span>
                   </td>
-                  <td className="px-3 py-4 text-[13px] text-ink-soft">{m.definitionOfDone}</td>
-                  <td className="px-3 py-4 text-[13px] text-ink-soft">
+                  <td className="px-3 py-4 text-sm text-ink-soft">{m.definitionOfDone}</td>
+                  <td className="px-3 py-4 text-sm text-ink-soft">
                     {measureName(m.focusItem)}
                     <span className="block">{outcomeName(m.outcome)}</span>
                   </td>
@@ -389,7 +389,7 @@ function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[];
       ) : (
         <p className="px-6 py-4 text-sm text-ink-soft">None are waiting in your units. New ones appear here when teams log them.</p>
       )}
-      <p className="border-t border-line px-6 py-3 text-[12px] text-muted">&ldquo;Other&rdquo; entries can receive verdicts but join the playbook only after they are categorized.</p>
+      <p className="border-t border-line px-6 py-3 text-xs text-muted">&ldquo;Other&rdquo; entries can receive verdicts but join the playbook only after they are categorized.</p>
     </Card>
   )
 }
@@ -481,7 +481,7 @@ function EntryRow({
         <Tag className="h-4 w-4 shrink-0 text-info" aria-hidden />
         <Link to={`/interventions/${entry.id}`}>{name}</Link>
       </p>
-      <p className="mt-0.5 text-[13px] text-ink-soft">
+      <p className="mt-0.5 text-sm text-ink-soft">
         {entry.teamName} · started {formatShortDate(entry.startDate)} · {measureName(entry.focusItem)}
       </p>
       {savedAs ? (
@@ -500,7 +500,7 @@ function EntryRow({
         <div role="group" aria-labelledby={`${id}-ask`} className="mt-3 rounded-sm border-l-[3px] border-brand bg-brand-tint px-4 py-3">
           <p id={`${id}-ask`} className="text-sm font-semibold text-ink">Categorize as {category}?</p>
           {/* Entries logged during use never join the playbook (PRD Section 8, D27), so the sentence says so for them. */}
-          <p id={`${id}-means`} className="mt-1 text-[13px] leading-relaxed text-ink">
+          <p id={`${id}-means`} className="mt-1 text-sm leading-relaxed text-ink">
             {entry.loggedDuringUse
               ? `${name} is categorized as ${category} and keeps its own name, focus item and intended outcome. Entries logged during use stay out of the playbook.`
               : `${name} joins the playbook as ${category} and keeps its own name, focus item and intended outcome.`}

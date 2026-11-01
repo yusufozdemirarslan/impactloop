@@ -6,17 +6,20 @@
     background: var(--color-canvas);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
   body {
     margin: 0;
     background: var(--color-canvas);
-    font-size: 16px;
-    line-height: 1.5;
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
   }
+  /* Gallup's headline serif: semibold, at its natural spacing. */
   h1,
   h2,
   h3 {
     font-family: var(--font-serif);
+    font-weight: 600;
     color: var(--color-ink);
   }
   a {
@@ -32,17 +35,30 @@
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--color-brand-tint);
+    background: var(--color-brand-tint-strong);
+  }
+  /* Motion only ever explains a change; with reduced motion it stops altogether. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer components {
+  /* Gallup's kicker: 11 px tracked capitals above a title. */
   .eyebrow {
-    font-size: 11px;
+    font-size: var(--text-2xs);
+    line-height: var(--text-2xs--line-height);
     font-weight: 600;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--tracking-kicker);
     text-transform: uppercase;
-    color: var(--color-muted);
+    color: var(--color-ink-soft);
   }
   .tabular {
     font-variant-numeric: tabular-nums;

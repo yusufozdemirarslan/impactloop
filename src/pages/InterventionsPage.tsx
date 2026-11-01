@@ -183,7 +183,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
               <Card className="mt-6">
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[960px] text-left text-sm">
-                    <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
+                    <thead className="border-b border-line text-xs uppercase tracking-kicker text-muted">
                       <tr>
                         <th scope="col" className="px-6 py-3 font-semibold">
                           Team
@@ -210,36 +210,36 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                     </thead>
                     <tbody className="divide-y divide-line">
                       {shown.map((iv) => (
-                        <tr key={iv.id} className="align-top hover:bg-surface-raised">
+                        <tr key={iv.id} className="align-top hover:bg-surface">
                           <td className="px-6 py-4">
                             <span className="whitespace-nowrap font-semibold text-ink">{iv.teamName}</span>
-                            <div className="text-[12px] text-muted">{iv.unitName}</div>
+                            <div className="text-xs text-muted">{iv.unitName}</div>
                           </td>
                           <td className="px-3 py-4">
                             <Link to={`/interventions/${iv.id}`} className="font-semibold">
                               {iv.typeLabel}
                             </Link>
-                            <div className="text-[12px] text-muted">
+                            <div className="text-xs text-muted">
                               {iv.id} · {iv.status}
                             </div>
                             {iv.playbookCategory && (
-                              <div className="text-[12px] text-muted">
+                              <div className="text-xs text-muted">
                                 {iv.loggedDuringUse ? `Categorized as ${iv.playbookCategory}; logged during use, so not in the playbook` : `In the playbook as ${iv.playbookCategory}`}
                               </div>
                             )}
                           </td>
                           <td className="px-3 py-4 text-ink-soft">
                             {measureName(iv.focusItem)}
-                            <div className="text-[13px]">{measureName(iv.outcome)}</div>
+                            <div className="text-sm">{measureName(iv.outcome)}</div>
                           </td>
                           <td className="tabular px-3 py-4 text-ink-soft">
                             <span className="whitespace-nowrap">{formatShortDate(iv.startDate)}</span>
-                            {iv.loggedDate !== iv.startDate && <div className="text-[12px] text-muted">Logged {formatShortDate(iv.loggedDate)}</div>}
+                            {iv.loggedDate !== iv.startDate && <div className="text-xs text-muted">Logged {formatShortDate(iv.loggedDate)}</div>}
                           </td>
                           <td className="px-3 py-4 text-ink-soft">
                             {iv.status === 'Stopped' ? 'Stopped by the team' : iv.assessment.completion}
                             {iv.overdue > 0 && (
-                              <div className="text-[12px] font-semibold text-caution">
+                              <div className="text-xs font-semibold text-caution">
                                 {plural(iv.overdue, 'check-in')} overdue
                               </div>
                             )}
@@ -250,7 +250,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                               <TierBadge a={iv.assessment} />
                             </div>
                             {/* A verdict's next step, as on Home, so the list shows what to expand or stop without opening each row (F-05). */}
-                            {iv.assessment.state === 'verdict' && <div className="mt-1.5 max-w-56 text-[12px] leading-snug text-ink-soft">Next step: {iv.assessment.nextStep}</div>}
+                            {iv.assessment.state === 'verdict' && <div className="mt-1.5 max-w-56 text-xs leading-snug text-ink-soft">Next step: {iv.assessment.nextStep}</div>}
                             {/* Narrower screens fold the confidence column in here, so it always shows with the verdict. */}
                             {iv.assessment.confidence && (
                               <div className="mt-1.5 xl:hidden">
@@ -259,7 +259,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                             )}
                           </td>
                           <td className="hidden px-6 py-4 xl:table-cell">
-                            {iv.assessment.confidence ? <ConfidenceMeter confidence={iv.assessment.confidence} /> : <span className="text-[12px] text-muted">No verdict</span>}
+                            {iv.assessment.confidence ? <ConfidenceMeter confidence={iv.assessment.confidence} /> : <span className="text-xs text-muted">No verdict</span>}
                           </td>
                         </tr>
                       ))}

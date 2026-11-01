@@ -61,7 +61,7 @@ function ChartTable({ table }: { table: ChartTableData }) {
 /** Explains the line styles to sighted readers; the chart's table names each series for screen readers. */
 export function LineKey({ comparison = true, baseline = true, teamLabel = 'Team', comparisonLabel = 'Similar teams (combined average)' }: { comparison?: boolean; baseline?: boolean; teamLabel?: string; comparisonLabel?: string }) {
   return (
-    <div aria-hidden className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-ink-soft">
+    <div aria-hidden className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-ink-soft">
       <span className="inline-flex items-center gap-2">
         <svg width="28" height="8" aria-hidden>
           <line x1="0" y1="4" x2="28" y2="4" stroke={C.team} strokeWidth="2.5" />
@@ -189,7 +189,7 @@ export const VERDICT_COLORS: Record<VerdictLabel, string> = {
 
 export function VerdictKey({ labels }: { labels: VerdictLabel[] }) {
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-soft">
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-soft">
       {labels.map((l) => (
         <span key={l} className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-[1px]" style={{ background: VERDICT_COLORS[l] }} aria-hidden />

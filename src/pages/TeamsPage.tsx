@@ -80,32 +80,32 @@ function TeamCard({ t }: { t: TeamCardData }) {
   return (
     <Link
       to={`/teams/${team.id}`}
-      className="group flex flex-col rounded-sm border border-line bg-canvas p-5 text-ink no-underline transition-shadow hover:no-underline hover:shadow-card"
+      className="group flex flex-col rounded-sm border border-line bg-canvas p-5 text-ink no-underline transition-colors hover:border-ink-soft hover:no-underline"
     >
       <Eyebrow>{team.function}</Eyebrow>
       <div className="mt-1 flex items-start justify-between gap-3">
-        <h2 className="font-serif text-[24px] leading-tight">{team.name}</h2>
+        <h2 className="font-serif text-2xl leading-tight">{team.name}</h2>
         <ArrowRight className="mt-1.5 h-4 w-4 shrink-0 text-brand-strong transition-transform group-hover:translate-x-0.5" aria-hidden />
       </div>
       {team.suppressed ? (
         // Below the privacy minimum: no numbers of any kind, including headcount.
-        <div className="mt-4 flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised p-4">
+        <div className="mt-4 flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface p-4">
           <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
           <div>
-            <p className="text-[13px] font-semibold text-ink">Not reportable: below the privacy minimum</p>
-            <p className="mt-1 text-[12px] leading-snug text-ink-soft">Fewer than 4 members, so no results are shown or used in any total.</p>
+            <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
+            <p className="mt-1 text-xs leading-snug text-ink-soft">Fewer than 4 members, so no results are shown or used in any total.</p>
           </div>
         </div>
       ) : (
         <>
-          {team.members !== null && <p className="text-[13px] text-muted">{team.members} members</p>}
+          {team.members !== null && <p className="text-sm text-muted">{team.members} members</p>}
           <dl className="mt-4 grid grid-cols-2 gap-x-4">
             <Figure label="Engagement score" value={t.engagement === null ? null : t.engagement.toFixed(2)} />
             <Figure label="Response rate" value={t.responseRate === null ? null : `${Math.round(t.responseRate)}%`} />
           </dl>
           <div className="mt-auto pt-4">
             <div className="border-t border-line pt-3">
-              <p className="text-[12px] text-muted">{t.interventions === 0 ? 'No interventions logged' : t.interventions === 1 ? '1 intervention' : `${t.interventions} interventions · latest`}</p>
+              <p className="text-xs text-muted">{t.interventions === 0 ? 'No interventions logged' : t.interventions === 1 ? '1 intervention' : `${t.interventions} interventions · latest`}</p>
               {t.latest && (
                 <div className="mt-1">
                   <LatestBadge label={t.latest} />
@@ -123,9 +123,9 @@ function Figure({ label, value }: { label: string; value: string | null }) {
   // The two figures share a line even when one label wraps.
   return (
     <div className="flex flex-col">
-      <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{label}</dt>
+      <dt className="text-2xs font-semibold uppercase tracking-kicker text-muted">{label}</dt>
       <dd className="tabular mt-auto pt-1">
-        {value === null ? <span className="text-[13px] leading-snug text-ink-soft">Not reportable this quarter</span> : <span className="font-serif text-[24px] leading-none">{value}</span>}
+        {value === null ? <span className="text-sm leading-snug text-ink-soft">Not reportable this quarter</span> : <span className="font-serif text-2xl leading-none">{value}</span>}
       </dd>
     </div>
   )

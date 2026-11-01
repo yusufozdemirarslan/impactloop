@@ -33,8 +33,8 @@ export default function WelcomePage() {
         <Eyebrow tone="brand" className="mt-8">
           Before you start
         </Eyebrow>
-        <h1 className="mt-2 font-serif text-[34px] leading-tight">How ImpactLoop uses this information</h1>
-        <ul className="mt-6 space-y-3 text-[15px] leading-relaxed text-ink-soft">
+        <h1 className="mt-2 font-serif text-4xl leading-tight">How ImpactLoop uses this information</h1>
+        <ul className="mt-6 space-y-3 text-base leading-relaxed text-ink-soft">
           {[
             'ImpactLoop shows team-level results only. It never shows individual answers, who responded, or groups of fewer than 4 people.',
             'Please do not type people’s names into questions or forms.',

@@ -64,11 +64,11 @@ function Items({ d }: { d: LibraryDto }) {
           const detail = [i.level !== i.name ? i.level : null, i.foundation ? 'foundation item' : null, i.id === 'Q00' ? 'December annual survey only' : null].filter(Boolean).join(' · ')
           return (
             <li key={i.id} className="grid grid-cols-[48px_minmax(0,1fr)] gap-4 px-6 py-5 sm:grid-cols-[64px_minmax(0,1fr)]">
-              <span className="font-serif text-[22px] leading-7 text-brand-strong">{i.id}</span>
+              <span className="font-serif text-2xl leading-7 text-brand-strong">{i.id}</span>
               <div>
-                <p className="text-[15px] font-semibold text-ink">{i.name}</p>
-                {detail && <p className="text-[12px] text-muted">{detail}</p>}
-                {i.wording && <p className="mt-2 font-serif text-[17px] italic leading-snug text-ink-soft">&ldquo;{i.wording}&rdquo;</p>}
+                <p className="text-base font-semibold text-ink">{i.name}</p>
+                {detail && <p className="text-xs text-muted">{detail}</p>}
+                {i.wording && <p className="mt-2 font-serif text-lg italic leading-snug text-ink-soft">&ldquo;{i.wording}&rdquo;</p>}
                 {i.discussion.length > 0 && (
                   <details className="group mt-3">
                     <InlineSummary>
@@ -86,7 +86,7 @@ function Items({ d }: { d: LibraryDto }) {
           )
         })}
       </ul>
-      <div className="space-y-1 border-t border-line px-6 py-4 text-[12px] leading-relaxed text-muted">
+      <div className="space-y-1 border-t border-line px-6 py-4 text-xs leading-relaxed text-muted">
         <p>Q01 to Q12 are rated from 1 (strongly disagree) to 5 (strongly agree); Q00 from 1 (extremely dissatisfied) to 5 (extremely satisfied).</p>
         <p>
           {d.gallupSource} {d.gallupNotice}
@@ -104,17 +104,17 @@ function ReviewQuestions({ d }: { d: LibraryDto }) {
         <h2 id="library-review-questions" className="eyebrow mb-2 font-sans">
           Review questions
         </h2>
-        <ol className="space-y-2 font-serif text-[17px] italic text-ink">
+        <ol className="space-y-2 font-serif text-lg italic text-ink">
           {d.reviewQuestions.map((q) => (
             <li key={q}>&ldquo;{q}&rdquo;</li>
           ))}
         </ol>
-        <p className="mt-4 text-[13px] leading-relaxed text-ink-soft">
+        <p className="mt-4 text-sm leading-relaxed text-ink-soft">
           Teams ask these in later reviews. Each item&rsquo;s discussion questions, as shown on verdicts and team results, are listed with that item.
         </p>
         {/* The items card carries the Gallup notice; without it, attribute the questions here. */}
         {!d.items.length && (
-          <p className="mt-3 text-[12px] leading-relaxed text-muted">
+          <p className="mt-3 text-xs leading-relaxed text-muted">
             {d.gallupSource} {d.gallupNotice}
           </p>
         )}
@@ -180,15 +180,15 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
       </div>
       {editing ? (
         <div className="mt-3 space-y-3">
-          <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink-soft">
+          <label className="flex flex-col gap-1 text-sm font-semibold text-ink-soft">
             Title
             <input value={title} onChange={(ev) => setTitle(ev.target.value)} maxLength={80} className={cx(INPUT, 'h-10')} />
           </label>
-          <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink-soft">
+          <label className="flex flex-col gap-1 text-sm font-semibold text-ink-soft">
             Text
             <textarea value={body} onChange={(ev) => setBody(ev.target.value)} rows={6} maxLength={800} className={cx(INPUT, 'py-2 leading-relaxed')} />
           </label>
-          <p className="text-[12px] text-muted">{800 - body.length} characters left.</p>
+          <p className="text-xs text-muted">{800 - body.length} characters left.</p>
           <div className="flex flex-wrap gap-3">
             <Button size="sm" onClick={save} disabled={busy || !valid || !changed}>
               {busy ? 'Saving…' : 'Save entry'}
@@ -200,12 +200,12 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
         </div>
       ) : (
         <>
-          <h2 className="mt-2 font-serif text-[20px] leading-snug">{e.title}</h2>
+          <h2 className="mt-2 font-serif text-xl leading-snug">{e.title}</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">{e.body}</p>
         </>
       )}
       <div className="mt-3 flex items-center justify-between gap-3">
-        <p className="text-[11px] text-muted">Entry {e.id}</p>
+        <p className="text-2xs text-muted">Entry {e.id}</p>
         {editable && !editing && (
           <Button size="sm" variant="ghost" className="-my-1.5 -mr-3" onClick={start} aria-label={`Edit ${e.id}, ${e.title}`}>
             <PenLine className="h-3.5 w-3.5" aria-hidden /> Edit
@@ -239,7 +239,7 @@ function Menu({ d }: { d: LibraryDto }) {
       <ul className="divide-y divide-line">
         {d.menu.map((m) => (
           <li key={m.id} className="px-6 py-5">
-            <p className="text-[15px] font-semibold text-ink">{m.type}</p>
+            <p className="text-base font-semibold text-ink">{m.type}</p>
             <p className="mt-0.5 text-sm text-ink-soft">{m.description}</p>
             <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-6">
               <KeyValue label="Definition of done">{m.definitionOfDone}</KeyValue>
@@ -256,7 +256,7 @@ function Menu({ d }: { d: LibraryDto }) {
 /** A styled disclosure summary for secondary details inside a list item. */
 function InlineSummary({ children }: { children: ReactNode }) {
   return (
-    <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold text-brand-strong hover:text-brand-hover [&::-webkit-details-marker]:hidden">
+    <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover [&::-webkit-details-marker]:hidden">
       <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
       {children}
     </summary>

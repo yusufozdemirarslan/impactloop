@@ -21,7 +21,7 @@ export function Wordmark({ inverted = false }: { inverted?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
       <LoopMark inverted={inverted} />
-      <span className={`text-[21px] leading-none tracking-tight ${inverted ? 'text-on-dark' : 'text-ink'}`}>
+      <span className={`text-xl leading-none tracking-tight ${inverted ? 'text-on-dark' : 'text-ink'}`}>
         <span className="font-bold">Impact</span>
         <span className={`font-normal ${inverted ? 'text-on-dark-muted' : 'text-brand-strong'}`}>Loop</span>
       </span>

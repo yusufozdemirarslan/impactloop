@@ -34,7 +34,7 @@ export function ErrorState({ error, onRetry, className }: { error?: ApiError | E
 /** Empty state: says why it is empty and suggests a next step. */
 export function EmptyState({ title, text, action, className }: { title: string; text: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={cx('flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised p-6', className)}>
+    <div className={cx('flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface p-6', className)}>
       <Inbox className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">{title}</p>

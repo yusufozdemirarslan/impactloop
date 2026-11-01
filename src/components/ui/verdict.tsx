@@ -39,7 +39,7 @@ export function VerdictBadge({ a, size = 'md' }: { a: ShownAssessment; size?: 's
 
 export function TierBadge({ a }: { a: ShownAssessment }) {
   return (
-    <span className="whitespace-nowrap text-[12px] font-semibold text-ink-soft">
+    <span className="whitespace-nowrap text-xs font-semibold text-ink-soft">
       Tier {a.tier} <span className="font-normal text-muted">· {a.tierName}</span>
     </span>
   )
@@ -47,7 +47,7 @@ export function TierBadge({ a }: { a: ShownAssessment }) {
 
 const LEVELS: Confidence[] = ['Low', 'Moderate', 'High']
 export function ConfidenceMeter({ confidence, showLabel = true }: { confidence?: Confidence; showLabel?: boolean }) {
-  if (!confidence) return <span className="text-[12px] text-muted">No confidence level: no verdict</span>
+  if (!confidence) return <span className="text-xs text-muted">No confidence level: no verdict</span>
   const n = LEVELS.indexOf(confidence) + 1
   return (
     <span className="inline-flex items-center gap-2" aria-label={`${confidence} confidence`}>
@@ -56,7 +56,7 @@ export function ConfidenceMeter({ confidence, showLabel = true }: { confidence?:
           <span key={i} className={cx('w-[5px] rounded-[1px]', i <= n ? 'bg-ink' : 'bg-line-strong')} style={{ height: 6 + i * 4 }} />
         ))}
       </span>
-      {showLabel && <span className="whitespace-nowrap text-[13px] font-semibold text-ink">{confidence} confidence</span>}
+      {showLabel && <span className="whitespace-nowrap text-sm font-semibold text-ink">{confidence} confidence</span>}
     </span>
   )
 }
@@ -68,20 +68,20 @@ export function ResultLineRow({ line, tier, descriptive }: { line: ResultLine; t
     <div className="grid grid-cols-[1fr_auto] items-start gap-x-6 gap-y-1 py-3">
       <div>
         <Eyebrow>{line.role}</Eyebrow>
-        <p className="mt-0.5 text-[15px] font-semibold text-ink">{line.measureName}</p>
-        <p className="mt-0.5 text-[13px] text-ink-soft">
+        <p className="mt-0.5 text-base font-semibold text-ink">{line.measureName}</p>
+        <p className="mt-0.5 text-sm text-ink-soft">
           {descriptive ? 'Change since the baseline' : tier === 3 ? 'Change relative to similar teams' : 'Change against the baseline'} · likely range <span className="tabular">{formatRange(line.low, line.high, line.decimals)}</span>
         </p>
         {(line.matchedSimilarTeams || line.matchedBroaderTrend) && (
-          <p className="mt-1 text-[13px] text-caution">
+          <p className="mt-1 text-sm text-caution">
             Before/after alone: <span className="tabular">{formatChange(line.beforeAfter, line.decimals, line.unit)}</span>. {line.matchedSimilarTeams ? 'The change matched similar teams.' : 'Other teams moved the same way.'}
           </p>
         )}
       </div>
       <div className="text-right">
-        <p className="tabular font-serif text-[26px] leading-none text-ink">{formatChange(line.estimate, line.decimals, line.unit)}</p>
+        <p className="tabular font-serif text-2xl leading-none text-ink">{formatChange(line.estimate, line.decimals, line.unit)}</p>
         {!descriptive && (
-          <p className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-ink-soft">
+          <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-ink-soft">
             {icon}
             {line.direction === 'no meaningful change' ? 'No meaningful change' : line.direction === 'improved' ? 'Meaningful improvement' : 'Meaningful decline'}
           </p>
@@ -108,13 +108,13 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
           <TierBadge a={a} />
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="font-serif text-[30px] leading-tight">{a.stateLabel}</h2>
+          <h2 className="font-serif text-3xl leading-tight">{a.stateLabel}</h2>
           {a.confidence && <ConfidenceMeter confidence={a.confidence} />}
         </div>
         {a.matchedSimilarTeams && <p className="mt-2 text-sm font-semibold text-caution">Change matched similar teams.</p>}
         {a.matchedBroaderTrend && <p className="mt-2 text-sm font-semibold text-caution">Change matched the broader trend.</p>}
-        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink-soft">{a.explanation}</p>
-        <p className="mt-2 text-[12px] text-muted">{explanationSourceLabel(source)}</p>
+        <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-soft">{a.explanation}</p>
+        <p className="mt-2 text-xs text-muted">{explanationSourceLabel(source)}</p>
       </div>
       {a.lines.length > 0 && (
         <div className="divide-y divide-line px-6">
@@ -124,7 +124,7 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
         </div>
       )}
       {a.confidenceReasons.length > 0 && (
-        <div className="border-t border-line bg-surface-raised px-6 py-4">
+        <div className="border-t border-line bg-surface px-6 py-4">
           <Eyebrow className="mb-2">Why confidence was lowered</Eyebrow>
           <ul className="space-y-1 text-sm text-ink-soft">
             {a.confidenceReasons.map((r) => (
@@ -134,7 +134,7 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
         </div>
       )}
       {a.missing.length > 0 && (
-        <div className="border-t border-line bg-surface-raised px-6 py-4">
+        <div className="border-t border-line bg-surface px-6 py-4">
           <Eyebrow className="mb-2">What is missing</Eyebrow>
           <ul className="space-y-1 text-sm text-ink-soft">
             {a.missing.map((m) => (
@@ -153,7 +153,7 @@ export function NextStepCard({ a, action }: { a: ShownAssessment; action?: React
   return (
     <div className="rounded-sm border-l-[3px] border-brand bg-brand-tint px-5 py-4">
       <Eyebrow tone="brand">Recommended next step</Eyebrow>
-      <p className="mt-1 font-serif text-[20px] leading-snug text-ink">{a.nextStep}</p>
+      <p className="mt-1 font-serif text-xl leading-snug text-ink">{a.nextStep}</p>
       <p className="mt-1 text-sm text-ink-soft">{a.nextStepReason} The manager and team decide.</p>
       {action && <div className="no-print mt-3">{action}</div>}
     </div>
@@ -182,19 +182,19 @@ export function DiscussionQuestions({ discussion, reviewQuestions, notice }: { d
       </p>
       <ol className="mt-3 space-y-2">
         {reviewQuestions.map((q, i) => (
-          <li key={q} className="flex gap-3 text-[15px] text-ink">
-            <span className="font-serif text-[18px] leading-6 text-brand-strong">{i + 1}</span>
+          <li key={q} className="flex gap-3 text-base text-ink">
+            <span className="font-serif text-lg leading-6 text-brand-strong">{i + 1}</span>
             <span className="font-serif italic">&ldquo;{q}&rdquo;</span>
           </li>
         ))}
       </ol>
-      <p className="mt-4 text-[13px] font-semibold text-ink">Then discuss {discussion.item.id}:</p>
+      <p className="mt-4 text-sm font-semibold text-ink">Then discuss {discussion.item.id}:</p>
       <ul className="mt-2 space-y-2 text-sm leading-relaxed text-ink-soft">
         {discussion.paragraphs.map((p) => (
           <li key={p}>{p}</li>
         ))}
       </ul>
-      <p className="mt-3 text-[12px] leading-relaxed text-muted">{notice}</p>
+      <p className="mt-3 text-xs leading-relaxed text-muted">{notice}</p>
     </div>
   )
 }
@@ -226,7 +226,7 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false 
     }
   }
   return (
-    <div className="no-print text-[13px] text-ink-soft">
+    <div className="no-print text-sm text-ink-soft">
       <div className="flex flex-wrap items-center gap-2">
         <span>Was this answer helpful?</span>
         <button onClick={() => rate(true)} aria-pressed={rated === 'up'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border', rated === 'up' ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line hover:border-line-strong')} aria-label="Helpful">
@@ -250,7 +250,7 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false 
           <label className="sr-only" htmlFor={`flag-${answerId}`}>
             Reason for the flag
           </label>
-          <input id={`flag-${answerId}`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="What looks wrong?" className="h-8 min-w-[240px] flex-1 rounded-sm border border-line-strong px-2 text-[13px] text-ink" />
+          <input id={`flag-${answerId}`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="What looks wrong?" className="h-8 min-w-[240px] flex-1 rounded-sm border border-line-strong px-2 text-sm text-ink" />
           <Button size="sm" onClick={flag} disabled={reason.trim().length < 3}>
             Send flag
           </Button>

@@ -121,7 +121,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
       {/* Relative, so the screen-reader-only header stays inside the scroll area on a phone. */}
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[560px] text-left text-sm">
-          <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
+          <thead className="border-b border-line text-xs uppercase tracking-kicker text-muted">
             <tr>
               <th className="px-6 py-3 font-semibold">Name</th>
               <th className="px-3 py-3 font-semibold">Role</th>
@@ -134,15 +134,15 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
           <tbody className="divide-y divide-line">
             {accounts.map((x) => (
               <Fragment key={x.id}>
-                <tr className={cx('align-top', !x.active && 'bg-surface-raised')}>
+                <tr className={cx('align-top', !x.active && 'bg-surface')}>
                   <td className="px-6 py-3">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className={cx('font-semibold', x.active ? 'text-ink' : 'text-muted')}>{x.name}</span>
-                      {x.id === me.id && <span className="text-[12px] text-muted">(you)</span>}
+                      {x.id === me.id && <span className="text-xs text-muted">(you)</span>}
                       {!x.active && <Chip>Deactivated</Chip>}
                     </span>
-                    <span className="block text-[13px] text-ink-soft">{x.email}</span>
-                    <span className="block text-[12px] text-muted">{x.lastLoginAt ? `Last sign-in ${shortDay(x.lastLoginAt)}` : 'Never signed in'}</span>
+                    <span className="block text-sm text-ink-soft">{x.email}</span>
+                    <span className="block text-xs text-muted">{x.lastLoginAt ? `Last sign-in ${shortDay(x.lastLoginAt)}` : 'Never signed in'}</span>
                   </td>
                   <td className="px-3 py-3 text-ink-soft">{x.roleLabel}</td>
                   <td className="px-3 py-3 text-ink-soft">{linkedTo(x)}</td>
@@ -163,7 +163,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
                 </tr>
                 {linking === x.id && (
                   <tr>
-                    <td colSpan={4} className="bg-surface-raised">
+                    <td colSpan={4} className="bg-surface">
                       <LinkEditor
                         account={x}
                         u={u}
@@ -196,13 +196,13 @@ function SitesAndTeams({ u }: { u: AdminUsersDto }) {
             return (
               <div key={n.id}>
                 <h3 className="font-sans text-sm font-semibold text-ink">{n.name}</h3>
-                <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">{teams.length ? teams.join(', ') : 'No teams yet'}</p>
+                <p className="mt-1 text-sm leading-relaxed text-ink-soft">{teams.length ? teams.join(', ') : 'No teams yet'}</p>
               </div>
             )
           })}
         </div>
       ) : (
-        <p className="px-6 py-5 text-[13px] text-ink-soft">No units are set up yet. They arrive with the original data.</p>
+        <p className="px-6 py-5 text-sm text-ink-soft">No units are set up yet. They arrive with the original data.</p>
       )}
     </Card>
   )
@@ -229,7 +229,7 @@ function LinkEditor({ account, u, onCancel, onSaved }: { account: Account; u: Ad
     // Pinned to the left edge and no wider than the screen, so it stays in view when the table scrolls sideways on a phone.
     <div className="sticky left-0 max-w-[calc(100vw-5rem)] px-6 py-5">
       <p className="text-sm font-semibold text-ink">{isHrbp ? `Units ${account.name} supports` : `Teams ${account.name} manages`}</p>
-      <p className="mt-0.5 text-[13px] text-ink-soft">{isHrbp ? 'HR business partners see every team in their units.' : 'Managers see only their own teams.'}</p>
+      <p className="mt-0.5 text-sm text-ink-soft">{isHrbp ? 'HR business partners see every team in their units.' : 'Managers see only their own teams.'}</p>
       <div className="mt-4">
         <ScopePicker role={account.role} u={u} picked={picked} onChange={setPicked} />
       </div>
@@ -256,7 +256,7 @@ function ScopePicker({ role, u, picked, onChange }: { role: Role; u: AdminUsersD
   if (role === 'hrbp')
     return (
       <fieldset>
-        <legend className="text-[13px] font-semibold text-ink-soft">Units</legend>
+        <legend className="text-sm font-semibold text-ink-soft">Units</legend>
         <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
           {u.units.map((n) => (
             <CheckOption key={n.id} label={n.name} checked={picked.has(n.id)} onChange={() => toggle(n.id)} />
@@ -267,7 +267,7 @@ function ScopePicker({ role, u, picked, onChange }: { role: Role; u: AdminUsersD
   if (role === 'manager')
     return (
       <fieldset>
-        <legend className="text-[13px] font-semibold text-ink-soft">Teams</legend>
+        <legend className="text-sm font-semibold text-ink-soft">Teams</legend>
         <div className="mt-2 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
           {u.units.map((n) => (
             <div key={n.id}>
@@ -359,8 +359,8 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
       <Card>
         <div className="p-6">
           <Eyebrow tone="brand">Quarterly data</Eyebrow>
-          <p className="mt-2 font-serif text-[24px] leading-tight">Current date: {formatDate(d.currentDate)}</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
+          <p className="mt-2 font-serif text-2xl leading-tight">Current date: {formatDate(d.currentDate)}</p>
+          <p className="mt-2 text-sm leading-relaxed text-ink-soft">
             Data loaded through {loadedLabel}. {nextText}
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
@@ -376,7 +376,7 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
           {confirmAdd && d.next && (
             <div className="mt-5 rounded-sm border-l-[3px] border-caution bg-caution-tint px-5 py-4">
               <p className="text-sm font-semibold text-ink">Add {d.next.label}?</p>
-              <p className="mt-1 text-[13px] leading-relaxed text-ink">
+              <p className="mt-1 text-sm leading-relaxed text-ink">
                 The current date moves to {formatDate(d.next.arrives)} for everyone, every intervention is reassessed, and every user gets a notice. Only Reset undoes it.
               </p>
               <div className="mt-3 flex flex-wrap gap-3">
@@ -392,7 +392,7 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
           {confirmReset && (
             <div className="mt-5 rounded-sm border-l-[3px] border-caution bg-caution-tint px-5 py-4">
               <p className="text-sm font-semibold text-ink">Reset to the original data?</p>
-              <p className="mt-1 text-[13px] leading-relaxed text-ink">
+              <p className="mt-1 text-sm leading-relaxed text-ink">
                 This restores the original synthetic data and current date, and removes added quarters, leadership summaries, and any interventions, check-ins or menu changes made since.
                 Accounts, the risk register, test reports and audit logs are kept.
               </p>
@@ -408,7 +408,7 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
           )}
         </div>
         {d.ai && (
-          <p className={cx('border-t border-line px-6 py-3 text-[12px] leading-relaxed', d.ai.paused ? 'font-semibold text-danger' : 'text-muted')}>
+          <p className={cx('border-t border-line px-6 py-3 text-xs leading-relaxed', d.ai.paused ? 'font-semibold text-danger' : 'text-muted')}>
             AI spending this month: about US${d.ai.spentUsd.toFixed(2)} of the US${d.ai.limitUsd} limit, estimated from token counts.{' '}
             {d.ai.paused ? 'The limit is reached, so Ask is paused until next month.' : 'You get a notice at 50% and 80%.'}
           </p>
@@ -435,7 +435,7 @@ function LoadChecks({ d, load }: { d: AdminDataDto; load: Load | undefined }) {
       <CardHeader eyebrow="Load checks" title="Every load is validated" />
       <ul className="divide-y divide-line">
         {rows.map(({ label, result }) => (
-          <li key={label} className="px-6 py-2.5 text-[13px]">
+          <li key={label} className="px-6 py-2.5 text-sm">
             <div className="flex min-h-6 items-center justify-between gap-3">
               <span className={result && !result.passed ? 'font-semibold text-ink' : 'text-ink-soft'}>{label}</span>
               {result && <Chip tone={result.passed ? 'brand' : 'danger'}>{result.passed ? 'Passed' : 'Failed'}</Chip>}
@@ -450,7 +450,7 @@ function LoadChecks({ d, load }: { d: AdminDataDto; load: Load | undefined }) {
           </li>
         ))}
       </ul>
-      <p className="border-t border-line px-6 py-3 text-[12px] leading-relaxed text-muted">
+      <p className="border-t border-line px-6 py-3 text-xs leading-relaxed text-muted">
         {!run && (load ? `No quarter added since the reset on ${when}. ${ahead}` : `No quarter added since the original data. ${ahead}`)}
         {run?.status === 'loaded' && `Last load: ${quarter} bundle, ${when}. Failures are rejected with plain errors.`}
         {run && run.status !== 'loaded' && (
@@ -475,7 +475,7 @@ function LoadHistory({ d }: { d: AdminDataDto }) {
         {d.loads.length > 0 ? (
           <ul className="divide-y divide-line">
             {d.loads.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-6 py-3 text-[13px]">
+              <li key={l.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-6 py-3 text-sm">
                 <span className="text-ink">{l.action === 'reset' ? 'Reset to the original data' : `Add ${l.quarterId ? quarterLabel(l.quarterId) : 'a quarter'}`}</span>
                 <span className="flex items-center gap-3">
                   <span className="text-muted">{shortDay(l.createdAt)}</span>
@@ -485,9 +485,9 @@ function LoadHistory({ d }: { d: AdminDataDto }) {
             ))}
           </ul>
         ) : (
-          <p className="px-6 py-4 text-[13px] text-ink-soft">No quarter has been added and no reset has run yet. Each one is listed here.</p>
+          <p className="px-6 py-4 text-sm text-ink-soft">No quarter has been added and no reset has run yet. Each one is listed here.</p>
         )}
-        <p className="border-t border-line px-6 py-3 text-[12px] leading-relaxed text-muted">
+        <p className="border-t border-line px-6 py-3 text-xs leading-relaxed text-muted">
           In the database: {d.counts.teams} teams · {d.counts.weeks.toLocaleString('en-US')} team-weeks · {d.counts.interventions} interventions · {d.counts.users} accounts
         </p>
       </div>

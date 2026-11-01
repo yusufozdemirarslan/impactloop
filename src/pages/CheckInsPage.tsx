@@ -145,7 +145,7 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
       <section aria-label="Review questions" className="grid grid-cols-1 gap-5 rounded-sm bg-surface px-5 py-5 sm:px-8 sm:py-6 md:grid-cols-3 md:gap-6">
         <div className="md:col-span-2">
           <Eyebrow className="mb-2">The two review questions</Eyebrow>
-          <ol className="space-y-1 font-serif text-[18px] italic leading-snug text-ink sm:text-[20px]">
+          <ol className="space-y-1 font-serif text-lg italic leading-snug text-ink sm:text-xl">
             {data.reviewQuestions.map((q, i) => (
               <li key={q}>
                 {i + 1}. &ldquo;{q}&rdquo;
@@ -153,7 +153,7 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
             ))}
           </ol>
         </div>
-        <dl className="space-y-2 text-[13px] text-ink-soft">
+        <dl className="space-y-2 text-sm text-ink-soft">
           {CHECK_IN_RESPONSES.map((r) => (
             <div key={r}>
               <dt className="inline font-semibold text-ink">{r}</dt> <dd className="inline">{MEANING[r]}</dd>
@@ -179,11 +179,11 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
               the summary, whose content is read as one button, so heading navigation still finds the list. */}
           <h2 className="sr-only">Next check-ins</h2>
           <details open={overdueLeft === 0 || upcoming.some(isMarked)} className="group rounded-sm border border-line bg-canvas">
-            <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">
                 <span className="eyebrow mb-1 block">Upcoming</span>
-                <span className="block font-serif text-[20px] leading-tight text-ink">Next check-ins</span>
-                <span className="mt-1 block text-[13px] text-muted">{upcoming.length ? `${plural(upcoming.length, 'check-in')} due in the next two weeks` : 'None due in the next two weeks'}</span>
+                <span className="block font-serif text-xl leading-tight text-ink">Next check-ins</span>
+                <span className="mt-1 block text-sm text-muted">{upcoming.length ? `${plural(upcoming.length, 'check-in')} due in the next two weeks` : 'None due in the next two weeks'}</span>
               </span>
               <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-strong">
                 <span className="group-open:hidden">Show</span>
@@ -265,13 +265,13 @@ function DueRow({
     >
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Link to={`/interventions/${iv.id}`} className="text-[15px] font-semibold">
+          <Link to={`/interventions/${iv.id}`} className="text-base font-semibold">
             {iv.typeLabel}
           </Link>
           <span className="text-sm text-ink-soft">· {iv.teamName}</span>
           {row.overdue && !recorded && <Chip tone="caution">{plural(daysBetween(row.dueDate, currentDate), 'day')} overdue</Chip>}
         </p>
-        <p className="mt-1 text-[13px] text-ink-soft">Due {formatDate(row.dueDate)}</p>
+        <p className="mt-1 text-sm text-ink-soft">Due {formatDate(row.dueDate)}</p>
       </div>
       {recorded ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 md:shrink-0 md:justify-end">
@@ -306,7 +306,7 @@ function DueRow({
               variant="secondary"
               disabled={busy}
               onClick={() => onRecord(r)}
-              className="max-md:h-auto max-md:min-h-11 max-md:whitespace-normal max-md:px-2 max-md:leading-tight md:h-8 md:px-3 md:text-[13px]"
+              className="max-md:h-auto max-md:min-h-11 max-md:whitespace-normal max-md:px-2 max-md:leading-tight md:h-8 md:px-3 md:text-sm"
             >
               {sending === r && <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />}
               {r}
@@ -327,7 +327,7 @@ function History({ rows }: { rows: CheckInRowDto[] }) {
           <ul className="divide-y divide-line">
             {rows.slice(0, HISTORY_ROWS).map((h) => (
               <li key={h.id}>
-                <Link to={`/interventions/${h.intervention.id}`} className="flex items-center justify-between gap-3 px-6 py-3 text-[13px] text-ink no-underline hover:bg-surface-raised hover:no-underline">
+                <Link to={`/interventions/${h.intervention.id}`} className="flex items-center justify-between gap-3 px-6 py-3 text-sm text-ink no-underline hover:bg-surface hover:no-underline">
                   <span className="min-w-0">
                     <span className="block font-semibold text-ink">
                       {h.intervention.teamName} · {h.intervention.typeLabel}
@@ -350,7 +350,7 @@ function History({ rows }: { rows: CheckInRowDto[] }) {
             ))}
           </ul>
           {rows.length > HISTORY_ROWS && (
-            <p className="border-t border-line px-6 py-3 text-[12px] text-muted">
+            <p className="border-t border-line px-6 py-3 text-xs text-muted">
               The {HISTORY_ROWS} most recent of {rows.length}. Each intervention's page lists all of its check-ins.
             </p>
           )}

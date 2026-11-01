@@ -5,6 +5,7 @@ import { appendFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { Db } from '../db'
 import type { Config } from '../env'
+import type { NoticeKind } from '../services'
 import { AzureLlm, LlmError, type LlmClient, type LlmRequest, type LlmResponse } from './llm'
 
 /** Spending is real money, so it follows the real calendar month, not the synthetic organization's date. */
@@ -132,7 +133,7 @@ export class MeteredLlm implements LlmClient {
         : `AI spending reached ${level}% of this month's ${limit} limit.`
     // Every account holding the administrator role, the all-roles demo account too (D35).
     const admins = await this.db.user.findMany({ where: { active: true, OR: [{ role: 'admin' }, { allRoles: true }] }, select: { id: true } })
-    if (admins.length) await this.db.notification.createMany({ data: admins.map((a) => ({ userId: a.id, kind: 'ai-spend', text, link: '/admin' })) })
+    if (admins.length) await this.db.notification.createMany({ data: admins.map((a) => ({ userId: a.id, kind: 'ai-spend' satisfies NoticeKind, text, link: '/admin' })) })
     await this.db.auditLog.create({ data: { userId: null, action: 'ai spending alert', target: month, detail: JSON.stringify({ level, usd: Math.round(row.usd * 100) / 100 }) } })
   }
 }

@@ -1,6 +1,7 @@
 // One-command verification: npm test (fast) or npm run verify:full (everything, Chromium and Firefox).
 import { spawnSync } from 'node:child_process'
 import { freemem } from 'node:os'
+import { screenChanges } from './screen-changes'
 
 const full = process.argv.includes('full')
 
@@ -28,27 +29,12 @@ if (/impactloop\.db$/.test(scratch)) {
   process.exit(1)
 }
 
-// Parity (CLAUDE.md rule 4) runs in the full check, and in the fast check when a file that can change what a screen shows
-// differs from main: committed since this branch left main, or changed in the working tree. Server text and seeded data
-// appear in the parity records too, and a package update can change how a chart draws.
-const SCREEN_INPUTS = ['src', 'shared', 'server', 'data', 'db/migrations', 'index.html', 'vite.config.ts', 'public', 'package.json', 'package-lock.json', 'tests/parity', 'scripts/reset-db.ts']
-
-/** Files under SCREEN_INPUTS that differ from main, or null when git cannot tell (no git, or no main branch). */
-function screenChanges(): string[] | null {
-  const git = (...args: string[]) => {
-    const r = spawnSync('git', [...args, '--', ...SCREEN_INPUTS], { encoding: 'utf8' })
-    return r.status === 0 ? r.stdout.split('\n').map((l) => l.trim()).filter(Boolean) : null
-  }
-  const lists = [git('diff', '--name-only', 'main...HEAD'), git('diff', '--name-only', 'HEAD'), git('ls-files', '--others', '--exclude-standard')]
-  return lists.every((l) => l !== null) ? [...new Set(lists.flat() as string[])] : null
-}
-
 /** A step: its label, its command, and any environment it needs on top of this process's. */
 type Step = [label: string, cmd: string, env?: Record<string, string>]
 const steps: Step[] = [
   [`Reset a scratch database (${scratch.replace(/^file:(\.\/)?/, '')})`, 'npm run reset-db', { DATABASE_URL: scratch }],
   ['Type check', 'npm run typecheck'],
-  ['Content check (no mock data or placeholders)', 'npm run lint:content'],
+  ['Content check (no mock data, placeholders or causal wording)', 'npm run lint:content'],
   ['Data determinism and planted stories', 'npm run data:verify'],
   ['Unit tests', 'npx vitest run --project unit'],
   ['Integration tests', 'npx vitest run --project integration'],
@@ -57,6 +43,8 @@ const steps: Step[] = [
   full ? ['End-to-end, Chromium and Firefox (with the live-model questions)', 'npm run test:e2e:full'] : ['End-to-end, Chromium (no live-model questions)', 'npm run test:e2e'],
 ]
 
+// Parity (CLAUDE.md rule 4) runs in the full check, and in the fast check when a file that can change a screen differs
+// from main, committed or not (scripts/screen-changes.ts lists those paths). When git cannot tell, it runs.
 let parity: { run: boolean; why: string }
 if (full) parity = { run: true, why: 'the full check always runs it' }
 else {

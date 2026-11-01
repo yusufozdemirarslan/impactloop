@@ -21,7 +21,7 @@ Intervention-effectiveness agent for the Gallup-sponsored GWSB case competition.
 
 ## Commands
 
-`npm run setup` · `npm run dev` · `npm start` · `npm run reset-db` · `npm test` · `npm run verify:full` · `npm run test:parity` · `npm run design:shoot` · `npm run data:generate` / `data:verify` · `npm run llm:smoke` · `npm run eval`
+`npm run setup` · `npm run dev` · `npm start` · `npm run reset-db` · `npm test` · `npm run verify:full` · `npm run test:parity` · `npm run design:shoot` · `npm run data:generate` / `data:verify` · `npm run llm:smoke` · `npm run eval` · `npm run ai:spend`
 
 ## Hard rules
 

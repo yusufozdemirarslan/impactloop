@@ -1,6 +1,7 @@
 // Where a notice opens for each role (R-16): its own screen when the role may open it, the role's own home for a
-// Home link, and nowhere otherwise, so the bell never leads to "Not available".
+// Home link, and nowhere otherwise, so the bell never leads to "Not available". Each kind shows only in its roles.
 import { describe, expect, it } from 'vitest'
+import { hiddenNoticeKinds, NOTICE_ROLES, type NoticeKind } from '../../server/services'
 import { noticeTarget } from '../../shared/access'
 
 describe('notice links', () => {
@@ -28,5 +29,24 @@ describe('notice links', () => {
     expect(noticeTarget('/ask?c=conv-1', 'leader')).toBeNull()
     expect(noticeTarget('/no-such-page', 'hrbp')).toBeNull()
     expect(noticeTarget(null, 'reviewer')).toBeNull()
+  })
+})
+
+// Which roles see each kind of notice (R-16). A kind missing from NOTICE_ROLES would show in every role, so notify(),
+// notifyEveryone() and the spending alert take only listed kinds: the type check refuses any other.
+describe('notice kinds', () => {
+  it('show only in the roles they are for', () => {
+    expect(hiddenNoticeKinds('hrbp')).toEqual(['summary', 'ai-spend', 'flag'])
+    expect(hiddenNoticeKinds('manager')).toEqual(['summary', 'ai-spend', 'flag'])
+    expect(hiddenNoticeKinds('leader')).toEqual(['logged', 'review', 'ai-spend', 'flag'])
+    expect(hiddenNoticeKinds('reviewer')).toEqual(['logged', 'review', 'summary', 'ai-spend'])
+    expect(hiddenNoticeKinds('admin')).toEqual(['logged', 'review', 'summary', 'flag'])
+  })
+
+  it('are only the listed ones', () => {
+    // @ts-expect-error: an unlisted kind is refused by the type check (npm run typecheck), so it never reaches the bell.
+    const unlisted: NoticeKind = 'invite'
+    expect(Object.keys(NOTICE_ROLES)).not.toContain(unlisted)
+    for (const [kind, roles] of Object.entries(NOTICE_ROLES)) expect(roles.length, kind).toBeGreaterThan(0)
   })
 })

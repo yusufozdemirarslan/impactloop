@@ -34,13 +34,13 @@ Low free memory stops Playwright workers ("worker process exited unexpectedly", 
 |---|---|
 | Reset a scratch database, `db/verify-scratch.db` | `$env:DATABASE_URL='file:./db/verify-scratch.db'; npm run reset-db; Remove-Item Env:DATABASE_URL` (plain `npm run reset-db` wipes your local data) |
 | Type check | `npm run typecheck` |
-| Content check: no mock data or placeholder copy in the app and server | `npm run lint:content` |
+| Content check: no mock data, placeholder copy or leftover markers (TODO, FIXME, HACK and the like) in the app, server, scripts and tests, and no banned causal phrase in the app's text | `npm run lint:content` |
 | Data determinism and planted stories | `npm run data:verify` |
 | Unit tests | `npm run test:unit` |
 | Integration tests | `npm run test:integration` |
 | Live model | `npm run test:live` (needs `GW_AZURE_OPENAI_KEY` in `.env`); the fast check runs only the smoke test and IL-1042 |
 | End-to-end | `npm run test:e2e` (Chromium, without the tests tagged `@live`) or `npm run test:e2e:full` (Chromium and Firefox, every test) |
-| Parity: every screen keeps its ARIA, controls and axe results | `npm run test:parity` (dummy AI key; about 3 minutes). The fast check runs it when a file under `src`, `shared`, `server`, `data`, `db/migrations`, `public`, `tests/parity`, `index.html`, `vite.config.ts`, the package files or `scripts/reset-db.ts` differs from `main` (committed or not); the full check always does |
+| Parity: every screen keeps its ARIA, controls and axe results | `npm run test:parity` (dummy AI key; about 3 minutes). The fast check runs it when a file under `src`, `shared`, `server`, `data`, `db/migrations`, `public`, `tests/parity`, `index.html`, `vite.config.ts`, the package files or `scripts/reset-db.ts` differs from `main` (committed or not; the list is in `scripts/screen-changes.ts`); the full check always does |
 | FR-25 evaluation (full check only) | `npm run eval` (writes a dated report shown in the Data guide) |
 
 ## Paid model calls

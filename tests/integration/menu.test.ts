@@ -3,6 +3,7 @@
 // altering past entries; and categorizing "Other" entries so they join the playbook, with an undo that
 // takes them out again (R-15).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { Db } from '../../server/db'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 
 // PRD Section 6 menu table: option, what the team does, focus item, intended outcome.
@@ -24,11 +25,57 @@ interface Option {
   status: string
 }
 
+/**
+ * A barrier for two calls: each waits until the other has arrived too, so two requests run side by side past that point.
+ * If the second has not come within 10 seconds, it opens anyway and `met` stays false.
+ */
+function twoArrivals(timeoutMs = 10_000) {
+  let arrived = 0
+  let met = false
+  let timedOut = false
+  let open!: () => void
+  const opened = new Promise<void>((resolve) => (open = resolve))
+  const timer = setTimeout(() => {
+    timedOut = true
+    open()
+  }, timeoutMs)
+  return {
+    get met() {
+      return met
+    },
+    async arrive() {
+      arrived += 1
+      if (arrived === 2 && !timedOut) {
+        met = true
+        clearTimeout(timer)
+        open()
+      }
+      await opened
+    },
+  }
+}
+
+/** Armed only inside the undo race test: the undo route's read of the latest category change waits here. */
+let latestChangeRead: ReturnType<typeof twoArrivals> | null = null
+
 let app: Awaited<ReturnType<typeof startApp>>
 let hrbp: Client
 let manager: Client
 beforeAll(async () => {
-  app = await startApp()
+  app = await startApp({
+    wrapDb: (db) =>
+      db.$extends({
+        query: {
+          interventionChange: {
+            async findFirst({ args, query }) {
+              const found = await query(args)
+              await latestChangeRead?.arrive()
+              return found
+            },
+          },
+        },
+      }) as unknown as Db,
+  })
   hrbp = await app.as(EMAIL.hrbp)
   manager = await app.as(EMAIL.manager)
 })
@@ -273,9 +320,15 @@ describe('FR-01 categorizing "Other" entries', () => {
     const categoryOf = async () => (await app.db.intervention.findUniqueOrThrow({ where: { id: 'IL-1068' } })).playbookCategory
     // Team E's "Peer buddy program" (IL-1068), categorized as Weekly one-on-ones, gets a second category.
     expect((await hrbp.post('/api/interventions/IL-1068/categorize', { category: 'Coaching' })).json).toEqual({ category: 'Coaching' })
-    const tries = await Promise.all([hrbp.post('/api/interventions/IL-1068/categorize/undo'), hrbp.post('/api/interventions/IL-1068/categorize/undo')])
+    // Both undos read the entry and its latest change before either writes (left alone, the second request reads after
+    // the first has written), so only the write's own condition can stop the second.
+    const gate = (latestChangeRead = twoArrivals())
+    const undo = () => hrbp.post('/api/interventions/IL-1068/categorize/undo')
+    const tries = await Promise.all([undo(), undo()]).finally(() => (latestChangeRead = null))
+    expect(gate.met, 'both undos read the latest change before either wrote').toBe(true)
     expect(tries.map((t) => t.status).sort((a, b) => a - b)).toEqual([200, 409])
     expect(tries.find((t) => t.status === 200)!.json).toEqual({ category: 'Weekly one-on-ones', message: 'Undone: Peer buddy program on Team E is categorized as Weekly one-on-ones again.' })
+    expect(tries.find((t) => t.status === 409)!.json.error).toMatch(/already undone/)
     expect(await categoryOf()).toBe('Weekly one-on-ones')
     // The first category stays: an undo is not undone in turn.
     const again = await hrbp.post('/api/interventions/IL-1068/categorize/undo')

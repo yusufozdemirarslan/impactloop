@@ -96,8 +96,11 @@ test('a demo role applies only on "Switch", and header menus close on Escape', a
   const apply = page.getByRole('button', { name: 'Switch', exact: true })
   await expect(apply).toHaveCount(0)
   await demoRole.focus()
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('ArrowDown')
+  // On Windows and Linux, ArrowDown on a closed select changes its value; on macOS it opens the list instead.
+  if (process.platform !== 'darwin') {
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+  }
   await demoRole.selectOption({ label: 'Leader' })
   await expect(apply).toBeVisible()
   // Escape keeps the current role.

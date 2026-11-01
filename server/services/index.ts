@@ -13,10 +13,10 @@ const EVERY_ROLE = Object.keys(ROLE_LABELS) as Role[]
 
 /**
  * The roles each kind of notice is for. A notice shows only while its reader acts in one of them, so the account
- * that holds every role (D35) sees a reviewer's notice once it switches to Reviewer (R-16). Unlisted kinds show in
- * every role, so a new kind belongs here too.
+ * that holds every role (D35) sees a reviewer's notice once it switches to Reviewer (R-16). A kind missing here would
+ * show in every role, so notices are sent with a NoticeKind only: a new kind does not compile until it is listed.
  */
-export const NOTICE_ROLES: Record<string, Role[]> = {
+export const NOTICE_ROLES = {
   quarter: EVERY_ROLE,
   reset: EVERY_ROLE,
   logged: ['hrbp', 'manager'],
@@ -24,10 +24,13 @@ export const NOTICE_ROLES: Record<string, Role[]> = {
   summary: ['leader'],
   'ai-spend': ['admin'],
   flag: ['reviewer'],
-}
+} as const satisfies Record<string, readonly Role[]>
+
+/** A kind of notice, as listed in NOTICE_ROLES. */
+export type NoticeKind = keyof typeof NOTICE_ROLES
 
 /** Notice kinds a role does not see. */
-export const hiddenNoticeKinds = (role: Role) => Object.keys(NOTICE_ROLES).filter((kind) => !NOTICE_ROLES[kind].includes(role))
+export const hiddenNoticeKinds = (role: Role) => (Object.keys(NOTICE_ROLES) as NoticeKind[]).filter((kind) => !(NOTICE_ROLES[kind] as readonly Role[]).includes(role))
 
 export class Services {
   readonly data: DataService
@@ -43,7 +46,7 @@ export class Services {
     return scopeFor(this.db, user)
   }
 
-  async notify(userIds: number[], kind: string, text: string, link?: string) {
+  async notify(userIds: number[], kind: NoticeKind, text: string, link?: string) {
     if (!userIds.length) return
     await this.db.notification.createMany({ data: userIds.map((userId) => ({ userId, kind, text, link: link ?? null })) })
   }
@@ -64,7 +67,7 @@ export class Services {
   }
 
   /** One notice for every active account, each opening that account's own home screen (R-16). */
-  async notifyEveryone(kind: string, text: string) {
+  async notifyEveryone(kind: NoticeKind, text: string) {
     const users = await this.db.user.findMany({ where: { active: true }, select: { id: true, role: true } })
     if (users.length) await this.db.notification.createMany({ data: users.map((u) => ({ userId: u.id, kind, text, link: ROLE_HOME[u.role as Role] ?? '/' })) })
   }

@@ -98,7 +98,7 @@ Gallup sets text in **Aktiv Grotesk** and headlines in **Sherborne**, both licen
 
 These rules apply to type throughout:
 
-- Headings `h1` to `h3` are serif at weight 600. Reading text of 18 px and up may be light (300), as on Gallup. Interface text is 400 to 600.
+- Headings `h1` to `h3` are serif at weight 600, with balanced line breaks. Page titles and display figures use `leading-display` (1.1). Reading text of 18 px and up may be light (300), as on Gallup. Interface text is 400 to 600.
 - Numbers in tables and lists use the sans with `tabular-nums`. Display numbers are serif, at 600.
 - Kickers are `text-2xs`, weight 600, `tracking-kicker` (0.1em), in capitals.
 - Keep line length under about 80 characters (`max-w-3xl` for prose).
@@ -108,8 +108,10 @@ These rules apply to type throughout:
 - **Spacing:** a 4 px base (Tailwind's scale): 4, 8, 12, 16, 24, 32, 48, 64.
 - **Radius:** `radius-sm` 2 px for buttons, fields and chips (Gallup). `radius-md` 4 px is for toasts only. Cards and sections are square.
 - **Shadow:** `shadow-pop` is `0 3px 6px rgba(0,0,0,0.16)`, from Gallup's sticky nav and menus. Use it only for the sticky header and things that float: menus and the notices panel. Cards have no shadow.
+- **Edges:** `shadow-edge-l` and `shadow-edge-r` are inset 1 px `line` hairlines for table columns pinned on phones. A sticky cell's own border stays where the cell started, so the edge is drawn inside the cell.
+- **Rules and highlight:** Gallup's 3 px rules are `border-l-3`, `border-t-3` and `border-b-3`. `highlight` is the pale green band (`brand-tint-strong`) under the lower half of a key figure.
 - **Container:** `max-w-page` 1232 px, as on gallup.com. Side padding is 24 px, and none from 1280 px.
-- **Header:** a 36 px utility bar, then a 52 px nav, as on gallup.com.
+- **Header:** a 36 px utility bar, then a 52 px nav, as on gallup.com. The page's scroll padding clears the sticky header, so a jump to a field or section lands below it.
 - **Motion:** color and background transitions of 150 ms with `ease-standard`. Nothing slides, fades in on load or lifts on hover. `prefers-reduced-motion` turns all transitions and animations off (`global.css`).
 
 ## Components
@@ -120,17 +122,20 @@ These rules apply to type throughout:
 | Main navigation | White with a 1 px rule and the nav shadow. Items are 14 px regular black; the current item has a 3 px green underline. |
 | Primary button | Gallup green fill (`brand`) with black text (5.9:1), and 12 px medium tracked capitals. Hover turns it white with a green border. |
 | Secondary button | White with a 1 px green border and black text, in the same capitals. Hover adds a gray fill. |
-| Ghost button | Green text in capitals, no border. Hover adds a green tint. |
-| Text link | Green (`brand-strong`), 14 px semibold, followed by a chevron (›). |
-| Form field | `surface` fill with a 2 px `ink-soft` bottom rule that turns green on focus. The label is an 11 px tracked capital kicker. |
+| Inverse button | On a dark band: white with the green border and black text, so a screen keeps one solid green button. |
+| Ghost button | Green text in capitals, no border. Hover adds a green tint. Hover never restyles a disabled button, and a press shows as a fill on touch screens. |
+| Text link | Green (`brand-strong`), 14 px semibold, followed by a chevron (›), with 2 px of padding so the target is at least 24 px tall. |
+| Form field | `surface` fill with a 2 px `ink-soft` bottom rule that turns green on focus, and red when the field is invalid. The label is an 11 px tracked capital kicker. Text is 16 px on phones, so iOS does not zoom, and 14 px from 640 px. Placeholders are `muted`. |
 | Tabs | 14 px semibold. The current tab is black with a 3 px green underline; the others are muted. |
 | Card | White and square, with a 1 px `line` border and no shadow. Use it only where content really is a card. The title is 20 px serif; a pre-title label is a quiet sentence-case line, not a kicker. |
 | Page header | A green kicker, a 39 px serif title (31 px on phones), and an 18 px light lede in black. |
 | Key number (stat tile) | A 3 px black top rule, a kicker label, and a 52 px serif number on a pale green highlight. |
-| Chip | Square-cornered and 12 px semibold, in a tinted fill with dark text in the matching tone. |
+| Chip | Square-cornered and 12 px semibold, in a tinted fill with dark text in the matching tone. Words only: verdict and state chips carry no icon, wherever they appear. |
 | Callout | The green tint with a 3 px green left rule, as in Gallup's "Trending Insights". |
-| Table | Column headers are 12 px semibold sentence case over a 1 px black rule. Rows are separated by 1 px `line` rules, and numbers use the sans with tabular figures. |
-| Empty, loading, error | Quiet `surface` panels with one icon in `muted`. Errors use `danger` text with a 3 px left rule. The spinner stops with reduced motion. |
+| Table | Column headers are 12 px semibold sentence case, bottom-aligned over a 1 px black rule. Rows are separated by 1 px `line` rules, and numbers use the sans with tabular figures. On phones a wide table scrolls inside its card, and its identifying column or its row actions stay pinned, with an edge hairline. |
+| Quiet note, empty, loading | A plain `surface` panel with one icon in `muted`, and no rule. |
+| Error | `danger` text with a 3 px `danger` left rule and one alert icon, on white, with no tint. The spinner stops with reduced motion. |
+| Icons | Only where they carry meaning or mark a control: chevrons, the bell, search, alerts, the empty-state glyph, and one leading icon on a page's main actions (Log, Download, Print). No decorative glyphs beside labels, chips or list items, and none repeated down a list or table. |
 | Footer | White under a full-width 4 px green rule, with the wordmark and 14 px text, as on gallup.com. |
 | Wordmark | The loop mark in Gallup green, without a tile, and "ImpactLoop" in the serif at 600 in black. |
 
@@ -141,7 +146,9 @@ These follow Gallup News:
 - **Focus and context:** the focus series is `chart-team` green; comparison and context are grays, dashed or dotted as their keys say.
 - **Gridlines:** light horizontal gridlines only. No vertical gridlines, and no axis lines except the baseline.
 - **Labels:** direct labels where possible (values in or beside bars). Legends use square swatches, above the chart and left-aligned.
-- **Type:** the title is 16 px bold sans. Ticks and labels are 12 px in `muted`; category labels are 14 px in `ink`.
+- **Type:** the title is 16 px bold sans. Ticks and labels are 12 px with tabular figures, in `muted`; category labels are 12 px in `ink`.
+- **Wrapped labels:** labels that wrap (bar categories, and "After quarters" in the shaded band) are HTML in a `foreignObject`, so the browser wraps them in the real font. Recharts' own word measuring can read a stale 16 px style in Chrome and keeps those widths for the session.
+- **Layers:** the after-start band is `brand-tint` under the gridlines. Layering uses only Recharts' default z-indexes (the band on the `grid` layer, the gridlines on `barBackground`). Any other z-index adds an SVG group with `tabindex="-1"`, which the parity inventory counts.
 - **Numbers:** rounded; percentages carry `%` on axes and labels.
 - **Captions:** a method or source line under a chart is 12 px in `muted`.
 - **Accessibility:** every chart keeps its text alternative, the screen-reader table (R-17).
@@ -159,7 +166,8 @@ These follow Gallup News:
   - Put a kicker above every heading.
   - Set two colors in one headline.
   - Use number badges such as 01 or 02 on things that aren't a sequence.
-  - Use hover lifts, entrance animations, icons in colored circles, or emoji.
+  - Use hover lifts, entrance animations, icons in colored circles, decorative icons beside text, or emoji.
+  - Box a box: a framed panel inside a card, or a rule on a panel that already has a fill.
 
 ## Looks-only rules
 

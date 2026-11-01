@@ -16,18 +16,18 @@ Intervention-effectiveness agent for the Gallup-sponsored GWSB case competition.
 - `server/routes/`, `server/services/`, `server/auth.ts`, `server/scope.ts`: API, access control and data scope.
 - `server/data/` and `data/`: seeded synthetic data generator, CSVs, prepared quarters, `ground_truth.json`, reference content.
 - `shared/`: domain constants and API types used by server and client. `src/`: the React app.
-- `tests/unit`, `tests/integration`, `tests/live`, `tests/e2e`; `scripts/` for setup, data, model and verification commands.
-- `.claude/skills/`: `verify`, `run-impactloop`, `synthetic-data`, `webapp-testing`.
+- `tests/unit`, `tests/integration`, `tests/live`, `tests/e2e`, `tests/parity` (looks-only parity: frozen ARIA snapshots, control inventories and axe results); `scripts/` for setup, data, model and verification commands; `design-review/` for the redesign's screenshot and Gallup reference scripts.
+- `.claude/skills/`: `verify`, `run-impactloop`, `synthetic-data`, `webapp-testing`, `gallup-design-system`, `web-design-guidelines`.
 
 ## Commands
 
-`npm run setup` · `npm run dev` · `npm start` · `npm run reset-db` · `npm test` · `npm run verify:full` · `npm run data:generate` / `data:verify` · `npm run llm:smoke` · `npm run eval`
+`npm run setup` · `npm run dev` · `npm start` · `npm run reset-db` · `npm test` · `npm run verify:full` · `npm run test:parity` · `npm run design:shoot` · `npm run data:generate` / `data:verify` · `npm run llm:smoke` · `npm run eval`
 
 ## Hard rules
 
 1. Secrets live only in `.env` (gitignored). Never print, log, commit or send the key to the browser.
 2. Data scope and roles are enforced on the server (`requireRole`, `scope.ts`, tool checks), never only in the UI. Below the privacy minimum (4), no numbers anywhere.
 3. Numbers come from code: the rules engine computes every number, label, tier and confidence; the model only routes questions and writes checked explanations.
-4. Declutter, don't redesign: keep the approved palette, fonts, components, navigation and page structure; theme tokens only.
+4. Declutter, don't redesign: keep the approved palette, fonts, components, navigation and page structure (Gallup's design language: `DESIGN.md` and the `gallup-design-system` skill); theme tokens only; visual changes must leave `npm run test:parity` green.
 5. PRD wording exactly; never causal words (caused, proved, because of, due to, led to, drove, resulted in).
 6. Run the `verify` skill (`npm test`) before each commit; `full` before releases.

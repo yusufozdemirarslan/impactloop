@@ -17,8 +17,9 @@ import { BeforeAfterChart } from '../components/charts/charts'
 type CheckIn = InterventionDetailDto['checkIns'][number]
 type HistoryEntry = InterventionDetailDto['history'][number]
 
-const fieldClass = 'flex flex-col gap-1 text-sm font-semibold text-ink-soft'
-const inputClass = 'h-10 rounded-sm border border-line-strong bg-canvas px-3 text-sm font-normal text-ink focus:border-brand-strong'
+// Gallup's field, as Select and SearchField draw it; 16 px text on phones so the browser does not zoom in.
+const fieldClass = 'flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft'
+const inputClass = 'h-10 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand sm:text-sm'
 
 /** FR-05 to FR-10 and FR-14: one intervention's result, chart, next step and history. */
 export default function InterventionDetailPage() {
@@ -78,17 +79,17 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
           <h1 className="mt-2 font-serif text-3xl leading-[1.1] sm:text-4xl">
             {iv.typeLabel} on {d.team.name}
           </h1>
-          <p className="mt-3 text-base text-ink-soft">
+          <p className="mt-3 text-lg font-light text-ink">
             Focus item <strong className="font-semibold text-ink">{measureName(iv.focusItem)}</strong> · Intended outcome{' '}
             <strong className="font-semibold text-ink">{measureName(iv.outcome).toLowerCase()}</strong> · Started {formatDate(iv.startDate)}
           </p>
         </div>
         {active && (
           <div className="no-print flex flex-wrap items-center gap-3">
-            <Button variant="secondary" onClick={() => toggle('correct')} aria-expanded={panel === 'correct'}>
+            <Button variant="secondary" onClick={() => toggle('correct')} aria-expanded={panel === 'correct'} className="aria-expanded:bg-surface">
               Correct
             </Button>
-            <Button variant="secondary" onClick={() => toggle('stop')} aria-expanded={panel === 'stop'}>
+            <Button variant="secondary" onClick={() => toggle('stop')} aria-expanded={panel === 'stop'} className="aria-expanded:bg-surface">
               Stop intervention
             </Button>
           </div>
@@ -110,7 +111,7 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
               <HeadlineChart d={d} />
             </div>
           )}
-          <div className="order-6 space-y-4">
+          <div className="order-6 divide-y divide-line border-y border-line">
             <Disclosure eyebrow="Show your work" title="Data, method and rules behind this result">
               <ShowYourWork a={a} />
             </Disclosure>
@@ -129,7 +130,7 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
           <div className="order-4">
             <DetailsCard d={d} />
           </div>
-          <div className="order-5 space-y-4">
+          <div className="order-5 divide-y divide-line border-y border-line">
             <Disclosure eyebrow="Completion check-ins" title={checkInSummary(d)} flush>
               <CheckInList d={d} />
             </Disclosure>
@@ -157,7 +158,7 @@ function DetailsCard({ d }: { d: InterventionDetailDto }) {
   const loggedAfter = daysBetween(iv.startDate, iv.loggedDate)
   return (
     <Card className="p-6">
-      <Eyebrow className="mb-4">Intervention details</Eyebrow>
+      <p className="mb-4 font-serif text-xl font-semibold leading-tight text-ink">Intervention details</p>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
         <KeyValue label="Team">{user.screens.includes('teams') ? <Link to={`/teams/${d.team.id}`}>{d.team.name}</Link> : d.team.name}</KeyValue>
         <KeyValue label="Owner">{iv.owner}</KeyValue>
@@ -173,14 +174,14 @@ function DetailsCard({ d }: { d: InterventionDetailDto }) {
   )
 }
 
-/** A collapsed card for secondary detail, styled like a card header. */
+/** A collapsed row for secondary detail; the rows of a group share Gallup-style rules instead of boxes. */
 function Disclosure({ eyebrow, title, children, flush = false }: { eyebrow: string; title: ReactNode; children: ReactNode; flush?: boolean }) {
   return (
-    <details className="group rounded-sm border border-line bg-canvas">
+    <details className="group bg-canvas">
       <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
-          <span className="eyebrow block">{eyebrow}</span>
-          <span className="mt-1 block font-serif text-xl leading-tight text-ink">{title}</span>
+          <span className="block text-xs font-semibold text-muted">{eyebrow}</span>
+          <span className="mt-1 block font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
         </span>
         <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
       </summary>
@@ -202,7 +203,7 @@ function HeadlineChart({ d }: { d: InterventionDetailDto }) {
     <Card>
       <CardHeader eyebrow={chart.hasComparison ? 'Team vs similar teams' : 'Team vs its own baseline'} title="Headline measures by quarter" />
       {d.charts.length > 1 && (
-        <div className="px-4 pt-4 sm:px-6">
+        <div className="px-6 pt-4">
           <Tabs
             label="Headline measure"
             value={chart.measure as string}
@@ -212,7 +213,7 @@ function HeadlineChart({ d }: { d: InterventionDetailDto }) {
           />
         </div>
       )}
-      <div {...tabPanelProps(panelId, chart.measure as string, d.charts.length > 1)} className="px-4 py-5 sm:px-6">
+      <div {...tabPanelProps(panelId, chart.measure as string, d.charts.length > 1)} className="px-6 py-5">
         <BeforeAfterChart chart={chart} teamLabel={d.team.name} />
         <p className="mt-3 text-xs leading-relaxed text-muted">{chartNote(a, chart.hasComparison)}</p>
       </div>
@@ -235,7 +236,7 @@ function chartNote(a: ShownAssessment, hasComparison: boolean) {
 function NotReportable({ a, teamName }: { a: ShownAssessment; teamName: string }) {
   if (a.missing.some((m) => m.includes(`fewer than ${PRIVACY_MIN} members`))) return <SuppressedPanel teamName={teamName} />
   return (
-    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface p-6">
+    <div className="flex items-start gap-3 border-l-[3px] border-subtle bg-surface p-6">
       <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
@@ -375,7 +376,7 @@ function HistoryList({ history }: { history: HistoryEntry[] }) {
 function FormError({ message }: { message: string | null }) {
   if (!message) return null
   return (
-    <p role="alert" className="mt-4 flex items-start gap-2 rounded-sm bg-danger-tint px-3 py-2.5 text-sm text-danger">
+    <p role="alert" className="mt-4 flex items-start gap-2 border-l-[3px] border-danger bg-danger-tint px-3 py-2.5 text-sm text-danger">
       <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       {message}
     </p>
@@ -424,7 +425,7 @@ function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: 
   return (
     <Card className="mb-8 p-5 sm:p-6">
       <form onSubmit={submit} noValidate>
-        <Eyebrow tone="brand">Correct this intervention</Eyebrow>
+        <p className="font-serif text-xl font-semibold leading-tight text-ink">Correct this intervention</p>
         <p className="mt-1 text-sm text-ink-soft">Fix details logged by mistake. Earlier values stay in the change history.</p>
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Select
@@ -493,7 +494,7 @@ function StopForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: () 
   return (
     <Card className="mb-8 p-5 sm:p-6">
       <form onSubmit={submit} noValidate>
-        <Eyebrow tone="brand">Stop this intervention</Eyebrow>
+        <p className="font-serif text-xl font-semibold leading-tight text-ink">Stop this intervention</p>
         <p className="mt-1 max-w-2xl text-sm text-ink-soft">
           Check-ins end on the stop date, and the result becomes Stopped with the next step &ldquo;Discontinue, as the team chose&rdquo;. A stop cannot be undone.
         </p>

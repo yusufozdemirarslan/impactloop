@@ -66,7 +66,8 @@ export function ResultLineRow({ line, tier, descriptive }: { line: ResultLine; t
   const icon =
     line.direction === 'improved' ? <ArrowUpRight className="h-4 w-4 text-brand-strong" aria-hidden /> : line.direction === 'declined' ? <ArrowDownRight className="h-4 w-4 text-danger" aria-hidden /> : <Minus className="h-4 w-4 text-muted" aria-hidden />
   return (
-    <div className="grid grid-cols-[1fr_auto] items-start gap-x-6 gap-y-1 py-3">
+    // On phones the figure sits under its description instead of squeezing it into a narrow column.
+    <div className="grid grid-cols-1 items-start gap-x-6 gap-y-1 py-3 sm:grid-cols-[1fr_auto]">
       <div>
         <Eyebrow>{line.role}</Eyebrow>
         <p className="mt-0.5 text-base font-semibold text-ink">{line.measureName}</p>
@@ -79,7 +80,7 @@ export function ResultLineRow({ line, tier, descriptive }: { line: ResultLine; t
           </p>
         )}
       </div>
-      <div className="text-right">
+      <div className="sm:text-right">
         <p className="tabular font-serif text-2xl font-semibold leading-none text-ink">{formatChange(line.estimate, line.decimals, line.unit)}</p>
         {!descriptive && (
           <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-ink-soft">
@@ -105,7 +106,7 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
     <div className="border border-line bg-canvas">
       <div className="border-b border-line px-6 py-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Eyebrow tone="brand">{a.state === 'verdict' && !a.paused ? 'Verdict' : 'Result'}</Eyebrow>
+          <p className="text-xs font-semibold text-muted">{a.state === 'verdict' && !a.paused ? 'Verdict' : 'Result'}</p>
           <TierBadge a={a} />
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
@@ -153,7 +154,7 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
 export function NextStepCard({ a, action }: { a: ShownAssessment; action?: ReactNode }) {
   return (
     <div className="border-l-[3px] border-brand bg-brand-tint px-5 py-4">
-      <Eyebrow tone="brand">Recommended next step</Eyebrow>
+      <p className="text-xs font-semibold text-muted">Recommended next step</p>
       <p className="mt-1 font-serif text-xl font-semibold leading-snug text-ink">{a.nextStep}</p>
       <p className="mt-1 text-sm text-ink-soft">{a.nextStepReason} The manager and team decide.</p>
       {action && <div className="no-print mt-3">{action}</div>}

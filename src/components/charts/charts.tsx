@@ -30,6 +30,17 @@ const C = {
 
 const axisTick = { fill: C.muted, fontSize: 12 }
 
+/** Round, evenly spaced ticks covering [from, to] (steps of 1, 2, 2.5 or 5 times a power of ten), as on Gallup News; never below zero. */
+function niceTicks(from: number, to: number) {
+  const span = to - from || 1
+  const magnitude = 10 ** Math.floor(Math.log10(span / 4))
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= span / 4)!
+  const first = Math.max(0, Math.floor(from / step) * step)
+  const last = Math.ceil(to / step) * step
+  return Array.from({ length: Math.round((last - first) / step) + 1 }, (_, i) => +(first + i * step).toFixed(10))
+}
+const decimalsOf = (n: number) => (String(n).split('.')[1] ?? '').length
+
 /** The numbers a chart plots, as a table only screen readers get (R-17). The clipped box keeps the table, which would otherwise size to its content, from widening the page. */
 function ChartTable({ table }: { table: ChartTableData }) {
   return (
@@ -98,10 +109,12 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
   const lo = Math.min(...vals)
   const hi = Math.max(...vals)
   const pad = (hi - lo) * 0.25 || 1
+  const ticks = niceTicks(lo - pad, hi + pad)
+  const places = Math.max(...ticks.map(decimalsOf))
   return (
     <figure>
       {/* A direct child of the figure, so the figure is named by it (R-17). */}
-      <figcaption className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+      <figcaption className="mb-3 flex flex-col items-start gap-1.5">
         <span className="text-base font-bold text-ink">{chart.name} by quarter</span>
         <LineKey comparison={chart.hasComparison} teamLabel={teamLabel} />
       </figcaption>
@@ -114,12 +127,13 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
             <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={{ stroke: C.grid }} />
             <YAxis
               // Every measure here is a rate, score or index, so the axis never runs below zero.
-              domain={[Math.max(0, Math.floor((lo - pad) * 10) / 10), Math.ceil((hi + pad) * 10) / 10]}
+              domain={[ticks[0], ticks[ticks.length - 1]]}
+              ticks={ticks}
               tick={axisTick}
               tickLine={false}
               axisLine={false}
               width={44}
-              tickFormatter={(v: number) => `${v.toFixed(chart.decimals === 2 ? 1 : 0)}${chart.unitSuffix}`}
+              tickFormatter={(v: number) => `${v.toFixed(places)}${chart.unitSuffix}`}
             />
             {chart.baselineAverage !== null && <ReferenceLine y={chart.baselineAverage} stroke={C.baseline} strokeDasharray="1 3" strokeLinecap="round" strokeWidth={1.5} />}
             {chart.startQuarter && (

@@ -144,7 +144,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
               />
             </div>
             {/* On phones the filters stack at full width. */}
-            <div className="flex w-full flex-wrap gap-4 pb-2 sm:w-auto">
+            <div className="flex w-full flex-wrap gap-4 sm:w-auto">
               {searchable && <SearchField label="Team" value={team} onChange={searchTeam} placeholder="For example, Team C" className="w-full sm:w-52" />}
               {!paused && (
                 <Select
@@ -180,12 +180,13 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                 }
               />
             ) : (
-              <Card className="mt-6">
+              // An open table under the header rule, as on Gallup News: no frame, only rules between rows.
+              <Card className="mt-6 border-x-0 border-t-0">
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[960px] text-left text-sm">
                     <thead className="border-b border-ink text-xs text-ink">
                       <tr>
-                        <th scope="col" className="px-6 py-3 font-semibold">
+                        <th scope="col" className="sticky left-0 z-10 bg-canvas py-3 pl-0 pr-3 font-semibold max-sm:border-r max-sm:border-line">
                           Team
                         </th>
                         <th scope="col" className="px-3 py-3 font-semibold">
@@ -203,17 +204,18 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                         <th scope="col" className="px-3 py-3 font-semibold">
                           Current result
                         </th>
-                        <th scope="col" className="hidden px-6 py-3 font-semibold xl:table-cell">
+                        <th scope="col" className="hidden py-3 pl-3 pr-0 font-semibold xl:table-cell">
                           Confidence
                         </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
                       {shown.map((iv) => (
-                        <tr key={iv.id} className="align-top hover:bg-surface">
-                          <td className="px-6 py-4">
+                        <tr key={iv.id} className="group align-top hover:bg-surface">
+                          {/* On phones the table scrolls sideways under a pinned Team column. */}
+                          <td className="sticky left-0 z-10 bg-canvas py-4 pl-0 pr-3 group-hover:bg-surface max-sm:border-r max-sm:border-line">
                             <span className="whitespace-nowrap font-semibold text-ink">{iv.teamName}</span>
-                            <div className="text-xs text-muted">{iv.unitName}</div>
+                            <div className="whitespace-nowrap text-xs text-muted">{iv.unitName}</div>
                           </td>
                           <td className="px-3 py-4">
                             <Link to={`/interventions/${iv.id}`} className="font-semibold">
@@ -228,15 +230,15 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                               </div>
                             )}
                           </td>
-                          <td className="px-3 py-4 text-ink-soft">
+                          <td className="px-3 py-4 text-ink">
                             {measureName(iv.focusItem)}
-                            <div className="text-sm">{measureName(iv.outcome)}</div>
+                            <div className="mt-1 text-sm">{measureName(iv.outcome)}</div>
                           </td>
-                          <td className="tabular px-3 py-4 text-ink-soft">
+                          <td className="tabular px-3 py-4 text-ink">
                             <span className="whitespace-nowrap">{formatShortDate(iv.startDate)}</span>
-                            {iv.loggedDate !== iv.startDate && <div className="text-xs text-muted">Logged {formatShortDate(iv.loggedDate)}</div>}
+                            {iv.loggedDate !== iv.startDate && <div className="whitespace-nowrap text-xs text-muted">Logged {formatShortDate(iv.loggedDate)}</div>}
                           </td>
-                          <td className="px-3 py-4 text-ink-soft">
+                          <td className="px-3 py-4 text-ink">
                             {iv.status === 'Stopped' ? 'Stopped by the team' : iv.assessment.completion}
                             {iv.overdue > 0 && (
                               <div className="text-xs font-semibold text-caution">
@@ -254,11 +256,11 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                             {/* Narrower screens fold the confidence column in here, so it always shows with the verdict. */}
                             {iv.assessment.confidence && (
                               <div className="mt-1.5 xl:hidden">
-                                <ConfidenceMeter confidence={iv.assessment.confidence} />
+                                <ConfidenceMeter confidence={iv.assessment.confidence} size="sm" />
                               </div>
                             )}
                           </td>
-                          <td className="hidden px-6 py-4 xl:table-cell">
+                          <td className="hidden py-4 pl-3 pr-0 xl:table-cell">
                             {iv.assessment.confidence ? <ConfidenceMeter confidence={iv.assessment.confidence} /> : <span className="text-xs text-muted">No verdict</span>}
                           </td>
                         </tr>

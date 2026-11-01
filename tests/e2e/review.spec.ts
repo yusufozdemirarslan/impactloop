@@ -1,12 +1,33 @@
 // The reviewer loop (FR-22 to FR-24, R-16): a flag reaches reviewers as a notice that opens the review queue,
 // reviewer modes apply only after the reviewer confirms, and "page not found" leads to the reader's own home.
+// The loop flags a stored answer, so it asks no model; flagging a new live answer is checked in the full check (@live).
 import { allowed, expect, signIn, signOut, test } from './fixtures'
-import { askQuestion } from './helpers'
+import { askQuestion, storeAnswer } from './helpers'
+
+const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+
+test.describe('live model', { tag: '@live' }, () => {
+  // One retry, which helps only when the AI service failed. Running first keeps the question on the stored answer the
+  // planted Ask test just got, when nothing has changed the data since.
+  test.describe.configure({ retries: 1 })
+
+  test('a live answer can be flagged for review', async ({ page }) => {
+    await signIn(page, 'jordan')
+    const { answer } = await askQuestion(page, QUESTION)
+    await answer.getByRole('button', { name: 'Flag with a reason' }).click()
+    await answer.getByLabel('Reason for the flag').fill('Checking that a live answer can be flagged.')
+    await answer.getByRole('button', { name: 'Send flag' }).click()
+    await expect(answer.getByText('Flagged for review')).toBeVisible()
+  })
+})
 
 test('a flag reaches the reviewer as a notice that opens the review queue', async ({ page }) => {
-  const question = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+  // The demo account's answer to the question, as the live model gave it, in a conversation of its own.
+  const conversationId = await storeAnswer('jordan', QUESTION)
   await signIn(page, 'jordan')
-  const { answer } = await askQuestion(page, question)
+  await page.goto(`/ask?c=${conversationId}`)
+  const answer = page.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
+  await expect(answer.getByText(QUESTION, { exact: true })).toBeVisible()
   await answer.getByRole('button', { name: 'Flag with a reason' }).click()
   await answer.getByLabel('Reason for the flag').fill('Checking that reviewers hear about flags.')
   await answer.getByRole('button', { name: 'Send flag' }).click()
@@ -30,9 +51,9 @@ test('a flag reaches the reviewer as a notice that opens the review queue', asyn
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Library', exact: true }).click()
   await expect(page).toHaveURL(/\/library$/)
   await page.getByRole('button', { name: /unread notice/ }).click()
-  await page.getByRole('button').filter({ hasText: 'An answer was flagged for review' }).filter({ hasText: question }).first().click()
+  await page.getByRole('button').filter({ hasText: 'An answer was flagged for review' }).filter({ hasText: QUESTION }).first().click()
   await expect(page).toHaveURL(/\/review$/)
-  await expect(page.getByText(`“${question}”`).first()).toBeVisible()
+  await expect(page.getByText(`“${QUESTION}”`).first()).toBeVisible()
 })
 
 test('reviewer modes change nothing until the reviewer confirms', async ({ page }) => {

@@ -27,9 +27,21 @@ npm run reset-db  # wipe and reseed the database in .env (db/impactloop.db, your
 ## Test
 
 ```powershell
-npm test              # fast check: reset a scratch database (db/verify-scratch.db, never db/impactloop.db), type check, data, unit, integration, Chromium end-to-end, one live question
-npm run verify:full   # everything on Chromium and Firefox, all live questions, and the evaluation suite
+npm test              # fast check, before every commit
+npm run verify:full   # full check, before a release
+npm run test:parity   # parity alone: every screen keeps its ARIA, controls and axe results
+npm run ai:spend      # real AI spending on this computer, by month
 ```
+
+- **Fast check:** resets a scratch database (`db/verify-scratch.db`, never `db/impactloop.db`), then runs the type check, content check, data check, unit and integration tests, two live-model questions (the smoke test and IL-1042), Chromium end-to-end without the tests that ask the live model (tagged `@live`), and parity when a file that can change a screen differs from `main` (`src`, `shared`, `server`, `data`, `db/migrations`, `public`, `tests/parity`, `index.html`, `vite.config.ts`, the package files or `scripts/reset-db.ts`, committed or not).
+- **Full check:** everything on Chromium and Firefox with every live-model question, about 40 (the smoke test, 19 ground-truth questions and 10 Ask questions in each browser), then parity and the evaluation suite's 198 questions. The end-to-end live-model tests get one retry, which helps only when the AI service failed.
+- **AI spending:** each call the app's meter makes through the real Azure client is also logged in `reports/ai-spend.jsonl` (gitignored), whichever database metered it; `npm run ai:spend` totals it by month. The figures are estimates at the configured token prices, not the Azure bill.
+
+Before a long run (low memory stops the browser checks):
+
+1. Close Chrome and Edge, and stop the VS Code Playwright test server.
+2. Check free memory: `(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB` (GB). Under 4 GB, `npm test` warns. If a browser step stops with "worker process exited unexpectedly", wait a minute and run it again.
+3. Run one check at a time (never parity, end-to-end and the eval together), and keep the dev server stopped until you want to use the app.
 
 ## Accounts
 

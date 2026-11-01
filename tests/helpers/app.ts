@@ -18,7 +18,8 @@ export async function startApp(opts: { llm?: LlmClient } = {}) {
   const file = `db/test-${randomUUID().slice(0, 8)}.db`
   copyFileSync(TEMPLATE_DB, file)
   const db = createDb(`file:./${file}`)
-  const cfg = { ...config(), appEnv: 'test' as const, sessionSecret: 'integration-test-secret-0123456789' }
+  // The copy is the app's database, so a live test's spending is logged against it (server/agent/metered.ts).
+  const cfg = { ...config(), appEnv: 'test' as const, databaseUrl: `file:./${file}`, sessionSecret: 'integration-test-secret-0123456789' }
   const { app, services } = await createApp({ db, cfg, mode: 'test', llm: opts.llm ?? new FakeLlm() })
   const server = app.listen(0)
   await new Promise((r) => server.once('listening', r))

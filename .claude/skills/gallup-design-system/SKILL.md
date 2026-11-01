@@ -1,0 +1,109 @@
+---
+name: gallup-design-system
+description: ImpactLoop's Gallup design language. Final tokens, component recipes, chart rules, and the looks-only rules with how to check them. Use before any visual or UI change, new screen or component, chart, or restyle in src/, and when reviewing UI changes.
+---
+
+# Gallup design system for ImpactLoop
+
+ImpactLoop must read as a Gallup product. `DESIGN.md` has the sources and rationale, and `src/styles/theme.css` holds every token. This skill is the working checklist.
+
+## 1. Looks only
+
+- **Never change behavior or content:**
+  - text, features, routes, API calls, auth, form fields, validation or defaults;
+  - control order, keyboard behavior, IDs, `data-*` attributes, or ARIA attributes;
+  - which sections or controls exist.
+- **Restyle, never hide or reword.** Typo and capitalization fixes are the only wording changes allowed; list each one in the change's report.
+- **Decorative, `aria-hidden` glyphs** (icons, index numbers) may be restyled or replaced.
+- **Verify every change:**
+
+  ```bash
+  npm run build && npm run lint:content && npm run typecheck
+  npm run test:parity                                  # ARIA snapshots, control inventories, axe: must stay identical
+  DATABASE_URL=file:./db/verify-scratch.db npm test    # the project's full check, on a scratch database
+  npm run design:shoot -- after [filter]               # screenshots at 1440 and 390 into design-review/after/
+  ```
+
+  Never update `tests/parity/baseline`. A difference there means usage changed, so revert it. Look at the screenshots; don't judge a screen from code alone.
+
+## 2. Tokens (use these only)
+
+- **Fonts:**
+  - `font-sans` is Archivo (Gallup's Aktiv Grotesk stand-in).
+  - `font-serif` is Source Serif 4 at weight 600 for headings and display numbers.
+- **Type scale:**
+
+  | Class | Size | Use |
+  |---|---|---|
+  | `text-2xs` | 11 | Kicker |
+  | `text-xs` | 12 | Caption, chip, tick |
+  | `text-sm` | 14 | UI |
+  | `text-base` | 16 | Body |
+  | `text-lg` | 18 | Lede, light |
+  | `text-xl` | 20 | Card title, serif |
+  | `text-2xl` | 24 | Section title, serif |
+  | `text-3xl` | 31 | Phone page title |
+  | `text-4xl` | 39 | Page title |
+  | `text-5xl` | 52 | Display number |
+
+  Never write `text-[13px]`, other arbitrary sizes, or new hex values.
+- **Color:**
+  - Text: `ink` `#000`, `ink-soft` `#404040`, `muted` `#666`, `subtle` `#929292`.
+  - Lines and surfaces: `line` `#e0e0e0`, `line-strong` `#bbb`, `surface` `#f1f1f1`, `canvas` white.
+  - Green: `brand` `#009d4e` (fills, rules, focus), `brand-strong` `#00754a` (green text), `brand-tint` `#f0f8f0`, `brand-tint-strong` `#e6f5ed`, `brand-deep` `#004623`.
+  - Status: `success`, `danger`, `caution`, `info`, each with a `-tint`.
+- **Charts:** `chart-team` and `chart-improve` `#008657`; `chart-comparison` `#404040` (dashed); `chart-baseline` and `chart-neutral` `#929292`; `chart-mixed` `#d96931`; `chart-decline` `#c61717`; then `chart-navy`, `chart-teal` and `chart-gray`.
+- **Shape and depth:** `rounded-sm` (2 px) for controls and chips. Cards are square. `shadow-pop` only on the sticky nav, menus and popovers.
+- **Tracking:** `tracking-kicker` (0.1em), for capitals only.
+- **Layout:** `max-w-page` 1232 px; 52 px nav; 4 px spacing grid.
+
+## 3. Component recipes
+
+| Element | Classes or rule |
+|---|---|
+| Page kicker (one per page) | `<Eyebrow tone="brand">`: 11 px, 600, tracked capitals, green |
+| List-item category line | `<Eyebrow>` (ink-soft); the only other place for capitals |
+| Pre-title label in a card or section | `text-xs font-semibold text-muted`, sentence case, never a kicker |
+| Page title | `font-serif text-3xl sm:text-4xl leading-[1.1]`, weight 600 |
+| Lede | `text-lg font-light text-ink` |
+| Section title | `font-serif text-2xl`; card title `font-serif text-xl` |
+| Primary button | `<Button>`: `bg-brand text-ink border-brand`, capitals `tracking-kicker font-medium`, `hover:bg-canvas` |
+| Secondary button | `variant="secondary"`: white with a 1 px `brand` border and black text |
+| Text link | `<TextLink>`: `text-brand-strong` 14 px semibold, then a chevron |
+| Field | Label in tracked capitals; the control is `bg-surface border-0 border-b-2 border-ink-soft rounded-t-sm focus:border-brand normal-case tracking-normal` |
+| Card | `<Card>`: `border border-line bg-canvas`, square, no shadow; only where content really is a card |
+| Callout | `border-l-[3px] border-brand bg-brand-tint` |
+| Quiet note | `bg-surface`, or `border-l-[3px] border-subtle bg-surface` |
+| Error | `border-l-[3px] border-danger` |
+| Table | Header `text-xs font-semibold text-ink` in sentence case over `border-b border-ink`; rows `border-b border-line`; numbers `tabular` in the sans |
+| Key number | `<StatTile>`: serif `text-5xl` 600 on the pale green highlight under a 3 px ink rule |
+| Chip | `<Chip>`: square, 12 px semibold, a tinted fill with the tone's text color |
+
+## 4. Charts (Gallup News)
+
+- **Series:** the focus series is `chart-team` green; comparisons are grays, keeping the dash patterns their keys describe.
+- **Gridlines:** light horizontal gridlines only, with no vertical gridlines and no extra axis lines.
+- **Labels:** values go directly in or beside bars, in white on green and red and black on orange and gray. Too narrow means no label.
+- **Legends:** square swatches above the chart.
+- **Type:** the title is `text-base font-bold`; ticks are 12 px `muted`; category labels are 12 to 14 px `ink`.
+- **Accessibility:** keep every chart's screen-reader table and caption. The drawing stays `aria-hidden`.
+
+## 5. Avoid (AI tells)
+
+- Gradients and glows, frosted glass, and decorative shadows.
+- Hover lifts and entrance animations.
+- Icons in tinted circles, and sparkle or "magic" icons.
+- Capitals above every heading.
+- Two-color headlines.
+- 01/02/03 badges on things that aren't a sequence.
+- Emoji.
+- Identical boxed cards for everything: prefer rules, white space and Gallup's `surface` bands.
+
+## 6. Accessibility floor
+
+- **Contrast:** text at least 4.5:1, or 3:1 for large text and UI parts.
+- **Focus:** a visible focus ring everywhere (`:focus-visible`, 2 px `brand`).
+- **Targets:** at least 24×24 px.
+- **Motion:** `prefers-reduced-motion` turns motion off.
+- **Layout:** no horizontal page scroll at 390 px.
+- **axe:** no new violations (the parity suite checks this).

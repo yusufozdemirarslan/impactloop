@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AzureLlm, type LlmClient } from '../../server/agent/llm'
-import { MeteredLlm, spendByMonth } from '../../server/agent/metered'
+import { ledgerDatabase, MeteredLlm, spendByMonth } from '../../server/agent/metered'
 import type { Db } from '../../server/db'
 import { config } from '../../server/env'
 
@@ -52,6 +52,18 @@ describe('AI spending ledger', () => {
       expect(new Date(line.date).toISOString()).toBe(line.date)
     }
     expect(meter.spentUsd).toBeCloseTo(0.08, 10)
+  })
+
+  it('names a server database by its address alone, never with the password or options in its URL (CLAUDE.md rule 1)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: 'Hello.' } }], usage: { prompt_tokens: 10_000, completion_tokens: 1_000 } }), { status: 200 })))
+    const server = { ...cfg, databaseUrl: 'postgresql://impactloop:not-a-real-password@db.example.invalid:5432/impactloop?sslmode=require' }
+    await new MeteredLlm(new AzureLlm(server), db, server, ledger).chat(hello)
+    const text = readFileSync(ledger, 'utf8')
+    expect(JSON.parse(text).database).toBe('postgresql://db.example.invalid:5432/impactloop')
+    expect(text).not.toMatch(/not-a-real-password|sslmode/)
+    // SQL Server's semicolon form is not a URL the parser reads, so nothing of it is kept.
+    expect(ledgerDatabase('sqlserver://localhost:1433;database=impactloop;user=sa;password=not-a-real-password')).toBe('unknown')
+    expect(ledgerDatabase('file:./db/impactloop.db')).toBe('./db/impactloop.db')
   })
 
   it('logs nothing for a scripted model, whatever token counts it reports', async () => {

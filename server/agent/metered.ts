@@ -30,6 +30,20 @@ export interface SpendEntry {
   env: Config['appEnv']
 }
 
+/**
+ * The database a ledger entry names: a SQLite file's path, or a database server's address and database name alone, since
+ * a server's URL can carry its password and options (CLAUDE.md rule 1). A URL the parser cannot read is 'unknown'.
+ */
+export function ledgerDatabase(url: string) {
+  if (url.startsWith('file:')) return url.slice('file:'.length)
+  try {
+    const u = new URL(url)
+    return `${u.protocol}//${u.host}${u.pathname}`
+  } catch {
+    return 'unknown'
+  }
+}
+
 /** Adds one call to the ledger. A failed write never fails the call: the database meter still enforces the limit. */
 export function appendSpend(entry: SpendEntry, file = SPEND_LEDGER) {
   try {
@@ -117,7 +131,7 @@ export class MeteredLlm implements LlmClient {
   }
 
   private async record(cost: number, model: string) {
-    if (this.ledger) appendSpend({ date: new Date().toISOString(), usd: cost, model, database: this.cfg.databaseUrl.replace(/^file:/, ''), env: this.cfg.appEnv }, this.ledger)
+    if (this.ledger) appendSpend({ date: new Date().toISOString(), usd: cost, model, database: ledgerDatabase(this.cfg.databaseUrl), env: this.cfg.appEnv }, this.ledger)
     const month = spendMonth()
     const row = await this.db.aiSpend.upsert({ where: { month }, update: { usd: { increment: cost }, calls: { increment: 1 } }, create: { month, usd: cost, calls: 1 } })
     const share = (row.usd / this.cfg.aiMonthlyLimitUsd) * 100

@@ -4,6 +4,7 @@ import {
   CartesianGrid,
   LabelList,
   Line,
+  Text,
   LineChart,
   ReferenceArea,
   ReferenceLine,
@@ -215,6 +216,15 @@ const VERDICT_LABEL_INK: Record<VerdictLabel, string> = {
   Decline: C.canvas,
 }
 
+/** A category label flush left under the legend, as on Gallup News, wrapping inside the label column. */
+function CategoryTick({ y, payload }: { y?: number; payload?: { value: string } }) {
+  return (
+    <Text x={0} y={y} width={152} textAnchor="start" verticalAnchor="middle" fill={C.ink} fontSize={12}>
+      {payload?.value}
+    </Text>
+  )
+}
+
 /** A count centered in its bar segment; a segment too narrow for the number shows none (the table has every count). */
 const segmentLabel = (fill: string) =>
   function SegmentLabel({ x, y, width, height, value }: LabelProps) {
@@ -252,8 +262,8 @@ export function VerdictBars({ data, height = 220, label }: { data: ({ name: stri
           <ResponsiveContainer width="100%" height="100%">
             {/* Gallup News bars: no gridlines or value axis; each segment carries its count. */}
             <BarChart accessibilityLayer={false} data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 8 }} barCategoryGap={10}>
-              <XAxis type="number" allowDecimals={false} hide />
-              <YAxis type="category" dataKey="name" width={160} tick={{ ...axisTick, fill: C.ink }} tickLine={false} axisLine={false} />
+              <XAxis type="number" allowDecimals={false} hide domain={[0, 'dataMax']} />
+              <YAxis type="category" dataKey="name" width={160} tick={<CategoryTick />} tickLine={false} axisLine={false} />
               <Tooltip cursor={{ fill: C.tint }} contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} />
               {labels.map((l) => (
                 <Bar key={l} dataKey={l} stackId="v" fill={VERDICT_COLORS[l]} stroke={C.canvas} strokeWidth={1} isAnimationActive={false}>

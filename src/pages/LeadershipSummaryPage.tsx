@@ -37,8 +37,9 @@ const RECOMMENDATION_STYLE: Record<string, string> = {
 
 const CONFIDENCE_ORDER: Confidence[] = ['High', 'Moderate', 'Low']
 
+/** The secondary Button's look, for the download link beside Print. */
 const LINK_BUTTON =
-  'inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-line-strong bg-canvas px-4 text-sm font-semibold text-ink no-underline transition-colors hover:border-ink-soft hover:no-underline'
+  'inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-brand bg-canvas px-4 text-xs font-medium uppercase tracking-kicker text-ink no-underline transition-colors hover:bg-surface hover:no-underline'
 
 const day = (iso: string | null) => (iso ? formatDate(iso.slice(0, 10)) : '')
 const countWords = (t: string) => t.split(/\s+/).filter(Boolean).length
@@ -127,7 +128,7 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
   )
 
   const extra = requesting ? (
-    <div className="no-print mb-6 rounded-sm border border-line bg-surface p-5">
+    <div className="no-print mx-auto mb-6 max-w-240 bg-surface p-5">
       <p className="text-sm font-semibold text-ink">Request a summary</p>
       <p className="mt-1 text-sm text-ink-soft">Figures come from the fixed rules as of the quarter you choose. The connecting wording is drafted for you to check.</p>
       <div className="mt-4">
@@ -250,7 +251,7 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
 
   return (
     <>
-      <div className="no-print mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="no-print mx-auto mb-6 flex max-w-240 flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-wrap items-end gap-3">
           {draft ? <p className="max-w-xl text-sm text-ink-soft">Only the connecting wording can change. Figures stay fixed, and your edits are rechecked when you save.</p> : left}
         </div>
@@ -290,7 +291,7 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
       {extra}
 
       {confirming && (
-        <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-4 rounded-sm border-l-[3px] border-brand bg-brand-tint px-5 py-4">
+        <div className="no-print mx-auto mb-6 flex max-w-240 flex-wrap items-center justify-between gap-4 border-l-[3px] border-brand bg-brand-tint px-5 py-4">
           <p className="max-w-2xl text-sm leading-relaxed text-ink">Approving freezes this summary with your name and today&rsquo;s date and notifies leaders. It cannot be edited afterwards.</p>
           <div className="flex flex-wrap gap-3">
             <Button variant="secondary" onClick={() => setConfirming(false)} disabled={busy !== null}>
@@ -304,7 +305,7 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
       )}
 
       {failure && (
-        <div role="alert" className="no-print mb-6 flex items-start gap-3 rounded-sm border border-danger-tint bg-canvas p-5">
+        <div role="alert" className="no-print mx-auto mb-6 flex max-w-240 items-start gap-3 border-l-[3px] border-danger bg-canvas p-5">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden />
           <div>
             <p className="text-sm font-semibold text-ink">{failure}</p>
@@ -344,14 +345,15 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
   const hiddenCompletion = f.completion.filter((c) => c.teams === null).map((c) => c.label.toLowerCase())
 
   return (
-    <article className="print-page mx-auto max-w-[960px] rounded-sm border border-line bg-canvas px-4 py-8 sm:px-10 sm:py-12 lg:px-14">
+    // A square, framed sheet from sm up; on phones the frame goes so the content keeps the full width.
+    <article className="print-page mx-auto max-w-240 border-line bg-canvas py-8 sm:border sm:px-10 sm:py-12 lg:px-14">
       <header className="border-b-[3px] border-ink pb-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Eyebrow tone="brand">Leadership summary · {s.quarterLabel}</Eyebrow>
           <span className="rounded-sm border border-line-strong px-1.5 py-px text-2xs font-semibold uppercase tracking-kicker text-muted">Synthetic data</span>
         </div>
         <h1 className="mt-2 font-serif text-3xl leading-[1.1] sm:text-4xl">Engagement interventions: what was tried and what followed</h1>
-        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-soft">
           {andList(s.units)} · {f.teamsCovered} teams · {started}, with verdicts as of that quarter
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-soft">
@@ -374,13 +376,13 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         </div>
       </header>
 
-      <section aria-label="Verdict counts" className="grid grid-cols-2 gap-6 border-b border-line py-8 md:grid-cols-4">
+      <section aria-label="Verdict counts" className="grid grid-cols-2 gap-6 border-b border-line py-8 md:grid-cols-4 print:grid-cols-4 print:py-5">
         {f.verdictCounts.map((v) => (
           <div key={v.label}>
             {v.teams === null ? (
-              <p className="flex h-[44px] items-end font-serif text-xl leading-tight text-muted">Fewer than 4</p>
+              <p className="flex h-13 items-end font-serif text-xl leading-tight text-muted">Fewer than 4</p>
             ) : (
-              <p className="tabular font-serif text-5xl font-semibold leading-none text-ink">{v.teams}</p>
+              <p className="tabular w-fit bg-[linear-gradient(transparent_55%,var(--color-brand-tint-strong)_55%)] font-serif text-5xl font-semibold leading-none text-ink">{v.teams}</p>
             )}
             <p className="mt-2 text-sm leading-snug text-ink-soft">{COUNT_LABEL[v.label]}</p>
           </div>
@@ -404,10 +406,10 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
               {f.byType.map((t) => (
                 <tr key={t.type}>
                   <td className="py-2 pr-3 text-ink">{t.type}</td>
-                  <td className="tabular py-2 text-right text-ink-soft">
+                  <td className="tabular py-2 text-right text-ink">
                     <TeamCount n={t.started} />
                   </td>
-                  <td className="tabular py-2 pl-3 text-right text-ink-soft">
+                  <td className="tabular py-2 pl-3 text-right text-ink">
                     <TeamCount n={t.completedTeams} />
                   </td>
                 </tr>
@@ -435,7 +437,8 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
       <section className="border-t border-line py-8">
         <h2 className="font-serif text-2xl">What improved, what did not, and what to do next</h2>
         <div className="mt-3">{words('results')}</div>
-        <div className="mt-5 overflow-x-auto">
+        {/* On phones the table scrolls edge to edge, so the cut falls at the screen edge. */}
+        <div className="-mx-6 mt-5 overflow-x-auto px-6 sm:mx-0 sm:px-0">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="border-b border-ink text-xs text-ink">
               <tr>
@@ -453,7 +456,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-xs leading-relaxed text-muted">
+        <p className="mt-3 max-w-3xl text-xs leading-relaxed text-muted">
           Tier 2 Before/after uses the team&rsquo;s own baseline; Tier 3 Compared with similar teams. Outcome change is the average intended-outcome result of Tier 3 verdicts.
         </p>
       </section>
@@ -503,9 +506,9 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
                     </td>
                   ) : (
                     <>
-                      <td className="tabular py-2.5 text-right text-ink-soft">{u.teams}</td>
-                      <td className="tabular py-2.5 pl-3 text-right text-ink-soft">{u.onTimeShare === null ? <span className="text-muted">None yet</span> : pct(u.onTimeShare)}</td>
-                      <td className="tabular py-2.5 pl-3 text-right text-ink-soft">{u.carriedOutShare === null ? <span className="text-muted">None yet</span> : pct(u.carriedOutShare)}</td>
+                      <td className="tabular py-2.5 text-right text-ink">{u.teams}</td>
+                      <td className="tabular py-2.5 pl-3 text-right text-ink">{u.onTimeShare === null ? <span className="text-muted">None yet</span> : pct(u.onTimeShare)}</td>
+                      <td className="tabular py-2.5 pl-3 text-right text-ink">{u.carriedOutShare === null ? <span className="text-muted">None yet</span> : pct(u.carriedOutShare)}</td>
                     </>
                   )}
                 </tr>
@@ -527,7 +530,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
 
       <section className="border-t border-line pt-8">
         {words('closing')}
-        <p className="mt-6 text-2xs leading-relaxed text-muted">
+        <p className="mt-6 text-xs leading-relaxed text-muted">
           ImpactLoop · Figures come from fixed rules, each covers at least 4 teams, and no team is named. Only the connecting wording is written or edited.
         </p>
       </section>
@@ -541,14 +544,14 @@ function TeamCount({ n }: { n: number | null }) {
 
 function ResultRow({ t }: { t: TypeFacts }) {
   const recommendation = t.recommendation ? (
-    <span className={cx('inline-block rounded-sm px-2 py-0.5 text-xs font-semibold', RECOMMENDATION_STYLE[t.recommendation])}>{t.recommendation}</span>
+    <span className={cx('inline-flex items-center whitespace-nowrap rounded-sm border border-transparent px-2 py-0.5 text-xs font-semibold leading-5', RECOMMENDATION_STYLE[t.recommendation])}>{t.recommendation}</span>
   ) : (
     <span className="text-xs text-muted">None yet</span>
   )
   if (!t.counts)
     return (
       <tr className="align-top">
-        <td className="py-3 pr-4 font-semibold text-ink">{t.type}</td>
+        <td className="whitespace-nowrap py-3 pr-4 font-semibold text-ink">{t.type}</td>
         <td colSpan={3} className="py-3 pr-4 text-muted">
           {t.verdictTeams === null ? 'Fewer than 4 teams with a verdict' : 'Not shown, so smaller groups cannot be worked out'}
         </td>
@@ -560,22 +563,22 @@ function ResultRow({ t }: { t: TypeFacts }) {
   const oc = t.outcomeChange
   return (
     <tr className="align-top">
-      <td className="py-3 pr-4 font-semibold text-ink">{t.type}</td>
+      <td className="whitespace-nowrap py-3 pr-4 font-semibold text-ink">{t.type}</td>
       <td className="py-3 pr-4 text-ink-soft">
         {VERDICT_LABELS.filter((l) => counts[l] > 0)
           .map((l) => `${counts[l]} ${l.toLowerCase()}`)
           .join(', ')}
-        {t.verdictTeams !== null && <span className="block text-2xs text-muted">from {t.verdictTeams} teams</span>}
+        {t.verdictTeams !== null && <span className="block text-xs text-muted">from {t.verdictTeams} teams</span>}
       </td>
       <td className="py-3 pr-4 text-ink-soft">
         {t.tiers.length === 1 ? `Tier ${t.tiers[0]}` : `Tiers ${andList(t.tiers.map(String))}`}
-        {confidences.length > 0 && <span className="block text-2xs text-muted">{andList(confidences)} confidence</span>}
+        {confidences.length > 0 && <span className="block text-xs text-muted">{andList(confidences)} confidence</span>}
       </td>
       <td className="tabular py-3 text-right text-ink">
         {oc ? (
           <>
             {formatChange(oc.value, outcomeDef(oc.measure)?.decimals ?? 1, oc.unit)}
-            <span className="block text-2xs text-muted">{oc.name.toLowerCase()}</span>
+            <span className="block text-xs text-muted">{oc.name.toLowerCase()}</span>
           </>
         ) : (
           <span className="text-xs text-muted">Fewer than 4 Tier 3 teams</span>
@@ -588,7 +591,7 @@ function ResultRow({ t }: { t: TypeFacts }) {
 
 /** One part of the connecting wording: a paragraph, or a rechecked text box while editing. */
 function Words({ part, text, draft, onChange, problems, quiet }: { part: Part; text: string; draft: Wording | null; onChange: (part: Part, value: string) => void; problems: string[]; quiet: boolean }) {
-  if (!draft) return text ? <p className={quiet ? 'text-sm leading-relaxed text-ink-soft' : 'text-base leading-relaxed text-ink'}>{text}</p> : null
+  if (!draft) return text ? <p className={quiet ? 'max-w-2xl text-sm leading-relaxed text-ink-soft' : 'max-w-2xl text-base leading-relaxed text-ink'}>{text}</p> : null
   const prefix = `${partName(part)}:`
   const own = problems.filter((p) => p.startsWith(prefix)).map((p) => capitalize(p.slice(prefix.length).trim()))
   const count = countWords(draft[part])
@@ -596,7 +599,7 @@ function Words({ part, text, draft, onChange, problems, quiet }: { part: Part; t
   return (
     <div>
       <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
-        <label htmlFor={id} className="eyebrow !text-brand-strong">
+        <label htmlFor={id} className="eyebrow">
           {partName(part)} wording
         </label>
         <span className={cx('text-xs', count > MAX_WORDS ? 'font-semibold text-danger' : 'text-muted')}>
@@ -611,7 +614,7 @@ function Words({ part, text, draft, onChange, problems, quiet }: { part: Part; t
         maxLength={900}
         aria-invalid={own.length > 0}
         aria-describedby={own.length > 0 ? `${id}-problems` : undefined}
-        className={cx('w-full rounded-sm border bg-brand-tint p-3 text-base leading-relaxed text-ink', own.length > 0 ? 'border-danger' : 'border-brand-strong')}
+        className={cx('w-full rounded-t-sm border-0 border-b-2 bg-surface p-3 text-base leading-relaxed text-ink transition-colors', own.length > 0 ? 'border-danger' : 'border-ink-soft focus:border-brand')}
       />
       {own.length > 0 && (
         <ul id={`${id}-problems`} className="mt-1.5 space-y-1 text-sm text-danger">

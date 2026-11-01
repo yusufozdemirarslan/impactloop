@@ -42,7 +42,7 @@ export default function PlaybookPage() {
               value={outcome}
               onChange={setOutcome}
               options={[{ value: 'all', label: 'All intended outcomes' }, ...meta.outcomes.map((o) => ({ value: o.id, label: o.intendedOutcome }))]}
-              className="w-64"
+              className="w-full sm:w-64"
             />
           }
         />
@@ -113,10 +113,9 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
           )
         )}
         <ol className="divide-y divide-line">
-          {rows.map(({ type, cell }, i) => (
+          {rows.map(({ type, cell }) => (
             <TypeRow
               key={type}
-              n={i + 1}
               type={type}
               menu={p.menu.find((m) => m.type === type)}
               cell={cell}
@@ -140,7 +139,7 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
 
       <div className="space-y-8">
         <Card className="p-6">
-          <h2 className="mb-3 font-sans text-sm font-semibold text-ink">Verdict counts by type · {fn}</h2>
+          <h2 className="mb-3 font-sans text-base font-bold text-ink">Verdict counts by type · {fn}</h2>
           {bars.length ? (
             // Axis plus a fixed band per type, so one bar is as thick as five.
             <VerdictBars data={bars} height={34 + bars.length * 37} label={`Verdict counts by type · ${fn}`} />
@@ -155,21 +154,20 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
   )
 }
 
-function TypeRow({ n, type, menu, cell, paused, reason, canLog, canList }: { n: number; type: string; menu?: MenuEntry; cell?: PlaybookCell; paused: boolean; reason?: string; canLog: boolean; canList: boolean }) {
+function TypeRow({ type, menu, cell, paused, reason, canLog, canList }: { type: string; menu?: MenuEntry; cell?: PlaybookCell; paused: boolean; reason?: string; canLog: boolean; canList: boolean }) {
   const shown = !!cell && !cell.suppressed
   const loggable = canLog && menu?.status === 'Active'
   return (
-    <li className="grid grid-cols-[44px_minmax(0,1fr)] gap-3 px-6 py-5 sm:grid-cols-[56px_minmax(0,1fr)] sm:gap-4">
-      <span aria-hidden className={cx('font-serif text-3xl font-semibold leading-none sm:text-4xl', shown ? 'text-brand-strong' : 'text-subtle')}>
-        {String(n).padStart(2, '0')}
-      </span>
+    // Gallup's list rule instead of number badges (menu order is not a ranking): green where the type has verdicts shown.
+    <li className="grid grid-cols-[3px_minmax(0,1fr)] gap-4 px-6 py-5 sm:gap-5">
+      <span aria-hidden className={cx('self-stretch border-l-[3px]', shown ? 'border-brand' : 'border-line-strong')} />
       <div className="min-w-0">
         {menu && (
           <Eyebrow>
             {menu.focusItem} · {measureName(menu.outcome)}
           </Eyebrow>
         )}
-        <h3 className="mt-1 font-serif text-2xl leading-tight text-ink">{type}</h3>
+        <h3 className="mt-1 font-serif text-xl leading-tight text-ink">{type}</h3>
         {cell && !cell.suppressed ? (
           <Counts c={cell} />
         ) : cell?.withdrawn ? (
@@ -226,7 +224,7 @@ function Counts({ c }: { c: PlaybookCell }) {
         {c.overlaps ? ` · ${c.overlaps} with overlapping interventions` : ''}
       </p>
       {/* The line under the bar gives the same counts as text. */}
-      <div className="mt-3 flex h-2.5 overflow-hidden rounded-[1px]" aria-hidden>
+      <div className="mt-3 flex h-2.5 overflow-hidden" aria-hidden>
         {labels.map((l) => (
           <span key={l} className={cx('border-r border-canvas last:border-0', SWATCH[l])} style={{ width: `${(c.counts[l] / total) * 100}%` }} />
         ))}
@@ -264,7 +262,7 @@ function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f
                 {FUNCTIONS.map((f) => {
                   const c = cellOf(type, f)
                   return (
-                    <td key={f} className="tabular px-2 py-2.5 text-ink-soft last:pr-6">
+                    <td key={f} className="tabular whitespace-nowrap px-2 py-2.5 text-ink last:pr-6">
                       {c && !c.suppressed ? `${c.counts['Meaningful improvement']} of ${verdictsIn(c)}` : <span className="text-muted">{c?.withdrawn ? 'Withdrawn' : 'Too few teams'}</span>}
                     </td>
                   )

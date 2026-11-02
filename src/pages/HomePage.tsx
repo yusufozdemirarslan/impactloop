@@ -51,10 +51,16 @@ function WorkHome({ d }: { d: TeamDashboardDto }) {
   return (
     <>
       <Container>
+        {/* A one-word kicker, as Gallup's are; the scope, which can name four units, is a quiet line under the lede (CNT-05). */}
         <PageHeader
-          eyebrow={`Home · ${user.scope}`}
+          eyebrow="Home"
           title={isHrbp ? 'Interventions across your units' : 'Your teams’ interventions'}
-          description={`Verdicts and follow-through as of the ${d.latestQuarter} results.`}
+          description={
+            <>
+              Verdicts and follow-through as of the {d.latestQuarter} results.
+              <span className="mt-1 block text-sm font-normal text-muted">{user.scope}</span>
+            </>
+          }
         />
         {d.startHere && <StartHere example={d.startHere} />}
         <KpiTiles d={d} paused={paused} />

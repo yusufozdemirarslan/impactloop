@@ -30,7 +30,7 @@ These eight take about 9 developer-days. **How we'd know they worked:** a higher
 
 ## For discussion: where we need your advice
 
-1. **What ships before the competition?** The top three take about 5 developer-days. If evaluators come to the demo cold, should the first-run path (R-08) and the Team C explanation (R-07) go first? *Answered by the implementation: all 17 recommendations were built after the audit, one commit each (D36; the full report's implementation log).*
+1. **What ships before the competition?** The top three take about 5 developer-days. If evaluators come to the demo cold, should the first-run path (R-08) and the Team C explanation (R-07) go first? *Answered by the implementation: all 17 recommendations were built after the audit (D36); the full report's implementation log lists each one's commits.*
 2. **Should a recorded check-in be editable (R-02)?** Same-day corrections with a visible history trade some finality for cleaner completion data. *Decided November 1, 2026 (`EXECUTION_PLAN.md` D38, D66): yes, on the same synthetic day. Anyone with the team in scope can undo an answer recorded in the app, then record it again; the earlier answer stays in the change history.*
 3. **Can you help us reach real users?** Our personas are assumptions. A first test could check the requirements' target: at least 8 of 10 testers restate a verdict, its confidence and next step after about 30 seconds. *Still open (November 2, 2026): the chosen route is moderated sessions with about 10 volunteers, with the same request to the Gallup sponsors in parallel (UX-10, D61); no session is recorded yet.*
 

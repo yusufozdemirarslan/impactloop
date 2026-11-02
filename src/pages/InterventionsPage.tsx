@@ -121,9 +121,10 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
         <EmptyState
           title="No interventions logged yet"
           text="Interventions your teams log appear here with whether they were carried out and their current result."
+          // Secondary, as the header's Log intervention is the screen's one primary action (UX-25).
           action={
             user.screens.includes('log') ? (
-              <ButtonLink to="/log" size="sm">
+              <ButtonLink to="/log" variant="secondary" size="sm">
                 <Plus className="h-4 w-4" aria-hidden /> Log intervention
               </ButtonLink>
             ) : undefined

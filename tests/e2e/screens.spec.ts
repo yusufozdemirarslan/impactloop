@@ -110,3 +110,27 @@ test.describe('narrow phone width', () => {
     expect(overflow, `the page is ${overflow}px wider than the screen`).toBeLessThanOrEqual(1)
   })
 })
+
+test('an empty Home or Interventions list offers Log intervention as a secondary button, so the header keeps the one primary action (UX-25)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  // As for teams that have logged nothing yet: no recent results on Home, and an empty intervention list.
+  await page.route('**/api/dashboard', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), recent: [] } })
+  })
+  await page.route('**/api/interventions', (route) => route.fulfill({ json: { interventions: [] } }))
+  for (const [path, empty] of [
+    ['/', 'No results yet'],
+    ['/interventions', 'No interventions logged yet'],
+  ]) {
+    await page.goto(path)
+    const title = page.getByText(empty, { exact: true })
+    await expect(title, path).toBeVisible()
+    const inEmptyState = title.locator('..').getByRole('link', { name: 'Log intervention' })
+    await expect(inEmptyState, path).toHaveCount(1)
+    await expect(inEmptyState, path).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    // Gallup green (#009d4e) fills only the header's Log intervention.
+    const green = await page.getByRole('link', { name: 'Log intervention' }).evaluateAll((links) => links.filter((l) => getComputedStyle(l).backgroundColor === 'rgb(0, 157, 78)').length)
+    expect(green, path).toBe(1)
+  }
+})

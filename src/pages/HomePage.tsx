@@ -215,7 +215,8 @@ function LatestResults({ recent }: { recent: ShownIntervention[] }) {
           className="m-6"
           title="No results yet"
           text="Verdicts and early results appear here once an intervention has survey data from after its start."
-          action={user.screens.includes('log') ? <ButtonLink to="/log" size="sm">Log intervention</ButtonLink> : undefined}
+          // Secondary, as the header's Log intervention is the screen's one primary action (UX-25).
+          action={user.screens.includes('log') ? <ButtonLink to="/log" variant="secondary" size="sm">Log intervention</ButtonLink> : undefined}
         />
       ) : (
         <ul className="divide-y divide-line">

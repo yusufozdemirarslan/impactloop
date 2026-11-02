@@ -8,7 +8,7 @@ import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate, shortDay } from '../lib/format'
 import { wholeDates } from '../lib/wholeDates'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, Select, tabPanelProps, Tabs, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -102,13 +102,28 @@ function Queue({ items, reload, onOpenRisks }: { items: ReviewItemDto[]; reload:
   // Open items first, soonest due first (server order); reviewed items after, newest review first.
   const open = items.filter((i) => i.status === 'Open')
   const reviewed = items.filter((i) => i.status !== 'Open').sort((a, b) => (b.reviewedAt ?? '').localeCompare(a.reviewedAt ?? ''))
+  const list = useRef<HTMLUListElement>(null)
+  const emptyAction = useRef<HTMLButtonElement>(null)
+  // The answer whose review was just saved, and its place in the list: it leaves the list once the queue reloads.
+  const [saved, setSaved] = useState<{ id: number; at: number } | null>(null)
+  const listed = saved !== null && open.some((i) => i.id === saved.id)
+  // Its buttons leave with it, so focus goes to the first button of the open answer now in its place (or the last one),
+  // or to the empty state's button once none is left.
+  useFocusHandoff(listed, {
+    onClose: () => (saved ? list.current?.querySelectorAll(':scope > li')[Math.min(saved.at, open.length - 1)]?.querySelector('button') : null),
+    fallback: emptyAction,
+  })
+  const onSaved = (id: number) => {
+    setSaved({ id, at: open.findIndex((i) => i.id === id) })
+    reload()
+  }
   return (
     <div className="space-y-6">
       {open.length > 0 ? (
         <Card>
-          <ul className="divide-y divide-line">
+          <ul ref={list} className="divide-y divide-line">
             {open.map((i) => (
-              <OpenItem key={i.id} item={i} reload={reload} />
+              <OpenItem key={i.id} item={i} onSaved={() => onSaved(i.id)} />
             ))}
           </ul>
         </Card>
@@ -117,7 +132,7 @@ function Queue({ items, reload, onOpenRisks }: { items: ReviewItemDto[]; reload:
           title="No answers need review"
           text="Flagged, withheld and rule-based-only answers, plus 1 in 10 of the others, appear here."
           action={
-            <Button variant="secondary" size="sm" onClick={onOpenRisks}>
+            <Button ref={emptyAction} variant="secondary" size="sm" onClick={onOpenRisks}>
               Check the risk register
             </Button>
           }
@@ -139,7 +154,7 @@ function Queue({ items, reload, onOpenRisks }: { items: ReviewItemDto[]; reload:
   )
 }
 
-function OpenItem({ item, reload }: { item: ReviewItemDto; reload: () => void }) {
+function OpenItem({ item, onSaved }: { item: ReviewItemDto; onSaved: () => void }) {
   const { meta } = useAuth()
   const [action, setAction] = useState<Action | null>(null)
   const q = item.query
@@ -172,7 +187,7 @@ function OpenItem({ item, reload }: { item: ReviewItemDto; reload: () => void })
         </p>
       )}
       <AnswerBox q={q} />
-      {action && <ReviewForm key={action} item={item} action={action} onCancel={() => setAction(null)} reload={reload} />}
+      {action && <ReviewForm key={action} item={item} action={action} onCancel={() => setAction(null)} onSaved={onSaved} />}
     </li>
   )
 }
@@ -216,7 +231,7 @@ function AnswerBox({ q }: { q: ReviewItemDto['query'] }) {
   )
 }
 
-function ReviewForm({ item, action, onCancel, reload }: { item: ReviewItemDto; action: Action; onCancel: () => void; reload: () => void }) {
+function ReviewForm({ item, action, onCancel, onSaved }: { item: ReviewItemDto; action: Action; onCancel: () => void; onSaved: () => void }) {
   const toast = useToast()
   const [note, setNote] = useState('')
   const [text, setText] = useState(item.query.explanation ?? '')
@@ -233,7 +248,7 @@ function ReviewForm({ item, action, onCancel, reload }: { item: ReviewItemDto; a
         body: { action, explanation: action === 'correct' ? text.trim() : undefined, note: note.trim() || undefined },
       })
       toast(`${r.status}. The asker has a notice.`)
-      reload()
+      onSaved()
     } catch (e) {
       // A correction that fails the answer check comes back as a 400 and is shown next to the text.
       if (action === 'correct' && e instanceof ApiError && e.status === 400) setError(e.message)
@@ -474,6 +489,11 @@ function Withdrawals() {
   const [fn, setFn] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
+  const withdrawButton = useRef<HTMLButtonElement>(null)
+  const submitButton = useRef<HTMLButtonElement>(null)
+  // Withdraw an entry gives way to its form, whose Intervention type takes focus; Withdraw an entry gets it back on Cancel
+  // or once the entry is withdrawn, and a withdrawal that fails returns it to Withdraw entry.
+  useFocusHandoff(adding, { onClose: withdrawButton, busy, onFail: submitButton })
 
   const types = [...new Set(pb.data?.cells.map((c) => c.type) ?? [])]
   const functions = [...new Set(pb.data?.cells.map((c) => c.function) ?? [])]
@@ -536,14 +556,14 @@ function Withdrawals() {
         )}
         {adding ? (
           <div className="mt-3 space-y-3 border-t border-line pt-3">
-            <Select label="Intervention type" value={pickedType} onChange={setType} options={types.map((t) => ({ value: t, label: t }))} />
+            <Select label="Intervention type" value={pickedType} onChange={setType} options={types.map((t) => ({ value: t, label: t }))} autoFocus />
             <Select label="Function" value={pickedFn} onChange={setFn} options={functions.map((f) => ({ value: f, label: f }))} />
             <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
               Reason
               <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="What the reviewers found" className={cx(INPUT, 'h-11 sm:h-10')} />
             </label>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={withdraw} disabled={busy || !pickedType || !pickedFn || reason.trim().length < 3}>
+              <Button ref={submitButton} size="sm" onClick={withdraw} disabled={busy || !pickedType || !pickedFn || reason.trim().length < 3}>
                 {busy ? 'Saving…' : 'Withdraw entry'}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setAdding(false)} disabled={busy}>
@@ -552,7 +572,7 @@ function Withdrawals() {
             </div>
           </div>
         ) : (
-          <Button size="sm" variant="secondary" className="mt-3" onClick={() => setAdding(true)} disabled={types.length === 0}>
+          <Button ref={withdrawButton} size="sm" variant="secondary" className="mt-3" onClick={() => setAdding(true)} disabled={types.length === 0}>
             Withdraw an entry
           </Button>
         )}
@@ -572,6 +592,16 @@ function Withdrawals() {
 
 function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void }) {
   const [editing, setEditing] = useState<string | null>(null)
+  // Each risk's Edit by risk id, and the risk last opened for editing.
+  const editButtons = useRef(new Map<string, HTMLButtonElement>())
+  const edited = useRef<string | null>(null)
+  const edit = (id: string) => {
+    edited.current = id
+    setEditing(id)
+  }
+  // A risk's Edit hides while its edit row is open, whose Likelihood takes focus; that risk's Edit gets it back on Cancel
+  // or once the change is saved.
+  useFocusHandoff(editing !== null, { onClose: () => (edited.current === null ? null : editButtons.current.get(edited.current)) })
   if (!risks.length) return <EmptyState title="The risk register is empty" text="It is seeded from the risk table in the product requirements when ImpactLoop is set up. Ask an administrator to run the setup again." />
   return (
     <Card>
@@ -600,8 +630,12 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
                     </span>
                     {editing !== r.id && (
                       <button
+                        ref={(el) => {
+                          if (el) editButtons.current.set(r.id, el)
+                          else editButtons.current.delete(r.id)
+                        }}
                         type="button"
-                        onClick={() => setEditing(r.id)}
+                        onClick={() => edit(r.id)}
                         aria-label={`Edit ${r.id}, ${r.description}`}
                         className="mt-1 inline-flex min-h-6 items-center gap-1 text-sm font-semibold text-brand-strong hover:underline active:underline"
                       >
@@ -652,6 +686,9 @@ function RiskForm({ risk, onCancel, onSaved }: { risk: RiskDto; onCancel: () => 
   const changes = Object.fromEntries((Object.keys(v) as (keyof RiskEdit)[]).filter((k) => v[k] !== risk[k]).map((k) => [k, v[k]]))
   const statuses = RISK_STATUSES.includes(risk.status) ? RISK_STATUSES : [risk.status, ...RISK_STATUSES]
   const set = (k: keyof RiskEdit) => (value: string) => setV((x) => ({ ...x, [k]: value }))
+  const saveButton = useRef<HTMLButtonElement>(null)
+  // A save that fails keeps the edit row open, and focus that fell to the page while it was busy goes back to Save changes.
+  useFocusHandoff(true, { busy, onFail: saveButton })
 
   const save = async () => {
     setBusy(true)
@@ -671,14 +708,14 @@ function RiskForm({ risk, onCancel, onSaved }: { risk: RiskDto; onCancel: () => 
     <div className="sticky left-0 w-[calc(100vw-3rem)] max-w-5xl px-6 py-4">
       <p className="text-sm font-semibold text-ink">Edit {risk.id}</p>
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <Select label="Likelihood" value={v.likelihood} onChange={set('likelihood')} options={LEVELS.map((l) => ({ value: l, label: l }))} />
+        <Select label="Likelihood" value={v.likelihood} onChange={set('likelihood')} options={LEVELS.map((l) => ({ value: l, label: l }))} autoFocus />
         <Select label="Harm" value={v.harm} onChange={set('harm')} options={LEVELS.map((l) => ({ value: l, label: l }))} />
         <Select label="Status" value={v.status} onChange={set('status')} options={statuses.map((s) => ({ value: s, label: s }))} />
         <DateField label="Last correction test" value={v.lastTest} onChange={set('lastTest')} />
         <DateField label="Review date" value={v.reviewDate} onChange={set('reviewDate')} />
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button size="sm" onClick={save} disabled={busy || Object.keys(changes).length === 0 || !v.lastTest || !v.reviewDate}>
+        <Button ref={saveButton} size="sm" onClick={save} disabled={busy || Object.keys(changes).length === 0 || !v.lastTest || !v.reviewDate}>
           {busy ? 'Saving…' : 'Save changes'}
         </Button>
         <Button size="sm" variant="ghost" onClick={onCancel} disabled={busy}>

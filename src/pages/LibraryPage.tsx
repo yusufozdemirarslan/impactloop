@@ -1,13 +1,13 @@
 // Reference library (FR-20), open to every role. Gallup wording, discussion questions and review
 // questions appear unaltered and attributed; administrators may edit only ImpactLoop's own entries.
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import type { LibraryDto } from '../types'
 import { measureName, outcomeDef } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { plural } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Card, CardHeader, Container, cx, Eyebrow, KeyValue, PageHeader, tabPanelProps, Tabs } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, CardHeader, Container, cx, Eyebrow, KeyValue, PageHeader, tabPanelProps, Tabs, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -154,6 +154,12 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
   const [busy, setBusy] = useState(false)
   const valid = title.trim().length >= 3 && body.trim().length >= 10
   const changed = title.trim() !== e.title || body.trim() !== e.body
+  const editButton = useRef<HTMLButtonElement>(null)
+  const titleField = useRef<HTMLInputElement>(null)
+  const saveButton = useRef<HTMLButtonElement>(null)
+  // Edit hides while the editor is open: Title takes focus, Edit gets it back on Cancel or once the entry is saved, and a
+  // save that fails returns it to Save entry.
+  useFocusHandoff(editing, { onOpen: titleField, onClose: editButton, busy, onFail: saveButton })
 
   const start = () => {
     setTitle(e.title)
@@ -186,7 +192,7 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
         <div className="mt-3 space-y-3">
           <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
             Title
-            <input value={title} onChange={(ev) => setTitle(ev.target.value)} maxLength={80} className={cx(INPUT, 'h-11 sm:h-10')} />
+            <input ref={titleField} value={title} onChange={(ev) => setTitle(ev.target.value)} maxLength={80} className={cx(INPUT, 'h-11 sm:h-10')} />
           </label>
           <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
             Text
@@ -194,7 +200,7 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
           </label>
           <p className="tabular text-xs text-muted">{800 - body.length} characters left.</p>
           <div className="flex flex-wrap gap-3">
-            <Button size="sm" onClick={save} disabled={busy || !valid || !changed}>
+            <Button ref={saveButton} size="sm" onClick={save} disabled={busy || !valid || !changed}>
               {busy ? 'Saving…' : 'Save entry'}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={busy}>
@@ -213,7 +219,7 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
           Entry <span translate="no">{e.id}</span>
         </p>
         {editable && !editing && (
-          <Button size="sm" variant="ghost" className="-my-1.5 -mr-3" onClick={start} aria-label={`Edit ${e.id}, ${e.title}`}>
+          <Button ref={editButton} size="sm" variant="ghost" className="-my-1.5 -mr-3" onClick={start} aria-label={`Edit ${e.id}, ${e.title}`}>
             Edit
           </Button>
         )}

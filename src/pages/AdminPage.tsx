@@ -1,13 +1,13 @@
 // Administration (PRD Section 4, FR-16): the accounts list (one account holds every role, D35), and the
 // quarterly data loads and reset. Administrators see no results data.
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useId, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import type { AdminDataDto, AdminUsersDto, LoadCheck, Role } from '../types'
 import { LOAD_CHECKS, ROLE_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { andList, formatDate, plural, quarterLabel, shortDay } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Chip, Container, cx, PageHeader } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, useFocusHandoff } from '../components/ui/primitives'
 import { ErrorState, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -352,6 +352,17 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
   const latest = attempt ?? d.loads[0]
   const loadedLabel = d.quarters.find((q) => q.id === d.loadedThrough)?.label ?? quarterLabel(d.loadedThrough)
   const canAdd = !!d.next?.prepared
+  const id = useId()
+  const addButton = useRef<HTMLButtonElement>(null)
+  const addConfirm = useRef<HTMLButtonElement>(null)
+  const resetButton = useRef<HTMLButtonElement>(null)
+  const resetConfirm = useRef<HTMLButtonElement>(null)
+  // Each confirmation takes focus to its confirm button, and the button that opened it gets focus back on Cancel or once
+  // the change is made. An attempt to add a quarter shows until the status reloads, which takes Add next quarter away once
+  // no prepared quarter is left, so that confirmation counts as open until then, with Reset data in its place.
+  useFocusHandoff(confirmAdd || attempt !== null, { onOpen: addConfirm, onClose: addButton, fallback: resetButton })
+  // A reset that fails keeps its confirmation open, and focus goes back to its confirm button.
+  useFocusHandoff(confirmReset, { onOpen: resetConfirm, onClose: resetButton, busy: busy === 'reset' })
 
   const addQuarter = async () => {
     setBusy('add')
@@ -403,22 +414,25 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
           {/* A wrapped button fills its row, so the pair reads as a deliberate stack. */}
           <div className="mt-5 flex flex-wrap gap-3 *:grow">
             {canAdd && (
-              <Button onClick={() => setConfirmAdd(true)} disabled={busy !== null || confirmAdd || confirmReset}>
+              <Button ref={addButton} onClick={() => setConfirmAdd(true)} disabled={busy !== null || confirmAdd || confirmReset}>
                 Add next quarter
               </Button>
             )}
-            <Button variant="secondary" onClick={() => setConfirmReset(true)} disabled={busy !== null || confirmReset || confirmAdd}>
+            <Button ref={resetButton} variant="secondary" onClick={() => setConfirmReset(true)} disabled={busy !== null || confirmReset || confirmAdd}>
               Reset data
             </Button>
           </div>
+          {/* The question names each confirmation, and the sentence describes its confirm button, as on "Other" entries. */}
           {confirmAdd && d.next && (
-            <div className="mt-5 border-l-3 border-caution bg-caution-tint px-5 py-4">
-              <p className="text-sm font-semibold text-ink">Add {d.next.label}?</p>
-              <p className="mt-1 text-sm leading-relaxed text-ink">
+            <div role="group" aria-labelledby={`${id}-add`} className="mt-5 border-l-3 border-caution bg-caution-tint px-5 py-4">
+              <p id={`${id}-add`} className="text-sm font-semibold text-ink">
+                Add {d.next.label}?
+              </p>
+              <p id={`${id}-add-means`} className="mt-1 text-sm leading-relaxed text-ink">
                 The current date moves to {formatDate(d.next.arrives)} for everyone, every intervention is reassessed, and every user gets a notice. Only Reset undoes it.
               </p>
               <div className="mt-3 flex flex-wrap gap-3">
-                <Button onClick={addQuarter} disabled={busy !== null}>
+                <Button ref={addConfirm} onClick={addQuarter} disabled={busy !== null} aria-describedby={`${id}-add-means`}>
                   {busy === 'add' ? 'Adding and checking…' : `Add ${d.next.label}`}
                 </Button>
                 <Button variant="secondary" onClick={() => setConfirmAdd(false)} disabled={busy !== null}>
@@ -428,14 +442,16 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
             </div>
           )}
           {confirmReset && (
-            <div className="mt-5 border-l-3 border-caution bg-caution-tint px-5 py-4">
-              <p className="text-sm font-semibold text-ink">Reset to the original data?</p>
-              <p className="mt-1 text-sm leading-relaxed text-ink">
+            <div role="group" aria-labelledby={`${id}-reset`} className="mt-5 border-l-3 border-caution bg-caution-tint px-5 py-4">
+              <p id={`${id}-reset`} className="text-sm font-semibold text-ink">
+                Reset to the original data?
+              </p>
+              <p id={`${id}-reset-means`} className="mt-1 text-sm leading-relaxed text-ink">
                 This restores the original synthetic data and current date, and removes added quarters, leadership summaries, and any interventions, check-ins or menu changes made since.
                 Accounts, the risk register, test reports and audit logs are kept.
               </p>
               <div className="mt-3 flex flex-wrap gap-3">
-                <Button onClick={reset} disabled={busy !== null}>
+                <Button ref={resetConfirm} onClick={reset} disabled={busy !== null} aria-describedby={`${id}-reset-means`}>
                   {busy === 'reset' ? 'Resetting…' : 'Reset data'}
                 </Button>
                 <Button variant="secondary" onClick={() => setConfirmReset(false)} disabled={busy !== null}>

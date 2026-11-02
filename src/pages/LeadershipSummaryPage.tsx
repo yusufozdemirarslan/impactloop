@@ -1,14 +1,14 @@
 // Leadership summary (FR-12). Every figure comes from the fixed rules on the server. HR business
 // partners request a draft, edit only its connecting wording (rechecked on save) and approve it,
 // which freezes it for leaders. Leaders read approved summaries only.
-import { useState, type ReactNode } from 'react'
+import { Fragment, useId, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle, CheckCircle2, Download, FilePlus2, PenLine, Printer } from 'lucide-react'
 import type { Confidence, SummariesDto, SummaryDto, VerdictLabel, Wording } from '../types'
 import { outcomeDef, VERDICT_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { andList, formatChange, formatDate, pct, shortDay } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Chip, Container, cx, Eyebrow, linkButtonClass, PageHeader, Select, type ChipTone } from '../components/ui/primitives'
+import { Button, ButtonLink, Chip, Container, cx, Eyebrow, linkButtonClass, PageHeader, Select, useFocusHandoff, type ChipTone } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 import { TrendChart, VerdictBars } from '../components/charts/charts'
@@ -61,6 +61,12 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [requesting, setRequesting] = useState(false)
   const current = data.summaries.find((x) => x.id === selectedId) ?? data.summaries[0]
+  const newSummary = useRef<HTMLButtonElement>(null)
+  // A requested summary shows once the list reloads, so its request counts as open until then.
+  const pending = selectedId !== null && !data.summaries.some((x) => x.id === selectedId)
+  // New summary gives way to the request form, whose Quarter takes focus; New summary gets it back on Cancel, or once the
+  // requested summary shows.
+  useFocusHandoff(requesting || pending, { onClose: newSummary })
 
   const onCreated = (x: SummaryDto) => {
     setSelectedId(x.id)
@@ -119,7 +125,7 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
         />
       )}
       {isHrbp && !requesting && (
-        <Button variant="secondary" onClick={() => setRequesting(true)}>
+        <Button ref={newSummary} variant="secondary" onClick={() => setRequesting(true)}>
           <FilePlus2 className="h-4 w-4" aria-hidden /> New summary
         </Button>
       )}
@@ -131,7 +137,7 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
       <p className="text-sm font-semibold text-ink">Request a summary</p>
       <p className="mt-1 text-sm text-ink-soft">Figures come from the fixed rules as of the quarter you choose. The connecting wording is drafted for you to check.</p>
       <div className="mt-4">
-        <RequestForm quarters={data.quarters} onCreated={onCreated} onCancel={() => setRequesting(false)} />
+        <RequestForm quarters={data.quarters} onCreated={onCreated} onCancel={() => setRequesting(false)} autoFocus />
       </div>
     </div>
   ) : null
@@ -143,10 +149,14 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
   )
 }
 
-function RequestForm({ quarters, onCreated, onCancel }: { quarters: SummariesDto['quarters']; onCreated: (s: SummaryDto) => void; onCancel?: () => void }) {
+/** autoFocus: the form has just opened from New summary, so its Quarter takes focus. */
+function RequestForm({ quarters, onCreated, onCancel, autoFocus = false }: { quarters: SummariesDto['quarters']; onCreated: (s: SummaryDto) => void; onCancel?: () => void; autoFocus?: boolean }) {
   const toast = useToast()
   const [quarterId, setQuarterId] = useState(quarters[0]?.id ?? '')
   const [busy, setBusy] = useState(false)
+  const request = useRef<HTMLButtonElement>(null)
+  // A request that fails keeps the form, and focus that fell to the page while it was busy goes back to Request summary.
+  useFocusHandoff(true, { busy, onFail: request })
   if (!quarters.length) return <p className="text-sm text-ink-soft">No quarter's data has arrived yet, so there is nothing to summarize.</p>
   const submit = async () => {
     setBusy(true)
@@ -162,8 +172,8 @@ function RequestForm({ quarters, onCreated, onCancel }: { quarters: SummariesDto
   }
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <Select label="Quarter" value={quarterId} onChange={setQuarterId} options={quarters.map((q) => ({ value: q.id, label: q.label }))} className="w-40" />
-      <Button onClick={submit} disabled={busy || !quarterId}>
+      <Select label="Quarter" value={quarterId} onChange={setQuarterId} options={quarters.map((q) => ({ value: q.id, label: q.label }))} className="w-40" autoFocus={autoFocus} />
+      <Button ref={request} onClick={submit} disabled={busy || !quarterId}>
         {busy ? 'Drafting…' : 'Request summary'}
       </Button>
       {onCancel && (
@@ -190,6 +200,18 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState<'save' | 'approve' | null>(null)
   const editable = canManage && s.status === 'Draft'
+  const id = useId()
+  const editButton = useRef<HTMLButtonElement>(null)
+  const saveButton = useRef<HTMLButtonElement>(null)
+  const approveButton = useRef<HTMLButtonElement>(null)
+  const freezeButton = useRef<HTMLButtonElement>(null)
+  const download = useRef<HTMLAnchorElement>(null)
+  // Edit wording gives way to Cancel and Save wording: the Intro wording takes focus, Edit wording gets it back when the
+  // editor closes, and a save that fails returns it to Save wording.
+  useFocusHandoff(draft !== null, { onOpen: () => document.getElementById('wording-intro'), onClose: editButton, busy: busy === 'save', onFail: saveButton })
+  // Approve for leaders waits while its confirmation shows: Approve and freeze takes focus, and Approve for leaders gets it
+  // back on Cancel or a failed approval, or Download once the approved summary no longer offers approval.
+  useFocusHandoff(confirming, { onOpen: freezeButton, onClose: approveButton, fallback: download })
 
   const fail = (e: unknown, fallback: string) => {
     const list = problemsOf(e)
@@ -255,34 +277,35 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
           {draft ? <p className="max-w-xl text-sm text-ink-soft">Only the connecting wording can change. Figures stay fixed, and your edits are rechecked when you save.</p> : left}
         </div>
         <div className="flex flex-wrap gap-3">
+          {/* Keyed, so the swap replaces the buttons: a reused one would keep focus under another name (Edit wording as Cancel). */}
           {draft ? (
-            <>
+            <Fragment key="editing">
               <Button variant="secondary" onClick={cancelEdit} disabled={busy !== null}>
                 Cancel
               </Button>
-              <Button onClick={save} disabled={busy !== null}>
+              <Button ref={saveButton} onClick={save} disabled={busy !== null}>
                 <CheckCircle2 className="h-4 w-4" aria-hidden /> {busy === 'save' ? 'Checking…' : 'Save wording'}
               </Button>
-            </>
+            </Fragment>
           ) : (
-            <>
+            <Fragment key="reading">
               {editable && (
-                <Button variant="secondary" onClick={startEdit} disabled={busy !== null}>
+                <Button ref={editButton} variant="secondary" onClick={startEdit} disabled={busy !== null}>
                   <PenLine className="h-4 w-4" aria-hidden /> Edit wording
                 </Button>
               )}
               {editable && (
-                <Button onClick={() => setConfirming(true)} disabled={confirming || busy !== null}>
+                <Button ref={approveButton} onClick={() => setConfirming(true)} disabled={confirming || busy !== null}>
                   <CheckCircle2 className="h-4 w-4" aria-hidden /> Approve for leaders
                 </Button>
               )}
-              <a href={`/api/summaries/${s.id}/download`} download className={LINK_BUTTON}>
+              <a ref={download} href={`/api/summaries/${s.id}/download`} download className={LINK_BUTTON}>
                 <Download className="h-4 w-4" aria-hidden /> Download
               </a>
               <Button variant="secondary" onClick={() => window.print()}>
                 <Printer className="h-4 w-4" aria-hidden /> Print
               </Button>
-            </>
+            </Fragment>
           )}
         </div>
       </div>
@@ -290,13 +313,16 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
       {extra}
 
       {confirming && (
-        <div className="no-print mx-auto mb-6 flex max-w-240 flex-wrap items-center justify-between gap-4 border-l-3 border-brand bg-brand-tint px-5 py-4">
-          <p className="max-w-2xl text-sm leading-relaxed text-ink">Approving freezes this summary with your name and today&rsquo;s date and notifies leaders. It cannot be edited afterwards.</p>
+        // The confirmation's sentence names the group and describes Approve and freeze, as on "Other" entries.
+        <div role="group" aria-labelledby={`${id}-approval`} className="no-print mx-auto mb-6 flex max-w-240 flex-wrap items-center justify-between gap-4 border-l-3 border-brand bg-brand-tint px-5 py-4">
+          <p id={`${id}-approval`} className="max-w-2xl text-sm leading-relaxed text-ink">
+            Approving freezes this summary with your name and today&rsquo;s date and notifies leaders. It cannot be edited afterwards.
+          </p>
           <div className="flex flex-wrap gap-3">
             <Button variant="secondary" onClick={() => setConfirming(false)} disabled={busy !== null}>
               Cancel
             </Button>
-            <Button onClick={approve} disabled={busy !== null}>
+            <Button ref={freezeButton} onClick={approve} disabled={busy !== null} aria-describedby={`${id}-approval`}>
               {busy === 'approve' ? 'Approving…' : 'Approve and freeze'}
             </Button>
           </div>

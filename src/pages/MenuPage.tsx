@@ -5,7 +5,7 @@ import { measureName, type MenuDto } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Chip, Container, cx, PageHeader } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -46,6 +46,10 @@ export default function MenuPage() {
   const state = useApi<MenuDto>('/menu')
   const canEdit = user.role === 'hrbp'
   const [adding, setAdding] = useState(false)
+  const addButton = useRef<HTMLButtonElement>(null)
+  // Add option hides while its form is open, whose Name takes focus; Add option gets it back on Cancel or once the option
+  // is added.
+  useFocusHandoff(adding, { onClose: addButton })
 
   // Menu changes also refresh the metadata the logging form reads its options from.
   const menuChanged = (message: string) => {
@@ -63,7 +67,7 @@ export default function MenuPage() {
           description="Teams log one of these options or “Other.” Options are team-wide and never change the survey. Adding, editing, or retiring an option never alters past entries."
           actions={
             canEdit && state.data && !adding ? (
-              <Button onClick={() => setAdding(true)}>
+              <Button ref={addButton} onClick={() => setAdding(true)}>
                 <Plus className="h-4 w-4" aria-hidden /> Add option
               </Button>
             ) : null
@@ -80,6 +84,7 @@ export default function MenuPage() {
                   <div className="p-5 sm:p-6">
                     <OptionForm
                       taken={data.menu.map((m) => m.type)}
+                      autoFocus
                       onCancel={() => setAdding(false)}
                       onSaved={(message) => {
                         setAdding(false)
@@ -113,6 +118,16 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
   const [editing, setEditing] = useState<number | null>(null)
   const [busy, setBusy] = useState<number | null>(null)
   const outcomeName = (id: string) => meta.outcomes.find((o) => o.id === id)?.intendedOutcome ?? measureName(id)
+  // Each row's Edit by option id, and the option last opened for editing.
+  const editButtons = useRef(new Map<number, HTMLButtonElement>())
+  const edited = useRef<number | null>(null)
+  const edit = (id: number) => {
+    edited.current = id
+    setEditing(id)
+  }
+  // A row's Edit gives way to its edit row, whose first field takes focus; that row's Edit gets it back on Cancel or once
+  // the change is saved.
+  useFocusHandoff(editing !== null, { onClose: () => (edited.current === null ? null : editButtons.current.get(edited.current)) })
 
   const setStatus = async (m: Option) => {
     const status = m.status === 'Retired' ? 'Active' : 'Retired'
@@ -172,6 +187,7 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
                     <p className="mb-4 text-base font-semibold text-ink">Edit {m.type}</p>
                     <OptionForm
                       option={m}
+                      autoFocus
                       onCancel={() => setEditing(null)}
                       onSaved={(message) => {
                         setEditing(null)
@@ -195,7 +211,16 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
                     <Chip tone={m.status === 'Retired' ? 'outline' : 'neutral'}>{m.status}</Chip>
                     {canEdit && (
                       <div className="mt-2 flex flex-col items-start gap-1">
-                        <button type="button" onClick={() => setEditing(m.id)} aria-label={`Edit ${m.type}`} className={rowAction}>
+                        <button
+                          ref={(el) => {
+                            if (el) editButtons.current.set(m.id, el)
+                            else editButtons.current.delete(m.id)
+                          }}
+                          type="button"
+                          onClick={() => edit(m.id)}
+                          aria-label={`Edit ${m.type}`}
+                          className={rowAction}
+                        >
                           Edit
                         </button>
                         <button
@@ -220,8 +245,20 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
   )
 }
 
-/** Add a menu option, or edit one (its name stays fixed). */
-function OptionForm({ option, taken = [], onCancel, onSaved }: { option?: Option; taken?: string[]; onCancel: () => void; onSaved: (message: string) => void }) {
+/** Add a menu option, or edit one (its name stays fixed). With autoFocus, its first field takes focus when it opens. */
+function OptionForm({
+  option,
+  taken = [],
+  autoFocus = false,
+  onCancel,
+  onSaved,
+}: {
+  option?: Option
+  taken?: string[]
+  autoFocus?: boolean
+  onCancel: () => void
+  onSaved: (message: string) => void
+}) {
   const { meta } = useAuth()
   const [type, setType] = useState('')
   const [description, setDescription] = useState(option?.description ?? '')
@@ -231,6 +268,9 @@ function OptionForm({ option, taken = [], onCancel, onSaved }: { option?: Option
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const items = meta.items.filter((i) => i.id !== 'Q00')
+  const submitButton = useRef<HTMLButtonElement>(null)
+  // A save that fails keeps the form open, and focus that fell to the page while it was busy goes back to the save button.
+  useFocusHandoff(true, { busy: saving, onFail: submitButton })
 
   const problem = () => {
     const name = type.trim()
@@ -282,13 +322,14 @@ function OptionForm({ option, taken = [], onCancel, onSaved }: { option?: Option
       {!option && (
         <label className="block max-w-md">
           <span className={labelCls}>Name</span>
-          <input value={type} onChange={(e) => setType(e.target.value)} maxLength={60} placeholder="For example: Peer feedback circles" className={cx(control, 'h-11 sm:h-10')} />
+          <input value={type} onChange={(e) => setType(e.target.value)} maxLength={60} placeholder="For example: Peer feedback circles" autoFocus={autoFocus} className={cx(control, 'h-11 sm:h-10')} />
         </label>
       )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <label className="block">
           <span className={labelCls}>What the team does</span>
-          <textarea rows={3} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} className={cx(control, 'py-2')} />
+          {/* An edited option keeps its name, so this is its first field. */}
+          <textarea rows={3} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} autoFocus={autoFocus && !!option} className={cx(control, 'py-2')} />
         </label>
         <label className="block">
           <span className={labelCls}>Definition of done</span>
@@ -327,7 +368,7 @@ function OptionForm({ option, taken = [], onCancel, onSaved }: { option?: Option
       </div>
       {error && <Alert>{error}</Alert>}
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={saving}>
+        <Button ref={submitButton} type="submit" disabled={saving}>
           {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
           {option ? 'Save changes' : 'Add option'}
         </Button>

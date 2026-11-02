@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { ChevronRight, EyeOff, Search } from 'lucide-react'
 
@@ -192,6 +192,39 @@ export function useEdgeFade(ref: { current: HTMLElement | null }): [CSSPropertie
   return [{ maskImage: mask, WebkitMaskImage: mask }, update]
 }
 
+/** A control that focus can move to: a ref, or a function that finds it at that moment (a row's button, a field by id). */
+export type FocusTarget = RefObject<HTMLElement | null> | (() => HTMLElement | null | undefined)
+
+const targetOf = (target?: FocusTarget) => (typeof target === 'function' ? target() : target?.current) ?? null
+
+/**
+ * Keeps keyboard focus with a panel that a control opens, so it never falls to the page when that control hides or
+ * disables itself (A11Y-01), as the reviewer modes and "Other" entries do. When `open` turns true, focus moves to `onOpen`
+ * (the panel's confirm button or first field; a form that mounts with the panel may focus its own first field instead).
+ * When it turns false, focus goes back to `onClose`, the control that opened the panel, or to `fallback` once that control
+ * is gone, as after a success that removes it. When `busy` ends with the panel still open (a failed save), it goes back to
+ * `onFail`, by default `onOpen`. Only focus that fell to the page, or that still sits on the control that opened the
+ * panel (a disabled button keeps it until the next frame), moves: focus the reader has put elsewhere stays there.
+ */
+export function useFocusHandoff(
+  open: boolean,
+  { onOpen, onClose, fallback, busy = false, onFail = onOpen }: { onOpen?: FocusTarget; onClose?: FocusTarget; fallback?: FocusTarget; busy?: boolean; onFail?: FocusTarget },
+) {
+  const last = useRef({ open, busy })
+  useEffect(() => {
+    const was = last.current
+    last.current = { open, busy }
+    const active = document.activeElement
+    const fell = !active || active === document.body
+    if (open && !was.open) {
+      if (fell || active === targetOf(onClose)) targetOf(onOpen)?.focus()
+    } else if (!open && was.open) {
+      if (fell) (targetOf(onClose) ?? targetOf(fallback))?.focus()
+    } else if (open && was.busy && !busy && fell) targetOf(onFail)?.focus()
+    // The targets are refs or finders, read when focus moves.
+  }, [open, busy])
+}
+
 /** Where each key moves from a tab; the arrows wrap around. */
 const TAB_KEYS: Record<string, (from: number, last: number) => number> = {
   ArrowRight: (from, last) => (from === last ? 0 : from + 1),
@@ -263,12 +296,28 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
   )
 }
 
-export function Select({ label, value, onChange, options, className }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; className?: string }) {
+/** A labeled select; with autoFocus it takes focus when it appears, as the first field of a panel that has just opened. */
+export function Select({
+  label,
+  value,
+  onChange,
+  options,
+  className,
+  autoFocus,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  options: { value: string; label: string }[]
+  className?: string
+  autoFocus?: boolean
+}) {
   return (
     <label className={cx('flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft', className)}>
       {label}
       <select
         value={value}
+        autoFocus={autoFocus}
         onChange={(e) => onChange(e.target.value)}
         className="h-11 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand sm:h-10 sm:text-sm"
       >

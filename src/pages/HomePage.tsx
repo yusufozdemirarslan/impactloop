@@ -150,7 +150,7 @@ function NoticeIcon({ kind }: { kind: string }) {
   if (kind === 'overdue') return <ClipboardCheck className="h-4 w-4 text-caution" aria-hidden />
   if (kind === 'not-carried-out') return <Ban className="h-4 w-4 text-caution" aria-hidden />
   if (kind === 'completion-unknown') return <CircleHelp className="h-4 w-4 text-caution" aria-hidden />
-  if (kind === 'uncategorized') return <Tag className="h-4 w-4 text-info" aria-hidden />
+  if (kind === 'uncategorized') return <Tag className="h-4 w-4 text-muted" aria-hidden />
   return <AlertCircle className="h-4 w-4 text-caution" aria-hidden />
 }
 
@@ -249,9 +249,9 @@ function ResultRow({ iv }: { iv: ShownIntervention }) {
           {a.confidence ? (
             <ConfidenceMeter confidence={a.confidence} size="sm" />
           ) : (
-            a.earliestVerdictDate && <p className="text-xs text-muted">Earliest verdict {formatShortDate(a.earliestVerdictDate)}</p>
+            a.earliestVerdictDate && <p className="tabular text-xs text-muted">Earliest verdict {formatShortDate(a.earliestVerdictDate)}</p>
           )}
-          <p className="mt-1 text-xs text-muted">Started {formatShortDate(iv.startDate)}</p>
+          <p className="tabular mt-1 text-xs text-muted">Started {formatShortDate(iv.startDate)}</p>
         </div>
       </Link>
     </li>
@@ -326,7 +326,6 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
         <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-2xs font-medium uppercase tracking-kicker text-brand-strong">
           <span className="group-open:hidden">Show</span>
           <span className="hidden group-open:inline">Hide</span>
-          <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
         </span>
       </summary>
       {rows.length === 0 ? (
@@ -454,7 +453,7 @@ function UnitCard({ u }: { u: Unit }) {
       <p className="text-xs font-semibold text-muted">Unit</p>
       <h2 className="mt-1 font-serif text-2xl leading-tight">{u.unitName}</h2>
       {u.teamsWithInterventions === null ? (
-        <div className="mt-6 flex items-start gap-3 border-l-3 border-subtle bg-surface p-4">
+        <div className="mt-6 flex items-start gap-3 bg-surface p-4">
           <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
           <p className="text-sm text-ink-soft">
             <span className="font-semibold text-ink">Not shown: fewer than 4 teams.</span> Unit figures appear once at least 4 of its {u.teams} teams have an intervention

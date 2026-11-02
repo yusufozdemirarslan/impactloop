@@ -29,6 +29,26 @@ const CHECK_LABELS: Record<(typeof LOAD_CHECKS)[number], string> = {
 const CHECKS = LOAD_CHECKS.map((check) => [check, CHECK_LABELS[check]] as const)
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 const day = (iso: string) => iso.slice(0, 10)
+/** Names joined as andList joins them, each kept on one line; `tail` stays on the last name's line, so no line starts with it. */
+const namesOnOneLine = (names: string[], tail = ''): ReactNode =>
+  names.map((n, i) => (
+    <Fragment key={n}>
+      {i > 0 && (i === names.length - 1 ? ' and ' : ', ')}
+      <span className="whitespace-nowrap">
+        {n}
+        {i === names.length - 1 && tail}
+      </span>
+    </Fragment>
+  ))
+/** "Team C" or "Teams C and G", with the word kept on the first id's line. */
+const teamIds = (ids: string[]): ReactNode => (
+  <>
+    <span className="whitespace-nowrap">
+      {ids.length === 1 ? 'Team' : 'Teams'} {ids[0]}
+    </span>
+    {andList(ids).slice(ids[0].length)}
+  </>
+)
 
 export default function AdminPage() {
   const data = useApi<AdminDataDto>('/admin/data')
@@ -89,12 +109,18 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
     if (x.role === 'hrbp') {
       const names = u.units.filter((n) => x.unitIds.includes(n.id)).map((n) => n.name)
       const teams = u.teams.filter((t) => x.unitIds.includes(t.unitId)).length
-      const managed = x.allRoles && x.teamIds.length ? `; as manager, ${x.teamIds.length === 1 ? 'Team' : 'Teams'} ${andList(x.teamIds)}` : ''
-      return names.length ? `${andList(names)} · ${plural(teams, 'team')}${managed}` : <span className="text-caution">No units linked</span>
+      return names.length ? (
+        <>
+          {namesOnOneLine(names, ` · ${plural(teams, 'team')}`)}
+          {x.allRoles && x.teamIds.length > 0 && <>; as manager, {teamIds(x.teamIds)}</>}
+        </>
+      ) : (
+        <span className="text-caution">No units linked</span>
+      )
     }
     if (x.role === 'manager') {
       const ids = u.teams.filter((t) => x.teamIds.includes(t.id)).map((t) => t.id)
-      return ids.length ? `${ids.length === 1 ? 'Team' : 'Teams'} ${andList(ids)}` : <span className="text-caution">No teams linked</span>
+      return ids.length ? teamIds(ids) : <span className="text-caution">No teams linked</span>
     }
     if (x.role === 'leader') return 'Steering committee · all units, unit level only'
     if (x.role === 'reviewer') return 'People analytics · all units'
@@ -196,7 +222,17 @@ function SitesAndTeams({ u }: { u: AdminUsersDto }) {
             return (
               <div key={n.id}>
                 <h3 className="text-base font-semibold text-ink">{n.name}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-ink-soft">{teams.length ? teams.join(', ') : 'No teams yet'}</p>
+                {/* Each team name stays on one line ("Team G" never splits); lines break after a comma. */}
+                <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+                  {teams.length
+                    ? teams.map((t, i) => (
+                        <Fragment key={t}>
+                          {i > 0 && ', '}
+                          <span className="whitespace-nowrap">{t}</span>
+                        </Fragment>
+                      ))
+                    : 'No teams yet'}
+                </p>
               </div>
             )
           })}

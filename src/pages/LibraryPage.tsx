@@ -186,7 +186,7 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
         <div className="mt-3 space-y-3">
           <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
             Title
-            <input value={title} onChange={(ev) => setTitle(ev.target.value)} maxLength={80} className={cx(INPUT, 'h-10')} />
+            <input value={title} onChange={(ev) => setTitle(ev.target.value)} maxLength={80} className={cx(INPUT, 'h-11 sm:h-10')} />
           </label>
           <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
             Text

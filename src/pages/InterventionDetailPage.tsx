@@ -19,7 +19,7 @@ type HistoryEntry = InterventionDetailDto['history'][number]
 
 // Gallup's field, as Select and SearchField draw it; 16 px text on phones so the browser does not zoom in.
 const fieldClass = 'flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft'
-const inputClass = 'h-10 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand sm:text-sm'
+const inputClass = 'h-11 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand sm:h-10 sm:text-sm'
 
 /** FR-05 to FR-10 and FR-14: one intervention's result, chart, next step and history. */
 export default function InterventionDetailPage() {
@@ -154,7 +154,7 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
   )
 }
 
-/** The approved side-column card: what was logged (FR-02), the completion the rules found, and the status. */
+/** The side column's details: what was logged (FR-02), the completion the rules found, and the status. */
 function DetailsCard({ d }: { d: InterventionDetailDto }) {
   const { user } = useAuth()
   const iv = d.intervention
@@ -254,13 +254,24 @@ function NotReportable({ a, teamName }: { a: ShownAssessment; teamName: string }
 
 // ---------------------------------------------------------------- check-ins (FR-03)
 
-function checkInSummary(d: InterventionDetailDto) {
+function checkInSummary(d: InterventionDetailDto): ReactNode {
   if (!d.checkIns.length) return 'None scheduled'
   const recorded = d.checkIns.filter((c) => c.recordedDate).length
   if (d.intervention.status !== 'Active') return `${recorded} recorded, check-ins ended`
   const next = d.checkIns.find((c) => !c.recordedDate && !c.overdue)
   const overdue = d.checkIns.filter((c) => c.overdue).length
-  return `${recorded} recorded${next ? `, next due ${formatShortDate(next.dueDate)}` : ''}${overdue ? ` · ${overdue} overdue` : ''}`
+  // The title breaks before the date, never inside it (narrow phones split "Nov 2," from "2026").
+  return (
+    <>
+      {recorded} recorded
+      {next && (
+        <>
+          , next due <span className="whitespace-nowrap">{formatShortDate(next.dueDate)}</span>
+        </>
+      )}
+      {overdue > 0 && ` · ${overdue} overdue`}
+    </>
+  )
 }
 
 function CheckInList({ d }: { d: InterventionDetailDto }) {
@@ -291,7 +302,7 @@ function CheckInList({ d }: { d: InterventionDetailDto }) {
               <CheckInIcon c={c} />
               <span className="text-ink">{c.recordedDate ? c.response : c.overdue ? (active ? 'Overdue' : 'Not recorded') : 'Upcoming'}</span>
             </span>
-            <span className="flex items-center gap-2 whitespace-nowrap text-muted">
+            <span className="tabular flex items-center gap-2 whitespace-nowrap text-muted">
               {c.late && (
                 <Chip tone="caution">
                   Late

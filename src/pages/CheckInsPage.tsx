@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { CheckCircle2, ChevronDown, Loader2 } from 'lucide-react'
+import { CheckCircle2, Loader2 } from 'lucide-react'
 import { daysBetween } from '../../shared/dates'
 import { CHECK_IN_RESPONSES, LATE_DAYS, type CheckInResponse, type CheckInRowDto, type CheckInsDto } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
@@ -188,7 +188,6 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
               <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-2xs font-medium uppercase tracking-kicker text-brand-strong">
                 <span className="group-open:hidden">Show</span>
                 <span className="hidden group-open:inline">Hide</span>
-                <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
               </span>
             </summary>
             <div className="border-t border-line">

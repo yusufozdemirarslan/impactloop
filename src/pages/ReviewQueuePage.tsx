@@ -271,7 +271,7 @@ function ReviewForm({ item, action, onCancel, reload }: { item: ReviewItemDto; a
       <label htmlFor={`${id}-note`} className="mt-3 block text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
         Note to the asker <span className="font-normal text-muted">(optional)</span>
       </label>
-      <input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={400} className={cx(INPUT, 'mt-1.5 h-10 w-full')} />
+      <input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={400} className={cx(INPUT, 'mt-1.5 h-11 w-full sm:h-10')} />
       <div className="mt-4 flex flex-wrap gap-2">
         <Button size="sm" onClick={submit} disabled={busy || (action === 'correct' && text.trim().length < 10)}>
           {busy ? 'Saving…' : t.submit}
@@ -539,7 +539,7 @@ function Withdrawals() {
             <Select label="Function" value={pickedFn} onChange={setFn} options={functions.map((f) => ({ value: f, label: f }))} />
             <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
               Reason
-              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="What the reviewers found" className={cx(INPUT, 'h-10')} />
+              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="What the reviewers found" className={cx(INPUT, 'h-11 sm:h-10')} />
             </label>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={withdraw} disabled={busy || !pickedType || !pickedFn || reason.trim().length < 3}>
@@ -692,7 +692,7 @@ function DateField({ label, value, onChange }: { label: string; value: string; o
   return (
     <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
       {label}
-      <input type="date" value={value} onChange={(e) => onChange(e.target.value)} required className={cx(INPUT, 'h-10')} />
+      <input type="date" value={value} onChange={(e) => onChange(e.target.value)} required className={cx(INPUT, 'h-11 sm:h-10')} />
     </label>
   )
 }

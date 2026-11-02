@@ -25,6 +25,8 @@ export function TierBadge({ a }: { a: ShownAssessment }) {
 }
 
 const LEVELS: Confidence[] = ['Low', 'Moderate', 'High']
+/** The meter's three bars, rising 4 px a step from 10 px. */
+const BAR_HEIGHTS = ['h-2.5', 'h-3.5', 'h-4.5']
 /** `sm` keeps the label below the verdict's weight in result rows. */
 export function ConfidenceMeter({ confidence, showLabel = true, size = 'md' }: { confidence?: Confidence; showLabel?: boolean; size?: 'sm' | 'md' }) {
   if (!confidence) return <span className="text-xs text-muted">No confidence level: no verdict</span>
@@ -33,7 +35,7 @@ export function ConfidenceMeter({ confidence, showLabel = true, size = 'md' }: {
     <span className="inline-flex items-center gap-2" aria-label={`${confidence} confidence`}>
       <span className="flex items-end gap-0.75" aria-hidden>
         {[1, 2, 3].map((i) => (
-          <span key={i} className={cx('w-1.25', i <= n ? 'bg-ink' : 'bg-line-strong')} style={{ height: 6 + i * 4 }} />
+          <span key={i} className={cx('w-1.25', BAR_HEIGHTS[i - 1], i <= n ? 'bg-ink' : 'bg-line-strong')} />
         ))}
       </span>
       {showLabel && <span className={cx('whitespace-nowrap font-semibold', size === 'sm' ? 'text-xs text-ink-soft' : 'text-sm text-ink')}>{confidence} confidence</span>}
@@ -119,7 +121,11 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
               <li key={m}>{m}</li>
             ))}
           </ul>
-          {a.earliestVerdictDate && <p className="mt-2 text-sm font-semibold text-ink">Earliest verdict date: {formatDate(a.earliestVerdictDate)}</p>}
+          {a.earliestVerdictDate && (
+            <p className="mt-2 text-sm font-semibold text-ink">
+              Earliest verdict date: <span className="whitespace-nowrap">{formatDate(a.earliestVerdictDate)}</span>
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -161,7 +167,7 @@ export function DiscussionQuestions({ discussion, reviewQuestions, notice }: { d
       <ol className="mt-3 space-y-2">
         {reviewQuestions.map((q, i) => (
           <li key={q} className="flex gap-3 text-base text-ink">
-            <span className="font-serif text-lg leading-6 text-brand-strong">{i + 1}</span>
+            <span className="font-serif text-lg font-semibold leading-6 text-ink-soft">{i + 1}</span>
             <span className="font-serif italic">&ldquo;{q}&rdquo;</span>
           </li>
         ))}

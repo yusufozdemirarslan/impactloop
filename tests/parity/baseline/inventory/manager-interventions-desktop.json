@@ -126,7 +126,7 @@
  {
   "tag": "button",
   "role": "tab",
-  "name": "All3",
+  "name": "All 3",
   "attributes": {
    "type": "button",
    "role": "tab",
@@ -139,7 +139,7 @@
  {
   "tag": "button",
   "role": "tab",
-  "name": "With a verdict2",
+  "name": "With a verdict 2",
   "attributes": {
    "type": "button",
    "role": "tab",
@@ -152,7 +152,7 @@
  {
   "tag": "button",
   "role": "tab",
-  "name": "No verdict yet0",
+  "name": "No verdict yet 0",
   "attributes": {
    "type": "button",
    "role": "tab",
@@ -165,7 +165,7 @@
  {
   "tag": "button",
   "role": "tab",
-  "name": "Needs attention1",
+  "name": "Needs attention 2",
   "attributes": {
    "type": "button",
    "role": "tab",
@@ -178,7 +178,7 @@
  {
   "tag": "button",
   "role": "tab",
-  "name": "Stopped or final1",
+  "name": "Stopped or final 1",
   "attributes": {
    "type": "button",
    "role": "tab",

@@ -39,11 +39,11 @@
   - link "Manage menu":
     - /url: /menu
   - tablist "Result filter":
-    - tab "All85" [selected]
-    - tab "With a verdict53"
-    - tab "No verdict yet21"
-    - tab "Needs attention13"
-    - tab "Stopped or final32"
+    - tab "All 85" [selected]
+    - tab "With a verdict 53"
+    - tab "No verdict yet 21"
+    - tab "Needs attention 13"
+    - tab "Stopped or final 32"
   - text: Team
   - searchbox "Team"
   - text: Result
@@ -69,7 +69,7 @@
     - option "Workload rebalancing"
     - option "Work-schedule redesign"
     - option "Other"
-  - tabpanel "All85":
+  - tabpanel "All 85":
     - table:
       - rowgroup:
         - row "Team Intervention Focus item · intended outcome Started Carried out? Current result":

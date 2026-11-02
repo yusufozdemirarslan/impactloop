@@ -29,9 +29,9 @@
   - heading "Keep answers accurate and safe" [level=1]
   - paragraph: Flagged, withheld and rule-based-only answers, plus a random 1 in 10 of the others, are reviewed within three working days. Askers see the outcome in their notices.
   - tablist "Review sections":
-    - tab "Answers to review0" [selected]
-    - tab "Risk register11"
-  - tabpanel "Answers to review0":
+    - tab "Answers to review 0" [selected]
+    - tab "Risk register 11"
+  - tabpanel "Answers to review 0":
     - paragraph: No answers need review
     - paragraph: Flagged, withheld and rule-based-only answers, plus 1 in 10 of the others, appear here.
     - button "Check the risk register"

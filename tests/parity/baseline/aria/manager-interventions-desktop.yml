@@ -35,11 +35,11 @@
   - heading "Logged interventions" [level=1]
   - paragraph: Every intervention you can see, listed by team, then start date.
   - tablist "Result filter":
-    - tab "All3" [selected]
-    - tab "With a verdict2"
-    - tab "No verdict yet0"
-    - tab "Needs attention1"
-    - tab "Stopped or final1"
+    - tab "All 3" [selected]
+    - tab "With a verdict 2"
+    - tab "No verdict yet 0"
+    - tab "Needs attention 2"
+    - tab "Stopped or final 1"
   - text: Result
   - combobox "Result":
     - option "All results" [selected]
@@ -53,7 +53,7 @@
     - option "Weekly one-on-ones"
     - option "Recognition routine"
     - option "Other"
-  - tabpanel "All3":
+  - tabpanel "All 3":
     - table:
       - rowgroup:
         - row "Team Intervention Focus item · intended outcome Started Carried out? Current result Confidence":

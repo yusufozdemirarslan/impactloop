@@ -157,7 +157,10 @@ export function StatTile({ label, value, sub, link, linkText }: { label: string;
 /** The id of the tab that shows a panel's content for one value (ids hold no spaces). */
 export const tabId = (panelId: string, value: string) => `${panelId}-tab-${value.replace(/\s+/g, '-')}`
 
-/** Makes an element the panel a Tabs list controls, named by the chosen tab (R-17); nothing while no tab list shows. */
+/**
+ * Makes an element the panel a Tabs list controls, named by the chosen tab (R-17); nothing while no tab list shows. It
+ * gets no tab stop of its own: WAI-ARIA suggests one, WCAG does not ask for it, and it would add a focus ring (A11Y-11).
+ */
 export const tabPanelProps = (panelId: string, value: string, shown = true): { role?: string; id?: string; 'aria-labelledby'?: string } =>
   shown ? { role: 'tabpanel', id: panelId, 'aria-labelledby': tabId(panelId, value) } : {}
 
@@ -289,7 +292,14 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
           )}
         >
           {o.label}
-          {o.count !== undefined && <span className="tabular ml-1.5 font-normal text-muted">{o.count}</span>}
+          {/* A hidden space sets the count apart, so the tab (and the panel it names) reads "With a verdict 53", not
+              "With a verdict53"; the margin keeps the look (A11Y-11). */}
+          {o.count !== undefined && (
+            <span className="tabular ml-1.5 font-normal text-muted">
+              <span className="sr-only">{' '}</span>
+              {o.count}
+            </span>
+          )}
         </button>
       ))}
     </div>

@@ -31,14 +31,18 @@ test('the interventions view tabs move with the arrow keys, keeping the view in 
   await page.goto('/interventions')
   const tabs = page.getByRole('tablist', { name: 'Result filter' }).getByRole('tab')
   await expect(tabs).toHaveCount(5)
+  // Each count follows its tab's name after a space screen readers hear: "With a verdict 53", not "With a verdict53" (A11Y-11).
+  for (const [i, name] of ['All', 'With a verdict', 'No verdict yet', 'Needs attention', 'Stopped or final'].entries()) await expect(tabs.nth(i)).toHaveAccessibleName(new RegExp(`^${name} \\d+$`))
   const entries = await page.evaluate(() => window.history.length)
   await tabs.first().focus()
   await page.keyboard.press('ArrowRight')
   await expect(page).toHaveURL(/\/interventions\?view=verdicts$/)
   await expect(tabs.nth(1)).toBeFocused()
   await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
-  // The tab's name includes its count.
-  await expect(page.getByRole('tabpanel', { name: /^With a verdict/ })).toBeVisible()
+  // The panel takes the chosen tab's name, count included, and no tab stop of its own.
+  const panel = page.getByRole('tabpanel', { name: /^With a verdict \d+$/ })
+  await expect(panel).toBeVisible()
+  await expect(panel).not.toHaveAttribute('tabindex')
   await page.keyboard.press('End')
   await expect(page).toHaveURL(/\/interventions\?view=ended$/)
   await page.keyboard.press('Home')

@@ -1,9 +1,9 @@
 // Checks on the parity records that need no browser (tests/parity/records.ts): which axe rules got worse, the guard on
-// Administration's real-clock sign-in date, and the Playwright runs npm run parity:rerecord makes, matched the way
-// Playwright matches a filter (a case-insensitive pattern tested against "project file title").
+// Administration's real-clock sign-in date, when a run records, and the Playwright runs npm run parity:rerecord makes,
+// matched the way Playwright matches a filter (a case-insensitive pattern tested against "project file title").
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { axeUpdate, fixedViolations, literalSignInDates, newViolations, rerecordRuns, type Violation } from '../../tests/parity/records'
+import { axeUpdate, fixedViolations, literalSignInDates, newViolations, recording, rerecordEnv, rerecordRuns, type Violation } from '../../tests/parity/records'
 
 const ARIA = new URL('../parity/baseline/aria/', import.meta.url)
 const SCREENS = ['hrbp-home', 'hrbp-ask', 'hrbp-ask-verdict', 'hrbp-ask-decline', 'hrbp-log', 'hrbp-log-problems', 'hrbp-menu', 'admin-menu', 'admin-admin', 'hrbp-intervention-IL-1042']
@@ -82,6 +82,14 @@ describe("Administration's sign-in date in a record", () => {
 })
 
 describe('the re-record command', () => {
+  it('is the only way a parity run records: a PARITY_UPDATE left in a shell compares (npm run test:parity)', () => {
+    expect(recording({})).toBe(false)
+    expect(recording({ PARITY_UPDATE: '1' })).toBe(false)
+    expect(recording({ PARITY_RERECORD: '1' })).toBe(false)
+    expect(recording(rerecordEnv({ PATH: 'bin' }))).toBe(true)
+    expect(rerecordEnv({ PATH: 'bin' })).toEqual({ PATH: 'bin', PARITY_UPDATE: '1', PARITY_RERECORD: '1' })
+  })
+
   it('refuses an empty list and a screen it does not know', () => {
     expect(() => rerecordRuns([], SCREENS)).toThrow(/Name the screens to re-record/)
     expect(() => rerecordRuns(['hrbp-home', 'hrbp-homes', 'ask'], SCREENS)).toThrow(/No screen called hrbp-homes, ask\./)

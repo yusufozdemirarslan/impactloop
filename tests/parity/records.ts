@@ -1,8 +1,22 @@
 // Checks on the parity records that need no browser: which axe rules a screen made worse or better than its record,
-// the guard on Administration's sign-in date, and which Playwright runs re-record a set of screens (npm run
-// parity:rerecord). support.ts and rerecord.ts use them; tests/unit/parity-records.test.ts covers them.
+// the guard on Administration's sign-in date, which Playwright runs re-record a set of screens (npm run
+// parity:rerecord), and when a run records at all. support.ts, rerecord.ts and scripts/step-env.ts use them;
+// tests/unit/parity-records.test.ts covers them.
 import { CURRENT_DATE } from '../../server/data/generator'
 import { formatShortDate } from '../../shared/dates'
+
+/** The variables that make a parity run record instead of compare. npm run parity:rerecord sets both (rerecordEnv). */
+export const RECORD_VARIABLES = ['PARITY_UPDATE', 'PARITY_RERECORD']
+
+/**
+ * Whether a parity run records instead of comparing: only a run that npm run parity:rerecord starts, with both record
+ * variables set. A PARITY_UPDATE left in a shell after a manual run never records, so npm run test:parity compares, and
+ * npm test also leaves both variables out of its steps (scripts/step-env.ts).
+ */
+export const recording = (env: Record<string, string | undefined>) => env.PARITY_UPDATE === '1' && env.PARITY_RERECORD === '1'
+
+/** The environment of a Playwright run that npm run parity:rerecord starts: it records the screens it is filtered to. */
+export const rerecordEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({ ...env, PARITY_UPDATE: '1', PARITY_RERECORD: '1' })
 
 export interface Violation {
   id: string

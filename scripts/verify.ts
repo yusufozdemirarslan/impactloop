@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process'
 import { freemem } from 'node:os'
 import { screenChanges } from './screen-changes'
+import { recordVariablesIn, stepEnv } from './step-env'
 
 const full = process.argv.includes('full')
 
@@ -18,6 +19,16 @@ if (freeGb < LOW_MEMORY_GB) {
       '  - run one check at a time: never parity, end-to-end and the eval together;',
       '  - check free memory in PowerShell: (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB',
     ].join('\n'),
+  )
+}
+
+// A PARITY_UPDATE left in the shell after a manual parity run would make the parity step re-record every screen and pass:
+// every step runs without the record variables (scripts/step-env.ts), and this says so.
+const leftOver = recordVariablesIn(process.env)
+if (leftOver.length) {
+  const one = leftOver.length === 1
+  console.warn(
+    `\n${leftOver.join(' and ')} ${one ? 'is' : 'are'} set in this shell. Every step runs without ${one ? 'it' : 'them'}, so parity compares and never re-records (npm run parity:rerecord re-records, D63). Clear ${one ? 'it' : 'them'} in PowerShell: ${leftOver.map((v) => `Remove-Item Env:${v}`).join('; ')}`,
   )
 }
 
@@ -61,7 +72,7 @@ const results: { step: string; ok: boolean; seconds: number }[] = []
 for (const [step, cmd, env] of steps) {
   console.log(`\n=== ${step}: ${cmd}`)
   const started = Date.now()
-  const r = spawnSync(cmd, { shell: true, stdio: 'inherit', env: { ...process.env, ...env } })
+  const r = spawnSync(cmd, { shell: true, stdio: 'inherit', env: stepEnv(process.env, env) })
   results.push({ step, ok: r.status === 0, seconds: Math.round((Date.now() - started) / 1000) })
   if (r.status !== 0) console.log(`--- ${step} FAILED`)
 }

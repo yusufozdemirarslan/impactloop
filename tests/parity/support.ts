@@ -13,10 +13,10 @@ import { expect, type Page } from '@playwright/test'
 import { DEMO_ACCOUNTS } from '../../server/services/accounts'
 import type { Role } from '../../shared/domain'
 import { BELL } from '../e2e/fixtures'
-import { axeUpdate, fixedViolations, literalSignInDates, newViolations, type Violation } from './records'
+import { axeUpdate, fixedViolations, literalSignInDates, newViolations, recording, type Violation } from './records'
 
-/** PARITY_UPDATE=1 records instead of comparing. npm run parity:rerecord sets it for the screens it names; never set it for a whole run. */
-export const UPDATE = process.env.PARITY_UPDATE === '1'
+/** Records instead of comparing, only in the runs npm run parity:rerecord starts for the screens it names (records.ts). */
+export const UPDATE = recording(process.env)
 export const DEMO = DEMO_ACCOUNTS[0]
 /** Conversations stored in fixtures/ask-conversations.json: a Team C verdict and a declined question. */
 export const CONVERSATION = { verdict: 'a87dfcae-74b8-4342-a043-05c64e7f2743', decline: '5019a4c9-dcb8-46c0-b706-3e18fc4f8f00' }
@@ -195,8 +195,8 @@ export async function axeViolations(page: Page): Promise<Violation[]> {
 const SIGN_IN_DATE = `Administration's "Last sign-in" date is literal in this record, so it fails from the next day: restore the pattern the committed record uses (design-review/BASELINE.md)`
 
 /**
- * Records (PARITY_UPDATE=1) or checks one screen: its whole-page ARIA snapshot must match exactly (deep-equal: any
- * control or text added, removed, renamed or moved fails), its inventory must be identical, and axe must find as many
+ * Records (a re-record run, UPDATE) or checks one screen: its whole-page ARIA snapshot must match exactly (deep-equal:
+ * any control or text added, removed, renamed or moved fails), its inventory must be identical, and axe must find as many
  * failing elements per rule as its record: more is a regression, and fewer means the record must come down with the
  * fix (a ratchet, ENG-19). A re-record never raises an axe count: a screen with a rule worse than its record keeps that
  * record and fails (D63). Either way, a record holding a real-clock sign-in date fails.

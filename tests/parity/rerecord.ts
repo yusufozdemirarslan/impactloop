@@ -1,14 +1,14 @@
 // Re-records the parity records of the screens an approved change touches (D62, D63), and no others:
 //   npm run parity:rerecord -- <screen keys>      e.g. npm run parity:rerecord -- hrbp-menu manager-home-desktop
 // A key is a screen in support.ts (both sizes) or one record (hrbp-menu-phone); login and welcome are the notice
-// project's records. Each run is Playwright with PARITY_UPDATE=1, filtered to those tests and without project
-// dependencies, on a freshly seeded parity database. A screen with more axe violations than its record keeps that
+// project's records. Each run is Playwright with the record variables set (records.ts, rerecordEnv), filtered to those
+// tests and without project dependencies, on a freshly seeded parity database. A screen with more axe violations than its record keeps that
 // record and fails, since axe counts may only go down. It then prints which records changed. Review that diff, check
 // that npm run test:parity passes, and commit the records on their own: test(parity): re-record <screens> for <ID>.
 import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { rerecordRuns, type Run } from './records'
+import { rerecordEnv, rerecordRuns, type Run } from './records'
 import { SCREENS } from './support'
 
 const keys = process.argv.slice(2)
@@ -28,7 +28,7 @@ for (const run of runs) {
   console.log(`\n=== Re-recording ${run.records.join(', ')}`)
   if (run.projects.includes('notice')) console.log('    (one notice test per size records both the sign-in page and the data-use notice)')
   const args = ['test', '-c', config, ...run.projects.map((p) => `--project=${p}`), '--no-deps', ...(run.grep ? ['-g', run.grep] : [])]
-  const r = spawnSync(process.execPath, [cli, ...args], { stdio: 'inherit', env: { ...process.env, PARITY_UPDATE: '1' } })
+  const r = spawnSync(process.execPath, [cli, ...args], { stdio: 'inherit', env: rerecordEnv(process.env) })
   if (r.status !== 0) failed = true
 }
 

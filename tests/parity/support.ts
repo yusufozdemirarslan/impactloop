@@ -12,7 +12,7 @@ import axe from 'axe-core'
 import { expect, type Page } from '@playwright/test'
 import { DEMO_ACCOUNTS } from '../../server/services/accounts'
 import type { Role } from '../../shared/domain'
-import { literalSignInDates, newViolations, type Violation } from './records'
+import { fixedViolations, literalSignInDates, newViolations, type Violation } from './records'
 
 /** PARITY_UPDATE=1 records instead of comparing. npm run parity:rerecord sets it for the screens it names; never set it for a whole run. */
 export const UPDATE = process.env.PARITY_UPDATE === '1'
@@ -194,8 +194,9 @@ const SIGN_IN_DATE = `Administration's "Last sign-in" date is literal in this re
 
 /**
  * Records (PARITY_UPDATE=1) or checks one screen: its whole-page ARIA snapshot must match exactly (deep-equal: any
- * control or text added, removed, renamed or moved fails), its inventory must be identical, and axe may find no
- * violation the baseline did not have. Either way, a record holding a real-clock sign-in date fails.
+ * control or text added, removed, renamed or moved fails), its inventory must be identical, and axe must find as many
+ * failing elements per rule as its record: more is a regression, and fewer means the record must come down with the
+ * fix (a ratchet, ENG-19). Either way, a record holding a real-clock sign-in date fails.
  */
 export async function checkScreen(page: Page, name: string) {
   await freeze(page)
@@ -213,5 +214,7 @@ export async function checkScreen(page: Page, name: string) {
   expect.soft(literalSignInDates(aria), `${name}: ${SIGN_IN_DATE}`).toEqual([])
   await expect.soft(page.locator('body'), `${name}: ARIA snapshot`).toMatchAriaSnapshot(`- /children: deep-equal\n${aria}`)
   expect.soft(controls, `${name}: interactive elements`).toEqual(JSON.parse(baseline.read('inventory', `${name}.json`)) as Control[])
-  expect.soft(newViolations(violations, JSON.parse(baseline.read('axe', `${name}.json`)) as Violation[]), `${name}: axe violations beyond the baseline`).toEqual([])
+  const recorded = JSON.parse(baseline.read('axe', `${name}.json`)) as Violation[]
+  expect.soft(newViolations(violations, recorded), `${name}: axe violations beyond the baseline`).toEqual([])
+  expect.soft(fixedViolations(violations, recorded), `${name}: fewer axe violations than its record, so lower the record with the fix: npm run parity:rerecord -- ${name}`).toEqual([])
 }

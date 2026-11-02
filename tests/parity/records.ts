@@ -1,6 +1,6 @@
-// Checks on the parity records that need no browser: which axe rules a screen made worse, the guard on Administration's
-// sign-in date, and which Playwright runs re-record a set of screens (npm run parity:rerecord). support.ts and
-// rerecord.ts use them; tests/unit/parity-records.test.ts covers them.
+// Checks on the parity records that need no browser: which axe rules a screen made worse or better than its record,
+// the guard on Administration's sign-in date, and which Playwright runs re-record a set of screens (npm run
+// parity:rerecord). support.ts and rerecord.ts use them; tests/unit/parity-records.test.ts covers them.
 import { CURRENT_DATE } from '../../server/data/generator'
 import { formatShortDate } from '../../shared/dates'
 
@@ -13,6 +13,17 @@ export interface Violation {
 
 /** Rules with more failing elements than the record had (a rule absent from the record had none). */
 export const newViolations = (now: Violation[], before: Violation[]) => now.filter((v) => v.nodes > (before.find((b) => b.id === v.id)?.nodes ?? 0))
+
+/**
+ * Rules with fewer failing elements than the record had (none, for a rule that no longer fails). The screen improved, so
+ * its record must come down in the same change; a record left high would let the gain be lost again unnoticed. With
+ * newViolations this holds every rule's count to its record: axe counts only go down, and only on purpose (ENG-19).
+ */
+export const fixedViolations = (now: Violation[], before: Violation[]) =>
+  before.flatMap((b) => {
+    const nodes = now.find((v) => v.id === b.id)?.nodes ?? 0
+    return nodes < b.nodes ? [{ id: b.id, recorded: b.nodes, now: nodes }] : []
+  })
 
 /**
  * Administration shows each account's last sign-in, stamped on the real clock, so its records match that date with a

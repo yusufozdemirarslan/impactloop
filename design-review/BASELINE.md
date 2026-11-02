@@ -61,3 +61,5 @@ The records were frozen for the redesign: a difference means a change in what a 
 | `label-content-name-mismatch` (serious) | The account button: visible initials "JE", name "Jordan Ellery, …", on every signed-in screen | 86 | No: it needs a different accessible name |
 | `target-size` (serious) | Menu's Edit and Retire icon buttons; two small links on a manager's Home | 22 | Yes: larger hit areas |
 | `scrollable-region-focusable` (serious) | Wide tables that scroll sideways on phones (Administration, Menu, Leadership summary) | 4 | No: it needs a new keyboard stop |
+
+The redesign fixed every `target-size` element (22 to 0), but three records still allowed them. Those records (hrbp-menu at both sizes, manager-home-desktop) were lowered on November 1, 2026, and the check now fails when a screen has fewer failing elements for a rule than its record, as well as more, so a fixed rule cannot come back unnoticed (ENG-19).

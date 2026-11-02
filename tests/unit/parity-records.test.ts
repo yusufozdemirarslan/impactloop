@@ -3,7 +3,7 @@
 // Playwright matches a filter (a case-insensitive pattern tested against "project file title").
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { literalSignInDates, newViolations, rerecordRuns, type Violation } from '../../tests/parity/records'
+import { fixedViolations, literalSignInDates, newViolations, rerecordRuns, type Violation } from '../../tests/parity/records'
 
 const ARIA = new URL('../parity/baseline/aria/', import.meta.url)
 const SCREENS = ['hrbp-home', 'hrbp-ask', 'hrbp-ask-verdict', 'hrbp-ask-decline', 'hrbp-log', 'hrbp-log-problems', 'hrbp-menu', 'admin-menu', 'admin-admin', 'hrbp-intervention-IL-1042']
@@ -27,6 +27,25 @@ describe('axe against a record', () => {
     expect(newViolations([rule('label-content-name-mismatch', 1), rule('target-size', 3)], before).map((v) => v.id)).toEqual(['target-size'])
     expect(newViolations([rule('label-content-name-mismatch', 1), rule('color-contrast', 1)], before).map((v) => v.id)).toEqual(['color-contrast'])
     expect(newViolations([rule('target-size', 1)], before)).toEqual([])
+  })
+
+  it('reports a rule with fewer failing elements than recorded, or none, so the record comes down with the fix (ratchet)', () => {
+    const before = [rule('label-content-name-mismatch', 1), rule('target-size', 10)]
+    expect(fixedViolations([rule('label-content-name-mismatch', 1)], before)).toEqual([{ id: 'target-size', recorded: 10, now: 0 }])
+    expect(fixedViolations([rule('label-content-name-mismatch', 1), rule('target-size', 4)], before)).toEqual([{ id: 'target-size', recorded: 10, now: 4 }])
+    expect(fixedViolations([], before)).toEqual([
+      { id: 'label-content-name-mismatch', recorded: 1, now: 0 },
+      { id: 'target-size', recorded: 10, now: 0 },
+    ])
+  })
+
+  it('passes a screen whose counts match its record, even when the failing elements moved', () => {
+    const before = [rule('label-content-name-mismatch', 1)]
+    const moved = [{ ...rule('label-content-name-mismatch', 1), targets: ['.pl-1'] }]
+    expect(newViolations(moved, before)).toEqual([])
+    expect(fixedViolations(moved, before)).toEqual([])
+    // A rule that got worse is newViolations' to report, not the ratchet's.
+    expect(fixedViolations([rule('label-content-name-mismatch', 2)], before)).toEqual([])
   })
 })
 

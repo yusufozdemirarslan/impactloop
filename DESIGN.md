@@ -113,13 +113,14 @@ These rules apply to type throughout:
 - **Container:** `max-w-page` 1232 px, as on gallup.com. Side padding is 24 px, and none from 1280 px.
 - **Header:** a 36 px utility bar, then a 52 px nav, as on gallup.com. The page's scroll padding clears the sticky header, so a jump to a field or section lands below it.
 - **Motion:** color and background transitions of 150 ms with `ease-standard`. Nothing slides, fades in on load or lifts on hover. `prefers-reduced-motion` turns all transitions and animations off (`global.css`).
+- **Press:** touch screens never hover (Tailwind applies `hover:` only on devices that can), so every hover style has an `active:` twin that shows the same change while a finger is down: the hover fill or rule on buttons, rows, summaries and toggles (toggles also take a gray fill), and the hover color on text links and tabs.
 
 ## Components
 
 | Component | Gallup treatment |
 |---|---|
 | Utility bar | White, with a 1 px bottom rule. Items are 11 px tracked capitals separated by thin rules. Help and Demo role sit at the right. |
-| Main navigation | White with a 1 px rule and the nav shadow. Items are 14 px regular black; the current item has a 3 px green underline. |
+| Main navigation | White with a 1 px rule and the nav shadow. Items are 14 px regular black; the current item has a 3 px green underline. Where the row scrolls sideways (below lg), a mouse or trackpad gets a thin scrollbar; touch screens hide it. |
 | Primary button | Gallup green fill (`brand`) with black text (5.9:1), and 12 px medium tracked capitals. Hover turns it white with a green border. |
 | Secondary button | White with a 1 px green border and black text, in the same capitals. Hover adds a gray fill. |
 | Inverse button | On a dark band: white with the green border and black text, so a screen keeps one solid green button. |
@@ -145,7 +146,7 @@ These follow Gallup News:
 
 - **Focus and context:** the focus series is `chart-team` green; comparison and context are grays, dashed or dotted as their keys say.
 - **Gridlines:** light horizontal gridlines only. No vertical gridlines, and no axis lines except the baseline.
-- **Labels:** direct labels where possible (values in or beside bars). Legends use square swatches, above the chart and left-aligned.
+- **Labels:** direct labels where possible (values in or beside bars). Legends use square swatches, above the chart and left-aligned. A count shows in its bar segment wherever its digits fit (7 px a digit, plus 2 px a side). A verdict bar chart narrower than 360 px (a phone) gives its category names a 120 px column instead of 160 px, so short segments keep their counts, as long as every name still fits its own row (`src/lib/chartLabels.ts`).
 - **Type:** the title is 16 px bold sans. Ticks and labels are 12 px with tabular figures, in `muted`; category labels are 12 px in `ink`.
 - **Titles and sources:** a title names the measure in plain words, as FR-09's fixed, plainly labeled charts require; the verdict or answer beside the chart states the finding. There is no "Source:" line: a method caption under the chart, where there is one, does that job, and the synthetic-data label is global (FR-26). FR-09 takes precedence over the redesign prompt's finding-stating titles and source notes (D68).
 - **Wrapped labels:** labels that wrap (bar categories, and "After quarters" in the shaded band) are HTML in a `foreignObject`, so the browser wraps them in the real font. Recharts' own word measuring can read a stale 16 px style in Chrome and keeps those widths for the session.

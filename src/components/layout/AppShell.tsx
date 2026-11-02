@@ -81,7 +81,7 @@ function RoleSwitch() {
           type="button"
           onClick={apply}
           disabled={busy}
-          className="h-6 rounded-sm border border-brand bg-brand px-2 font-medium text-ink transition-colors hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-6 rounded-sm border border-brand bg-brand px-2 font-medium text-ink transition-colors hover:bg-canvas active:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
         >
           Switch
         </button>
@@ -110,7 +110,7 @@ function UtilityBar() {
         <Link
           to="/library"
           className={cx(
-            'inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 no-underline hover:text-brand-strong hover:no-underline lg:border-l lg:border-line-strong lg:pl-5',
+            'inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 no-underline hover:text-brand-strong hover:no-underline active:text-brand-strong lg:border-l lg:border-line-strong lg:pl-5',
             pathname.startsWith('/library') && (user.role === 'hrbp' || user.role === 'manager') ? 'text-brand-strong' : 'text-ink',
           )}
         >
@@ -229,7 +229,7 @@ function UserMenu() {
           <p className="text-sm text-muted">{user.roleLabel}</p>
           <p className="mt-2 text-sm text-ink-soft">{user.scope}</p>
           <p className="mt-4 text-sm text-ink-soft">ImpactLoop information never feeds ratings, rankings, or pay.</p>
-          <button onClick={signOut} className="mt-2 inline-flex min-h-6 items-center text-sm font-semibold text-brand-strong transition-colors hover:text-brand-hover hover:underline">
+          <button onClick={signOut} className="mt-2 inline-flex min-h-6 items-center text-sm font-semibold text-brand-strong transition-colors hover:text-brand-hover hover:underline active:text-brand-hover active:underline">
             Sign out
           </button>
         </div>
@@ -245,7 +245,8 @@ function TopNav() {
   const { user } = useAuth()
   const { pathname } = useLocation()
   const navRef = useRef<HTMLElement>(null)
-  // On phones the nav scrolls sideways; its edges fade where more items wait, as the tab rows do.
+  // On phones the nav scrolls sideways; its edges fade where more items wait, as the tab rows do. Touch screens hide its
+  // scrollbar; a mouse or trackpad (pointer: fine) gets a thin one, so a narrow desktop window can scroll it by dragging.
   const [fade] = useEdgeFade(navRef)
   // The header's Log shortcut steps back to the secondary style where the page has its own primary action, and on the
   // not-found and not-available pages, whose one primary action leads home, so each screen keeps one primary action.
@@ -274,7 +275,7 @@ function TopNav() {
           ref={navRef}
           style={fade}
           aria-label="Main"
-          className="relative order-last -mx-6 flex h-11 w-[calc(100%+3rem)] items-center gap-5 overflow-x-auto border-t border-line px-6 [scrollbar-width:none] lg:order-none lg:mx-0 lg:h-auto lg:w-auto lg:min-w-0 lg:flex-1 lg:gap-3.5 lg:self-stretch lg:border-t-0 lg:px-0 xl:gap-5"
+          className="relative order-last -mx-6 flex h-11 w-[calc(100%+3rem)] items-center gap-5 overflow-x-auto border-t border-line px-6 [scrollbar-width:none] pointer-fine:[scrollbar-color:var(--color-line-strong)_transparent] pointer-fine:[scrollbar-width:thin] lg:order-none lg:mx-0 lg:h-auto lg:w-auto lg:min-w-0 lg:flex-1 lg:gap-3.5 lg:self-stretch lg:border-t-0 lg:px-0 xl:gap-5"
         >
           {items.map((n) => (
             <NavLink
@@ -282,7 +283,7 @@ function TopNav() {
               to={n.to}
               end={n.to === '/'}
               className={({ isActive }) =>
-                cx('flex h-full shrink-0 items-center whitespace-nowrap border-b-3 pt-0.75 text-sm text-ink no-underline transition-colors hover:no-underline focus-visible:-outline-offset-2', isActive ? 'border-brand' : 'border-transparent hover:border-line-strong')
+                cx('flex h-full shrink-0 items-center whitespace-nowrap border-b-3 pt-0.75 text-sm text-ink no-underline transition-colors hover:no-underline focus-visible:-outline-offset-2', isActive ? 'border-brand' : 'border-transparent hover:border-line-strong active:border-line-strong')
               }
             >
               {n.label}
@@ -297,7 +298,7 @@ function TopNav() {
               title="Log intervention"
               className={cx(
                 'ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-sm border border-brand px-2.5 text-xs font-medium uppercase tracking-kicker text-ink no-underline transition-colors hover:no-underline xl:px-3.5',
-                quietLog ? 'bg-canvas hover:bg-surface' : 'bg-brand hover:bg-canvas',
+                quietLog ? 'bg-canvas hover:bg-surface active:bg-surface' : 'bg-brand hover:bg-canvas active:bg-surface',
               )}
             >
               <Plus className="h-4 w-4" aria-hidden /> <span className="hidden xl:inline">Log intervention</span>

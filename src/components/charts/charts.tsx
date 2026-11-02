@@ -1,3 +1,4 @@
+import { Fragment, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import {
   Bar,
   BarChart,
@@ -17,6 +18,7 @@ import {
 } from 'recharts'
 import type { InterventionChart, VerdictLabel } from '../../types'
 import { beforeAfterTable, chartValue, trendTable, verdictTable, type ChartTableData } from '../../lib/chartTables'
+import { CHAR_WIDTH, LABEL_INSET, labelColumn, segmentLabelFits } from '../../lib/chartLabels'
 
 // Colors come only from theme tokens (src/styles/theme.css).
 const C = {
@@ -234,22 +236,50 @@ const VERDICT_LABEL_INK: Record<VerdictLabel, string> = {
   Decline: C.canvas,
 }
 
-/** A category label flush left under the legend, as on Gallup News, wrapping inside the label column. */
-function CategoryTick({ y, payload }: { y?: number; payload?: { value: string } }) {
+/** An element's width, kept current as it resizes; 0 until it is measured (before the first paint). */
+function useWidth(ref: RefObject<HTMLElement | null>) {
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => setWidth(el.clientWidth)
+    measure()
+    const resized = new ResizeObserver(measure)
+    resized.observe(el)
+    return () => resized.disconnect()
+  }, [ref])
+  return width
+}
+
+/**
+ * A category label flush left under the legend, as on Gallup News, wrapping inside the label column. Lines break between
+ * words, never at a word's own hyphen ("Weekly / one-on-ones", not "Weekly one-on- / ones"); a word wider than the
+ * column may still break where the browser can.
+ */
+function CategoryTick({ y, payload, labelWidth }: { y?: number; payload?: { value: string }; labelWidth: number }) {
   if (y === undefined) return null
   // Centred on its bar and wrapped by the browser, as the band label above.
   return (
-    <foreignObject x={0} y={y - 18} width={152} height={36} className="overflow-visible">
-      <div className="flex h-full items-center text-xs leading-tight text-ink">{payload?.value}</div>
+    <foreignObject x={0} y={y - 18} width={labelWidth} height={36} className="overflow-visible">
+      <div className="flex h-full items-center text-xs leading-tight text-ink">
+        <span>
+          {(payload?.value ?? '').split(' ').map((word, i) => (
+            <Fragment key={i}>
+              {i > 0 && ' '}
+              <span className={word.length * CHAR_WIDTH <= labelWidth ? 'whitespace-nowrap' : undefined}>{word}</span>
+            </Fragment>
+          ))}
+        </span>
+      </div>
     </foreignObject>
   )
 }
 
-/** A count centered in its bar segment; a segment too narrow for the number shows none (the table has every count). */
+/** A count centered in its bar segment, wherever its digits fit; a narrower segment shows none (the table has every count). */
 const segmentLabel = (fill: string) =>
   function SegmentLabel({ x, y, width, height, value }: LabelProps) {
     const [left, top, w, h] = [x, y, width, height].map(Number)
-    if (!value || w < 18) return null
+    if (!value || !segmentLabelFits(Number(value), w)) return null
     return (
       <text x={left + w / 2} y={top + h / 2} fill={fill} fontSize={12} fontWeight={600} textAnchor="middle" dominantBaseline="central">
         {value}
@@ -273,17 +303,21 @@ export function VerdictKey({ labels }: { labels: VerdictLabel[] }) {
 /** Verdict counts by intervention type (playbook, playbook answers and the leadership summary); `label` captions its table. */
 export function VerdictBars({ data, height = 220, label }: { data: ({ name: string } & Record<VerdictLabel, number | null>)[]; height?: number; label: string }) {
   const labels = Object.keys(VERDICT_COLORS) as VerdictLabel[]
+  const box = useRef<HTMLDivElement>(null)
+  const width = useWidth(box)
+  // Phones get a narrower label column, so short segments keep room for their counts (src/lib/chartLabels.ts).
+  const column = labelColumn(width, height, data.map((d) => d.name))
   return (
     <div>
       {/* The key and the drawing are for sighted readers; the table gives the same counts, one row per bar (R-17). */}
       <div aria-hidden className="tabular">
         <VerdictKey labels={labels} />
-        <div style={{ height }} className="mt-2">
+        <div ref={box} style={{ height }} className="mt-2">
           <ResponsiveContainer width="100%" height="100%">
             {/* Gallup News bars: no gridlines or value axis; each segment carries its count. */}
             <BarChart accessibilityLayer={false} data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 8 }} barCategoryGap={10}>
               <XAxis type="number" allowDecimals={false} hide domain={[0, 'dataMax']} />
-              <YAxis type="category" dataKey="name" width={160} tick={<CategoryTick />} tickLine={false} axisLine={false} />
+              <YAxis type="category" dataKey="name" width={column} tick={<CategoryTick labelWidth={column - LABEL_INSET} />} tickLine={false} axisLine={false} />
               <Tooltip isAnimationActive={false} cursor={{ fill: C.tint }} contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} />
               {labels.map((l) => (
                 <Bar key={l} dataKey={l} stackId="v" fill={VERDICT_COLORS[l]} stroke={C.canvas} strokeWidth={1} isAnimationActive={false}>

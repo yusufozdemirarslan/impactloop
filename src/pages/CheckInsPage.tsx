@@ -179,7 +179,7 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
               the summary, whose content is read as one button, so heading navigation still finds the list. */}
           <h2 className="sr-only">Next check-ins</h2>
           <details open={overdueLeft === 0 || upcoming.some(isMarked)} className="group border border-line bg-canvas">
-            <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">
                 <span className="mb-1 block text-xs font-semibold text-muted">Upcoming</span>
                 <span className="block font-serif text-xl font-semibold leading-tight text-ink">Next check-ins</span>
@@ -331,7 +331,7 @@ function History({ rows }: { rows: CheckInRowDto[] }) {
           <ul className="divide-y divide-line">
             {rows.slice(0, HISTORY_ROWS).map((h) => (
               <li key={h.id}>
-                <Link to={`/interventions/${h.intervention.id}`} className="flex items-center justify-between gap-3 px-6 py-3 text-sm text-ink no-underline hover:bg-surface hover:no-underline max-sm:flex-col max-sm:items-start max-sm:gap-1">
+                <Link to={`/interventions/${h.intervention.id}`} className="flex items-center justify-between gap-3 px-6 py-3 text-sm text-ink no-underline hover:bg-surface hover:no-underline active:bg-surface max-sm:flex-col max-sm:items-start max-sm:gap-1">
                   <span className="min-w-0">
                     <span className="block text-balance font-semibold text-ink">
                       {h.intervention.teamName} · {h.intervention.typeLabel}

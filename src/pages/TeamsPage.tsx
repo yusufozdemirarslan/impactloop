@@ -80,7 +80,7 @@ function TeamCard({ t }: { t: TeamCardData }) {
   return (
     <Link
       to={`/teams/${team.id}`}
-      className="group flex flex-col border border-line bg-canvas p-5 text-ink no-underline transition-colors hover:border-ink-soft hover:no-underline"
+      className="group flex flex-col border border-line bg-canvas p-5 text-ink no-underline transition-colors hover:border-ink-soft hover:no-underline active:border-ink-soft active:bg-surface"
     >
       <Eyebrow>{team.function}</Eyebrow>
       <div className="mt-1">

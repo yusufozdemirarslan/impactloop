@@ -251,7 +251,7 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
           onClick={() => onChange(o.value)}
           className={cx(
             'shrink-0 whitespace-nowrap border-b-3 pb-3 pt-1 text-sm font-semibold transition-colors',
-            value === o.value ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink',
+            value === o.value ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink active:text-ink',
           )}
         >
           {o.label}

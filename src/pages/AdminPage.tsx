@@ -504,7 +504,7 @@ function LoadChecks({ d, load }: { d: AdminDataDto; load: Load | undefined }) {
 function LoadHistory({ d }: { d: AdminDataDto }) {
   return (
     <details className="group border-t border-line">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-6 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-surface [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-6 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
         <ChevronRight className="h-4 w-4 text-muted transition-transform group-open:rotate-90" aria-hidden />
         Load history <span className="font-normal text-muted">{d.loads.length}</span>
       </summary>

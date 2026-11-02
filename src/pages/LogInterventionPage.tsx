@@ -314,7 +314,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
     <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0 space-y-10">
         <details className="group border border-line bg-canvas">
-          <summary className={cx(summaryCls, 'flex items-center gap-3 px-5 py-4 transition-colors hover:bg-surface')}>
+          <summary className={cx(summaryCls, 'flex items-center gap-3 px-5 py-4 transition-colors hover:bg-surface active:bg-surface')}>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold text-ink">Prefer to describe it?</span>
               <span className="block text-sm text-ink-soft">Write a sentence and ImpactLoop fills the form for you to check.</span>
@@ -358,7 +358,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                 <label
                   key={o.type}
                   // The focus ring goes around the whole option, not only its small radio.
-                  className={cx('flex cursor-pointer items-start gap-3 rounded-sm border px-4 py-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand', active ? 'border-brand-strong bg-brand-tint' : 'border-line hover:border-line-strong')}
+                  className={cx('flex cursor-pointer items-start gap-3 rounded-sm border px-4 py-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand', active ? 'border-brand-strong bg-brand-tint' : 'border-line hover:border-line-strong active:border-line-strong active:bg-surface')}
                 >
                   <input
                     type="radio"
@@ -401,7 +401,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
           )}
           {option && (
             <details className="group mt-3">
-              <summary className={cx(summaryCls, 'inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover hover:underline')}>
+              <summary className={cx(summaryCls, 'inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover hover:underline active:text-brand-hover active:underline')}>
                 <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
                 Definition of done
                 <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden />
@@ -448,7 +448,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                         aria-pressed={on}
                         onClick={() => toggleTeam(t.id)}
                         {...describedBy('teams', errors.teams)}
-                        className={cx('h-9 rounded-sm border px-3 text-sm font-semibold transition-colors sm:h-10', on ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong text-ink hover:border-ink-soft')}
+                        className={cx('h-9 rounded-sm border px-3 text-sm font-semibold transition-colors sm:h-10', on ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong text-ink hover:border-ink-soft active:border-ink-soft active:bg-surface')}
                       >
                         {t.name}
                       </button>
@@ -495,7 +495,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                     type="button"
                     aria-pressed={owner === o}
                     onClick={() => setOwner(o)}
-                    className={cx('h-11 flex-1 rounded-sm border text-sm font-semibold transition-colors sm:h-10', owner === o ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong text-ink hover:border-ink-soft')}
+                    className={cx('h-11 flex-1 rounded-sm border text-sm font-semibold transition-colors sm:h-10', owner === o ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong text-ink hover:border-ink-soft active:border-ink-soft active:bg-surface')}
                   >
                     {o}
                   </button>

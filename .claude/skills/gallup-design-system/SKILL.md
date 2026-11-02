@@ -90,7 +90,7 @@ ImpactLoop must read as a Gallup product. `DESIGN.md` has the sources and ration
 
 - **Series:** the focus series is `chart-team` green; comparisons are grays, keeping the dash patterns their keys describe.
 - **Gridlines:** light horizontal gridlines only, with no vertical gridlines and no extra axis lines.
-- **Labels:** values go directly in or beside bars, in white on green and red and black on orange and gray. Too narrow means no label.
+- **Labels:** values go directly in or beside bars, in white on green and red and black on orange and gray. A count shows wherever its digits fit (7 px a digit plus 4 px); narrower means no label. Verdict bars narrower than 360 px give category names a 120 px column instead of 160 (`src/lib/chartLabels.ts`).
 - **Legends:** square swatches above the chart.
 - **Type:** the title is `text-base font-bold`; ticks are 12 px `muted`; category labels are 12 px `ink`; the drawing's wrapper is `tabular`.
 - **Wrapped labels:** render them as HTML in a `foreignObject` (see `CategoryTick`), never with Recharts `<Text width>`: its word measuring can read a stale 16 px style in Chrome and caches it.
@@ -114,6 +114,7 @@ ImpactLoop must read as a Gallup product. `DESIGN.md` has the sources and ration
 - **Contrast:** text at least 4.5:1, or 3:1 for large text and UI parts.
 - **Focus:** a visible focus ring everywhere (`:focus-visible`, 2 px `brand`).
 - **Targets:** at least 24×24 px.
+- **Press:** every `hover:` style has an `active:` twin, since touch screens never hover.
 - **Motion:** `prefers-reduced-motion` turns motion off.
 - **Layout:** no horizontal page scroll at 390 px.
 - **axe:** no new violations, and a fix lowers its screen's record (the parity suite checks both).

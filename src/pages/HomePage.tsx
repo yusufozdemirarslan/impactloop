@@ -179,7 +179,7 @@ function NeedsAttention({ notices }: { notices: Notice[] }) {
         <ul className="divide-y divide-line">
           {shown.map((n) => (
             <li key={`${n.kind}-${n.interventionId}`}>
-              <Link to={href(n)} className="flex gap-3 px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline">
+              <Link to={href(n)} className="flex gap-3 px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline active:bg-surface">
                 <span className="mt-0.5 shrink-0">
                   <NoticeIcon kind={n.kind} />
                 </span>
@@ -233,7 +233,7 @@ function ResultRow({ iv }: { iv: ShownIntervention }) {
     <li>
       <Link
         to={`/interventions/${iv.id}`}
-        className="grid gap-2 px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline sm:grid-cols-[1fr_auto] sm:items-center sm:gap-4"
+        className="grid gap-2 px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline active:bg-surface sm:grid-cols-[1fr_auto] sm:items-center sm:gap-4"
       >
         <div className="min-w-0">
           <Eyebrow className="break-words">
@@ -315,7 +315,7 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
   }, [hash, key])
   return (
     <details ref={ref} id={DASHBOARD_ID} open={rows.length <= 6} className="group mt-14 border border-line bg-canvas">
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="mb-1 block text-xs font-semibold text-muted">Intervention dashboard</span>
           <span className="block font-serif text-xl font-semibold leading-tight text-ink">{title}</span>

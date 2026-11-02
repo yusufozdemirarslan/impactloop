@@ -440,7 +440,7 @@ function ModeSwitch({
           aria-label={label}
           onClick={onToggle}
           disabled={busy}
-          className={cx('relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:cursor-wait disabled:opacity-60', on ? 'bg-brand-strong not-disabled:hover:bg-brand-hover' : 'bg-subtle not-disabled:hover:bg-muted')}
+          className={cx('relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:cursor-wait disabled:opacity-60', on ? 'bg-brand-strong not-disabled:hover:bg-brand-hover active:bg-brand-hover' : 'bg-subtle not-disabled:hover:bg-muted active:bg-muted')}
         >
           <span className={cx('absolute left-1 top-1 h-4 w-4 rounded-full bg-canvas transition-transform', on && 'translate-x-4')} />
         </button>
@@ -602,7 +602,7 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
                         type="button"
                         onClick={() => setEditing(r.id)}
                         aria-label={`Edit ${r.id}, ${r.description}`}
-                        className="mt-1 inline-flex min-h-6 items-center gap-1 text-sm font-semibold text-brand-strong hover:underline"
+                        className="mt-1 inline-flex min-h-6 items-center gap-1 text-sm font-semibold text-brand-strong hover:underline active:underline"
                       >
                         Edit
                       </button>
@@ -701,7 +701,7 @@ function DateField({ label, value, onChange }: { label: string; value: string; o
 
 function BlockSummary({ children }: { children: ReactNode }) {
   return (
-    <summary className="flex cursor-pointer list-none items-center gap-2 px-6 py-4 text-sm font-semibold text-ink transition-colors hover:bg-surface [&::-webkit-details-marker]:hidden">
+    <summary className="flex cursor-pointer list-none items-center gap-2 px-6 py-4 text-sm font-semibold text-ink transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
       <ChevronRight className="h-4 w-4 text-muted transition-transform group-open:rotate-90" aria-hidden />
       {children}
     </summary>
@@ -710,7 +710,7 @@ function BlockSummary({ children }: { children: ReactNode }) {
 
 function InlineSummary({ children }: { children: ReactNode }) {
   return (
-    <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover [&::-webkit-details-marker]:hidden">
+    <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover active:text-brand-hover [&::-webkit-details-marker]:hidden">
       <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
       {children}
     </summary>

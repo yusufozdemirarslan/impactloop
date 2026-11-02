@@ -59,7 +59,7 @@ export default function WelcomePage() {
             {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
             I understand and agree
           </Button>
-          <button onClick={signOut} className="inline-flex min-h-6 items-center text-sm font-semibold text-brand-strong transition-colors hover:text-brand-hover hover:underline">
+          <button onClick={signOut} className="inline-flex min-h-6 items-center text-sm font-semibold text-brand-strong transition-colors hover:text-brand-hover hover:underline active:text-brand-hover active:underline">
             Sign out
           </button>
         </div>

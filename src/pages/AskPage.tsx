@@ -465,7 +465,7 @@ function AgentBubble({ children }: { children: ReactNode }) {
 function Collapsible({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <details className="group border-t border-line first:border-t-0">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold text-ink hover:text-brand-strong [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold text-ink hover:text-brand-strong active:text-brand-strong [&::-webkit-details-marker]:hidden">
         <span>{title}</span>
         <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
       </summary>

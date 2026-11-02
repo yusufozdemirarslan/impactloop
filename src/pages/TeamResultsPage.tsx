@@ -100,7 +100,7 @@ function Disclosure({ eyebrow, title, children, className, onOpen, lazy = false,
         if (isOpen) onOpen?.()
       }}
     >
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="block text-xs font-semibold text-muted">{eyebrow}</span>
           <span className="mt-1 block text-balance font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
@@ -268,7 +268,7 @@ function InterventionList({ r, className }: { r: TeamResultsDto; className?: str
         <ul className="divide-y divide-line">
           {rows.map((iv) => (
             <li key={iv.id}>
-              <Link to={`/interventions/${iv.id}`} className="block break-words px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline">
+              <Link to={`/interventions/${iv.id}`} className="block break-words px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline active:bg-surface">
                 <p className="text-sm font-semibold">{iv.typeLabel}</p>
                 <p className="text-xs text-muted">
                   Started {formatShortDate(iv.startDate)} · {iv.status}

@@ -182,7 +182,7 @@ function DetailsCard({ d }: { d: InterventionDetailDto }) {
 function Disclosure({ eyebrow, title, children, flush = false }: { eyebrow: string; title: ReactNode; children: ReactNode; flush?: boolean }) {
   return (
     <details className="group bg-canvas">
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="block text-xs font-semibold text-muted">{eyebrow}</span>
           <span className="mt-1 block text-balance font-serif text-xl font-semibold leading-tight text-ink">{title}</span>

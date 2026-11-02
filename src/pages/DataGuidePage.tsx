@@ -73,7 +73,7 @@ export default function DataGuidePage() {
 function Disclosure({ summary, children, open = false, className }: { summary: ReactNode; children: ReactNode; open?: boolean; className?: string }) {
   return (
     <details className={cx('group border-t border-line first:border-t-0', className)} {...(open ? { open: true } : {})}>
-      <summary className="-mx-6 flex cursor-pointer list-none items-start justify-between gap-3 px-6 py-4 transition-colors hover:bg-surface [&::-webkit-details-marker]:hidden">
+      <summary className="-mx-6 flex cursor-pointer list-none items-start justify-between gap-3 px-6 py-4 transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
         <span className="block min-w-0 flex-1">{summary}</span>
         {/* A left chevron that turns down when open, as on the story rows. */}
         <ChevronDown className="order-first mt-1 h-4 w-4 shrink-0 -rotate-90 text-muted transition-transform group-open:rotate-0" aria-hidden />
@@ -323,7 +323,7 @@ function PlantedStories({ truth }: { truth: Truth }) {
 function StoryValues({ d }: { d: Decision }) {
   return (
     <details className="group">
-      <summary className="flex cursor-pointer list-none items-start gap-3 px-6 py-4 hover:bg-surface [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-start gap-3 px-6 py-4 hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
         <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-90" aria-hidden />
         <span className="block min-w-0 flex-1">
           <span className="block text-sm text-ink">

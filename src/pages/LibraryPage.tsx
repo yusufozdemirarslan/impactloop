@@ -260,7 +260,7 @@ function Menu({ d }: { d: LibraryDto }) {
 /** A styled disclosure summary for secondary details inside a list item. */
 function InlineSummary({ children }: { children: ReactNode }) {
   return (
-    <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover [&::-webkit-details-marker]:hidden">
+    <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover active:text-brand-hover [&::-webkit-details-marker]:hidden">
       <ChevronRight className="-ml-1.5 h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
       {children}
     </summary>

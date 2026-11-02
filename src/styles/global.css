@@ -100,18 +100,33 @@
   }
 }
 
+/* Printed pages keep 12 mm margins on whatever paper the printer holds, Letter or A4. */
+@page {
+  margin: 12mm;
+}
+
 @media print {
+  /* Every text size and space in the app is in rem, so a smaller root scales them together: body text prints at 9 pt and
+     the smallest captions at 6.75 pt. The leadership summary takes two pages at this size; type small enough to fit it on
+     one would be too small to read (UX-05, D74 in EXECUTION_PLAN.md). */
+  html {
+    font-size: 12px;
+  }
   .no-print {
     display: none !important;
   }
-  body {
-    font-size: 12px;
+  /* The leadership summary prints as its own document: its sheet carries the synthetic-data label and closes with its
+     own note, so the app's footer stays off it. Other screens keep the footer, their only printed synthetic-data label. */
+  body:has(.print-page) footer {
+    display: none;
   }
   .print-page {
     box-shadow: none !important;
     border: none !important;
     max-width: none !important;
     padding: 0 !important;
+    /* Its chart key, tinted chips and highlighted figures are drawn with backgrounds, which browsers leave out of print. */
+    print-color-adjust: exact;
   }
   /* Recharts sizes a chart once, on screen, and print layout runs no script, so a chart drawn wider than its printed
      column would run past it. It shrinks to fit instead (never grows), and its SVG keeps its proportions through its
@@ -126,6 +141,12 @@
     height: auto !important;
   }
   .recharts-wrapper > .recharts-surface {
+    height: auto !important;
+  }
+  /* The chart's own box keeps its on-screen height, which would leave a gap under a chart that shrank; it takes the
+     drawing's height instead. */
+  div:has(> .recharts-responsive-container),
+  .recharts-responsive-container {
     height: auto !important;
   }
 }

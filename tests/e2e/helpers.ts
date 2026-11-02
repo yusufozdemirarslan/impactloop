@@ -88,6 +88,24 @@ export async function draftSummary(): Promise<SummaryDto> {
 }
 
 /**
+ * The approved leadership summary a fresh local install shows leaders (seedExampleSummary, server/services/seed.ts): the
+ * demo account's units for the latest loaded quarter, figures from the rules over the committed data files, the
+ * rule-based wording, approved by the demo account on the synthetic current date. Built from the data files rather than
+ * the end-to-end database, so what other tests record there never changes it.
+ */
+export async function exampleSummary(): Promise<SummaryDto> {
+  const { Engine } = await import('../../server/analysis/engine')
+  const { summaryFacts } = await import('../../server/analysis/reports')
+  const { rawFromCsv } = await import('../../server/data/load')
+  const { BASE_QUARTERS, CURRENT_DATE } = await import('../../server/data/generator')
+  const { templateWording } = await import('../../server/routes/summaries')
+  const quarterId = BASE_QUARTERS[BASE_QUARTERS.length - 1]
+  const facts = summaryFacts(new Engine(rawFromCsv()), new Set(ACCOUNT.jordan.unitIds), quarterId)
+  const at = `${CURRENT_DATE}T12:00:00.000Z`
+  return { id: 9002, quarterId, quarterLabel: facts.quarterLabel, units: facts.units, status: 'Approved', facts, wording: templateWording(facts), approvedAt: at, approvedBy: ACCOUNT.jordan.name, createdAt: at, updatedAt: at }
+}
+
+/**
  * Serves a draft leadership summary on the summary screen and answers a new summary's request and an approval itself, so
  * a test can open every panel and confirm them: nothing reaches the database or the model.
  */

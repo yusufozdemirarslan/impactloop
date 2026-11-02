@@ -143,7 +143,8 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
   ) : null
 
   return (
-    <Container className="pt-10">
+    // The printed page's own margins (global.css) replace the screen's.
+    <Container className="pt-10 print:p-0">
       <SummaryView key={current.id} summary={current} canManage={isHrbp} left={left} extra={extra} onChanged={reload} />
     </Container>
   )
@@ -378,9 +379,11 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
   const hiddenCompletion = f.completion.filter((c) => c.teams === null).map((c) => c.label.toLowerCase())
 
   return (
-    // An open sheet on the toolbar's column, like a Gallup report page: its black and gray rules give the structure.
+    // An open sheet on the toolbar's column, like a Gallup report page: its black and gray rules give the structure. In
+    // print it takes two pages and no section splits across them (UX-05): sections keep half their padding, the paired
+    // sections stay side by side (each chart shrinks to its column, global.css) and table rows close up.
     <article className="print-page mx-auto max-w-240 break-words bg-canvas py-8">
-      <header className="border-b-3 border-ink pb-6">
+      <header className="border-b-3 border-ink pb-6 print:pb-4">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <Eyebrow tone="brand">Leadership summary · {s.quarterLabel}</Eyebrow>
           <span className="rounded-sm border border-line-strong px-1.5 py-px text-2xs font-semibold uppercase tracking-kicker text-muted">Synthetic data</span>
@@ -409,7 +412,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         </div>
       </header>
 
-      <section aria-label="Verdict counts" className="grid grid-cols-2 gap-6 border-b border-line py-8 md:grid-cols-4 print:grid-cols-4 print:py-5">
+      <section aria-label="Verdict counts" className="grid grid-cols-2 gap-6 border-b border-line py-8 md:grid-cols-4 print:break-inside-avoid print:grid-cols-4 print:py-5">
         {f.verdictCounts.map((v) => (
           <div key={v.label}>
             {v.teams === null ? (
@@ -422,9 +425,9 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         ))}
       </section>
 
-      <section className="py-8">{words('intro')}</section>
+      <section className="py-8 print:break-inside-avoid print:py-4">{words('intro')}</section>
 
-      <section className="grid grid-cols-1 gap-10 border-t border-line py-8 md:grid-cols-2">
+      <section className="grid grid-cols-1 gap-10 border-t border-line py-8 md:grid-cols-2 print:break-inside-avoid print:grid-cols-2 print:py-4">
         <div className="min-w-0">
           <h2 className="font-serif text-2xl">What was tried and completed</h2>
           <table className="mt-4 w-full text-left text-sm">
@@ -435,7 +438,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
                 <th className="py-2 pl-3 text-right font-semibold">Carried out</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-line print:[&_td]:py-1.5">
               {f.byType.map((t) => (
                 <tr key={t.type}>
                   <td className="py-2.5 pr-3 text-ink">{t.type}</td>
@@ -467,7 +470,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         </div>
       </section>
 
-      <section className="border-t border-line py-8">
+      <section className="border-t border-line py-8 print:break-inside-avoid print:py-4">
         <h2 className="font-serif text-2xl">What improved, what did not, and what to do next</h2>
         <div className="mt-3">{words('results')}</div>
         {/* On phones the table scrolls edge to edge, so the cut falls at the screen edge. */}
@@ -482,7 +485,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
                 <th className="py-2 pl-6 font-semibold">Recommendation</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-line print:[&_td]:py-1.5">
               {f.byType.map((t) => (
                 <ResultRow key={t.type} t={t} />
               ))}
@@ -494,7 +497,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         </p>
       </section>
 
-      <section className="grid grid-cols-1 gap-10 border-t border-line py-8 md:grid-cols-2">
+      <section className="grid grid-cols-1 gap-10 border-t border-line py-8 md:grid-cols-2 print:break-inside-avoid print:grid-cols-2 print:py-4">
         <div className="min-w-0">
           <h2 className="font-serif text-2xl">Voluntary turnover by quarter</h2>
           <p className="mt-1 text-xs text-muted">Average across reportable teams in these units, annualized.</p>
@@ -529,7 +532,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
                 <th className="py-2 pl-3 text-right font-semibold">Carried out</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-line print:[&_td]:py-1.5">
               {f.followThrough.map((u) => (
                 <tr key={u.unit}>
                   <td className="py-2.5 pr-3 text-ink">{u.unit}</td>
@@ -551,17 +554,17 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         </div>
       </section>
 
-      <section className="border-t border-line py-8">
+      <section className="border-t border-line py-8 print:break-inside-avoid print:py-4">
         <h2 className="font-serif text-2xl">Main caveats</h2>
         <div className="mt-3">{words('caveats', true)}</div>
-        <ul className="mt-4 grid list-disc grid-cols-1 gap-x-10 gap-y-2 pl-5 text-sm leading-relaxed text-ink-soft marker:text-subtle md:grid-cols-2">
+        <ul className="mt-4 grid list-disc grid-cols-1 gap-x-10 gap-y-2 pl-5 text-sm leading-relaxed text-ink-soft marker:text-subtle md:grid-cols-2 print:grid-cols-2">
           {f.caveats.map((c) => (
             <li key={c}>{c}</li>
           ))}
         </ul>
       </section>
 
-      <section className="border-t border-line pt-8">
+      <section className="border-t border-line pt-8 print:break-inside-avoid print:pt-4">
         {words('closing')}
         <p className="mt-6 text-xs leading-relaxed text-muted">
           ImpactLoop · Figures come from fixed rules, each covers at least 4 teams, and no team is named. Only the connecting wording is written or edited.

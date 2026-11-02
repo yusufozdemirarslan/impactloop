@@ -101,28 +101,35 @@ function TeamResults({ r }: { r: TeamResultsDto }) {
   )
 }
 
-/** A collapsed card for secondary detail, styled like a card header. `lazy` mounts the content only while open (charts need a visible size). */
+/**
+ * A collapsed card for secondary detail, styled like a card header. `lazy` mounts the content only while open (charts need
+ * a visible size). Its short label is also a heading for screen readers, outside the summary, whose content is read as one
+ * button, so heading navigation finds the section (A11Y-05).
+ */
 function Disclosure({ eyebrow, title, children, onOpen, lazy = false, defaultOpen = false }: { eyebrow: string; title: ReactNode; children: ReactNode; onOpen?: () => void; lazy?: boolean; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
-    <details
-      open={defaultOpen || undefined}
-      className="group border border-line bg-canvas"
-      onToggle={(e) => {
-        const isOpen = e.currentTarget.open
-        setOpen(isOpen)
-        if (isOpen) onOpen?.()
-      }}
-    >
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0">
-          <span className="block text-xs font-semibold text-muted">{eyebrow}</span>
-          <span className="mt-1 block text-balance font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
-        </span>
-        <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
-      </summary>
-      <div className="border-t border-line px-6 py-4">{!lazy || open ? children : null}</div>
-    </details>
+    <>
+      <h2 className="sr-only">{eyebrow}</h2>
+      <details
+        open={defaultOpen || undefined}
+        className="group border border-line bg-canvas"
+        onToggle={(e) => {
+          const isOpen = e.currentTarget.open
+          setOpen(isOpen)
+          if (isOpen) onOpen?.()
+        }}
+      >
+        <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <span className="block text-xs font-semibold text-muted">{eyebrow}</span>
+            <span className="mt-1 block text-balance font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
+          </span>
+          <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="border-t border-line px-6 py-4">{!lazy || open ? children : null}</div>
+      </details>
+    </>
   )
 }
 

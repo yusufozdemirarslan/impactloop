@@ -1,10 +1,11 @@
 // Charts and tab lists for keyboard and screen-reader users (R-17): a chart's numbers come as a table named like the
 // chart, holding no more than the chart shows, and a tab list moves with the arrow keys, Home and End. Wide tables that
-// scroll sideways on a phone take a tab stop of their own (A11Y-04), and on a phone the intervention and team pages are
-// read in the order they are shown (A11Y-08).
+// scroll sideways on a phone take a tab stop of their own (A11Y-04), on a phone the intervention and team pages are read
+// in the order they are shown (A11Y-08), and titles that look like headings are headings (A11Y-05).
 import type { Locator, Page } from '@playwright/test'
+import type { AskHistoryDto } from '../../shared/api'
 import { expect, signIn, signOut, test } from './fixtures'
-import { serveDraftSummary } from './helpers'
+import { serveDraftSummary, storeAnswer } from './helpers'
 
 test('a tab list is one tab stop and moves with the arrow keys, Home and End', async ({ page }) => {
   await signIn(page, 'jordan')
@@ -173,4 +174,62 @@ test('on a phone, Tab and screen readers meet the intervention and team pages in
     return outcomes.compareDocumentPosition(items) & Node.DOCUMENT_POSITION_FOLLOWING ? 'outcomes, then items' : 'items, then outcomes'
   })
   expect(order).toBe('outcomes, then items')
+})
+
+test('section titles are headings, the menu options table is named, each intervention row is headed by its team, and Help marks the Library as the current page (A11Y-05)', async ({ page }) => {
+  const h2 = (name: string | RegExp) => page.getByRole('heading', { level: 2, name, exact: typeof name === 'string' })
+  await signIn(page, 'jordan')
+  // A collapsed section's short label is a heading for screen readers, outside its summary.
+  await expect(h2('Intervention dashboard')).toHaveCount(1)
+  await page.goto('/ask')
+  await expect(h2('Suggested questions')).toBeVisible()
+  await page.goto('/interventions/IL-1042')
+  for (const name of ['Intervention details', 'Show your work', 'Change history', 'Completion check-ins', 'Caveats', 'Discussion questions']) await expect(h2(name), name).toHaveCount(1)
+  await page.getByRole('button', { name: 'Correct', exact: true }).click()
+  await expect(h2('Correct this intervention')).toBeVisible()
+  await page.getByRole('button', { name: 'Stop intervention', exact: true }).click()
+  await expect(h2('Stop this intervention')).toBeVisible()
+  await page.goto('/teams/C')
+  for (const name of ['Trends', 'Discussion questions']) await expect(h2(name), name).toHaveCount(1)
+
+  await page.goto('/interventions')
+  const rows = page.locator('main tbody tr')
+  await expect(rows.first()).toBeVisible()
+  await expect(page.getByRole('rowheader')).toHaveCount(await rows.count())
+  await expect(page.getByRole('rowheader').first()).toHaveAccessibleName(/^Team \w+ \w+ Center$/)
+  await page.goto('/menu')
+  await expect(page.getByRole('table', { name: 'Menu options', exact: true })).toBeVisible()
+  await page.goto('/library')
+  await expect(page.getByRole('link', { name: 'Help', exact: true })).toHaveAttribute('aria-current', 'page')
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Help', exact: true })).not.toHaveAttribute('aria-current')
+
+  // An answer about several teams titles each team's result with a heading, as a single answer's verdict is one: the
+  // stored Team C answer, served with the stored Team D verdict beside its own.
+  const teamC = await storeAnswer('jordan', 'Did adding weekly one-on-ones reduce turnover on Team C?')
+  const teamD = await storeAnswer('jordan', 'Did workload rebalancing on Team D work?')
+  await page.route(
+    (url) => url.pathname === '/api/ask/history' && url.searchParams.get('conversationId') === teamC,
+    async (route) => {
+      const response = await route.fetch()
+      const data = (await response.json()) as AskHistoryDto
+      const other = (await (await page.request.get(`/api/ask/history?conversationId=${teamD}`)).json()) as AskHistoryDto
+      data.turns[0].verdicts = [...data.turns[0].verdicts, ...other.turns[0].verdicts]
+      await route.fulfill({ response, json: data })
+    },
+  )
+  await page.goto(`/ask?c=${teamC}`)
+  const conversation = page.getByRole('region', { name: 'Conversation', exact: true })
+  await expect(conversation.getByRole('heading', { level: 2, name: 'Team C · Weekly one-on-ones', exact: true })).toBeVisible()
+  await expect(conversation.getByRole('heading', { level: 2, name: 'Team D · Workload rebalancing', exact: true })).toBeVisible()
+
+  // Administration's current date and the review queue's open answers, in those roles.
+  await signOut(page)
+  await signIn(page, 'riley')
+  await page.goto('/admin')
+  await expect(h2(/^Current date: /)).toBeVisible()
+  await signOut(page)
+  await signIn(page, 'morgan')
+  await page.goto('/review')
+  await expect(h2('Open answers')).toHaveCount(1)
 })

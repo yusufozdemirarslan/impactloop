@@ -124,6 +124,9 @@ function Queue({ items, reload, onOpenRisks }: { items: ReviewItemDto[]; reload:
   }
   return (
     <div className="space-y-6">
+      {/* Headings for screen readers: the open list (or that none is open) and the reviewed answers, whose summary is read as
+          one button (A11Y-05). */}
+      <h2 className="sr-only">Open answers</h2>
       {open.length > 0 ? (
         <Card>
           <ul ref={list} className="divide-y divide-line">
@@ -144,16 +147,19 @@ function Queue({ items, reload, onOpenRisks }: { items: ReviewItemDto[]; reload:
         />
       )}
       {reviewed.length > 0 && (
-        <details className="group border border-line bg-canvas">
-          <BlockSummary>
-            Reviewed answers <span className="font-normal text-muted">{reviewed.length}</span>
-          </BlockSummary>
-          <ul className="divide-y divide-line border-t border-line">
-            {reviewed.map((i) => (
-              <ReviewedItem key={i.id} item={i} />
-            ))}
-          </ul>
-        </details>
+        <>
+          <h2 className="sr-only">Reviewed answers</h2>
+          <details className="group border border-line bg-canvas">
+            <BlockSummary>
+              Reviewed answers <span className="font-normal text-muted">{reviewed.length}</span>
+            </BlockSummary>
+            <ul className="divide-y divide-line border-t border-line">
+              {reviewed.map((i) => (
+                <ReviewedItem key={i.id} item={i} />
+              ))}
+            </ul>
+          </details>
+        </>
       )}
     </div>
   )

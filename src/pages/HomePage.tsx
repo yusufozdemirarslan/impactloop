@@ -318,56 +318,61 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
     table.querySelector('summary')?.focus({ preventScroll: true })
   }, [hash, key])
   return (
-    <details ref={ref} id={DASHBOARD_ID} open={rows.length <= 6} className="group mt-14 border border-line bg-canvas">
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0">
-          <span className="mb-1 block text-xs font-semibold text-muted">Intervention dashboard</span>
-          <span className="block font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
-          <span className="mt-1 block text-sm text-muted">
-            {plural(rows.length, 'team')} · Listed alphabetically. Teams cannot be sorted, ranked, or scored.
+    <>
+      {/* The dashboard's heading sits outside the summary, whose content is read as one button, so heading navigation
+          still finds the table (A11Y-05). */}
+      <h2 className="sr-only">Intervention dashboard</h2>
+      <details ref={ref} id={DASHBOARD_ID} open={rows.length <= 6} className="group mt-14 border border-line bg-canvas">
+        <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <span className="mb-1 block text-xs font-semibold text-muted">Intervention dashboard</span>
+            <span className="block font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
+            <span className="mt-1 block text-sm text-muted">
+              {plural(rows.length, 'team')} · Listed alphabetically. Teams cannot be sorted, ranked, or scored.
+            </span>
           </span>
-        </span>
-        <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-2xs font-medium uppercase tracking-kicker text-brand-strong">
-          <span className="group-open:hidden">Show</span>
-          <span className="hidden group-open:inline">Hide</span>
-        </span>
-      </summary>
-      {rows.length === 0 ? (
-        <EmptyState className="m-6" title="No teams in your scope" text="Your account has no teams assigned yet. Ask an administrator to assign your teams." />
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-4xl text-left text-sm">
-            <thead className="border-b border-ink text-xs text-ink">
-              <tr>
-                <th scope="col" className="px-6 py-3 font-semibold">
-                  Team
-                </th>
-                <th scope="col" className="px-3 py-3 font-semibold">
-                  Interventions
-                </th>
-                <th scope="col" className="px-3 py-3 font-semibold">
-                  Completion
-                </th>
-                <th scope="col" className="px-3 py-3 font-semibold">
-                  Latest verdict
-                </th>
-                <th scope="col" className="px-3 py-3 font-semibold">
-                  Logging
-                </th>
-                <th scope="col" className="px-6 py-3 text-right font-semibold">
-                  Overdue
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {rows.map((row) => (
-                <TeamRowView key={row.team.id} row={row} annual={d.latestAnnualSurvey} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </details>
+          <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-2xs font-medium uppercase tracking-kicker text-brand-strong">
+            <span className="group-open:hidden">Show</span>
+            <span className="hidden group-open:inline">Hide</span>
+          </span>
+        </summary>
+        {rows.length === 0 ? (
+          <EmptyState className="m-6" title="No teams in your scope" text="Your account has no teams assigned yet. Ask an administrator to assign your teams." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-4xl text-left text-sm">
+              <thead className="border-b border-ink text-xs text-ink">
+                <tr>
+                  <th scope="col" className="px-6 py-3 font-semibold">
+                    Team
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Interventions
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Completion
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Latest verdict
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Logging
+                  </th>
+                  <th scope="col" className="px-6 py-3 text-right font-semibold">
+                    Overdue
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((row) => (
+                  <TeamRowView key={row.team.id} row={row} annual={d.latestAnnualSurvey} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </details>
+    </>
   )
 }
 

@@ -241,11 +241,11 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                     <tbody className="divide-y divide-line">
                       {shown.map((iv) => (
                         <tr key={iv.id} className="align-top">
-                          {/* On phones the table scrolls sideways under a pinned Team column. */}
-                          <td className="sticky left-0 z-10 bg-canvas py-4 pl-0 pr-3 max-sm:shadow-edge-r">
+                          {/* The row's header (A11Y-05). On phones the table scrolls sideways under this pinned Team column. */}
+                          <th scope="row" className="sticky left-0 z-10 bg-canvas py-4 pl-0 pr-3 text-left font-normal max-sm:shadow-edge-r">
                             <span className="whitespace-nowrap font-semibold text-ink">{iv.teamName}</span>
                             <div className="whitespace-nowrap text-xs text-muted">{iv.unitName}</div>
-                          </td>
+                          </th>
                           <td className="px-3 py-4">
                             <Link to={`/interventions/${iv.id}`} className="font-semibold">
                               {iv.typeLabel}

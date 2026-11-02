@@ -359,7 +359,7 @@ function Suggestions({
 }) {
   return (
     <section aria-label="Suggested questions">
-      <p className="mb-3 font-serif text-xl font-semibold leading-tight text-ink">Suggested questions</p>
+      <h2 className="mb-3 font-serif text-xl font-semibold leading-tight text-ink">Suggested questions</h2>
       {state.error ? (
         <ErrorState error={state.error} onRetry={state.reload} />
       ) : state.loading && !state.data ? (
@@ -401,7 +401,7 @@ function Conversations({ state, openId, onOpen, busy }: { state: ReturnType<type
   const shown = showAll ? all : all.slice(0, CONVERSATION_LIMIT)
   return (
     <section aria-label="Your conversations" className="mt-8">
-      <p className="mb-3 font-serif text-xl font-semibold leading-tight text-ink">Your conversations</p>
+      <h2 className="mb-3 font-serif text-xl font-semibold leading-tight text-ink">Your conversations</h2>
       {state.error ? (
         <ErrorState error={state.error} onRetry={state.reload} />
       ) : (
@@ -654,9 +654,10 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
       ) : (
         <Card className="px-4 py-4 sm:px-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <p className="font-serif text-xl font-semibold leading-snug text-ink">
+            {/* A heading, as a single answer's verdict is, so heading navigation moves from one team's result to the next. */}
+            <h2 className="font-serif text-xl font-semibold leading-snug text-ink">
               {v.teamName} · {v.typeLabel}
-            </p>
+            </h2>
             {/* Long state labels (for example under reviewer modes) wrap instead of overflowing a phone screen. */}
             <span className="max-w-full [&>span]:whitespace-normal!">
               <VerdictBadge a={a} size="sm" />

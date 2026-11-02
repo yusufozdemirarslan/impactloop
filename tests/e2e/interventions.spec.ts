@@ -23,7 +23,8 @@ test('Home lists the meaningful improvements in one click, and the team search n
 
   await page.getByLabel('Team', { exact: true }).fill('Team C')
   await expect(page).toHaveURL(/team=Team(%20|\+)C/)
-  const teams = new Set((await rows.locator('td:first-child > span').allInnerTexts()).map((t) => t.trim()))
+  // Each row's header is its team (A11Y-05).
+  const teams = new Set((await rows.locator('th[scope="row"] > span').allInnerTexts()).map((t) => t.trim()))
   expect([...teams].every((t) => t === 'Team C' || t === 'Team CC'), [...teams].join(', ')).toBe(true)
   expect(teams.has('Team C')).toBe(true)
   // The filters survive a reload, so the list can be shared as a link.

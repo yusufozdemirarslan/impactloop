@@ -195,7 +195,7 @@ function DetailsCard({ d }: { d: InterventionDetailDto }) {
   return (
     // Open, not boxed: a serif title over its key-value grid, between the callout and the ruled list.
     <Card className="!border-0 p-6">
-      <p className="mb-4 font-serif text-xl font-semibold leading-tight text-ink">Intervention details</p>
+      <h2 className="mb-4 font-serif text-xl font-semibold leading-tight text-ink">Intervention details</h2>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
         <KeyValue label="Team">{user.screens.includes('teams') ? <Link to={`/teams/${d.team.id}`}>{d.team.name}</Link> : d.team.name}</KeyValue>
         <KeyValue label="Owner">{iv.owner}</KeyValue>
@@ -211,19 +211,26 @@ function DetailsCard({ d }: { d: InterventionDetailDto }) {
   )
 }
 
-/** A collapsed row for secondary detail; the rows of a group share Gallup-style rules instead of boxes. */
+/**
+ * A collapsed row for secondary detail; the rows of a group share Gallup-style rules instead of boxes. Its short label is
+ * also a heading for screen readers, outside the summary, whose content is read as one button, so heading navigation
+ * finds the section (A11Y-05).
+ */
 function Disclosure({ eyebrow, title, children, flush = false }: { eyebrow: string; title: ReactNode; children: ReactNode; flush?: boolean }) {
   return (
-    <details className="group bg-canvas">
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0">
-          <span className="block text-xs font-semibold text-muted">{eyebrow}</span>
-          <span className="mt-1 block text-balance font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
-        </span>
-        <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
-      </summary>
-      <div className={cx('border-t border-line', !flush && 'px-6 py-4')}>{children}</div>
-    </details>
+    <>
+      <h2 className="sr-only">{eyebrow}</h2>
+      <details className="group bg-canvas">
+        <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <span className="block text-xs font-semibold text-muted">{eyebrow}</span>
+            <span className="mt-1 block text-balance font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
+          </span>
+          <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className={cx('border-t border-line', !flush && 'px-6 py-4')}>{children}</div>
+      </details>
+    </>
   )
 }
 
@@ -510,7 +517,7 @@ function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: 
   return (
     <Card className="mb-8 p-5 sm:p-6">
       <form onSubmit={submit} noValidate>
-        <p className="font-serif text-xl font-semibold leading-tight text-ink">Correct this intervention</p>
+        <h2 className="font-serif text-xl font-semibold leading-tight text-ink">Correct this intervention</h2>
         <p className="mt-1 text-sm text-ink-soft">Fix details logged by mistake. Earlier values stay in the change history.</p>
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Select
@@ -619,7 +626,7 @@ function StopForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: () 
   return (
     <Card className="mb-8 p-5 sm:p-6">
       <form onSubmit={submit} noValidate>
-        <p className="font-serif text-xl font-semibold leading-tight text-ink">Stop this intervention</p>
+        <h2 className="font-serif text-xl font-semibold leading-tight text-ink">Stop this intervention</h2>
         <p className="mt-1 max-w-2xl text-sm text-ink-soft">
           Check-ins end on the stop date, and the result becomes Stopped with the next step &ldquo;Discontinue, as the team chose&rdquo;. A stop cannot be undone.
         </p>

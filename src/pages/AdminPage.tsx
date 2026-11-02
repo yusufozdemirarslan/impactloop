@@ -414,7 +414,7 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
       <Card>
         <div className="px-6 pb-6 pt-4">
           <p className="text-xs font-semibold text-muted">Quarterly data</p>
-          <p className="mt-1 text-balance font-serif text-2xl font-semibold leading-tight text-ink">Current date: {formatDate(d.currentDate)}</p>
+          <h2 className="mt-1 text-balance font-serif text-2xl font-semibold leading-tight text-ink">Current date: {formatDate(d.currentDate)}</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">
             Data loaded through {loadedLabel}. {nextText}
           </p>

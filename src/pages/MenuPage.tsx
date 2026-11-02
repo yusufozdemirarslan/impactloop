@@ -167,6 +167,7 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
     <Card>
       <ScrollRegion label="Menu options">
         <table className="w-full min-w-145 text-left text-sm">
+          <caption className="sr-only">Menu options</caption>
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
               <th scope="col" className="px-6 py-3 font-semibold">

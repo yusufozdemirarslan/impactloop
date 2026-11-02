@@ -100,6 +100,8 @@ function RoleSwitch() {
 function UtilityBar() {
   const { meta, user } = useAuth()
   const { pathname } = useLocation()
+  // Library is reached through Help for these roles, so Help is the current page there, in color and for screen readers.
+  const helpCurrent = pathname.startsWith('/library') && (user.role === 'hrbp' || user.role === 'manager')
   return (
     // Gallup's utility bar: white, small tracked capitals, items set apart by thin rules from sm up.
     <div className="no-print border-b border-line bg-canvas text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
@@ -113,12 +115,12 @@ function UtilityBar() {
         <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
           <Calendar className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Current date:</span> <span className="text-ink">{formatDate(meta.currentDate)}</span>
         </span>
-        {/* Library is reached through Help for these roles, so Help shows when it is the current screen. */}
         <Link
           to="/library"
+          aria-current={helpCurrent ? 'page' : undefined}
           className={cx(
             'inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 no-underline hover:text-brand-strong hover:no-underline active:text-brand-strong lg:border-l lg:border-line-strong lg:pl-5',
-            pathname.startsWith('/library') && (user.role === 'hrbp' || user.role === 'manager') ? 'text-brand-strong' : 'text-ink',
+            helpCurrent ? 'text-brand-strong' : 'text-ink',
           )}
         >
           <CircleHelp className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Help</span>

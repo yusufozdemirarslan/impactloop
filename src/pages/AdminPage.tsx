@@ -145,14 +145,16 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
   return (
     <Card>
       <CardHeader eyebrow="Accounts" title={plural(u.users.length, 'account')} />
-      {/* Relative, so the screen-reader-only header stays inside the scroll area on a phone. */}
+      {/* Relative, so the screen-reader-only header stays inside the scroll area on a phone. Phones show what an account
+          is linked to under its name instead of in a column, and the table takes only the width it needs, so the actions
+          stay in view on a 390 px screen (UX-02). */}
       <ScrollRegion label="Accounts" className="relative">
-        <table className="w-full min-w-140 text-left text-sm">
+        <table className="w-full min-w-140 text-left text-sm max-sm:min-w-0">
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
-              <th className="px-6 py-3 font-semibold">Name</th>
+              <th className="px-6 py-3 font-semibold max-sm:pr-3">Name</th>
               <th className="px-3 py-3 font-semibold">Role</th>
-              <th className="px-3 py-3 font-semibold">Linked to</th>
+              <th className="px-3 py-3 font-semibold max-sm:hidden">Linked to</th>
               <th className="py-3 pl-3 pr-6 text-right font-semibold">
                 <span className="sr-only">Actions</span>
               </th>
@@ -162,7 +164,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
             {accounts.map((x) => (
               <Fragment key={x.id}>
                 <tr className={cx('align-top', !x.active && 'bg-surface')}>
-                  <td className="px-6 py-3">
+                  <td className="px-6 py-3 max-sm:pr-3">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className={cx('font-semibold', x.active ? 'text-ink' : 'text-muted')}>{x.name}</span>
                       {x.id === me.id && <span className="text-xs text-muted">(you)</span>}
@@ -170,9 +172,10 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
                     </span>
                     <span className="block text-sm text-ink-soft">{x.email}</span>
                     <span className="block text-xs text-muted">{x.lastLoginAt ? `Last sign-in ${shortDay(x.lastLoginAt)}` : 'Never signed in'}</span>
+                    <span className="mt-1.5 block text-sm text-ink-soft sm:hidden">{linkedTo(x)}</span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-3 text-ink-soft">{x.roleLabel}</td>
-                  <td className="px-3 py-3 text-ink-soft">{linkedTo(x)}</td>
+                  <td className="px-3 py-3 text-ink-soft max-sm:hidden">{linkedTo(x)}</td>
                   <td className="py-3 pl-3 pr-6">
                     <div className="flex flex-col items-end gap-1">
                       {x.active && !x.allRoles && (x.role === 'hrbp' || x.role === 'manager') && (

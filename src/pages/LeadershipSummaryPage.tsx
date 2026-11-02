@@ -476,8 +476,10 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
       <section className="border-t border-line py-8 print:break-inside-avoid print:py-4">
         <h2 className="font-serif text-2xl">What improved, what did not, and what to do next</h2>
         <div className="mt-3">{words('results')}</div>
-        {/* On phones the table scrolls edge to edge, so the cut falls at the screen edge. */}
-        <ScrollRegion label="Results by intervention type" className="-mx-6 mt-5 px-6 sm:mx-0 sm:px-0">
+        {/* On phones the table scrolls edge to edge, so the cut falls at the screen edge, and Recommendation stays pinned to
+            that edge (UX-02): its own right padding takes the place of the box's, so nothing shows beside it. A wider
+            Verdicts column keeps its counts to three lines. */}
+        <ScrollRegion label="Results by intervention type" className="-mx-6 mt-5 pl-6 sm:mx-0 sm:pl-0">
           <table className="w-full min-w-160 text-left text-sm">
             <thead className="border-b border-ink align-bottom text-xs text-ink">
               <tr>
@@ -485,7 +487,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
                 <th className="py-2 pr-4 font-semibold">Verdicts</th>
                 <th className="py-2 pr-4 font-semibold">Tiers · confidence</th>
                 <th className="py-2 text-right font-semibold">Outcome change vs similar teams</th>
-                <th className="py-2 pl-6 font-semibold">Recommendation</th>
+                <th className="py-2 pl-6 font-semibold max-sm:sticky max-sm:right-0 max-sm:bg-canvas max-sm:pr-6 max-sm:shadow-edge-l">Recommendation</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line print:[&_td]:py-1.5">
@@ -594,7 +596,7 @@ function ResultRow({ t }: { t: TypeFacts }) {
         <td colSpan={3} className="py-3 pr-4 text-muted">
           {t.verdictTeams === null ? 'Fewer than 4 teams with a verdict' : 'Not shown, so smaller groups cannot be worked out'}
         </td>
-        <td className="py-3 pl-6">{recommendation}</td>
+        <td className="py-3 pl-6 max-sm:sticky max-sm:right-0 max-sm:bg-canvas max-sm:pr-6 max-sm:shadow-edge-l">{recommendation}</td>
       </tr>
     )
   const counts = t.counts
@@ -603,7 +605,7 @@ function ResultRow({ t }: { t: TypeFacts }) {
   return (
     <tr className="align-top">
       <td className="whitespace-nowrap py-3 pr-4 font-semibold text-ink">{t.type}</td>
-      <td className="py-3 pr-4 text-ink-soft">
+      <td className="py-3 pr-4 text-ink-soft max-sm:min-w-48">
         {VERDICT_LABELS.filter((l) => counts[l] > 0)
           .map((l) => `${counts[l]} ${l.toLowerCase()}`)
           .join(', ')}
@@ -623,7 +625,7 @@ function ResultRow({ t }: { t: TypeFacts }) {
           <span className="text-xs text-muted">Fewer than 4 Tier 3 teams</span>
         )}
       </td>
-      <td className="py-3 pl-6">{recommendation}</td>
+      <td className="py-3 pl-6 max-sm:sticky max-sm:right-0 max-sm:bg-canvas max-sm:pr-6 max-sm:shadow-edge-l">{recommendation}</td>
     </tr>
   )
 }

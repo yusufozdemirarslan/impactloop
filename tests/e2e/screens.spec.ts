@@ -1,11 +1,12 @@
 // Every screen for every role loads from the API without console errors or failed requests, names itself in
 // the browser title (WCAG 2.4.2), labels the data synthetic and shows the current date (FR-26); the phone
 // screens fit a 390 px viewport (PRD Screens and devices).
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { CURRENT_DATE } from '../../server/data/generator'
 import { ROLE_SCREENS } from '../../shared/access'
 import { formatDate } from '../../shared/dates'
-import { BELL, expect, signIn, test } from './fixtures'
+import { ACCOUNT, BELL, expect, signIn, signOut, test } from './fixtures'
+import { serveDraftSummary } from './helpers'
 
 const PATHS: Record<string, string> = {
   home: '/',
@@ -78,6 +79,59 @@ test.describe('phone width', () => {
       expect(overflow, `${path} is ${overflow}px wider than the screen`).toBeLessThanOrEqual(1)
     })
   }
+
+  test('wide tables keep what readers need in view: the result under each intervention, the recommendation pinned, an account’s links under its name (UX-02)', async ({ page }) => {
+    /** Whether an element lies within the screen's width (a table that scrolls sideways can hold it off to the right). */
+    const across = async (target: Locator, what: string) => {
+      const box = (await target.boundingBox())!
+      expect(box.x, what).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width, what).toBeLessThanOrEqual(390)
+    }
+    // The end-to-end database holds no leadership summary, so a draft is served.
+    await serveDraftSummary(page)
+    await signIn(page, 'jordan')
+
+    // Interventions: the Current result column is for wider screens; on a phone each result sits under its intervention.
+    await page.goto('/interventions')
+    await expect(page.locator('main tbody tr').first()).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Current result' })).toHaveCount(0)
+    const tiers = page.locator('main tbody tr').getByText(/^Tier \d/).filter({ visible: true })
+    expect(await tiers.count()).toBe(await page.locator('main tbody tr').count())
+    for (const tier of (await tiers.all()).slice(0, 5)) await across(tier, 'a result is on screen')
+
+    // Leadership summary: Recommendation is pinned to the right edge, wherever the table is scrolled.
+    await page.goto('/summary')
+    const recommendation = page.getByRole('columnheader', { name: 'Recommendation', exact: true })
+    for (const left of [0, 120, 10_000]) {
+      await recommendation.locator('xpath=ancestor::table[1]/..').evaluate((box, x) => box.scrollTo({ left: x }), left)
+      await across(recommendation, `Recommendation, with the table scrolled to ${left}`)
+    }
+
+    // Team results: the change column's header drops "(last quarter)" from view, and keeps it in its name.
+    await page.goto('/teams/C')
+    const change = page.getByRole('columnheader', { name: /^change since q\d \d{4}\s+\(last quarter\)$/i })
+    await expect(change).toBeVisible()
+    expect(await change.getByText('(last quarter)').evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(1)
+
+    // Administration: an account's links show under its name, and with the demo's one account the table fits the screen.
+    await signOut(page)
+    await signIn(page, 'riley')
+    await page.goto('/admin')
+    await expect(page.getByRole('columnheader', { name: 'Role', exact: true })).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Linked to' })).toHaveCount(0)
+    const avery = page.getByRole('row').filter({ hasText: ACCOUNT.avery.email })
+    await expect(avery.getByRole('cell').first()).toContainText('Steering committee · all units, unit level only')
+    await page.route('**/api/admin/users', async (route) => {
+      const response = await route.fetch()
+      const data = (await response.json()) as { users: { email: string }[] }
+      await route.fulfill({ response, json: { ...data, users: data.users.filter((u) => u.email === ACCOUNT.jordan.email) } })
+    })
+    await page.reload()
+    const table = page.getByRole('columnheader', { name: 'Role', exact: true }).locator('xpath=ancestor::table[1]')
+    await expect(table.getByRole('row')).toHaveCount(2)
+    const [wide, room] = await table.locator('xpath=..').evaluate((box) => [box.scrollWidth, box.clientWidth])
+    expect(wide, 'the accounts table scrolls sideways').toBeLessThanOrEqual(room)
+  })
 
   test('/ask puts the question box on the first screen, before the suggested questions', async ({ page }) => {
     await signIn(page, 'sam')

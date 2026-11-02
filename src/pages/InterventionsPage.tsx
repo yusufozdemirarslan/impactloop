@@ -2,13 +2,13 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import { needsAttention } from '../../shared/attention'
-import { measureName, VERDICT_LABELS, type InterventionsDto, type InterventionView, type ShownIntervention } from '../types'
+import { measureName, VERDICT_LABELS, type InterventionsDto, type InterventionView, type ShownAssessment, type ShownIntervention } from '../types'
 import { useApi } from '../lib/api'
 import { formatShortDate, plural } from '../lib/format'
 import { useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Card, Container, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, Container, cx, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { ConfidenceMeter, TierBadge, VerdictBadge } from '../components/ui/verdict'
 
@@ -215,7 +215,9 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                         <th scope="col" className="sticky left-0 z-10 bg-canvas py-3 pl-0 pr-3 font-semibold max-sm:shadow-edge-r">
                           Team
                         </th>
-                        <th scope="col" className="px-3 py-3 font-semibold">
+                        {/* On phones a set width keeps each intervention, and the result under it, in view beside the pinned
+                            Team column; the other columns take the rest of the table's width. */}
+                        <th scope="col" className="px-3 py-3 font-semibold max-sm:w-58">
                           Intervention
                         </th>
                         <th scope="col" className="px-3 py-3 font-semibold">
@@ -227,7 +229,8 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                         <th scope="col" className="px-3 py-3 font-semibold">
                           Carried out?
                         </th>
-                        <th scope="col" className="px-3 py-3 font-semibold">
+                        {/* Phones show the result under the intervention's name instead (UX-02). */}
+                        <th scope="col" className="px-3 py-3 font-semibold max-sm:hidden">
                           Current result
                         </th>
                         <th scope="col" className="hidden py-3 pl-3 pr-0 font-semibold xl:table-cell">
@@ -255,6 +258,10 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                                 {iv.loggedDuringUse ? `Categorized as ${iv.playbookCategory}; logged during use, so not in the playbook` : `In the playbook as ${iv.playbookCategory}`}
                               </div>
                             )}
+                            {/* Phones show the result here, under the name, instead of in its own column far off-screen (UX-02). */}
+                            <div className="mt-2 sm:hidden">
+                              <ResultBlock a={iv.assessment} narrow />
+                            </div>
                           </td>
                           <td className="px-3 py-4 text-ink">
                             {measureName(iv.focusItem)}
@@ -272,19 +279,8 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                               </div>
                             )}
                           </td>
-                          <td className="px-3 py-4">
-                            <VerdictBadge a={iv.assessment} size="sm" />
-                            <div className="mt-1">
-                              <TierBadge a={iv.assessment} />
-                            </div>
-                            {/* A verdict's next step, as on Home, so the list shows what to expand or stop without opening each row (F-05). */}
-                            {iv.assessment.state === 'verdict' && <div className="mt-1.5 max-w-56 text-xs leading-snug text-ink-soft">Next step: {iv.assessment.nextStep}</div>}
-                            {/* Narrower screens fold the confidence column in here, so it always shows with the verdict. */}
-                            {iv.assessment.confidence && (
-                              <div className="mt-1.5 xl:hidden">
-                                <ConfidenceMeter confidence={iv.assessment.confidence} size="sm" />
-                              </div>
-                            )}
+                          <td className="px-3 py-4 max-sm:hidden">
+                            <ResultBlock a={iv.assessment} />
                           </td>
                           <td className="hidden py-4 pl-3 pr-0 xl:table-cell">
                             {iv.assessment.confidence ? <ConfidenceMeter confidence={iv.assessment.confidence} size="sm" /> : <span className="text-xs text-muted">No verdict</span>}
@@ -300,5 +296,28 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
         </>
       )}
     </Container>
+  )
+}
+
+/**
+ * A row's current result: its verdict or state, tier, next step and confidence. The Current result column shows it from
+ * 640 px; phones show it under the intervention's name, where `narrow` lets the tier's name wrap (UX-02).
+ */
+function ResultBlock({ a, narrow = false }: { a: ShownAssessment; narrow?: boolean }) {
+  return (
+    <>
+      <VerdictBadge a={a} size="sm" />
+      <div className={cx('mt-1', narrow && '[&>span]:whitespace-normal')}>
+        <TierBadge a={a} />
+      </div>
+      {/* A verdict's next step, as on Home, so the list shows what to expand or stop without opening each row (F-05). */}
+      {a.state === 'verdict' && <div className="mt-1.5 max-w-56 text-xs leading-snug text-ink-soft">Next step: {a.nextStep}</div>}
+      {/* Narrower screens fold the confidence column in here, so it always shows with the verdict. */}
+      {a.confidence && (
+        <div className="mt-1.5 xl:hidden">
+          <ConfidenceMeter confidence={a.confidence} size="sm" />
+        </div>
+      )}
+    </>
   )
 }

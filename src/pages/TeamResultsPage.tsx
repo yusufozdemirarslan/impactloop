@@ -181,8 +181,10 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
               <th scope="col" className="px-2 py-2.5 text-right font-semibold sm:whitespace-nowrap sm:px-3">
                 Team average
               </th>
+              {/* Phones show "Change since" and the quarter alone, a line shorter in this narrow column; the column's name
+                  keeps "(last quarter)" for screen readers (UX-02). */}
               <th scope="col" className="px-2 py-2.5 text-right font-semibold sm:whitespace-nowrap sm:px-3">
-                Change since {r.previousQuarter} <span className="block">(last quarter)</span>
+                Change since {r.previousQuarter} <span className="block max-sm:sr-only">(last quarter)</span>
               </th>
               <th scope="col" className="py-2.5 pl-2 pr-4 text-right font-semibold sm:whitespace-nowrap sm:px-6">
                 Company average

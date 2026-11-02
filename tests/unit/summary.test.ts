@@ -7,7 +7,7 @@ import { Engine } from '../../server/analysis/engine'
 import { summaryFacts, type SummaryFacts } from '../../server/analysis/reports'
 import type { RawData, RawIntervention } from '../../server/analysis/types'
 import { rawFromCsv } from '../../server/data/load'
-import { renderSummaryHtml, SUMMARY_COLORS, SUMMARY_FONTS } from '../../server/routes/summaries'
+import { renderSummaryHtml, SUMMARY_COLORS, SUMMARY_FONT_FILES, SUMMARY_FONTS } from '../../server/routes/summaries'
 import { DEMO_ACCOUNTS, TEST_ACCOUNTS } from '../../server/services/accounts'
 import { quarterRange } from '../../shared/calendar'
 import { PLAYBOOK_MIN, VERDICT_LABELS } from '../../shared/domain'
@@ -308,6 +308,29 @@ describe('FR-12 download: the same one page as the screen', () => {
     const allowed = new Set<string>(Object.values(SUMMARY_COLORS))
     for (const c of new Set(html.match(/#[0-9a-f]{6}\b/gi) ?? [])) expect(allowed.has(c.toLowerCase()), c).toBe(true)
     expect(html).not.toContain('Georgia')
+  })
+
+  it('embeds the theme’s two latin fonts, the files the screen loads, ahead of the system fonts (CNT-11)', () => {
+    const html = renderSummaryHtml(doc(facts))
+    const faces = html.match(/@font-face\{[^}]*\}/g) ?? []
+    expect(faces).toHaveLength(2)
+    // The files index.html preloads for the screen (main.tsx imports their stylesheets).
+    const preloaded = [...readFileSync('index.html', 'utf8').matchAll(/href="\/node_modules\/(@fontsource-variable\/[^"]+\.woff2)"/g)].map((m) => m[1])
+    for (const [family, { file, weights }] of Object.entries(SUMMARY_FONT_FILES)) {
+      const face = faces.find((f) => f.includes(`font-family:'${family}'`))
+      expect(face, family).toBeDefined()
+      expect(face, family).toContain(`font-weight:${weights};`)
+      expect(face, family).toMatch(/src:url\(data:font\/woff2;base64,[A-Za-z0-9+/]+={0,2}\) format\('woff2-variations'\)/)
+      expect(preloaded, family).toContain(file)
+      // Embedded whole and unmodified (the OFL allows that).
+      expect(Buffer.from(/base64,([^)]+)\)/.exec(face!)![1], 'base64').equals(readFileSync(`node_modules/${file}`)), family).toBe(true)
+    }
+    // The faces come first; each stack keeps its system fonts after the theme's font.
+    expect(html.indexOf('@font-face')).toBeLessThan(html.indexOf('body{'))
+    expect(html).toContain(`font-family:${SUMMARY_FONTS.sans};`)
+    expect(html).toContain(`font-family:${SUMMARY_FONTS.serif};`)
+    // About 210 KB of fonts: the one file stays well under 400 KB.
+    expect(html.length).toBeLessThan(400_000)
   })
 
   it('escapes text, including inside the charts', () => {

@@ -1,5 +1,7 @@
 // Leadership summaries (FR-12): facts from the rules, connecting wording drafted by the AI (or a
 // rule-based template), editable and rechecked, frozen on approval, viewable and downloadable.
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { Router } from 'express'
 import { z } from 'zod'
 import { quarterById } from '../../shared/calendar'
@@ -198,6 +200,20 @@ export const SUMMARY_COLORS = {
   'chart-decline': '#c61717',
 } as const
 export const SUMMARY_FONTS = { sans: "'Archivo Variable', 'Segoe UI', Arial, Helvetica, sans-serif", serif: "'Source Serif 4 Variable', Charter, 'Bitstream Charter', Cambria, serif" } as const
+/**
+ * The two latin font files the screen loads (src/main.tsx; index.html preloads them): Archivo's weight axis and Source
+ * Serif 4's optical-size cut. The download embeds them as base64, so it keeps the theme's fonts offline and on machines
+ * without them, with the stacks' system fonts after them (CNT-11). Both are OFL, which allows embedding the unmodified
+ * files. Read once, when the server starts: about 157 KB of fonts, 210 KB as base64.
+ */
+export const SUMMARY_FONT_FILES = {
+  'Archivo Variable': { file: '@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2', weights: '100 900' },
+  'Source Serif 4 Variable': { file: '@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2', weights: '200 900' },
+} as const
+const fromPackages = createRequire(import.meta.url)
+const FONT_FACES = Object.entries(SUMMARY_FONT_FILES)
+  .map(([family, f]) => `@font-face{font-family:'${family}';font-style:normal;font-weight:${f.weights};font-display:swap;src:url(data:font/woff2;base64,${readFileSync(fromPackages.resolve(f.file)).toString('base64')}) format('woff2-variations')}`)
+  .join('')
 const C = SUMMARY_COLORS
 /** The screen's wording for the four figures (COUNT_LABEL in LeadershipSummaryPage.tsx). */
 const COUNT_LABEL: Record<VerdictLabel, string> = { 'Meaningful improvement': 'teams with a meaningful improvement', 'No meaningful change': 'teams with no meaningful change', 'Mixed result': 'teams with a mixed result', Decline: 'teams with a decline' }
@@ -212,7 +228,8 @@ const teamFigure = (n: number | null) => (n === null ? '<span class="muted">Fewe
 const share = (v: number | null) => (v === null ? '<span class="muted">None yet</span>' : `${Math.round(v * 100)}%`)
 const words = (text: string, quiet = false) => (text ? `<p class="${quiet ? 'quiet' : 'words'}">${esc(text)}</p>` : '')
 
-const CSS = `body{margin:24px auto;max-width:960px;padding:0 16px;background:${C.canvas};color:${C.ink};font-family:${SUMMARY_FONTS.sans};font-size:14px;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+const CSS = `${FONT_FACES}
+body{margin:24px auto;max-width:960px;padding:0 16px;background:${C.canvas};color:${C.ink};font-family:${SUMMARY_FONTS.sans};font-size:14px;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 h1,h2{margin:0;font-family:${SUMMARY_FONTS.serif};font-weight:600;color:${C.ink}}h1{margin-top:8px;font-size:39px;line-height:1.1}h2{font-size:24px;line-height:1.2}p{margin:0}
 header{padding-bottom:24px;border-bottom:3px solid ${C.ink}}section{padding:32px 0;break-inside:avoid}.rule{border-top:1px solid ${C.line}}
 .counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;border-bottom:1px solid ${C.line}}

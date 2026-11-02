@@ -18,6 +18,10 @@ export function askRoutes(s: Services) {
   const askers = requireRole('hrbp', 'manager')
   // Caps AI use per signed-in user (PRD Section 11 spending limit).
   const perUser = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: (req) => `user-${req.user?.id ?? 0}`, message: { error: 'Too many questions in a minute. Wait a moment and ask again.', code: 'RATE_LIMITED' } })
+  // Reads (suggestions, the conversation list, one conversation) share at most 120 a minute per session, so a page stuck
+  // in a loop cannot keep the server reading the query log (UX-22). Demo viewers share one account (D35), so the key is
+  // the session, as for events (routes/metrics.ts), never the user.
+  const reads = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: (req) => `ask-reads-${req.sessionID}`, message: { error: 'Too many requests in a minute. Wait a moment and try again.', code: 'RATE_LIMITED' } })
 
   r.post('/ask', askers, perUser, async (req, res, next) => {
     const question = typeof req.body?.question === 'string' ? req.body.question : ''
@@ -36,13 +40,13 @@ export function askRoutes(s: Services) {
     }
   })
 
-  r.get('/ask/suggestions', askers, async (req, res) => {
+  r.get('/ask/suggestions', askers, reads, async (req, res) => {
     res.json({ suggestions: await suggestions(s, userOf(req)) })
   })
 
   // The asker's earlier conversations, newest first, counting only the turns the active role may see (PRD Section 4).
   // The newest 300 questions are enough for the 20 conversations listed (R-13).
-  r.get('/ask/conversations', askers, async (req, res) => {
+  r.get('/ask/conversations', askers, reads, async (req, res) => {
     const user = userOf(req)
     const view = askerView(await s.data.engine(), user, await s.scope(user))
     const rows = await s.db.agentQuery.findMany({ where: { userId: user.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 300, select: { conversationId: true, question: true, answer: true, cacheKey: true, correctedExplanation: true } })
@@ -62,7 +66,7 @@ export function askRoutes(s: Services) {
   // One conversation, oldest turn first, as the asker may see it now: the active role's scope (PRD Section 4), reviewer
   // corrections and retractions (FR-23), the reviewer modes in force (FR-24), and the asker's own rating and flag (FR-22).
   // A retracted turn keeps its question and loses its answer, so the withdrawn answer never reaches the browser again.
-  r.get('/ask/history', askers, async (req, res) => {
+  r.get('/ask/history', askers, reads, async (req, res) => {
     const user = userOf(req)
     const conversationId = String(req.query.conversationId ?? '')
     const view = askerView(await s.data.engine(), user, await s.scope(user))

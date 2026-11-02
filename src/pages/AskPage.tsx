@@ -170,8 +170,10 @@ export default function AskPage() {
     setParams(next, { replace: true })
   }, [linked])
 
-  // Nothing is lost: the earlier conversation stays under "Your conversations", so a new one needs no confirmation.
+  // Nothing is lost: the server keeps every conversation, so a new one needs no confirmation. The toast points to "Your
+  // conversations" only when it lists the earlier one: a conversation whose turns this role cannot see is not listed (UX-22).
   const startOver = () => {
+    const listed = !!conversationId && !!conversations.data?.conversations.some((c) => c.id === conversationId)
     switches.current += 1
     scrollFor.current = null
     setTurns([])
@@ -182,7 +184,7 @@ export default function AskPage() {
     setPaused(null)
     setDraft('')
     saveConversation(key, null)
-    toast('New conversation started. Reopen the earlier one from Your conversations.')
+    toast(listed ? 'New conversation started. Reopen the earlier one from Your conversations.' : 'New conversation started.')
     boxRef.current?.focus()
   }
 

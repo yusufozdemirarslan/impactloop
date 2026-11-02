@@ -1,6 +1,7 @@
 // Ask conversations (R-13): the asker's earlier conversations from the query log (FR-19), each stored turn checked again
 // on every read against the active role's current scope (PRD Section 4, D35), with reviewer outcomes (FR-22, FR-23)
-// and the reviewer modes in force (FR-24); the AI's follow-up context holds only what the role may see.
+// and the reviewer modes in force (FR-24); the AI's follow-up context holds only what the role may see. Reading Ask is
+// limited per session (UX-22).
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { EMAIL, addAccount, startApp, type Client } from '../helpers/app'
 import { FakeLlm, defaultScript, final, reply, toolCall, type Script } from '../helpers/fake-llm'
@@ -210,5 +211,22 @@ describe('R-13 Ask conversations', () => {
       expect((await reviewer.patch('/api/reviewer-modes', { pauseVerdicts: false })).status).toBe(200)
     }
     expect((await history(jordan, a.conversationId)).turns[0].verdicts[0].assessment).toMatchObject({ label: 'Meaningful improvement', tier: 3 })
+  })
+})
+
+describe('UX-22 reading Ask', () => {
+  it('takes at most 120 reads a minute from one session, across suggestions, the list and a conversation; other sessions still read', async () => {
+    const flood = await app.as(EMAIL.hrbp)
+    const reads = ['/api/ask/suggestions', '/api/ask/conversations', `/api/ask/history?conversationId=${c}`]
+    const statuses: number[] = []
+    for (let i = 0; i < 120; i++) statuses.push((await flood.get(reads[i % 3])).status)
+    expect(statuses).toEqual(Array(120).fill(200))
+    const over = await flood.get(`/api/ask/history?conversationId=${c}`)
+    expect(over.status).toBe(429)
+    expect(over.json).toEqual({ error: 'Too many requests in a minute. Wait a moment and try again.', code: 'RATE_LIMITED' })
+    expect((await flood.get('/api/ask/suggestions')).status).toBe(429)
+    // Every demo viewer shares the one account (D35), so the limit is each session's, never the account's.
+    expect((await jordan.get(`/api/ask/history?conversationId=${c}`)).status).toBe(200)
+    expect((await (await app.as(EMAIL.hrbp)).get('/api/ask/conversations')).status).toBe(200)
   })
 })

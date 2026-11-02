@@ -55,8 +55,28 @@ function twoArrivals(timeoutMs = 10_000) {
   }
 }
 
-/** Armed only inside the undo race test: the undo route's read of the latest category change waits here. */
-let latestChangeRead: ReturnType<typeof twoArrivals> | null = null
+/** Holds the first call until released and lets later ones through, so one request waits at that point while others run. */
+function holdFirst() {
+  let release!: () => void
+  const released = new Promise<void>((resolve) => (release = resolve))
+  let held!: () => void
+  const holding = new Promise<void>((resolve) => (held = resolve))
+  let arrived = 0
+  return {
+    /** Settles once the first call waits. */
+    holding,
+    release,
+    async arrive() {
+      arrived += 1
+      if (arrived > 1) return
+      held()
+      await released
+    },
+  }
+}
+
+/** Armed only inside the undo race tests: the undo route's read of the latest category change waits here. */
+let latestChangeRead: { arrive(): Promise<void> } | null = null
 /** Armed only inside the categorize race test: the categorize route's read of the chosen menu option waits here. */
 let menuOptionRead: ReturnType<typeof twoArrivals> | null = null
 
@@ -451,6 +471,34 @@ describe('UX-11 categorizing over the category the screen showed, and undoing on
       ['uncategorize', null],
       ['categorize', 'Recognition routine'],
       ['uncategorize', null],
+    ])
+  })
+
+  it('takes back nothing when the change it names was undone and made again while it waited', async () => {
+    const id = await waiting('Walking meetings')
+    const first = await categorize(id, { category: 'Coaching', from: null })
+    expect(first.status).toBe(200)
+    // This tab's Undo reads the latest change, its own, and waits there while the change is undone and made again elsewhere.
+    const gate = holdFirst()
+    latestChangeRead = gate
+    const late = undo(id, { changeId: first.json.changeId })
+    try {
+      await gate.holding
+      expect((await undo(id)).status).toBe(200)
+      expect((await categorize(id, { category: 'Coaching', from: null })).status).toBe(200)
+    } finally {
+      latestChangeRead = null
+      gate.release()
+    }
+    // The category is the same again, but it is a later change: the late Undo is refused and leaves it in place.
+    const r = await late
+    expect(r.status).toBe(409)
+    expect(r.json.error).toMatch(/already undone/)
+    expect(await categoryOf(id)).toBe('Coaching')
+    expect((await changes(id)).map((c) => [c.kind, c.newValue])).toEqual([
+      ['categorize', 'Coaching'],
+      ['uncategorize', null],
+      ['categorize', 'Coaching'],
     ])
   })
 

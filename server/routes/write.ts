@@ -305,8 +305,9 @@ export function writeRoutes(s: Services) {
     const previous = last.oldValue
     const st = await s.data.state()
     const changed = await s.db.$transaction(async (tx) => {
-      // Only while the entry still has the category being undone, so two undos sent at once take back one step.
-      const { count } = await tx.intervention.updateMany({ where: { id: iv.id, playbookCategory: current }, data: { playbookCategory: previous } })
+      // Only while the entry still has the category being undone and that change is still the latest, so two undos sent
+      // at once take back one step, and a change undone and made again since it was read is never taken back (UX-11).
+      const { count } = await tx.intervention.updateMany({ where: { id: iv.id, playbookCategory: current, changes: { none: { field: 'playbookCategory', id: { gt: last.id } } } }, data: { playbookCategory: previous } })
       if (!count) return false
       await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'uncategorize', field: 'playbookCategory', oldValue: current, newValue: previous, affectsAssessment: false, changedAt: onAppDate(st.currentDate) } })
       await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })

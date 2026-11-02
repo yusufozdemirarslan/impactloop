@@ -1,12 +1,23 @@
 // The one account in ACCOUNTS.md (D35): it signs in as the HR business partner of all four sites, then opens every
 // other role through "Demo role" and "Switch" in the top bar, each with that role's home screen and limits, and signs
-// out. Choosing a role alone changes nothing (F-14), a failed switch keeps the current role and says why, and the header
-// menus close on Escape (F-15). Its question to Ask (verdict and chart) goes to the live model, in the full check only.
+// out; the account button names each role after the initials it shows (A11Y-03). Choosing a role alone changes nothing
+// (F-14), a failed switch keeps the current role and says why, and the header menus close on Escape (F-15). Its question
+// to Ask (verdict and chart) goes to the live model, in the full check only.
 import type { Page } from '@playwright/test'
 import { ACCOUNT, allowed, BELL, expect, signIn, signOut, test } from './fixtures'
 import { askQuestion, homeTeams } from './helpers'
 
 const VALUE: Record<string, string> = { 'HR business partner': 'hrbp', 'People manager': 'manager', Leader: 'leader', Reviewer: 'reviewer', Administrator: 'admin' }
+
+/**
+ * The account button's name starts with the initials it shows, then the account's name and the active role, so voice
+ * control finds it by what is on screen (WCAG 2.5.3, A11Y-03).
+ */
+async function expectAccountButton(page: Page, role: string) {
+  const button = page.getByRole('button', { name: /,\s/ }).first()
+  await expect(button).toHaveText('JE')
+  await expect(button).toHaveAccessibleName(`JE, ${ACCOUNT.jordan.name}, ${role}`)
+}
 
 /** Picks a role under "Demo role", applies it with "Switch" and waits for that role's home screen to load, with the role shown as chosen. */
 async function switchRole(page: Page, label: string, home: RegExp) {
@@ -16,6 +27,7 @@ async function switchRole(page: Page, label: string, home: RegExp) {
   await loaded
   await expect(page).toHaveURL(home)
   await expect(page.getByLabel('Demo role')).toHaveValue(VALUE[label])
+  await expectAccountButton(page, label)
 }
 
 const noAsk = async (page: Page) => expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Ask', exact: true })).toHaveCount(0)
@@ -23,6 +35,7 @@ const noAsk = async (page: Page) => expect(page.getByRole('navigation', { name: 
 test(`${ACCOUNT.jordan.name} holds every role: all 48 teams as HR business partner, then each other role`, async ({ page }) => {
   await signIn(page, 'jordan')
   await expect(page).toHaveURL(/\/$/)
+  await expectAccountButton(page, 'HR business partner')
   const demoRole = page.getByLabel('Demo role')
   await expect(demoRole.locator('option')).toHaveText(['HR business partner', 'People manager', 'Leader', 'Reviewer', 'Administrator'])
 

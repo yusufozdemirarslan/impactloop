@@ -41,7 +41,8 @@ const openNotices = async (page: Page) => {
   await expect(page.getByText('Notices', { exact: true })).toBeVisible()
 }
 const openUserMenu = async (page: Page) => {
-  await page.getByRole('button', { name: new RegExp(`^${DEMO.name},`) }).click()
+  // The name starts with the initials the button shows ("JE, Jordan Ellery, …", A11Y-03).
+  await page.getByRole('button', { name: new RegExp(`${DEMO.name},`) }).click()
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
 }
 const showLogProblems = async (page: Page) => {

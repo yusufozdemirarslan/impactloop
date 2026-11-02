@@ -233,7 +233,9 @@ function UserMenu() {
   const { open, setOpen, ref, button, onBlur } = useMenu()
   return (
     <div ref={ref} onBlur={onBlur} className="relative">
-      <button ref={button} onClick={() => setOpen((o) => !o)} className="flex items-center gap-1.5 rounded-sm py-1 pl-1 pr-1.5 transition-colors hover:bg-surface active:bg-surface aria-expanded:bg-surface" aria-expanded={open} aria-label={`${user.name}, ${user.roleLabel}`}>
+      {/* The name starts with the initials the button shows, then the user's name and role ("JE, Jordan Ellery, HR business
+          partner"), so voice control finds it by what is on screen (WCAG 2.5.3, A11Y-03); tests find it by its ", ". */}
+      <button ref={button} onClick={() => setOpen((o) => !o)} className="flex items-center gap-1.5 rounded-sm py-1 pl-1 pr-1.5 transition-colors hover:bg-surface active:bg-surface aria-expanded:bg-surface" aria-expanded={open} aria-label={`${user.initials}, ${user.name}, ${user.roleLabel}`}>
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-deep text-xs font-bold text-on-dark">{user.initials}</span>
         <ChevronDown className="h-4 w-4 text-muted" aria-hidden />
       </button>

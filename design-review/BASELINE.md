@@ -63,3 +63,5 @@ The records were frozen for the redesign: a difference means a change in what a 
 | `scrollable-region-focusable` (serious) | Wide tables that scroll sideways on phones (Administration, Menu, Leadership summary) | 4 | No: it needs a new keyboard stop |
 
 The redesign fixed every `target-size` element (22 to 0), but three records still allowed them. Those records (hrbp-menu at both sizes, manager-home-desktop) were lowered on November 1, 2026, and the check now fails when a screen has fewer failing elements for a rule than its record, as well as more, so a fixed rule cannot come back unnoticed (ENG-19).
+
+The account button's accessible name now starts with the initials it shows, then the name and role ("JE, Jordan Ellery, HR business partner"), so `label-content-name-mismatch` went from 86 elements to 0 on November 2, 2026 (A11Y-03). Every signed-in record (86) was re-recorded with the new name and without the rule.

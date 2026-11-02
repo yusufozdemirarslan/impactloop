@@ -8,7 +8,7 @@ import { api, ApiError, useApi } from '../lib/api'
 import { andList, formatDate, plural, quarterLabel, shortDay } from '../lib/format'
 import { useUnsavedChanges } from '../lib/unsaved'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, useFocusHandoff } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, ScrollRegion, useFocusHandoff } from '../components/ui/primitives'
 import { ErrorState, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -146,7 +146,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
     <Card>
       <CardHeader eyebrow="Accounts" title={plural(u.users.length, 'account')} />
       {/* Relative, so the screen-reader-only header stays inside the scroll area on a phone. */}
-      <div className="relative overflow-x-auto">
+      <ScrollRegion label="Accounts" className="relative">
         <table className="w-full min-w-140 text-left text-sm">
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
@@ -207,7 +207,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </Card>
   )
 }

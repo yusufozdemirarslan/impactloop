@@ -9,7 +9,7 @@ import { api, ApiError, useApi } from '../lib/api'
 import { andList, formatChange, formatDate, pct, shortDay } from '../lib/format'
 import { useUnsavedChanges } from '../lib/unsaved'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Chip, Container, cx, Eyebrow, linkButtonClass, PageHeader, Select, useFocusHandoff, type ChipTone } from '../components/ui/primitives'
+import { Button, ButtonLink, Chip, Container, cx, Eyebrow, linkButtonClass, PageHeader, ScrollRegion, Select, useFocusHandoff, type ChipTone } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 import { TrendChart, VerdictBars } from '../components/charts/charts'
@@ -477,7 +477,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         <h2 className="font-serif text-2xl">What improved, what did not, and what to do next</h2>
         <div className="mt-3">{words('results')}</div>
         {/* On phones the table scrolls edge to edge, so the cut falls at the screen edge. */}
-        <div className="-mx-6 mt-5 overflow-x-auto px-6 sm:mx-0 sm:px-0">
+        <ScrollRegion label="Results by intervention type" className="-mx-6 mt-5 px-6 sm:mx-0 sm:px-0">
           <table className="w-full min-w-160 text-left text-sm">
             <thead className="border-b border-ink align-bottom text-xs text-ink">
               <tr>
@@ -494,7 +494,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
         <p className="mt-3 max-w-3xl text-xs leading-relaxed text-muted">
           Tier 2 Before/after uses the team&rsquo;s own baseline; Tier 3 Compared with similar teams. Outcome change is the average intended-outcome result of Tier 3 verdicts.
         </p>

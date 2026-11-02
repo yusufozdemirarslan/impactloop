@@ -7,7 +7,7 @@ import { formatShortDate } from '../lib/format'
 import { useUnsavedChanges } from '../lib/unsaved'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
-import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, useFocusHandoff } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, ScrollRegion, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -165,7 +165,7 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
 
   return (
     <Card>
-      <div className="overflow-x-auto">
+      <ScrollRegion label="Menu options">
         <table className="w-full min-w-145 text-left text-sm">
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
@@ -246,7 +246,7 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </Card>
   )
 }

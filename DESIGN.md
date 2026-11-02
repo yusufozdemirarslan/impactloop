@@ -133,7 +133,7 @@ These rules apply to type throughout:
 | Key number (stat tile) | A 3 px black top rule, a kicker label, and a 52 px serif number on a pale green highlight. |
 | Chip | Square-cornered and 12 px semibold, in a tinted fill with dark text in the matching tone. Words only: verdict and state chips carry no icon, wherever they appear. |
 | Callout | The green tint with a 3 px green left rule, as in Gallup's "Trending Insights". |
-| Table | Column headers are 12 px semibold sentence case, bottom-aligned over a 1 px black rule. Rows are separated by 1 px `line` rules, and numbers use the sans with tabular figures. On phones a wide table scrolls inside its card, and its identifying column or its row actions stay pinned, with an edge hairline. |
+| Table | Column headers are 12 px semibold sentence case, bottom-aligned over a 1 px black rule. Rows are separated by 1 px `line` rules, and numbers use the sans with tabular figures. On phones a wide table scrolls inside its card, and its identifying column or its row actions stay pinned, with an edge hairline. While it scrolls, its box (`ScrollRegion`) is a region named for the table, with a tab stop, so the keyboard can scroll it. |
 | Quiet note, empty, loading | A plain `surface` panel with one icon in `muted`, and no rule. |
 | Error | `danger` text with a 3 px `danger` left rule and one alert icon, on white, with no tint. The spinner stops with reduced motion. |
 | Icons | Only where they carry meaning or mark a control: chevrons, the bell, search, alerts, the empty-state glyph, and one leading icon on a page's main actions (Log, Download, Print). No decorative glyphs beside labels, chips or list items, and none repeated down a list or table. |

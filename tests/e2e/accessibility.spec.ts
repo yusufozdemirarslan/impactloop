@@ -1,6 +1,9 @@
 // Charts and tab lists for keyboard and screen-reader users (R-17): a chart's numbers come as a table named like the
-// chart, holding no more than the chart shows, and a tab list moves with the arrow keys, Home and End.
-import { expect, signIn, test } from './fixtures'
+// chart, holding no more than the chart shows, and a tab list moves with the arrow keys, Home and End. Wide tables that
+// scroll sideways on a phone take a tab stop of their own (A11Y-04).
+import type { Locator, Page } from '@playwright/test'
+import { expect, signIn, signOut, test } from './fixtures'
+import { serveDraftSummary } from './helpers'
 
 test('a tab list is one tab stop and moves with the arrow keys, Home and End', async ({ page }) => {
   await signIn(page, 'jordan')
@@ -102,4 +105,44 @@ test('below the privacy minimum there is no chart or table, a gap reads "Not rep
   expect(hidden.length, 'some types have too few teams').toBeGreaterThan(0)
   for (const type of hidden) await expect(disputes.getByRole('rowheader', { name: type, exact: true })).toHaveCount(0)
   await expect(disputes.getByRole('row')).toHaveCount((await shown.count()) + 1)
+})
+
+/** Presses Tab, from where a page load leaves focus, until `target` has it; fails if it never does. */
+async function tabTo(page: Page, target: Locator) {
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press('Tab')
+    if (await target.evaluate((el) => el === document.activeElement)) return
+  }
+  throw new Error('Tab never reached the table')
+}
+
+test('a table that scrolls sideways on a phone is a named region that Tab reaches and the arrow keys scroll; where it fits, it takes no tab stop (A11Y-04)', async ({ page }) => {
+  // The end-to-end database holds no leadership summary, so a draft is served.
+  await serveDraftSummary(page)
+  // Each table, and a column header that finds it once it is no region.
+  const tables = [
+    { account: 'riley', path: '/admin', name: 'Accounts', column: 'Role' },
+    { account: 'riley', path: '/menu', name: 'Menu options', column: 'Status' },
+    { account: 'jordan', path: '/summary', name: 'Results by intervention type', column: 'Recommendation' },
+  ]
+  for (const [i, { account, path, name, column }] of tables.entries()) {
+    if (tables[i - 1]?.account !== account) {
+      if (i > 0) await signOut(page)
+      await signIn(page, account)
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(path)
+    const region = page.getByRole('region', { name, exact: true })
+    await expect(region, path).toHaveAttribute('tabindex', '0')
+    await tabTo(page, region)
+    const start = await region.evaluate((el) => el.scrollLeft)
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => region.evaluate((el) => el.scrollLeft), path).toBeGreaterThan(start)
+    // On a computer the table fits: the same box is then no region and takes no tab stop.
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(region, path).toHaveCount(0)
+    const box = page.getByRole('columnheader', { name: column, exact: true }).locator('xpath=ancestor::table[1]/..')
+    await expect(box, path).toBeVisible()
+    await expect(box, path).not.toHaveAttribute('tabindex')
+  }
 })

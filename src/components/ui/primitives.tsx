@@ -195,6 +195,39 @@ export function useEdgeFade(ref: { current: HTMLElement | null }): [CSSPropertie
   return [{ maskImage: mask, WebkitMaskImage: mask }, update]
 }
 
+/**
+ * The box a wide table scrolls sideways in. While the table is wider than the box (on a phone), the box is a region named
+ * `label` with a tab stop of its own, so a keyboard reaches the columns out of view and scrolls them with the arrow keys
+ * (WCAG 2.1.1, A11Y-04); where the table fits, as on a computer, it is a plain box and adds no tab stop. The focus ring is
+ * drawn inside its edge, which can be the screen's.
+ */
+export function ScrollRegion({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [scrolls, setScrolls] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const update = () => setScrolls(el.scrollWidth > el.clientWidth + 1)
+    update()
+    // The box follows the window; the table can also widen or narrow on its own, as its rows or an editor in them change.
+    const resized = new ResizeObserver(update)
+    resized.observe(el)
+    if (el.firstElementChild) resized.observe(el.firstElementChild)
+    return () => resized.disconnect()
+  }, [])
+  return (
+    <div
+      ref={ref}
+      tabIndex={scrolls ? 0 : undefined}
+      role={scrolls ? 'region' : undefined}
+      aria-label={scrolls ? label : undefined}
+      className={cx('overflow-x-auto focus-visible:-outline-offset-2', className)}
+    >
+      {children}
+    </div>
+  )
+}
+
 /** A control that focus can move to: a ref, or a function that finds it at that moment (a row's button, a field by id). */
 export type FocusTarget = RefObject<HTMLElement | null> | (() => HTMLElement | null | undefined)
 

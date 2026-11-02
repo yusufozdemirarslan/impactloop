@@ -54,11 +54,14 @@
     - heading "Your conversations" [level=2]
     - list:
       - listitem:
-        - button "Did adding weekly one-on-ones reduce turnover on Team C? 1 question"
+        - link "Did adding weekly one-on-ones reduce turnover on Team C? 1 question":
+          - /url: /ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65
       - listitem:
-        - button "Did adding weekly one-on-ones reduce turnover on Team C? 1 question"
+        - link "Did adding weekly one-on-ones reduce turnover on Team C? 1 question":
+          - /url: /ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743
       - listitem:
-        - button "Tell me a joke about bankers. 1 question"
+        - link "Tell me a joke about bankers. 1 question":
+          - /url: /ask?c=5019a4c9-dcb8-46c0-b706-3e18fc4f8f00
 - contentinfo:
   - text: ImpactLoop
   - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."

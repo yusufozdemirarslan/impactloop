@@ -167,27 +167,30 @@
   }
  },
  {
-  "tag": "button",
-  "role": "button",
+  "tag": "a",
+  "role": "link",
   "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
   "attributes": {
-   "type": "button"
+   "href": "/ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65",
+   "data-discover": "true"
   }
  },
  {
-  "tag": "button",
-  "role": "button",
+  "tag": "a",
+  "role": "link",
   "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
   "attributes": {
-   "type": "button"
+   "href": "/ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743",
+   "data-discover": "true"
   }
  },
  {
-  "tag": "button",
-  "role": "button",
+  "tag": "a",
+  "role": "link",
   "name": "Tell me a joke about bankers.1 question",
   "attributes": {
-   "type": "button"
+   "href": "/ask?c=5019a4c9-dcb8-46c0-b706-3e18fc4f8f00",
+   "data-discover": "true"
   }
  }
 ]

@@ -35,10 +35,9 @@ export function reviewRoutes(s: Services) {
     await s.db.answerFeedback.upsert({ where: { queryId_userId: { queryId: id, userId: q.userId } }, update: { flagReason: reason }, create: { queryId: id, userId: q.userId, flagReason: reason } })
     const st = await s.data.state()
     const due = dueBy(st.currentDate)
-    const before = await s.db.reviewItem.findUnique({ where: { queryId: id } })
-    await s.db.reviewItem.upsert({ where: { queryId: id }, update: { reason: 'Flagged', status: 'Open', dueBy: due }, create: { queryId: id, reason: 'Flagged', dueBy: due, receivedAt: onAppDate(st.currentDate) } })
-    // Reviewers hear about a new flag in the app (R-16); flagging an answer that already waits as Flagged adds no second notice.
-    if (!(before?.status === 'Open' && before.reason === 'Flagged')) await s.notify(await s.roleHolders('reviewer'), 'flag', `An answer was flagged for review, due ${formatDate(due)}: "${q.question.slice(0, 80)}"`, '/review')
+    // Reviewers hear about a new flag in the app (R-16), once: only the flag that puts the answer in the queue as Flagged
+    // notifies, so flagging an answer that already waits as Flagged, or two flags sent at once, adds no second notice.
+    if (await flagForReview(s, id, due, onAppDate(st.currentDate))) await s.notify(await s.roleHolders('reviewer'), 'flag', `An answer was flagged for review, due ${formatDate(due)}: "${q.question.slice(0, 80)}"`, '/review')
     await s.audit(q.userId, 'flag answer', String(id), { reason })
     res.json({ flagged: true, message: 'Thanks. A reviewer will look at this answer within three working days, and you will see the outcome in your notices.' })
   })
@@ -173,6 +172,28 @@ export function reviewRoutes(s: Services) {
 
 /** Three working days after a date (FR-23). */
 export const dueBy = (from: string) => addWorkingDays(from, 3)
+
+/**
+ * Puts an answer in the review queue as Flagged and Open, due on `due`, and says whether this call did so: false when the
+ * answer already waits as Flagged, which keeps the due date its reviewers were told. One write decides it, never a read
+ * followed by a write, so of two flags sent at once only one finds the answer not yet flagged (UX-12): the item is
+ * created, or else an item that is reviewed or waits for another reason (a spot-check, a withheld answer) is moved, by
+ * a write whose condition is that it is not already Open and Flagged.
+ */
+async function flagForReview(s: Services, queryId: number, due: string, receivedAt: Date) {
+  try {
+    await s.db.reviewItem.create({ data: { queryId, reason: 'Flagged', dueBy: due, receivedAt } })
+    return true
+  } catch (e) {
+    // The answer has an item already, perhaps one the other flag has just added.
+    if ((e as { code?: string }).code !== 'P2002') throw e
+  }
+  const moved = await s.db.reviewItem.updateMany({
+    where: { queryId, OR: [{ status: { not: 'Open' } }, { reason: { not: 'Flagged' } }] },
+    data: { reason: 'Flagged', status: 'Open', dueBy: due },
+  })
+  return moved.count === 1
+}
 
 /**
  * When a review is made, on the app's clock (D23): after the item's receipt and after every review already made on the

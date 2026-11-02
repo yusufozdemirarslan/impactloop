@@ -2,8 +2,10 @@
 // confirm, correct and retract, and the random 1-in-10 spot-check (FR-23); the risk register, reviewer modes and
 // playbook withdrawal (FR-24).
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { Db } from '../../server/db'
 import { ROLE_LABELS } from '../../shared/domain'
 import { EMAIL, addAccount, startApp, type Client } from '../helpers/app'
+import { twoArrivals } from '../helpers/barrier'
 import { FakeLlm } from '../helpers/fake-llm'
 
 type Who = 'hrbp' | 'hrbp2' | 'manager' | 'leader' | 'reviewer' | 'admin'
@@ -18,6 +20,9 @@ let hrbpC: Client
 /** The organization's current date is Monday 2026-10-26; three working days later (FR-23). */
 const DUE = '2026-10-29'
 
+/** Armed only inside the flag race test: each flag's first review-item query waits here until the other flag's arrives. */
+let reviewItemQuery: ReturnType<typeof twoArrivals> | null = null
+
 /** Adds a one-role HR business partner to the test database and signs it in. */
 async function addHrbp(name: string, email: string) {
   const a = await addAccount(app.db, { name, email, role: 'hrbp', unitIds: ['ashford', 'bellmont'] })
@@ -27,7 +32,20 @@ async function addHrbp(name: string, email: string) {
 }
 
 beforeAll(async () => {
-  app = await startApp({ llm: new FakeLlm() })
+  app = await startApp({
+    llm: new FakeLlm(),
+    wrapDb: (db) =>
+      db.$extends({
+        query: {
+          reviewItem: {
+            async $allOperations({ args, query }) {
+              await reviewItemQuery?.arrive()
+              return query(args)
+            },
+          },
+        },
+      }) as unknown as Db,
+  })
   for (const k of ['hrbp', 'hrbp2', 'manager', 'leader', 'reviewer', 'admin'] as const) {
     c[k] = await app.as(EMAIL[k])
     userId[k] = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL[k] } })).id
@@ -159,6 +177,36 @@ describe('FR-22 rate or flag answers', () => {
     // Only reviewers see flag notices: not the asker or other roles (the all-roles account, acting as HR business
     // partner here, sees them only as Reviewer: single-account.test.ts).
     for (const who of [hrbpB, c.hrbp, c.hrbp2, c.manager, c.leader, c.admin]) expect(await notices(who, 'flag')).toEqual([])
+  })
+
+  it('notifies reviewers once when two flags on one answer arrive together, and again once a review closes it (UX-12)', async () => {
+    const q = 'Did weekly one-on-ones on Team C help, as far as the data shows?'
+    const a = await ask(hrbpC, q)
+    // Each account holding the reviewer role gets one notice per flag that puts the answer in the queue.
+    const reviewers = (await app.services.roleHolders('reviewer')).length
+    expect(reviewers).toBeGreaterThan(0)
+    const flagNotices = () => app.db.notification.count({ where: { kind: 'flag', text: { contains: q } } })
+    // Both flags wait at their first review-item query until the other has arrived, so they run side by side from there:
+    // a check that reads the item and then writes it lets both find it unflagged.
+    const barrier = twoArrivals()
+    reviewItemQuery = barrier
+    let both
+    try {
+      both = await Promise.all([hrbpC.post(`/api/answers/${a.id}/flag`, { reason: 'The comparison group looks too small.' }), hrbpC.post(`/api/answers/${a.id}/flag`, { reason: 'And the range is wide.' })])
+    } finally {
+      reviewItemQuery = null
+    }
+    expect(barrier.met).toBe(true)
+    expect(both.map((r) => r.status)).toEqual([200, 200])
+    expect(await app.db.reviewItem.count({ where: { queryId: a.id } })).toBe(1)
+    const item = (await reviewItem(a.id))!
+    expect(item).toMatchObject({ reason: 'Flagged', status: 'Open', dueBy: DUE })
+    expect(await flagNotices()).toBe(reviewers)
+
+    // Once a reviewer has confirmed the answer, a new flag puts it back in the queue, and that is news again.
+    expect((await c.reviewer.post(`/api/review/${item.id}`, { action: 'confirm' })).status).toBe(200)
+    expect(await flag(hrbpC, a.id, 'Still overstated after the review.')).toMatchObject({ id: item.id, reason: 'Flagged', status: 'Open', dueBy: DUE })
+    expect(await flagNotices()).toBe(2 * reviewers)
   })
 })
 

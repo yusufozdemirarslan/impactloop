@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Db } from '../../server/db'
 import { EMAIL, startApp, type Client } from '../helpers/app'
+import { twoArrivals } from '../helpers/barrier'
 
 // PRD Section 6 menu table: option, what the team does, focus item, intended outcome.
 const PRD_MENU = [
@@ -23,36 +24,6 @@ interface Option {
   focusItem: string
   outcome: string
   status: string
-}
-
-/**
- * A barrier for two calls: each waits until the other has arrived too, so two requests run side by side past that point.
- * If the second has not come within 10 seconds, it opens anyway and `met` stays false.
- */
-function twoArrivals(timeoutMs = 10_000) {
-  let arrived = 0
-  let met = false
-  let timedOut = false
-  let open!: () => void
-  const opened = new Promise<void>((resolve) => (open = resolve))
-  const timer = setTimeout(() => {
-    timedOut = true
-    open()
-  }, timeoutMs)
-  return {
-    get met() {
-      return met
-    },
-    async arrive() {
-      arrived += 1
-      if (arrived === 2 && !timedOut) {
-        met = true
-        clearTimeout(timer)
-        open()
-      }
-      await opened
-    },
-  }
 }
 
 /** Holds the first call until released and lets later ones through, so one request waits at that point while others run. */

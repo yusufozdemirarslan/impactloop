@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Loader2, Search } from 'lucide-react'
 import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OWNERS, type MetaDto } from '../types'
 import { api, ApiError } from '../lib/api'
@@ -133,6 +133,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const { meta } = useAuth()
   const toast = useToast()
   const [params] = useSearchParams()
+  const { state: linkState } = useLocation()
   const menu = useMemo(() => meta.menu.filter((m) => m.status === 'Active'), [meta.menu])
   const items = useMemo(() => meta.items.filter((i) => i.id !== 'Q00'), [meta.items])
   const today = meta.currentDate
@@ -144,8 +145,9 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   useTrack({ event: 'log_form_opened', device })
 
   // A link from Team results, a verdict or the playbook fills some fields (R-12). Read once, when the form opens,
-  // so a later change of address never overwrites what the user chose.
-  const [prefill] = useState(() => logPrefill(params, { teams, menu, items, outcomes: meta.outcomes, multi }))
+  // so a later change of address never overwrites what the user chose. logPrefill gets the whole menu and keeps only
+  // active options itself; an "Other" name comes in the link's router state (UX-23).
+  const [prefill] = useState(() => logPrefill(params, { teams, menu: meta.menu, items, outcomes: meta.outcomes, multi }, linkState))
   const [type, setType] = useState(prefill.type)
   const [otherName, setOtherName] = useState(prefill.otherName)
   const [teamIds, setTeamIds] = useState<string[]>(prefill.teamIds)
@@ -166,6 +168,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const [preview, setPreview] = useState<PreviewState>({ loading: false })
   const otherRef = useRef<HTMLInputElement>(null)
   const focusOther = useRef(false)
+  const linkedRef = useRef<HTMLLabelElement>(null)
 
   const option = menu.find((m) => m.type === type)
   // Chosen teams stay in view whatever is typed, so a selection never seems to disappear.
@@ -200,6 +203,21 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
     if (type === OTHER && focusOther.current) otherRef.current?.focus()
     focusOther.current = false
   }, [type])
+
+  // A link that chose a type brings that option into view when it opens below the fold, as on a phone, where the options
+  // stack (UX-23). On the next frame, so after the shell has taken a newly opened page to its top.
+  useEffect(() => {
+    if (!prefill.type) return
+    const frame = window.requestAnimationFrame(() => {
+      const option = linkedRef.current
+      if (!option) return
+      const box = option.getBoundingClientRect()
+      if (box.top >= 0 && box.bottom <= window.innerHeight) return
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      option.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [prefill.type])
 
   const chooseType = (t: string) => {
     setType(t)
@@ -357,6 +375,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
               return (
                 <label
                   key={o.type}
+                  ref={o.type === prefill.type ? linkedRef : undefined}
                   // The focus ring goes around the whole option, not only its small radio.
                   className={cx('flex cursor-pointer items-start gap-3 rounded-sm border px-4 py-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand', active ? 'border-brand-strong bg-brand-tint' : 'border-line hover:border-line-strong active:border-line-strong active:bg-surface')}
                 >

@@ -3,16 +3,23 @@
 // field again on save.
 import { OTHER_NAME_PATTERN } from '../../shared/domain'
 
-/** ?team= a team id, ?type= an active menu option's name or Other, ?focus= Q01 to Q12, ?outcome= an intended outcome, ?name= an "Other" entry's short name. */
+/** ?team= a team id, ?type= an active menu option's name or Other, ?focus= Q01 to Q12, ?outcome= an intended outcome. */
 export interface LogContext {
   team?: string
   type?: string
   focus?: string
   outcome?: string
-  name?: string | null
 }
 
-const KEYS = ['team', 'type', 'focus', 'outcome', 'name'] as const
+/**
+ * A link's router state: an "Other" entry's short name, kept out of the address, so it never shows in the URL, a copied
+ * link or the browser's address history (UX-23). Older links carry it as ?name=, which the form still reads.
+ */
+export interface LogLinkState {
+  name: string
+}
+
+const KEYS = ['team', 'type', 'focus', 'outcome'] as const
 
 /** The Log intervention path with the given fields filled in. */
 export function logLink(c: LogContext) {
@@ -28,8 +35,8 @@ export function logLink(c: LogContext) {
 interface Choices {
   /** The user's teams (their scope). */
   teams: { id: string }[]
-  /** Active menu options. */
-  menu: { type: string; focusItem: string; outcome: string }[]
+  /** The menu, retired options included: only an active option can be linked. */
+  menu: { type: string; focusItem: string; outcome: string; status: string }[]
   /** Focus items that can be logged (Q01 to Q12). */
   items: { id: string }[]
   outcomes: { id: string }[]
@@ -37,16 +44,23 @@ interface Choices {
   multi: boolean
 }
 
+/** The short name a link's router state holds, if any. */
+const stateName = (state: unknown) => {
+  const name = state && typeof state === 'object' ? (state as Partial<LogLinkState>).name : undefined
+  return typeof name === 'string' ? name : null
+}
+
 /**
  * What the form starts with: each linked value that is valid for this user, else the usual default. A link may repeat
- * ?team= (a manager keeps the first in scope). Anything else is dropped without a message.
+ * ?team= (a manager keeps the first in scope). An "Other" name comes from the link's router state, or from ?name= in an
+ * older link. Anything else is dropped without a message.
  */
-export function logPrefill(params: URLSearchParams, o: Choices) {
+export function logPrefill(params: URLSearchParams, o: Choices, state?: unknown) {
   const linked = [...new Set(params.getAll('team'))].filter((id) => o.teams.some((t) => t.id === id))
-  const option = o.menu.find((m) => m.type === params.get('type'))
+  const option = o.menu.find((m) => m.status === 'Active' && m.type === params.get('type'))
   const type = option?.type ?? (params.get('type') === 'Other' ? 'Other' : '')
   // The server's rule for an "Other" name: trimmed, 2 to 60 characters, letters, numbers and simple punctuation.
-  const name = (params.get('name') ?? '').trim()
+  const name = (stateName(state) ?? params.get('name') ?? '').trim()
   const focus = params.get('focus') ?? ''
   const outcome = params.get('outcome') ?? ''
   return {

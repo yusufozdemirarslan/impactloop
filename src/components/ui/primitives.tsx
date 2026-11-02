@@ -88,11 +88,12 @@ export function ButtonLink({ to, variant = 'primary', size = 'md', children, cla
   )
 }
 
-export function TextLink({ to, children, className, onClick }: { to: string; children: ReactNode; className?: string; onClick?: () => void }) {
+/** A text link; state is router state for the next page, which stays out of the address (as Log links pass an "Other" name). */
+export function TextLink({ to, state, children, className, onClick }: { to: string; state?: unknown; children: ReactNode; className?: string; onClick?: () => void }) {
   // Inline, not flex: when a label wraps, the chevron follows its last word at full size. A word joiner and nowrap keep it
   // on that word's line (a line may otherwise break before an inline icon).
   return (
-    <Link to={to} onClick={onClick} className={cx('inline-block py-0.5 text-sm font-semibold text-brand-strong', className)}>
+    <Link to={to} state={state} onClick={onClick} className={cx('inline-block py-0.5 text-sm font-semibold text-brand-strong', className)}>
       {children}
       <span aria-hidden className="whitespace-nowrap">
         {'\u2060'}

@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, Circ
 import { LOCK_DAYS, MAX_FUTURE_START_DAYS, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, formatShortDate, plural } from '../lib/format'
-import { logLink } from '../lib/logLink'
+import { logLink, type LogLinkState } from '../lib/logLink'
 import { useTrack } from '../lib/metrics'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
@@ -127,7 +127,15 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
           <div className="order-2">
             <NextStepCard
               a={a}
-              action={expand ? <TextLink to={logLink({ type: iv.type, focus: iv.focusItem, outcome: iv.outcome, name: iv.otherName })}>Log the same intervention for more teams</TextLink> : undefined}
+              action={
+                expand ? (
+                  // An "Other" entry's short name goes in router state, out of the address (UX-23). With two teams, the
+                  // intervention's own and one more, there is one other team to log it for.
+                  <TextLink to={logLink({ type: iv.type, focus: iv.focusItem, outcome: iv.outcome })} state={iv.otherName ? ({ name: iv.otherName } satisfies LogLinkState) : undefined}>
+                    {meta.teams.length === 2 ? 'Log the same intervention for another team' : 'Log the same intervention for more teams'}
+                  </TextLink>
+                ) : undefined
+              }
             />
           </div>
           <div className="order-4">

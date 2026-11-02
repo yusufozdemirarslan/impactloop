@@ -5,7 +5,7 @@
 // field, gets it back on Cancel, and after a success that removes it focus goes to the nearest control left. Saves,
 // requests and approvals here are answered by the test itself, so nothing reaches the database or the model.
 import type { Page } from '@playwright/test'
-import { allowed, expect, signIn, test } from './fixtures'
+import { allowed, BELL, expect, signIn, test } from './fixtures'
 import { serveDraftSummary } from './helpers'
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Main' })
@@ -108,7 +108,7 @@ test('focus the reader moves while the new page loads stays where the reader put
   })
   await nav(page).getByRole('link', { name: 'Interventions', exact: true }).click()
   await expect(page.getByText('Loading interventions…')).toBeVisible()
-  const bell = page.getByRole('button', { name: /notices$/i })
+  const bell = page.getByRole('button', { name: BELL })
   await bell.focus()
   release()
   await expect(page.getByRole('heading', { level: 1, name: 'Logged interventions' })).toBeVisible()

@@ -2,7 +2,7 @@
 // answers, save one log and categorize one entry on the parity database), at 1440x900 apart from the phone navigation.
 // Ask replays a stored answer as the model's reply, so no question reaches the model.
 import type { Page } from '@playwright/test'
-import { expect, test } from '../e2e/fixtures'
+import { BELL, expect, noticeLinks, test } from '../e2e/fixtures'
 import { ROLE_HOME } from '../../shared/access'
 import type { Role } from '../../shared/domain'
 import { CONVERSATION, settle, signIn, useRole, VIEWPORTS } from './support'
@@ -44,14 +44,16 @@ test('Demo role and Switch open the chosen role’s home, and Help opens the Lib
 test('notices open from the bell and lead to their screen; header menus close on Escape; sign out', async ({ page }) => {
   await signIn(page, 'hrbp')
   await page.goto('/')
-  const bell = page.getByRole('button', { name: /notices/i })
+  const bell = page.getByRole('button', { name: BELL })
   await bell.click()
   await expect(bell).toHaveAttribute('aria-expanded', 'true')
   await page.keyboard.press('Escape')
   await expect(bell).toHaveAttribute('aria-expanded', 'false')
   await expect(bell).toBeFocused()
   await bell.click()
-  const notice = page.locator('li button').first()
+  // Only a notice in the bell's own list (A11Y-10): the parity database holds none for this role, so this runs only
+  // where a real notice exists, never on one of Home's own links.
+  const notice = noticeLinks(page).first()
   if (await notice.count()) {
     await notice.click()
     await expect(bell).toHaveAttribute('aria-expanded', 'false')

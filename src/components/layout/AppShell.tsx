@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import { Link, NavLink, useLocation } from 'react-router'
 import { Bell, Calendar, ChevronDown, CircleHelp, Plus } from 'lucide-react'
 import { noticeTarget, pageTitle, SCREEN_NAMES, screenForPath, type Screen } from '../../../shared/access'
 import type { NotificationsDto, Role } from '../../types'
 import { ROLE_LABELS } from '../../types'
 import { api, ApiError, useApi } from '../../lib/api'
-import { formatDate, formatShortDate } from '../../lib/format'
+import { formatDate, formatShortDate, plural } from '../../lib/format'
 import { wholeDates } from '../../lib/wholeDates'
 import { useAuth } from './AuthContext'
 import { Wordmark } from './Logo'
-import { Container, cx, useEdgeFade } from '../ui/primitives'
+import { Container, cx, useEdgeFade, useFocusHandoff } from '../ui/primitives'
+import { ErrorState, LoadingState } from '../ui/states'
 import { useToast } from '../ui/Toast'
 
 /** The main navigation, labeled with the screen names the page titles use (shared/access.ts), so the two never drift. */
@@ -156,9 +157,11 @@ function Notices() {
   const { user } = useAuth()
   const { open, setOpen, ref, button, onBlur } = useMenu()
   const { pathname } = useLocation()
-  const navigate = useNavigate()
-  const { data, reload } = useApi<NotificationsDto>(`/notifications?at=${encodeURIComponent(pathname)}`)
+  const { data, error, loading, reload } = useApi<NotificationsDto>(`/notifications?at=${encodeURIComponent(pathname)}`)
   const unread = data?.unread ?? 0
+  // Try again gives way to the loading list, so focus that fell to the page goes back to the bell once the list has
+  // loaded, or failed again (UX-14).
+  useFocusHandoff(open, { busy: loading, onFail: button })
   const toggle = async () => {
     const next = !open
     setOpen(next)
@@ -170,7 +173,8 @@ function Notices() {
   return (
     // On phones the panel spans the header (the bell sits mid-row, so a bell-aligned panel would run off the left edge).
     <div ref={ref} onBlur={onBlur} className="sm:relative">
-      <button ref={button} onClick={toggle} className="relative flex h-9 w-9 items-center justify-center rounded-sm text-ink transition-colors hover:bg-surface active:bg-surface aria-expanded:bg-surface" aria-label={unread ? `${unread} unread notices` : 'Notices'} aria-expanded={open}>
+      {/* "1 unread notice", "3 unread notices" (A11Y-12); the end-to-end tests find it by both forms and "Notices" (tests/e2e/fixtures.ts, BELL). */}
+      <button ref={button} onClick={toggle} className="relative flex h-9 w-9 items-center justify-center rounded-sm text-ink transition-colors hover:bg-surface active:bg-surface aria-expanded:bg-surface" aria-label={unread ? plural(unread, 'unread notice') : 'Notices'} aria-expanded={open}>
         <Bell className="size-4.5" />
         {unread > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-2xs font-bold text-on-dark">{unread}</span>}
       </button>
@@ -190,16 +194,15 @@ function Notices() {
                 )
                 return (
                   <li key={n.id}>
+                    {/* A link, so it is announced as one, shows where it goes and can open in a new tab (A11Y-10). */}
                     {to ? (
-                      <button
-                        className="block w-full px-4 py-3 text-left text-sm leading-snug text-ink-soft hover:bg-surface focus-visible:-outline-offset-2 active:bg-surface"
-                        onClick={() => {
-                          setOpen(false)
-                          navigate(to)
-                        }}
+                      <Link
+                        to={to}
+                        onClick={() => setOpen(false)}
+                        className="block w-full px-4 py-3 text-left text-sm leading-snug text-ink-soft no-underline hover:bg-surface hover:no-underline focus-visible:-outline-offset-2 active:bg-surface"
                       >
                         {body}
-                      </button>
+                      </Link>
                     ) : (
                       <p className="px-4 py-3 text-sm leading-snug text-ink-soft">{body}</p>
                     )}
@@ -207,6 +210,11 @@ function Notices() {
                 )
               })}
             </ul>
+          ) : !data && error ? (
+            <ErrorState error={error} onRetry={reload} className="m-4" />
+          ) : !data && loading ? (
+            // LoadingState's own py-16 comes later in the style sheet than py-4, so the panel's padding is marked important.
+            <LoadingState label="Loading notices" className="px-4 !py-4" />
           ) : (
             <p className="px-4 py-4 text-sm text-muted">No notices yet. Quarterly results, reviews and new logs appear here, never by email or text.</p>
           )}

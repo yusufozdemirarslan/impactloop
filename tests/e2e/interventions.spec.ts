@@ -2,7 +2,7 @@
 // filter and team search live in the URL and are read out to screen readers once they settle (WCAG 4.1.3), a
 // Needs attention notice opens its check-ins, marked, and the logging tile opens the team dashboard that shows
 // which teams logged.
-import { expect, signIn, test } from './fixtures'
+import { BELL, expect, signIn, test } from './fixtures'
 
 test('Home lists the meaningful improvements in one click, and the team search narrows them', async ({ page }) => {
   await signIn(page, 'jordan')
@@ -62,7 +62,7 @@ test('Home counts its to-do list in items, keeping "notices" for the bell', asyn
   const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Needs attention', exact: true }) })
   await expect(card.getByText(n === 1 ? '1 item' : `${n} items`, { exact: true })).toBeVisible()
   await expect(card.getByText(/notices?\b/i)).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /notices/i })).toBeVisible()
+  await expect(page.getByRole('button', { name: BELL })).toBeVisible()
 })
 
 test('a Needs attention row opens Check-ins at its intervention, marked and focused', async ({ page }) => {

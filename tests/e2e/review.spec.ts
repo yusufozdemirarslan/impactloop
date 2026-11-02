@@ -2,7 +2,7 @@
 // reviewer modes apply only after the reviewer confirms, and "page not found" leads to the reader's own home.
 // The loop flags a stored answer, so it asks no model; flagging a new live answer is checked in the full check (@live).
 import type { Route } from '@playwright/test'
-import { allowed, expect, signIn, signOut, test } from './fixtures'
+import { allowed, BELL, expect, noticeLinks, signIn, signOut, test } from './fixtures'
 import { askQuestion, storeAnswer } from './helpers'
 
 const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Team C?'
@@ -40,7 +40,7 @@ test('a flag reaches the reviewer as a notice that opens the review queue', asyn
   await listed
   const { notifications } = await (await page.request.get('/api/notifications')).json()
   expect(notifications.filter((n: { kind: string }) => n.kind === 'flag')).toEqual([])
-  await page.getByRole('button', { name: /notices/i }).click()
+  await page.getByRole('button', { name: BELL }).click()
   await expect(page.getByText('Notices', { exact: true })).toBeVisible()
   await expect(page.getByText(/flagged for review, due/)).toHaveCount(0)
   await page.keyboard.press('Escape')
@@ -51,8 +51,15 @@ test('a flag reaches the reviewer as a notice that opens the review queue', asyn
   // Reviewers sign in to the review queue, so start from another screen: the notice itself must open the queue.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Library', exact: true }).click()
   await expect(page).toHaveURL(/\/library$/)
-  await page.getByRole('button', { name: /unread notice/ }).click()
-  await page.getByRole('button').filter({ hasText: 'An answer was flagged for review' }).filter({ hasText: QUESTION }).first().click()
+  // The bell counts the flag among the unread notices, in the singular when it is the only one (A11Y-12).
+  const bell = page.getByRole('button', { name: BELL })
+  await expect(bell).toHaveAccessibleName(/^(1 unread notice|([2-9]|\d{2,}) unread notices)$/)
+  await bell.click()
+  // The notice is a link to the queue (A11Y-10).
+  const notice = noticeLinks(page).filter({ hasText: 'An answer was flagged for review' }).filter({ hasText: QUESTION }).first()
+  await expect(notice).toHaveAttribute('href', '/review')
+  await notice.click()
+  await expect(bell).toHaveAttribute('aria-expanded', 'false')
   await expect(page).toHaveURL(/\/review$/)
   await expect(page.getByText(`“${QUESTION}”`).first()).toBeVisible()
 })

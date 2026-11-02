@@ -110,11 +110,9 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
             {/* Not reportable: the privacy panel states the reason, so the card does not repeat it (as on Ask). */}
             <VerdictCard a={a.state === 'not-reportable' ? { ...a, missing: [] } : a} source="rule-based" />
           </div>
-          {(a.state === 'not-reportable' || d.charts.length > 0) && (
-            <div className="order-3">
-              <HeadlineChart d={d} />
-            </div>
-          )}
+          <div className="order-3">
+            <HeadlineChart d={d} />
+          </div>
           {/* On phones it follows the aside's ruled list, so the two read as one list. */}
           <div className="order-6 divide-y divide-line border-y border-line max-lg:-mt-8 max-lg:border-t-0">
             <Disclosure eyebrow="Show your work" title="Data, method and rules behind this result">
@@ -212,7 +210,15 @@ function HeadlineChart({ d }: { d: InterventionDetailDto }) {
   const panelId = useId()
   if (a.state === 'not-reportable') return <NotReportable a={a} teamName={d.team.name} />
   const chart = d.charts.find((c) => c.measure === measure) ?? d.charts[0]
-  if (!chart) return null
+  // The server draws no chart for a team below the privacy minimum (server/routes/read.ts), and a result that is still
+  // reportable there is a stopped intervention, so the privacy minimum is the only reason a chart is missing (UX-14).
+  if (!chart)
+    return (
+      <EmptyState
+        title="No chart: below the privacy minimum"
+        text={`${d.team.name} has fewer than ${PRIVACY_MIN} members, so its survey results and outcomes are excluded from every view and calculation, charts included.`}
+      />
+    )
   return (
     <Card>
       <CardHeader eyebrow={chart.hasComparison ? 'Team vs similar teams' : 'Team vs its own baseline'} title="Headline measures by quarter" className={cx(d.charts.length > 1 && '!border-b-0')} />

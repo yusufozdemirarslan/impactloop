@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test'
 import { CURRENT_DATE } from '../../server/data/generator'
 import { ROLE_SCREENS } from '../../shared/access'
 import { formatDate } from '../../shared/dates'
-import { expect, signIn, test } from './fixtures'
+import { BELL, expect, signIn, test } from './fixtures'
 
 const PATHS: Record<string, string> = {
   home: '/',
@@ -126,7 +126,7 @@ test.describe('narrow phone width', () => {
   test('the logo and the header actions share the first row', async ({ page }) => {
     await signIn(page, 'jordan')
     const logo = (await page.getByRole('link', { name: 'ImpactLoop home' }).boundingBox())!
-    const bell = (await page.getByRole('button', { name: /notices/i }).boundingBox())!
+    const bell = (await page.getByRole('button', { name: BELL }).boundingBox())!
     expect(Math.abs(bell.y + bell.height / 2 - (logo.y + logo.height / 2)), 'the bell sits on the logo row').toBeLessThan(8)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(overflow, `the page is ${overflow}px wider than the screen`).toBeLessThanOrEqual(1)

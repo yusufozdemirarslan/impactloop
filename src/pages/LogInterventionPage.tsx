@@ -109,7 +109,7 @@ export default function LogInterventionPage() {
 }
 
 function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; onLogged: (logged: Logged) => void }) {
-  const { meta } = useAuth()
+  const { meta, user } = useAuth()
   const toast = useToast()
   const [params] = useSearchParams()
   const { state: linkState } = useLocation()
@@ -365,6 +365,15 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
 
         <fieldset id="log-field-type" className="min-w-0" {...invalidProps(LOG, 'type', errors.type)}>
           <legend className={legendCls}>1. Intervention</legend>
+          {/* With every menu option retired, only Other is left: say so, and who can restore one (UX-14). */}
+          {menu.length === 0 && (
+            <EmptyState
+              className="mt-4"
+              title="No menu options are active right now"
+              text={user.screens.includes('menu') ? 'Choose Other, or restore an option on Menu.' : 'Choose Other, or ask an HR business partner to restore an option on Menu.'}
+              action={user.screens.includes('menu') ? <TextLink to="/menu">Open Menu</TextLink> : undefined}
+            />
+          )}
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {[...menu.map((m) => ({ type: m.type, text: m.description })), { type: OTHER, text: 'Something not on the menu. Give it a short name.' }].map((o) => {
               const active = type === o.type

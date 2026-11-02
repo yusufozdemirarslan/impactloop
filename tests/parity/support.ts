@@ -12,6 +12,7 @@ import axe from 'axe-core'
 import { expect, type Page } from '@playwright/test'
 import { DEMO_ACCOUNTS } from '../../server/services/accounts'
 import type { Role } from '../../shared/domain'
+import { BELL } from '../e2e/fixtures'
 import { axeUpdate, fixedViolations, literalSignInDates, newViolations, type Violation } from './records'
 
 /** PARITY_UPDATE=1 records instead of comparing. npm run parity:rerecord sets it for the screens it names; never set it for a whole run. */
@@ -36,7 +37,7 @@ export interface Screen {
 }
 
 const openNotices = async (page: Page) => {
-  await page.getByRole('button', { name: /notices/i }).click()
+  await page.getByRole('button', { name: BELL }).click()
   await expect(page.getByText('Notices', { exact: true })).toBeVisible()
 }
 const openUserMenu = async (page: Page) => {

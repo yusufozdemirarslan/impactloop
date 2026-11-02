@@ -3,7 +3,7 @@
 // out. Choosing a role alone changes nothing (F-14), a failed switch keeps the current role and says why, and the header
 // menus close on Escape (F-15). Its question to Ask (verdict and chart) goes to the live model, in the full check only.
 import type { Page } from '@playwright/test'
-import { ACCOUNT, allowed, expect, signIn, signOut, test } from './fixtures'
+import { ACCOUNT, allowed, BELL, expect, signIn, signOut, test } from './fixtures'
 import { askQuestion, homeTeams } from './helpers'
 
 const VALUE: Record<string, string> = { 'HR business partner': 'hrbp', 'People manager': 'manager', Leader: 'leader', Reviewer: 'reviewer', Administrator: 'admin' }
@@ -126,7 +126,7 @@ test('a demo role applies only on "Switch", and header menus close on Escape', a
   expect(switches).toEqual([])
 
   // Header menus: Escape closes and puts focus back on the button, Shift+Tab out closes, and a click outside still closes.
-  for (const menu of [page.getByRole('button', { name: /,\s/ }).first(), page.getByRole('button', { name: /notices$/i })]) {
+  for (const menu of [page.getByRole('button', { name: /,\s/ }).first(), page.getByRole('button', { name: BELL })]) {
     await menu.focus()
     await page.keyboard.press('Enter')
     await expect(menu).toHaveAttribute('aria-expanded', 'true')

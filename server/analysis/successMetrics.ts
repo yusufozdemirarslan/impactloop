@@ -2,7 +2,7 @@
 // shares: one account holds every role (D35), so a percentage of a handful of sign-ins would read as more than it is.
 import type { SuccessMetricsDto } from '../../shared/api'
 import { CHECK_IN_RESPONSES } from '../../shared/domain'
-import { DEVICES, FIRST_RUN_STEPS, METRIC_EVENTS } from '../../shared/metrics'
+import { DEVICES, FIRST_RUN_STEPS, METRIC_EVENTS, WORK_ROLES } from '../../shared/metrics'
 
 type Row = { action: string; detail: string | null }
 type Detail = Record<string, unknown>
@@ -12,7 +12,7 @@ const ACTIVATION_SECONDS = 600
 /** Time to log: the PRD's target is under two minutes (Section 10). */
 const LOG_TARGET_SECONDS = 120
 /** Visits that start where verdicts can be opened. */
-const WORK_ROLES = new Set(['hrbp', 'manager'])
+const WORKING = new Set<unknown>(WORK_ROLES)
 
 /** A row's detail; anything that is not a JSON object reads as empty. */
 const parse = (d: string | null): Detail => {
@@ -38,7 +38,7 @@ export function successMetrics(rows: Row[]): SuccessMetricsDto {
   const rowsOf = (action: string) => events.filter((e) => e.action === action).map((e) => e.d)
   // Sign-ins from before measuring began carry no visit key, so they are not counted.
   const signInRows = rowsOf('sign-in').filter((d) => visitOf(d))
-  const signIns = new Set(signInRows.filter((d) => WORK_ROLES.has(String(d.role))).map((d) => visitOf(d)!))
+  const signIns = new Set(signInRows.filter((d) => WORKING.has(d.role)).map((d) => visitOf(d)!))
   // A verdict has a label; descriptive results and paused verdicts do not.
   const verdicts = rowsOf('verdict_viewed').filter((d) => typeof d.label === 'string')
   // Each counted sign-in's first verdict, in seconds after signing in.
@@ -53,6 +53,13 @@ export function successMetrics(rows: Row[]): SuccessMetricsDto {
   const recorded = rowsOf('checkin_recorded')
   const lists = rowsOf('interventions_filtered')
   const steps = rowsOf('first_run_step')
+  // Each event keeps the role it was sent in (UX-21), so HR business partner use shows apart; rows from before roles were
+  // recorded have none and count only in the totals.
+  const asRole = (rows: Detail[], role: string) => rows.filter((d) => d.role === role)
+  // A step counts only in a visit whose card was shown, so no step can count more visits than "Card shown" (a lost
+  // "shown" event would otherwise allow it); a row with no visit key cannot be matched to one, so it is left out.
+  const keyed = (rows: Detail[]) => rows.map(visitOf).filter((v): v is string => v !== null)
+  const shownIn = new Set(keyed(steps.filter((d) => d.step === 'shown')))
   return {
     events: signInRows.length + events.filter((e) => (METRIC_EVENTS as readonly string[]).includes(e.action)).length,
     activation: {
@@ -63,6 +70,7 @@ export function successMetrics(rows: Row[]): SuccessMetricsDto {
       fromDetail: verdicts.filter((d) => d.source === 'detail').length,
       fromAsk: verdicts.filter((d) => d.source === 'ask').length,
       improvements: verdicts.filter((d) => d.label === 'Meaningful improvement').length,
+      byRole: WORK_ROLES.map((role) => ({ role, verdictsOpened: asRole(verdicts, role).length })),
     },
     logging: {
       saves: saves.length,
@@ -85,8 +93,12 @@ export function successMetrics(rows: Row[]): SuccessMetricsDto {
       withResult: lists.filter((d) => typeof d.result === 'string' && d.result !== 'all').length,
       improvements: lists.filter((d) => d.result === 'Meaningful improvement').length,
       searched: lists.filter((d) => d.searched === true).length,
+      byRole: WORK_ROLES.map((role) => {
+        const mine = asRole(lists, role)
+        return { role, listViews: mine.length, improvements: mine.filter((d) => d.result === 'Meaningful improvement').length }
+      }),
     },
     // Each step counts a visit once, however often the card showed in it.
-    firstRun: FIRST_RUN_STEPS.map((step) => ({ step, signIns: new Set(steps.filter((d) => d.step === step).map((d, i) => visitOf(d) ?? `row ${i}`)).size })),
+    firstRun: FIRST_RUN_STEPS.map((step) => ({ step, signIns: new Set(keyed(steps.filter((d) => d.step === step)).filter((v) => shownIn.has(v))).size })),
   }
 }

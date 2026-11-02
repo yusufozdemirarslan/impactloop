@@ -78,7 +78,8 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
     if (navigation !== 'REPLACE') setTeam(searchable ? (new URLSearchParams(location.search).get('team') ?? '') : '')
   }, [location.key, location.search, navigation, searchable])
   // R-11: how the list is narrowed, once when it opens and on each change; never the typed team, only whether a search is in use.
-  useTrack({ event: 'interventions_filtered', view: view.value, result, type, searched: team.trim() !== '' })
+  // A view counts once it has held for 800 ms, so arrowing through the tabs counts only the one the list settles on (UX-21).
+  useTrack({ event: 'interventions_filtered', view: view.value, result, type, searched: team.trim() !== '' }, { settleMs: 800 })
   const setParam = (key: 'view' | 'unit' | 'type' | 'result' | 'team', value: string) => {
     // Build on the live URL: the router's copy can lag a render behind a quick second change.
     const next = new URLSearchParams(window.location.search)

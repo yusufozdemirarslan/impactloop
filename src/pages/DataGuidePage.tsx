@@ -1,6 +1,6 @@
 import { Fragment, useId, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, EyeOff } from 'lucide-react'
-import { measureMeta, type DataGuideDto, type FirstRunStep, type MetaDto, type SuccessMetricsDto } from '../types'
+import { measureMeta, WORK_ROLES, type DataGuideDto, type FirstRunStep, type MetaDto, type SuccessMetricsDto, type WorkRole } from '../types'
 import { useApi } from '../lib/api'
 import { andList, formatChange, formatDate, formatRange, midSentence, plural, quarterLabel } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
@@ -642,6 +642,16 @@ function ReportRow({ r, open }: { r: Report; open: boolean }) {
 const duration = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`)
 /** Counts, never percentages: "3 of 5", or "None yet" before there is anything to count. */
 const outOf = (n: number, total: number) => (total ? `${n} of ${total}` : 'None yet')
+/** "12 · 5", two counts kept on one line: a phone's narrow value column would otherwise break after the dot. */
+const pair = (a: number, b: number) => `${a}\u00a0·\u00a0${b}`
+/** A count as an HR business partner, then as a manager (UX-21). */
+const asRoles = <T extends { role: WorkRole }>(rows: T[], count: (r: T) => number) => {
+  const [hrbp, manager] = WORK_ROLES.map((role) => {
+    const r = rows.find((x) => x.role === role)
+    return r ? count(r) : 0
+  })
+  return pair(hrbp, manager)
+}
 
 type MetricRow = [label: string, value: string]
 
@@ -653,8 +663,10 @@ function SuccessMetrics() {
     <section aria-label="Success metrics from use">
       <h2 className="font-serif text-2xl leading-tight">Success metrics from use</h2>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink">
-        ImpactLoop records a few actions with no names, ids or free text, so the success metrics in the product requirements can be followed in use. One account holds every
-        role, so the figures count sign-ins and actions, not people. Restating a verdict is still checked with testers.
+        ImpactLoop records a few actions with no names, ids or free text, each with the role it was taken in, so the success metrics in the product requirements can be
+        followed in use. One account holds every role, so the figures count sign-ins and actions, not people, and they include the team’s own demo and test use. Actions
+        recorded before roles were kept count only in the totals, and actions from a session already open when measuring began are not linked to a sign-in. Restating a
+        verdict is still checked with testers.
       </p>
       {state.error ? (
         <ErrorState className="mt-4" error={state.error} onRetry={state.reload} />
@@ -688,7 +700,8 @@ function metricGroups({ activation: a, logging: l, checkIns: c, filters: f, firs
         ['Sign-ins', String(a.signIns)],
         ['Opened a verdict in the same session', outOf(a.openedVerdict, a.signIns)],
         ['Within 10 minutes of signing in', outOf(a.within10Minutes, a.signIns)],
-        ['Verdicts opened (intervention page · Ask)', `${a.fromDetail} · ${a.fromAsk}`],
+        ['Verdicts opened (intervention page · Ask)', pair(a.fromDetail, a.fromAsk)],
+        ['Verdicts opened (HR business partner · manager)', asRoles(a.byRole, (r) => r.verdictsOpened)],
         ['Showing a meaningful improvement', outOf(a.improvements, a.verdictsOpened)],
       ],
     },
@@ -721,17 +734,19 @@ function metricGroups({ activation: a, logging: l, checkIns: c, filters: f, firs
     },
     {
       title: 'Narrowing the interventions list',
-      note: 'Counted when the list opens and each time a view or filter changes. Typed team names are never recorded, only that a search was used.',
+      note: 'Counted when the list opens and each time its view or filters change, once they have held for a moment, so arrowing through the tabs counts only the tab it stops on. Typed team names are never recorded, only that a search was used.',
       rows: [
         ['List views', String(f.listViews)],
         ['With a result chosen', outOf(f.withResult, f.listViews)],
         ['Meaningful improvement chosen', outOf(f.improvements, f.listViews)],
         ['With a team search', outOf(f.searched, f.listViews)],
+        ['List views (HR business partner · manager)', asRoles(f.byRole, (r) => r.listViews)],
+        ['Meaningful improvement chosen (HR business partner · manager)', asRoles(f.byRole, (r) => r.improvements)],
       ],
     },
     {
       title: 'First-run path',
-      note: 'Sign-ins that reached each step of the Start here card on Home.',
+      note: 'Sign-ins that reached each step of the Start here card on Home, counted only in sign-ins where the card was shown.',
       rows: [
         ['Card shown', String(shown)],
         ['Opened the example verdict', outOf(reached('verdict'), shown)],

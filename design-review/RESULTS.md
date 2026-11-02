@@ -3,7 +3,7 @@
 `BASELINE.md` records the app before the redesign, on `c2f70f9` (tag `pre-gallup-ui`). This file records the results after it, at two points:
 
 - **After the redesign:** `b576bdd` (tag `pre-open-issues`), November 1, 2026, from the redesign's final report.
-- **After the open-issues fixes:** the branch `open-issues` (decisions D61 to D79), measured on November 2, 2026 at `add92a6`.
+- **After the open-issues fixes:** the branch `open-issues` (decisions D61 to D80), measured on November 2, 2026 at `add92a6`, and again at `45f5617`, after ENG-04's prompt fix (D80) had added three unit tests; every other count was the same.
 
 Every run used scratch databases only.
 
@@ -11,14 +11,14 @@ Every run used scratch databases only.
 
 | Check | Before (`c2f70f9`) | After the redesign (`b576bdd`) | After the open-issues fixes |
 |---|---|---|---|
-| Unit | 176 passed | 176 passed | 233 passed |
+| Unit | 176 passed | 176 passed | 236 passed (233 at `add92a6`) |
 | Integration | 431 passed | 431 passed | 446 passed |
 | Live model in the fast check (smoke test and IL-1042) | 2 passed | not in the final report | 2 passed |
 | End-to-end, Chromium | 65 passed | 65 passed | 133 passed, without the 10 live-model Ask tests (ENG-08 moved them to the full check) |
 | Parity | 100 passed (90 screen records and 10 flows) | 100 passed | 100 passed |
 | Production build (`npm run build`) | CSS 47.5 kB, JS 932 kB in one chunk | not in the final report | CSS 58.4 kB, JS 1,014 kB in one chunk |
 
-The fast check (`npm test`) ran the tests, parity included: since ENG-13 it runs parity whenever a file that can change a screen differs from `main`. The production build was run on its own. A clean clone on Node.js 24 LTS passed the same fast check with the same counts (`EXECUTION_PLAN.md`, task 7.8). Firefox, the other 18 live-model tests and the evaluation suite run only in the full check, below.
+The fast check (`npm test`) ran the tests, parity included: since ENG-13 it runs parity whenever a file that can change a screen differs from `main`. The production build was run on its own. A clean clone on Node.js 24 LTS passed the same fast check at `59b6c86`, with the counts of `add92a6` (`EXECUTION_PLAN.md`, task 7.8). Firefox, the other 18 live-model tests and the evaluation suite run only in the full check, below.
 
 ## Accessibility (axe)
 
@@ -79,7 +79,7 @@ Each approved change re-recorded only the screens it touches, in its own commit 
 The screenshots are gitignored and kept on this PC:
 
 - `design-review/before/`: the untouched app (`c2f70f9`), every screen at 1440 and 390 wide, October 31, 2026.
-- `design-review/after/`: the redesigned app, November 1, 2026; 17 shots were taken again on November 2 during the open-issues fixes.
+- `design-review/after/`: the redesigned app, November 1, 2026; 16 shots were taken again on November 2 during the open-issues fixes.
 - `design-review/gallup-ref/`: the gallup.com, Gallup News and Gallup Access references and their computed styles, October 31, 2026.
 
 The November 1 backup zip (`C:\Users\yusuf\impactloop-backup\artifacts-2026-11-01.zip`, `ROLLBACK.md`) holds all three as they were that day. `npm run design:shoot -- after` takes the after shots again.

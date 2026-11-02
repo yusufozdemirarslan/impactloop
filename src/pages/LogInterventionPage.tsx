@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
-import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Loader2, Search } from 'lucide-react'
+import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Loader2, PauseCircle, Search } from 'lucide-react'
 import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OWNERS, type MetaDto } from '../types'
 import { api, ApiError } from '../lib/api'
 import { formatDate } from '../lib/format'
@@ -142,6 +142,8 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const [description, setDescription] = useState('')
   const [filling, setFilling] = useState(false)
   const [fillNote, setFillNote] = useState<string | null>(null)
+  // Why the AI fill is paused (the AI service is unavailable, rejects our credentials or is at the spending limit).
+  const [fillPaused, setFillPaused] = useState<string | null>(null)
   // After "Fill the form" finds the description too short, its message stays until the description is long enough.
   const [describeChecked, setDescribeChecked] = useState(false)
   const describeRef = useRef<HTMLTextAreaElement>(null)
@@ -243,6 +245,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
     setDescribeChecked(false)
     setFilling(true)
     setFillNote(null)
+    setFillPaused(null)
     try {
       const { fields: f, note } = await api<ParseDto>('/interventions/parse', { body: { description: text } })
       const done: string[] = []
@@ -283,7 +286,9 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
       setDescription('')
       setFillNote(done.length ? `Filled ${joinWords(done)}. ${note}` : 'Nothing could be filled from that description. Fill in the form below instead.')
     } catch (e) {
-      toast(errorText(e, 'The form could not be filled. Fill it in below instead.'), 'error')
+      // A paused AI fill stays said beside the box, as Ask's pause does (AI_UNAVAILABLE); anything else is a passing error.
+      if (e instanceof ApiError && e.body.code === 'AI_UNAVAILABLE') setFillPaused(e.message)
+      else toast(errorText(e, 'The form could not be filled. Fill it in below instead.'), 'error')
     } finally {
       setFilling(false)
     }
@@ -375,6 +380,12 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
               <p role="status" className="flex items-start gap-2 text-sm text-ink-soft">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-strong" aria-hidden />
                 {fillNote}
+              </p>
+            )}
+            {fillPaused && (
+              <p role="status" className="flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
+                <PauseCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
+                {fillPaused}
               </p>
             )}
           </div>

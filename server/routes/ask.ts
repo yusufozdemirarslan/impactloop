@@ -3,6 +3,7 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import { z } from 'zod'
+import type { ReviewOutcome } from '../../shared/api'
 import { ITEM_IDS, OUTCOME_IDS, OWNERS } from '../../shared/domain'
 import { requireRole } from '../auth'
 import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
@@ -71,7 +72,7 @@ export function askRoutes(s: Services) {
     const conversationId = String(req.query.conversationId ?? '')
     const view = askerView(await s.data.engine(), user, await s.scope(user))
     const modes = await modesOf(s)
-    const rows = (await s.db.agentQuery.findMany({ where: { userId: user.id, conversationId }, include: { feedback: { where: { userId: user.id } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20 })).reverse()
+    const rows = (await s.db.agentQuery.findMany({ where: { userId: user.id, conversationId }, include: { feedback: { where: { userId: user.id } }, review: { select: { status: true, reviewNote: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20 })).reverse()
     const corrections = await correctionsFor(s, rows)
     const shown = rows.map((q) => ({ q, a: currentAnswer(q, corrections) })).filter(({ q, a }) => visibleTurn(q.question, a, view))
     res.json({
@@ -86,6 +87,8 @@ export function askRoutes(s: Services) {
         retracted: q.retracted,
         rating: q.feedback[0]?.rating ?? null,
         flagged: !!q.feedback[0]?.flagReason,
+        // A flagged answer shows the review's outcome and note once a reviewer has made it, where the notice leads (FR-22).
+        review: q.feedback[0]?.flagReason && q.review && q.review.status !== 'Open' ? { status: q.review.status as ReviewOutcome, note: q.review.reviewNote } : null,
       })),
       hidden: rows.length - shown.length,
     })
@@ -95,7 +98,7 @@ export function askRoutes(s: Services) {
   r.post('/interventions/parse', askers, perUser, async (req, res) => {
     const description = typeof req.body?.description === 'string' ? req.body.description.trim() : ''
     if (description.length < 10 || description.length > 600) return void res.status(400).json({ error: 'Describe the intervention in a sentence or two.' })
-    if (!s.llm.available()) return void res.status(503).json({ error: 'The AI fill is unavailable; fill in the form instead.' })
+    if (!s.llm.available()) return void res.status(503).json({ error: FILL_PAUSED.config, code: 'AI_UNAVAILABLE' })
     const user = userOf(req)
     const scope = await s.scope(user)
     const menu = await s.db.menuOption.findMany({ where: { status: 'Active' } })
@@ -136,10 +139,19 @@ export function askRoutes(s: Services) {
       })
       res.json({ fields: { ...parsed.data, team_ids: parsed.data.team_ids.filter((t) => scope.teamIds.has(t)) }, note: 'Check each field before saving. Your description was not stored.' })
     } catch (e) {
-      const limit = e instanceof LlmError && e.kind === 'limit'
-      res.status(503).json({ error: limit ? "This month's AI spending limit is reached, so the AI fill is paused; fill in the form instead." : 'The AI fill is unavailable right now; fill in the form instead.' })
+      // The service's safety filter, or a reply that is not the form, is this description's problem, not an outage.
+      if (!(e instanceof LlmError) || e.kind === 'filtered') return void res.status(502).json({ error: 'The AI could not fill the form. Fill it in directly.' })
+      res.status(503).json({ error: e.kind === 'limit' ? FILL_PAUSED.limit : e.kind === 'auth' ? FILL_PAUSED.auth : e.kind === 'config' ? FILL_PAUSED.config : FILL_PAUSED.down, code: 'AI_UNAVAILABLE' })
     }
   })
 
   return r
+}
+
+/** Why the AI fill is paused, in Ask's words for the same cause (agent.ts), with what to do instead. */
+const FILL_PAUSED = {
+  config: 'The AI fill is paused because the AI service is not configured. Fill in the form instead.',
+  auth: 'The AI fill is paused: the AI service rejected our credentials. Fill in the form instead.',
+  limit: "The AI fill is paused: this month's AI spending limit is reached. Fill in the form instead.",
+  down: 'The AI fill is paused: the AI service is unavailable right now. Try again in a minute, or fill in the form instead.',
 }

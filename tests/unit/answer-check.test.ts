@@ -3,13 +3,13 @@
 // in the answer's scope, at most 80 words, and a label and confidence that match the facts.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { checkExplanation, collectNumbers, isPrivacyProblem, wordCount } from '../../server/agent/check'
+import { answerFacts, checkExplanation, collectNumbers, directionProblems, isPrivacyProblem, wordCount, type CheckFacts } from '../../server/agent/check'
 import { impactFacts } from '../../server/agent/tools'
 import { Engine } from '../../server/analysis/engine'
 import { rawFromCsv } from '../../server/data/load'
 import { BANNED_PHRASES } from '../../shared/domain'
 
-type Facts = { labels?: string[]; confidences?: string[] }
+type Facts = CheckFacts
 const check = (text: string, numbers: number[] = [], teams: string[] = [], facts?: Facts) => checkExplanation(text, numbers, teams, facts)
 const hasNumber = (set: Set<number>, n: number) => [...set].some((x) => Math.abs(x - n) < 1e-9)
 const words = (n: number) => Array.from({ length: n }, () => 'steady').join(' ')
@@ -95,6 +95,107 @@ describe('FR-21 numbers match the analysis', () => {
     expect(check('Turnover fell 13 points.', [])).toHaveLength(1)
     expect(check('Q05 rose 2.5 points.', [])).toHaveLength(1)
     expect(check('Turnover fell 13 points and Q05 rose 2.5 points.', [13, 2.5])).toEqual([])
+  })
+
+  it('holds a figure written with a sign to the analysis’s sign, and reads a hyphen between figures as a range (E2E-01)', () => {
+    expect(check('Voluntary turnover changed by −54.7 pp against similar teams.', [-54.67])).toEqual([])
+    expect(check('Voluntary turnover changed by +78.0 pp against similar teams.', [78.005])).toEqual([])
+    const flipped = check('Voluntary turnover changed by -78 pp against similar teams.', [78.005])
+    expect(flipped).toHaveLength(1)
+    expect(flipped[0]).toContain('-78')
+    expect(check('Voluntary turnover changed by +54.7 pp.', [-54.67])).toHaveLength(1)
+    // Without a sign, a figure may repeat a fall ("fell 54.7"), and a range written with a hyphen keeps both ends.
+    expect(check('Voluntary turnover fell 54.7 pp, likely range 11.7-144.3 pp.', [-54.67, 11.74, 144.27])).toEqual([])
+  })
+})
+
+describe('FR-21 direction: an explanation never says a change went the other way (E2E-01, B07)', () => {
+  const engine = new Engine(rawFromCsv())
+  const modes = { pauseVerdicts: false, limitToDescriptions: false }
+  const teamOf = (id: string) => engine.interventions.get(id)!.teamId
+  const factsOf = (id: string) => answerFacts('verdict', [{ teamId: teamOf(id), assessment: engine.assess(id) }])!
+  /** The fixed checks with everything a real answer about the intervention passes them: its numbers, team and facts. */
+  const checkFor = (id: string, text: string) => check(text, [...collectNumbers({ assessments: [impactFacts(engine, id, modes)] }), ...collectNumbers(engine.assess(id))], [teamOf(id)], factsOf(id))
+  // The answer to "Did workload rebalancing on Team D work?" that a live run stored, and the parity screens once showed.
+  const stored =
+    'Team D’s workload rebalancing is assessed as a Decline. Q03 Do What I Do Best declined 0.4 points and voluntary turnover declined 78 pp compared with 5 similar teams, consistent with the intervention not helping. Tier: Compared with similar teams. Confidence is Moderate. It was partly carried out. Next step: adjust or discontinue, and discuss with the team.'
+
+  it('flags an explanation that says voluntary turnover declined 78 pp on Team D, where it rose 78 pp (IL-0984)', () => {
+    const [turnover] = engine.assess('IL-0984').lines.filter((l) => l.measure === 'turnover')
+    expect(turnover.estimate).toBeGreaterThan(77)
+    const problems = checkFor('IL-0984', stored)
+    expect(problems).toEqual(['Says voluntary turnover fell, but the analysis shows it rose (+78.0 pp).'])
+    // A wrong direction is rewritten, never withheld: it is not a privacy problem.
+    expect(problems.some(isPrivacyProblem)).toBe(false)
+    expect(checkFor('IL-0984', stored.replace('voluntary turnover declined 78 pp', 'voluntary turnover rose 78 pp'))).toEqual([])
+    expect(checkFor('IL-0984', engine.assess('IL-0984').explanation)).toEqual([])
+  })
+
+  it('reads each measure’s own direction: lower turnover is an improvement, a lower item score is not (IL-1042)', () => {
+    const good = "Team C's Q05 rose 0.46 points and voluntary turnover fell 54.7 points more than at 7 similar teams, consistent with the one-on-ones contributing. This is not proof. Confidence is Moderate."
+    expect(checkFor('IL-1042', good)).toEqual([])
+    expect(checkFor('IL-1042', 'Voluntary turnover improved by 54.7 pp, and Q05 Someone Cares About Me is up 0.46.')).toEqual([])
+    expect(checkFor('IL-1042', 'Turnover was 54.7 pp lower than at similar teams.')).toEqual([])
+    for (const wrong of ['Voluntary turnover rose 54.7 pp compared with 7 similar teams.', 'Voluntary turnover worsened by 54.7 pp.', 'Turnover was 54.7 pp higher than at similar teams.', 'Q05 fell 0.46 points.']) {
+      expect(checkFor('IL-1042', wrong), wrong).toHaveLength(1)
+    }
+  })
+
+  it('leaves negations, goals, questions and wording before a measure alone', () => {
+    for (const text of [
+      'Voluntary turnover did not rise.',
+      'The intended outcome was lower voluntary turnover, and it fell 54.7 pp.',
+      'Q05 and lower voluntary turnover coincided with the one-on-ones.',
+      'You asked whether turnover rose on Team C.',
+      'Turnover was meant to rise.',
+    ]) {
+      expect(checkFor('IL-1042', text), text).toEqual([])
+    }
+  })
+
+  it('accepts the before/after or similar teams’ change an explanation names, not only the headline (IL-1044, Team H)', () => {
+    const confounded = 'For Team H, the work-schedule redesign is assessed as No meaningful change. Absenteeism fell 2.4 pp before vs after, but it fell 2.3 pp at 22 similar teams too, so the difference was -0.1 pp.'
+    expect(checkFor('IL-1044', confounded)).toEqual([])
+    expect(checkFor('IL-1044', 'Absenteeism rose 2.4 pp before vs after.')).toHaveLength(1)
+  })
+
+  it('flags a team said to improve or decline against its verdict label, unless the sentence says by how little (B07)', () => {
+    expect(checkFor('IL-1043', 'Team F improved.')).toEqual(['Says Team F improved, but its result is No meaningful change.'])
+    expect(checkFor('IL-1043', 'Team F declined.')).toHaveLength(1)
+    expect(checkFor('IL-0984', 'Team D improved.')).toEqual(['Says Team D improved, but its result is Decline.'])
+    expect(checkFor('IL-1042', 'Team C declined.')).toHaveLength(1)
+    for (const text of ['Team F improved slightly, but not meaningfully.', 'Team F improved, but no more than similar teams did.', 'Team F did not improve.', "Team F's recognition routine is No meaningful change."]) {
+      expect(checkFor('IL-1043', text), text).toEqual([])
+    }
+    // Team H's absenteeism fell as much at similar teams (change matched similar teams).
+    for (const text of ['Team H improved like similar teams did.', 'Team H improved on absenteeism, as similar teams did.']) {
+      expect(checkFor('IL-1044', text), text).toEqual([])
+    }
+    expect(checkFor('IL-1042', 'Team C improved more than similar teams.')).toEqual([])
+    expect(checkFor('IL-1008', "Team S's Q06 Encourages My Development improved while customer satisfaction declined, compared with similar teams.")).toEqual([])
+  })
+
+  it('keeps every rule-based explanation free of direction problems (original data and after four added quarters)', () => {
+    for (const e of [engine, new Engine(rawFromCsv(['2026Q4', '2027Q1', '2027Q2', '2027Q3']))]) {
+      for (const iv of e.interventions.values()) {
+        const a = e.assess(iv.id)
+        const facts = answerFacts('completion', [{ teamId: iv.teamId, assessment: a }])!
+        expect(directionProblems(a.explanation, facts.verdicts!), `${iv.id}: ${a.explanation}`).toEqual([])
+      }
+    }
+  })
+
+  it('passes every AI-written explanation stored in the parity fixture, which the Ask screens and the end-to-end tests show', () => {
+    const turns: { question: string; answer: string }[] = JSON.parse(readFileSync('tests/parity/fixtures/ask-conversations.json', 'utf8'))
+    const written = turns.map((t) => ({ q: t.question, a: JSON.parse(t.answer) })).filter(({ a }) => a.explanationSource === 'ai' && a.explanation)
+    expect(written.length).toBeGreaterThan(5)
+    for (const { q, a } of written) expect(checkExplanation(a.explanation, a.allowedNumbers, a.allowedTeams, answerFacts(a.answerType, a.verdicts)), q).toEqual([])
+  })
+
+  it('checks only verdict and completion answers against results', () => {
+    expect(answerFacts('decline', [])).toBeUndefined()
+    expect(answerFacts('general', [{ teamId: 'C', assessment: engine.assess('IL-1042') }])).toBeUndefined()
+    expect(factsOf('IL-1043')).toMatchObject({ labels: ['No meaningful change'], confidences: ['Moderate'], tiers: [3], verdicts: [{ teamId: 'F', label: 'No meaningful change' }] })
   })
 })
 

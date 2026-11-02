@@ -173,7 +173,12 @@ export interface AnswerDto {
   /** The asker's own rating and flag, on an answer reopened from the conversation history (FR-22). */
   rating?: 'helpful' | 'not-helpful' | null
   flagged?: boolean
+  /** A flagged answer's review, once a reviewer has made it: the outcome and the reviewer's note to the asker (FR-22). */
+  review?: { status: ReviewOutcome; note: string | null } | null
 }
+
+/** What a reviewer decided about an answer (FR-23). */
+export type ReviewOutcome = 'Confirmed' | 'Corrected' | 'Retracted'
 
 /** A conversation reopened in Ask: the turns the asker's active role may see, oldest first (FR-19, PRD Section 4). */
 export interface AskHistoryDto {

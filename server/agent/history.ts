@@ -11,7 +11,7 @@ import type { Services } from '../services'
 import { labelsNamed, teamsNamed } from './check'
 
 /** An answer as the query log stores it: the public answer plus the answer check's internal lists. */
-export type StoredAnswer = Omit<AnswerDto, 'id' | 'conversationId' | 'question' | 'fromCache' | 'latencyMs' | 'retracted' | 'rating' | 'flagged'> & { allowedNumbers?: number[]; allowedTeams?: string[] }
+export type StoredAnswer = Omit<AnswerDto, 'id' | 'conversationId' | 'question' | 'fromCache' | 'latencyMs' | 'retracted' | 'rating' | 'flagged' | 'review'> & { allowedNumbers?: number[]; allowedTeams?: string[] }
 
 export type Modes = { pauseVerdicts: boolean; limitToDescriptions: boolean }
 

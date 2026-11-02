@@ -214,7 +214,8 @@ function AnswerBox({ q }: { q: ReviewItemDto['query'] }) {
         <span className="text-xs text-muted">{CHECK_LABEL[q.checkStatus] ?? q.checkStatus}</span>
       </div>
       {q.restatement && <p className="mt-2 text-sm italic leading-relaxed text-ink-soft">{q.restatement}</p>}
-      <p className="mt-2 text-sm leading-relaxed text-ink">{q.explanation ? wholeDates(q.explanation) : 'No explanation was shown with this answer.'}</p>
+      {/* A retracted answer reaches no browser again (UX-01): say so instead of implying it had no explanation. */}
+      <p className="mt-2 text-sm leading-relaxed text-ink">{q.retracted ? 'A reviewer retracted this answer, so its content is no longer shown.' : q.explanation ? wholeDates(q.explanation) : 'No explanation was shown with this answer.'}</p>
       {q.checkNotes.length > 0 && (
         <div className="mt-3 border-t border-line pt-3">
           <p className="mb-1 text-xs font-semibold text-muted">Check notes</p>

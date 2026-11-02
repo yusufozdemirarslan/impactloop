@@ -11,7 +11,7 @@ import { modesOf, startHere } from '../routes/read'
 import { dueBy, onAppDate } from '../routes/review'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
-import { checkExplanation, collectNumbers, isPrivacyProblem, teamsNamed } from './check'
+import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, teamsNamed } from './check'
 import { askerView, correctionsFor, currentAnswer, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, visibleTurn, withModes } from './history'
 import { MeteredLlm } from './metered'
 
@@ -158,11 +158,13 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   let explanation = final.explanation.trim()
   const allowedNumbers = [...collectNumbers(toolResults), ...collectNumbers(assembled.verdicts.map((v) => v.assessment))]
   const named = teamsNamed(q)
-  const allowedTeams = [...new Set([...assembled.teamIds, ...assembled.verdicts.map((v) => v.teamId), ...[...scope.teamIds].filter((t) => named.includes(t))]), ...named.filter((t) => !scope.teamIds.has(t))]
-  const verdictAnswer = ['verdict', 'completion'].includes(final.answer_type)
-  const facts = verdictAnswer
-    ? { labels: assembled.verdicts.map((v) => v.assessment.label).filter((x): x is NonNullable<typeof x> => !!x), confidences: assembled.verdicts.map((v) => v.assessment.confidence).filter((x): x is NonNullable<typeof x> => !!x), tiers: assembled.verdicts.map((v) => v.assessment.tier) }
-    : undefined
+  // A decline or a clarifying question shows no results, so it may name any of the asker's own teams, as when it offers
+  // them instead ("You can ask about Team C or Team G"). Any answer may name a team the question named; a team outside
+  // the scope that the question did not name is still a privacy problem, and the answer is withheld (FR-21).
+  const showsNoResults = final.answer_type === 'decline' || final.answer_type === 'clarify'
+  const allowedTeams = [...new Set([...assembled.teamIds, ...assembled.verdicts.map((v) => v.teamId), ...[...scope.teamIds].filter((t) => showsNoResults || named.includes(t))]), ...named.filter((t) => !scope.teamIds.has(t))]
+  // A verdict's label, tier, confidence and the direction of each change (FR-21).
+  const facts = answerFacts(final.answer_type, assembled.verdicts)
 
   let problems = checkExplanation(explanation, allowedNumbers, allowedTeams, facts)
   if (problems.some(isPrivacyProblem) || assembled.privacyBreach) {

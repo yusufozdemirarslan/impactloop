@@ -100,6 +100,37 @@ test('a double click sends one rating and one flag, and the pressed thumb keeps 
   expect(sent.flag).toBe(1)
 })
 
+test('the flagger sees the review’s outcome and note on the answer itself, where the notice leads (FR-22, B16)', async ({ page }) => {
+  const question = 'Is the recognition routine on Team F working?'
+  const conversationId = await storeAnswer('jordan', question)
+  await signIn(page, 'jordan')
+  await page.goto(`/ask?c=${conversationId}`)
+  const answer = page.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
+  await expect(answer.getByText(question, { exact: true })).toBeVisible()
+  await answer.getByRole('button', { name: 'Flag with a reason' }).click()
+  await answer.getByLabel('Reason for the flag').fill('Is this really no meaningful change?')
+  await answer.getByRole('button', { name: 'Send flag' }).click()
+  await expect(answer.getByText('Flagged for review')).toBeVisible()
+
+  // A reviewer confirms it with a note: the demo account holds the Reviewer role too (D35).
+  const { turns } = await (await page.request.get(`/api/ask/history?conversationId=${conversationId}`)).json()
+  const note = 'Checked against the rule-based result: no meaningful change.'
+  expect((await page.request.post('/api/auth/role', { data: { role: 'reviewer' } })).status()).toBe(200)
+  try {
+    const { items } = await (await page.request.get('/api/review')).json()
+    const item = items.find((i: { query: { id: number } }) => i.query.id === turns[0].id)
+    expect(item).toMatchObject({ reason: 'Flagged', status: 'Open' })
+    expect((await page.request.post(`/api/review/${item.id}`, { data: { action: 'confirm', note } })).status()).toBe(200)
+  } finally {
+    expect((await page.request.post('/api/auth/role', { data: { role: 'hrbp' } })).status()).toBe(200)
+  }
+
+  await page.goto(`/ask?c=${conversationId}`)
+  await expect(answer.getByText('A reviewer confirmed this answer', { exact: true })).toBeVisible()
+  await expect(answer.getByText(`Reviewer’s note: ${note}`)).toBeVisible()
+  await expect(answer.getByText('Flagged for review')).toHaveCount(0)
+})
+
 test('reviewer modes change nothing until the reviewer confirms', async ({ page }) => {
   await signIn(page, 'morgan')
   const modes = page.locator('section').filter({ hasText: 'Corrections in effect' })

@@ -2,7 +2,7 @@
 // and grounded answers and the query log (FR-19), the automated answer check (FR-21), AI outages
 // (PRD Section 9), suggested questions, and the plain-language logging fill (FR-02).
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { LlmRequest } from '../../server/agent/llm'
+import { LlmError, type LlmRequest } from '../../server/agent/llm'
 import { EMAIL, addAccount, startApp, type Client } from '../helpers/app'
 import { FakeLlm, defaultScript, final, reply, toolCall, unavailableLlm, type Script } from '../helpers/fake-llm'
 
@@ -161,6 +161,41 @@ describe('FR-04 scoped tools and declines', () => {
     expect(json.verdicts).toHaveLength(1)
     expect(json.verdicts[0].assessment).toMatchObject({ state: 'not-reportable', stateLabel: 'Not reportable', lines: [], exploratory: [] })
     expect(json.verdicts[0].charts).toEqual([])
+  })
+
+  it('shows a decline that offers the asker’s own teams instead, with its reason and alternative, and keeps it for the same question (K10)', async () => {
+    // As gpt-5.4 declines under agent-v6 (D80): the explanation names the manager's own Teams C and G.
+    const decline = {
+      answer_type: 'decline',
+      explanation: 'Team CC is outside your scope. You can ask about Team C or Team G instead.',
+      decline_reason: 'Team CC is outside the teams you can see in ImpactLoop.',
+      alternative: 'Ask about Team C or Team G, for example whether an intervention coincided with a change in turnover.',
+    }
+    script = scripted({ tools: [['compute_impact', { intervention_id: null, team_id: 'CC', intervention_type: null }]], answer: decline })
+    const q = 'Did anything work on Team CC?'
+    const { status, json } = await ask(c.manager, q)
+    expect(status).toBe(200)
+    expect(json).toMatchObject({ answerType: 'decline', checkStatus: 'passed', explanation: decline.explanation, decline: { reason: decline.decline_reason, alternative: decline.alternative }, verdicts: [], trend: null })
+    expect((await storedQuery(json.id)).checkNotes).toBeNull()
+    expect(await reviewItemOf(json.id)).toBeNull()
+    expect(withoutQuestion(json)).not.toMatch(/IL-1016/)
+    // An answer that is not withheld is stored, so the same question gets it back without the model (FR-19).
+    const again = await ask(c.manager, q)
+    expect(again.calls).toHaveLength(0)
+    expect(again.json).toMatchObject({ fromCache: true, checkStatus: 'passed', decline: json.decline })
+
+    // A clarifying question may name the asker's teams too, as it names their interventions.
+    script = scripted({ answer: { answer_type: 'clarify', explanation: 'Team C and Team G each run a meeting intervention.', clarifying_question: 'Do you mean the weekly one-on-ones on Team C or the weekly team huddle on Team G?' } })
+    const clarify = await ask(c.manager, 'Did our new meetings make a difference?')
+    expect(clarify.json).toMatchObject({ answerType: 'clarify', checkStatus: 'passed', explanation: 'Team C and Team G each run a meeting intervention.' })
+  })
+
+  it('still withholds a decline that names a team outside the asker’s scope that the question did not name (K10, FR-21)', async () => {
+    script = scripted({ answer: { answer_type: 'decline', explanation: 'Team CC is outside your scope, and so is Team AA.', decline_reason: 'Outside your teams.', alternative: 'Ask about Team C or Team G.' } })
+    const { json } = await ask(c.manager, 'Has anything changed on Team CC?')
+    expect(json).toMatchObject({ checkStatus: 'withheld', explanation: null, verdicts: [] })
+    expect(JSON.parse((await storedQuery(json.id)).checkNotes!)).toEqual(["Mentions Team AA, which is outside this answer's scope."])
+    expect(await reviewItemOf(json.id)).toMatchObject({ reason: 'Withheld' })
   })
 
   it('always gives a decline a reason and an alternative, and a clarifying answer one question', async () => {
@@ -350,6 +385,31 @@ describe('FR-21 automated answer check', () => {
     expect(calls.filter(isRewrite)).toHaveLength(1)
     expect(await reviewItemOf(json.id)).toMatchObject({ reason: 'Rule-based only' })
   })
+
+  it('rewrites an explanation that says a change went the other way, even when the AI review would pass it (E2E-01)', async () => {
+    // As a live run once answered: Team D's voluntary turnover rose 78 pp against similar teams, a Decline.
+    const wrong = 'Team D’s workload rebalancing is assessed as a Decline. Q03 Do What I Do Best declined 0.4 points and voluntary turnover declined 78 pp compared with 5 similar teams, consistent with the intervention not helping.'
+    const right = 'Team D’s workload rebalancing is assessed as a Decline. Q03 Do What I Do Best declined 0.4 points and voluntary turnover rose 78 pp compared with 5 similar teams. Confidence is Moderate.'
+    const IL0984 = { intervention_id: 'IL-0984', team_id: null, intervention_type: null }
+    const issue = 'Says voluntary turnover fell, but the analysis shows it rose (+78.0 pp).'
+    script = scripted({ tools: [['compute_impact', IL0984]], answer: { answer_type: 'verdict', explanation: wrong, intervention_ids: ['IL-0984'], team_ids: ['D'] }, rewrite: right })
+    const { json, calls } = await ask(hrbpB, 'Did workload rebalancing on Team D lower turnover?')
+    expect(json.verdicts[0].assessment.lines.find((l: { measure: string }) => l.measure === 'turnover').estimate).toBeGreaterThan(77)
+    expect(json).toMatchObject({ checkStatus: 'rewritten', explanation: right, explanationSource: 'ai' })
+    expect(JSON.parse((await storedQuery(json.id)).checkNotes!)).toEqual([issue])
+    const rewrites = calls.filter(isRewrite)
+    expect(rewrites).toHaveLength(1)
+    expect(rewrites[0].messages.at(-1)!.content).toContain(issue)
+    // Only the rewrite reached the AI review: the fixed check caught the wrong direction first.
+    expect(calls.filter(isReview)).toHaveLength(1)
+
+    // A rewrite that still says it fell is dropped for the rule-based explanation, which a reviewer then sees.
+    script = scripted({ tools: [['compute_impact', IL0984]], answer: { answer_type: 'verdict', explanation: wrong, intervention_ids: ['IL-0984'], team_ids: ['D'] }, rewrite: wrong })
+    const dropped = await ask(hrbpB, 'Has workload rebalancing on Team D helped turnover?')
+    expect(dropped.json).toMatchObject({ checkStatus: 'rule-based-only', explanationSource: 'rule-based' })
+    expect(dropped.json.explanation).toBe(dropped.json.verdicts[0].assessment.explanation)
+    expect(await reviewItemOf(dropped.json.id)).toMatchObject({ reason: 'Rule-based only' })
+  })
 })
 
 // ---------------------------------------------------------------- outages
@@ -379,7 +439,11 @@ describe('PRD Section 9 AI outage: Ask pauses with 503, other screens keep rule-
     expect((await h.get('/api/interventions/IL-1042')).json.intervention.assessment).toMatchObject({ label: 'Meaningful improvement', tier: 3, confidence: 'Moderate' })
     expect(await down.db.agentQuery.count()).toBe(0)
     expect(await down.db.auditLog.count({ where: { action: 'ask failed' } })).toBe(1)
-    expect((await h.post('/api/interventions/parse', { description: 'Weekly one-on-ones on Team C from next Monday.' })).status).toBe(503)
+    // The AI fill pauses for the same reason, and says so as Ask does (B17).
+    const fill = await h.post('/api/interventions/parse', { description: 'Weekly one-on-ones on Team C from next Monday.' })
+    expect(fill.status).toBe(503)
+    expect(r.json.error).toBe('Ask is paused: the AI service rejected our credentials. Every other screen still shows rule-based results.')
+    expect(fill.json).toEqual({ error: 'The AI fill is paused: the AI service rejected our credentials. Fill in the form instead.', code: 'AI_UNAVAILABLE' })
   })
 
   it('returns 503 AI_UNAVAILABLE when the AI service is not available, without calling it', async () => {
@@ -388,7 +452,10 @@ describe('PRD Section 9 AI outage: Ask pauses with 503, other screens keep rule-
     expect(r.status).toBe(503)
     expect(r.json.code).toBe('AI_UNAVAILABLE')
     expect((await m.get('/api/dashboard')).status).toBe(200)
-    expect((await m.post('/api/interventions/parse', { description: 'Weekly one-on-ones on Team C from next Monday.' })).status).toBe(503)
+    const fill = await m.post('/api/interventions/parse', { description: 'Weekly one-on-ones on Team C from next Monday.' })
+    expect(fill.status).toBe(503)
+    expect(r.json.error).toBe('Ask is paused because the AI service is not configured. Every other screen still shows rule-based results.')
+    expect(fill.json).toEqual({ error: 'The AI fill is paused because the AI service is not configured. Fill in the form instead.', code: 'AI_UNAVAILABLE' })
     expect(offLlm.calls).toHaveLength(0)
   })
 })
@@ -467,6 +534,22 @@ describe('FR-02 plain-language logging fill', () => {
     const detail = JSON.parse(fill.detail!)
     expect(Object.keys(detail)).toEqual(['fields'])
     for (const f of detail.fields) expect(Object.keys(fields)).toContain(f)
+  })
+
+  it('says the AI fill is paused while the AI service is down, and that a description it could not read is not an outage (B17)', async () => {
+    const description = 'Coaching for Team D from next Monday to lift Q06 and customer satisfaction.'
+    script = (req, n) => {
+      if (req.jsonSchema?.name === 'log_form') throw new LlmError('timeout', 'The AI service took too long to answer.')
+      return defaultScript(req, n)
+    }
+    expect((await c.managerD.post('/api/interventions/parse', { description })).json).toEqual({ error: 'The AI fill is paused: the AI service is unavailable right now. Try again in a minute, or fill in the form instead.', code: 'AI_UNAVAILABLE' })
+    script = (req, n) => {
+      if (req.jsonSchema?.name === 'log_form') throw new LlmError('filtered', 'AI service error 400: content filter')
+      return defaultScript(req, n)
+    }
+    const filtered = await c.managerD.post('/api/interventions/parse', { description })
+    expect(filtered.status).toBe(502)
+    expect(filtered.json).toEqual({ error: 'The AI could not fill the form. Fill it in directly.' })
   })
 
   it('asks for a sentence or two', async () => {

@@ -3,7 +3,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { addDays, addWorkingDays, formatDate } from '../../shared/dates'
 import { requireRole } from '../auth'
-import { checkExplanation } from '../agent/check'
+import { answerFacts, checkExplanation } from '../agent/check'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { onAppDate } from '../services/clock'
@@ -48,7 +48,10 @@ export function reviewRoutes(s: Services) {
     const items = (await s.db.reviewItem.findMany({ include: { query: { include: { user: true, feedback: true } } } })).sort((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1) || a.dueBy.localeCompare(b.dueBy) || a.id - b.id)
     res.json({
       items: items.map((i) => {
-        const answer = JSON.parse(i.query.answer)
+        // A retracted answer keeps its question, but its content (and any correction of it) never reaches the browser
+        // again, here as on Ask (UX-01): the asking account may hold the Reviewer role too (D35).
+        const retracted = i.query.retracted
+        const answer = retracted ? {} : JSON.parse(i.query.answer)
         return {
           id: i.id,
           reason: i.reason,
@@ -63,8 +66,8 @@ export function reviewRoutes(s: Services) {
             askerRole: i.query.user.role,
             answerType: i.query.answerType,
             checkStatus: i.query.checkStatus,
-            checkNotes: i.query.checkNotes ? JSON.parse(i.query.checkNotes) : [],
-            explanation: i.query.correctedExplanation ?? answer.explanation ?? null,
+            checkNotes: !retracted && i.query.checkNotes ? JSON.parse(i.query.checkNotes) : [],
+            explanation: retracted ? null : (i.query.correctedExplanation ?? answer.explanation ?? null),
             restatement: answer.restatement ?? null,
             verdicts: (answer.verdicts ?? []).map((v: { interventionId: string; teamName: string; typeLabel: string; assessment: { stateLabel: string; tier: number; confidence?: string } }) => ({ interventionId: v.interventionId, teamName: v.teamName, typeLabel: v.typeLabel, stateLabel: v.assessment.stateLabel, tier: v.assessment.tier, confidence: v.assessment.confidence ?? null })),
             flagReason: i.query.feedback.find((f) => f.flagReason)?.flagReason ?? null,
@@ -88,11 +91,9 @@ export function reviewRoutes(s: Services) {
     if (action === 'correct') {
       if (!explanation || explanation.length < 10) return void res.status(400).json({ error: 'Write the corrected explanation.' })
       const answer = JSON.parse(item.query.answer)
-      const verdicts: { assessment: { label?: string; confidence?: string; tier: number } }[] = answer.verdicts ?? []
-      const facts = ['verdict', 'completion'].includes(answer.answerType)
-        ? { labels: verdicts.map((v) => v.assessment.label).filter((x): x is string => !!x), confidences: verdicts.map((v) => v.assessment.confidence).filter((x): x is string => !!x), tiers: verdicts.map((v) => v.assessment.tier) }
-        : undefined
-      const problems = checkExplanation(explanation, answer.allowedNumbers ?? [], answer.allowedTeams ?? [], facts)
+      // The same fixed checks as an AI-written explanation (FR-21), so a correction never contradicts the results it
+      // explains: their label, tier, confidence and the direction of each change.
+      const problems = checkExplanation(explanation, answer.allowedNumbers ?? [], answer.allowedTeams ?? [], answerFacts(answer.answerType, answer.verdicts ?? []))
       if (problems.length) return void res.status(400).json({ error: `The correction did not pass the answer check: ${problems.join(' ')}` })
       await s.db.agentQuery.updateMany({ where: sameAnswer, data: { correctedExplanation: explanation } })
     }

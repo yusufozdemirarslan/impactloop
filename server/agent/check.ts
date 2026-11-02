@@ -1,15 +1,19 @@
 // Automated answer check (FR-21): fixed checks on every AI-written explanation, plus helpers
 // to collect the numbers and teams an answer may mention.
-import { BANNED_PHRASES, VERDICT_LABELS } from '../../shared/domain'
+import { BANNED_PHRASES, ITEM_IDS, ITEM_META, VERDICT_LABELS, measureMeta } from '../../shared/domain'
 import { TEAMS } from '../data/org'
 
 const KNOWN_TEAMS = new Set(TEAMS.map((t) => t.id))
 
+/** One list of teams in text ("Team C", "Teams C, F, and AA", "teams AA and C"), with where it ends. */
+const TEAM_LIST = /\b[Tt]eams?\s+([A-Z]{1,2}(?:(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or|&)\s+)[A-Z]{1,2})*)\b/g
+const teamIdsIn = (list: string) => list.split(/[^A-Z]+/).filter((t) => KNOWN_TEAMS.has(t))
+
 /** Team ids named in text: "Team C", "Teams C, F, and AA", "teams AA and C". */
 export function teamsNamed(text: string) {
   const out: string[] = []
-  for (const m of text.matchAll(/\b[Tt]eams?\s+([A-Z]{1,2}(?:(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or|&)\s+)[A-Z]{1,2})*)\b/g)) out.push(...m[1].split(/[^A-Z]+/).filter(Boolean))
-  return [...new Set(out)].filter((t) => KNOWN_TEAMS.has(t))
+  for (const m of text.matchAll(TEAM_LIST)) out.push(...teamIdsIn(m[1]))
+  return [...new Set(out)]
 }
 
 /** Claims of proof or certainty. Negations are fine: results "do not prove" causation (FR-12). */
@@ -35,6 +39,10 @@ export function collectNumbers(value: unknown, out = new Set<number>()): Set<num
   return out
 }
 
+/**
+ * The numbers in an explanation, each with whether it was written with a sign ("−78", "+0.46"). A hyphen between two
+ * figures ("11.7-144.3") is a range dash, not a minus sign.
+ */
 function numbersIn(text: string) {
   const stripped = text
     .replace(/\bQ(?:0\d|1[0-2])\b/g, ' ')
@@ -45,7 +53,7 @@ function numbersIn(text: string) {
     .replace(/\b(?:19|20)\d{2}\b/g, ' ')
     .replace(/\bIL-\d+\b/g, ' ')
     .replace(/\bTier\s+[1-3]\b/gi, ' ')
-  return [...stripped.matchAll(/[−-]?\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace('−', '-').replace(',', '')))
+  return [...stripped.matchAll(/(?:(?<![\w.])([+−-]))?(\d+(?:[.,]\d+)?)/g)].map((m) => ({ n: Number(`${m[1] === '−' ? '-' : (m[1] ?? '')}${m[2].replace(',', '')}`), signed: !!m[1] }))
 }
 
 export const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length
@@ -56,16 +64,241 @@ export function labelsNamed(text: string) {
   return VERDICT_LABELS.filter((l) => (l === 'Decline' ? /\bDecline\b/.test(text) : lower.includes(l.toLowerCase())))
 }
 
-/** Fixed checks: banned causal wording, numbers not from the analysis, teams outside scope, length. */
-export function checkExplanation(text: string, allowedNumbers: number[], allowedTeams: string[], facts?: { labels?: string[]; confidences?: string[]; tiers?: number[] }): string[] {
+// ---------------------------------------------------------------- direction (FR-21: an explanation never contradicts results)
+
+/** A result line as the direction check reads it: its measure and the changes the analysis gives for it. */
+export interface LineFacts {
+  measure: string
+  /** The headline change (against similar teams at Tier 3, against the team's own baseline otherwise). */
+  estimate: number
+  beforeAfter: number
+  comparisonChange: number | null
+  broaderTrendChange?: number | null
+  decimals: number
+}
+
+/** One result in an answer: its team, its verdict label (none below a verdict) and its two headline lines. */
+export interface VerdictFacts {
+  teamId: string
+  label: string | null
+  lines: LineFacts[]
+}
+
+/** What an explanation is checked against beyond its numbers and teams: the label, tier, confidence and direction of each result. */
+export interface CheckFacts {
+  labels?: string[]
+  confidences?: string[]
+  tiers?: number[]
+  verdicts?: VerdictFacts[]
+}
+
+type AnswerVerdictLike = {
+  teamId: string
+  assessment: { label?: string | null; confidence?: string | null; tier: number; lines?: (LineFacts & { broaderTrendChange?: number | null })[] }
+}
+
+/** The facts a verdict or completion answer's explanation must agree with; other answers state no result, so they have none. */
+export function answerFacts(answerType: string, verdicts: AnswerVerdictLike[]): CheckFacts | undefined {
+  if (answerType !== 'verdict' && answerType !== 'completion') return undefined
+  return {
+    labels: verdicts.map((v) => v.assessment.label).filter((x): x is string => !!x),
+    confidences: verdicts.map((v) => v.assessment.confidence).filter((x): x is string => !!x),
+    tiers: verdicts.map((v) => v.assessment.tier),
+    verdicts: verdicts.map((v) => ({
+      teamId: v.teamId,
+      label: v.assessment.label ?? null,
+      lines: (v.assessment.lines ?? []).map((l) => ({ measure: l.measure, estimate: l.estimate, beforeAfter: l.beforeAfter, comparisonChange: l.comparisonChange, broaderTrendChange: l.broaderTrendChange ?? null, decimals: l.decimals })),
+    })),
+  }
+}
+
+type Claim = 'rise' | 'fall' | 'better' | 'worse'
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, "['’]")
+/** How text names each measure: an item by its id, its name or both ("Q03 Do What I Do Best"), an outcome by its name. */
+const MEASURE_MENTIONS: { measure: string; re: RegExp }[] = [
+  ...ITEM_IDS.map((id) => ({ measure: id, re: new RegExp(`\\b${id}\\b(?:\\s+${escapeRe(ITEM_META[id].name)}\\b)?|\\b${escapeRe(ITEM_META[id].name)}\\b`, 'gi') })),
+  { measure: 'turnover', re: /\b(?:voluntary\s+)?turnover\b/gi },
+  { measure: 'absenteeism', re: /\babsenteeism\b/gi },
+  { measure: 'productivity', re: /\bproductivity\b/gi },
+  { measure: 'csat', re: /\bcustomer[\s-]+satisfaction\b|\bCSAT\b/gi },
+  // Not a result line, but a measure all the same: a claim after it is not the previous measure's.
+  { measure: 'engagement', re: /\bengagement(?:\s+score)?\b/gi },
+  { measure: 'response', re: /\bresponse\s+rates?\b/gi },
+]
+
+interface Mention {
+  start: number
+  end: number
+  measure: string
+  text: string
+}
+
+/** Measures named in a sentence, in order, without overlaps. */
+function measureMentions(sentence: string): Mention[] {
+  const all: Mention[] = []
+  for (const { measure, re } of MEASURE_MENTIONS) for (const m of sentence.matchAll(re)) all.push({ start: m.index, end: m.index + m[0].length, measure, text: m[0] })
+  all.sort((a, b) => a.start - b.start || b.end - a.end)
+  const out: Mention[] = []
+  for (const m of all) if (!out.length || m.start >= out[out.length - 1].end) out.push(m)
+  return out
+}
+
+/** Words that say which way a figure moved, and words that say whether a change was good or bad for the team. */
+const CLAIM_WORDS: [Claim, RegExp][] = [
+  ['rise', /^(?:rose|rise|rises|rising|risen|increased|increase|increases|increasing|grew|grow|grows|growing|grown|climbed|climbs|climbing|jumped|higher|up)$/i],
+  ['fall', /^(?:fell|fall|falls|falling|fallen|declined|declines|declining|dropped|drop|drops|dropping|decreased|decrease|decreases|decreasing|lower|lowered|reduced|shrank|dipped|slipped|down)$/i],
+  ['better', /^(?:improved|improve|improves|improving|improvement|better|favorable|favourable)$/i],
+  ['worse', /^(?:worsened|worsen|worsens|worsening|worse|deteriorated|unfavorable|unfavourable)$/i],
+]
+/** A claim as a check note restates it: "declined", "dropped" and "is down" all say the figure fell. */
+const CLAIM_SAID: Record<Claim, string> = { rise: 'rose', fall: 'fell', better: 'improved', worse: 'got worse' }
+/** "decline" is a fall in a measure ("a decline in turnover"); written as a label, "Decline", it says the result got worse. */
+function claimOf(word: string): Claim | null {
+  if (word === 'Decline') return 'worse'
+  if (/^decline$/i.test(word)) return 'fall'
+  return CLAIM_WORDS.find(([, re]) => re.test(word))?.[0] ?? null
+}
+const NEGATION = /\b(?:not|no|never|neither|nor|without|cannot|none|nothing)\b|n['’]t\b/i
+/** A goal or a possibility, not a result: "meant to fall", "aimed to lower", "should rise", "to improve". */
+const NOT_A_RESULT = /\b(?:meant|aim|aims|aimed|intend|intends|intended|goal|target|targets|targeted|expect|expects|expected|hope|hoped|hopes|should|would|could|might|may|will|to)\s+$/i
+/** A question, a hypothesis or a restated question states no result: "You asked whether turnover fell", "if absenteeism rises". */
+const NO_RESULT_SENTENCE = /\b(?:whether|if|unless|asked|asks|question)\b|\?/i
+/** Where a claim about the subject ends: the next clause. */
+const CLAUSE_END = /;|\s(?:but|while|whereas|although|though|however|yet)\b/i
+const NUMBER_AFTER = /^\s*(?:by\s+|of\s+)?(?:about\s+|around\s+|roughly\s+|nearly\s+|almost\s+|just\s+|only\s+|some\s+)?([+−-]?\d+(?:[.,]\d+)?)/
+const NUMBER_BEFORE = /([+−-]?\d+(?:[.,]\d+)?)\s*(?:pp|pts?|points?|percentage\s+points?|%)?\s*$/i
+/** A claim word just before a measure is about that measure ("lower voluntary turnover", "a rise in absenteeism", "improved on Q04"). */
+const MODIFIER_TAIL = /\b[A-Za-z]+(?:\s+(?:in|on|for|at)(?:\s+(?:the|its|their))?)?\s*$/
+
+/** The first claim word in a stretch of text, unless something before it negates it or makes it a goal. */
+function firstClaim(text: string): { claim: Claim; word: string; index: number } | null {
+  for (const m of text.matchAll(/[A-Za-z]+/g)) {
+    const claim = claimOf(m[0])
+    if (!claim) continue
+    const before = text.slice(0, m.index)
+    // "up" and "down" count only beside a figure ("down 2.4 pp") or a verb of movement ("went up").
+    if (/^(?:up|down)$/i.test(m[0]) && !NUMBER_AFTER.test(text.slice(m.index + m[0].length)) && !/\b(?:went|gone|go|goes|going|moved|is|was|were|are)\s+$/i.test(before)) continue
+    if (NEGATION.test(before) || NOT_A_RESULT.test(before)) return null
+    return { claim, word: m[0], index: m.index }
+  }
+  return null
+}
+
+const parseNumber = (s: string) => Math.abs(Number(s.replace('−', '-').replace(',', '')))
+const holds = (claim: Claim, v: number, direction: number) => (claim === 'rise' ? v > 0 : claim === 'fall' ? v < 0 : claim === 'better' ? v * direction > 0 : v * direction < 0)
+
+/**
+ * Whether a line's changes allow a claim, and if not, the change it contradicts. A figure written beside the claim picks
+ * the changes it repeats ("fell 54.7"); otherwise any of the line's changes may be the one meant (the headline,
+ * before/after, similar teams or the broader trend), so only a claim that none of them supports fails. A change that
+ * rounds to zero allows any claim.
+ */
+function lineCheck(claim: Claim, line: LineFacts, figure: number | null): { ok: boolean; value: number } {
+  const changes = [line.estimate, line.beforeAfter, line.comparisonChange, line.broaderTrendChange].filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+  const repeated = figure === null ? [] : changes.filter((v) => Math.abs(Math.abs(v) - figure) <= Math.max(0.051, Math.abs(v) * 0.005))
+  const pool = repeated.length ? repeated : changes
+  const tiny = 0.5 * 10 ** -line.decimals
+  return { ok: pool.some((v) => Math.abs(v) < tiny || holds(claim, v, measureMeta(line.measure).direction)), value: repeated[0] ?? line.estimate }
+}
+
+function signed(v: number, decimals: number, measure: string) {
+  const unit = measureMeta(measure).unit
+  return `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(decimals)}${unit ? ` ${unit}` : ''}`
+}
+
+/**
+ * Hedges that make "improved" or "declined" fit a result with no meaningful change: by how little ("improved slightly"),
+ * or no more than other teams ("no more than similar teams", "like similar teams", "as similar teams did").
+ */
+const HEDGE = /\b(?:slight(?:ly)?|a little|marginal(?:ly)?|(?:not|no)\s+(?:by\s+)?(?:a\s+)?meaningful(?:ly)?|no more than|as much|so did|as did|matched|like|in line with|same as|along with|normal variation)\b|\bas\s+(?:the\s+)?(?:\d+\s+)?(?:similar|other)\s+teams\s+did\b/i
+
+/**
+ * Direction problems (FR-21): a measure said to rise or fall, or to get better or worse, against the sign of every change
+ * the analysis gives for it ("voluntary turnover declined 78 pp" when it rose 78 pp), and a team said to improve or
+ * decline against its verdict label ("Team F improved" with No meaningful change).
+ */
+export function directionProblems(text: string, verdicts: VerdictFacts[]): string[] {
+  const problems: string[] = []
+  const lines = (measure: string, teams: string[]) => {
+    const own = verdicts.filter((v) => !teams.length || teams.includes(v.teamId))
+    return (own.length ? own : verdicts).flatMap((v) => v.lines.filter((l) => l.measure === measure))
+  }
+  for (const sentence of text.split(/(?<=[.!?;])\s+/)) {
+    if (NO_RESULT_SENTENCE.test(sentence)) continue
+    const named = teamsNamed(sentence).filter((t) => verdicts.some((v) => v.teamId === t))
+    const mentions = measureMentions(sentence)
+    // Each measure's claim: the first claim word after it, up to the next measure or clause. A measure followed only by
+    // "and" shares the next one's claim ("Q03 and voluntary turnover moved in an unfavorable direction").
+    const claims: ({ claim: Claim; word: string; figure: number | null } | null)[] = new Array(mentions.length).fill(null)
+    for (let i = mentions.length - 1; i >= 0; i--) {
+      const next = mentions[i + 1]
+      let rest = sentence.slice(mentions[i].end, next?.start ?? sentence.length)
+      if (next && /^\s*(?:,\s*)?(?:and|&|as well as|plus)?\s*(?:both\s+)?$/i.test(rest)) {
+        claims[i] = claims[i + 1] && { ...claims[i + 1]!, figure: null }
+        continue
+      }
+      const cut = rest.search(CLAUSE_END)
+      if (cut >= 0) rest = rest.slice(0, cut)
+      else if (next) rest = rest.replace(MODIFIER_TAIL, (tail) => (firstClaim(tail) ? '' : tail))
+      // A comparison that turns the sign around ("fell 2 pp less than at similar teams") is left to the AI review.
+      if (/\b(?:less|smaller|fewer)\s+than\b|\bnot as much\b/i.test(rest)) continue
+      const found = firstClaim(rest)
+      if (!found) continue
+      const after = NUMBER_AFTER.exec(rest.slice(found.index + found.word.length))
+      const before = /^(?:higher|lower|better|worse)$/i.test(found.word) ? NUMBER_BEFORE.exec(rest.slice(0, found.index)) : null
+      const figure = after ? parseNumber(after[1]) : before ? parseNumber(before[1]) : null
+      claims[i] = { claim: found.claim, word: found.word, figure }
+    }
+    mentions.forEach((m, i) => {
+      const c = claims[i]
+      const candidates = lines(m.measure, named)
+      if (!c || !candidates.length) return
+      const checked = candidates.map((l) => ({ l, ...lineCheck(c.claim, l, c.figure) }))
+      if (checked.some((x) => x.ok)) return
+      const { l, value } = checked[0]
+      const numeric = c.claim === 'rise' || c.claim === 'fall'
+      const shown = numeric ? (value > 0 ? 'rose' : 'fell') : value * measureMeta(l.measure).direction > 0 ? 'improved' : 'got worse'
+      // An outcome's name may open the sentence ("Voluntary turnover fell"); an item keeps its own capitals.
+      const name = /^Q\d\d/.test(l.measure) ? m.text : m.text.charAt(0).toLowerCase() + m.text.slice(1)
+      problems.push(`Says ${name} ${CLAIM_SAID[c.claim]}, but the analysis shows it ${shown} (${signed(value, l.decimals, l.measure)}).`)
+    })
+
+    // A team said to improve or get worse, with no measure named for it, must agree with its verdict label.
+    const teamLists = [...sentence.matchAll(TEAM_LIST)]
+    teamLists.forEach((t, k) => {
+      const end = t.index + t[0].length
+      const stop = Math.min(teamLists[k + 1]?.index ?? sentence.length, mentions.find((m) => m.start >= end)?.start ?? sentence.length)
+      let rest = sentence.slice(end, stop)
+      const cut = rest.search(/;|\s(?:but|while|whereas|although|though|however|yet|than|like)\b|\b(?:similar|other)\s+teams\b|\bcomparison\b/i)
+      if (cut >= 0) rest = rest.slice(0, cut)
+      else if (stop < sentence.length) rest = rest.replace(MODIFIER_TAIL, (tail) => (firstClaim(tail) ? '' : tail))
+      const found = firstClaim(rest)
+      // Said of a team, "declined" means its results got worse.
+      const claim = found && /^declin/i.test(found.word) ? 'worse' : found?.claim
+      if (!found || (claim !== 'better' && claim !== 'worse')) return
+      for (const team of teamIdsIn(t[1])) {
+        const labels = verdicts.filter((v) => v.teamId === team).map((v) => v.label).filter((x): x is string => !!x)
+        if (!labels.length) continue
+        const fits = (l: string) => l === 'Mixed result' || l === (claim === 'better' ? 'Meaningful improvement' : 'Decline') || (l === 'No meaningful change' && HEDGE.test(sentence))
+        if (!labels.some(fits)) problems.push(`Says Team ${team} ${found.word}, but its result is ${labels.join(' or ')}.`)
+      }
+    })
+  }
+  return problems
+}
+
+/** Fixed checks: banned causal wording, numbers not from the analysis, teams outside scope, length, label, tier, confidence and direction. */
+export function checkExplanation(text: string, allowedNumbers: number[], allowedTeams: string[], facts?: CheckFacts): string[] {
   const problems: string[] = []
   const lower = text.toLowerCase()
   for (const p of BANNED_PHRASES) if (new RegExp(`\\b${p}\\b`, 'i').test(lower)) problems.push(`Uses causal wording ("${p}").`)
   if (overstates(text)) problems.push('Overstates certainty.')
   const allowed = allowedNumbers.filter((n) => Number.isFinite(n))
-  for (const n of numbersIn(text)) {
+  for (const { n, signed: withSign } of numbersIn(text)) {
     if (Number.isInteger(n) && Math.abs(n) <= 12) continue
-    const ok = allowed.some((a) => Math.abs(a - n) <= Math.max(0.051, Math.abs(a) * 0.005) || Math.abs(Math.abs(a) - Math.abs(n)) <= 0.051)
+    // A figure written without a sign may repeat a fall ("fell 54.7"); one written with a sign must have the analysis's sign.
+    const ok = allowed.some((a) => Math.abs(a - n) <= Math.max(0.051, Math.abs(a) * 0.005) || (!withSign && Math.abs(Math.abs(a) - Math.abs(n)) <= 0.051))
     if (!ok) problems.push(`Mentions a number (${n}) that is not in the analysis.`)
   }
   const teams = new Set(allowedTeams)
@@ -82,6 +315,7 @@ export function checkExplanation(text: string, allowedNumbers: number[], allowed
     for (const m of text.matchAll(/\bTier\s+([1-3])\b/gi)) if (!facts.tiers.includes(Number(m[1]))) problems.push(`Says Tier ${m[1]}, which the analysis does not give.`)
   }
   if (facts?.labels) for (const l of labelsNamed(text)) if (!facts.labels.includes(l)) problems.push(`Says "${l}", which the analysis does not give.`)
+  if (facts?.verdicts?.length) problems.push(...directionProblems(text, facts.verdicts))
   return [...new Set(problems)]
 }
 

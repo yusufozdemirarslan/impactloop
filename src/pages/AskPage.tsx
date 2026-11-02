@@ -623,7 +623,7 @@ const AnswerView = memo(function AnswerView({ answer }: { answer: AnswerDto }) {
       )}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
         <div className="min-w-0 flex-1 max-sm:basis-full">
-          <RateFlag answerId={answer.id} rating={answer.rating} flagged={answer.flagged} />
+          <RateFlag answerId={answer.id} rating={answer.rating} flagged={answer.flagged} review={answer.review} />
         </div>
         <Chip tone="neutral">Synthetic data</Chip>
       </div>

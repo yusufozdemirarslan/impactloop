@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AlertTriangle, Flag, ThumbsDown, ThumbsUp } from 'lucide-react'
-import type { AnswerDto, Confidence, DiscussionDto, ResultLine, ShownAssessment } from '../../types'
+import type { AnswerDto, Confidence, DiscussionDto, ResultLine, ReviewOutcome, ShownAssessment } from '../../types'
 import { api, ApiError } from '../../lib/api'
 import { formatChange, formatDate, formatRange, quarterLabel } from '../../lib/format'
 import { useUnsavedChanges } from '../../lib/unsaved'
@@ -191,8 +191,14 @@ export function DiscussionQuestions({ discussion, reviewQuestions, notice }: { d
 /** The shortest flag reason the server takes. */
 const FLAG_REASON_MIN = 3
 
-/** Rate or flag an answer (FR-22). A reopened answer starts from the asker's earlier rating and flag. */
-export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false }: { answerId: number; rating?: 'helpful' | 'not-helpful' | null; flagged?: boolean }) {
+/** A flag's outcome once a reviewer has looked at the answer, in the words of the notice that leads here. */
+const REVIEWED: Record<ReviewOutcome, string> = { Confirmed: 'A reviewer confirmed this answer', Corrected: 'A reviewer corrected its explanation', Retracted: 'A reviewer retracted this answer' }
+
+/**
+ * Rate or flag an answer (FR-22). A reopened answer starts from the asker's earlier rating and flag, and a flagged one
+ * shows the review's outcome and the reviewer's note once the review is made, so the flagger sees it on the answer too.
+ */
+export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false, review = null }: { answerId: number; rating?: 'helpful' | 'not-helpful' | null; flagged?: boolean; review?: AnswerDto['review'] }) {
   const toast = useToast()
   const [rated, setRated] = useState<'up' | 'down' | null>(rating === 'helpful' ? 'up' : rating === 'not-helpful' ? 'down' : null)
   const [flagging, setFlagging] = useState(false)
@@ -259,7 +265,7 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false 
         </button>
         {flagged ? (
           <span className="ml-1 inline-flex items-center gap-1.5 font-semibold text-ink">
-            <Flag className="h-3.5 w-3.5" /> Flagged for review
+            <Flag className="h-3.5 w-3.5" /> {review ? REVIEWED[review.status] : 'Flagged for review'}
           </span>
         ) : (
           <button onClick={() => setFlagging((f) => !f)} className="inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-2xs font-medium uppercase tracking-kicker text-brand-strong transition-colors hover:bg-brand-tint active:bg-brand-tint sm:ml-1" aria-expanded={flagging}>
@@ -267,6 +273,11 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false 
           </button>
         )}
       </div>
+      {flagged && review?.note && (
+        <p className="mt-2 break-words leading-relaxed">
+          <span className="font-semibold text-ink">Reviewer’s note:</span> {review.note}
+        </p>
+      )}
       {flagging && (
         // A form, so Enter in the reason sends the flag.
         <form onSubmit={flag} noValidate className="mt-2">

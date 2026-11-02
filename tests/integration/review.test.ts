@@ -262,6 +262,9 @@ describe('FR-23 human review and spot-checks', () => {
     const a = await ask(c.hrbp, 'Did the recognition routine on Team P improve productivity?')
     const item = await flag(c.hrbp, a.id)
     const before = (await notices(c.hrbp, 'review')).length
+    // The flagged answer as Ask reopens it, where the review notice leads (FR-22): flagged, with no outcome yet.
+    const turn = async () => (await c.hrbp.get(`/api/ask/history?conversationId=${a.conversationId}`)).json.turns[0]
+    expect(await turn()).toMatchObject({ id: a.id, flagged: true, review: null })
 
     expect((await c.reviewer.post(`/api/review/${item.id}`, { action: 'approve' })).status).toBe(400)
     expect((await c.reviewer.post('/api/review/999999', { action: 'confirm' })).status).toBe(404)
@@ -286,6 +289,8 @@ describe('FR-23 human review and spot-checks', () => {
     const log = await audits('review confirm', String(a.id))
     expect(log).toHaveLength(1)
     expect(log[0].userId).toBe(userId.reviewer)
+    // The answer itself now shows the outcome and the note the notice gave (B16).
+    expect(await turn()).toMatchObject({ id: a.id, flagged: true, review: { status: 'Confirmed', note: 'Matches the rule-based result.' } })
   })
 
   it('stamps each review after those already made that app day, so the reviewed list keeps its order', async () => {
@@ -338,7 +343,7 @@ describe('FR-23 human review and spot-checks', () => {
     const history = await hrbpB.get(`/api/ask/history?conversationId=${a.conversationId}`)
     expect(history.json.turns).toHaveLength(1)
     expect(history.json.turns[0].explanation).toBe(fixed)
-    expect(history.json.turns[0]).toMatchObject({ explanationSource: 'reviewer', flagged: true })
+    expect(history.json.turns[0]).toMatchObject({ explanationSource: 'reviewer', flagged: true, review: { status: 'Corrected', note: null } })
     const again = await ask(hrbpB, q)
     expect(again.fromCache).toBe(true)
     expect(again.explanation).toBe(fixed)
@@ -347,6 +352,26 @@ describe('FR-23 human review and spot-checks', () => {
     expect((await hrbpB.get(`/api/ask/history?conversationId=${again.conversationId}`)).json.turns[0].explanation).toBe(fixed)
     expect(again.verdicts).toEqual(a.verdicts)
     expect(await queued(item.id)).toMatchObject({ status: 'Corrected', query: { explanation: fixed } })
+  })
+
+  it('rejects a correction that contradicts the result: a team said to improve, or a change said to go the other way (B07)', async () => {
+    const a = await ask(hrbpB, 'Is the recognition routine on Team F making a difference?')
+    expect(a.verdicts[0].assessment).toMatchObject({ interventionId: 'IL-1043', label: 'No meaningful change', tier: 3, confidence: 'Moderate' })
+    const item = await flag(hrbpB, a.id)
+    const correct = (explanation: string) => c.reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation })
+    for (const [bad, problem] of [
+      ['Team F improved.', 'Says Team F improved, but its result is No meaningful change.'],
+      ["Team F's productivity fell 0.6 pts compared with similar teams.", 'Says productivity fell, but the analysis shows it rose (+0.6 pts).'],
+    ]) {
+      const r = await correct(bad)
+      expect(r.status, bad).toBe(400)
+      expect(r.json.error).toBe(`The correction did not pass the answer check: ${problem}`)
+    }
+    expect(await reviewItem(a.id)).toMatchObject({ status: 'Open' })
+    expect((await storedQuery(a.id)).correctedExplanation).toBeNull()
+    const fixed = "Team F's Q04 Recognition or Praise and productivity moved no more than at similar teams. Confidence is Moderate."
+    expect((await correct(fixed)).status).toBe(200)
+    expect((await storedQuery(a.id)).correctedExplanation).toBe(fixed)
   })
 
   it('rejects a correction that states a label or confidence the analysis does not give', async () => {
@@ -369,7 +394,12 @@ describe('FR-23 human review and spot-checks', () => {
     expect(r.status).toBe(200)
     expect(r.json).toEqual({ status: 'Retracted' })
     expect((await storedQuery(a.id)).retracted).toBe(true)
-    expect(await queued(item.id)).toMatchObject({ status: 'Retracted', query: { retracted: true } })
+    // The queue keeps the question and the review, never the withdrawn answer (UX-01, K1): the account that asked may
+    // hold the Reviewer role too (D35).
+    const listed = await queued(item.id)
+    expect(listed).toMatchObject({ status: 'Retracted', reviewNote: 'The wording was misleading.', query: { question: q, retracted: true, explanation: null, restatement: null, verdicts: [], checkNotes: [] } })
+    expect(JSON.stringify(listed)).not.toContain(a.explanation)
+    expect(JSON.stringify(listed)).not.toContain(a.restatement)
     expect((await hrbpB.get(`/api/ask/history?conversationId=${a.conversationId}`)).json.turns[0].retracted).toBe(true)
     expect(await notices(hrbpB, 'review')).toHaveLength(before + 1)
     expect(await audits('review retract', String(a.id))).toHaveLength(1)

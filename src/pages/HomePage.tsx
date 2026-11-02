@@ -370,7 +370,7 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
 function TeamRowView({ row, annual }: { row: TeamRow; annual: string }) {
   const { team, latest } = row
   return (
-    <tr className="align-top hover:bg-surface">
+    <tr className="align-top hover:bg-surface active:bg-surface">
       <th scope="row" className="px-6 py-3 text-left font-normal">
         <Link to={`/teams/${team.id}`} className="font-semibold">
           {team.name}

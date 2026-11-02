@@ -113,7 +113,7 @@ These rules apply to type throughout:
 - **Container:** `max-w-page` 1232 px, as on gallup.com. Side padding is 24 px, and none from 1280 px.
 - **Header:** a 36 px utility bar, then a 52 px nav, as on gallup.com. The page's scroll padding clears the sticky header, so a jump to a field or section lands below it. Its bottom padding (160 px on phones, 120 px from 640 px) keeps a control that takes focus above the toast, which sits fixed at the bottom of the window (WCAG 2.4.11).
 - **Motion:** color and background transitions of 150 ms with `ease-standard`. Nothing slides, fades in on load or lifts on hover. `prefers-reduced-motion` turns all transitions and animations off (`global.css`).
-- **Press:** touch screens never hover (Tailwind applies `hover:` only on devices that can), so every hover style has an `active:` twin that shows the same change while a finger is down: the hover fill or rule on buttons, rows, summaries and toggles (toggles also take a gray fill), and the hover color on text links and tabs.
+- **Press:** touch screens never hover (Tailwind applies `hover:` only on devices that can), so every hover style has an `active:` twin that shows while a finger is down. Most repeat the hover's fill, rule or color; toggles and cards add a gray fill to their hover rule, and a primary button, which turns white on hover, takes the gray fill instead. A unit test holds every class list in `src` to this (`tests/unit/press-states.test.ts`).
 
 ## Components
 

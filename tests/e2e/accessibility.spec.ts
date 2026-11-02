@@ -31,6 +31,24 @@ test('a tab list is one tab stop and moves with the arrow keys, Home and End', a
   await expect(page.getByRole('tabpanel', { name: 'Q12 items' })).toBeVisible()
 })
 
+test('a tab kept in the address follows the arrow keys, even when they come faster than the page redraws (UX-07)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await page.goto('/library')
+  const list = page.getByRole('tablist', { name: 'Library sections' })
+  const items = list.getByRole('tab', { name: 'Q12 items', exact: true })
+  await expect(items).toHaveAttribute('aria-selected', 'true')
+  await items.focus()
+  // Right, then Left back to Q12 items, in one turn of the browser: the second key comes before the page has redrawn the
+  // tab the first one chose, as fast typing can.
+  await list.evaluate(() => {
+    for (const key of ['ArrowRight', 'ArrowLeft']) document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+  })
+  await expect(items).toBeFocused()
+  await expect(page).toHaveURL(/\/library$/)
+  await expect(items).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tabpanel', { name: 'Q12 items' })).toBeVisible()
+})
+
 test('the interventions view tabs move with the arrow keys, keeping the view in the address without adding history', async ({ page }) => {
   await signIn(page, 'jordan')
   await page.goto('/interventions')

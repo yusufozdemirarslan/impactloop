@@ -298,7 +298,10 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
     const to = move(from, tabs.length - 1)
     e.preventDefault()
     tabs[to].focus()
-    if (options[to].value !== value) onChange(options[to].value)
+    // The focused tab is chosen even when it is the one drawn as chosen: a tab kept in the address is drawn a moment
+    // after the address changes, so until then `value` can still be the tab chosen before the last key (UX-07). Choosing
+    // the tab already chosen changes nothing, as with a click.
+    onChange(options[to].value)
   }
   return (
     <div

@@ -45,7 +45,7 @@
     - tab "Customer service" [selected]
     - tab "Card disputes and fraud"
   - tabpanel "Customer service":
-    - paragraph: In menu order · Customer service
+    - paragraph: In menu order
     - heading "Intervention types" [level=2]
     - list:
       - listitem:
@@ -103,7 +103,7 @@
           - /url: /interventions?type=Work-schedule%20redesign
         - 'link "Log this intervention: Work-schedule redesign"':
           - /url: /log?type=Work-schedule+redesign
-    - heading "Verdict counts by type · Customer service" [level=2]
+    - heading "Verdict counts by type" [level=2]
     - table "Verdict counts by type · Customer service":
       - caption: Verdict counts by type · Customer service
       - rowgroup:

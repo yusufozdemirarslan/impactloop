@@ -39,7 +39,7 @@
     - tab "Customer service" [selected]
     - tab "Card disputes and fraud"
   - tabpanel "Customer service":
-    - paragraph: In menu order · Customer service
+    - paragraph: In menu order
     - heading "Intervention types" [level=2]
     - list:
       - listitem:
@@ -77,7 +77,7 @@
           - strong: 3 of 10
           - text: verdicts showed a meaningful improvement · 10 teams · 10 at Tier 3, 0 at Tier 2
         - paragraph: 3 meaningful improvement · 6 no meaningful change · 1 decline
-    - heading "Verdict counts by type · Customer service" [level=2]
+    - heading "Verdict counts by type" [level=2]
     - table "Verdict counts by type · Customer service":
       - caption: Verdict counts by type · Customer service
       - rowgroup:

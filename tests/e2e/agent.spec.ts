@@ -10,16 +10,16 @@ test.describe('live model', { tag: '@live' }, () => {
   // counts those).
   test.describe.configure({ retries: 1 })
 
-  test('a vague question from the manager of Teams C and G asks which team, or answers both', async ({ page }) => {
+  test('a vague question from the manager of Teams C and G gets one clarifying question', async ({ page }) => {
     await signIn(page, 'sam')
     const { answer, json } = await askQuestion(page, 'Did our new meetings make a difference?')
-    if (json.answerType === 'clarify') {
-      await expect(answer.getByText('One question first')).toBeVisible()
-      expect(json.clarifyingQuestion).toMatch(/Team C|Team G|one-on-ones|huddle/i)
-    } else {
-      expect(['verdict', 'completion']).toContain(json.answerType)
-      expect(new Set(json.verdicts.map((v: { teamId: string }) => v.teamId))).toEqual(new Set(['C', 'G']))
-    }
+    // It names no team, and Team C's one-on-ones and Team G's huddle both fit, so the prompt's clarify rule applies
+    // (FR-04): a prompt change that stopped clarifications altogether fails here (ENG-04). The one question names both.
+    expect(json.answerType, `answer type ${json.answerType}`).toBe('clarify')
+    await expect(answer.getByText('One question first')).toBeVisible()
+    expect(json.clarifyingQuestion).toMatch(/Team C|one-on-ones/i)
+    expect(json.clarifyingQuestion).toMatch(/Team G|huddle/i)
+    expect(json.verdicts).toEqual([])
   })
 
   test('an off-topic question gets a polite redirect, not an answer; the conversation reopens later', async ({ page }) => {

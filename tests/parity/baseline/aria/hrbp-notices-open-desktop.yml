@@ -146,6 +146,7 @@
       - link "1 overdue check-in Coaching on Team YY, started Jul 13, 2026. Completion stays unknown until it is recorded.":
         - /url: /check-ins?intervention=IL-1019
   - button "Show 8 more"
+  - heading "Intervention dashboard" [level=2]
   - group: Intervention dashboard Every team in your units 48 teams · Listed alphabetically. Teams cannot be sorted, ranked, or scored. Show
 - contentinfo:
   - text: ImpactLoop

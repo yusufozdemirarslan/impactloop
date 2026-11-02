@@ -100,6 +100,7 @@
     - listitem:
       - 'link "Uncategorized \"Other\" entry Other: Weekly team huddle on Team G can join the playbook once an HR business partner categorizes it."':
         - /url: /interventions/IL-0995
+  - heading "Intervention dashboard" [level=2]
   - group:
     - text: Intervention dashboard Your teams 2 teams · Listed alphabetically. Teams cannot be sorted, ranked, or scored. Hide
     - table:

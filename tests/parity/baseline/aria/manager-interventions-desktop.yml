@@ -66,7 +66,7 @@
           - columnheader "Confidence"
       - rowgroup:
         - 'row "Team C Ashford Center Weekly one-on-ones IL-1042 · Active Q05 Someone Cares About Me Voluntary turnover Jan 8, 2026 Carried out Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue Moderate confidence"':
-          - cell "Team C Ashford Center"
+          - rowheader "Team C Ashford Center"
           - cell "Weekly one-on-ones IL-1042 · Active":
             - link "Weekly one-on-ones":
               - /url: /interventions/IL-1042
@@ -77,7 +77,7 @@
           - 'cell "Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue"'
           - cell "Moderate confidence"
         - 'row "Team G Ashford Center Other: Weekly team huddle IL-0995 · Final verdict Q07 Opinions Count Customer satisfaction Mar 3, 2025 Logged Mar 4, 2025 Carried out No meaningful change Tier 3 · Compared with similar teams Next step: Adjust how it is done, or discontinue High confidence"':
-          - cell "Team G Ashford Center"
+          - rowheader "Team G Ashford Center"
           - 'cell "Other: Weekly team huddle IL-0995 · Final verdict"':
             - 'link "Other: Weekly team huddle"':
               - /url: /interventions/IL-0995
@@ -88,7 +88,7 @@
           - 'cell "No meaningful change Tier 3 · Compared with similar teams Next step: Adjust how it is done, or discontinue"'
           - cell "High confidence"
         - row "Team G Ashford Center Recognition routine IL-1050 · Active Q04 Recognition or Praise Productivity Feb 16, 2026 Logged Feb 17, 2026 Completion unknown 4 check-ins overdue Completion unknown Tier 1 · Descriptive No verdict":
-          - cell "Team G Ashford Center"
+          - rowheader "Team G Ashford Center"
           - cell "Recognition routine IL-1050 · Active":
             - link "Recognition routine":
               - /url: /interventions/IL-1050

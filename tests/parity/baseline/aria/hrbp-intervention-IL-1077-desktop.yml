@@ -93,13 +93,15 @@
             - cell "Skipped"
             - cell "78.8"
     - paragraph: "Baseline: 4 quarters before the start, with the quarter in between skipped. No after quarter has arrived yet."
+  - heading "Show your work" [level=2]
   - group: Show your work Data, method and rules behind this result
+  - heading "Change history" [level=2]
   - group: Change history No changes since logging
   - complementary:
     - paragraph: Recommended next step
     - paragraph: Continue until a verdict is possible
     - paragraph: The evidence minimum is not met yet. The manager and team decide.
-    - paragraph: Intervention details
+    - heading "Intervention details" [level=2]
     - term: Team
     - definition:
       - link "Team M":
@@ -114,8 +116,11 @@
     - definition: Not yet assessed
     - term: Status
     - definition: Active
+    - heading "Completion check-ins" [level=2]
     - group: Completion check-ins 1 recorded, next due Oct 29, 2026
+    - heading "Caveats" [level=2]
     - group: Caveats 4 limits to keep in mind
+    - heading "Discussion questions" [level=2]
     - group: Discussion questions For the team review on Q06 Encourages My Development
 - contentinfo:
   - text: ImpactLoop

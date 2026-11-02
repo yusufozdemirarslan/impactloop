@@ -44,7 +44,7 @@
     - button "Ask" [disabled]
     - paragraph
   - region "Suggested questions":
-    - paragraph: Suggested questions
+    - heading "Suggested questions" [level=2]
     - list:
       - listitem:
         - button "Did adding weekly one-on-ones reduce turnover on Team C?"
@@ -55,7 +55,7 @@
       - listitem:
         - button "What has worked for similar teams to reduce turnover?"
   - region "Your conversations":
-    - paragraph: Your conversations
+    - heading "Your conversations" [level=2]
     - list:
       - listitem:
         - button "Did adding weekly one-on-ones reduce turnover on Team C? 1 question"

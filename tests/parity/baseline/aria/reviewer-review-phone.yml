@@ -32,6 +32,7 @@
     - tab "Answers to review 0" [selected]
     - tab "Risk register 11"
   - tabpanel "Answers to review 0":
+    - heading "Open answers" [level=2]
     - paragraph: No answers need review
     - paragraph: Flagged, withheld and rule-based-only answers, plus 1 in 10 of the others, appear here.
     - button "Check the risk register"

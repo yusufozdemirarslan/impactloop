@@ -61,6 +61,9 @@
   - paragraph: What is missing
   - list:
     - listitem: No check-in recorded in Q3 2026. A verdict is possible once it is recorded.
+  - paragraph: Recommended next step
+  - paragraph: Record the missing check-in
+  - paragraph: Completion is unknown until every after quarter has a check-in. The manager and team decide.
   - paragraph: Team vs its own baseline
   - heading "Headline measures by quarter" [level=2]
   - tablist "Headline measure":
@@ -106,30 +109,31 @@
             - cell "After quarter"
             - cell "101.7"
     - paragraph: "Baseline: 4 quarters before the start, with the quarter in between skipped. Shaded: after quarters used (2 of 4)."
+  - heading "Intervention details" [level=2]
+  - term: Team
+  - definition:
+    - link "Team G":
+      - /url: /teams/G
+  - term: Owner
+  - definition: Manager
+  - term: Logged
+  - definition: Feb 17, 2026 1 day after start
+  - term: Check-in interval
+  - definition: Every 4 weeks
+  - term: Completion
+  - definition: Completion unknown
+  - term: Status
+  - definition: Active
+  - heading "Completion check-ins" [level=2]
+  - group: Completion check-ins 4 recorded, next due Oct 26, 2026 · 4 overdue
+  - heading "Caveats" [level=2]
+  - group: Caveats 4 limits to keep in mind
+  - heading "Discussion questions" [level=2]
+  - group: Discussion questions For the team review on Q04 Recognition or Praise
+  - heading "Show your work" [level=2]
   - group: Show your work Data, method and rules behind this result
+  - heading "Change history" [level=2]
   - group: Change history No changes since logging
-  - complementary:
-    - paragraph: Recommended next step
-    - paragraph: Record the missing check-in
-    - paragraph: Completion is unknown until every after quarter has a check-in. The manager and team decide.
-    - paragraph: Intervention details
-    - term: Team
-    - definition:
-      - link "Team G":
-        - /url: /teams/G
-    - term: Owner
-    - definition: Manager
-    - term: Logged
-    - definition: Feb 17, 2026 1 day after start
-    - term: Check-in interval
-    - definition: Every 4 weeks
-    - term: Completion
-    - definition: Completion unknown
-    - term: Status
-    - definition: Active
-    - group: Completion check-ins 4 recorded, next due Oct 26, 2026 · 4 overdue
-    - group: Caveats 4 limits to keep in mind
-    - group: Discussion questions For the team review on Q04 Recognition or Praise
 - contentinfo:
   - text: ImpactLoop
   - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."

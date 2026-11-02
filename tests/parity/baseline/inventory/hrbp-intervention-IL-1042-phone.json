@@ -160,6 +160,15 @@
   }
  },
  {
+  "tag": "a",
+  "role": "link",
+  "name": "Log the same intervention for more teams",
+  "attributes": {
+   "href": "/log?type=Weekly+one-on-ones&focus=Q05&outcome=turnover",
+   "data-discover": "true"
+  }
+ },
+ {
   "tag": "button",
   "role": "tab",
   "name": "Voluntary turnover",
@@ -294,27 +303,6 @@
   }
  },
  {
-  "tag": "summary",
-  "role": "button",
-  "name": "Show your workData, method and rules behind this result",
-  "attributes": {}
- },
- {
-  "tag": "summary",
-  "role": "button",
-  "name": "Change historyNo changes since logging",
-  "attributes": {}
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Log the same intervention for more teams",
-  "attributes": {
-   "href": "/log?type=Weekly+one-on-ones&focus=Q05&outcome=turnover",
-   "data-discover": "true"
-  }
- },
- {
   "tag": "a",
   "role": "link",
   "name": "Team C",
@@ -339,6 +327,18 @@
   "tag": "summary",
   "role": "button",
   "name": "Discussion questionsFor the team review on Q05 Someone Cares About Me",
+  "attributes": {}
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "Show your workData, method and rules behind this result",
+  "attributes": {}
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "Change historyNo changes since logging",
   "attributes": {}
  }
 ]

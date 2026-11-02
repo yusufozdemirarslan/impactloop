@@ -66,6 +66,11 @@
   - paragraph: Why confidence was lowered
   - list:
     - listitem: Fewer than four after quarters (three of four so far)
+  - paragraph: Recommended next step
+  - paragraph: Expand to similar teams, or continue
+  - paragraph: Both headline measures improved against similar teams with Moderate confidence and no overlap. The manager and team decide.
+  - link "Log the same intervention for more teams":
+    - /url: /log?type=Weekly+one-on-ones&focus=Q05&outcome=turnover
   - paragraph: Team vs similar teams
   - heading "Headline measures by quarter" [level=2]
   - tablist "Headline measure":
@@ -119,32 +124,31 @@
             - cell "0.0%"
             - cell "15.6%"
     - paragraph: "Baseline: 4 quarters before the start. Dashed line: 7 other customer service teams with similar starting Q05 scores that ran nothing aimed at Q05 or voluntary turnover, shown as one combined average. Shaded: after quarters used (3 of 4)."
+  - heading "Intervention details" [level=2]
+  - term: Team
+  - definition:
+    - link "Team C":
+      - /url: /teams/C
+  - term: Owner
+  - definition: Manager
+  - term: Logged
+  - definition: Jan 8, 2026
+  - term: Check-in interval
+  - definition: Every 4 weeks
+  - term: Completion
+  - definition: Carried out
+  - term: Status
+  - definition: Active
+  - heading "Completion check-ins" [level=2]
+  - group: Completion check-ins 10 recorded, next due Nov 12, 2026
+  - heading "Caveats" [level=2]
+  - group: Caveats 4 limits to keep in mind
+  - heading "Discussion questions" [level=2]
+  - group: Discussion questions For the team review on Q05 Someone Cares About Me
+  - heading "Show your work" [level=2]
   - group: Show your work Data, method and rules behind this result
+  - heading "Change history" [level=2]
   - group: Change history No changes since logging
-  - complementary:
-    - paragraph: Recommended next step
-    - paragraph: Expand to similar teams, or continue
-    - paragraph: Both headline measures improved against similar teams with Moderate confidence and no overlap. The manager and team decide.
-    - link "Log the same intervention for more teams":
-      - /url: /log?type=Weekly+one-on-ones&focus=Q05&outcome=turnover
-    - paragraph: Intervention details
-    - term: Team
-    - definition:
-      - link "Team C":
-        - /url: /teams/C
-    - term: Owner
-    - definition: Manager
-    - term: Logged
-    - definition: Jan 8, 2026
-    - term: Check-in interval
-    - definition: Every 4 weeks
-    - term: Completion
-    - definition: Carried out
-    - term: Status
-    - definition: Active
-    - group: Completion check-ins 10 recorded, next due Nov 12, 2026
-    - group: Caveats 4 limits to keep in mind
-    - group: Discussion questions For the team review on Q05 Someone Cares About Me
 - contentinfo:
   - text: ImpactLoop
   - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."

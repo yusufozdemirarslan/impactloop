@@ -40,6 +40,20 @@
   - paragraph: Customer service · 17 members
   - heading "Team C" [level=1]
   - paragraph: "Q3 2026 results for the State of the Team conversation. Descriptive only: no rankings, strength labels, percentiles or recommendations."
+  - paragraph: Engagement and outcomes · Q3 2026
+  - term: Engagement score
+  - definition: 4.60company 4.50
+  - term: Q00 Overall satisfaction Q4 2025 annual survey
+  - definition: 4.66company 4.55
+  - term: Voluntary turnover
+  - definition: 0.0%company 37.8%
+  - term: Absenteeism
+  - definition: 6.7%company 6.9%
+  - term: Productivity
+  - definition: 100.1company 103.5
+  - term: Customer satisfaction
+  - definition: 81.6company 78.4
+  - paragraph: Response rate 89%, a data-quality signal only.
   - paragraph: The 12 items by level · Q3 2026
   - heading "Item averages" [level=2]
   - text: Foundation item
@@ -139,6 +153,20 @@
         - cell "4.55"
   - paragraph: Verdicts compare each after quarter with the same season’s baseline quarter, and at Tier 3 with similar teams.
   - paragraph: Item names abbreviate Gallup’s Q12 items. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: Results
+  - heading "Interventions on this team" [level=2]
+  - link "Log intervention":
+    - /url: /log?team=C
+  - list:
+    - listitem:
+      - link "Weekly one-on-ones Started Jan 8, 2026 · Active Meaningful improvement Tier 3 · Compared with similar teams":
+        - /url: /interventions/IL-1042
+        - paragraph: Weekly one-on-ones
+        - paragraph: Started Jan 8, 2026 · Active
+        - text: Meaningful improvement Tier 3 · Compared with similar teams
+  - heading "Discussion questions" [level=2]
+  - group: Discussion questions For the team review on Q05 Someone Cares About Me
+  - heading "Trends" [level=2]
   - group:
     - text: Trends Engagement, outcomes and response rate over time
     - tablist "Trend period":
@@ -434,32 +462,6 @@
               - rowheader "Q3 '26"
               - cell "89%"
     - paragraph: Gaps mark periods below the privacy minimum.
-  - paragraph: Engagement and outcomes · Q3 2026
-  - term: Engagement score
-  - definition: 4.60company 4.50
-  - term: Q00 Overall satisfaction Q4 2025 annual survey
-  - definition: 4.66company 4.55
-  - term: Voluntary turnover
-  - definition: 0.0%company 37.8%
-  - term: Absenteeism
-  - definition: 6.7%company 6.9%
-  - term: Productivity
-  - definition: 100.1company 103.5
-  - term: Customer satisfaction
-  - definition: 81.6company 78.4
-  - paragraph: Response rate 89%, a data-quality signal only.
-  - paragraph: Results
-  - heading "Interventions on this team" [level=2]
-  - link "Log intervention":
-    - /url: /log?team=C
-  - list:
-    - listitem:
-      - link "Weekly one-on-ones Started Jan 8, 2026 · Active Meaningful improvement Tier 3 · Compared with similar teams":
-        - /url: /interventions/IL-1042
-        - paragraph: Weekly one-on-ones
-        - paragraph: Started Jan 8, 2026 · Active
-        - text: Meaningful improvement Tier 3 · Compared with similar teams
-  - group: Discussion questions For the team review on Q05 Someone Cares About Me
 - contentinfo:
   - text: ImpactLoop
   - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."

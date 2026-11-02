@@ -151,6 +151,30 @@
   }
  },
  {
+  "tag": "a",
+  "role": "link",
+  "name": "Log intervention",
+  "attributes": {
+   "href": "/log?team=C",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones Started Jan 8, 2026 · Active Meaningful improvementTier 3 · Compared with similar teams",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "Discussion questionsFor the team review on Q05 Someone Cares About Me",
+  "attributes": {}
+ },
+ {
   "tag": "summary",
   "role": "button",
   "name": "TrendsEngagement, outcomes and response rate over time",
@@ -937,29 +961,5 @@
    "tabindex": "-1",
    "(inside aria-hidden)": "true"
   }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Log intervention",
-  "attributes": {
-   "href": "/log?team=C",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Weekly one-on-ones Started Jan 8, 2026 · Active Meaningful improvementTier 3 · Compared with similar teams",
-  "attributes": {
-   "href": "/interventions/IL-1042",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "summary",
-  "role": "button",
-  "name": "Discussion questionsFor the team review on Q05 Someone Cares About Me",
-  "attributes": {}
  }
 ]

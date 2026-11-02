@@ -27,7 +27,8 @@
   - heading "The options teams log from" [level=1]
   - paragraph: Teams log one of these options or “Other.” Options are team-wide and never change the survey. Adding, editing, or retiring an option never alters past entries.
   - region "Menu options":
-    - table:
+    - table "Menu options":
+      - caption: Menu options
       - rowgroup:
         - row "Option Definition of done Suggested focus · outcome Status":
           - columnheader "Option"

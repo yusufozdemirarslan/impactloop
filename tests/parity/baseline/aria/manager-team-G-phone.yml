@@ -38,6 +38,20 @@
   - paragraph: Customer service · 10 members
   - heading "Team G" [level=1]
   - paragraph: "Q3 2026 results for the State of the Team conversation. Descriptive only: no rankings, strength labels, percentiles or recommendations."
+  - paragraph: Engagement and outcomes · Q3 2026
+  - term: Engagement score
+  - definition: 4.44company 4.50
+  - term: Q00 Overall satisfaction Q4 2025 annual survey
+  - definition: 4.80company 4.55
+  - term: Voluntary turnover
+  - definition: 0.0%company 37.8%
+  - term: Absenteeism
+  - definition: 8.7%company 6.9%
+  - term: Productivity
+  - definition: 101.7company 103.5
+  - term: Customer satisfaction
+  - definition: 79.4company 78.4
+  - paragraph: Response rate 80%, a data-quality signal only.
   - paragraph: The 12 items by level · Q3 2026
   - heading "Item averages" [level=2]
   - text: Foundation item
@@ -137,6 +151,26 @@
         - cell "4.55"
   - paragraph: Verdicts compare each after quarter with the same season’s baseline quarter, and at Tier 3 with similar teams.
   - paragraph: Item names abbreviate Gallup’s Q12 items. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: Results
+  - heading "Interventions on this team" [level=2]
+  - link "Log intervention":
+    - /url: /log?team=G
+  - list:
+    - listitem:
+      - link "Recognition routine Started Feb 16, 2026 · Active Completion unknown Tier 1 · Descriptive":
+        - /url: /interventions/IL-1050
+        - paragraph: Recognition routine
+        - paragraph: Started Feb 16, 2026 · Active
+        - text: Completion unknown Tier 1 · Descriptive
+    - listitem:
+      - 'link "Other: Weekly team huddle Started Mar 3, 2025 · Final verdict No meaningful change Tier 3 · Compared with similar teams"':
+        - /url: /interventions/IL-0995
+        - paragraph: "Other: Weekly team huddle"
+        - paragraph: Started Mar 3, 2025 · Final verdict
+        - text: No meaningful change Tier 3 · Compared with similar teams
+  - heading "Discussion questions" [level=2]
+  - group: Discussion questions For the team review on Q04 Recognition or Praise
+  - heading "Trends" [level=2]
   - group:
     - text: Trends Engagement, outcomes and response rate over time
     - tablist "Trend period":
@@ -432,38 +466,6 @@
               - rowheader "Q3 '26"
               - cell "80%"
     - paragraph: Gaps mark periods below the privacy minimum.
-  - paragraph: Engagement and outcomes · Q3 2026
-  - term: Engagement score
-  - definition: 4.44company 4.50
-  - term: Q00 Overall satisfaction Q4 2025 annual survey
-  - definition: 4.80company 4.55
-  - term: Voluntary turnover
-  - definition: 0.0%company 37.8%
-  - term: Absenteeism
-  - definition: 8.7%company 6.9%
-  - term: Productivity
-  - definition: 101.7company 103.5
-  - term: Customer satisfaction
-  - definition: 79.4company 78.4
-  - paragraph: Response rate 80%, a data-quality signal only.
-  - paragraph: Results
-  - heading "Interventions on this team" [level=2]
-  - link "Log intervention":
-    - /url: /log?team=G
-  - list:
-    - listitem:
-      - link "Recognition routine Started Feb 16, 2026 · Active Completion unknown Tier 1 · Descriptive":
-        - /url: /interventions/IL-1050
-        - paragraph: Recognition routine
-        - paragraph: Started Feb 16, 2026 · Active
-        - text: Completion unknown Tier 1 · Descriptive
-    - listitem:
-      - 'link "Other: Weekly team huddle Started Mar 3, 2025 · Final verdict No meaningful change Tier 3 · Compared with similar teams"':
-        - /url: /interventions/IL-0995
-        - paragraph: "Other: Weekly team huddle"
-        - paragraph: Started Mar 3, 2025 · Final verdict
-        - text: No meaningful change Tier 3 · Compared with similar teams
-  - group: Discussion questions For the team review on Q04 Recognition or Praise
 - contentinfo:
   - text: ImpactLoop
   - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."

@@ -285,18 +285,6 @@
   }
  },
  {
-  "tag": "summary",
-  "role": "button",
-  "name": "Show your workData, method and rules behind this result",
-  "attributes": {}
- },
- {
-  "tag": "summary",
-  "role": "button",
-  "name": "Change historyNo changes since logging",
-  "attributes": {}
- },
- {
   "tag": "a",
   "role": "link",
   "name": "Team G",
@@ -321,6 +309,18 @@
   "tag": "summary",
   "role": "button",
   "name": "Discussion questionsFor the team review on Q04 Recognition or Praise",
+  "attributes": {}
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "Show your workData, method and rules behind this result",
+  "attributes": {}
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "Change historyNo changes since logging",
   "attributes": {}
  }
 ]

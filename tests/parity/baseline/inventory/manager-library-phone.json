@@ -12,6 +12,7 @@
   "role": "link",
   "name": "Help",
   "attributes": {
+   "aria-current": "page",
    "href": "/library",
    "data-discover": "true"
   }

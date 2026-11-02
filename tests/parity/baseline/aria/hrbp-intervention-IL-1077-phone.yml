@@ -56,6 +56,9 @@
   - list:
     - listitem: Two reportable after quarters are needed (0 of 2 so far).
   - paragraph: "Earliest verdict date: April 1, 2027"
+  - paragraph: Recommended next step
+  - paragraph: Continue until a verdict is possible
+  - paragraph: The evidence minimum is not met yet. The manager and team decide.
   - paragraph: Team vs its own baseline
   - heading "Headline measures by quarter" [level=2]
   - tablist "Headline measure":
@@ -93,30 +96,31 @@
             - cell "Skipped"
             - cell "78.8"
     - paragraph: "Baseline: 4 quarters before the start, with the quarter in between skipped. No after quarter has arrived yet."
+  - heading "Intervention details" [level=2]
+  - term: Team
+  - definition:
+    - link "Team M":
+      - /url: /teams/M
+  - term: Owner
+  - definition: Manager
+  - term: Logged
+  - definition: Sep 4, 2026 1 day after start
+  - term: Check-in interval
+  - definition: Every 4 weeks
+  - term: Completion
+  - definition: Not yet assessed
+  - term: Status
+  - definition: Active
+  - heading "Completion check-ins" [level=2]
+  - group: Completion check-ins 1 recorded, next due Oct 29, 2026
+  - heading "Caveats" [level=2]
+  - group: Caveats 4 limits to keep in mind
+  - heading "Discussion questions" [level=2]
+  - group: Discussion questions For the team review on Q06 Encourages My Development
+  - heading "Show your work" [level=2]
   - group: Show your work Data, method and rules behind this result
+  - heading "Change history" [level=2]
   - group: Change history No changes since logging
-  - complementary:
-    - paragraph: Recommended next step
-    - paragraph: Continue until a verdict is possible
-    - paragraph: The evidence minimum is not met yet. The manager and team decide.
-    - paragraph: Intervention details
-    - term: Team
-    - definition:
-      - link "Team M":
-        - /url: /teams/M
-    - term: Owner
-    - definition: Manager
-    - term: Logged
-    - definition: Sep 4, 2026 1 day after start
-    - term: Check-in interval
-    - definition: Every 4 weeks
-    - term: Completion
-    - definition: Not yet assessed
-    - term: Status
-    - definition: Active
-    - group: Completion check-ins 1 recorded, next due Oct 29, 2026
-    - group: Caveats 4 limits to keep in mind
-    - group: Discussion questions For the team review on Q06 Encourages My Development
 - contentinfo:
   - text: ImpactLoop
   - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."

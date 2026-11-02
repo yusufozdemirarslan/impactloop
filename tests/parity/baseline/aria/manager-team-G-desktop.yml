@@ -137,6 +137,7 @@
         - cell "4.55"
   - paragraph: Verdicts compare each after quarter with the same season’s baseline quarter, and at Tier 3 with similar teams.
   - paragraph: Item names abbreviate Gallup’s Q12 items. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - heading "Trends" [level=2]
   - group:
     - text: Trends Engagement, outcomes and response rate over time
     - tablist "Trend period":
@@ -463,6 +464,7 @@
         - paragraph: "Other: Weekly team huddle"
         - paragraph: Started Mar 3, 2025 · Final verdict
         - text: No meaningful change Tier 3 · Compared with similar teams
+  - heading "Discussion questions" [level=2]
   - group: Discussion questions For the team review on Q04 Recognition or Praise
 - contentinfo:
   - text: ImpactLoop

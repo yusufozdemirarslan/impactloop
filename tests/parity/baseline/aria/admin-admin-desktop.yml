@@ -36,8 +36,8 @@
         - columnheader "Linked to"
         - columnheader "Actions"
     - rowgroup:
-      - row /Jordan Ellery \(you\) jordan\.ellery@example\.com Last sign-in [A-Z][a-z]{2} \d{1,2}, \d{4} Every role Ashford Center, Bellmont Center, Carrow Center and Dunmore Center · 48 teams; as manager, Teams C and G/:
-        - cell /Jordan Ellery \(you\) jordan\.ellery@example\.com Last sign-in [A-Z][a-z]{2} \d{1,2}, \d{4}/
+      - row "Jordan Ellery (you) jordan.ellery@example.com Last sign-in Oct 26, 2026 Every role Ashford Center, Bellmont Center, Carrow Center and Dunmore Center · 48 teams; as manager, Teams C and G":
+        - cell "Jordan Ellery (you) jordan.ellery@example.com Last sign-in Oct 26, 2026"
         - cell "Every role"
         - cell "Ashford Center, Bellmont Center, Carrow Center and Dunmore Center · 48 teams; as manager, Teams C and G"
         - cell
@@ -52,7 +52,7 @@
   - heading "Dunmore Center" [level=3]
   - paragraph: Team NN, Team PP, Team QQ, Team RR, Team SS, Team TT, Team UU, Team VV, Team WW, Team XX, Team YY, Team ZZ
   - paragraph: Quarterly data
-  - paragraph: "Current date: October 26, 2026"
+  - 'heading "Current date: October 26, 2026" [level=2]'
   - paragraph: Data loaded through Q3 2026. Adding Q4 2026 moves the current date to January 1, 2027, reassesses every intervention, and notifies users.
   - button "Add next quarter"
   - button "Reset data"

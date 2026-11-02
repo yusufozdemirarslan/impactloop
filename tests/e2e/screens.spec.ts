@@ -1,6 +1,6 @@
-// Every screen for every role loads from the API without console errors or failed requests, labels
-// the data synthetic and shows the current date (FR-26); the phone screens fit a 390 px viewport
-// (PRD Screens and devices).
+// Every screen for every role loads from the API without console errors or failed requests, names itself in
+// the browser title (WCAG 2.4.2), labels the data synthetic and shows the current date (FR-26); the phone
+// screens fit a 390 px viewport (PRD Screens and devices).
 import type { Page } from '@playwright/test'
 import { CURRENT_DATE } from '../../server/data/generator'
 import { ROLE_SCREENS } from '../../shared/access'
@@ -24,10 +24,32 @@ const PATHS: Record<string, string> = {
 }
 const DETAILS: Record<string, string[]> = { hrbp: ['/interventions/IL-1042', '/teams/C', '/teams/K'], manager: ['/interventions/IL-1050', '/teams/G'] }
 const ACCOUNTS = { hrbp: 'jordan', manager: 'sam', leader: 'avery', reviewer: 'morgan', admin: 'riley' } as const
+/** Each screen's browser title: its name in the navigation, then the app's; a detail page puts its id first. */
+const TITLES: Record<string, string> = {
+  '/': 'Home',
+  '/ask': 'Ask',
+  '/interventions': 'Interventions',
+  '/log': 'Log intervention',
+  '/check-ins': 'Check-ins',
+  '/teams': 'Team results',
+  '/playbook': 'Playbook',
+  '/summary': 'Leadership summary',
+  '/library': 'Library',
+  '/menu': 'Menu',
+  '/review': 'Review queue',
+  '/data-guide': 'Data guide',
+  '/admin': 'Administration',
+  '/interventions/IL-1042': 'IL-1042 · Interventions',
+  '/interventions/IL-1050': 'IL-1050 · Interventions',
+  '/teams/C': 'Team C · Team results',
+  '/teams/G': 'Team G · Team results',
+  '/teams/K': 'Team K · Team results',
+}
 
 async function expectScreen(page: Page, path: string) {
   await page.goto(path)
   await page.waitForLoadState('networkidle')
+  await expect(page, path).toHaveTitle(`${TITLES[path]} · ImpactLoop`)
   await expect(page.getByRole('heading', { level: 1 }).first(), path).toBeVisible()
   await expect(page.getByText('Synthetic data', { exact: true }).first(), path).toBeVisible()
   // The current date shows on every screen and size; phones drop only its label (still read by screen readers).

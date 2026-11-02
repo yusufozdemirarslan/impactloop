@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { Bell, Calendar, ChevronDown, CircleHelp, Plus } from 'lucide-react'
-import { noticeTarget, screenForPath, type Screen } from '../../../shared/access'
+import { noticeTarget, pageTitle, SCREEN_NAMES, screenForPath, type Screen } from '../../../shared/access'
 import type { NotificationsDto, Role } from '../../types'
 import { ROLE_LABELS } from '../../types'
 import { api, ApiError, useApi } from '../../lib/api'
@@ -12,19 +12,20 @@ import { Wordmark } from './Logo'
 import { Container, cx, useEdgeFade } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
 
-const NAV: { key: string; to: string; label: string }[] = [
-  { key: 'home', to: '/', label: 'Home' },
-  { key: 'ask', to: '/ask', label: 'Ask' },
-  { key: 'interventions', to: '/interventions', label: 'Interventions' },
-  { key: 'checkins', to: '/check-ins', label: 'Check-ins' },
-  { key: 'teams', to: '/teams', label: 'Team results' },
-  { key: 'playbook', to: '/playbook', label: 'Playbook' },
-  { key: 'summary', to: '/summary', label: 'Leadership summary' },
-  { key: 'review', to: '/review', label: 'Review queue' },
-  { key: 'dataguide', to: '/data-guide', label: 'Data guide' },
-  { key: 'admin', to: '/admin', label: 'Administration' },
-  { key: 'menu', to: '/menu', label: 'Menu' },
-  { key: 'library', to: '/library', label: 'Library' },
+/** The main navigation, labeled with the screen names the page titles use (shared/access.ts), so the two never drift. */
+const NAV: { key: Screen; to: string }[] = [
+  { key: 'home', to: '/' },
+  { key: 'ask', to: '/ask' },
+  { key: 'interventions', to: '/interventions' },
+  { key: 'checkins', to: '/check-ins' },
+  { key: 'teams', to: '/teams' },
+  { key: 'playbook', to: '/playbook' },
+  { key: 'summary', to: '/summary' },
+  { key: 'review', to: '/review' },
+  { key: 'dataguide', to: '/data-guide' },
+  { key: 'admin', to: '/admin' },
+  { key: 'menu', to: '/menu' },
+  { key: 'library', to: '/library' },
 ]
 
 /** The approved demo role switch, for the account that holds every role. Choosing a role only selects it; "Switch" applies it, so arrow keys never reload the app or lose an unsaved form. The server applies the chosen role's limits. */
@@ -287,7 +288,7 @@ function TopNav() {
                 cx('flex h-full shrink-0 items-center whitespace-nowrap border-b-3 pt-0.75 text-sm text-ink no-underline transition-colors hover:no-underline focus-visible:-outline-offset-2', isActive ? 'border-brand' : 'border-transparent hover:border-line-strong active:border-line-strong')
               }
             >
-              {n.label}
+              {SCREEN_NAMES[n.key]}
             </NavLink>
           ))}
         </nav>
@@ -329,11 +330,63 @@ function Footer() {
   )
 }
 
+/**
+ * After a page change inside the app, focus moves to the new page's title, so keyboard and screen-reader users start on
+ * the new page and hear its name. A page that loads its data first shows its h1 later, so this waits for it (up to 10 s).
+ * Focus a page has already placed in main (Check-ins at ?intervention=, Menu at ?entry=), or that the reader has moved
+ * since the change, stays where it is. Returns a function that stops the wait.
+ */
+function focusPageTitle(main: HTMLElement) {
+  // A header link keeps focus through the change; a link on the old page took focus with it, to the page itself.
+  const from = document.activeElement
+  const placed = () => {
+    const now = document.activeElement
+    return !!now && now !== document.body && (now !== from || main.contains(now))
+  }
+  const focusTitle = () => {
+    if (placed()) return true
+    const title = main.querySelector('h1')
+    if (!title) return false
+    // The title holds focus only until it loses it: its tabindex goes on blur, so Tab never stops on it.
+    if (!title.hasAttribute('tabindex')) {
+      title.setAttribute('tabindex', '-1')
+      title.addEventListener('blur', () => title.removeAttribute('tabindex'), { once: true })
+    }
+    // The shell has already taken the page to its top; the title never scrolls it again.
+    title.focus({ preventScroll: true })
+    return true
+  }
+  if (focusTitle()) return undefined
+  const observer = new MutationObserver(() => {
+    if (focusTitle()) stop()
+  })
+  const timer = window.setTimeout(stop, 10_000)
+  function stop() {
+    observer.disconnect()
+    window.clearTimeout(timer)
+  }
+  observer.observe(main, { childList: true, subtree: true })
+  return stop
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
   const { pathname } = useLocation()
+  const main = useRef<HTMLElement>(null)
+  // The path last shown: null before the first, whose focus stays as the browser gives it to a newly loaded page.
+  const shown = useRef<string | null>(null)
   useEffect(() => {
+    // Each screen names itself in the browser tab, history and bookmarks (WCAG 2.4.2).
+    document.title = pageTitle(pathname, user.screens)
+    const previous = shown.current
+    // The same path again (React StrictMode runs this twice on the first load) changes nothing more.
+    if (previous === pathname) return
+    shown.current = pathname
     window.scrollTo(0, 0)
-  }, [pathname])
+    if (previous === null || !main.current) return
+    // Stops waiting for the title on the next page change.
+    return focusPageTitle(main.current)
+  }, [pathname, user.screens])
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-sm focus:bg-canvas focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:shadow-pop">
@@ -341,7 +394,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
       <UtilityBar />
       <TopNav />
-      <main id="main" className="flex-1">
+      <main id="main" ref={main} className="flex-1">
         {children}
       </main>
       <Footer />

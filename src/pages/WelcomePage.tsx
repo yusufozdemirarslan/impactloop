@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { AlertCircle, Loader2 } from 'lucide-react'
 import type { MeDto } from '../types'
@@ -12,6 +12,10 @@ export default function WelcomePage() {
   const [params] = useSearchParams()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Outside the app shell, which titles every other screen (WCAG 2.4.2); the PRD's name for this page.
+  useEffect(() => {
+    document.title = 'Data-use notice · ImpactLoop'
+  }, [])
   const accept = async () => {
     setBusy(true)
     try {

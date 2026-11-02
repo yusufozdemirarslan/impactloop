@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { AlertCircle, Loader2 } from 'lucide-react'
 import type { MeDto } from '../types'
@@ -13,6 +13,10 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Outside the app shell, which titles every other screen (WCAG 2.4.2).
+  useEffect(() => {
+    document.title = 'Sign in · ImpactLoop'
+  }, [])
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()

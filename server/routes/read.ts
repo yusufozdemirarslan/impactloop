@@ -56,10 +56,11 @@ export async function scopedIntervention(s: Services, user: AuthUser, id: string
  * The notices a user sees in the role they act in (R-16): kinds meant for that role, an intervention's notice only
  * when the role's scope holds its team, so no notice leads to a screen the role cannot open, and, for the all-roles
  * account, a review outcome only when the role may reopen the turn it quotes. Newest first, at most 30, counted after
- * these checks, so notices hidden in this role never push visible ones out.
+ * these checks, so notices hidden in this role never push visible ones out. Newest by id: notices are dated on the app's
+ * clock (UX-04), which a reset moves back, so their dates alone could put a notice from before the reset first.
  */
 async function visibleNotices(s: Services, user: AuthUser) {
-  const all = await s.db.notification.findMany({ where: { userId: user.id, kind: { notIn: hiddenNoticeKinds(user.role) } }, orderBy: { createdAt: 'desc' }, take: 300 })
+  const all = await s.db.notification.findMany({ where: { userId: user.id, kind: { notIn: hiddenNoticeKinds(user.role) } }, orderBy: { id: 'desc' }, take: 300 })
   const ivOf = (link: string | null) => /^\/interventions\/(IL-\d+)$/.exec(link ?? '')?.[1]
   // A review outcome links to the asker's conversation and, since R-16, names the reviewed turn. An account with one role
   // reads every outcome of its own questions (FR-22, FR-23); only the all-roles account (D35) acts in roles other than
@@ -324,8 +325,9 @@ export async function interventionDetail(s: Services, engine: Engine, id: string
   const assessment = applyModes(summary.assessment, modes)
   const item = await s.db.gallupItem.findUnique({ where: { id: iv.assessedFocusItem } })
   const gallup = JSON.parse((await s.db.referenceDoc.findUniqueOrThrow({ where: { key: 'gallup' } })).content)
-  // In the order made, also for changes saved within the same millisecond (a category and its undo, R-15).
-  const changes = await s.db.interventionChange.findMany({ where: { interventionId: id }, orderBy: [{ changedAt: 'asc' }, { id: 'asc' }] })
+  // In the order made, by id: also for changes saved within the same millisecond (a category and its undo, R-15), and
+  // whatever their dates, which follow the app's clock (UX-04).
+  const changes = await s.db.interventionChange.findMany({ where: { interventionId: id }, orderBy: { id: 'asc' } })
   const checkIns = await s.db.checkIn.findMany({ where: { interventionId: id }, orderBy: { number: 'asc' } })
   return {
     intervention: { ...summary, assessment },

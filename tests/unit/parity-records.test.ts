@@ -71,7 +71,7 @@ describe("Administration's sign-in date in a record", () => {
     expect(literalSignInDates('        - cell "Alex Rivers alex.rivers@example.com Never signed in"\n')).toEqual([])
   })
 
-  it('fails a real-clock date, as a re-record writes it', () => {
+  it('fails any other date, such as one from the real clock', () => {
     expect(literalSignInDates(row('Nov 1, 2026') + row('Dec 14, 2026'))).toEqual(['Nov 1, 2026', 'Dec 14, 2026'])
   })
 

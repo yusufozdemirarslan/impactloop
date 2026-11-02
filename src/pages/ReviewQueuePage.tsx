@@ -6,6 +6,7 @@ import type { MetaDto, PlaybookDto, ReviewItemDto, RiskDto } from '../types'
 import { ROLE_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate, shortDay } from '../lib/format'
+import { wholeDates } from '../lib/wholeDates'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
@@ -185,7 +186,7 @@ function AnswerBox({ q }: { q: ReviewItemDto['query'] }) {
         <span className="text-xs text-muted">{CHECK_LABEL[q.checkStatus] ?? q.checkStatus}</span>
       </div>
       {q.restatement && <p className="mt-2 text-sm italic leading-relaxed text-ink-soft">{q.restatement}</p>}
-      <p className="mt-2 text-sm leading-relaxed text-ink">{q.explanation ?? 'No explanation was shown with this answer.'}</p>
+      <p className="mt-2 text-sm leading-relaxed text-ink">{q.explanation ? wholeDates(q.explanation) : 'No explanation was shown with this answer.'}</p>
       {q.checkNotes.length > 0 && (
         <div className="mt-3 border-t border-line pt-3">
           <p className="mb-1 text-xs font-semibold text-muted">Check notes</p>
@@ -301,7 +302,7 @@ function ReviewedItem({ item }: { item: ReviewItemDto }) {
       <p className="mt-2 font-serif text-lg leading-snug text-ink">&ldquo;{q.question}&rdquo;</p>
       {item.status === 'Corrected' && q.explanation && (
         <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
-          <span className="font-semibold text-ink">Corrected explanation:</span> {q.explanation}
+          <span className="font-semibold text-ink">Corrected explanation:</span> {wholeDates(q.explanation)}
         </p>
       )}
       {item.reviewNote && (
@@ -595,7 +596,7 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
                   <td className="px-6 py-3">
                     <span className="font-semibold text-ink">{r.description}</span>
                     <span className="mt-0.5 block text-balance text-muted">
-                      {r.id} · last correction test {formatShortDate(r.lastTest)}
+                      <span translate="no">{r.id}</span> · last correction test {formatShortDate(r.lastTest)}
                     </span>
                     {editing !== r.id && (
                       <button

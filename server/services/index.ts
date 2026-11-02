@@ -7,6 +7,7 @@ import type { Db } from '../db'
 import type { Config } from '../env'
 import type { LlmClient } from '../agent/llm'
 import { scopeFor, type Scope } from '../scope'
+import { appNow } from './clock'
 import { DataService } from './data'
 
 const EVERY_ROLE = Object.keys(ROLE_LABELS) as Role[]
@@ -46,9 +47,11 @@ export class Services {
     return scopeFor(this.db, user)
   }
 
+  /** Notices are dated on the app's clock, as the bell shows them beside the app's date (UX-04); read times stay real. */
   async notify(userIds: number[], kind: NoticeKind, text: string, link?: string) {
     if (!userIds.length) return
-    await this.db.notification.createMany({ data: userIds.map((userId) => ({ userId, kind, text, link: link ?? null })) })
+    const createdAt = await appNow(this.db)
+    await this.db.notification.createMany({ data: userIds.map((userId) => ({ userId, kind, text, link: link ?? null, createdAt })) })
   }
 
   /** Users who should hear about a team: its managers and the HR business partners of its unit. */
@@ -69,7 +72,9 @@ export class Services {
   /** One notice for every active account, each opening that account's own home screen (R-16). */
   async notifyEveryone(kind: NoticeKind, text: string) {
     const users = await this.db.user.findMany({ where: { active: true }, select: { id: true, role: true } })
-    if (users.length) await this.db.notification.createMany({ data: users.map((u) => ({ userId: u.id, kind, text, link: ROLE_HOME[u.role as Role] ?? '/' })) })
+    if (!users.length) return
+    const createdAt = await appNow(this.db)
+    await this.db.notification.createMany({ data: users.map((u) => ({ userId: u.id, kind, text, link: ROLE_HOME[u.role as Role] ?? '/', createdAt })) })
   }
 
   /** Menu types in menu order, retired ones included, for the playbook and summaries (FR-01). */

@@ -161,7 +161,7 @@ function TypeRow({ type, menu, cell, paused, reason, canLog, canList }: { type: 
       <div className="min-w-0">
         {menu && (
           <Eyebrow>
-            {menu.focusItem} · {measureName(menu.outcome)}
+            <span translate="no">{menu.focusItem}</span> · {measureName(menu.outcome)}
           </Eyebrow>
         )}
         <h3 className="mt-1 font-serif text-xl leading-tight text-ink">{type}</h3>

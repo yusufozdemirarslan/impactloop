@@ -66,7 +66,7 @@ function Items({ d }: { d: LibraryDto }) {
           const detail = [i.level !== i.name ? i.level : null, i.foundation ? 'foundation item' : null, i.id === 'Q00' ? 'December annual survey only' : null].filter(Boolean).join(' · ')
           return (
             <li key={i.id} className="grid grid-cols-[40px_minmax(0,1fr)] gap-3 px-0 py-5 sm:grid-cols-[48px_minmax(0,1fr)] sm:gap-4 sm:px-6">
-              <span className="tabular text-base font-normal leading-6 text-ink-soft">{i.id}</span>
+              <span translate="no" className="tabular text-base font-normal leading-6 text-ink-soft">{i.id}</span>
               <div>
                 <p className="text-base font-semibold text-ink">{i.name}</p>
                 {detail && <p className="text-xs text-muted">{detail}</p>}
@@ -209,7 +209,9 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
         </>
       )}
       <div className="mt-auto flex items-center justify-between gap-3 pt-3">
-        <p className="text-xs text-muted">Entry {e.id}</p>
+        <p className="text-xs text-muted">
+          Entry <span translate="no">{e.id}</span>
+        </p>
         {editable && !editing && (
           <Button size="sm" variant="ghost" className="-my-1.5 -mr-3" onClick={start} aria-label={`Edit ${e.id}, ${e.title}`}>
             Edit

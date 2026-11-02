@@ -4,6 +4,7 @@ import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, Shi
 import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type ConversationsDto, type InterventionChart, type ShownAssessment } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, plural } from '../lib/format'
+import { wholeDates } from '../lib/wholeDates'
 import { useAuth } from '../components/layout/AuthContext'
 import { LoopMark } from '../components/layout/Logo'
 import { Button, Card, Chip, Container, cx, Eyebrow, SuppressedPanel, tabPanelProps, Tabs, TextLink } from '../components/ui/primitives'
@@ -551,7 +552,7 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
     <>
       {showExplanation && (
         <div>
-          <p className="max-w-2xl break-words text-base leading-relaxed text-ink">{answer.explanation}</p>
+          <p className="max-w-2xl break-words text-base leading-relaxed text-ink">{wholeDates(answer.explanation ?? '')}</p>
           {several && <p className="mt-1 text-xs text-muted">{explanationSourceLabel(answer.explanationSource)}</p>}
         </div>
       )}
@@ -646,11 +647,15 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
               {a.missing.length > 0 && (
                 <ul className="mt-2 space-y-1 text-sm leading-snug text-ink-soft">
                   {a.missing.map((m) => (
-                    <li key={m}>{m}</li>
+                    <li key={m}>{wholeDates(m)}</li>
                   ))}
                 </ul>
               )}
-              {a.earliestVerdictDate && <p className="mt-2 text-sm font-semibold text-ink">Earliest verdict date: {formatDate(a.earliestVerdictDate)}</p>}
+              {a.earliestVerdictDate && (
+                <p className="mt-2 text-sm font-semibold text-ink">
+                  Earliest verdict date: <span className="whitespace-nowrap">{formatDate(a.earliestVerdictDate)}</span>
+                </p>
+              )}
             </>
           )}
         </Card>

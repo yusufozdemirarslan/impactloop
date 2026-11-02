@@ -341,7 +341,8 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
   const [confirmReset, setConfirmReset] = useState(false)
   // Adding a quarter moves the date for everyone and only Reset undoes it, so it is confirmed like Reset.
   const [confirmAdd, setConfirmAdd] = useState(false)
-  // Checks from the last attempt show at once; the reloaded load history then replaces them.
+  // Checks from the last attempt show at once; the reloaded load history then replaces them. Like the history, an attempt
+  // is dated on the app's clock (UX-04): an added quarter on the date it moves to, a rejected one on the current date.
   const [attempt, setAttempt] = useState<Load | null>(null)
   const [seen, setSeen] = useState(d)
   if (d !== seen) {
@@ -356,13 +357,13 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
     setBusy('add')
     try {
       const r = await api<{ ok: true; quarter: string; label: string; currentDate: string; checks: LoadCheck[] }>('/admin/quarters/next', { method: 'POST' })
-      setAttempt({ id: 0, quarterId: r.quarter, action: 'add', status: 'loaded', checks: r.checks, errors: null, createdAt: new Date().toISOString() })
+      setAttempt({ id: 0, quarterId: r.quarter, action: 'add', status: 'loaded', checks: r.checks, errors: null, createdAt: r.currentDate })
       toast(`${r.label} added. The current date is now ${formatDate(r.currentDate)}, and every intervention was reassessed.`)
       reloadMeta()
     } catch (e) {
       // A rejected bundle (422) returns the seven checks with plain errors.
       const checks = e instanceof ApiError && Array.isArray(e.body.checks) ? (e.body.checks as LoadCheck[]) : null
-      if (checks) setAttempt({ id: 0, quarterId: d.next?.id ?? null, action: 'add', status: 'rejected', checks, errors: null, createdAt: new Date().toISOString() })
+      if (checks) setAttempt({ id: 0, quarterId: d.next?.id ?? null, action: 'add', status: 'rejected', checks, errors: null, createdAt: d.currentDate })
       toast(errorText(e, 'The quarter could not be added. Try again.'), 'error')
     } finally {
       setBusy(null)

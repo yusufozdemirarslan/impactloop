@@ -1,4 +1,6 @@
-// Date helpers. Business dates are ISO "YYYY-MM-DD" strings handled in UTC.
+// Date helpers. Business dates are ISO "YYYY-MM-DD" strings handled in UTC. A timestamp a screen shows is shown as its
+// UTC day, which is the app day: those timestamps are stamped on the app's clock (server/services/clock.ts, UX-04). Test
+// reports keep the real clock, so they show the UTC day they ran.
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 export const toDate = (iso: string) => new Date(`${iso}T00:00:00Z`)

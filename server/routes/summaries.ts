@@ -11,6 +11,7 @@ import { summaryFacts, type SummaryFacts } from '../analysis/reports'
 import { collectNumbers, overstates, teamsNamed } from '../agent/check'
 import type { Services } from '../services'
 import { userOf } from '../services'
+import { appNow, onAppDate } from '../services/clock'
 
 export const WORDING_KEYS = ['intro', 'results', 'caveats', 'closing'] as const
 export type Wording = Record<(typeof WORDING_KEYS)[number], string>
@@ -101,9 +102,11 @@ export function summaryRoutes(s: Services) {
     return { status: 200 as const, x, approver }
   }
 
+  // Newest request first, by id: requests are dated on the app's clock (UX-04), where a request made today can carry an
+  // earlier time of day than the example summary's noon stamp (R-08).
   r.get('/summaries', requireRole('hrbp', 'leader'), async (req, res) => {
     const user = userOf(req)
-    const list = await s.db.leadershipSummary.findMany({ where: user.role === 'hrbp' ? { requestedById: user.id } : { status: 'Approved' }, orderBy: { createdAt: 'desc' } })
+    const list = await s.db.leadershipSummary.findMany({ where: user.role === 'hrbp' ? { requestedById: user.id } : { status: 'Approved' }, orderBy: { id: 'desc' } })
     const loaded = await s.db.quarter.findMany({ where: { loaded: true }, orderBy: { id: 'desc' } })
     const names = new Map((await s.db.user.findMany({ select: { id: true, name: true } })).map((u) => [u.id, u.name]))
     res.json({ summaries: list.map((x) => view(x, x.approvedById ? names.get(x.approvedById) : null)), quarters: loaded.map((q) => ({ id: q.id, label: q.label })) })
@@ -120,7 +123,8 @@ export function summaryRoutes(s: Services) {
     const engine = await s.data.engineAsOf(quarterId)
     const facts = summaryFacts(engine, scope.unitIds, quarterId, await s.menuTypes())
     const wording = await draftWording(s, facts)
-    const x = await s.db.leadershipSummary.create({ data: { quarterId, unitIds: JSON.stringify(facts.units), status: 'Draft', facts: JSON.stringify(facts), wording: JSON.stringify(wording), requestedById: user.id } })
+    // Requested and approved on the app's clock, as the sheet shows both dates beside the app's date (UX-04).
+    const x = await s.db.leadershipSummary.create({ data: { quarterId, unitIds: JSON.stringify(facts.units), status: 'Draft', facts: JSON.stringify(facts), wording: JSON.stringify(wording), requestedById: user.id, createdAt: onAppDate(st.currentDate) } })
     await s.audit(user.id, 'request leadership summary', String(x.id), { quarterId })
     res.status(201).json(view(x))
   })
@@ -151,7 +155,7 @@ export function summaryRoutes(s: Services) {
     if (v.x.status === 'Approved') return void res.status(409).json({ error: 'Already approved.' })
     const problems = await checkWording(s, JSON.parse(v.x.wording), JSON.parse(v.x.facts))
     if (problems.length) return void res.status(422).json({ error: 'Fix the wording before approving.', problems })
-    const x = await s.db.leadershipSummary.update({ where: { id: v.x.id }, data: { status: 'Approved', approvedById: user.id, approvedAt: new Date() } })
+    const x = await s.db.leadershipSummary.update({ where: { id: v.x.id }, data: { status: 'Approved', approvedById: user.id, approvedAt: await appNow(s.db) } })
     // Every account holding the leader role, the all-roles demo account too (D35), so "Leaders have a notice" holds.
     await s.notify(await s.roleHolders('leader'), 'summary', `The ${quarterById(x.quarterId)!.label} leadership summary is approved and ready to read.`, '/summary')
     await s.audit(user.id, 'approve leadership summary', String(x.id))

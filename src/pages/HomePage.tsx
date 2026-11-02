@@ -6,6 +6,7 @@ import type { DashboardDto, FirstRunStep, ShownAssessment, ShownIntervention, St
 import { useApi } from '../lib/api'
 import { formatShortDate, pct, plural } from '../lib/format'
 import { track, useTrack } from '../lib/metrics'
+import { wholeDates } from '../lib/wholeDates'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, ButtonLink, Card, CardHeader, Chip, Container, Eyebrow, PageHeader, StatTile, TextLink } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
@@ -185,7 +186,7 @@ function NeedsAttention({ notices }: { notices: Notice[] }) {
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{n.title}</span>
-                  <span className="mt-0.5 block text-sm leading-snug text-ink-soft">{n.text}</span>
+                  <span className="mt-0.5 block text-sm leading-snug text-ink-soft">{wholeDates(n.text)}</span>
                 </span>
               </Link>
             </li>

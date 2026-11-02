@@ -37,10 +37,10 @@ export function axeUpdate(now: Violation[], before: Violation[] | undefined) {
 }
 
 /**
- * Administration shows each account's last sign-in, stamped on the real clock, so its records match that date with a
- * pattern (design-review/BASELINE.md). A record holding a literal date, as a re-record writes it, fails from the next
- * day. The app's own date (server/data/generator.ts) never moves, so a sign-in shown on it may stay literal.
- * Returns the literal dates found.
+ * Administration shows each account's last sign-in. The committed records match that date with a pattern
+ * (design-review/BASELINE.md), from when it was stamped on the real clock; since UX-04 it is stamped on the app's clock,
+ * so a re-record writes the app's own date (server/data/generator.ts), which never moves and may stay literal. Any other
+ * literal date, such as one from the real clock, fails from the next day. Returns those dates.
  */
 export function literalSignInDates(aria: string) {
   const appDay = formatShortDate(CURRENT_DATE)

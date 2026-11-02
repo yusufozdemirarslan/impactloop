@@ -50,6 +50,9 @@ describe('PRD Section 11 AI spending limit', () => {
     const adminId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.admin } })).id
     const allRolesId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.hrbp } })).id
     expect(new Set((await app.db.notification.findMany({ where: { kind: 'ai-spend' } })).map((n) => n.userId))).toEqual(new Set([adminId, allRolesId]))
+    // The month is the real one, but the bell dates the alert on the app's clock, like every notice (UX-04).
+    const { currentDate } = await app.db.appState.findUniqueOrThrow({ where: { id: 1 } })
+    for (const n of await app.db.notification.findMany({ where: { kind: 'ai-spend' } })) expect(n.createdAt.toISOString().slice(0, 10)).toBe(currentDate)
   })
 
   it('pauses Ask and the AI fill at the limit, while every other screen keeps working', async () => {

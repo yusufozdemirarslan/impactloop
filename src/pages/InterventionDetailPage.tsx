@@ -71,7 +71,7 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
           Interventions
         </Link>
         <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-        <span aria-current="page">{iv.id}</span>
+        <span aria-current="page" translate="no">{iv.id}</span>
       </nav>
       <header className="flex flex-wrap items-end justify-between gap-6 pb-8 pt-4">
         <div className="min-w-0 max-w-3xl">
@@ -143,7 +143,7 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
               </Disclosure>
             )}
             {d.discussion && (
-              <Disclosure eyebrow="Discussion questions" title={`For the team review on ${d.discussion.item.id} ${d.discussion.item.name}`}>
+              <Disclosure eyebrow="Discussion questions" title={<>For the team review on <span translate="no">{d.discussion.item.id}</span> {d.discussion.item.name}</>}>
                 <DiscussionQuestions discussion={d.discussion} reviewQuestions={meta.reviewQuestions} notice={meta.gallupNotice} />
               </Disclosure>
             )}

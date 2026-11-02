@@ -6,6 +6,7 @@ import type { NotificationsDto, Role } from '../../types'
 import { ROLE_LABELS } from '../../types'
 import { api, ApiError, useApi } from '../../lib/api'
 import { formatDate, formatShortDate } from '../../lib/format'
+import { wholeDates } from '../../lib/wholeDates'
 import { useAuth } from './AuthContext'
 import { Wordmark } from './Logo'
 import { Container, cx, useEdgeFade } from '../ui/primitives'
@@ -182,7 +183,7 @@ function Notices() {
                 const to = noticeTarget(n.link, user.role)
                 const body = (
                   <>
-                    {n.text}
+                    {wholeDates(n.text)}
                     <span className="mt-1 block text-xs text-muted">{formatShortDate(n.createdAt.slice(0, 10))}</span>
                   </>
                 )

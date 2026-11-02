@@ -3,6 +3,7 @@ import { AlertTriangle, Flag, ThumbsDown, ThumbsUp } from 'lucide-react'
 import type { AnswerDto, Confidence, DiscussionDto, ResultLine, ShownAssessment } from '../../types'
 import { api, ApiError } from '../../lib/api'
 import { formatChange, formatDate, formatRange, quarterLabel } from '../../lib/format'
+import { wholeDates } from '../../lib/wholeDates'
 import { Button, Chip, cx, Eyebrow } from './primitives'
 import { useToast } from './Toast'
 
@@ -93,7 +94,7 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
         </div>
         {a.matchedSimilarTeams && <p className="mt-2 text-sm font-semibold text-caution">Change matched similar teams.</p>}
         {a.matchedBroaderTrend && <p className="mt-2 text-sm font-semibold text-caution">Change matched the broader trend.</p>}
-        <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink">{a.explanation}</p>
+        <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink">{wholeDates(a.explanation)}</p>
         <p className="mt-2 text-xs text-muted">{explanationSourceLabel(source)}</p>
       </div>
       {a.lines.length > 0 && (
@@ -118,7 +119,7 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
           <p className="mb-2 text-xs font-semibold text-muted">What is missing</p>
           <ul className="space-y-1 text-sm text-ink-soft">
             {a.missing.map((m) => (
-              <li key={m}>{m}</li>
+              <li key={m}>{wholeDates(m)}</li>
             ))}
           </ul>
           {a.earliestVerdictDate && (
@@ -138,7 +139,7 @@ export function NextStepCard({ a, action }: { a: ShownAssessment; action?: React
     <div className="border-l-3 border-brand bg-brand-tint px-5 py-4">
       <p className="text-xs font-semibold text-muted">Recommended next step</p>
       <p className="mt-1 text-balance font-serif text-xl font-semibold leading-snug text-ink">{a.nextStep}</p>
-      <p className="mt-1 text-sm text-ink-soft">{a.nextStepReason} The manager and team decide.</p>
+      <p className="mt-1 text-sm text-ink-soft">{wholeDates(a.nextStepReason)} The manager and team decide.</p>
       {action && <div className="no-print mt-3">{action}</div>}
     </div>
   )
@@ -162,7 +163,7 @@ export function DiscussionQuestions({ discussion, reviewQuestions, notice }: { d
   return (
     <div>
       <p className="text-sm leading-relaxed text-ink-soft">
-        For the team review on {discussion.item.id} {discussion.item.name}, start with the two review questions:
+        For the team review on <span translate="no">{discussion.item.id}</span> {discussion.item.name}, start with the two review questions:
       </p>
       <ol className="mt-3 space-y-2">
         {reviewQuestions.map((q, i) => (
@@ -172,7 +173,9 @@ export function DiscussionQuestions({ discussion, reviewQuestions, notice }: { d
           </li>
         ))}
       </ol>
-      <p className="mt-4 text-sm font-semibold text-ink">Then discuss {discussion.item.id}:</p>
+      <p className="mt-4 text-sm font-semibold text-ink">
+        Then discuss <span translate="no">{discussion.item.id}</span>:
+      </p>
       <ul className="mt-2 space-y-2 text-sm leading-relaxed text-ink-soft">
         {discussion.paragraphs.map((p) => (
           <li key={p}>{p}</li>
@@ -265,7 +268,7 @@ export function ShowYourWork({ a }: { a: ShownAssessment }) {
       {rows.map(([k, v]) => (
         <div key={k} className="grid gap-1 py-2.5 sm:grid-cols-[200px_1fr] sm:gap-4">
           <dt className="font-semibold text-ink">{k}</dt>
-          <dd className="text-ink-soft">{v}</dd>
+          <dd className="text-ink-soft">{wholeDates(v)}</dd>
         </div>
       ))}
     </dl>

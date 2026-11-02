@@ -6,6 +6,10 @@ import { requireRole } from '../auth'
 import { checkExplanation } from '../agent/check'
 import type { Services } from '../services'
 import { userOf } from '../services'
+import { onAppDate } from '../services/clock'
+
+/** A review step's time on the app's clock (D23), so an item is never received after its due date (server/services/clock.ts). */
+export { onAppDate }
 
 export function reviewRoutes(s: Services) {
   const r = Router()
@@ -169,10 +173,6 @@ export function reviewRoutes(s: Services) {
 
 /** Three working days after a date (FR-23). */
 export const dueBy = (from: string) => addWorkingDays(from, 3)
-
-/** A review step's time on the app's clock (D23): the synthetic current date at the time of day now, so an item is never
- * received after its due date. */
-export const onAppDate = (date: string) => new Date(`${date}T${new Date().toISOString().slice(11)}`)
 
 /**
  * When a review is made, on the app's clock (D23): after the item's receipt and after every review already made on the

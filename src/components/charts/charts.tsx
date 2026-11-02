@@ -19,6 +19,7 @@ import {
 import type { InterventionChart, VerdictLabel } from '../../types'
 import { beforeAfterTable, chartValue, trendTable, verdictTable, type ChartTableData } from '../../lib/chartTables'
 import { CHAR_WIDTH, LABEL_INSET, labelColumn, segmentLabelFits } from '../../lib/chartLabels'
+import { formatNumber } from '../../lib/format'
 
 // Colors come only from theme tokens (src/styles/theme.css).
 const C = {
@@ -153,7 +154,7 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
               tickLine={false}
               axisLine={false}
               width={44}
-              tickFormatter={(v: number) => `${v.toFixed(places)}${chart.unitSuffix}`}
+              tickFormatter={(v: number) => `${formatNumber(v, places)}${chart.unitSuffix}`}
             />
             {chart.baselineAverage !== null && <ReferenceLine y={chart.baselineAverage} stroke={C.baseline} strokeDasharray="1 3" strokeLinecap="round" strokeWidth={1.5} />}
             {chart.startQuarter && (
@@ -209,7 +210,7 @@ export function TrendChart({
             <CartesianGrid stroke={C.grid} vertical={false} />
             <XAxis dataKey="label" tick={axisTick} tickMargin={8} tickLine={false} axisLine={{ stroke: C.baseline }} interval="preserveStartEnd" minTickGap={18} />
             {/* A labeled scale, so the gridlines carry values and a small change is not mistaken for a large one. */}
-            <YAxis domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} interval={0} tick={axisTick} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => `${v.toFixed(places)}${suffix}`} />
+            <YAxis domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} interval={0} tick={axisTick} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => `${formatNumber(v, places)}${suffix}`} />
             <Tooltip isAnimationActive={false} contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} formatter={(v, n) => [chartValue(v, decimals, suffix), n === 'value' ? seriesLabel : 'Company average']} />
             {hasCompany && <Line dataKey="company" stroke={C.comparison} strokeWidth={1.5} strokeDasharray="5 4" dot={false} isAnimationActive={false} />}
             <Line dataKey="value" stroke={C.team} strokeWidth={2.25} dot={{ r: 2.5, fill: C.team, strokeWidth: 0 }} isAnimationActive={false} connectNulls={false} />

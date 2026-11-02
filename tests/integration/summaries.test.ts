@@ -380,7 +380,8 @@ describe('FR-12 leadership summary', () => {
     expect(a.json.approvedBy).toBe(hrbpName)
     const at = Date.parse(a.json.approvedAt)
     expect(Number.isNaN(at)).toBe(false)
-    expect(Math.abs(Date.now() - at)).toBeLessThan(10 * 60_000)
+    // Dated on the app's clock, as the sheet shows it beside the app's date (UX-04).
+    expect(a.json.approvedAt.slice(0, 10)).toBe(currentDate)
     // Leaders hear it is ready: every account holding the leader role, the all-roles demo account too (D35).
     const ready = await app.db.notification.findMany({ where: { kind: 'summary', createdAt: { gte: new Date(at - 1000) } }, select: { userId: true } })
     const leaderIds = (await app.db.user.findMany({ where: { email: { in: [EMAIL.leader, EMAIL.hrbp] } }, select: { id: true } })).map((u) => u.id)

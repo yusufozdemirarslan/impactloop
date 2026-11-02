@@ -205,7 +205,7 @@ function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: Sho
                     <tr key={i.id} className="border-t border-line">
                       <th scope="row" className="py-2.5 pl-4 pr-2 text-left font-normal sm:px-6">
                         <span className="font-semibold text-ink">
-                          {i.id} {i.name}
+                          <span translate="no">{i.id}</span> {i.name}
                         </span>
                         {i.foundation && (
                           <span className="ml-2 text-brand-strong" role="img" aria-label="Foundation item" title="Foundation item">

@@ -222,7 +222,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                               {iv.typeLabel}
                             </Link>
                             <div className="text-xs text-muted">
-                              {iv.id} · {iv.status}
+                              <span translate="no">{iv.id}</span> · {iv.status}
                             </div>
                             {iv.playbookCategory && (
                               <div className="text-xs text-muted">

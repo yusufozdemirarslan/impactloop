@@ -10,6 +10,7 @@ import { isLate } from '../analysis/checkins'
 import { planQuarters, requiredAfter, typeLabel } from '../analysis/engine'
 import type { Services } from '../services'
 import { userOf } from '../services'
+import { onAppDate } from '../services/clock'
 import { changeSession, deviceOf, recordMetric } from '../services/metrics'
 import { plainError } from '../validation'
 import { scopedIntervention, teamInScope } from './read'
@@ -209,9 +210,11 @@ export function writeRoutes(s: Services) {
       changes.push({ field, oldValue: String(iv[field as keyof typeof iv]), newValue: String(next), affectsAssessment: affects })
     }
     if (!changes.length) return void res.json({ changed: 0 })
+    // The change history shows its dates beside the app's date, so each step is stamped on the app's clock (UX-04).
+    const changedAt = onAppDate(st.currentDate)
     await s.db.$transaction(async (tx) => {
       await tx.intervention.update({ where: { id: iv.id }, data })
-      await tx.interventionChange.createMany({ data: changes.map((c) => ({ interventionId: iv.id, changedById: user.id, kind: 'correct', ...c })) })
+      await tx.interventionChange.createMany({ data: changes.map((c) => ({ interventionId: iv.id, changedById: user.id, kind: 'correct', changedAt, ...c })) })
       // The schedule follows the start date that is assessed, so a correction after the lock never moves it (FR-03).
       if (b.checkInWeeks !== undefined || (b.startDate !== undefined && !locked)) {
         const loaded = new Set((await tx.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
@@ -245,7 +248,7 @@ export function writeRoutes(s: Services) {
     await s.db.$transaction(async (tx) => {
       await tx.intervention.update({ where: { id: iv.id }, data: { stoppedDate: date } })
       await tx.checkIn.deleteMany({ where: { interventionId: iv.id, recordedDate: null, dueDate: { gt: date } } })
-      await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'stop', field: 'stoppedDate', oldValue: null, newValue: date, affectsAssessment: true } })
+      await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'stop', field: 'stoppedDate', oldValue: null, newValue: date, affectsAssessment: true, changedAt: onAppDate(st.currentDate) } })
       await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
     })
     await s.audit(user.id, 'stop intervention', iv.id, { date })
@@ -259,8 +262,9 @@ export function writeRoutes(s: Services) {
     if (iv.type !== 'Other') return void res.status(400).json({ error: 'Only "Other" entries are categorized.' })
     const menu = await s.db.menuOption.findUnique({ where: { type: String(req.body?.category ?? '') } })
     if (!menu) return void res.status(400).json({ error: 'Choose a menu type.' })
+    const st = await s.data.state()
     await s.db.intervention.update({ where: { id: iv.id }, data: { playbookCategory: menu.type } })
-    await s.db.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'categorize', field: 'playbookCategory', oldValue: iv.playbookCategory, newValue: menu.type, affectsAssessment: false } })
+    await s.db.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'categorize', field: 'playbookCategory', oldValue: iv.playbookCategory, newValue: menu.type, affectsAssessment: false, changedAt: onAppDate(st.currentDate) } })
     await s.data.bump()
     await s.audit(user.id, 'categorize other entry', iv.id, { category: menu.type })
     res.json({ category: menu.type })
@@ -281,11 +285,12 @@ export function writeRoutes(s: Services) {
     const undone = { error: 'The latest category change was already undone.' }
     if (last.kind !== 'categorize' || last.newValue !== current) return void res.status(409).json(undone)
     const previous = last.oldValue
+    const st = await s.data.state()
     const changed = await s.db.$transaction(async (tx) => {
       // Only while the entry still has the category being undone, so two undos sent at once take back one step.
       const { count } = await tx.intervention.updateMany({ where: { id: iv.id, playbookCategory: current }, data: { playbookCategory: previous } })
       if (!count) return false
-      await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'uncategorize', field: 'playbookCategory', oldValue: current, newValue: previous, affectsAssessment: false } })
+      await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'uncategorize', field: 'playbookCategory', oldValue: current, newValue: previous, affectsAssessment: false, changedAt: onAppDate(st.currentDate) } })
       await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
       return true
     })
@@ -349,7 +354,7 @@ export function writeRoutes(s: Services) {
       // and a late one never clears an answer recorded since.
       const { count } = await tx.checkIn.updateMany({ where: { id, recordedDate: st.currentDate, response: c.response, recordedById: { not: null } }, data: { recordedDate: null, response: null, recordedById: null } })
       if (!count) return false
-      await tx.interventionChange.create({ data: { interventionId: c.interventionId, changedById: user.id, kind: 'check-in', field: `Check-in ${c.number}`, oldValue: c.response, newValue: null, affectsAssessment: true } })
+      await tx.interventionChange.create({ data: { interventionId: c.interventionId, changedById: user.id, kind: 'check-in', field: `Check-in ${c.number}`, oldValue: c.response, newValue: null, affectsAssessment: true, changedAt: onAppDate(st.currentDate) } })
       await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
       return true
     })

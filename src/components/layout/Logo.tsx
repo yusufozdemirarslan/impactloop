@@ -9,12 +9,13 @@ export function LoopMark({ size = 24 }: { size?: number }) {
   )
 }
 
-/** The mark beside the name, set in the headline serif in one color, as Gallup sets its own wordmark. */
+/** The mark beside the name, set in the headline serif in one color, as Gallup sets its own wordmark. A name, so page
+ *  translation leaves it whole (UX-15). */
 export function Wordmark() {
   return (
     <span className="flex items-center gap-2">
       <LoopMark />
-      <span className="font-serif text-xl font-semibold leading-none text-ink sm:text-2xl">
+      <span translate="no" className="font-serif text-xl font-semibold leading-none text-ink sm:text-2xl">
         <span>Impact</span>
         <span>Loop</span>
       </span>

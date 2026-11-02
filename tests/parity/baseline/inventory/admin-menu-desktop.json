@@ -80,10 +80,10 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Jordan Ellery, Administrator",
+  "name": "JE, Jordan Ellery, Administrator",
   "attributes": {
    "aria-expanded": "false",
-   "aria-label": "Jordan Ellery, Administrator"
+   "aria-label": "JE, Jordan Ellery, Administrator"
   }
  }
 ]

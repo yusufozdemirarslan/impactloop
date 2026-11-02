@@ -80,10 +80,10 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Jordan Ellery, Leader",
+  "name": "JE, Jordan Ellery, Leader",
   "attributes": {
    "aria-expanded": "false",
-   "aria-label": "Jordan Ellery, Leader"
+   "aria-label": "JE, Jordan Ellery, Leader"
   }
  },
  {

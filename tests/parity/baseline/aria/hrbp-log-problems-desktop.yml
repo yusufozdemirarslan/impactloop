@@ -31,7 +31,7 @@
 - button "Notices"
 - link "Log intervention":
   - /url: /log
-- button "Jordan Ellery, HR business partner": JE
+- button "JE, Jordan Ellery, HR business partner": JE
 - main:
   - paragraph: Log intervention
   - heading "Log what your team committed to" [level=1]

@@ -126,10 +126,10 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Jordan Ellery, HR business partner",
+  "name": "JE, Jordan Ellery, HR business partner",
   "attributes": {
    "aria-expanded": "false",
-   "aria-label": "Jordan Ellery, HR business partner"
+   "aria-label": "JE, Jordan Ellery, HR business partner"
   }
  },
  {

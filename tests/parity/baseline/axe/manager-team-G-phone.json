@@ -1,10 +1,1 @@
-[
- {
-  "id": "label-content-name-mismatch",
-  "impact": "serious",
-  "nodes": 1,
-  "targets": [
-   ".py-1"
-  ]
- }
-]
+[]

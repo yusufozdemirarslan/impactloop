@@ -23,7 +23,7 @@
   - link "Library":
     - /url: /library
 - button "Notices"
-- button "Jordan Ellery, Reviewer": JE
+- button "JE, Jordan Ellery, Reviewer": JE
 - main:
   - paragraph: Playbook · organization-wide
   - heading "What has worked for similar teams" [level=1]

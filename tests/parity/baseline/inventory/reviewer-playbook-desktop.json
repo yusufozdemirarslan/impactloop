@@ -89,10 +89,10 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Jordan Ellery, Reviewer",
+  "name": "JE, Jordan Ellery, Reviewer",
   "attributes": {
    "aria-expanded": "false",
-   "aria-label": "Jordan Ellery, Reviewer"
+   "aria-label": "JE, Jordan Ellery, Reviewer"
   }
  },
  {

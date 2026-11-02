@@ -23,7 +23,7 @@
   - link "Library":
     - /url: /library
 - button "Notices"
-- button "Jordan Ellery, Reviewer": JE
+- button "JE, Jordan Ellery, Reviewer": JE
 - main:
   - paragraph: Review queue · all units
   - heading "Keep answers accurate and safe" [level=1]

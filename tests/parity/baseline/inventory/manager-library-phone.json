@@ -116,10 +116,10 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Jordan Ellery, People manager",
+  "name": "JE, Jordan Ellery, People manager",
   "attributes": {
    "aria-expanded": "false",
-   "aria-label": "Jordan Ellery, People manager"
+   "aria-label": "JE, Jordan Ellery, People manager"
   }
  },
  {

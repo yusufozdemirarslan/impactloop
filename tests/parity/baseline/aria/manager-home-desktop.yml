@@ -29,7 +29,7 @@
 - button "Notices"
 - link "Log intervention":
   - /url: /log
-- button "Jordan Ellery, People manager": JE
+- button "JE, Jordan Ellery, People manager": JE
 - main:
   - paragraph: Home · Teams C and G
   - heading "Your teams’ interventions" [level=1]

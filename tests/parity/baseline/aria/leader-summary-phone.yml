@@ -21,7 +21,7 @@
   - link "Library":
     - /url: /library
 - button "Notices"
-- button "Jordan Ellery, Leader": JE
+- button "JE, Jordan Ellery, Leader": JE
 - main:
   - link "Download":
     - /url: /api/summaries/1/download

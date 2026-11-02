@@ -29,7 +29,7 @@
 - button "Notices"
 - link "Log intervention":
   - /url: /log
-- button "Jordan Ellery, People manager": JE
+- button "JE, Jordan Ellery, People manager": JE
 - main:
   - paragraph: Playbook · organization-wide
   - heading "What has worked for similar teams" [level=1]

@@ -21,7 +21,7 @@
   - link "Library":
     - /url: /library
 - button "Notices"
-- button "Jordan Ellery, Administrator": JE
+- button "JE, Jordan Ellery, Administrator": JE
 - main:
   - paragraph: Reference library
   - heading "Definitions, items, and method notes" [level=1]

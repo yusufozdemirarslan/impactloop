@@ -2,7 +2,7 @@
 
 An AI agent that tells managers and HR business partners whether an engagement intervention coincided with a meaningful change on their team, on synthetic data.
 
-Requires Node.js 22.12 or later. Run in PowerShell from the repo root.
+Tested on Node.js 24 LTS (22.12 or later). Run in PowerShell from the repo root.
 
 ## Set up
 

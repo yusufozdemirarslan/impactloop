@@ -7,6 +7,7 @@ import { measureName, outcomeDef } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { plural } from '../lib/format'
 import { useUnsavedChanges } from '../lib/unsaved'
+import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
 import { Button, ButtonLink, Card, CardHeader, Container, cx, Eyebrow, KeyValue, PageHeader, tabPanelProps, Tabs, useFocusHandoff } from '../components/ui/primitives'
@@ -29,7 +30,8 @@ const TITLE_MIN = 3
 const TEXT_MIN = 10
 
 export default function LibraryPage() {
-  const [tab, setTab] = useState<Tab>('items')
+  // The tab lives in the address (UX-07), so a reload, Back and a shared link keep it.
+  const [tab, setTab] = useUrlChoice<Tab>('tab', 'items', TABS.map((t) => t.value))
   const panelId = useId()
   const lib = useApi<LibraryDto>('/library')
   return (

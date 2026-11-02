@@ -25,7 +25,8 @@ test('Start here opens Team C’s verdict, Ask with its question typed in but no
     if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/ask') asked.push(r.url())
   })
   await card.getByRole('link', { name: `“${QUESTION}”` }).click()
-  // The question leaves the address once it is in the box, so a reload starts clean.
+  // The question leaves the address once it is in the box, so a reload starts clean; a new asker has no conversation for
+  // the address to name (UX-07), so it stays plain.
   await expect(page).toHaveURL(/\/ask$/)
   await expect(page.getByLabel('Your question')).toHaveValue(QUESTION)
   await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeEnabled()

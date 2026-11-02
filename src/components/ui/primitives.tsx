@@ -376,9 +376,24 @@ export function Select({
 
 /**
  * A labeled search box styled like Select; phones get 16 px text so the browser does not zoom in. It searches names, so
- * the browser neither offers earlier entries nor marks them as misspelled (UX-19).
+ * the browser neither offers earlier entries nor marks them as misspelled (UX-19). onBlur runs as it loses focus, as it
+ * does when the reader follows a link (a search kept in the address writes it then, UX-07).
  */
-export function SearchField({ label, value, onChange, placeholder, className }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; className?: string }) {
+export function SearchField({
+  label,
+  value,
+  onChange,
+  onBlur,
+  placeholder,
+  className,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  onBlur?: () => void
+  placeholder?: string
+  className?: string
+}) {
   return (
     <label className={cx('flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft', className)}>
       {label}
@@ -388,6 +403,7 @@ export function SearchField({ label, value, onChange, placeholder, className }: 
           type="search"
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
           autoComplete="off"
           spellCheck={false}
           placeholder={placeholder}

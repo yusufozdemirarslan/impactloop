@@ -8,6 +8,7 @@ import { logLink, type LogLinkState } from '../lib/logLink'
 import { useWide } from '../lib/media'
 import { useTrack } from '../lib/metrics'
 import { useUnsavedChanges } from '../lib/unsaved'
+import { useUrlChoice } from '../lib/urlState'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
@@ -238,7 +239,8 @@ function Disclosure({ eyebrow, title, children, flush = false }: { eyebrow: stri
 
 function HeadlineChart({ d }: { d: InterventionDetailDto }) {
   const a = d.intervention.assessment
-  const [measure, setMeasure] = useState<string>(d.charts[0]?.measure ?? '')
+  // The measure lives in the address (UX-07), so a reload, Back and a shared link keep the chart the reader chose.
+  const [measure, setMeasure] = useUrlChoice<string>('measure', d.charts[0]?.measure ?? '', d.charts.map((c) => c.measure))
   const panelId = useId()
   if (a.state === 'not-reportable') return <NotReportable a={a} teamName={d.team.name} />
   const chart = d.charts.find((c) => c.measure === measure) ?? d.charts[0]

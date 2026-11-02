@@ -36,7 +36,7 @@ test.describe('live model', { tag: '@live' }, () => {
     await expect(page.getByText(/^New conversation started\./)).toBeVisible()
     await expect(conversation.locator('article')).toHaveCount(0)
     // Newest first: the Firefox run also lists the Chromium run's copy further down.
-    await page.getByRole('region', { name: 'Your conversations' }).getByRole('button', { name: /^Tell me a joke about bankers\./ }).first().click()
+    await page.getByRole('region', { name: 'Your conversations' }).getByRole('link', { name: /^Tell me a joke about bankers\./ }).first().click()
     const reopened = conversation.locator('article').last()
     await expect(reopened.getByText('Tell me a joke about bankers.', { exact: true })).toBeVisible()
     await expect(reopened.getByText('Why ImpactLoop does not answer this')).toBeVisible()

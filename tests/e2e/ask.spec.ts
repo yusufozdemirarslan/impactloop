@@ -14,7 +14,7 @@ test('New conversation points back to the earlier conversation only when Your co
   await signIn(page, 'jordan')
   await page.goto(`/ask?c=${listed}`)
   await expect(conversation.locator('article').getByText(question, { exact: true })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Your conversations' }).getByRole('button', { name: `${question} 1 question`, exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Your conversations' }).getByRole('link', { name: `${question} 1 question`, exact: true }).first()).toBeVisible()
   await page.getByRole('button', { name: 'New conversation' }).click()
   await expect(toast).toHaveText('New conversation started. Reopen the earlier one from Your conversations.')
   await expect(conversation.locator('article')).toHaveCount(0)

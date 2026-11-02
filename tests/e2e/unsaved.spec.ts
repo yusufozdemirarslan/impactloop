@@ -394,3 +394,49 @@ test.describe('every editor with unsaved input asks before the page changes, and
     expect(dialogs.seen).toEqual([LEAVE, LEAVE])
   })
 })
+
+test('on Ask, another conversation, New conversation and Back between conversations ask first while a flag’s reason holds input (UX-07)', async ({ page }) => {
+  const declined = 'Tell me a joke about bankers.'
+  const first = await storeAnswer('jordan', QUESTION)
+  const second = await storeAnswer('jordan', declined)
+  await signIn(page, 'jordan')
+  await page.goto(`/ask?c=${first}`)
+  const dialogs = answerDialogs(page)
+  const answer = page.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
+  await expect(answer.getByText(QUESTION, { exact: true })).toBeVisible()
+  await answer.getByRole('button', { name: 'Flag with a reason' }).click()
+  const reason = answer.getByLabel('Reason for the flag')
+  await reason.fill('The comparison group looks too small.')
+  const other = page.getByRole('region', { name: 'Your conversations' }).getByRole('link', { name: `${declined} 1 question`, exact: true }).first()
+
+  // Another conversation's link and New conversation each ask; Cancel keeps the conversation and the reason.
+  await other.click()
+  await expect.poll(() => dialogs.seen).toEqual([LEAVE])
+  await expect(page).toHaveURL(new RegExp(`/ask\\?c=${first}$`))
+  await expect(reason).toHaveValue('The comparison group looks too small.')
+  await page.getByRole('button', { name: 'New conversation' }).click()
+  await expect.poll(() => dialogs.seen).toEqual([LEAVE, LEAVE])
+  await expect(page).toHaveURL(new RegExp(`/ask\\?c=${first}$`))
+  await expect(reason).toHaveValue('The comparison group looks too small.')
+  // The main navigation's Ask keeps the open conversation, so it asks nothing.
+  await mainLink(page, 'Ask').click()
+  await expect(page).toHaveURL(new RegExp(`/ask\\?c=${first}$`))
+  await expect(reason).toHaveValue('The comparison group looks too small.')
+  expect(dialogs.seen).toHaveLength(2)
+
+  // OK opens the other conversation.
+  dialogs.next = 'accept'
+  await other.click()
+  await expect(page).toHaveURL(new RegExp(`/ask\\?c=${second}$`))
+  await expect(answer.getByText(declined, { exact: true })).toBeVisible()
+  expect(dialogs.seen).toEqual([LEAVE, LEAVE, LEAVE])
+
+  // Back to the conversation before asks too, while this one's flag holds a reason.
+  await answer.getByRole('button', { name: 'Flag with a reason' }).click()
+  await answer.getByLabel('Reason for the flag').fill('This should have been answered.')
+  dialogs.next = 'dismiss'
+  await page.goBack()
+  await expect.poll(() => dialogs.seen).toEqual([LEAVE, LEAVE, LEAVE, LEAVE])
+  await expect(page).toHaveURL(new RegExp(`/ask\\?c=${second}$`))
+  await expect(answer.getByLabel('Reason for the flag')).toHaveValue('This should have been answered.')
+})

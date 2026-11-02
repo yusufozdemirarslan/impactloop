@@ -1,9 +1,10 @@
-import { memo, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams, type Location } from 'react-router'
 import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, ShieldAlert, Undo2 } from 'lucide-react'
 import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type ConversationsDto, type InterventionChart, type ShownAssessment } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, plural } from '../lib/format'
+import { useAddressShows } from '../lib/unsaved'
 import { wholeDates } from '../lib/wholeDates'
 import { useAuth } from '../components/layout/AuthContext'
 import { LoopMark } from '../components/layout/Logo'
@@ -25,10 +26,22 @@ const CONVERSATION_LIMIT = 5
 const QUESTION_MIN = 3
 /** The question box's message, under it, while a question is too short (UX-06). */
 const SHORT_ID = fieldErrorId('ask', 'question')
+/** New conversation's history entry carries this, so Back, Forward and a reload show it empty again (UX-07). */
+const NEW_CONVERSATION = { newConversation: true }
+
+/** The conversation an address names (?c=), when it is one the server could hold. */
+function conversationIn(search: string) {
+  const id = new URLSearchParams(search).get('c')
+  return id && CONVERSATION_ID.test(id) ? id : null
+}
+
+/** Whether a history entry is New conversation's: Ask with no conversation named, which starts empty. */
+const startsEmpty = (state: unknown) => typeof state === 'object' && state !== null && (state as Record<string, unknown>).newConversation === true
 
 function readConversation(key: string): string | null {
   try {
-    return window.localStorage.getItem(key)
+    const id = window.localStorage.getItem(key)
+    return id && CONVERSATION_ID.test(id) ? id : null
   } catch {
     return null
   }
@@ -55,11 +68,17 @@ export default function AskPage() {
   const { user } = useAuth()
   const toast = useToast()
   const key = storageKey(user.id, user.role)
-  const [params, setParams] = useSearchParams()
-  // A review notice links to "?c=<conversation>"; otherwise Ask reopens the conversation last open here in this role.
-  const linked = params.get('c')
-  const [initialId] = useState(() => (linked && CONVERSATION_ID.test(linked) ? linked : readConversation(key)))
+  const [, setParams] = useSearchParams()
+  const location = useLocation()
+  const navigation = useNavigationType()
+  const navigate = useNavigate()
+  // The address names the open conversation (?c=, UX-07), so Back and Forward step between conversations, and a new tab,
+  // another browser or a shared link opens the same one; a review notice links to one too. A plain /ask reopens the
+  // conversation last open here in this role and names it, and New conversation's own address starts empty.
+  const [initialId] = useState(() => conversationIn(location.search) ?? (startsEmpty(location.state) ? null : readConversation(key)))
   const [conversationId, setConversationId] = useState<string | null>(initialId)
+  // The conversation on screen, which the address and the unsaved-changes guard read between renders.
+  const current = useRef<string | null>(initialId)
   // The conversation whose stored turns are shown: one reopened from storage, a link or the list (a new one has none yet).
   const [opened, setOpened] = useState<string | null>(initialId)
   const history = useApi<AskHistoryDto>(opened ? `/ask/history?conversationId=${encodeURIComponent(opened)}` : null)
@@ -71,7 +90,7 @@ export default function AskPage() {
 
   const [turns, setTurns] = useState<AnswerDto[]>([])
   // A question handed over in the link (?q=, from Home's Start here card) is typed in for the asker, never sent.
-  const [draft, setDraft] = useState(() => (params.get('q') ?? '').trim().slice(0, 500))
+  const [draft, setDraft] = useState(() => (new URLSearchParams(location.search).get('q') ?? '').trim().slice(0, 500))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paused, setPaused] = useState<string | null>(null)
@@ -80,10 +99,18 @@ export default function AskPage() {
   const tooShort = shortChecked && draft.trim().length < QUESTION_MIN
   const focusAfterRender = useFocusAfterRender()
   const [latestId, setLatestId] = useState<number | null>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
   const boxRef = useRef<HTMLTextAreaElement>(null)
   const latestRef = useRef<HTMLElement>(null)
-  // Counts switches to another conversation, so an answer still pending for the earlier one never lands in this thread.
+  // Counts switches to another conversation, and leaving Ask, so an answer still pending for an earlier conversation
+  // never lands in this thread or in the address.
   const switches = useRef(0)
+  useEffect(
+    () => () => {
+      switches.current += 1
+    },
+    [],
+  )
 
   // Only the opened conversation's own turns count, loaded since it was opened.
   const loaded = history.data && history.data !== superseded && history.data.conversationId === opened ? history.data : undefined
@@ -97,25 +124,19 @@ export default function AskPage() {
   // A conversation is under way (or reopened with hidden turns), so it can be set aside for a new one.
   const started = thread.length > 0 || !!loaded?.hidden
 
-  // A reopened conversation opens at its newest turn, next to the question box at the bottom.
+  // A conversation reopened on a full page load, or opened on Ask itself (from Your conversations, a notice, Back or
+  // Forward), opens at its newest turn, next to the question box at the bottom. After a page change the page's title
+  // holds focus (A11Y-01), so the view stays at the title and the reader moves down from there; the check waits a frame
+  // for that focus, which the shell gives after this page's own effects.
   const scrollFor = useRef<string | null>(initialId)
   useEffect(() => {
     if (!loaded || scrollFor.current !== loaded.conversationId) return
-    scrollFor.current = null
-    if (loaded.turns.length || loaded.hidden) boxRef.current?.scrollIntoView({ block: 'end' })
+    const frame = requestAnimationFrame(() => {
+      scrollFor.current = null
+      if ((loaded.turns.length || loaded.hidden) && document.activeElement !== titleRef.current) boxRef.current?.scrollIntoView({ block: 'end' })
+    })
+    return () => cancelAnimationFrame(frame)
   }, [loaded])
-
-  // Once read, ?q= leaves the address, so a reload or a later visit starts with an empty box.
-  useEffect(() => {
-    if (!params.has('q')) return
-    setParams(
-      (p) => {
-        p.delete('q')
-        return p
-      },
-      { replace: true },
-    )
-  }, [params, setParams])
 
   // Bring a new answer into view only when it landed off screen (for example after "Ask again" further up).
   useEffect(() => {
@@ -145,9 +166,16 @@ export default function AskPage() {
       // A review notice opened another conversation meanwhile: the answer stays in its own conversation, in the list.
       if (switches.current !== sent) return
       setTurns((t) => [...t.filter((x) => x.id !== answer.id), answer])
+      current.current = answer.conversationId
       setConversationId(answer.conversationId)
       saveConversation(key, answer.conversationId)
       setLatestId(answer.id)
+      // An answer that starts a conversation names it in the address, in place of New conversation's or a plain /ask.
+      if (conversationIn(window.location.search) !== answer.conversationId) {
+        const next = new URLSearchParams(window.location.search)
+        next.set('c', answer.conversationId)
+        setParams(next, { replace: true, preventScrollReset: true })
+      }
     } catch (e) {
       if (switches.current !== sent) return
       if (e instanceof ApiError && e.body.code === 'AI_UNAVAILABLE') setPaused(e.message)
@@ -157,13 +185,14 @@ export default function AskPage() {
     }
   }
 
-  /** Reopens an earlier conversation (the list or a link); its stored turns load from the server. */
-  const openConversation = (id: string) => {
+  /** Opens the conversation the address names; its stored turns load from the server. */
+  const openConversation = (id: string, bringIntoView: boolean) => {
     saveConversation(key, id)
-    if (id === conversationId) return
+    if (id === current.current) return
     switches.current += 1
-    scrollFor.current = id
+    scrollFor.current = bringIntoView ? id : null
     setSuperseded(history.data)
+    current.current = id
     setTurns([])
     setConversationId(id)
     setOpened(id)
@@ -172,34 +201,58 @@ export default function AskPage() {
     setPaused(null)
   }
 
-  // "?c=" is used once: the conversation opens and the parameter leaves the address (other parameters stay).
-  useEffect(() => {
-    if (!linked) return
-    if (CONVERSATION_ID.test(linked)) openConversation(linked)
-    const next = new URLSearchParams(window.location.search)
-    next.delete('c')
-    next.delete('turn')
-    setParams(next, { replace: true })
-  }, [linked])
-
-  // Nothing is lost: the server keeps every conversation, so a new one needs no confirmation. The toast points to "Your
-  // conversations" only when it lists the earlier one: a conversation whose turns this role cannot see is not listed (UX-22).
-  const startOver = () => {
-    const listed = !!conversationId && !!conversations.data?.conversations.some((c) => c.id === conversationId)
+  /**
+   * New conversation's address: an empty conversation. Nothing is lost, since the server keeps every conversation. From
+   * New conversation itself it says so, pointing to "Your conversations" only when that lists the earlier one (a
+   * conversation whose turns this role cannot see is not listed, UX-22), and the question box takes focus; Back or
+   * Forward to it starts it quietly.
+   */
+  const startEmpty = (byNewConversation: boolean) => {
+    const earlier = current.current
+    const listed = !!earlier && !!conversations.data?.conversations.some((c) => c.id === earlier)
     switches.current += 1
     scrollFor.current = null
+    current.current = null
     setTurns([])
     setConversationId(null)
     setOpened(null)
     setLatestId(null)
     setError(null)
     setPaused(null)
+    saveConversation(key, null)
+    if (!byNewConversation) return
     setDraft('')
     setShortChecked(false)
-    saveConversation(key, null)
     toast(listed ? 'New conversation started. Reopen the earlier one from Your conversations.' : 'New conversation started.')
     boxRef.current?.focus()
   }
+
+  // Follows the address: a conversation it names opens, at its newest turn when a link, Back or Forward opened it here,
+  // and New conversation's address starts an empty one. The address keeps only the open conversation: a plain /ask gets
+  // the one open here (replacing the entry), ?q= is in the question box by now, and a review notice's &turn= is spent once
+  // its conversation is open.
+  useEffect(() => {
+    const named = conversationIn(location.search)
+    const empty = !named && startsEmpty(location.state)
+    if (named) openConversation(named, navigation !== 'REPLACE')
+    else if (empty) startEmpty(navigation === 'PUSH')
+    const here = new URLSearchParams(location.search)
+    const next = new URLSearchParams(here)
+    for (const param of ['q', 'turn', 'c']) next.delete(param)
+    const open = named ?? (empty ? null : current.current)
+    if (open) next.set('c', open)
+    if (next.toString() !== here.toString()) setParams(next, { replace: true, preventScrollReset: true })
+  }, [location.key])
+
+  // New conversation is an address of its own, so Back returns to the conversation before it. Another conversation, or
+  // New conversation's empty one, drops a flag's unsaved reason as leaving the page does, so the unsaved-changes guard
+  // asks first (UX-03); a plain /ask keeps the open conversation and never asks.
+  const startOver = () => navigate('/ask', { state: NEW_CONVERSATION, preventScrollReset: true })
+  const showsOther = useCallback((_: Location, next: Location) => {
+    const named = conversationIn(next.search)
+    return named ? named !== current.current : startsEmpty(next.state)
+  }, [])
+  useAddressShows(showsOther)
 
   // Ask is disabled only while the box is empty; a question of one or two characters is explained under the box, which
   // keeps focus (UX-06).
@@ -231,7 +284,9 @@ export default function AskPage() {
     <Container className="grid grid-cols-1 gap-10 pt-10 lg:grid-cols-[300px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-y-8">
       <div className="min-w-0 lg:col-start-1 lg:row-start-1">
         <Eyebrow tone="brand">Ask ImpactLoop</Eyebrow>
-        <h1 className="mt-2 font-serif text-3xl leading-display sm:text-4xl">Ask about your interventions</h1>
+        <h1 ref={titleRef} className="mt-2 font-serif text-3xl leading-display sm:text-4xl">
+          Ask about your interventions
+        </h1>
         <p className="mt-3 text-lg font-light text-ink">
           Answers cover {user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Please don&rsquo;t type names.
         </p>
@@ -330,7 +385,7 @@ export default function AskPage() {
           </div>
         )}
         <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} />
-        <Conversations state={conversations} openId={conversationId} onOpen={openConversation} busy={busy} />
+        <Conversations state={conversations} openId={conversationId} busy={busy} />
       </div>
     </Container>
   )
@@ -392,8 +447,12 @@ function Suggestions({
   )
 }
 
-/** Earlier conversations, newest first, to reopen an answer later; the server lists only what the active role may see. */
-function Conversations({ state, openId, onOpen, busy }: { state: ReturnType<typeof useApi<ConversationsDto>>; openId: string | null; onOpen: (id: string) => void; busy: boolean }) {
+/**
+ * Earlier conversations, newest first, to reopen an answer later; the server lists only what the active role may see.
+ * Each is a link to its address (UX-07), so Back returns to the conversation open before it, and it opens in a new tab
+ * or another browser too. While a question is being answered they wait, dimmed, as the buttons they replace did.
+ */
+function Conversations({ state, openId, busy }: { state: ReturnType<typeof useApi<ConversationsDto>>; openId: string | null; busy: boolean }) {
   const [showAll, setShowAll] = useState(false)
   const all = state.data?.conversations ?? []
   // Until there is one to reopen (or while the first list loads), the section stays out of the way.
@@ -411,16 +470,23 @@ function Conversations({ state, openId, onOpen, busy }: { state: ReturnType<type
               const current = c.id === openId
               return (
                 <li key={c.id}>
-                  <button
-                    type="button"
-                    onClick={() => onOpen(c.id)}
-                    disabled={busy}
-                    aria-current={current ? 'true' : undefined}
-                    className={cx('block w-full border-l-3 p-3 text-left transition-colors not-disabled:hover:bg-surface active:bg-surface disabled:cursor-not-allowed disabled:opacity-50', current ? 'border-brand' : 'border-line-strong')}
+                  <Link
+                    to={`?c=${c.id}`}
+                    preventScrollReset
+                    aria-current={current ? 'page' : undefined}
+                    aria-disabled={busy || undefined}
+                    onClick={(e) => {
+                      if (busy) e.preventDefault()
+                    }}
+                    className={cx(
+                      'block w-full border-l-3 p-3 text-left no-underline transition-colors hover:no-underline',
+                      busy ? 'cursor-not-allowed opacity-50' : 'hover:bg-surface active:bg-surface',
+                      current ? 'border-brand' : 'border-line-strong',
+                    )}
                   >
                     <span className={cx('line-clamp-2 break-words text-sm leading-snug text-ink', current && 'font-semibold')}>{c.title}</span>
                     <span className="mt-0.5 block text-xs text-muted">{plural(c.questions, 'question')}</span>
-                  </button>
+                  </Link>
                 </li>
               )
             })}

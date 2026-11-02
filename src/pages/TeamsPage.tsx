@@ -5,6 +5,7 @@ import { FUNCTIONS, VERDICT_LABELS, type ResultState, type ShownAssessment, type
 import { useApi } from '../lib/api'
 import { plural } from '../lib/format'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
+import { useUrlChoice, useUrlSearch, useWriteParams } from '../lib/urlState'
 import { Button, Chip, Container, Eyebrow, FilterStatus, PageHeader, SearchField, Select } from '../components/ui/primitives'
 import { useAuth } from '../components/layout/AuthContext'
 import { EmptyState, Loadable } from '../components/ui/states'
@@ -15,73 +16,80 @@ type TeamCardData = TeamsDto['teams'][number]
 /** Team results (FR-15) entry point: one card per team, alphabetical, never ranked or compared. */
 export default function TeamsPage() {
   const state = useApi<TeamsDto>('/teams')
+  return (
+    <Loadable state={state} label="Loading teams">
+      {(d) => <TeamsView d={d} />}
+    </Loadable>
+  )
+}
+
+function TeamsView({ d }: { d: TeamsDto }) {
   const { user } = useAuth()
-  const [unit, setUnit] = useState('all')
-  const [fn, setFn] = useState('all')
-  const [query, setQuery] = useState('')
+  const units = [...new Map(d.teams.map((t) => [t.team.unitId, t.team.unitName])).entries()]
+  const unitFilter = user.role === 'hrbp' && units.length > 1
+  const searchable = d.teams.length > TEAM_SEARCH_ABOVE
+  // The unit, the function and the team search live in the address, as on Interventions (UX-07), so Back from a team, a
+  // reload and a shared link keep them. A unit or function this list does not hold reads as all.
+  const [unitParam, setUnit] = useUrlChoice<string>('unit', 'all')
+  const unit = unitFilter && units.some(([id]) => id === unitParam) ? unitParam : 'all'
+  const [fn, setFn] = useUrlChoice<string>('fn', 'all', ['all', ...FUNCTIONS])
+  const search = useUrlSearch('team', searchable)
+  const write = useWriteParams()
   // The reader's own changes to the filters and the search, which the status line reads out (A11Y-06).
   const [edits, setEdits] = useState(0)
   const narrow = (set: (v: string) => void) => (v: string) => {
     set(v)
     setEdits((n) => n + 1)
   }
+  const shown = d.teams.filter((t) => (unit === 'all' || t.team.unitId === unit) && (fn === 'all' || t.team.function === fn) && teamMatches(t.team.name, search.text))
   return (
-    <Loadable state={state} label="Loading teams">
-      {(d) => {
-        const units = [...new Map(d.teams.map((t) => [t.team.unitId, t.team.unitName])).entries()]
-        const shown = d.teams.filter((t) => (unit === 'all' || t.team.unitId === unit) && (fn === 'all' || t.team.function === fn) && teamMatches(t.team.name, query))
-        return (
-          <Container>
-            <PageHeader
-              eyebrow="Team results"
-              title="Teams at a glance"
-              description={`Latest results for ${d.latestQuarter}, listed alphabetically and never ranked. Open a team for its items, trends and verdicts.`}
-              actions={
-                d.teams.length > 0 && (
-                  // On phones the filters stack at full width.
-                  <div className="flex w-full flex-wrap gap-4 sm:w-auto">
-                    {d.teams.length > TEAM_SEARCH_ABOVE && <SearchField label="Team" value={query} onChange={narrow(setQuery)} placeholder="For example, Team C" className="w-full sm:w-52" />}
-                    {user.role === 'hrbp' && units.length > 1 && (
-                      <Select label="Unit" value={unit} onChange={narrow(setUnit)} options={[{ value: 'all', label: 'All units' }, ...units.map(([id, name]) => ({ value: id, label: name }))]} className="w-full sm:w-44" />
-                    )}
-                    <Select label="Function" value={fn} onChange={narrow(setFn)} options={[{ value: 'all', label: 'All functions' }, ...FUNCTIONS.map((f) => ({ value: f, label: f }))]} className="w-full sm:w-56" />
-                  </div>
-                )
-              }
-            />
-            {/* Outside the switch below, so it stays put while the grid and the empty state swap. */}
-            <FilterStatus text={shown.length ? `${plural(shown.length, 'team')} shown` : 'No teams match these filters'} edits={edits} />
-            {d.teams.length === 0 ? (
-              <EmptyState title="No teams in your scope" text="Your account has no teams assigned yet. Ask an administrator to assign your teams." />
-            ) : shown.length === 0 ? (
-              <EmptyState
-                title="No teams match these filters"
-                text="Choose another unit or function, or clear the team search, to see its teams."
-                action={
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      setUnit('all')
-                      setFn('all')
-                      setQuery('')
-                      setEdits((n) => n + 1)
-                    }}
-                  >
-                    Show all teams
-                  </Button>
-                }
-              />
-            ) : (
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {shown.map((t) => (
-                  <TeamCard key={t.team.id} t={t} />
-                ))}
-              </div>
-            )}
-          </Container>
-        )
-      }}
-    </Loadable>
+    <Container>
+      <PageHeader
+        eyebrow="Team results"
+        title="Teams at a glance"
+        description={`Latest results for ${d.latestQuarter}, listed alphabetically and never ranked. Open a team for its items, trends and verdicts.`}
+        actions={
+          d.teams.length > 0 && (
+            // On phones the filters stack at full width.
+            <div className="flex w-full flex-wrap gap-4 sm:w-auto">
+              {searchable && <SearchField label="Team" value={search.text} onChange={narrow(search.type)} onBlur={search.flush} placeholder="For example, Team C" className="w-full sm:w-52" />}
+              {unitFilter && (
+                <Select label="Unit" value={unit} onChange={narrow(setUnit)} options={[{ value: 'all', label: 'All units' }, ...units.map(([id, name]) => ({ value: id, label: name }))]} className="w-full sm:w-44" />
+              )}
+              <Select label="Function" value={fn} onChange={narrow(setFn)} options={[{ value: 'all', label: 'All functions' }, ...FUNCTIONS.map((f) => ({ value: f, label: f }))]} className="w-full sm:w-56" />
+            </div>
+          )
+        }
+      />
+      {/* Outside the switch below, so it stays put while the grid and the empty state swap. */}
+      <FilterStatus text={shown.length ? `${plural(shown.length, 'team')} shown` : 'No teams match these filters'} edits={edits} />
+      {d.teams.length === 0 ? (
+        <EmptyState title="No teams in your scope" text="Your account has no teams assigned yet. Ask an administrator to assign your teams." />
+      ) : shown.length === 0 ? (
+        <EmptyState
+          title="No teams match these filters"
+          text="Choose another unit or function, or clear the team search, to see its teams."
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => {
+                search.clear()
+                write({ unit: null, fn: null, team: null })
+                setEdits((n) => n + 1)
+              }}
+            >
+              Show all teams
+            </Button>
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {shown.map((t) => (
+            <TeamCard key={t.team.id} t={t} />
+          ))}
+        </div>
+      )}
+    </Container>
   )
 }
 

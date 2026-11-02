@@ -1,8 +1,9 @@
-import { Fragment, useId, useState, type ReactNode } from 'react'
+import { Fragment, useId, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, EyeOff } from 'lucide-react'
 import { measureMeta, WORK_ROLES, type DataGuideDto, type FirstRunStep, type MetaDto, type SuccessMetricsDto, type WorkRole } from '../types'
 import { useApi } from '../lib/api'
 import { andList, formatChange, formatDate, formatRange, midSentence, plural, quarterLabel } from '../lib/format'
+import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
 import { Card, CardHeader, Chip, Container, cx, PageHeader, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
@@ -40,7 +41,8 @@ const SECTIONS: { value: Section; label: string }[] = [
 export default function DataGuidePage() {
   const guide = useApi<DataGuideDto>('/data-guide')
   const { meta } = useAuth()
-  const [section, setSection] = useState<Section>('overview')
+  // The section lives in the address (UX-07), so a reload, Back and a shared link keep it.
+  const [section, setSection] = useUrlChoice<Section>('section', 'overview', SECTIONS.map((s) => s.value))
   const panelId = useId()
   return (
     <>

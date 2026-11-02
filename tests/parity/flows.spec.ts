@@ -76,7 +76,7 @@ test('Ask: a stored conversation reopens, a new one starts empty, and a question
   })
   await page.goto('/ask')
   const conversation = page.getByRole('region', { name: 'Conversation', exact: true })
-  await page.getByRole('region', { name: 'Your conversations' }).getByRole('button', { name: /^Is the recognition routine on Team F working\?/ }).click()
+  await page.getByRole('region', { name: 'Your conversations' }).getByRole('link', { name: /^Is the recognition routine on Team F working\?/ }).click()
   await expect(conversation.locator('article').last().getByText('Is the recognition routine on Team F working?', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'New conversation' }).click()
   await expect(page.getByText(/^New conversation started\./)).toBeVisible()

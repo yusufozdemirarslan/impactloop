@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
+import { useId, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import { needsAttention } from '../../shared/attention'
 import { measureName, VERDICT_LABELS, type InterventionsDto, type InterventionView, type ShownAssessment, type ShownIntervention } from '../types'
@@ -7,6 +7,7 @@ import { useApi } from '../lib/api'
 import { formatShortDate, plural } from '../lib/format'
 import { useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
+import { useUrlSearch, useWriteParams } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, ButtonLink, Card, Container, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
@@ -48,7 +49,8 @@ export default function InterventionsPage() {
 function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   const { user, meta } = useAuth()
   const isHrbp = user.role === 'hrbp'
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
+  const write = useWriteParams()
   const panelId = useId()
 
   // Filter options come from the list itself: units by name, types in menu order with "Other" last.
@@ -68,33 +70,16 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   const paused = meta.modes.pauseVerdicts
   const result = (!paused && VERDICT_LABELS.find((l) => l === params.get('result'))) || 'all'
   const searchable = new Set(rows.map((iv) => iv.teamId)).size > TEAM_SEARCH_ABOVE
-  // The box keeps its own text and copies it to the URL: the router applies URL changes later, so a box
-  // bound straight to the URL could drop keystrokes.
-  const [team, setTeam] = useState(() => (searchable ? (params.get('team') ?? '') : ''))
-  // The box's own edits replace the history entry; a link (such as the main navigation) or Back and Forward can change
-  // ?team= while the list stays open, and the box follows those.
-  const location = useLocation()
-  const navigation = useNavigationType()
-  // The box's text reaches the address 300 ms after the last keystroke, so typing writes it once (UX-16).
-  const teamWrite = useRef<number | undefined>(undefined)
-  useEffect(() => {
-    if (navigation === 'REPLACE') return
-    // A write still waiting would put the old search back on the new address.
-    window.clearTimeout(teamWrite.current)
-    setTeam(searchable ? (new URLSearchParams(location.search).get('team') ?? '') : '')
-  }, [location.key, location.search, navigation, searchable])
-  // Leaving the list drops a write still waiting, which would otherwise land on the next page's address.
-  useEffect(() => () => window.clearTimeout(teamWrite.current), [])
+  // The box keeps its own text, which reaches ?team= once typing pauses (UX-16), or as the box loses focus, so a search
+  // typed just before following a link is there on Back (UX-07); a link, Back or Forward that changes ?team= while the
+  // list stays open puts its search in the box (src/lib/urlState.ts).
+  const search = useUrlSearch('team', searchable)
+  const team = search.text
   // R-11: how the list is narrowed, once when it opens and on each change; never the typed team, only whether a search is in use.
   // A view counts once it has held for 800 ms, so arrowing through the tabs counts only the one the list settles on (UX-21).
   useTrack({ event: 'interventions_filtered', view: view.value, result, type, searched: team.trim() !== '' }, { settleMs: 800 })
-  const setParam = (key: 'view' | 'unit' | 'type' | 'result' | 'team', value: string) => {
-    // Build on the live URL: the router's copy can lag a render behind a quick second change.
-    const next = new URLSearchParams(window.location.search)
-    if (value === 'all' || value === '') next.delete(key)
-    else next.set(key, value)
-    setParams(next, { replace: true })
-  }
+  // Each change replaces the history entry and leaves "all" out of the address (UX-07).
+  const setParam = (key: 'view' | 'unit' | 'type' | 'result', value: string) => write({ [key]: value === 'all' ? null : value })
   // The reader's own changes to the filters and the search, which the status line under them reads out (A11Y-06). The
   // view tabs announce themselves.
   const [edits, setEdits] = useState(0)
@@ -105,15 +90,12 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   }
   const searchTeam = (v: string) => {
     edited()
-    setTeam(v)
-    window.clearTimeout(teamWrite.current)
-    teamWrite.current = window.setTimeout(() => setParam('team', v.trim()), 300)
+    search.type(v)
   }
   const showAll = () => {
     edited()
-    window.clearTimeout(teamWrite.current)
-    setTeam('')
-    setParams({}, { replace: true })
+    search.clear()
+    write({ view: null, unit: null, type: null, result: null, team: null })
   }
 
   // A menu type also takes in the "Other" entries categorized as it, as the playbook groups them (FR-01); entries logged
@@ -169,7 +151,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
             </div>
             {/* On phones the filters stack at full width. */}
             <div className="flex w-full flex-wrap gap-4 sm:w-auto">
-              {searchable && <SearchField label="Team" value={team} onChange={searchTeam} placeholder="For example, Team C" className="w-full sm:w-52" />}
+              {searchable && <SearchField label="Team" value={team} onChange={searchTeam} onBlur={search.flush} placeholder="For example, Team C" className="w-full sm:w-52" />}
               {!paused && (
                 <Select
                   label="Result"

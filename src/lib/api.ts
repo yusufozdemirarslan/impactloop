@@ -40,12 +40,46 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   return json as T
 }
 
+/**
+ * The response each GET path last returned in this tab (UX-07), so a page that Back or Forward reopens draws at once, at
+ * its full height, while it loads again, and the router can put the reader back where they were on it. Any other way of
+ * opening a page loads it afresh, as before. A role switch and Sign out load the app again, which empties it.
+ */
+const remembered = new Map<string, unknown>()
+/** Paths remembered at most, the oldest dropped first. */
+const REMEMBERED_PATHS = 60
+/** Whether the address last changed by Back or Forward (or the first load, with nothing remembered yet), as main.tsx hears from the router. */
+let byHistory = true
+
+/** The router's latest change of address: POP for Back, Forward and the first load, PUSH for a link, REPLACE for a page's own update. */
+export function noteHistoryAction(action: string) {
+  byHistory = action === 'POP'
+}
+
+function remember(path: string, data: unknown) {
+  remembered.delete(path)
+  remembered.set(path, data)
+  if (remembered.size > REMEMBERED_PATHS) remembered.delete(remembered.keys().next().value!)
+}
+
+/** What a page that Back or Forward has just opened draws first for a path: its last response, if any. */
+const recalled = <T,>(path: string | null) => (path !== null && byHistory ? (remembered.get(path) as T | undefined) : undefined)
+
 /** Loads a GET endpoint with loading, error and reload states. Pass null to skip. */
 export function useApi<T>(path: string | null) {
-  const [data, setData] = useState<T | undefined>(undefined)
+  const [data, setData] = useState<T | undefined>(() => recalled<T>(path))
   const [error, setError] = useState<ApiError | undefined>(undefined)
   const [loading, setLoading] = useState(path !== null)
   const [tick, setTick] = useState(0)
+  // A path that Back or Forward changes on an open page (another outcome, another conversation) draws its last response
+  // in the same render, before the router restores the scroll position; any other change keeps the previous response
+  // on screen while the new one loads (UX-16).
+  const [drawn, setDrawn] = useState(path)
+  if (path !== drawn) {
+    setDrawn(path)
+    const last = recalled<T>(path)
+    if (last !== undefined) setData(last)
+  }
   useEffect(() => {
     let live = true
     if (path === null) {
@@ -55,7 +89,10 @@ export function useApi<T>(path: string | null) {
     setLoading(true)
     setError(undefined)
     api<T>(path)
-      .then((d) => live && setData(d))
+      .then((d) => {
+        remember(path, d)
+        if (live) setData(d)
+      })
       .catch((e: unknown) => live && setError(e instanceof ApiError ? e : new ApiError(0, 'The server could not be reached. Check your connection and try again.')))
       .finally(() => live && setLoading(false))
     return () => {

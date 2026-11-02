@@ -1,8 +1,9 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { EyeOff, PauseCircle } from 'lucide-react'
 import { FUNCTIONS, PLAYBOOK_MIN, VERDICT_LABELS, measureName, type FunctionName, type PlaybookCell, type PlaybookDto } from '../types'
 import { useApi } from '../lib/api'
 import { logLink } from '../lib/logLink'
+import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, Card, CardHeader, Container, Eyebrow, PageHeader, Select, Tabs, TextLink, tabPanelProps } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
@@ -18,8 +19,10 @@ const verdictsIn = (c: PlaybookCell) => VERDICT_LABELS.reduce((n, l) => n + c.co
 /** FR-11: verdicts by intervention type and function, filterable by intended outcome. Types keep menu order: never ranked or totaled across cells. */
 export default function PlaybookPage() {
   const { meta } = useAuth()
-  const [fn, setFn] = useState<FunctionName>('Customer service')
-  const [outcome, setOutcome] = useState('all')
+  // The function and the intended outcome live in the address (UX-07), so Back from a type's interventions, a reload and
+  // a shared link keep the comparison.
+  const [fn, setFn] = useUrlChoice<FunctionName>('fn', 'Customer service', FUNCTIONS)
+  const [outcome, setOutcome] = useUrlChoice<string>('outcome', 'all', ['all', ...meta.outcomes.map((o) => o.id)])
   const panelId = useId()
   return (
     <>

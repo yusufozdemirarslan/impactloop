@@ -2,7 +2,7 @@
 // own confirm dialog. One guard covers a page change inside the app (a link, Back or Forward), reload and closing the tab,
 // and the full page loads the app starts itself (a role switch, Sign out).
 import { useEffect, type ReactNode } from 'react'
-import { useBlocker, type BlockerFunction } from 'react-router'
+import { useBlocker, type BlockerFunction, type Location } from 'react-router'
 
 /** The question before a page change would drop unsaved input. */
 export const LEAVE_MESSAGE = 'Leave this page? Changes you have not saved will be lost.'
@@ -55,11 +55,31 @@ export function cancelLeave() {
   leaving = false
 }
 
+/** Whether a new address on the page's own path shows something else, from the page on screen whose address says. */
+type ShowsOther = (current: Location, next: Location) => boolean
+let showsOther: ShowsOther | null = null
+
 /**
- * A page change inside the app asks only while an editor holds unsaved input, and only for another page: an address that
- * changes only its query (a filter, Ask's open conversation) stays on the same page and never asks.
+ * For a page whose address names what it shows (Ask's open conversation, ?c=, UX-07): `shows` tells whether a new
+ * address on the same path shows something else, which drops an editor's input as leaving the page does, so the guard
+ * asks then too. It holds while the page is on screen; keep it one function (useCallback).
  */
-const leavesUnsaved: BlockerFunction = ({ currentLocation, nextLocation }) => held > 0 && currentLocation.pathname !== nextLocation.pathname
+export function useAddressShows(shows: ShowsOther) {
+  useEffect(() => {
+    showsOther = shows
+    return () => {
+      if (showsOther === shows) showsOther = null
+    }
+  }, [shows])
+}
+
+/**
+ * A page change inside the app asks only while an editor holds unsaved input, and only when the next address shows
+ * something else: another page, or on Ask another conversation (useAddressShows). An address that only filters what a
+ * page shows (a filter, a tab, a search) stays on the page and never asks.
+ */
+const leavesUnsaved: BlockerFunction = ({ currentLocation, nextLocation }) =>
+  held > 0 && (currentLocation.pathname !== nextLocation.pathname || !!showsOther?.(currentLocation, nextLocation))
 
 /**
  * The app's one navigation blocker (the router supports one at a time). A link, Back or Forward away from unsaved input

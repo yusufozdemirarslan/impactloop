@@ -374,7 +374,8 @@ function focusPageTitle(main: HTMLElement) {
       title.setAttribute('tabindex', '-1')
       title.addEventListener('blur', () => title.removeAttribute('tabindex'), { once: true })
     }
-    // The shell has already taken the page to its top; the title never scrolls it again.
+    // The router has placed the page (its top after a link, where the reader was after Back or Forward, UX-07); the title
+    // never moves it.
     title.focus({ preventScroll: true })
     return true
   }
@@ -419,7 +420,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     // The same path again (React StrictMode runs this twice on the first load) changes nothing more.
     if (previous === pathname) return
     shown.current = pathname
-    window.scrollTo(0, 0)
+    // Where the new page starts is ScrollRestoration's (App.tsx): at its top after a link, where the reader was on it
+    // after Back or Forward (UX-07).
     if (previous === null || !main.current) return
     // Stops waiting for the title on the next page change.
     return focusPageTitle(main.current)

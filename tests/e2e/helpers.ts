@@ -9,7 +9,8 @@ import { ACCOUNT, expect } from './fixtures'
 export async function askQuestion(page: Page, question: string): Promise<{ answer: Locator; json: Record<string, any>; response: Response }> {
   if (!new URL(page.url()).pathname.startsWith('/ask')) {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Ask', exact: true }).click()
-    await expect(page).toHaveURL(/\/ask$/)
+    // Ask names a conversation it reopens in the address (UX-07); a new asker's address stays plain.
+    await expect(page).toHaveURL(/\/ask(\?c=[a-f0-9-]{36})?$/)
   }
   await page.getByLabel('Your question').fill(question)
   const answered = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/ask' && r.request().method() === 'POST', { timeout: 150_000 })

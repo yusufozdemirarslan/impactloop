@@ -7,6 +7,7 @@ import { ROLE_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate, shortDay } from '../lib/format'
 import { useUnsavedChanges } from '../lib/unsaved'
+import { useUrlChoice } from '../lib/urlState'
 import { wholeDates } from '../lib/wholeDates'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
@@ -59,7 +60,8 @@ const REASON_MIN = 3
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
 export default function ReviewQueuePage() {
-  const [tab, setTab] = useState<Tab>('queue')
+  // The tab lives in the address (UX-07), so a reload, Back and a shared link keep it.
+  const [tab, setTab] = useUrlChoice<Tab>('tab', 'queue', ['queue', 'risks'])
   const panelId = useId()
   const review = useApi<{ items: ReviewItemDto[] }>('/review')
   const risks = useApi<{ risks: RiskDto[] }>('/risks')

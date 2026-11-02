@@ -6,6 +6,7 @@ import { useApi } from '../lib/api'
 import { formatChange, formatShortDate } from '../lib/format'
 import { logLink } from '../lib/logLink'
 import { useWide } from '../lib/media'
+import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
 import { ButtonLink, Card, CardHeader, Container, Eyebrow, SuppressedPanel, Tabs, TextLink, tabPanelProps } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
@@ -366,7 +367,8 @@ interface Series {
 const weekLabel = (iso: string) => formatShortDate(iso).replace(/, \d{4}$/, '')
 
 function Trends({ r }: { r: TeamResultsDto }) {
-  const [view, setView] = useState<'quarter' | 'week'>('quarter')
+  // The period lives in the address (UX-07), so a reload, or Back from an intervention, keeps it.
+  const [view, setView] = useUrlChoice<'quarter' | 'week'>('period', 'quarter', ['quarter', 'week'])
   const panelId = useId()
   const quarterly = (key: string) => r.trends[key] ?? []
   const series: Series[] = [

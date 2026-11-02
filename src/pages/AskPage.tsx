@@ -102,15 +102,18 @@ export default function AskPage() {
   const titleRef = useRef<HTMLHeadingElement>(null)
   const boxRef = useRef<HTMLTextAreaElement>(null)
   const latestRef = useRef<HTMLElement>(null)
-  // Counts switches to another conversation, and leaving Ask, so an answer still pending for an earlier conversation
-  // never lands in this thread or in the address.
+  // Counts switches to another conversation, so an answer still pending for an earlier conversation never lands in this
+  // thread or in the address.
   const switches = useRef(0)
-  useEffect(
-    () => () => {
-      switches.current += 1
-    },
-    [],
-  )
+  // Ask has closed (another page is open): an answer still pending then never touches the open page's address, and its
+  // conversation becomes the one Ask reopens next, as the conversation last open here.
+  const closed = useRef(false)
+  useEffect(() => {
+    closed.current = false
+    return () => {
+      closed.current = true
+    }
+  }, [])
 
   // Only the opened conversation's own turns count, loaded since it was opened.
   const loaded = history.data && history.data !== superseded && history.data.conversationId === opened ? history.data : undefined
@@ -158,6 +161,9 @@ export default function AskPage() {
     setError(null)
     setPaused(null)
     const sent = switches.current
+    // The conversation this browser remembered as the question went, so an answer that arrives once Ask has closed
+    // replaces only that, never a conversation opened since on Ask again.
+    const remembered = readConversation(key)
     try {
       const answer = await api<AnswerDto>('/ask', { body: conversationId ? { question, conversationId } : { question } })
       setDraft('')
@@ -165,6 +171,11 @@ export default function AskPage() {
       conversations.reload()
       // A review notice opened another conversation meanwhile: the answer stays in its own conversation, in the list.
       if (switches.current !== sent) return
+      // Ask has closed meanwhile: the open page keeps its address, and Ask reopens this conversation next time.
+      if (closed.current) {
+        if (readConversation(key) === remembered) saveConversation(key, answer.conversationId)
+        return
+      }
       setTurns((t) => [...t.filter((x) => x.id !== answer.id), answer])
       current.current = answer.conversationId
       setConversationId(answer.conversationId)

@@ -197,6 +197,58 @@ test('a page change to Ask keeps the view at its focused title, even with a conv
   expect(await scrollY(page)).toBe(0)
 })
 
+test('an answer that arrives once Ask has closed leaves the open page’s address alone, and Ask reopens its conversation next time', async ({ page }) => {
+  const id = await storeAnswer('jordan', QUESTION)
+  const other = await storeAnswer('jordan', DECLINED)
+  await signIn(page, 'jordan')
+  // The stored turn comes back as the answer to the same question once the test lets it go, so nothing asks the model.
+  const reply = (await (await page.request.get(`/api/ask/history?conversationId=${id}`)).json()).turns[0]
+  const held: (() => void)[] = []
+  await page.route('**/api/ask', async (route) => {
+    await new Promise<void>((resolve) => held.push(resolve))
+    await route.fulfill({ json: reply })
+  })
+  /** Asks the question and, while the answer is on its way, leaves Ask for Home. */
+  const askThenLeave = async () => {
+    await page.getByLabel('Your question').fill(QUESTION)
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Checking the data…' })).toBeVisible()
+    await nav(page, 'Home').click()
+    await expect(page).toHaveURL(/\/$/)
+  }
+  /** Lets the answer held back reach the browser. */
+  const arrives = async () => {
+    await expect.poll(() => held.length).toBe(1)
+    const answered = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/ask')
+    held.shift()!()
+    await answered
+    await frames(page)
+  }
+
+  // A new conversation's first answer: Home keeps its address, and Ask reopens that conversation.
+  await page.goto('/ask')
+  await expect(conversation(page).locator('article')).toHaveCount(0)
+  await askThenLeave()
+  await arrives()
+  await expect(page).toHaveURL(/\/$/)
+  await nav(page, 'Ask').click()
+  await expect(page).toHaveURL(new RegExp(`/ask\\?c=${id}$`))
+  await expect(conversation(page).locator('article').last().getByText(QUESTION, { exact: true })).toBeVisible()
+
+  // A conversation opened on Ask meanwhile stays the one Ask reopens.
+  await page.getByRole('button', { name: 'New conversation' }).click()
+  await expect(conversation(page).locator('article')).toHaveCount(0)
+  await askThenLeave()
+  await nav(page, 'Ask').click()
+  await yours(page).getByRole('link', { name: `${DECLINED} 1 question`, exact: true }).first().click()
+  await expect(page).toHaveURL(new RegExp(`/ask\\?c=${other}$`))
+  await arrives()
+  await nav(page, 'Home').click()
+  await nav(page, 'Ask').click()
+  await expect(page).toHaveURL(new RegExp(`/ask\\?c=${other}$`))
+  await expect(conversation(page).locator('article').last().getByText(DECLINED, { exact: true })).toBeVisible()
+})
+
 test('a team search typed just before following a link reaches the address, so Back returns to the list with it', async ({ page }) => {
   await signIn(page, 'jordan')
   await page.goto('/interventions')

@@ -1,6 +1,7 @@
 // Charts and tab lists for keyboard and screen-reader users (R-17): a chart's numbers come as a table named like the
 // chart, holding no more than the chart shows, and a tab list moves with the arrow keys, Home and End. Wide tables that
-// scroll sideways on a phone take a tab stop of their own (A11Y-04).
+// scroll sideways on a phone take a tab stop of their own (A11Y-04), and on a phone the intervention and team pages are
+// read in the order they are shown (A11Y-08).
 import type { Locator, Page } from '@playwright/test'
 import { expect, signIn, signOut, test } from './fixtures'
 import { serveDraftSummary } from './helpers'
@@ -145,4 +146,31 @@ test('a table that scrolls sideways on a phone is a named region that Tab reache
     await expect(box, path).toBeVisible()
     await expect(box, path).not.toHaveAttribute('tabindex')
   }
+})
+
+test('on a phone, Tab and screen readers meet the intervention and team pages in the order they are shown (A11Y-08)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await page.setViewportSize({ width: 390, height: 844 })
+  // IL-1042 shows its verdict, then the next step with its link, the chart and the details, and the collapsed sections last.
+  await page.goto('/interventions/IL-1042')
+  const log = page.getByRole('link', { name: 'Log the same intervention for more teams', exact: true })
+  const work = page.locator('summary').filter({ hasText: 'Show your work' })
+  await expect(log).toBeVisible()
+  const reached: string[] = []
+  for (let i = 0; i < 80 && reached.length < 2; i++) {
+    await page.keyboard.press('Tab')
+    if (await log.evaluate((el) => el === document.activeElement)) reached.push('the next step’s link')
+    else if (await work.evaluate((el) => el === document.activeElement)) reached.push('Show your work')
+  }
+  expect(reached).toEqual(['the next step’s link', 'Show your work'])
+  // Team C shows its key numbers first, then the item table: the page holds them in that order too.
+  await page.goto('/teams/C')
+  await expect(page.getByRole('heading', { level: 2, name: 'Item averages' })).toBeVisible()
+  const order = await page.locator('main').evaluate((main) => {
+    const find = (selector: string, text: string) => [...main.querySelectorAll(selector)].find((el) => el.textContent?.startsWith(text))!
+    const outcomes = find('p', 'Engagement and outcomes')
+    const items = find('h2', 'Item averages')
+    return outcomes.compareDocumentPosition(items) & Node.DOCUMENT_POSITION_FOLLOWING ? 'outcomes, then items' : 'items, then outcomes'
+  })
+  expect(order).toBe('outcomes, then items')
 })

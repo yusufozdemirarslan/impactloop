@@ -5,8 +5,9 @@ import { measureName, type LibraryDto, type ShownIntervention, type TeamResultsD
 import { useApi } from '../lib/api'
 import { formatChange, formatShortDate } from '../lib/format'
 import { logLink } from '../lib/logLink'
+import { useWide } from '../lib/media'
 import { useAuth } from '../components/layout/AuthContext'
-import { ButtonLink, Card, CardHeader, Container, Eyebrow, SuppressedPanel, Tabs, TextLink, cx, tabPanelProps } from '../components/ui/primitives'
+import { ButtonLink, Card, CardHeader, Container, Eyebrow, SuppressedPanel, Tabs, TextLink, tabPanelProps } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 import { DiscussionQuestions, TierBadge, VerdictBadge } from '../components/ui/verdict'
 import { TrendChart } from '../components/charts/charts'
@@ -43,6 +44,8 @@ function TeamResults({ r }: { r: TeamResultsDto }) {
   const t = r.team
   // The current focus item comes from the team's latest active intervention.
   const focusIv = r.interventions.filter((x) => x.status === 'Active').sort((x, y) => y.startDate.localeCompare(x.startDate))[0]
+  // Each card is built once, and the layout for the screen's width places it (A11Y-08).
+  const wide = useWide()
 
   return (
     <Container>
@@ -69,18 +72,29 @@ function TeamResults({ r }: { r: TeamResultsDto }) {
           <InterventionList r={r} />
           {focusIv && <TeamDiscussion iv={focusIv} />}
         </div>
-      ) : (
-        /* Phones read engagement and outcomes first, then the items; wider screens keep the two columns. */
+      ) : wide ? (
+        // Wider screens keep the two columns: the items and trends, and beside them the key numbers, interventions and
+        // discussion questions.
         <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
-          <div className="contents lg:block lg:space-y-8">
-            <ItemsCard r={r} focusIv={focusIv} className="order-2" />
-            <Trends r={r} className="order-5" />
+          <div className="space-y-8">
+            <ItemsCard r={r} focusIv={focusIv} />
+            <Trends r={r} />
           </div>
-          <div className="contents lg:block lg:space-y-6">
-            <OutcomesCard r={r} className="order-1" />
-            <InterventionList r={r} className="order-3" />
-            {focusIv && <TeamDiscussion iv={focusIv} className="order-4" />}
+          <div className="space-y-6">
+            <OutcomesCard r={r} />
+            <InterventionList r={r} />
+            {focusIv && <TeamDiscussion iv={focusIv} />}
           </div>
+        </div>
+      ) : (
+        // Phones read one column in the order shown, which Tab and screen readers follow too (A11Y-08): engagement and
+        // outcomes first, then the items, the interventions, the discussion questions and the trends.
+        <div className="flex flex-col gap-8">
+          <OutcomesCard r={r} />
+          <ItemsCard r={r} focusIv={focusIv} />
+          <InterventionList r={r} />
+          {focusIv && <TeamDiscussion iv={focusIv} />}
+          <Trends r={r} />
         </div>
       )}
     </Container>
@@ -88,12 +102,12 @@ function TeamResults({ r }: { r: TeamResultsDto }) {
 }
 
 /** A collapsed card for secondary detail, styled like a card header. `lazy` mounts the content only while open (charts need a visible size). */
-function Disclosure({ eyebrow, title, children, className, onOpen, lazy = false, defaultOpen = false }: { eyebrow: string; title: ReactNode; children: ReactNode; className?: string; onOpen?: () => void; lazy?: boolean; defaultOpen?: boolean }) {
+function Disclosure({ eyebrow, title, children, onOpen, lazy = false, defaultOpen = false }: { eyebrow: string; title: ReactNode; children: ReactNode; onOpen?: () => void; lazy?: boolean; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
     <details
       open={defaultOpen || undefined}
-      className={cx('group border border-line bg-canvas', className)}
+      className="group border border-line bg-canvas"
       onToggle={(e) => {
         const isOpen = e.currentTarget.open
         setOpen(isOpen)
@@ -117,10 +131,10 @@ const unitSuffix = (unit: string) => (unit === 'pp' ? '%' : '')
 
 // ---------------------------------------------------------------- engagement and outcomes
 
-function OutcomesCard({ r, className }: { r: TeamResultsDto; className?: string }) {
+function OutcomesCard({ r }: { r: TeamResultsDto }) {
   return (
     // The team's key numbers in the key-number style: a 3 px ink rule over open white, no box.
-    <Card className={cx('border-x-0 border-b-0 border-t-3 border-t-ink pt-4', className)}>
+    <Card className="border-x-0 border-b-0 border-t-3 border-t-ink pt-4">
       <Eyebrow className="mb-3">Engagement and outcomes · {r.latestQuarter}</Eyebrow>
       <dl className="divide-y divide-line">
         <Metric label="Engagement score" value={fixed(r.engagement.value, 2)} company={fixed(r.engagement.company, 2)} />
@@ -153,11 +167,11 @@ function Metric({ label, sub, value, company }: { label: string; sub?: string; v
 
 // ---------------------------------------------------------------- the 12 items
 
-function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: ShownIntervention; className?: string }) {
+function ItemsCard({ r, focusIv }: { r: TeamResultsDto; focusIv?: ShownIntervention }) {
   const { meta } = useAuth()
   const levels = [...new Set(r.items.map((i) => i.level))]
   return (
-    <Card className={className}>
+    <Card>
       <CardHeader
         eyebrow={`The 12 items by level · ${r.latestQuarter}`}
         title="Item averages"
@@ -256,14 +270,14 @@ function ItemChange({ value }: { value: number | null }) {
 
 // ---------------------------------------------------------------- interventions and discussion (FR-14)
 
-function InterventionList({ r, className }: { r: TeamResultsDto; className?: string }) {
+function InterventionList({ r }: { r: TeamResultsDto }) {
   const { user } = useAuth()
   const canLog = user.screens.includes('log')
   // Logging from a team's page starts with that team chosen (R-12).
   const logTo = logLink({ team: r.team.id })
   const rows = [...r.interventions].reverse()
   return (
-    <Card className={className}>
+    <Card>
       {/* One "Log intervention" per card: with no interventions yet, the empty state carries it. */}
       <CardHeader eyebrow="Results" title="Interventions on this team" action={canLog && rows.length > 0 ? <TextLink to={logTo}>Log intervention</TextLink> : undefined} />
       {rows.length ? (
@@ -302,13 +316,13 @@ function InterventionList({ r, className }: { r: TeamResultsDto; className?: str
   )
 }
 
-function TeamDiscussion({ iv, className }: { iv: ShownIntervention; className?: string }) {
+function TeamDiscussion({ iv }: { iv: ShownIntervention }) {
   const { meta } = useAuth()
   const [opened, setOpened] = useState(false)
   const library = useApi<LibraryDto>(opened ? '/library' : null)
   const item = library.data?.items.find((i) => i.id === iv.focusItem)
   return (
-    <Disclosure className={className} eyebrow="Discussion questions" title={`For the team review on ${measureName(iv.focusItem)}`} onOpen={() => setOpened(true)}>
+    <Disclosure eyebrow="Discussion questions" title={`For the team review on ${measureName(iv.focusItem)}`} onOpen={() => setOpened(true)}>
       {library.error ? (
         <ErrorState error={library.error} onRetry={library.reload} />
       ) : !library.data ? (
@@ -343,7 +357,7 @@ interface Series {
 
 const weekLabel = (iso: string) => formatShortDate(iso).replace(/, \d{4}$/, '')
 
-function Trends({ r, className }: { r: TeamResultsDto; className?: string }) {
+function Trends({ r }: { r: TeamResultsDto }) {
   const [view, setView] = useState<'quarter' | 'week'>('quarter')
   const panelId = useId()
   const quarterly = (key: string) => r.trends[key] ?? []
@@ -368,7 +382,7 @@ function Trends({ r, className }: { r: TeamResultsDto; className?: string }) {
   const showWeekly = view === 'week' && hasWeekly
 
   return (
-    <Disclosure className={className} eyebrow="Trends" title="Engagement, outcomes and response rate over time" lazy defaultOpen>
+    <Disclosure eyebrow="Trends" title="Engagement, outcomes and response rate over time" lazy defaultOpen>
       {hasWeekly && (
         <Tabs
           label="Trend period"

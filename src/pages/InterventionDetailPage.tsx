@@ -5,6 +5,7 @@ import { LOCK_DAYS, MAX_FUTURE_START_DAYS, OTHER_NAME_PATTERN, OWNERS, PRIVACY_M
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, formatShortDate, plural } from '../lib/format'
 import { logLink, type LogLinkState } from '../lib/logLink'
+import { useWide } from '../lib/media'
 import { useTrack } from '../lib/metrics'
 import { useUnsavedChanges } from '../lib/unsaved'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
@@ -67,6 +68,56 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
     reload()
   }
 
+  // Each part is built once, and the layout for the screen's width places it (A11Y-08). Crossing 1024 px, as when a tablet
+  // turns, draws the parts afresh, with their sections closed.
+  const wide = useWide()
+  // Not reportable: the privacy panel states the reason, so the card does not repeat it (as on Ask).
+  const verdict = <VerdictCard a={a.state === 'not-reportable' ? { ...a, missing: [] } : a} source="rule-based" />
+  const chart = <HeadlineChart d={d} />
+  const nextStep = (
+    <NextStepCard
+      a={a}
+      action={
+        expand ? (
+          // An "Other" entry's short name goes in router state, out of the address (UX-23). With two teams, the
+          // intervention's own and one more, there is one other team to log it for.
+          <TextLink to={logLink({ type: iv.type, focus: iv.focusItem, outcome: iv.outcome })} state={iv.otherName ? ({ name: iv.otherName } satisfies LogLinkState) : undefined}>
+            {meta.teams.length === 2 ? 'Log the same intervention for another team' : 'Log the same intervention for more teams'}
+          </TextLink>
+        ) : undefined
+      }
+    />
+  )
+  const details = <DetailsCard d={d} />
+  // The collapsed sections, in two ruled lists: the main column's, under the chart, and the side column's.
+  const work = (
+    <>
+      <Disclosure eyebrow="Show your work" title="Data, method and rules behind this result">
+        <ShowYourWork a={a} />
+      </Disclosure>
+      <Disclosure eyebrow="Change history" title={d.history.length ? `${plural(d.history.length, 'change')} since logging` : 'No changes since logging'}>
+        <HistoryList history={d.history} />
+      </Disclosure>
+    </>
+  )
+  const side = (
+    <>
+      <Disclosure eyebrow="Completion check-ins" title={checkInSummary(d)} flush>
+        <CheckInList d={d} />
+      </Disclosure>
+      {a.caveats.length > 0 && (
+        <Disclosure eyebrow="Caveats" title={`${plural(a.caveats.length, 'limit')} to keep in mind`}>
+          <CaveatsList a={a} />
+        </Disclosure>
+      )}
+      {d.discussion && (
+        <Disclosure eyebrow="Discussion questions" title={<>For the team review on <span translate="no">{d.discussion.item.id}</span> {d.discussion.item.name}</>}>
+          <DiscussionQuestions discussion={d.discussion} reviewQuestions={meta.reviewQuestions} notice={meta.gallupNotice} />
+        </Disclosure>
+      )}
+    </>
+  )
+
   return (
     <Container className="pb-16">
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 pt-8 text-sm text-muted">
@@ -104,61 +155,34 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
       {panel === 'correct' && <CorrectForm iv={iv} onDone={finish} onCancel={() => setPanel(null)} />}
       {panel === 'stop' && <StopForm iv={iv} onDone={finish} onCancel={() => setPanel(null)} />}
 
-      {/* Wider screens keep the approved two columns. Phones read verdict, next step, chart and details, then the collapsed sections. */}
-      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-        <div className="contents lg:block lg:space-y-8">
-          <div className="order-1">
-            {/* Not reportable: the privacy panel states the reason, so the card does not repeat it (as on Ask). */}
-            <VerdictCard a={a.state === 'not-reportable' ? { ...a, missing: [] } : a} source="rule-based" />
+      {wide ? (
+        // Wider screens keep the approved two columns.
+        <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+          <div className="space-y-8">
+            {verdict}
+            {chart}
+            <div className="divide-y divide-line border-y border-line">{work}</div>
           </div>
-          <div className="order-3">
-            <HeadlineChart d={d} />
-          </div>
-          {/* On phones it follows the aside's ruled list, so the two read as one list. */}
-          <div className="order-6 divide-y divide-line border-y border-line max-lg:-mt-8 max-lg:border-t-0">
-            <Disclosure eyebrow="Show your work" title="Data, method and rules behind this result">
-              <ShowYourWork a={a} />
-            </Disclosure>
-            <Disclosure eyebrow="Change history" title={d.history.length ? `${plural(d.history.length, 'change')} since logging` : 'No changes since logging'}>
-              <HistoryList history={d.history} />
-            </Disclosure>
+          <aside className="space-y-6">
+            {nextStep}
+            {details}
+            <div className="divide-y divide-line border-y border-line">{side}</div>
+          </aside>
+        </div>
+      ) : (
+        // Phones read one column in the order shown, which Tab and screen readers follow too (A11Y-08): verdict, next step,
+        // chart and details, then the collapsed sections as one ruled list, the side column's first.
+        <div className="flex flex-col gap-8">
+          {verdict}
+          {nextStep}
+          {chart}
+          {details}
+          <div className="divide-y divide-line border-y border-line">
+            {side}
+            {work}
           </div>
         </div>
-        <aside className="contents lg:block lg:space-y-6">
-          <div className="order-2">
-            <NextStepCard
-              a={a}
-              action={
-                expand ? (
-                  // An "Other" entry's short name goes in router state, out of the address (UX-23). With two teams, the
-                  // intervention's own and one more, there is one other team to log it for.
-                  <TextLink to={logLink({ type: iv.type, focus: iv.focusItem, outcome: iv.outcome })} state={iv.otherName ? ({ name: iv.otherName } satisfies LogLinkState) : undefined}>
-                    {meta.teams.length === 2 ? 'Log the same intervention for another team' : 'Log the same intervention for more teams'}
-                  </TextLink>
-                ) : undefined
-              }
-            />
-          </div>
-          <div className="order-4">
-            <DetailsCard d={d} />
-          </div>
-          <div className="order-5 divide-y divide-line border-y border-line">
-            <Disclosure eyebrow="Completion check-ins" title={checkInSummary(d)} flush>
-              <CheckInList d={d} />
-            </Disclosure>
-            {a.caveats.length > 0 && (
-              <Disclosure eyebrow="Caveats" title={`${plural(a.caveats.length, 'limit')} to keep in mind`}>
-                <CaveatsList a={a} />
-              </Disclosure>
-            )}
-            {d.discussion && (
-              <Disclosure eyebrow="Discussion questions" title={<>For the team review on <span translate="no">{d.discussion.item.id}</span> {d.discussion.item.name}</>}>
-                <DiscussionQuestions discussion={d.discussion} reviewQuestions={meta.reviewQuestions} notice={meta.gallupNotice} />
-              </Disclosure>
-            )}
-          </div>
-        </aside>
-      </div>
+      )}
     </Container>
   )
 }

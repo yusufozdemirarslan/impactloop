@@ -26,7 +26,7 @@ ImpactLoop must read as a Gallup product. `DESIGN.md` has the sources and ration
   npm run parity:rerecord -- <screen keys>             # approved changes only: re-records those screens, then prints what changed
   ```
 
-  A looks-only change never updates `tests/parity/baseline`: a difference there means usage changed, so revert it. An approved change re-records only its own screens (a key is a screen at both sizes, or one record such as `hrbp-menu-phone`), in its own commit after the code commit: `test(parity): re-record <screens> for <ID>`, listing every changed record. `npm run test:parity` must pass on the result. Axe counts may only go down, and the check fails when a screen has fewer failing elements than its record as well as more, so a fix lowers its records in the same change. Look at the screenshots; don't judge a screen from code alone.
+  A looks-only change never updates `tests/parity/baseline`: a difference there means usage changed, so revert it. An approved change re-records only its own screens (a key is a screen at both sizes, or one record such as `hrbp-menu-phone`), in its own commit after the code commit: `test(parity): re-record <screens> for <ID>`, listing every changed record. `npm run test:parity` must pass on the result. Axe counts may only go down, and the check fails when a screen has fewer failing elements than its record as well as more, so a fix lowers its records in the same change; a re-record that would raise a count keeps the record and fails. Look at the screenshots; don't judge a screen from code alone.
 
 ## 2. Tokens (use these only)
 

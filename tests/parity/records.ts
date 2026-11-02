@@ -17,13 +17,24 @@ export const newViolations = (now: Violation[], before: Violation[]) => now.filt
 /**
  * Rules with fewer failing elements than the record had (none, for a rule that no longer fails). The screen improved, so
  * its record must come down in the same change; a record left high would let the gain be lost again unnoticed. With
- * newViolations this holds every rule's count to its record: axe counts only go down, and only on purpose (ENG-19).
+ * newViolations this holds every rule's count to its record, and axeUpdate keeps a re-record from raising one: axe
+ * counts only go down, and only on purpose (ENG-19).
  */
 export const fixedViolations = (now: Violation[], before: Violation[]) =>
   before.flatMap((b) => {
     const nodes = now.find((v) => v.id === b.id)?.nodes ?? 0
     return nodes < b.nodes ? [{ id: b.id, recorded: b.nodes, now: nodes }] : []
   })
+
+/**
+ * What a re-record does with a screen's axe results. Axe counts may only go down (D63): with no rule worse than the
+ * committed record, it writes them (`write`); with one, the record stays as it is, so npm run test:parity goes on
+ * reporting the regression until it is fixed, and `worse` names the rules. A screen with no record yet gets one.
+ */
+export function axeUpdate(now: Violation[], before: Violation[] | undefined) {
+  const worse = before ? newViolations(now, before) : []
+  return { write: worse.length ? undefined : now, worse }
+}
 
 /**
  * Administration shows each account's last sign-in, stamped on the real clock, so its records match that date with a

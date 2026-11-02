@@ -3,7 +3,7 @@
 // Playwright matches a filter (a case-insensitive pattern tested against "project file title").
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { fixedViolations, literalSignInDates, newViolations, rerecordRuns, type Violation } from '../../tests/parity/records'
+import { axeUpdate, fixedViolations, literalSignInDates, newViolations, rerecordRuns, type Violation } from '../../tests/parity/records'
 
 const ARIA = new URL('../parity/baseline/aria/', import.meta.url)
 const SCREENS = ['hrbp-home', 'hrbp-ask', 'hrbp-ask-verdict', 'hrbp-ask-decline', 'hrbp-log', 'hrbp-log-problems', 'hrbp-menu', 'admin-menu', 'admin-admin', 'hrbp-intervention-IL-1042']
@@ -46,6 +46,19 @@ describe('axe against a record', () => {
     expect(fixedViolations(moved, before)).toEqual([])
     // A rule that got worse is newViolations' to report, not the ratchet's.
     expect(fixedViolations([rule('label-content-name-mismatch', 2)], before)).toEqual([])
+  })
+
+  it('lets a re-record lower or keep an axe count, never raise one (D63)', () => {
+    const before = [rule('label-content-name-mismatch', 1), rule('target-size', 10)]
+    const better = [{ ...rule('label-content-name-mismatch', 1), targets: ['.pl-1'] }, rule('target-size', 2)]
+    expect(axeUpdate(better, before)).toEqual({ write: better, worse: [] })
+    expect(axeUpdate([], before)).toEqual({ write: [], worse: [] })
+    // A rule with more failing elements, or one the record did not have, keeps the committed record and is named.
+    const worse = [rule('label-content-name-mismatch', 2), rule('target-size', 1)]
+    expect(axeUpdate(worse, before)).toEqual({ write: undefined, worse: [worse[0]] })
+    expect(axeUpdate([...before, rule('color-contrast', 3)], before)).toEqual({ write: undefined, worse: [rule('color-contrast', 3)] })
+    // A screen recorded for the first time gets its results as they are.
+    expect(axeUpdate(worse, undefined)).toEqual({ write: worse, worse: [] })
   })
 })
 

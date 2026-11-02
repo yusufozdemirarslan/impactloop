@@ -12,7 +12,7 @@ import axe from 'axe-core'
 import { expect, type Page } from '@playwright/test'
 import { DEMO_ACCOUNTS } from '../../server/services/accounts'
 import type { Role } from '../../shared/domain'
-import { fixedViolations, literalSignInDates, newViolations, type Violation } from './records'
+import { axeUpdate, fixedViolations, literalSignInDates, newViolations, type Violation } from './records'
 
 /** PARITY_UPDATE=1 records instead of comparing. npm run parity:rerecord sets it for the screens it names; never set it for a whole run. */
 export const UPDATE = process.env.PARITY_UPDATE === '1'
@@ -196,7 +196,8 @@ const SIGN_IN_DATE = `Administration's "Last sign-in" date is literal in this re
  * Records (PARITY_UPDATE=1) or checks one screen: its whole-page ARIA snapshot must match exactly (deep-equal: any
  * control or text added, removed, renamed or moved fails), its inventory must be identical, and axe must find as many
  * failing elements per rule as its record: more is a regression, and fewer means the record must come down with the
- * fix (a ratchet, ENG-19). Either way, a record holding a real-clock sign-in date fails.
+ * fix (a ratchet, ENG-19). A re-record never raises an axe count: a screen with a rule worse than its record keeps that
+ * record and fails (D63). Either way, a record holding a real-clock sign-in date fails.
  */
 export async function checkScreen(page: Page, name: string) {
   await freeze(page)
@@ -206,7 +207,9 @@ export async function checkScreen(page: Page, name: string) {
     const recorded = `${await page.locator('body').ariaSnapshot()}\n`
     baseline.write('aria', `${name}.yml`, recorded)
     baseline.write('inventory', `${name}.json`, `${JSON.stringify(controls, null, 1)}\n`)
-    baseline.write('axe', `${name}.json`, `${JSON.stringify(violations, null, 1)}\n`)
+    const axeRecord = axeUpdate(violations, baseline.exists('axe', `${name}.json`) ? (JSON.parse(baseline.read('axe', `${name}.json`)) as Violation[]) : undefined)
+    if (axeRecord.write) baseline.write('axe', `${name}.json`, `${JSON.stringify(axeRecord.write, null, 1)}\n`)
+    expect.soft(axeRecord.worse, `${name}: axe violations beyond its record, which a re-record never raises (D63): fix them, then re-record`).toEqual([])
     expect(literalSignInDates(recorded), `${name}: ${SIGN_IN_DATE}`).toEqual([])
     return
   }

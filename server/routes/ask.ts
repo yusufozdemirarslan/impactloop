@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { ITEM_IDS, OUTCOME_IDS, OWNERS } from '../../shared/domain'
 import { requireRole } from '../auth'
 import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
-import { askerView, correctionsFor, currentAnswer, visibleTurn, withModes } from '../agent/history'
+import { askerView, correctionsFor, currentAnswer, retractedTurn, visibleTurn, withModes } from '../agent/history'
 import { LlmError } from '../agent/llm'
 import type { Services } from '../services'
 import { userOf } from '../services'
@@ -61,6 +61,7 @@ export function askRoutes(s: Services) {
 
   // One conversation, oldest turn first, as the asker may see it now: the active role's scope (PRD Section 4), reviewer
   // corrections and retractions (FR-23), the reviewer modes in force (FR-24), and the asker's own rating and flag (FR-22).
+  // A retracted turn keeps its question and loses its answer, so the withdrawn answer never reaches the browser again.
   r.get('/ask/history', askers, async (req, res) => {
     const user = userOf(req)
     const conversationId = String(req.query.conversationId ?? '')
@@ -72,7 +73,7 @@ export function askRoutes(s: Services) {
     res.json({
       conversationId,
       turns: shown.map(({ q, a }) => ({
-        ...publicAnswer(withModes(a, modes)),
+        ...(q.retracted ? retractedTurn(q) : publicAnswer(withModes(a, modes))),
         id: q.id,
         conversationId: q.conversationId,
         question: q.question,

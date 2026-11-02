@@ -1,7 +1,7 @@
 // Stored answers as they read now (R-13): which reopened turns the asker's current role may see (PRD Section 4, D35),
 // reviewers' corrections (FR-23) and the reviewer modes in force (FR-24). Pure checks, without a database.
 import { describe, expect, it } from 'vitest'
-import { currentAnswer, visibleTurn, withModes, type AskerView, type StoredAnswer } from '../../server/agent/history'
+import { currentAnswer, retractedTurn, visibleTurn, withModes, type AskerView, type StoredAnswer } from '../../server/agent/history'
 import { Engine } from '../../server/analysis/engine'
 import { interventionSummary } from '../../server/analysis/reports'
 import { rawFromCsv } from '../../server/data/load'
@@ -131,5 +131,40 @@ describe('withModes', () => {
 
     const summary = withModes(answer({ answerType: 'summary', summary: summaryFor('Ashford Center') }), { ...OFF, pauseVerdicts: true })
     expect(summary).toMatchObject({ summary: null, explanation: null, notes: ['Reviewers have paused verdicts, so leadership summaries wait until they resume.'] })
+  })
+
+  it('leaves out a general or trend explanation that names a verdict label, as it may state a verdict in words alone (UX-01)', () => {
+    const paused = { ...OFF, pauseVerdicts: true }
+    expect(withModes(answer({ explanation: 'Coaching on Team C was a Meaningful improvement.' }), paused)).toMatchObject({ explanation: null, explanationSource: 'rule-based' })
+    expect(withModes(answer({ answerType: 'trend', explanation: 'Engagement on Team C shows a Decline since March.' }), { ...OFF, limitToDescriptions: true })).toMatchObject({ explanation: null, explanationSource: 'rule-based' })
+    // Only the explanation decides: the restatement repeats the question in the asker's own words, and stays.
+    const asked = answer({ restatement: 'You asked whether coaching brought a meaningful improvement on Team C.', explanation: 'Coaching was logged for Team C in March.' })
+    expect(withModes(asked, paused)).toMatchObject({ restatement: asked.restatement, explanation: asked.explanation, explanationSource: 'ai' })
+    // The verb "decline" is not the label, and a declined question states no result.
+    expect(withModes(answer({ explanation: 'Absence tends to decline in summer.' }), paused).explanation).toBe('Absence tends to decline in summer.')
+    const declined = answer({ answerType: 'decline', explanation: 'ImpactLoop does not list each Meaningful improvement by manager.', decline: { reason: 'Rankings are not part of ImpactLoop.', alternative: 'Ask about one intervention.' } })
+    expect(withModes(declined, paused).explanation).toBe(declined.explanation)
+  })
+})
+
+describe('retractedTurn', () => {
+  it('keeps a retracted turn’s type and check status, with none of its answer (UX-01)', () => {
+    expect(retractedTurn({ answerType: 'verdict', checkStatus: 'passed' })).toEqual({
+      answerType: 'verdict',
+      restatement: '',
+      explanation: null,
+      explanationSource: 'rule-based',
+      verdicts: [],
+      trend: null,
+      playbook: null,
+      summary: null,
+      library: [],
+      decline: null,
+      clarifyingQuestion: null,
+      notes: [],
+      checkStatus: 'passed',
+      model: '',
+      synthetic: true,
+    })
   })
 })

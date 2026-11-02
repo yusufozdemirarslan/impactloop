@@ -166,11 +166,27 @@ describe('R-13 Ask conversations', () => {
     expect((await jordan.post(`/api/answers/${again.id}/rate`, { helpful: true })).status).toBe(200)
     expect((await history(jordan, again.conversationId)).turns[0]).toMatchObject({ explanation: fixed, explanationSource: 'reviewer', rating: 'helpful', flagged: false })
 
-    const r = await ask(jordan, 'Did workload rebalancing on Team R reduce turnover?')
+    const R = 'Did workload rebalancing on Team R reduce turnover?'
+    const r = await ask(jordan, R)
+    expect(r.explanation).toMatch(/Team R/)
     const retract = await flag(jordan, r.id)
     expect((await reviewer.post(`/api/review/${retract.id}`, { action: 'retract' })).status).toBe(200)
-    expect((await history(jordan, r.conversationId)).turns[0].retracted).toBe(true)
+    // A retracted turn reopens with its question and none of its answer (UX-01): Ask shows the retraction notice there.
+    const withdrawn = (await history(jordan, r.conversationId)).turns[0]
+    expect(withdrawn).toMatchObject({ id: r.id, question: R, answerType: r.answerType, retracted: true, restatement: '', explanation: null, verdicts: [], trend: null, playbook: null, summary: null, library: [], notes: [], flagged: true })
+    expect(JSON.stringify(withdrawn)).not.toContain(r.explanation)
     expect((await list(jordan)).find((x) => x.id === r.conversationId)).toMatchObject({ questions: 1 })
+
+    // A follow-up in the same conversation gives the AI nothing of the retracted turn, not even its question.
+    const from = llm.calls.length
+    await ask(jordan, 'And how complete was it?', r.conversationId)
+    const sent = llm.calls
+      .slice(from)
+      .flatMap((c) => c.messages.filter((m) => m.role !== 'system').map((m) => m.content ?? ''))
+      .join('\n')
+    expect(sent).toContain('And how complete was it?')
+    expect(sent).not.toContain(R)
+    expect(sent).not.toContain(r.explanation)
   })
 
   it('follows the reviewer modes in force now: a reopened verdict shows no label while verdicts are paused (FR-24)', async () => {

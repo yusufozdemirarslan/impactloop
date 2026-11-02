@@ -8,7 +8,7 @@ import type { PlaybookCell } from '../analysis/reports'
 import { applyModes } from '../routes/read'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
-import { teamsNamed } from './check'
+import { labelsNamed, teamsNamed } from './check'
 
 /** An answer as the query log stores it: the public answer plus the answer check's internal lists. */
 export type StoredAnswer = Omit<AnswerDto, 'id' | 'conversationId' | 'question' | 'fromCache' | 'latencyMs' | 'retracted' | 'rating' | 'flagged'> & { allowedNumbers?: number[]; allowedTeams?: string[] }
@@ -82,16 +82,43 @@ export function currentAnswer(row: { answer: string; cacheKey: string; corrected
 }
 
 /**
+ * A turn a reviewer retracted (FR-23), as it reopens: its question and type with no content, so neither the browser nor
+ * the AI's follow-up context ever gets the withdrawn answer again. Ask shows the retraction notice in its place.
+ */
+export function retractedTurn(q: { answerType: string; checkStatus: string }): StoredAnswer {
+  return {
+    answerType: q.answerType as AnswerDto['answerType'],
+    restatement: '',
+    explanation: null,
+    explanationSource: 'rule-based',
+    verdicts: [],
+    trend: null,
+    playbook: null,
+    summary: null,
+    library: [],
+    decline: null,
+    clarifyingQuestion: null,
+    notes: [],
+    checkStatus: q.checkStatus as AnswerDto['checkStatus'],
+    model: '',
+    synthetic: true,
+  }
+}
+
+/**
  * A stored answer under the reviewer modes in force now, as a new answer would show it (FR-24): results without a
- * label, tier or confidence, no explanation written before the mode (it may state a verdict or a count), and no
- * playbook counts or summary while verdicts are paused. With no mode on, the answer is as stored.
+ * label, tier or confidence, no explanation written before the mode that may state a verdict (one beside a verdict, a
+ * playbook or a summary, or any other that names a verdict label), and no playbook counts or summary while verdicts are
+ * paused. With no mode on, the answer is as stored.
  */
 export function withModes(a: StoredAnswer, modes: Modes): StoredAnswer {
   if (!modes.pauseVerdicts && !modes.limitToDescriptions) return a
   const verdicts = a.verdicts ?? []
   const pausePlaybook = modes.pauseVerdicts && !!a.playbook
   const pauseSummary = modes.pauseVerdicts && !!a.summary
-  const restate = verdicts.some((v) => v.assessment.state === 'verdict' && !v.assessment.paused) || pausePlaybook || pauseSummary
+  // A general or trend answer written before the mode can state a verdict in words alone. A decline names no result.
+  const labelled = a.answerType !== 'decline' && labelsNamed(a.explanation ?? '').length > 0
+  const restate = verdicts.some((v) => v.assessment.state === 'verdict' && !v.assessment.paused) || pausePlaybook || pauseSummary || labelled
   const notes = [...(a.notes ?? [])]
   if (modes.limitToDescriptions && verdicts.length) notes.push(LIMITED_NOTE)
   if (pausePlaybook) notes.push(PAUSED_PLAYBOOK_NOTE)

@@ -76,8 +76,9 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const convId = conversationId && /^[a-f0-9-]{36}$/.test(conversationId) ? conversationId : randomUUID()
 
   // Earlier turns give context for follow-ups: the latest six the asker may see in this role, as they read now, so a
-  // conversation reopened after a role switch (D35) gives the AI nothing outside the scope (PRD Section 4).
-  const latest = (await s.db.agentQuery.findMany({ where: { conversationId: convId, userId: user.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 6 })).reverse()
+  // conversation reopened after a role switch (D35) gives the AI nothing outside the scope (PRD Section 4). A turn a
+  // reviewer retracted is left out entirely (FR-23), so the AI can never repeat the withdrawn answer.
+  const latest = (await s.db.agentQuery.findMany({ where: { conversationId: convId, userId: user.id, retracted: false }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 6 })).reverse()
   const corrections = await correctionsFor(s, latest)
   const view = askerView(engine, user, scope)
   const history = latest.map((h) => ({ question: h.question, answerType: h.answerType, answer: currentAnswer(h, corrections) })).filter((h) => visibleTurn(h.question, h.answer, view))

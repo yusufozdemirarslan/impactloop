@@ -50,6 +50,12 @@ function numbersIn(text: string) {
 
 export const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length
 
+/** Verdict labels named in text: multi-word labels anywhere, the single word "Decline" only when written as a label (capitalized). */
+export function labelsNamed(text: string) {
+  const lower = text.toLowerCase()
+  return VERDICT_LABELS.filter((l) => (l === 'Decline' ? /\bDecline\b/.test(text) : lower.includes(l.toLowerCase())))
+}
+
 /** Fixed checks: banned causal wording, numbers not from the analysis, teams outside scope, length. */
 export function checkExplanation(text: string, allowedNumbers: number[], allowedTeams: string[], facts?: { labels?: string[]; confidences?: string[]; tiers?: number[] }): string[] {
   const problems: string[] = []
@@ -75,13 +81,7 @@ export function checkExplanation(text: string, allowedNumbers: number[], allowed
   if (facts?.tiers?.length) {
     for (const m of text.matchAll(/\bTier\s+([1-3])\b/gi)) if (!facts.tiers.includes(Number(m[1]))) problems.push(`Says Tier ${m[1]}, which the analysis does not give.`)
   }
-  if (facts?.labels) {
-    // Multi-word labels anywhere; the single word "Decline" only when written as a label (capitalized).
-    for (const l of VERDICT_LABELS) {
-      const said = l === 'Decline' ? /\bDecline\b/.test(text) : lower.includes(l.toLowerCase())
-      if (said && !facts.labels.includes(l)) problems.push(`Says "${l}", which the analysis does not give.`)
-    }
-  }
+  if (facts?.labels) for (const l of labelsNamed(text)) if (!facts.labels.includes(l)) problems.push(`Says "${l}", which the analysis does not give.`)
   return [...new Set(problems)]
 }
 

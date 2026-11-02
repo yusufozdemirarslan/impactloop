@@ -3,8 +3,9 @@ import { EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { FUNCTIONS, VERDICT_LABELS, type ResultState, type ShownAssessment, type TeamsDto } from '../types'
 import { useApi } from '../lib/api'
+import { plural } from '../lib/format'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
-import { Button, Chip, Container, Eyebrow, PageHeader, SearchField, Select } from '../components/ui/primitives'
+import { Button, Chip, Container, Eyebrow, FilterStatus, PageHeader, SearchField, Select } from '../components/ui/primitives'
 import { useAuth } from '../components/layout/AuthContext'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { VerdictBadge } from '../components/ui/verdict'
@@ -18,6 +19,12 @@ export default function TeamsPage() {
   const [unit, setUnit] = useState('all')
   const [fn, setFn] = useState('all')
   const [query, setQuery] = useState('')
+  // The reader's own changes to the filters and the search, which the status line reads out (A11Y-06).
+  const [edits, setEdits] = useState(0)
+  const narrow = (set: (v: string) => void) => (v: string) => {
+    set(v)
+    setEdits((n) => n + 1)
+  }
   return (
     <Loadable state={state} label="Loading teams">
       {(d) => {
@@ -33,15 +40,17 @@ export default function TeamsPage() {
                 d.teams.length > 0 && (
                   // On phones the filters stack at full width.
                   <div className="flex w-full flex-wrap gap-4 sm:w-auto">
-                    {d.teams.length > TEAM_SEARCH_ABOVE && <SearchField label="Team" value={query} onChange={setQuery} placeholder="For example, Team C" className="w-full sm:w-52" />}
+                    {d.teams.length > TEAM_SEARCH_ABOVE && <SearchField label="Team" value={query} onChange={narrow(setQuery)} placeholder="For example, Team C" className="w-full sm:w-52" />}
                     {user.role === 'hrbp' && units.length > 1 && (
-                      <Select label="Unit" value={unit} onChange={setUnit} options={[{ value: 'all', label: 'All units' }, ...units.map(([id, name]) => ({ value: id, label: name }))]} className="w-full sm:w-44" />
+                      <Select label="Unit" value={unit} onChange={narrow(setUnit)} options={[{ value: 'all', label: 'All units' }, ...units.map(([id, name]) => ({ value: id, label: name }))]} className="w-full sm:w-44" />
                     )}
-                    <Select label="Function" value={fn} onChange={setFn} options={[{ value: 'all', label: 'All functions' }, ...FUNCTIONS.map((f) => ({ value: f, label: f }))]} className="w-full sm:w-56" />
+                    <Select label="Function" value={fn} onChange={narrow(setFn)} options={[{ value: 'all', label: 'All functions' }, ...FUNCTIONS.map((f) => ({ value: f, label: f }))]} className="w-full sm:w-56" />
                   </div>
                 )
               }
             />
+            {/* Outside the switch below, so it stays put while the grid and the empty state swap. */}
+            <FilterStatus text={shown.length ? `${plural(shown.length, 'team')} shown` : 'No teams match these filters'} edits={edits} />
             {d.teams.length === 0 ? (
               <EmptyState title="No teams in your scope" text="Your account has no teams assigned yet. Ask an administrator to assign your teams." />
             ) : shown.length === 0 ? (
@@ -55,6 +64,7 @@ export default function TeamsPage() {
                       setUnit('all')
                       setFn('all')
                       setQuery('')
+                      setEdits((n) => n + 1)
                     }}
                   >
                     Show all teams

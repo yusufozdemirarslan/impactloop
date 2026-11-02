@@ -1,6 +1,7 @@
 // Decision-ready lists (FR-13): Home's improvements link opens exactly those interventions, the result
-// filter and team search live in the URL, a Needs attention notice opens its check-ins, marked, and the logging
-// tile opens the team dashboard that shows which teams logged.
+// filter and team search live in the URL and are read out to screen readers once they settle (WCAG 4.1.3), a
+// Needs attention notice opens its check-ins, marked, and the logging tile opens the team dashboard that shows
+// which teams logged.
 import { expect, signIn, test } from './fixtures'
 
 test('Home lists the meaningful improvements in one click, and the team search narrows them', async ({ page }) => {
@@ -34,6 +35,25 @@ test('Home lists the meaningful improvements in one click, and the team search n
   await expect(page.getByLabel('Team', { exact: true })).toHaveValue('')
   await page.goBack()
   await expect(page.getByLabel('Team', { exact: true })).toHaveValue('Team C')
+})
+
+test('a filter or search change is read out once it settles: how many interventions show, or that none match', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await page.goto('/interventions')
+  const rows = page.locator('main tbody tr')
+  await expect(rows.first()).toBeVisible()
+  // The list's status line, in main: the toast's and Ask's polite live regions are not this list's.
+  const status = page.locator('main div[aria-live="polite"][aria-atomic="true"]')
+  await expect(status).toHaveText('')
+  const search = page.getByLabel('Team', { exact: true })
+  await search.fill('Team C')
+  await expect(status).toHaveText(/^\d+ interventions? shown$/)
+  await expect(rows).toHaveCount(Number(/^\d+/.exec((await status.textContent())!)![0]))
+  await search.fill('Team XYZ')
+  await expect(status).toHaveText('No interventions match these filters')
+  await page.getByRole('button', { name: 'Show all interventions' }).click()
+  await expect(status).toHaveText(/^\d+ interventions shown$/)
+  await expect(rows).toHaveCount(Number(/^\d+/.exec((await status.textContent())!)![0]))
 })
 
 test('Home counts its to-do list in items, keeping "notices" for the bell', async ({ page }) => {

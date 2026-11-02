@@ -350,6 +350,38 @@ export function SearchField({ label, value, onChange, placeholder, className }: 
   )
 }
 
+/**
+ * A filtered list's status line, for screen readers only (WCAG 4.1.3). It stays empty until the reader changes a filter
+ * or the search (`edits` counts those changes), then reads `text` once 500 ms pass without another change, so a search
+ * is read out when typing pauses. A list that changes with Back or Forward is not read out: the line empties instead of
+ * keeping a count that no longer holds.
+ */
+export function FilterStatus({ text, edits }: { text: string; edits: number }) {
+  const [said, setSaid] = useState('')
+  const latest = useRef(text)
+  const waiting = useRef(false)
+  useEffect(() => {
+    latest.current = text
+    if (!waiting.current) setSaid('')
+  }, [text])
+  useEffect(() => {
+    if (!edits) return
+    // Emptied first, so the same count read again after another change is still announced.
+    waiting.current = true
+    setSaid('')
+    const timer = window.setTimeout(() => {
+      waiting.current = false
+      setSaid(latest.current)
+    }, 500)
+    return () => window.clearTimeout(timer)
+  }, [edits])
+  return (
+    <div aria-live="polite" aria-atomic="true" className="sr-only">
+      {said}
+    </div>
+  )
+}
+
 export function SuppressedPanel({ teamName, compact = false }: { teamName: string; compact?: boolean }) {
   return (
     // Gallup's quiet note: a gray band with one muted icon.

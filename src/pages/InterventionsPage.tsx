@@ -7,7 +7,7 @@ import { formatShortDate, plural } from '../lib/format'
 import { useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Card, Container, PageHeader, SearchField, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, Container, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { ConfidenceMeter, TierBadge, VerdictBadge } from '../components/ui/verdict'
 
@@ -87,11 +87,21 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
     else next.set(key, value)
     setParams(next, { replace: true })
   }
+  // The reader's own changes to the filters and the search, which the status line under them reads out (A11Y-06). The
+  // view tabs announce themselves.
+  const [edits, setEdits] = useState(0)
+  const edited = () => setEdits((n) => n + 1)
+  const filter = (key: 'unit' | 'type' | 'result', value: string) => {
+    edited()
+    setParam(key, value)
+  }
   const searchTeam = (v: string) => {
+    edited()
     setTeam(v)
     setParam('team', v.trim())
   }
   const showAll = () => {
+    edited()
     setTeam('')
     setParams({}, { replace: true })
   }
@@ -103,6 +113,8 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   const shown = filtered.filter((iv) => inView(iv, view.value))
   const filtering = unit !== 'all' || type !== 'all' || result !== 'all' || team.trim() !== ''
   const emptyText = filtering ? 'Change or clear the filters above, or show every intervention.' : view.empty.text
+  // What the status line reads once the reader's changes settle: how many interventions show, or the empty state's title.
+  const status = shown.length ? `${plural(shown.length, 'intervention')} shown` : view.empty.title
 
   return (
     <Container>
@@ -152,23 +164,25 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                 <Select
                   label="Result"
                   value={result}
-                  onChange={(v) => setParam('result', v)}
+                  onChange={(v) => filter('result', v)}
                   options={[{ value: 'all', label: 'All results' }, ...VERDICT_LABELS.map((l) => ({ value: l, label: l }))]}
                   className="w-full sm:w-56"
                 />
               )}
               {isHrbp && (
-                <Select label="Unit" value={unit} onChange={(v) => setParam('unit', v)} options={[{ value: 'all', label: 'All units' }, ...units.map((u) => ({ value: u, label: u }))]} className="w-full sm:w-48" />
+                <Select label="Unit" value={unit} onChange={(v) => filter('unit', v)} options={[{ value: 'all', label: 'All units' }, ...units.map((u) => ({ value: u, label: u }))]} className="w-full sm:w-48" />
               )}
               <Select
                 label="Intervention type"
                 value={type}
-                onChange={(v) => setParam('type', v)}
+                onChange={(v) => filter('type', v)}
                 options={[{ value: 'all', label: 'All types' }, ...types.map((t) => ({ value: t, label: t }))]}
                 className="w-full sm:w-56"
               />
             </div>
           </div>
+          {/* Outside the panel, so it stays put while the table and the empty state swap. */}
+          <FilterStatus text={status} edits={edits} />
           <div {...tabPanelProps(panelId, view.value)}>
             {shown.length === 0 ? (
               <EmptyState

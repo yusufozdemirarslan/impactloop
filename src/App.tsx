@@ -4,6 +4,7 @@ import { AuthProvider } from './components/layout/AuthContext'
 import { AppShell } from './components/layout/AppShell'
 import { RoleGate } from './components/layout/RoleGate'
 import { ToastProvider } from './components/ui/Toast'
+import { UnsavedChangesProvider } from './lib/unsaved'
 import HomePage from './pages/HomePage'
 import AskPage from './pages/AskPage'
 import InterventionsPage from './pages/InterventionsPage'
@@ -55,11 +56,14 @@ function SignedIn() {
 export default function App() {
   return (
     <ToastProvider>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/welcome" element={<WelcomePage />} />
-        <Route path="*" element={<SignedIn />} />
-      </Routes>
+      {/* Asks before a page change drops an editor's unsaved input (UX-03). */}
+      <UnsavedChangesProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/welcome" element={<WelcomePage />} />
+          <Route path="*" element={<SignedIn />} />
+        </Routes>
+      </UnsavedChangesProvider>
     </ToastProvider>
   )
 }

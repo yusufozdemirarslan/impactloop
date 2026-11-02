@@ -7,6 +7,7 @@ import { formatDate } from '../lib/format'
 import { logPrefill } from '../lib/logLink'
 import { deviceKind, useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
+import { useUnsavedChanges } from '../lib/unsaved'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { describedByProps, FieldError, goToField, invalidProps, useFocusAfterRender } from '../components/ui/fields'
@@ -47,6 +48,8 @@ type PreviewState = { data?: PreviewDto; loading: boolean; error?: string }
 
 const OTHER = 'Other'
 const WEEKS = [2, 3, 4, 5, 6, 7, 8]
+const DEFAULT_WEEKS = 4
+const DEFAULT_OWNER: Owner = 'Manager'
 // Gallup's field: the label in tracked capitals over a gray field with a 2 px rule (red while it has a problem).
 const labelCls = 'block text-2xs font-semibold uppercase tracking-kicker text-ink-soft'
 const hintCls = 'mt-1 block text-xs text-muted'
@@ -134,8 +137,8 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const [start, setStart] = useState(today)
   const [focus, setFocus] = useState(prefill.focus)
   const [outcome, setOutcome] = useState(prefill.outcome)
-  const [owner, setOwner] = useState<Owner>('Manager')
-  const [weeks, setWeeks] = useState(4)
+  const [owner, setOwner] = useState<Owner>(DEFAULT_OWNER)
+  const [weeks, setWeeks] = useState(DEFAULT_WEEKS)
   const [description, setDescription] = useState('')
   const [filling, setFilling] = useState(false)
   const [fillNote, setFillNote] = useState<string | null>(null)
@@ -152,6 +155,20 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const otherRef = useRef<HTMLInputElement>(null)
   const focusOther = useRef(false)
   const linkedRef = useRef<HTMLLabelElement>(null)
+
+  // Until it is saved, a field changed from what the form opened with (a link's values or the defaults) asks before the
+  // page changes (UX-03). The team search only narrows the list.
+  useUnsavedChanges(
+    type !== prefill.type ||
+      otherName.trim() !== prefill.otherName ||
+      [...teamIds].sort().join() !== [...prefill.teamIds].sort().join() ||
+      start !== today ||
+      focus !== prefill.focus ||
+      outcome !== prefill.outcome ||
+      owner !== DEFAULT_OWNER ||
+      weeks !== DEFAULT_WEEKS ||
+      description.trim() !== '',
+  )
 
   const option = menu.find((m) => m.type === type)
   // Chosen teams stay in view whatever is typed, so a selection never seems to disappear.
@@ -508,7 +525,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
               <select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))} className={controlCls(false)}>
                 {WEEKS.map((w) => (
                   <option key={w} value={w}>
-                    Every {w} weeks{w === 4 ? ' (default)' : ''}
+                    Every {w} weeks{w === DEFAULT_WEEKS ? ' (default)' : ''}
                   </option>
                 ))}
               </select>

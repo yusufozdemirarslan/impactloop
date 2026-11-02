@@ -6,6 +6,7 @@ import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, formatShortDate, plural } from '../lib/format'
 import { logLink, type LogLinkState } from '../lib/logLink'
 import { useTrack } from '../lib/metrics'
+import { useUnsavedChanges } from '../lib/unsaved'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
@@ -452,6 +453,8 @@ function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: 
   if (Number(weeks) !== iv.checkInWeeks) body.checkInWeeks = Number(weeks)
   if (isOther && name !== (iv.otherName ?? '')) body.otherName = name
   const dirty = Object.keys(body).length > 0
+  // A change not yet saved asks before the page changes (UX-03).
+  useUnsavedChanges(dirty)
   const locked = daysBetween(iv.loggedDate, meta.currentDate) > LOCK_DAYS
   // Save stays enabled unless it is busy: a correction that changes nothing says so instead (UX-06).
   const formMessage = error ?? (checked && !problems.start && !problems.name && !dirty ? NOTHING_TO_SAVE : null)
@@ -555,6 +558,8 @@ function StopForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: () 
   const { meta } = useAuth()
   const toast = useToast()
   const [date, setDate] = useState(meta.currentDate)
+  // A stop date changed from today asks before the page changes, until the stop is confirmed (UX-03).
+  useUnsavedChanges(date !== meta.currentDate)
   const [busy, setBusy] = useState(false)
   // A problem with the date (none chosen, or one the server refuses as outside the start date and today) is the date
   // field's: the field points at the message and takes focus. Any other failure takes focus itself (A11Y-07).

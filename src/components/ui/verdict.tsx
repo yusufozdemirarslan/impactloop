@@ -3,6 +3,7 @@ import { AlertTriangle, Flag, ThumbsDown, ThumbsUp } from 'lucide-react'
 import type { AnswerDto, Confidence, DiscussionDto, ResultLine, ShownAssessment } from '../../types'
 import { api, ApiError } from '../../lib/api'
 import { formatChange, formatDate, formatRange, quarterLabel } from '../../lib/format'
+import { useUnsavedChanges } from '../../lib/unsaved'
 import { wholeDates } from '../../lib/wholeDates'
 import { FieldError, invalidProps, useFocusAfterRender } from './fields'
 import { Button, Chip, cx, Eyebrow } from './primitives'
@@ -196,6 +197,8 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false 
   const [rated, setRated] = useState<'up' | 'down' | null>(rating === 'helpful' ? 'up' : rating === 'not-helpful' ? 'down' : null)
   const [flagging, setFlagging] = useState(false)
   const [reason, setReason] = useState('')
+  // A reason typed into the open flag form asks before the page changes, until the flag is sent (UX-03).
+  useUnsavedChanges(flagging && reason.trim() !== '')
   const [flagged, setFlagged] = useState(wasFlagged)
   // Set while a rating or flag request runs, so a second tap or click is ignored instead of sent again (UX-12). The
   // pressed button stays enabled, so keyboard focus stays on it.

@@ -6,6 +6,7 @@ import type { MetaDto, PlaybookDto, ReviewItemDto, RiskDto } from '../types'
 import { ROLE_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate, shortDay } from '../lib/format'
+import { useUnsavedChanges } from '../lib/unsaved'
 import { wholeDates } from '../lib/wholeDates'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
@@ -244,9 +245,13 @@ function ReviewForm({ item, action, onCancel, onSaved }: { item: ReviewItemDto; 
   // A correction too short to send keeps its message until it is long enough (UX-06).
   const [checked, setChecked] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Set once the review is saved: the answer then leaves the queue when it reloads, and its form holds nothing unsaved.
+  const [sent, setSent] = useState(false)
   const id = `review-${item.id}`
   const t = ACTION_TEXT[action]
   const correcting = action === 'correct'
+  // A note, or a corrected explanation changed from the answer's own, asks before the page changes until it is sent (UX-03).
+  useUnsavedChanges(!sent && (note.trim() !== '' || (correcting && text.trim() !== (item.query.explanation ?? '').trim())))
   const short = correcting && checked && text.trim().length < CORRECTION_MIN ? `Write the corrected explanation in at least ${CORRECTION_MIN} characters.` : null
   const textProblem = short ?? error
   const textField = useRef<HTMLTextAreaElement>(null)
@@ -268,6 +273,7 @@ function ReviewForm({ item, action, onCancel, onSaved }: { item: ReviewItemDto; 
         body: { action, explanation: action === 'correct' ? text.trim() : undefined, note: note.trim() || undefined },
       })
       toast(`${r.status}. The asker has a notice.`)
+      setSent(true)
       onSaved()
     } catch (err) {
       // A correction that fails the answer check comes back as a 400: it is shown under the text, which takes focus.
@@ -513,6 +519,8 @@ function Withdrawals() {
   const [type, setType] = useState('')
   const [fn, setFn] = useState('')
   const [reason, setReason] = useState('')
+  // The type and function the form opened with: the last ones chosen stay chosen after a withdrawal, and are not a change.
+  const [opened, setOpened] = useState({ type: '', fn: '' })
   const [busy, setBusy] = useState(false)
   // A reason too short to send keeps its message until it is long enough (UX-06).
   const [checked, setChecked] = useState(false)
@@ -530,6 +538,13 @@ function Withdrawals() {
   const functions = [...new Set(pb.data?.cells.map((c) => c.function) ?? [])]
   const pickedType = type || types[0] || ''
   const pickedFn = fn || functions[0] || ''
+  // An open form with a reason, or another type or function than it opened with, asks before the page changes until the
+  // entry is withdrawn (UX-03).
+  useUnsavedChanges(adding && (reason.trim() !== '' || pickedType !== opened.type || pickedFn !== opened.fn))
+  const open = () => {
+    setOpened({ type: pickedType, fn: pickedFn })
+    setAdding(true)
+  }
 
   const withdraw = async (e: FormEvent) => {
     e.preventDefault()
@@ -625,7 +640,7 @@ function Withdrawals() {
             </div>
           </form>
         ) : (
-          <Button ref={withdrawButton} size="sm" variant="secondary" className="mt-3" onClick={() => setAdding(true)} disabled={types.length === 0}>
+          <Button ref={withdrawButton} size="sm" variant="secondary" className="mt-3" onClick={open} disabled={types.length === 0}>
             Withdraw an entry
           </Button>
         )}
@@ -737,6 +752,8 @@ function RiskForm({ risk, onCancel, onSaved }: { risk: RiskDto; onCancel: () => 
   const [v, setV] = useState<RiskEdit>({ likelihood: risk.likelihood, harm: risk.harm, status: risk.status, lastTest: risk.lastTest, reviewDate: risk.reviewDate })
   const [busy, setBusy] = useState(false)
   const changes = Object.fromEntries((Object.keys(v) as (keyof RiskEdit)[]).filter((k) => v[k] !== risk[k]).map((k) => [k, v[k]]))
+  // A change not yet saved asks before the page changes (UX-03).
+  useUnsavedChanges(Object.keys(changes).length > 0)
   const statuses = RISK_STATUSES.includes(risk.status) ? RISK_STATUSES : [risk.status, ...RISK_STATUSES]
   const set = (k: keyof RiskEdit) => (value: string) => setV((x) => ({ ...x, [k]: value }))
   const saveButton = useRef<HTMLButtonElement>(null)

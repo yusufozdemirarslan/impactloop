@@ -7,6 +7,7 @@ import type { Confidence, SummariesDto, SummaryDto, VerdictLabel, Wording } from
 import { outcomeDef, VERDICT_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { andList, formatChange, formatDate, pct, shortDay } from '../lib/format'
+import { useUnsavedChanges } from '../lib/unsaved'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, ButtonLink, Chip, Container, cx, Eyebrow, linkButtonClass, PageHeader, Select, useFocusHandoff, type ChipTone } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
@@ -196,6 +197,8 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
     setS(summary)
   }
   const [draft, setDraft] = useState<Wording | null>(null)
+  // Wording edited and not yet saved asks before the page changes (UX-03).
+  useUnsavedChanges(draft !== null && PARTS.some((p) => draft[p] !== s.wording[p]))
   const [problems, setProblems] = useState<string[]>([])
   const [failure, setFailure] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)

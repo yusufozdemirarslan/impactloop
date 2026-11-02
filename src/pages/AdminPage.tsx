@@ -6,6 +6,7 @@ import type { AdminDataDto, AdminUsersDto, LoadCheck, Role } from '../types'
 import { LOAD_CHECKS, ROLE_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { andList, formatDate, plural, quarterLabel, shortDay } from '../lib/format'
+import { useUnsavedChanges } from '../lib/unsaved'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, useFocusHandoff } from '../components/ui/primitives'
 import { ErrorState, LoadingState } from '../components/ui/states'
@@ -247,7 +248,10 @@ function SitesAndTeams({ u }: { u: AdminUsersDto }) {
 function LinkEditor({ account, u, onCancel, onSaved }: { account: Account; u: AdminUsersDto; onCancel: () => void; onSaved: () => void }) {
   const toast = useToast()
   const isHrbp = account.role === 'hrbp'
-  const [picked, setPicked] = useState(() => new Set(isHrbp ? account.unitIds : account.teamIds))
+  const linked = isHrbp ? account.unitIds : account.teamIds
+  const [picked, setPicked] = useState(() => new Set(linked))
+  // Units or teams picked differently from the account's own ask before the page changes, until the links are saved (UX-03).
+  useUnsavedChanges(picked.size !== linked.length || linked.some((id) => !picked.has(id)))
   const [busy, setBusy] = useState(false)
   const save = async () => {
     setBusy(true)

@@ -6,6 +6,7 @@ import type { NotificationsDto, Role } from '../../types'
 import { ROLE_LABELS } from '../../types'
 import { api, ApiError, useApi } from '../../lib/api'
 import { formatDate, formatShortDate, plural } from '../../lib/format'
+import { cancelLeave, confirmLeave } from '../../lib/unsaved'
 import { wholeDates } from '../../lib/wholeDates'
 import { useAuth } from './AuthContext'
 import { Wordmark } from './Logo'
@@ -44,8 +45,11 @@ function RoleSwitch() {
     wasBusy.current = busy
   }, [busy])
   const apply = () => {
+    // The switch reloads the app, so unsaved input on the page asks first, before the server changes the role (UX-03).
+    if (!confirmLeave()) return
     setBusy(true)
     switchRole(choice).catch((e: unknown) => {
+      cancelLeave()
       setBusy(false)
       setChoice(user.role)
       toast(e instanceof ApiError ? e.message : 'The role could not be switched. Check your connection and try again.', 'error')
@@ -239,7 +243,13 @@ function UserMenu() {
           <p className="text-sm text-muted">{user.roleLabel}</p>
           <p className="mt-2 text-sm text-ink-soft">{user.scope}</p>
           <p className="mt-4 text-sm text-ink-soft">ImpactLoop information never feeds ratings, rankings, or pay.</p>
-          <button onClick={signOut} className="mt-2 inline-flex min-h-6 items-center text-sm font-semibold text-brand-strong transition-colors hover:text-brand-hover hover:underline active:text-brand-hover active:underline">
+          {/* Unsaved input on the page asks first, before the server signs out (UX-03). */}
+          <button
+            onClick={() => {
+              if (confirmLeave()) void signOut()
+            }}
+            className="mt-2 inline-flex min-h-6 items-center text-sm font-semibold text-brand-strong transition-colors hover:text-brand-hover hover:underline active:text-brand-hover active:underline"
+          >
             Sign out
           </button>
         </div>

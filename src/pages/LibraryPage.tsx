@@ -6,6 +6,7 @@ import type { LibraryDto } from '../types'
 import { measureName, outcomeDef } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { plural } from '../lib/format'
+import { useUnsavedChanges } from '../lib/unsaved'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
 import { Button, ButtonLink, Card, CardHeader, Container, cx, Eyebrow, KeyValue, PageHeader, tabPanelProps, Tabs, useFocusHandoff } from '../components/ui/primitives'
@@ -159,6 +160,8 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
   // Once Save entry has been pressed, the editor is checked again as it changes, so a message goes once it is dealt with.
   const [checked, setChecked] = useState(false)
   const changed = title.trim() !== e.title || body.trim() !== e.body
+  // An open editor with a change not yet saved asks before the page changes (UX-03).
+  useUnsavedChanges(editing && changed)
   const problems = {
     title: title.trim().length < TITLE_MIN ? `Give the entry a title of at least ${TITLE_MIN} characters.` : null,
     text: body.trim().length < TEXT_MIN ? `Write at least ${TEXT_MIN} characters of text.` : null,

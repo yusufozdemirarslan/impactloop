@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, Loader2, Plus } from 'lucide-react'
 import { measureName, type MenuDto } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate } from '../lib/format'
+import { useUnsavedChanges } from '../lib/unsaved'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
 import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, useFocusHandoff } from '../components/ui/primitives'
@@ -270,6 +271,15 @@ function OptionForm({
   const [definitionOfDone, setDefinitionOfDone] = useState(option?.definitionOfDone ?? '')
   const [focusItem, setFocusItem] = useState<string>(option?.focusItem ?? '')
   const [outcome, setOutcome] = useState(option?.outcome ?? '')
+  // A field changed from what the form opened with (an option's own values, or empty) asks before the page changes, until
+  // the option is saved (UX-03).
+  useUnsavedChanges(
+    type.trim() !== '' ||
+      description.trim() !== (option?.description ?? '') ||
+      definitionOfDone.trim() !== (option?.definitionOfDone ?? '') ||
+      focusItem !== (option?.focusItem ?? '') ||
+      outcome !== (option?.outcome ?? ''),
+  )
   // The field whose problem the last save found: its message shows under it until that field is fixed (A11Y-07).
   const [problemAt, setProblemAt] = useState<OptionField | null>(null)
   // What the server said about the last save.

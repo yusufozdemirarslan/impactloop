@@ -5,7 +5,7 @@ description: Launch ImpactLoop locally from a clean clone in PowerShell (install
 
 # Run ImpactLoop
 
-Requires Node.js 22.12 or later and Git. All commands are PowerShell, from the repo root.
+Tested on Node.js 24 LTS (22.12 or later; `.nvmrc`) and needs Git. All commands are PowerShell, from the repo root.
 
 1. Install, create `.env`, migrate, seed data and accounts, and download test browsers:
    ```powershell

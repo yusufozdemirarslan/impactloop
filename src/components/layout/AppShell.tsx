@@ -387,6 +387,21 @@ function focusPageTitle(main: HTMLElement) {
   return stop
 }
 
+/**
+ * Skip to content moves focus to the main content itself instead of following its "#main" link: a link to a fragment
+ * adds a history entry the router did not make, and Back into that entry would drop unsaved input without asking
+ * (UX-03). main holds its tabindex only until it loses focus, as a page title does, so Tab never stops on it.
+ */
+function skipToContent(main: HTMLElement) {
+  if (!main.hasAttribute('tabindex')) {
+    main.setAttribute('tabindex', '-1')
+    main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true })
+  }
+  main.focus({ preventScroll: true })
+  // Where the link would have scrolled: the content's top, just below the sticky header (scroll-padding-top).
+  main.scrollIntoView()
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const { pathname } = useLocation()
@@ -407,7 +422,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [pathname, user.screens])
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-sm focus:bg-canvas focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:shadow-pop">
+      <a
+        href="#main"
+        onClick={(e) => {
+          if (!main.current) return
+          e.preventDefault()
+          skipToContent(main.current)
+        }}
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-sm focus:bg-canvas focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:shadow-pop"
+      >
         Skip to content
       </a>
       <UtilityBar />

@@ -1,8 +1,9 @@
 // Unsaved changes (UX-03): leaving a page while an editor holds input that is not saved asks first, in the browser's own
-// confirm dialog. Cancel keeps the page and its input; OK leaves. A link, Back, a role switch and Sign out each ask once
-// (the full page load after a role switch or Sign out does not ask again), reload and closing the tab ask through the
-// browser's own question, and a form left as it opened, or changed back, leaves without asking. Every dialog is answered
-// by the test (Playwright would otherwise cancel a confirm itself), and nothing is saved.
+// confirm dialog. Cancel keeps the page and its input; OK leaves. A link, Back (also to a page where Skip to content was
+// used), a role switch and Sign out each ask once (the full page load after a role switch or Sign out does not ask
+// again), reload and closing the tab ask through the browser's own question, and a form left as it opened, or changed
+// back, leaves without asking. Every dialog is answered by the test (Playwright would otherwise cancel a confirm
+// itself), and nothing is saved.
 import type { Page } from '@playwright/test'
 import { expect, signIn, test } from './fixtures'
 import { serveDraftSummary, storeAnswer } from './helpers'
@@ -113,6 +114,28 @@ test('Back from a changed form asks first: Cancel stays, OK goes back', async ({
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Your teams’ interventions' })).toBeVisible()
   expect(dialogs.seen).toEqual([LEAVE, LEAVE])
+})
+
+test('Back to a page where Skip to content was used asks too: the skip moves focus into the page and adds no history entry', async ({ page }) => {
+  await signIn(page, 'sam')
+  await expect(page.getByRole('heading', { level: 1, name: 'Your teams’ interventions' })).toBeVisible()
+  // A "#main" entry would carry none of the router's history state, so Back into it could not be held.
+  await page.getByRole('link', { name: 'Skip to content' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('main')).toBeFocused()
+  expect(new URL(page.url()).hash).toBe('')
+  await page.keyboard.press('Tab')
+  await expect(page.locator('main :focus')).toHaveCount(1)
+
+  await page.getByTitle('Log intervention').click()
+  await expect(page).toHaveURL(/\/log$/)
+  const dialogs = answerDialogs(page)
+  const coaching = page.getByRole('radio', { name: /^Coaching/ })
+  await coaching.check()
+  await page.goBack()
+  await expect.poll(() => dialogs.seen).toEqual([LEAVE])
+  await expect(page).toHaveURL(/\/log$/)
+  await expect(coaching).toBeChecked()
 })
 
 test('a role switch from a changed form asks once: Cancel keeps the role and the input, OK switches with no second question', async ({ page }) => {

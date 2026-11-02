@@ -4,7 +4,7 @@ Intervention-effectiveness agent for the Gallup-sponsored GWSB case competition.
 
 ## Stack
 
-- Front end: Vite, React 19, TypeScript, Tailwind CSS v4 (tokens in `src/styles/theme.css`), React Router (BrowserRouter), Recharts.
+- Front end: Vite, React 19, TypeScript, Tailwind CSS v4 (tokens in `src/styles/theme.css`), React Router's data router (`createBrowserRouter`, D14, D75), Recharts.
 - Server: Express 5 in TypeScript (`tsx`), Passport local + express-session (SQLite store), bcrypt.
 - Data: Prisma 7 over SQLite (`DATABASE_URL`, `db/schema.prisma`, migrations in `db/migrations`).
 - AI: the group's Azure OpenAI sandbox (`LLM_MODEL=gpt-5.4`, fallback `gpt-5`), Chat Completions with tools.
@@ -16,12 +16,12 @@ Intervention-effectiveness agent for the Gallup-sponsored GWSB case competition.
 - `server/routes/`, `server/services/`, `server/auth.ts`, `server/scope.ts`: API, access control and data scope.
 - `server/data/` and `data/`: seeded synthetic data generator, CSVs, prepared quarters, `ground_truth.json`, reference content.
 - `shared/`: domain constants and API types used by server and client. `src/`: the React app.
-- `tests/unit`, `tests/integration`, `tests/live`, `tests/e2e`, `tests/parity` (looks-only parity: frozen ARIA snapshots, control inventories and axe results); `scripts/` for setup, data, model and verification commands; `design-review/` for the redesign's screenshot and Gallup reference scripts.
-- `.claude/skills/`: `verify`, `run-impactloop`, `synthetic-data`, `webapp-testing`, `gallup-design-system`, `web-design-guidelines`.
+- `tests/unit`, `tests/integration`, `tests/live`, `tests/e2e`, `tests/parity` (parity records: ARIA snapshots, control inventories and axe results, re-recorded only for the screens an approved change touches, D63); `scripts/` for setup, data, model and verification commands; `design-review/` for the redesign's screenshot and Gallup reference scripts and its before and after results (`BASELINE.md`, `RESULTS.md`).
+- `.claude/skills/`: `verify`, `run-impactloop`, `synthetic-data`, `webapp-testing`, `gallup-design-system`, `web-design-guidelines`, `pm-ux-audit`.
 
 ## Commands
 
-`npm run setup` · `npm run dev` · `npm start` · `npm run reset-db` · `npm test` · `npm run verify:full` · `npm run test:parity` · `npm run design:shoot` · `npm run data:generate` / `data:verify` · `npm run llm:smoke` · `npm run eval` · `npm run ai:spend`
+`npm run setup` · `npm run dev` · `npm start` · `npm run reset-db` · `npm test` · `npm run verify:full` · `npm run test:parity` · `npm run parity:rerecord` · `npm run design:shoot` · `npm run data:generate` / `data:verify` · `npm run llm:smoke` · `npm run eval` · `npm run ai:spend`
 
 ## Hard rules
 

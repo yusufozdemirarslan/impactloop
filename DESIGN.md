@@ -40,6 +40,8 @@ All values were measured on Gallup's sites unless marked otherwise.
 | `canvas` | `#ffffff` | Page | gallup.com |
 | `surface` | `#f1f1f1` | Bands, form fields, quiet panels, row hover | gallup.com bands and inputs |
 | `utility` | `#1a1a1a` | Toasts | gallup.com dark bands |
+| `on-dark` | `#ffffff` | Text on dark fills: toasts, Home's green band, the avatar's initials, the unread count | existing ImpactLoop token |
+| `on-dark-muted` | `#c9c9c9` | Quieter text on a dark fill: the toast's dismiss button at rest | existing ImpactLoop token |
 | `brand` | `#009d4e` | Gallup green: primary buttons, active rules, focus ring | gallup.com buttons and rules |
 | `brand-strong` | `#00754a` | Green text: links, kickers | gallup.com green text |
 | `brand-hover` | `#006030` | Pressed or hovered green text | existing ImpactLoop token |

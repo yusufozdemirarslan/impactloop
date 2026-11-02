@@ -17,7 +17,7 @@ Run from the repo root in PowerShell.
   npm run verify:full
   ```
 
-Both print a PASS/FAIL table and exit non-zero on any failure. Step 1 resets a scratch database, `db/verify-scratch.db` (`VERIFY_DATABASE_URL` picks another), never `db/impactloop.db`, so your local data survives. Only the full check's live-model end-to-end tests get a retry (one, for an AI service failure: a retried question gets its stored answer back, so a wrong answer fails again, but a withheld answer is never stored, so the retry asks the model again); everything else runs once.
+Both print a PASS/FAIL table and exit non-zero on any failure. Step 1 resets a scratch database, `db/verify-scratch.db` (`VERIFY_DATABASE_URL` picks another), never `db/impactloop.db`, so your local data survives. Every step runs without `PARITY_UPDATE` (a parity re-record left in the shell), so the parity step compares and never re-records; only `npm run parity:rerecord` records (D63). Only the full check's live-model end-to-end tests get a retry (one, for an AI service failure: a retried question gets its stored answer back, so a wrong answer fails again, but a withheld answer is never stored, so the retry asks the model again); everything else runs once.
 
 ## Before a long run
 

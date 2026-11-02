@@ -13,6 +13,8 @@ The repo has no remote. On November 1, 2026, before the open-issues fixes, two b
 
 Both files are still only on this computer. Copy them off the PC, to a USB drive, another disk or a manual cloud upload of the two files, and make new ones after each milestone (the merge, the release).
 
+A third file in the same folder, `impactloop-db-before-eng11.db`, is `db/impactloop.db` as it was on November 2, 2026, before ENG-11 added the approved example leadership summary to it (nothing else in that database changed). To go back, stop the app and copy it over `db/impactloop.db`.
+
 **Restore from the backups:**
 
 ```powershell
@@ -41,8 +43,12 @@ git switch -c restore-pre-gallup pre-gallup-ui
 git switch -c restore-pre-open-issues pre-open-issues
 ```
 
-**Undo just the last step on the redesign branch:**
+**Undo the redesign's final polish in one file** (`1602497`, the redesign's last change to the app):
 
 ```bash
-git revert HEAD
+git restore --source 1602497^ -- <file>
 ```
+
+The file goes back to how it was before that commit. On `open-issues`, later fixes to the same file go with it, so read `git diff` before committing.
+
+**After the merge (ENG-09, D71):** the redesign and the open-issues fixes reach `main` together in the second `--no-ff` merge commit, after the UX-audit merge. `git revert -m 1 <that merge commit>` on `main` undoes both in one step and keeps the UX-audit merge.

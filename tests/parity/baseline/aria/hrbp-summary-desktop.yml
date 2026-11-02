@@ -39,10 +39,9 @@
   - button "Print"
   - article:
     - paragraph: Leadership summary · Q3 2026
-    - text: Synthetic data
     - 'heading "Engagement interventions: what was tried and what followed" [level=1]'
     - paragraph: Ashford Center, Bellmont Center, Carrow Center and Dunmore Center · 48 teams · 85 interventions started on 47 teams by the end of Q3 2026, with verdicts as of that quarter
-    - text: Approved · frozen Approved October 26, 2026 by Jordan Ellery
+    - text: Frozen Approved October 26, 2026 by Jordan Ellery
     - region "Verdict counts":
       - paragraph: "15"
       - paragraph: teams with a meaningful improvement

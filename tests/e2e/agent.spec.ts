@@ -6,7 +6,7 @@ import { askQuestion } from './helpers'
 
 test.describe('live model', { tag: '@live' }, () => {
   // One retry, for an AI service failure. Any answer but a withheld one comes back from the cache on the retry (FR-19),
-  // so a clarifying or misrouted answer still fails; a withheld answer is not stored, so the retry asks again (the eval
+  // so an answer of the wrong type still fails; a withheld answer is never reused, so the retry asks again (the eval
   // counts those).
   test.describe.configure({ retries: 1 })
 

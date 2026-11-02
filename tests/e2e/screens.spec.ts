@@ -106,6 +106,17 @@ test.describe('phone width', () => {
       await recommendation.locator('xpath=ancestor::table[1]/..').evaluate((box, x) => box.scrollTo({ left: x }), left)
       await across(recommendation, `Recommendation, with the table scrolled to ${left}`)
     }
+    // Scrolled to the end, the column before it keeps a gap from its rule, as the columns keep between them.
+    const gap = await recommendation.evaluate((th) => {
+      let right = 0
+      for (const cell of th.closest('table')!.querySelectorAll('tr > :nth-last-child(2)')) {
+        const range = document.createRange()
+        range.selectNodeContents(cell)
+        for (const r of range.getClientRects()) if (r.width) right = Math.max(right, r.right)
+      }
+      return th.getBoundingClientRect().left - right
+    })
+    expect(gap, 'the outcome change column runs into the rule of the pinned column').toBeGreaterThanOrEqual(12)
 
     // Team results: the change column's header drops "(last quarter)" from view, and keeps it in its name.
     await page.goto('/teams/C')

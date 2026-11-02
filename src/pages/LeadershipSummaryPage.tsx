@@ -477,8 +477,8 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         <h2 className="font-serif text-2xl">What improved, what did not, and what to do next</h2>
         <div className="mt-3">{words('results')}</div>
         {/* On phones the table scrolls edge to edge, so the cut falls at the screen edge, and Recommendation stays pinned to
-            that edge (UX-02): its own right padding takes the place of the box's, so nothing shows beside it. A wider
-            Verdicts column keeps its counts to three lines. */}
+            that edge (UX-02): its own right padding takes the place of the box's, so nothing shows beside it, and the
+            column before it keeps a gap from its rule. A wider Verdicts column keeps its counts to three lines. */}
         <ScrollRegion label="Results by intervention type" className="-mx-6 mt-5 pl-6 sm:mx-0 sm:pl-0">
           <table className="w-full min-w-160 text-left text-sm">
             <thead className="border-b border-ink align-bottom text-xs text-ink">
@@ -486,7 +486,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
                 <th className="py-2 pr-4 font-semibold">Intervention type</th>
                 <th className="py-2 pr-4 font-semibold">Verdicts</th>
                 <th className="py-2 pr-4 font-semibold">Tiers · confidence</th>
-                <th className="py-2 text-right font-semibold">Outcome change vs similar teams</th>
+                <th className="py-2 text-right font-semibold max-sm:pr-4">Outcome change vs similar teams</th>
                 <th className="py-2 pl-6 font-semibold max-sm:sticky max-sm:right-0 max-sm:bg-canvas max-sm:pr-6 max-sm:shadow-edge-l">Recommendation</th>
               </tr>
             </thead>
@@ -615,7 +615,7 @@ function ResultRow({ t }: { t: TypeFacts }) {
         {t.tiers.length === 1 ? `Tier ${t.tiers[0]}` : `Tiers ${andList(t.tiers.map(String))}`}
         {confidences.length > 0 && <span className="block text-xs text-muted">{andList(confidences)} confidence</span>}
       </td>
-      <td className="tabular py-3 text-right text-ink">
+      <td className="tabular py-3 text-right text-ink max-sm:pr-4">
         {oc ? (
           <>
             {formatChange(oc.value, outcomeDef(oc.measure)?.decimals ?? 1, oc.unit)}

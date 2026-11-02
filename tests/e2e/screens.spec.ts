@@ -133,6 +133,28 @@ test.describe('phone width', () => {
     expect(wide, 'the accounts table scrolls sideways').toBeLessThanOrEqual(room)
   })
 
+  test('on narrower phones too, each intervention and the result under it end within the screen, beside the pinned Team column (UX-02)', async ({ page }) => {
+    await signIn(page, 'jordan')
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto('/interventions')
+      const table = page.locator('main table')
+      await expect(table.locator('tbody tr').first()).toBeVisible()
+      // Every line of each Intervention cell, the result included, ends inside the box the table scrolls in.
+      const cut = await table.evaluate((t) => {
+        const edge = t.parentElement!.getBoundingClientRect().right
+        const out = new Set<string>()
+        for (const cell of t.querySelectorAll('tbody tr > td:first-of-type')) {
+          const range = document.createRange()
+          range.selectNodeContents(cell)
+          for (const r of range.getClientRects()) if (r.width && r.right > edge + 0.5) out.add(cell.textContent!.trim().slice(0, 60))
+        }
+        return [...out]
+      })
+      expect(cut, `at ${width} px, cut off at the screen's edge`).toEqual([])
+    }
+  })
+
   test('/ask puts the question box on the first screen, before the suggested questions', async ({ page }) => {
     await signIn(page, 'sam')
     await expectScreen(page, '/ask')

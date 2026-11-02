@@ -8,7 +8,7 @@ import { formatShortDate, plural } from '../lib/format'
 import { useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Card, Container, cx, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, Container, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { ConfidenceMeter, TierBadge, VerdictBadge } from '../components/ui/verdict'
 
@@ -212,12 +212,14 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                   <table className="w-full min-w-240 text-left text-sm">
                     <thead className="border-b border-ink align-bottom text-xs text-ink">
                       <tr>
-                        <th scope="col" className="sticky left-0 z-10 bg-canvas py-3 pl-0 pr-3 font-semibold max-sm:shadow-edge-r">
+                        {/* On phones the pinned Team column takes only its names' width and the Intervention column the rest
+                            of the screen, so each intervention, and the result under it, stays in view at any phone width
+                            (9rem: the page's gutters and the widest Team column, less the cell's right padding, with a few
+                            pixels to spare); the other columns take the rest of the table's width. */}
+                        <th scope="col" className="sticky left-0 z-10 bg-canvas py-3 pl-0 pr-3 font-semibold max-sm:w-px max-sm:shadow-edge-r">
                           Team
                         </th>
-                        {/* On phones a set width keeps each intervention, and the result under it, in view beside the pinned
-                            Team column; the other columns take the rest of the table's width. */}
-                        <th scope="col" className="px-3 py-3 font-semibold max-sm:w-58">
+                        <th scope="col" className="px-3 py-3 font-semibold max-sm:w-[calc(100vw-9rem)]">
                           Intervention
                         </th>
                         <th scope="col" className="px-3 py-3 font-semibold">
@@ -258,9 +260,10 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                                 {iv.loggedDuringUse ? `Categorized as ${iv.playbookCategory}; logged during use, so not in the playbook` : `In the playbook as ${iv.playbookCategory}`}
                               </div>
                             )}
-                            {/* Phones show the result here, under the name, instead of in its own column far off-screen (UX-02). */}
-                            <div className="mt-2 sm:hidden">
-                              <ResultBlock a={iv.assessment} narrow />
+                            {/* Phones show the result here, under the name, instead of in its own column far off-screen (UX-02).
+                                Its labels wrap, as on Ask, so it never needs more width than the screen leaves it. */}
+                            <div className="mt-2 sm:hidden [&_span]:whitespace-normal">
+                              <ResultBlock a={iv.assessment} />
                             </div>
                           </td>
                           <td className="px-3 py-4 text-ink">
@@ -301,13 +304,13 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
 
 /**
  * A row's current result: its verdict or state, tier, next step and confidence. The Current result column shows it from
- * 640 px; phones show it under the intervention's name, where `narrow` lets the tier's name wrap (UX-02).
+ * 640 px; phones show it under the intervention's name (UX-02).
  */
-function ResultBlock({ a, narrow = false }: { a: ShownAssessment; narrow?: boolean }) {
+function ResultBlock({ a }: { a: ShownAssessment }) {
   return (
     <>
       <VerdictBadge a={a} size="sm" />
-      <div className={cx('mt-1', narrow && '[&>span]:whitespace-normal')}>
+      <div className="mt-1">
         <TierBadge a={a} />
       </div>
       {/* A verdict's next step, as on Home, so the list shows what to expand or stop without opening each row (F-05). */}

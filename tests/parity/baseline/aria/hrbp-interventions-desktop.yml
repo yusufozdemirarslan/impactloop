@@ -41,7 +41,7 @@
   - tablist "Result filter":
     - tab "All 85" [selected]
     - tab "With a verdict 53"
-    - tab "No verdict yet 21"
+    - tab "No verdict yet 25"
     - tab "Needs attention 13"
     - tab "Stopped or final 32"
   - text: Team

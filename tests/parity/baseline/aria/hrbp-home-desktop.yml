@@ -129,16 +129,16 @@
   - heading "Needs attention" [level=2]
   - list:
     - listitem:
-      - link "1 overdue check-in Work-schedule redesign on Team DD, started Feb 2, 2026. Completion stays unknown until it is recorded.":
+      - link "1 overdue check-in Work-schedule redesign on Team DD, started Feb 2, 2026.":
         - /url: /check-ins?intervention=IL-0985
     - listitem:
       - link "4 overdue check-ins Recognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.":
         - /url: /check-ins?intervention=IL-1050
     - listitem:
-      - link "1 overdue check-in Recognition routine on Team MM, started Jan 26, 2026. Completion stays unknown until it is recorded.":
+      - link "1 overdue check-in Recognition routine on Team MM, started Jan 26, 2026.":
         - /url: /check-ins?intervention=IL-0982
     - listitem:
-      - link "1 overdue check-in Workload rebalancing on Team N, started Apr 13, 2026. Completion stays unknown until it is recorded.":
+      - link "1 overdue check-in Workload rebalancing on Team N, started Apr 13, 2026.":
         - /url: /check-ins?intervention=IL-1000
     - listitem:
       - link "1 overdue check-in Coaching on Team YY, started Jul 13, 2026. Completion stays unknown until it is recorded.":

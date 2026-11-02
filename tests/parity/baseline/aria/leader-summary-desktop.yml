@@ -81,37 +81,13 @@
           - columnheader "Mixed result"
           - columnheader "Decline"
       - rowgroup:
-        - row "Weekly one-on-ones 2 5 0 1":
-          - rowheader "Weekly one-on-ones"
-          - cell "2"
-          - cell "5"
-          - cell "0"
-          - cell "1"
         - row "Recognition routine 5 5 0 0":
           - rowheader "Recognition routine"
           - cell "5"
           - cell "5"
           - cell "0"
           - cell "0"
-        - row "Coaching 4 5 1 0":
-          - rowheader "Coaching"
-          - cell "4"
-          - cell "5"
-          - cell "1"
-          - cell "0"
-        - row "Workload rebalancing 3 5 0 1":
-          - rowheader "Workload rebalancing"
-          - cell "3"
-          - cell "5"
-          - cell "0"
-          - cell "1"
-        - row "Work-schedule redesign 4 8 0 1":
-          - rowheader "Work-schedule redesign"
-          - cell "4"
-          - cell "8"
-          - cell "0"
-          - cell "1"
-    - paragraph: Verdicts per type, for types with verdicts from at least 4 teams.
+    - paragraph: Verdicts per type, where each count covers at least 4 teams and no smaller group can be worked out.
     - heading "What improved, what did not, and what to do next" [level=2]
     - paragraph: Meaningful improvements coincided with interventions on 15 teams, alongside results that showed no meaningful change.
     - table:
@@ -123,9 +99,9 @@
           - columnheader "Outcome change vs similar teams"
           - columnheader "Recommendation"
       - rowgroup:
-        - row "Weekly one-on-ones 2 meaningful improvement, 5 no meaningful change, 1 decline from 8 teams Tiers 2 and 3 Moderate and Low confidence −23.4 pp voluntary turnover Keep testing":
+        - row "Weekly one-on-ones Not shown, so smaller groups cannot be worked out Tiers 2 and 3 Moderate and Low confidence −23.4 pp voluntary turnover Keep testing":
           - cell "Weekly one-on-ones"
-          - cell "2 meaningful improvement, 5 no meaningful change, 1 decline from 8 teams"
+          - cell "Not shown, so smaller groups cannot be worked out"
           - cell "Tiers 2 and 3 Moderate and Low confidence"
           - cell "−23.4 pp voluntary turnover"
           - cell "Keep testing"
@@ -135,21 +111,21 @@
           - cell "Tiers 2 and 3 High, Moderate and Low confidence"
           - cell "+1.5 pts productivity"
           - cell "Keep testing"
-        - row "Coaching 4 meaningful improvement, 5 no meaningful change, 1 mixed result from 10 teams Tiers 2 and 3 High, Moderate and Low confidence Fewer than 4 Tier 3 teams Keep testing":
+        - row "Coaching Not shown, so smaller groups cannot be worked out Tiers 2 and 3 High, Moderate and Low confidence Fewer than 4 Tier 3 teams Keep testing":
           - cell "Coaching"
-          - cell "4 meaningful improvement, 5 no meaningful change, 1 mixed result from 10 teams"
+          - cell "Not shown, so smaller groups cannot be worked out"
           - cell "Tiers 2 and 3 High, Moderate and Low confidence"
           - cell "Fewer than 4 Tier 3 teams"
           - cell "Keep testing"
-        - row "Workload rebalancing 3 meaningful improvement, 5 no meaningful change, 1 decline from 9 teams Tiers 2 and 3 High, Moderate and Low confidence −11.5 pp voluntary turnover Keep testing":
+        - row "Workload rebalancing Not shown, so smaller groups cannot be worked out Tiers 2 and 3 High, Moderate and Low confidence −11.5 pp voluntary turnover Keep testing":
           - cell "Workload rebalancing"
-          - cell "3 meaningful improvement, 5 no meaningful change, 1 decline from 9 teams"
+          - cell "Not shown, so smaller groups cannot be worked out"
           - cell "Tiers 2 and 3 High, Moderate and Low confidence"
           - cell "−11.5 pp voluntary turnover"
           - cell "Keep testing"
-        - row "Work-schedule redesign 4 meaningful improvement, 8 no meaningful change, 1 decline from 13 teams Tiers 2 and 3 High, Moderate and Low confidence −0.3 pp absenteeism Keep testing":
+        - row "Work-schedule redesign Not shown, so smaller groups cannot be worked out Tiers 2 and 3 High, Moderate and Low confidence −0.3 pp absenteeism Keep testing":
           - cell "Work-schedule redesign"
-          - cell "4 meaningful improvement, 8 no meaningful change, 1 decline from 13 teams"
+          - cell "Not shown, so smaller groups cannot be worked out"
           - cell "Tiers 2 and 3 High, Moderate and Low confidence"
           - cell "−0.3 pp absenteeism"
           - cell "Keep testing"

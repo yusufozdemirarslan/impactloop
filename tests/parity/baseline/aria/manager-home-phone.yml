@@ -125,7 +125,7 @@
           - cell "Meaningful improvement"
           - cell "Logged since Q4 2025 survey 100% of check-ins on time"
           - cell "0"
-        - 'row "Team G Ashford Center · Customer service Other: Weekly team huddle Recognition routine Completion unknown Completion unknown Logged since Q4 2025 survey 94% of check-ins on time 4"':
+        - 'row "Team G Ashford Center · Customer service Other: Weekly team huddle Recognition routine Carried out No meaningful change Logged since Q4 2025 survey 94% of check-ins on time 4"':
           - rowheader "Team G Ashford Center · Customer service":
             - link "Team G":
               - /url: /teams/G
@@ -135,8 +135,8 @@
               - /url: /interventions/IL-0995
             - link "Recognition routine":
               - /url: /interventions/IL-1050
-          - cell "Completion unknown"
-          - cell "Completion unknown"
+          - cell "Carried out"
+          - cell "No meaningful change"
           - cell "Logged since Q4 2025 survey 94% of check-ins on time"
           - cell "4"
 - contentinfo:

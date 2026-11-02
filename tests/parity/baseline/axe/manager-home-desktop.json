@@ -6,14 +6,5 @@
   "targets": [
    ".py-1"
   ]
- },
- {
-  "id": "target-size",
-  "impact": "serious",
-  "nodes": 2,
-  "targets": [
-   ".text-\\[13px\\].block[href=\"/interventions/IL-0995\"]",
-   "a[href=\"/interventions/IL-1050\"]"
-  ]
  }
 ]

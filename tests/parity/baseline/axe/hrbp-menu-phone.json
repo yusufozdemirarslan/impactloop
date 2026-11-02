@@ -6,22 +6,5 @@
   "targets": [
    ".py-1"
   ]
- },
- {
-  "id": "target-size",
-  "impact": "serious",
-  "nodes": 10,
-  "targets": [
-   "button[aria-label=\"Edit Weekly one-on-ones\"]",
-   "button[aria-label=\"Retire Weekly one-on-ones\"]",
-   "button[aria-label=\"Edit Recognition routine\"]",
-   "button[aria-label=\"Retire Recognition routine\"]",
-   "button[aria-label=\"Edit Coaching\"]",
-   "button[aria-label=\"Retire Coaching\"]",
-   "button[aria-label=\"Edit Workload rebalancing\"]",
-   "button[aria-label=\"Retire Workload rebalancing\"]",
-   "button[aria-label=\"Edit Work-schedule redesign\"]",
-   "button[aria-label=\"Retire Work-schedule redesign\"]"
-  ]
  }
 ]

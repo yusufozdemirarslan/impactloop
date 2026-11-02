@@ -190,6 +190,32 @@ describe('R-13 Ask conversations', () => {
     expect(sent).not.toContain(r.explanation)
   })
 
+  it('never carries a retracted answer’s correction to a fresh answer to the same question, on screen or for the AI (UX-01)', async () => {
+    const q = 'Did workload rebalancing on Team E work?'
+    const a = await ask(jordan, q)
+    const item = await flag(jordan, a.id)
+    const fixed = 'This result is learning about the intervention, not about the manager, and the team decides what to do next.'
+    expect((await reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation: fixed })).status).toBe(200)
+    // Flagged again, then retracted: the corrected answer is withdrawn as a whole.
+    await flag(jordan, a.id)
+    expect((await reviewer.post(`/api/review/${item.id}`, { action: 'retract' })).status).toBe(200)
+
+    // The same question again: storage holds only the withdrawn answer, so the AI answers afresh (FR-19).
+    const again = await ask(jordan, q)
+    expect(again).toMatchObject({ fromCache: false, explanationSource: 'ai' })
+    expect(again.explanation).not.toBe(fixed)
+    const turn = (await history(jordan, again.conversationId)).turns[0]
+    expect(turn).toMatchObject({ id: again.id, retracted: false, explanation: again.explanation, explanationSource: 'ai' })
+    expect(JSON.stringify(await history(jordan, again.conversationId))).not.toContain(fixed)
+
+    // Its follow-up gives the AI the fresh answer, never the withdrawn correction.
+    const from = llm.calls.length
+    await ask(jordan, 'And how complete was it?', again.conversationId)
+    const sent = JSON.stringify(llm.calls.slice(from).map((r) => r.messages.filter((m) => m.role !== 'system')))
+    expect(sent).toContain(q)
+    expect(sent).not.toContain(fixed)
+  })
+
   it('follows the reviewer modes in force now: a reopened verdict shows no label while verdicts are paused (FR-24)', async () => {
     const a = await ask(jordan, C)
     expect(a.verdicts[0].assessment.label).toBe('Meaningful improvement')

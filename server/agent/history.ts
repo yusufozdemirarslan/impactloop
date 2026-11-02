@@ -62,11 +62,15 @@ export function visibleTurn(question: string, a: StoredAnswer, view: AskerView) 
   return !a.summary || (view.summaries && a.summary.facts.units.every((u) => view.unitNames.has(u)))
 }
 
-/** Reviewers' corrections by stored answer: one applies to the original and every copy served from storage, later copies included (FR-19, FR-23). */
+/**
+ * Reviewers' corrections by stored answer: one applies to the original and every copy served from storage, later copies
+ * included (FR-19, FR-23). A correction on an answer since retracted was withdrawn with it, so it never passes to a fresh
+ * answer the AI wrote to the same question afterwards (UX-01).
+ */
 export async function correctionsFor(s: Services, rows: { cacheKey: string }[]) {
   const keys = [...new Set(rows.map((r) => r.cacheKey))]
   if (!keys.length) return new Map<string, string>()
-  const corrected = await s.db.agentQuery.findMany({ where: { cacheKey: { in: keys }, correctedExplanation: { not: null } }, select: { cacheKey: true, correctedExplanation: true } })
+  const corrected = await s.db.agentQuery.findMany({ where: { cacheKey: { in: keys }, correctedExplanation: { not: null }, retracted: false }, select: { cacheKey: true, correctedExplanation: true } })
   return new Map(corrected.map((r) => [r.cacheKey, r.correctedExplanation!]))
 }
 

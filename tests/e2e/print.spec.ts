@@ -37,6 +37,13 @@ test('the approved leadership summary prints on two Letter or A4 pages, from the
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   for (const format of FORMATS) expect(pageCount(await page.pdf({ format })), `the screen's Print on ${format}`).toBeLessThanOrEqual(2)
   expect(await breaksInside(page, 'article.print-page > section')).toEqual(Array(7).fill('avoid'))
+  // The sheet's own "Synthetic data" tag shows only in print (CNT-04), where it is the summary's one synthetic-data label:
+  // the utility bar and the footer stay off the printed page. On screen the utility bar's label marks the data (FR-26).
+  const tag = page.locator('article.print-page').getByText('Synthetic data', { exact: true })
+  await expect(tag).toBeHidden()
+  await page.emulateMedia({ media: 'print' })
+  await expect(tag).toBeVisible()
+  await page.emulateMedia({ media: null })
 
   // The downloaded copy, as GET /api/summaries/:id/download sends it: one file, its fonts embedded.
   const { renderSummaryHtml } = await import('../../server/routes/summaries')

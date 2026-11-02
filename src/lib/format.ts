@@ -1,22 +1,25 @@
 // Display formatting. Numbers are computed on the server; the UI only formats them.
 import { formatShortDate } from '../../shared/dates'
+import { signedFixed } from '../../shared/format'
 
 export { formatDate, formatShortDate } from '../../shared/dates'
 export { andList, formatChange } from '../../shared/format'
 
+/** A likely range, each end signed by its rounded figure ("−0.3 to +1.2"; an end that rounds to zero reads "0.0"). */
 export function formatRange(low: number, high: number, decimals: number) {
-  const f = (v: number) => `${v < 0 ? '−' : v > 0 ? '+' : ''}${Math.abs(v).toFixed(decimals)}`
-  return `${f(low)} to ${f(high)}`
+  return `${signedFixed(low, decimals)} to ${signedFixed(high, decimals)}`
 }
 
 /**
  * A plotted value with thousands separators and fixed decimals ("4,405", "3.91"); a negative takes formatRange's minus
- * sign. The digits are toFixed's, as everywhere else in the app and on the server: Intl.NumberFormat rounds a value such
- * as 4.425 up where toFixed rounds it down, so the same score would read differently on two screens.
+ * sign, unless it rounds to zero. The digits are toFixed's, as everywhere else in the app and on the server:
+ * Intl.NumberFormat rounds a value such as 4.425 up where toFixed rounds it down, so the same score would read
+ * differently on two screens.
  */
 export function formatNumber(v: number, decimals: number) {
-  const [whole, fraction] = Math.abs(v).toFixed(decimals).split('.')
-  return `${v < 0 ? '−' : ''}${whole.replace(/\B(?=(\d{3})+$)/g, ',')}${fraction ? `.${fraction}` : ''}`
+  const signed = signedFixed(v, decimals, false)
+  const [whole, fraction] = signed.replace('−', '').split('.')
+  return `${signed.startsWith('−') ? '−' : ''}${whole.replace(/\B(?=(\d{3})+$)/g, ',')}${fraction ? `.${fraction}` : ''}`
 }
 
 export const pct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${Math.round(v * 100)}%`)

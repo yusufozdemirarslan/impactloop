@@ -379,6 +379,43 @@ describe('FR-02 quick logging', () => {
     expect.soft(late.earliestVerdictDate, 'logged 45 days after the start').toBeNull()
   })
 
+  it('previews only the verdict date the saved entries get, and says why when none applies (B03)', async () => {
+    const plan = { focusItem: 'Q06', outcome: 'csat' }
+    const preview = async (teamIds: string[], startDate = TODAY) => (await hrbp.post('/api/interventions/preview', { startDate, ...plan, teamIds })).json
+    const save = async (teamIds: string[], startDate = TODAY) => {
+      const r = await hrbp.post('/api/interventions', form({ teamIds, type: 'Coaching', ...plan, startDate }))
+      expect(r.status).toBe(201)
+      return r.json as { created: { teamId: string; earliestVerdictDate: string | null }[]; reason: string | null }
+    }
+    const notReportable = 'Results are not reportable under the privacy minimum, so no verdict date applies.'
+
+    // Team L: too few of its baseline quarters meet the privacy minimum, so its entry can never get a verdict, while the
+    // calendar alone gives July 1, 2027.
+    const l = await preview(['L'])
+    expect(l).toMatchObject({ earliestVerdictDate: null, reason: 'Too few baseline quarters meet the privacy minimum, so results are not reportable and no verdict date applies.', firstAfter: 'Q1 2027' })
+    expect((await preview([])).earliestVerdictDate).toBe('2027-07-01')
+    // Teams K and L: neither entry can, and saving says the same as the preview.
+    const kl = await preview(['K', 'L'])
+    expect(kl).toMatchObject({ earliestVerdictDate: null, reason: notReportable })
+    const saved = await save(['K', 'L'])
+    expect(saved.created.map((c) => [c.teamId, c.earliestVerdictDate])).toEqual([
+      ['K', null],
+      ['L', null],
+    ])
+    expect(saved.reason).toBe(notReportable)
+    // With Team C as well, C's entry gets the date the preview promises, and nothing needs explaining.
+    expect(await preview(['C', 'K', 'L'])).toMatchObject({ earliestVerdictDate: '2027-07-01', reason: null })
+    // A start 55 days ago: logged too late, so neither the preview nor the save gives a date, and both say why.
+    const start = addDays(TODAY, -55)
+    const late = await preview(['C'], start)
+    expect(late).toMatchObject({ earliestVerdictDate: null, reason: 'Logged more than 30 days after the start, so the result stays descriptive and no verdict date applies.' })
+    const lateSaved = await save(['C'], start)
+    expect(lateSaved.created[0].earliestVerdictDate).toBeNull()
+    expect(lateSaved.reason).toBe(late.reason)
+    // A save that gets a date has nothing to explain.
+    expect((await save(['E'])).reason).toBeNull()
+  })
+
   it('fills the form from a plain-language description for confirmation and keeps no copy of the description', async () => {
     const description = 'From next Monday Team C starts weekly one-on-ones to bring turnover down; we check in every two weeks.'
     const count = await app.db.intervention.count()

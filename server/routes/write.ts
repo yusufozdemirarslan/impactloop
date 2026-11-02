@@ -4,10 +4,11 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { quarterById } from '../../shared/calendar'
 import { addDays, daysBetween, formatDate, isIsoDate } from '../../shared/dates'
-import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, measureName } from '../../shared/domain'
+import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, measureName, type ItemId } from '../../shared/domain'
 import { requireRole, type AuthUser } from '../auth'
 import { isLate } from '../analysis/checkins'
-import { planQuarters, requiredAfter, typeLabel } from '../analysis/engine'
+import { combineVerdictDates, NO_VERDICT_DATE, planQuarters, requiredAfter, typeLabel } from '../analysis/engine'
+import type { RawIntervention } from '../analysis/types'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { onAppDate } from '../services/clock'
@@ -53,6 +54,29 @@ export function earliestVerdictDate(startDate: string, focus: string, loaded: Se
   return q ? quarterById(q)!.arrives : null
 }
 
+/** The entry a save would create for one team, logged today, as the preview assesses it. */
+function previewIntervention(teamId: string, focus: string, outcome: string, startDate: string, today: string): RawIntervention {
+  const item = focus as ItemId
+  return {
+    id: 'IL-preview',
+    teamId,
+    type: 'Preview',
+    otherName: null,
+    playbookCategory: null,
+    focusItem: item,
+    outcome,
+    startDate,
+    loggedDate: today,
+    owner: 'Manager',
+    checkInWeeks: 4,
+    stoppedDate: null,
+    assessedFocusItem: item,
+    assessedOutcome: outcome,
+    assessedStartDate: startDate,
+    loggedDuringUse: true,
+  }
+}
+
 /** Check-in schedule from the start, every interval, until the final verdict date. */
 export function checkInSchedule(startDate: string, loggedDate: string, weeks: number, loaded: Set<string>) {
   const plan = planQuarters(startDate, loaded)
@@ -80,27 +104,36 @@ export function writeRoutes(s: Services) {
   const work = requireRole('hrbp', 'manager')
 
   r.post('/interventions/preview', work, async (req, res) => {
-    const parsed = z.object({ startDate: z.string().refine(isIsoDate), focusItem, teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).max(MAX_LOG_TEAMS).optional() }).safeParse(req.body)
+    const parsed = z
+      .object({ startDate: z.string().refine(isIsoDate), focusItem, outcome: outcome.optional(), teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).max(MAX_LOG_TEAMS).optional() })
+      .safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: 'Choose a start date and a focus item.' })
+    const { startDate, focusItem: focus } = parsed.data
     const st = await s.data.state()
     const loaded = new Set((await s.db.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
-    const plan = planQuarters(parsed.data.startDate, loaded)
-    // No verdict date applies when no verdict is possible: logged too late, or every chosen team below the privacy minimum.
+    const plan = planQuarters(startDate, loaded)
     const engine = await s.data.engine()
     const scope = await s.scope(userOf(req))
     const chosen = (parsed.data.teamIds ?? []).filter((t) => scope.teamIds.has(t) && engine.teams.has(t))
-    const reason =
-      daysBetween(parsed.data.startDate, st.currentDate) > LOG_LIMIT_DAYS
-        ? `Logged more than ${LOG_LIMIT_DAYS} days after the start, so the result stays descriptive and no verdict date applies.`
-        : chosen.length && chosen.every((t) => engine.panel.belowMinimum(t))
-          ? 'Below the privacy minimum, so results are not reportable and no verdict date applies.'
-          : null
+    // With teams chosen, each is assessed as its saved entry will be, logged today (Engine.verdictDate), so the preview
+    // promises only a date the entries get, and says why when none does (B03). Until the outcome is chosen, the focus
+    // item stands in for it. With no team, the calendar gives the date, unless the start is too long ago.
+    const { date, reason } = chosen.length
+      ? combineVerdictDates(
+          chosen.map((teamId) => {
+            const iv = previewIntervention(teamId, focus, parsed.data.outcome ?? focus, startDate, st.currentDate)
+            return engine.verdictDate(iv, engine.assessHypothetical(iv, []))
+          }),
+        )
+      : daysBetween(startDate, st.currentDate) > LOG_LIMIT_DAYS
+        ? { date: null, reason: NO_VERDICT_DATE.late }
+        : { date: earliestVerdictDate(startDate, focus, loaded), reason: null }
     res.json({
       reason,
       baseline: plan.baseline.map((q) => quarterById(q)!.label),
       skipped: plan.skipped.map((q) => quarterById(q)!.label),
       firstAfter: plan.allAfter[0] ? quarterById(plan.allAfter[0])!.label : null,
-      earliestVerdictDate: reason ? null : earliestVerdictDate(parsed.data.startDate, parsed.data.focusItem, loaded),
+      earliestVerdictDate: date,
       finalVerdictDate: plan.allAfter[3] ? quarterById(plan.allAfter[3])!.arrives : null,
       currentDate: st.currentDate,
     })
@@ -167,9 +200,11 @@ export function writeRoutes(s: Services) {
         throw e
       }
     }
-    // The earliest verdict date comes from the assessment, so it is null when no verdict is possible (FR-02).
+    // The earliest verdict date comes from the assessment, by the preview's rule, so it is null when no verdict is
+    // possible, and the reply says why (FR-02, B03).
     const engine = await s.data.engine()
-    for (const c of created) c.earliestVerdictDate = engine.assess(c.id).earliestVerdictDate ?? null
+    const dates = created.map((c) => engine.verdictDate(engine.interventions.get(c.id)!, engine.assess(c.id)))
+    created.forEach((c, i) => (c.earliestVerdictDate = dates[i].date))
     for (const c of created) {
       await s.audit(user.id, 'log intervention', c.id, { teamId: c.teamId, type: b.type })
       const audience = (await s.teamAudience(c.teamId)).filter((id) => id !== user.id)
@@ -182,7 +217,7 @@ export function writeRoutes(s: Services) {
     await changeSession(req, () => {
       delete req.session.logForm
     })
-    res.status(201).json({ created })
+    res.status(201).json({ created, reason: combineVerdictDates(dates).reason })
   })
 
   r.patch('/interventions/:id', work, async (req, res) => {

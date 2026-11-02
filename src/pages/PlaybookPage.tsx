@@ -129,9 +129,11 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
         {tooFew && (
           <p className="mt-auto flex items-start gap-2 border-t border-line bg-surface px-6 py-4 text-sm text-ink-soft">
             <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
+            {/* With an intended outcome chosen, a type with verdicts from more teams can be hidden too, so that subtracting
+                it from its unfiltered count cannot reveal a smaller group; the note says so, never which (B20). */}
             <span>
-              <strong className="font-semibold text-ink">Too few teams:</strong> verdicts from fewer than {PLAYBOOK_MIN} teams. Counts are hidden, and no total reveals them by
-              subtraction.
+              <strong className="font-semibold text-ink">Too few teams:</strong> verdicts from fewer than {PLAYBOOK_MIN} teams, or hidden with them so that subtraction
+              cannot reveal them. Counts are hidden, and no total reveals them.
             </span>
           </p>
         )}

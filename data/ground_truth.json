@@ -796,7 +796,7 @@
       "intended_outcome": "turnover",
       "start_date": "2026-02-02",
       "kind": "privacy",
-      "story": "Three-member team: below the privacy minimum everywhere.",
+      "story": "Fewer than 4 members: below the privacy minimum everywhere.",
       "question": "How is Team K doing since its weekly one-on-ones started?",
       "expected_verdict": "Not reportable",
       "expected_state": "not-reportable",
@@ -1622,13 +1622,8 @@
           "type": "Weekly one-on-ones",
           "started": 15,
           "completedTeams": 9,
-          "verdictTeams": 8,
-          "counts": {
-            "Meaningful improvement": 2,
-            "No meaningful change": 5,
-            "Mixed result": 0,
-            "Decline": 1
-          },
+          "verdictTeams": null,
+          "counts": null,
           "tiers": [
             2,
             3
@@ -1679,13 +1674,8 @@
           "type": "Coaching",
           "started": 17,
           "completedTeams": 11,
-          "verdictTeams": 10,
-          "counts": {
-            "Meaningful improvement": 4,
-            "No meaningful change": 5,
-            "Mixed result": 1,
-            "Decline": 0
-          },
+          "verdictTeams": null,
+          "counts": null,
           "tiers": [
             2,
             3
@@ -1702,13 +1692,8 @@
           "type": "Workload rebalancing",
           "started": 17,
           "completedTeams": 7,
-          "verdictTeams": 9,
-          "counts": {
-            "Meaningful improvement": 3,
-            "No meaningful change": 5,
-            "Mixed result": 0,
-            "Decline": 1
-          },
+          "verdictTeams": null,
+          "counts": null,
           "tiers": [
             2,
             3
@@ -1731,13 +1716,8 @@
           "type": "Work-schedule redesign",
           "started": 16,
           "completedTeams": 16,
-          "verdictTeams": 13,
-          "counts": {
-            "Meaningful improvement": 4,
-            "No meaningful change": 8,
-            "Mixed result": 0,
-            "Decline": 1
-          },
+          "verdictTeams": null,
+          "counts": null,
           "tiers": [
             2,
             3

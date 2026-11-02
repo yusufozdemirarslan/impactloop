@@ -75,9 +75,14 @@ const latestAnnual = (engine: Engine) => [...engine.panel.quarterIds].reverse().
 /** Home's "Needs attention" item for one reason an intervention needs attention (shared/attention.ts): its words and link. */
 function attentionItem(kind: AttentionKind, r: InterventionSummary, canCategorize: boolean) {
   switch (kind) {
-    // The link opens Check-ins at this intervention's rows, marked, instead of the whole list.
+    // The link opens Check-ins at this intervention's rows, marked, instead of the whole list. Only an intervention whose
+    // completion is unknown waits on its check-ins for it (B01): one carried out, or not yet assessed, does not.
     case 'overdue':
-      return { title: `${r.overdue} overdue check-in${r.overdue === 1 ? '' : 's'}`, text: `${r.typeLabel} on ${r.teamName}, started ${formatShortDate(r.startDate)}. Completion stays unknown until it is recorded.`, link: `/check-ins?intervention=${r.id}` }
+      return {
+        title: `${r.overdue} overdue check-in${r.overdue === 1 ? '' : 's'}`,
+        text: `${r.typeLabel} on ${r.teamName}, started ${formatShortDate(r.startDate)}.${r.assessment.completion === 'Completion unknown' ? ' Completion stays unknown until it is recorded.' : ''}`,
+        link: `/check-ins?intervention=${r.id}`,
+      }
     case 'not-carried-out':
       return { title: 'Not carried out', text: `${r.typeLabel} on ${r.teamName} was mostly not done. Complete or re-plan it before assessing.`, link: `/interventions/${r.id}` }
     // Listed only while check-ins are open, since a missing check-in can be recorded only then (FR-03).
@@ -100,7 +105,10 @@ export function dashboard(engine: Engine, teamIds: Set<string>, canCategorize = 
     const ivs = rows.filter((r) => r.teamId === team.id)
     const recorded = ivs.flatMap((r) => checkInStats(engine, r.id).recorded)
     const late = recorded.filter(lateOf)
-    const latest = [...ivs].sort((x, y) => y.startDate.localeCompare(x.startDate))[0]
+    // The team's latest verdict (FR-13, B06): the most recently started intervention with a verdict, with that
+    // intervention's completion. While none has a verdict, the most recently started one and its state.
+    const newestFirst = [...ivs].sort((x, y) => y.startDate.localeCompare(x.startDate))
+    const latest = newestFirst.find((r) => r.assessment.state === 'verdict') ?? newestFirst[0]
     return {
       team,
       interventions: ivs.map((r) => ({ id: r.id, typeLabel: r.typeLabel })),
@@ -135,29 +143,51 @@ export function dashboard(engine: Engine, teamIds: Set<string>, canCategorize = 
   }
 }
 
-/** Leader view: unit-level follow-through and results, every figure covering at least 4 teams. */
-export function leaderDashboard(engine: Engine, unitIds: Set<string>) {
-  const units = [...new Map([...engine.teams.values()].filter((t) => unitIds.has(t.unitId)).map((t) => [t.unitId, t.unitName])).entries()].sort((a, b) => a[1].localeCompare(b[1]))
+/** The units of these ids that have teams, by name. */
+const unitsOf = (engine: Engine, unitIds: Set<string>) =>
+  [...new Map([...engine.teams.values()].filter((t) => unitIds.has(t.unitId)).map((t) => [t.unitId, t.unitName])).entries()].sort((a, b) => a[1].localeCompare(b[1]))
+
+/**
+ * One unit's follow-through as of a quarter's end (FR-12, FR-13): interventions started by then, leaving out those
+ * logged during use (PRD Section 8), the check-ins recorded by then, and completion. Leader Home and the leadership
+ * summary both read it, so the same unit and quarter show the same shares (B02). Each figure needs 4 teams behind it.
+ */
+export function unitFollowThrough(engine: Engine, unitId: string, quarterId: string) {
+  const q = quarterById(quarterId)!
+  const teamIds = new Set([...engine.teams.values()].filter((t) => t.unitId === unitId).map((t) => t.id))
+  const rows = [...engine.interventions.values()].filter((iv) => teamIds.has(iv.teamId) && !iv.loggedDuringUse && iv.startDate <= q.lastDay).map((iv) => interventionSummary(engine, iv))
+  const teams = new Set(rows.map((r) => r.teamId)).size
+  const recorded = rows.flatMap((r) => checkInStats(engine, r.id).recorded.filter((c) => c.recordedDate! <= q.lastDay).map((c) => ({ c, teamId: r.teamId })))
+  const late = recorded.filter((x) => lateOf(x.c)).length
+  const assessed = rows.filter((r) => r.assessment.completion !== 'Not yet assessed' && r.status !== 'Stopped')
+  const ok = teams >= PLAYBOOK_MIN
+  // Each share is a figure: at least 4 teams must stand behind it.
+  const enough = (ids: string[]) => new Set(ids).size >= PLAYBOOK_MIN
   return {
-    latestQuarter: quarterById(engine.panel.quarterIds[engine.panel.quarterIds.length - 1])!.label,
-    units: units.map(([unitId, unitName]) => {
-      const teamIds = new Set([...engine.teams.values()].filter((t) => t.unitId === unitId).map((t) => t.id))
-      const ivs = [...engine.interventions.values()].filter((iv) => teamIds.has(iv.teamId) && !iv.loggedDuringUse).map((iv) => interventionSummary(engine, iv))
-      const teamsWith = new Set(ivs.map((r) => r.teamId))
-      const recorded = ivs.flatMap((r) => checkInStats(engine, r.id).recorded.map((c) => ({ c, teamId: r.teamId })))
-      const late = recorded.filter((x) => lateOf(x.c)).length
-      const assessed = ivs.filter((r) => !['Not yet assessed'].includes(r.assessment.completion) && r.status !== 'Stopped')
-      const ok = teamsWith.size >= PLAYBOOK_MIN
-      const enough = (teamIds: string[]) => new Set(teamIds).size >= PLAYBOOK_MIN
-      const verdictTeams = (label: VerdictLabel) => new Set(ivs.filter((r) => r.assessment.label === label).map((r) => r.teamId)).size
+    unitTeams: teamIds.size,
+    rows,
+    teams: ok ? teams : null,
+    onTimeShare: ok && enough(recorded.map((x) => x.teamId)) ? (recorded.length - late) / recorded.length : null,
+    carriedOutShare: ok && enough(assessed.map((r) => r.teamId)) ? assessed.filter((r) => r.assessment.completion === 'Carried out').length / assessed.length : null,
+  }
+}
+
+/** Leader view: unit-level follow-through and results as of the latest loaded quarter, every figure covering at least 4 teams. */
+export function leaderDashboard(engine: Engine, unitIds: Set<string>) {
+  const quarterId = engine.panel.quarterIds[engine.panel.quarterIds.length - 1]
+  return {
+    latestQuarter: quarterById(quarterId)!.label,
+    units: unitsOf(engine, unitIds).map(([unitId, unitName]) => {
+      const f = unitFollowThrough(engine, unitId, quarterId)
+      const verdictTeams = (label: VerdictLabel) => new Set(f.rows.filter((r) => r.assessment.label === label).map((r) => r.teamId)).size
       return {
         unitId,
         unitName,
-        teams: teamIds.size,
-        teamsWithInterventions: ok ? teamsWith.size : null,
-        onTimeShare: ok && enough(recorded.map((x) => x.teamId)) ? (recorded.length - late) / recorded.length : null,
-        carriedOutShare: ok && enough(assessed.map((r) => r.teamId)) ? assessed.filter((r) => r.assessment.completion === 'Carried out').length / assessed.length : null,
-        improvementTeams: ok && verdictTeams('Meaningful improvement') >= PLAYBOOK_MIN ? verdictTeams('Meaningful improvement') : null,
+        teams: f.unitTeams,
+        teamsWithInterventions: f.teams,
+        onTimeShare: f.onTimeShare,
+        carriedOutShare: f.carriedOutShare,
+        improvementTeams: f.teams !== null && verdictTeams('Meaningful improvement') >= PLAYBOOK_MIN ? verdictTeams('Meaningful improvement') : null,
       }
     }),
   }
@@ -302,19 +332,37 @@ export function summaryFacts(engine: Engine, unitIds: Set<string>, quarterId: st
   const completion = completionStates.map((c) => ({ label: c, teams: fig(teamsWith((r) => r.status !== 'Stopped' && r.assessment.completion === c)) }))
 
   const typeOf = (r: InterventionSummary) => (r.type === 'Other' ? engine.interventions.get(r.id)!.playbookCategory : r.type)
-  const typeRows = rowTypes(types, rows.map(typeOf).filter((t): t is string => !!t)).map((type) => {
-    const rs = rows.filter((r) => typeOf(r) === type)
-    const verdicts = rs.filter((r) => r.assessment.state === 'verdict')
-    return { type, rs, verdicts, teams: new Set(verdicts.map((r) => r.teamId)) }
-  })
-  // A type's verdict breakdown is one figure, like a playbook cell (FR-11), so it needs verdicts from 4 teams.
-  // Types left hidden must together cover no team or at least 4, so subtracting shown types from the
-  // overall counts never reveals a smaller group.
-  const shownTypes = new Set(typeRows.filter((t) => t.teams.size >= PLAYBOOK_MIN).map((t) => t.type))
+  // Only types with an intervention started by the quarter's end (B13): a menu option nobody has tried yet would
+  // otherwise show as "Fewer than 4" teams, as if some had.
+  const typeRows = rowTypes(types, rows.map(typeOf).filter((t): t is string => !!t))
+    .map((type) => {
+      const rs = rows.filter((r) => typeOf(r) === type)
+      const verdicts = rs.filter((r) => r.assessment.state === 'verdict')
+      return { type, rs, verdicts, teams: new Set(verdicts.map((r) => r.teamId)) }
+    })
+    .filter((t) => t.rs.length > 0)
+  const rowOf = (type: string) => typeRows.find((t) => t.type === type)!
+  const labelTeams = (type: string, label: VerdictLabel) => new Set(rowOf(type).verdicts.filter((r) => r.assessment.label === label).map((r) => r.teamId)).size
+  const smallGroup = (n: number) => n > 0 && n < PLAYBOOK_MIN
+  // Each of a type's verdict counts is a figure, on its row and in the chart (FR-12, B04), so it needs at least 4 teams:
+  // a type shows its counts only when every one covers no team or at least 4. A count from 1 to 3 teams hides the
+  // type's other counts and its total with it, so no subtraction reveals it.
+  const shownTypes = new Set(typeRows.filter((t) => t.teams.size >= PLAYBOOK_MIN && VERDICT_LABELS.every((l) => !smallGroup(labelTeams(t.type, l)))).map((t) => t.type))
+  // What stays hidden must cover no team or at least 4 as well: the hidden types together, and, for each verdict label
+  // whose headline count shows, its teams that no shown type covers (uncategorized "Other" entries included), so
+  // subtracting shown counts from a headline count never reveals a smaller group.
   const hiddenTypeTeams = () => new Set(typeRows.filter((t) => !shownTypes.has(t.type)).flatMap((t) => [...t.teams])).size
-  while (shownTypes.size && hiddenTypeTeams() > 0 && hiddenTypeTeams() < PLAYBOOK_MIN) {
-    const sizeOf = (type: string) => typeRows.find((t) => t.type === type)!.teams.size
-    shownTypes.delete([...shownTypes].sort((a, b) => sizeOf(a) - sizeOf(b) || a.localeCompare(b))[0])
+  const hiddenLabelTeams = (label: VerdictLabel) => {
+    const covered = new Set(rows.filter((r) => r.assessment.label === label && shownTypes.has(typeOf(r) ?? '')).map((r) => r.teamId))
+    return new Set(rows.filter((r) => r.assessment.label === label && !covered.has(r.teamId)).map((r) => r.teamId)).size
+  }
+  const sizeOf = (type: string) => rowOf(type).teams.size
+  for (;;) {
+    const label = VERDICT_LABELS.find((l) => verdictCounts.find((v) => v.label === l)!.teams !== null && smallGroup(hiddenLabelTeams(l)))
+    if (!label && !smallGroup(hiddenTypeTeams())) break
+    const candidates = [...shownTypes].filter((type) => !label || labelTeams(type, label) > 0)
+    if (!candidates.length) break
+    shownTypes.delete(candidates.sort((a, b) => sizeOf(a) - sizeOf(b) || a.localeCompare(b))[0])
   }
   const byType = typeRows.map(({ type, rs, verdicts, teams }) => {
     const verdictTeams = teams.size
@@ -344,10 +392,13 @@ export function summaryFacts(engine: Engine, unitIds: Set<string>, quarterId: st
       type,
       started: fig(new Set(rs.map((r) => r.teamId)).size),
       completedTeams: fig(new Set(rs.filter((r) => r.assessment.completion === 'Carried out').map((r) => r.teamId)).size),
-      verdictTeams: qualifies ? verdictTeams : null,
+      // The total goes with the counts: beside hidden counts it would let subtraction reveal them. Whether the type has
+      // verdicts from at least 4 teams shows in its recommendation, which only such types get.
+      verdictTeams: shown ? verdictTeams : null,
       counts: shown ? (Object.fromEntries(VERDICT_LABELS.map((l) => [l, verdicts.filter((r) => r.assessment.label === l).length])) as Record<VerdictLabel, number>) : null,
-      tiers: shown ? [...new Set(verdicts.map((r) => r.assessment.tier))].sort() : [],
-      confidences: shown ? [...new Set(verdicts.map((r) => r.assessment.confidence!))] : [],
+      // Tiers and confidence levels are no counts, so they show for every type with verdicts from at least 4 teams.
+      tiers: qualifies ? [...new Set(verdicts.map((r) => r.assessment.tier))].sort() : [],
+      confidences: qualifies ? [...new Set(verdicts.map((r) => r.assessment.confidence!))] : [],
       recommendation,
       outcomeChange:
         main && main[1].teams.size >= PLAYBOOK_MIN
@@ -356,22 +407,10 @@ export function summaryFacts(engine: Engine, unitIds: Set<string>, quarterId: st
     }
   })
 
-  const units = [...new Map([...engine.teams.values()].filter((t) => unitIds.has(t.unitId)).map((t) => [t.unitId, t.unitName])).entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  const units = unitsOf(engine, unitIds)
   const followThrough = units.map(([unitId, unitName]) => {
-    const rs = rows.filter((r) => engine.teams.get(r.teamId)!.unitId === unitId)
-    const teams = new Set(rs.map((r) => r.teamId)).size
-    const recorded = rs.flatMap((r) => checkInStats(engine, r.id).recorded.filter((c) => c.recordedDate! <= q.lastDay).map((c) => ({ c, teamId: r.teamId })))
-    const late = recorded.filter((x) => lateOf(x.c)).length
-    const assessed = rs.filter((r) => r.assessment.completion !== 'Not yet assessed' && r.status !== 'Stopped')
-    const ok = teams >= PLAYBOOK_MIN
-    // Each share is a figure: at least 4 teams must stand behind it.
-    const enough = (teamIds: string[]) => new Set(teamIds).size >= PLAYBOOK_MIN
-    return {
-      unit: unitName,
-      teams: ok ? teams : null,
-      onTimeShare: ok && enough(recorded.map((x) => x.teamId)) ? (recorded.length - late) / recorded.length : null,
-      carriedOutShare: ok && enough(assessed.map((r) => r.teamId)) ? assessed.filter((r) => r.assessment.completion === 'Carried out').length / assessed.length : null,
-    }
+    const { teams, onTimeShare, carriedOutShare } = unitFollowThrough(engine, unitId, quarterId)
+    return { unit: unitName, teams, onTimeShare, carriedOutShare }
   })
 
   const turnoverByQuarter = engine.panel.quarterIds

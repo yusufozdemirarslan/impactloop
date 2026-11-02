@@ -86,6 +86,20 @@ describe('FR-26 data guide', () => {
     }
   })
 
+  it('gives no number for a team below the privacy minimum, its headcount included (D26, E2E-02)', async () => {
+    // The teams below the minimum, by the rules (Team K's 3 members).
+    const below = (await allInterventions()).filter((iv) => iv.assessment.state === 'not-reportable' && /fewer than 4 members/.test(iv.assessment.missing.join(' '))).map((iv) => `Team ${iv.teamId}`)
+    expect(below).toContain('Team K')
+    const stories = guide.truth.decisions.filter((d: any) => below.includes(d.team))
+    expect(stories.length).toBeGreaterThan(0)
+    for (const d of stories) {
+      // Written as "fewer than 4 members", never as a count, in words or digits.
+      expect(d.story, d.decision).not.toMatch(/\b(?:one|two|three|[0-3])[- ]?members?\b/i)
+      expect(d.story.replace(/fewer than 4/gi, ''), d.decision).not.toMatch(/\d/)
+      expect(d.story, d.decision).toMatch(/fewer than 4 members/i)
+    }
+  })
+
   it('matches what the app shows now for every planted decision', async () => {
     const byId = new Map((await allInterventions()).map((iv) => [iv.id, iv]))
     const mismatches: string[] = []

@@ -50,3 +50,13 @@ test('the header Log shortcut is primary only where the page has no primary acti
     await expect(shortcut, path).toHaveCSS('background-color', 'rgb(255, 255, 255)')
   }
 })
+
+test('the playbook says why a type reads "Too few teams" with an outcome chosen', async ({ page }) => {
+  await signIn(page, 'jordan')
+  // Customer service coaching aimed at customer satisfaction has verdicts from 5 teams, hidden so that subtracting it
+  // from coaching's unfiltered count cannot reveal the smaller group aimed elsewhere (B20). Its label stays the PRD's.
+  await page.goto('/playbook?outcome=csat')
+  const coaching = page.locator('ol > li').filter({ has: page.getByRole('heading', { level: 3, name: 'Coaching', exact: true }) })
+  await expect(coaching.getByText('Too few teams', { exact: true })).toBeVisible()
+  await expect(page.getByText('Too few teams: verdicts from fewer than 4 teams, or hidden with them so that subtraction cannot reveal them. Counts are hidden, and no total reveals them.', { exact: true })).toBeVisible()
+})

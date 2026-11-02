@@ -53,6 +53,37 @@ export function planQuarters(startDate: string, loaded: Set<string>): FullPlan {
 
 export const requiredAfter = (focus: string) => (focus === 'Q12' ? 4 : 2)
 
+/** An earliest verdict date, or, when none applies, why (null when it is simply not known yet). */
+export interface VerdictDate {
+  date: string | null
+  reason: string | null
+}
+
+/** Why no verdict date applies (FR-02): the Log form's preview and the panel after saving say it. */
+export const NO_VERDICT_DATE = {
+  late: `Logged more than ${LOG_LIMIT_DAYS} days after the start, so the result stays descriptive and no verdict date applies.`,
+  privacy: 'Below the privacy minimum, so results are not reportable and no verdict date applies.',
+  baseline: 'Too few baseline quarters meet the privacy minimum, so results are not reportable and no verdict date applies.',
+  resized: 'The team changed size by more than half, so the result stays descriptive and no verdict date applies.',
+  notReportable: 'Results are not reportable under the privacy minimum, so no verdict date applies.',
+  none: 'No chosen team can get a verdict, so no verdict date applies.',
+} as const
+
+/**
+ * One verdict date for entries logged together, one per team (FR-02): the earliest any of them gets. When none gets one,
+ * why, if every team has a reason: theirs when they share it, "not reportable" for teams below the privacy minimum or
+ * with too few reportable baseline quarters, and otherwise that no chosen team can get a verdict.
+ */
+export function combineVerdictDates(dates: VerdictDate[]): VerdictDate {
+  const first = dates.map((d) => d.date).filter((d): d is string => !!d).sort()[0]
+  if (first) return { date: first, reason: null }
+  if (!dates.length || dates.some((d) => !d.reason)) return { date: null, reason: null }
+  const reasons = [...new Set(dates.map((d) => d.reason!))]
+  if (reasons.length === 1) return { date: null, reason: reasons[0] }
+  if (reasons.every((r) => r === NO_VERDICT_DATE.privacy || r === NO_VERDICT_DATE.baseline)) return { date: null, reason: NO_VERDICT_DATE.notReportable }
+  return { date: null, reason: NO_VERDICT_DATE.none }
+}
+
 export const typeLabel = (iv: Pick<RawIntervention, 'type' | 'otherName'>) => (iv.type === 'Other' ? `Other: ${iv.otherName ?? 'unnamed'}` : iv.type)
 
 export function directionOf(state: ResultState, label?: VerdictLabel): Direction {
@@ -317,6 +348,18 @@ export class Engine {
   /** Assesses an intervention that is not in the data (false-start test, logging previews). */
   assessHypothetical(iv: RawIntervention, checkIns: RawCheckIn[]): Assessment {
     return this.assessInternal(iv, checkIns)
+  }
+
+  /**
+   * When a verdict could first arrive for an intervention (FR-02, FR-18), from its assessment, or why none will. The Log
+   * form's preview and each saved entry read this one rule, so the date promised before saving is the date the entry
+   * gets, and a save that gets none says why (B03).
+   */
+  verdictDate(iv: RawIntervention, a: Assessment): VerdictDate {
+    if (a.earliestVerdictDate) return { date: a.earliestVerdictDate, reason: null }
+    if (a.state === 'not-reportable') return { date: null, reason: this.panel.belowMinimum(iv.teamId) ? NO_VERDICT_DATE.privacy : NO_VERDICT_DATE.baseline }
+    if (a.state === 'unreliable') return { date: null, reason: daysBetween(iv.assessedStartDate, iv.loggedDate) > LOG_LIMIT_DAYS ? NO_VERDICT_DATE.late : NO_VERDICT_DATE.resized }
+    return { date: null, reason: null }
   }
 
   private assessInternal(iv: RawIntervention, ivCheckIns: RawCheckIn[]): Assessment {

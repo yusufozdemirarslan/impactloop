@@ -204,7 +204,7 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
       const withdrawn = await ctx.s.db.playbookWithdrawal.findMany()
       const cells = playbook(engine, String(args.outcome ?? 'all'), withdrawn, await ctx.s.menuTypes()).filter((c) => args.function === 'all' || !args.function || c.function === args.function)
       return {
-        note: 'Cells with fewer than 4 teams are hidden. Results coincided with interventions; they are not proof.',
+        note: 'Cells with verdicts from fewer than 4 teams are hidden, and with an outcome chosen so is any cell that would let subtraction reveal one. Results coincided with interventions; they are not proof.',
         cells: cells.map((c) => (c.suppressed ? { type: c.type, function: c.function, shown: false, reason: c.withdrawn ? 'withdrawn by reviewers' : 'too few teams' } : { type: c.type, function: c.function, shown: true, teams: c.teams, counts: c.counts, tier3: c.tier3, tier2: c.tier2, overlaps: c.overlaps })),
       }
     }

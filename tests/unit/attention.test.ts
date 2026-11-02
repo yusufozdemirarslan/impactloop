@@ -5,6 +5,8 @@ import { Engine } from '../../server/analysis/engine'
 import { dashboard, interventionList } from '../../server/analysis/reports'
 import { rawFromCsv } from '../../server/data/load'
 import { attentionReasons, needsAttention, type AttentionFacts } from '../../shared/attention'
+import { INTERVENTION_VIEWS } from '../../shared/metrics'
+import { inView } from '../../src/lib/interventionViews'
 
 const facts = (over: Partial<AttentionFacts> = {}): AttentionFacts => ({ overdue: 0, checkInsOpen: true, type: 'Weekly one-on-ones', categorized: true, assessment: { state: 'verdict' }, ...over })
 
@@ -64,5 +66,32 @@ describe('Home and the Interventions tab', () => {
       const r = all.find((x) => x.id === id)!
       expect([r.assessment.state, r.checkInsOpen, needsAttention(r)], id).toEqual(['completion-unknown', false, false])
     }
+  })
+
+  // K13: an intervention in no tab but All would leave the tabs' empty texts untrue in a scope that holds only such ones.
+  it.each(SCOPES)('put every intervention for the %s in a tab besides All', (_, teamIds) => {
+    for (const r of interventionList(engine, teamIds)) expect(INTERVENTION_VIEWS.filter((v) => v !== 'all' && inView(r, v)), r.id).not.toEqual([])
+  })
+
+  it('list completion unknown with check-ins closed under No verdict yet, and with check-ins open under Needs attention (K13)', () => {
+    const all = interventionList(engine, SCOPES[0][1])
+    const tabs = (id: string) => INTERVENTION_VIEWS.filter((v) => v !== 'all' && inView(all.find((x) => x.id === id)!, v))
+    for (const id of ['IL-0902', 'IL-0908', 'IL-0910', 'IL-0922']) expect(tabs(id), id).toEqual(['waiting'])
+    // IL-1050 still has overdue check-ins to record.
+    expect(tabs('IL-1050')).toEqual(['attention'])
+    expect(all.filter((r) => inView(r, 'waiting')).map((r) => r.assessment.state).filter((s) => s === 'completion-unknown')).toHaveLength(4)
+  })
+
+  it('say completion stays unknown only for an overdue intervention whose completion is unknown (B01)', () => {
+    const rows = interventionList(engine, SCOPES[0][1])
+    const overdue = dashboard(engine, SCOPES[0][1]).notices.filter((n) => n.kind === 'overdue')
+    expect(overdue.length).toBeGreaterThan(2)
+    for (const n of overdue) {
+      const r = rows.find((x) => x.id === n.interventionId)!
+      expect(n.text.endsWith('Completion stays unknown until it is recorded.'), `${n.interventionId}: ${r.assessment.completion}`).toBe(r.assessment.completion === 'Completion unknown')
+    }
+    // Team DD's work-schedule redesign was carried out and has its verdict; Team G's recognition routine waits on its check-ins.
+    expect(overdue.find((n) => n.interventionId === 'IL-0985')!.text).toBe('Work-schedule redesign on Team DD, started Feb 2, 2026.')
+    expect(overdue.find((n) => n.interventionId === 'IL-1050')!.text).toBe('Recognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.')
   })
 })

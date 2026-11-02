@@ -1,6 +1,7 @@
 // Automated answer check (FR-21): fixed checks on every AI-written explanation, plus helpers
 // to collect the numbers and teams an answer may mention.
 import { BANNED_PHRASES, ITEM_IDS, ITEM_META, VERDICT_LABELS, measureMeta } from '../../shared/domain'
+import { formatChange } from '../../shared/format'
 import { TEAMS } from '../data/org'
 
 const KNOWN_TEAMS = new Set(TEAMS.map((t) => t.id))
@@ -202,10 +203,7 @@ function lineCheck(claim: Claim, line: LineFacts, figure: number | null): { ok: 
   return { ok: pool.some((v) => Math.abs(v) < tiny || holds(claim, v, measureMeta(line.measure).direction)), value: repeated[0] ?? line.estimate }
 }
 
-function signed(v: number, decimals: number, measure: string) {
-  const unit = measureMeta(measure).unit
-  return `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(decimals)}${unit ? ` ${unit}` : ''}`
-}
+const signed = (v: number, decimals: number, measure: string) => formatChange(v, decimals, measureMeta(measure).unit)
 
 /**
  * Hedges that make "improved" or "declined" fit a result with no meaningful change: by how little ("improved slightly"),

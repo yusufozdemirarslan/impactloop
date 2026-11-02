@@ -42,6 +42,8 @@ interface ParseDto {
 }
 interface CreatedDto {
   created: { id: string; teamId: string; earliestVerdictDate: string | null }[]
+  /** Why no entry gets a verdict date, when none does and the rules say why (the preview's reason). */
+  reason?: string | null
 }
 type Logged = CreatedDto & { typeLabel: string }
 type PreviewState = { data?: PreviewDto; loading: boolean; error?: string }
@@ -179,14 +181,15 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const loggedLate = validStart && daysBetween(start, today) > LOG_LIMIT_DAYS
   const canPreview = focus !== '' && validStart
 
-  // Live preview of when a verdict could arrive, computed on the server from the start date and focus item.
+  // Live preview of when a verdict could arrive, computed on the server from the start date, focus item, outcome and
+  // teams, by the rule the saved entries get theirs (B03).
   useEffect(() => {
     if (!canPreview) return
     let live = true
     setPreview((p) => ({ data: p.data, loading: true }))
     const timer = window.setTimeout(() => {
       // The server previews at most MAX_LOG_TEAMS teams; more is a problem Save reports at the team field.
-      api<PreviewDto>('/interventions/preview', { body: { startDate: start, focusItem: focus, teamIds: teamIds.slice(0, MAX_LOG_TEAMS) } })
+      api<PreviewDto>('/interventions/preview', { body: { startDate: start, focusItem: focus, ...(outcome ? { outcome } : {}), teamIds: teamIds.slice(0, MAX_LOG_TEAMS) } })
         .then((data) => {
           if (live) setPreview({ data, loading: false })
         })
@@ -198,7 +201,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
       live = false
       window.clearTimeout(timer)
     }
-  }, [canPreview, start, focus, teamIds])
+  }, [canPreview, start, focus, outcome, teamIds])
 
   // Typing a name is the next step after tapping "Other", so move the cursor there.
   useEffect(() => {
@@ -332,7 +335,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
       const res = await api<CreatedDto>('/interventions', {
         body: { teamIds: ids, type, ...(type === OTHER ? { otherName: name } : {}), focusItem: focus, outcome, startDate: start, owner, checkInWeeks: weeks },
       })
-      onLogged({ created: res.created, typeLabel: type === OTHER ? `Other: ${name}` : type })
+      onLogged({ created: res.created, reason: res.reason ?? null, typeLabel: type === OTHER ? `Other: ${name}` : type })
     } catch (err) {
       setSaveError(errorText(err, 'The server could not be reached. Check your connection and try again.'))
       setSaving(false)
@@ -669,16 +672,20 @@ function previewCopy(p: PreviewState, canPreview: boolean, type: string, focus: 
   if (p.error && !p.loading) return { date: null, note: p.error, loading: false }
   if (!p.data) return { date: null, note: 'Working out the dates…', loading: true }
   return {
-    date: p.data.earliestVerdictDate ? formatDate(p.data.earliestVerdictDate) : 'Not yet known',
+    date: verdictDateText(p.data.earliestVerdictDate, p.data.reason),
     firstAfter: p.data.firstAfter,
     note: p.data.reason ?? (focus === 'Q12' ? 'Q12 needs four after quarters' : null),
     loading: p.loading,
   }
 }
 
+/** The earliest verdict date, "None" when the rules give a reason none applies, or "Not yet known". */
+const verdictDateText = (date: string | null, reason: string | null | undefined) => (date ? formatDate(date) : reason ? 'None' : 'Not yet known')
+
 function LoggedPanel({ logged, teams, onAnother }: { logged: Logged; teams: Team[]; onAnother: () => void }) {
   const { created, typeLabel } = logged
   const date = created.find((c) => c.earliestVerdictDate)?.earliestVerdictDate ?? null
+  const reason = date ? null : (logged.reason ?? null)
   const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? id
   const rows = [...created].sort((a, b) => teamName(a.teamId).localeCompare(teamName(b.teamId), 'en', { numeric: true }))
   return (
@@ -696,8 +703,10 @@ function LoggedPanel({ logged, teams, onAnother }: { logged: Logged; teams: Team
       <div className="mt-6 flex items-start gap-3 border-l-3 border-brand bg-brand-tint px-5 py-4">
         <CalendarClock className="mt-1 h-6 w-6 shrink-0 text-brand-strong" aria-hidden />
         <div>
-          <p className="font-serif text-2xl font-semibold leading-tight text-ink">{date ? formatDate(date) : 'Not yet known'}</p>
-          <p className="text-sm text-ink-soft">Earliest verdict date</p>
+          <p className="font-serif text-2xl font-semibold leading-tight text-ink">{verdictDateText(date, reason)}</p>
+          <p className="text-sm text-ink-soft">
+            Earliest verdict date{reason && ` · ${reason}`}
+          </p>
         </div>
       </div>
       <ul className="mt-6 divide-y divide-line border-y border-line">

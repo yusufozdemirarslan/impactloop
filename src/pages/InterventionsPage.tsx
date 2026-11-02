@@ -1,10 +1,10 @@
 import { useId, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
-import { needsAttention } from '../../shared/attention'
 import { measureName, VERDICT_LABELS, type InterventionsDto, type InterventionView, type ShownAssessment, type ShownIntervention } from '../types'
 import { useApi } from '../lib/api'
 import { formatShortDate, plural } from '../lib/format'
+import { inView } from '../lib/interventionViews'
 import { useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { useUrlSearch, useWriteParams } from '../lib/urlState'
@@ -20,22 +20,9 @@ const VIEWS: { value: View; label: string; empty: { title: string; text: string 
   { value: 'all', label: 'All', empty: { title: 'No interventions match these filters', text: 'Pick another intervention type.' } },
   { value: 'verdicts', label: 'With a verdict', empty: { title: 'No verdicts yet', text: 'None of these interventions has a verdict yet.' } },
   { value: 'waiting', label: 'No verdict yet', empty: { title: 'Nothing waiting for a verdict', text: 'Each of these interventions has a verdict, has stopped, or needs attention.' } },
-  { value: 'attention', label: 'Needs attention', empty: { title: 'Nothing needs attention', text: 'No check-ins are overdue, none is marked not carried out or completion unknown, and no “Other” entry waits to be categorized.' } },
+  { value: 'attention', label: 'Needs attention', empty: { title: 'Nothing needs attention', text: 'No check-ins are overdue, none is marked not carried out or waits for a missing check-in, and no “Other” entry waits to be categorized.' } },
   { value: 'ended', label: 'Stopped or final', empty: { title: 'Nothing stopped or final', text: 'None of these interventions has stopped or reached its final verdict, which arrives with the fourth after quarter.' } },
 ]
-
-const WAITING: string[] = ['descriptive', 'not-reportable', 'unreliable']
-
-function inView(iv: ShownIntervention, v: View) {
-  const a = iv.assessment
-  if (v === 'verdicts') return a.state === 'verdict' && !a.paused
-  // While reviewers pause verdicts, results show without a label, so they count as waiting.
-  if (v === 'waiting') return WAITING.includes(a.state) || (a.state === 'verdict' && !!a.paused)
-  // Home's rule, so this tab lists the interventions Home's "Needs attention" names (UX-13).
-  if (v === 'attention') return needsAttention(iv)
-  if (v === 'ended') return iv.status !== 'Active'
-  return true
-}
 
 export default function InterventionsPage() {
   const state = useApi<InterventionsDto>('/interventions')

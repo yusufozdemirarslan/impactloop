@@ -202,14 +202,21 @@ describe('FR-12 leadership summary', () => {
       const qualifies = teamsOf(verdicts) >= MIN_TEAMS
       expect(t.started, t.type).toBe(fig(teamsOf(rs)))
       expect(t.completedTeams, t.type).toBe(fig(teamsOf(rs.filter((r) => r.assessment.completion === 'Carried out'))))
-      expect(t.verdictTeams, t.type).toBe(qualifies ? teamsOf(verdicts) : null)
       if (!qualifies) {
+        expect(t.verdictTeams, t.type).toBeNull()
         expect(t.counts, t.type).toBeNull()
         expect(t.tiers, t.type).toEqual([])
         expect(t.confidences, t.type).toEqual([])
         expect(t.recommendation, t.type).toBeNull()
       } else {
-        for (const l of LABELS) expect(t.counts[l], `${t.type} ${l}`).toBe(verdicts.filter((r) => r.assessment.label === l).length)
+        // Each count is a figure (B04): a type's counts, and their total, show only when every one covers no team or at
+        // least 4 teams.
+        const each = LABELS.map((l) => teamsOf(verdicts.filter((r) => r.assessment.label === l)))
+        if (each.some((n) => n > 0 && n < MIN_TEAMS)) expect(t.counts, t.type).toBeNull()
+        if (t.counts) {
+          expect(t.verdictTeams, t.type).toBe(teamsOf(verdicts))
+          for (const l of LABELS) expect(t.counts[l], `${t.type} ${l}`).toBe(verdicts.filter((r) => r.assessment.label === l).length)
+        } else expect(t.verdictTeams, t.type).toBeNull()
         expect([...t.tiers].sort()).toEqual([...new Set(verdicts.map((r) => r.assessment.tier))].sort())
         expect([...t.confidences].sort()).toEqual([...new Set(verdicts.map((r) => r.assessment.confidence))].sort())
         expect(allowedRecommendations(verdicts), t.type).toContain(t.recommendation)
@@ -233,7 +240,7 @@ describe('FR-12 leadership summary', () => {
     }
     expect(f.byType.some((t: any) => t.recommendation !== null)).toBe(true)
     // In an earlier quarter, a type with verdicts from fewer than 4 teams gets no counts, tiers, confidences or recommendation.
-    const thin = (await draft(hrbp, { quarterId: '2025Q3' })).facts.byType.filter((t: any) => t.verdictTeams === null)
+    const thin = (await draft(hrbp, { quarterId: '2025Q3' })).facts.byType.filter((t: any) => t.recommendation === null)
     expect(thin.length).toBeGreaterThan(0)
     for (const t of thin) expect(t, t.type).toMatchObject({ counts: null, tiers: [], confidences: [], recommendation: null })
 

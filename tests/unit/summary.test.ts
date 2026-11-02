@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { Engine } from '../../server/analysis/engine'
-import { summaryFacts, type SummaryFacts } from '../../server/analysis/reports'
+import { leaderDashboard, summaryFacts, type SummaryFacts } from '../../server/analysis/reports'
 import type { RawData, RawIntervention } from '../../server/analysis/types'
 import { rawFromCsv } from '../../server/data/load'
 import { renderSummaryHtml, SUMMARY_COLORS, SUMMARY_FONT_FILES, SUMMARY_FONTS } from '../../server/routes/summaries'
@@ -93,12 +93,13 @@ describe('FR-12 leadership summary for Ashford and Bellmont, Q3 2026', () => {
 
   it('recommends only "Consider expanding", "Review or retire" or "Keep testing", and only for types with verdicts from at least 4 teams', () => {
     for (const t of facts.byType) {
-      if (t.verdictTeams === null) {
-        expect(t.recommendation, t.type).toBeNull()
+      if (t.recommendation === null) {
+        expect(t.verdictTeams, t.type).toBeNull()
         expect(t.counts, t.type).toBeNull()
+        expect([t.tiers, t.confidences], t.type).toEqual([[], []])
       } else {
-        expect(t.verdictTeams, t.type).toBeGreaterThanOrEqual(PLAYBOOK_MIN)
         expect(RECOMMENDATIONS, t.type).toContain(t.recommendation)
+        if (t.verdictTeams !== null) expect(t.verdictTeams, t.type).toBeGreaterThanOrEqual(PLAYBOOK_MIN)
       }
     }
     expect(facts.byType.some((t) => t.recommendation !== null)).toBe(true)
@@ -111,7 +112,9 @@ describe('FR-12 leadership summary for Ashford and Bellmont, Q3 2026', () => {
       const ofType = rows.filter((iv) => (iv.type === 'Other' ? iv.playbookCategory : iv.type) === t.type)
       const verdicts = ofType.map((iv) => engine.assess(iv.id)).filter((a) => a.state === 'verdict')
       const verdictTeams = new Set(verdicts.map((a) => a.teamId)).size
-      expect(t.verdictTeams, t.type).toBe(shown(verdictTeams))
+      // The total shows with the counts only; a recommendation marks a type with verdicts from at least 4 teams.
+      expect(t.verdictTeams, t.type).toBe(t.counts ? verdictTeams : null)
+      expect(t.recommendation !== null, t.type).toBe(verdictTeams >= PLAYBOOK_MIN)
       if (verdictTeams < PLAYBOOK_MIN) continue
       const expand = verdicts.filter((a) => a.expansionQualifies).length
       const noChange = verdicts.filter((a) => a.label === 'No meaningful change').length
@@ -169,7 +172,13 @@ describe('FR-12 the same rules for the other HR business partner (Carrow and Dun
     expect(other.started).toBe(covered(engine, units, '2026-09-30').length)
     expect(JSON.stringify(other)).not.toMatch(/\bTeams?\s+[A-Z]{1,2}\b/)
     for (const [name, n] of teamFigures(other)) if (n !== null) expect(n, name).toBeGreaterThanOrEqual(PLAYBOOK_MIN)
-    for (const t of other.byType) expect(t.recommendation === null ? null : RECOMMENDATIONS.includes(t.recommendation), t.type).toBe(t.verdictTeams === null ? null : true)
+    for (const t of other.byType) {
+      const verdicts = covered(engine, units, '2026-09-30')
+        .filter((iv) => (iv.type === 'Other' ? iv.playbookCategory : iv.type) === t.type)
+        .map((iv) => engine.assess(iv.id))
+        .filter((a) => a.state === 'verdict')
+      expect(t.recommendation === null ? null : RECOMMENDATIONS.includes(t.recommendation), t.type).toBe(new Set(verdicts.map((a) => a.teamId)).size >= PLAYBOOK_MIN ? true : null)
+    }
   })
 })
 
@@ -215,6 +224,118 @@ describe('FR-12 outcome changes against similar teams cover at least 4 teams', (
     }
     expect(figures).toBeGreaterThan(5)
     expect(problems).toEqual([])
+  })
+})
+
+describe('FR-12 verdict counts by type cover at least 4 teams each, and reveal no smaller group (B04)', () => {
+  const scopes: [string, string[]][] = [
+    ['all four units', ['ashford', 'bellmont', 'carrow', 'dunmore']],
+    ['Ashford and Bellmont', ['ashford', 'bellmont']],
+    ['Carrow and Dunmore', ['carrow', 'dunmore']],
+    ['Ashford', ['ashford']],
+    ['Bellmont', ['bellmont']],
+    ['Carrow', ['carrow']],
+    ['Dunmore', ['dunmore']],
+  ]
+  const engines: [string, Engine, string][] = [
+    ['Q3 2026', engine, '2026Q3'],
+    ['Q1 2027 (two quarters added)', new Engine(rawFromCsv(['2026Q4', '2027Q1'])), '2027Q1'],
+  ]
+  const categoryOf = (iv: RawIntervention) => (iv.type === 'Other' ? iv.playbookCategory : iv.type)
+  /** Each scope's verdicts by type and label, from the rules. */
+  function verdictsOf(e: Engine, units: string[], quarterId: string) {
+    const lastDay = quarterRange(quarterId, quarterId)[0].lastDay
+    return covered(e, new Set(units), lastDay)
+      .map((iv) => ({ iv, a: e.assess(iv.id) }))
+      .filter((x) => x.a.state === 'verdict')
+      .map((x) => ({ type: categoryOf(x.iv), label: x.a.label!, teamId: x.iv.teamId }))
+  }
+  const teamsIn = (vs: { teamId: string }[]) => new Set(vs.map((v) => v.teamId)).size
+
+  it('shows a type’s counts only when every one covers no team or at least 4, and its total only beside them', () => {
+    let shownTypes = 0
+    let hiddenTypes = 0
+    for (const [quarterName, e, quarterId] of engines) {
+      for (const [scopeName, units] of scopes) {
+        const vs = verdictsOf(e, units, quarterId)
+        for (const t of summaryFacts(e, new Set(units), quarterId).byType) {
+          const where = `${quarterName}, ${scopeName}, ${t.type}`
+          const own = vs.filter((v) => v.type === t.type)
+          if (!t.counts) {
+            hiddenTypes++
+            expect(t.verdictTeams, where).toBeNull()
+            continue
+          }
+          shownTypes++
+          expect(t.verdictTeams, where).toBe(teamsIn(own))
+          for (const l of VERDICT_LABELS) {
+            const teams = teamsIn(own.filter((v) => v.label === l))
+            expect(teams === 0 || teams >= PLAYBOOK_MIN, `${where}: ${l} from ${teams} team(s)`).toBe(true)
+            expect(t.counts[l], `${where}: ${l}`).toBe(own.filter((v) => v.label === l).length)
+          }
+        }
+      }
+    }
+    expect(shownTypes).toBeGreaterThan(0)
+    expect(hiddenTypes).toBeGreaterThan(0)
+  })
+
+  it('leaves no hidden headline count to recover by adding type counts, and no smaller group by subtracting them', () => {
+    for (const [quarterName, e, quarterId] of engines) {
+      for (const [scopeName, units] of scopes) {
+        const f = summaryFacts(e, new Set(units), quarterId)
+        const vs = verdictsOf(e, units, quarterId)
+        const shown = f.byType.filter((t) => t.counts)
+        for (const v of f.verdictCounts) {
+          const where = `${quarterName}, ${scopeName}, ${v.label}`
+          const added = shown.reduce((n, t) => n + t.counts![v.label], 0)
+          // A hidden headline count: no shown type has that label, so adding the types gives nothing back.
+          if (v.teams === null) expect(added, where).toBe(0)
+          else {
+            // A shown one: its teams that no shown type covers number none or at least 4.
+            const covered = new Set(vs.filter((x) => x.label === v.label && shown.some((t) => t.type === x.type)).map((x) => x.teamId))
+            const rest = new Set(vs.filter((x) => x.label === v.label && !covered.has(x.teamId)).map((x) => x.teamId)).size
+            expect(rest === 0 || rest >= PLAYBOOK_MIN, `${where}: ${rest} team(s) left out of the shown types`).toBe(true)
+          }
+        }
+        // The hidden types together cover no team or at least 4.
+        const hidden = teamsIn(vs.filter((x) => f.byType.some((t) => t.type === x.type && !t.counts)))
+        expect(hidden === 0 || hidden >= PLAYBOOK_MIN, `${quarterName}, ${scopeName}: hidden types cover ${hidden} team(s)`).toBe(true)
+      }
+    }
+  })
+
+  it('shows no single-team decline or mixed result for the four units in Q3 2026 (the approved example)', () => {
+    const f = summaryFacts(engine, new Set(['ashford', 'bellmont', 'carrow', 'dunmore']), '2026Q3')
+    expect(f.verdictCounts.filter((v) => v.teams === null).map((v) => v.label)).toEqual(['Mixed result', 'Decline'])
+    // Weekly one-on-ones, Coaching, Workload rebalancing and Work-schedule redesign each have a verdict label from 1 to 3
+    // teams, so only Recognition routine shows its counts; the others keep their tiers, outcome change and recommendation.
+    expect(f.byType.filter((t) => t.counts).map((t) => t.type)).toEqual(['Recognition routine'])
+    for (const t of f.byType.filter((x) => x.counts)) for (const l of ['Mixed result', 'Decline'] as const) expect(t.counts![l], `${t.type} ${l}`).toBe(0)
+    for (const t of f.byType) expect(t.recommendation, t.type).not.toBeNull()
+    expect(f.byType.filter((t) => !t.counts && t.tiers.length > 0 && t.outcomeChange)).toHaveLength(3)
+  })
+})
+
+describe('FR-12 types with nothing started stay off the summary (B13)', () => {
+  it('lists only types with an intervention started by the quarter’s end', () => {
+    const f = summaryFacts(engine, UNITS, '2026Q3', ['Weekly one-on-ones', 'Recognition routine', 'Coaching', 'Workload rebalancing', 'Work-schedule redesign', 'Peer circles'])
+    expect(f.byType.map((t) => t.type)).not.toContain('Peer circles')
+    const rows = covered(engine, UNITS, '2026-09-30')
+    for (const t of f.byType) expect(rows.some((iv) => (iv.type === 'Other' ? iv.playbookCategory : iv.type) === t.type), t.type).toBe(true)
+  })
+})
+
+describe('FR-12, FR-13 one follow-through rule for Leader Home and the summary (B02)', () => {
+  it('gives each unit the same teams, on-time and carried-out shares as the latest quarter’s summary', () => {
+    const units = new Set(['ashford', 'bellmont', 'carrow', 'dunmore'])
+    const home = leaderDashboard(engine, units)
+    const f = summaryFacts(engine, units, engine.panel.quarterIds[engine.panel.quarterIds.length - 1])
+    expect(home.latestQuarter).toBe(f.quarterLabel)
+    expect(home.units.map((u) => ({ unit: u.unitName, teams: u.teamsWithInterventions, onTimeShare: u.onTimeShare, carriedOutShare: u.carriedOutShare }))).toEqual(f.followThrough)
+    // Check-ins recorded after the quarter's end (October 2026) count toward neither.
+    const recordedLater = engine.raw.checkIns.filter((c) => c.recordedDate && c.recordedDate > '2026-09-30')
+    expect(recordedLater.length).toBeGreaterThan(0)
   })
 })
 
@@ -275,8 +396,26 @@ describe('FR-12 download: the same one page as the screen', () => {
     expect(html).not.toContain('class="big"')
     expect((html.match(/Fewer than 4/g) ?? []).length).toBeGreaterThanOrEqual(4)
     expect((html.match(/Fewer than 4 teams with a verdict/g) ?? []).length).toBe(hidden.byType.length)
-    expect(html).toContain('No intervention type has verdicts from at least 4 teams yet.')
+    expect(html).toContain('No intervention type has verdict counts of at least 4 teams each yet.')
     expect((html.match(/<svg\b/g) ?? []).length).toBe(1)
+  })
+
+  it('keeps a type’s tiers, outcome change and recommendation when its counts are hidden, as the screen does (B04)', () => {
+    const four = summaryFacts(engine, new Set(['ashford', 'bellmont', 'carrow', 'dunmore']), '2026Q3')
+    const weekly = four.byType.find((t) => t.type === 'Weekly one-on-ones')!
+    expect(weekly).toMatchObject({ counts: null, verdictTeams: null, recommendation: 'Keep testing' })
+    const row = /<tr><td><strong>Weekly one-on-ones<\/strong><\/td>(.*?)<\/tr>/.exec(renderSummaryHtml(doc(four)))![1]
+    expect(row).toContain('Not shown, so smaller groups cannot be worked out')
+    expect(row).toContain(`Tiers ${weekly.tiers.join(' and ')}`)
+    expect(row).toContain('voluntary turnover')
+    expect(row).toContain('Keep testing')
+    expect(row).not.toMatch(/decline|from \d+ teams/)
+    // The screen says the same: its chart note and empty text are the download's.
+    const screen = readFileSync('src/pages/LeadershipSummaryPage.tsx', 'utf8')
+    for (const text of ['Not shown, so smaller groups cannot be worked out', 'Verdicts per type, where each count covers at least 4 teams and no smaller group can be worked out.', 'No intervention type has verdict counts of at least 4 teams each yet.']) {
+      expect(screen, text).toContain(text)
+      expect(renderSummaryHtml(doc(text.startsWith('No ') ? { ...four, byType: four.byType.map((t) => ({ ...t, counts: null, verdictTeams: null })) } : four)), text).toContain(text)
+    }
   })
 
   it('draws turnover with a gap where fewer than 4 teams reported, and says so when none did', () => {

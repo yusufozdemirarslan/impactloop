@@ -468,9 +468,10 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
               <VerdictBars data={bars} height={bars.length * 40 + 40} label="Verdicts by intervention type" />
             </div>
           ) : (
-            <p className="mt-4 text-sm text-ink-soft">No intervention type has verdicts from at least 4 teams yet.</p>
+            <p className="mt-4 text-sm text-ink-soft">No intervention type has verdict counts of at least 4 teams each yet.</p>
           )}
-          <p className="mt-2 text-xs text-muted">Verdicts per type, for types with verdicts from at least 4 teams.</p>
+          {/* A type's counts show only when each covers at least 4 teams and hides no smaller group (B04). */}
+          <p className="mt-2 text-xs text-muted">Verdicts per type, where each count covers at least 4 teams and no smaller group can be worked out.</p>
         </div>
       </section>
 
@@ -590,12 +591,13 @@ function ResultRow({ t }: { t: TypeFacts }) {
   ) : (
     <span className="text-xs text-muted">None yet</span>
   )
-  if (!t.counts)
+  // Only a type with verdicts from at least 4 teams gets a recommendation (Section 7); any other shows only that.
+  if (!t.recommendation)
     return (
       <tr className="align-top">
         <td className="whitespace-nowrap py-3 pr-4 font-semibold text-ink">{t.type}</td>
         <td colSpan={3} className="py-3 pr-4 text-muted">
-          {t.verdictTeams === null ? 'Fewer than 4 teams with a verdict' : 'Not shown, so smaller groups cannot be worked out'}
+          Fewer than 4 teams with a verdict
         </td>
         <td className="py-3 pl-6 max-sm:sticky max-sm:right-0 max-sm:bg-canvas max-sm:pr-6 max-sm:shadow-edge-l">{recommendation}</td>
       </tr>
@@ -606,14 +608,22 @@ function ResultRow({ t }: { t: TypeFacts }) {
   return (
     <tr className="align-top">
       <td className="whitespace-nowrap py-3 pr-4 font-semibold text-ink">{t.type}</td>
+      {/* The counts show only when each covers at least 4 teams (B04); the tiers, outcome change and recommendation
+          show either way. */}
       <td className="py-3 pr-4 text-ink-soft max-sm:min-w-48">
-        {VERDICT_LABELS.filter((l) => counts[l] > 0)
-          .map((l) => `${counts[l]} ${l.toLowerCase()}`)
-          .join(', ')}
-        {t.verdictTeams !== null && <span className="block text-xs text-muted">from {t.verdictTeams} teams</span>}
+        {counts ? (
+          <>
+            {VERDICT_LABELS.filter((l) => counts[l] > 0)
+              .map((l) => `${counts[l]} ${l.toLowerCase()}`)
+              .join(', ')}
+            {t.verdictTeams !== null && <span className="block text-xs text-muted">from {t.verdictTeams} teams</span>}
+          </>
+        ) : (
+          <span className="text-muted">Not shown, so smaller groups cannot be worked out</span>
+        )}
       </td>
       <td className="py-3 pr-4 text-ink-soft">
-        {t.tiers.length === 1 ? `Tier ${t.tiers[0]}` : `Tiers ${andList(t.tiers.map(String))}`}
+        {t.tiers.length > 0 && (t.tiers.length === 1 ? `Tier ${t.tiers[0]}` : `Tiers ${andList(t.tiers.map(String))}`)}
         {confidences.length > 0 && <span className="block text-xs text-muted">{andList(confidences)} confidence</span>}
       </td>
       <td className="tabular py-3 text-right text-ink max-sm:pr-4">

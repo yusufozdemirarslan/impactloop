@@ -88,9 +88,12 @@ describe('FR-13 intervention dashboard', () => {
         continue
       }
 
-      // Latest verdict and its completion: the most recently started intervention.
-      const newest = own.reduce((m, iv) => (iv.startDate > m ? iv.startDate : m), '')
-      expect(own.filter((iv) => iv.startDate === newest).map((iv) => iv.id), id).toContain(row.latest.id)
+      // Latest verdict and its completion (B06): the most recently started intervention with a verdict, or, while none
+      // has one, the most recently started intervention.
+      const withVerdict = own.filter((iv) => iv.assessment.state === 'verdict')
+      const pool = withVerdict.length ? withVerdict : own
+      const newest = pool.reduce((m, iv) => (iv.startDate > m ? iv.startDate : m), '')
+      expect(pool.filter((iv) => iv.startDate === newest).map((iv) => iv.id), id).toContain(row.latest.id)
       const latest = own.find((iv) => iv.id === row.latest.id)
       expect(COMPLETIONS, id).toContain(row.latest.completion)
       expect(row.latest.completion, id).toBe(latest.assessment.completion)
@@ -112,6 +115,10 @@ describe('FR-13 intervention dashboard', () => {
     expect(byId.get('D')).toMatchObject({ loggedSinceAnnual: false, latest: { id: 'IL-0984', label: 'Decline' } })
     expect(byId.get('M')).toMatchObject({ loggedSinceAnnual: true, latest: { id: 'IL-1077', label: null, stateLabel: 'Below the evidence minimum', completion: 'Not yet assessed' } })
     expect(byId.get('K')).toMatchObject({ latest: { id: 'IL-1051', label: null, stateLabel: 'Not reportable' } })
+    // Team G's newest intervention has no verdict yet (its completion is unknown), and Team DD's is below the evidence
+    // minimum: each row keeps the team's latest verdict, with that intervention's completion.
+    expect(byId.get('G')).toMatchObject({ latest: { id: 'IL-0995', label: 'No meaningful change', stateLabel: 'No meaningful change', completion: 'Carried out', tier: 3 } })
+    expect(byId.get('DD')).toMatchObject({ latest: { id: 'IL-0985', label: 'No meaningful change', completion: 'Carried out', tier: 3 } })
     expect(d.rows.filter((r: any) => r.interventions.length === 0).map((r: any) => r.team.id)).toEqual(['LL'])
     expect(d.kpis.loggedSinceAnnual).toBe(d.rows.filter((r: any) => r.loggedSinceAnnual).length)
     expect(d.rows.some((r: any) => r.onTimeShare !== null && r.onTimeShare < 1)).toBe(true)
@@ -200,7 +207,12 @@ describe('FR-13 intervention dashboard', () => {
 
     const units = await app.db.unit.findMany()
     expect(d.units.map((u: any) => u.unitName)).toEqual(alphabetical(units.map((u) => u.name)))
-    const all = [...mine, ...theirs].filter((iv) => !iv.loggedDuringUse)
+    // As of the latest quarter, as the page says, and as its leadership summary counts (B02): interventions started by
+    // its end, and check-ins recorded by then.
+    const { loadedThrough } = (await hrbp.get('/api/meta')).json
+    expect(d.latestQuarter).toBe(loadedThrough.label)
+    const lastDay = quarterById(loadedThrough.id)!.lastDay
+    const all = [...mine, ...theirs].filter((iv) => !iv.loggedDuringUse && iv.startDate <= lastDay)
     const teamOf = new Map(all.map((iv) => [iv.id as string, iv.teamId as string]))
     for (const u of d.units) {
       const unitTeams = new Set(teams.filter((t) => t.unitId === u.unitId).map((t) => t.id))
@@ -212,7 +224,7 @@ describe('FR-13 intervention dashboard', () => {
       const improved = new Set(ivs.filter((iv) => iv.assessment.label === 'Meaningful improvement').map((iv) => iv.teamId)).size
       expect(u.improvementTeams, u.unitName).toBe(ok && improved >= MIN_TEAMS ? improved : null)
 
-      const rec = recordedFor(new Set(ivs.map((iv) => iv.id)))
+      const rec = recordedFor(new Set(ivs.map((iv) => iv.id))).filter((c) => c.recordedDate! <= lastDay)
       if (u.onTimeShare !== null) {
         expect(new Set(rec.map((c) => teamOf.get(c.interventionId))).size, u.unitName).toBeGreaterThanOrEqual(MIN_TEAMS)
         expect(u.onTimeShare, u.unitName).toBeCloseTo(onTime(rec) / rec.length, 10)
@@ -226,6 +238,16 @@ describe('FR-13 intervention dashboard', () => {
     // The minimum is exercised: Ashford has a meaningful improvement on fewer than 4 teams.
     expect(d.units.find((u: any) => u.unitId === 'ashford').improvementTeams).toBeNull()
     expect(d.units.some((u: any) => u.improvementTeams !== null)).toBe(true)
+    // The same units in the latest quarter's leadership summary read the same (B02): check-ins recorded after the
+    // quarter's end count toward neither.
+    expect(checkIns.some((c) => c.recordedDate !== null && c.recordedDate > lastDay && c.recordedDate <= currentDate)).toBe(true)
+    const summary = await hrbp.post('/api/summaries', { quarterId: loadedThrough.id })
+    expect(summary.status).toBe(201)
+    expect(summary.json.facts.followThrough.length).toBeGreaterThan(0)
+    for (const s of summary.json.facts.followThrough) {
+      const u = d.units.find((x: any) => x.unitName === s.unit)
+      expect({ unit: u.unitName, teams: u.teamsWithInterventions, onTimeShare: u.onTimeShare, carriedOutShare: u.carriedOutShare }, s.unit).toEqual(s)
+    }
 
     // Leaders have no team-level views at all.
     for (const path of ['/api/teams', '/api/teams/C', '/api/interventions', '/api/check-ins', '/api/interventions/IL-1042']) expect((await leader.get(path)).status, path).toBe(403)

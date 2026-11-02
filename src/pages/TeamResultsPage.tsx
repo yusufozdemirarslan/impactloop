@@ -166,7 +166,8 @@ function Metric({ label, sub, value, company }: { label: string; sub?: string; v
       </dt>
       <dd className="tabular text-right">
         {value === null ? <span className="text-sm text-muted">Not reportable</span> : <span className="tabular font-serif text-2xl font-semibold leading-none text-ink">{value}</span>}
-        {company !== null && <span className="ml-1.5 whitespace-nowrap text-xs text-muted">company {company}</span>}
+        {/* A fixed-width column, kept even when there is no company figure, so every value shares one right edge (CNT-07). */}
+        <span className="ml-1.5 inline-block w-24 whitespace-nowrap text-left text-xs text-muted">{company !== null && `company ${company}`}</span>
       </dd>
     </div>
   )

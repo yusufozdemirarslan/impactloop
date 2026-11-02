@@ -57,6 +57,8 @@ function twoArrivals(timeoutMs = 10_000) {
 
 /** Armed only inside the undo race test: the undo route's read of the latest category change waits here. */
 let latestChangeRead: ReturnType<typeof twoArrivals> | null = null
+/** Armed only inside the categorize race test: the categorize route's read of the chosen menu option waits here. */
+let menuOptionRead: ReturnType<typeof twoArrivals> | null = null
 
 let app: Awaited<ReturnType<typeof startApp>>
 let hrbp: Client
@@ -70,6 +72,13 @@ beforeAll(async () => {
             async findFirst({ args, query }) {
               const found = await query(args)
               await latestChangeRead?.arrive()
+              return found
+            },
+          },
+          menuOption: {
+            async findUnique({ args, query }) {
+              const found = await query(args)
+              await menuOptionRead?.arrive()
               return found
             },
           },
@@ -243,7 +252,9 @@ describe('FR-01 categorizing "Other" entries', () => {
 
     const r = await hrbp.post('/api/interventions/IL-1068/categorize', { category: 'Weekly one-on-ones' })
     expect(r.status).toBe(200)
-    expect(r.json).toEqual({ category: 'Weekly one-on-ones' })
+    // With the change it saved, which an Undo names (UX-11).
+    expect(r.json).toEqual({ category: 'Weekly one-on-ones', changeId: expect.any(Number) })
+    expect(r.json.changeId).toBe((await app.db.interventionChange.findFirstOrThrow({ where: { interventionId: 'IL-1068' }, orderBy: { id: 'desc' } })).id)
     const after = await menu()
     expect(after.uncategorized.map((u) => u.id)).not.toContain('IL-1068')
     expect(after.uncategorized.map((u) => u.id)).toContain('IL-0995')
@@ -318,8 +329,9 @@ describe('FR-01 categorizing "Other" entries', () => {
 
   it('takes back one step only, to the category before, and only once when two undos arrive together (R-15)', async () => {
     const categoryOf = async () => (await app.db.intervention.findUniqueOrThrow({ where: { id: 'IL-1068' } })).playbookCategory
-    // Team E's "Peer buddy program" (IL-1068), categorized as Weekly one-on-ones, gets a second category.
-    expect((await hrbp.post('/api/interventions/IL-1068/categorize', { category: 'Coaching' })).json).toEqual({ category: 'Coaching' })
+    // Team E's "Peer buddy program" (IL-1068), categorized as Weekly one-on-ones, gets a second category (D51), over the
+    // category the request names (UX-11).
+    expect((await hrbp.post('/api/interventions/IL-1068/categorize', { category: 'Coaching', from: 'Weekly one-on-ones' })).json).toEqual({ category: 'Coaching', changeId: expect.any(Number) })
     // Both undos read the entry and its latest change before either writes (left alone, the second request reads after
     // the first has written), so only the write's own condition can stop the second.
     const gate = (latestChangeRead = twoArrivals())
@@ -373,5 +385,85 @@ describe('FR-01 categorizing "Other" entries', () => {
     // A refused request changes nothing.
     expect(await categoryOf()).toBe(was)
     expect((await menu(await app.as(EMAIL.hrbp2))).uncategorized.map((u) => u.id)).toContain('IL-0938')
+  })
+})
+
+describe('UX-11 categorizing over the category the screen showed, and undoing only the change it made', () => {
+  /** Logs a fresh "Other" entry for Team J, waiting to be categorized; returns its id. */
+  async function waiting(name: string) {
+    const r = await hrbp.post('/api/interventions', { teamIds: ['J'], type: 'Other', otherName: name, focusItem: 'Q10', outcome: 'turnover', startDate: '2026-10-19', owner: 'Manager', checkInWeeks: 4 })
+    expect(r.status, r.text).toBe(201)
+    return r.json.created[0].id as string
+  }
+  const categoryOf = async (id: string) => (await app.db.intervention.findUniqueOrThrow({ where: { id } })).playbookCategory
+  const changes = (id: string) => app.db.interventionChange.findMany({ where: { interventionId: id }, orderBy: { id: 'asc' } })
+  const categorize = (id: string, body: Record<string, unknown>) => hrbp.post(`/api/interventions/${id}/categorize`, body)
+  const undo = (id: string, body: Record<string, unknown> = {}) => hrbp.post(`/api/interventions/${id}/categorize/undo`, body)
+
+  it('refuses the category an entry already has, and changes nothing', async () => {
+    const id = await waiting('Desk rotation')
+    expect((await categorize(id, { category: 'Coaching', from: null })).status).toBe(200)
+    for (const body of [{ category: 'Coaching', from: 'Coaching' }, { category: 'Coaching' }]) {
+      const r = await categorize(id, body)
+      expect(r.status, JSON.stringify(body)).toBe(400)
+      expect(r.json.error).toBe('This entry is already categorized as Coaching.')
+    }
+    expect(await categoryOf(id)).toBe('Coaching')
+    expect(await changes(id)).toHaveLength(1)
+    // Its one Undo still takes the entry back to waiting, so it never gets stuck.
+    expect((await undo(id)).json).toMatchObject({ category: null })
+  })
+
+  it('refuses a category chosen on a screen that showed another one, so a stale tab never stacks a second category', async () => {
+    const id = await waiting('Lunch and learn')
+    const first = await categorize(id, { category: 'Coaching', from: null })
+    expect(first.status).toBe(200)
+    // A second tab, opened before, still shows the entry waiting.
+    const stale = await categorize(id, { category: 'Recognition routine', from: null })
+    expect(stale.status).toBe(409)
+    expect(stale.json.error).toBe('The category of this entry changed meanwhile. Reload the page to see it as it is now.')
+    expect(await categoryOf(id)).toBe('Coaching')
+    expect((await changes(id)).map((c) => [c.kind, c.oldValue, c.newValue])).toEqual([['categorize', null, 'Coaching']])
+    // Anything but a category name or none is refused outright.
+    expect((await categorize(id, { category: 'Recognition routine', from: 7 })).status).toBe(400)
+    // The first tab's Undo takes back its own change.
+    expect((await undo(id, { changeId: first.json.changeId })).status).toBe(200)
+    expect(await categoryOf(id)).toBeNull()
+  })
+
+  it('undoes only the change it names, and the latest change when it names none, as before', async () => {
+    const id = await waiting('Quiet hours')
+    const a = await categorize(id, { category: 'Coaching', from: null })
+    expect((await undo(id, { changeId: a.json.changeId })).status).toBe(200)
+    const b = await categorize(id, { category: 'Recognition routine', from: null })
+    expect(b.status).toBe(200)
+    // A late Undo for the first category, already taken back, cannot take back the second one.
+    const late = await undo(id, { changeId: a.json.changeId })
+    expect(late.status).toBe(409)
+    expect(late.json.error).toMatch(/already undone/)
+    expect(await categoryOf(id)).toBe('Recognition routine')
+    for (const changeId of ['x', 0, -3, 1.5]) expect((await undo(id, { changeId })).status, String(changeId)).toBe(400)
+    expect(await categoryOf(id)).toBe('Recognition routine')
+    // A screen from before names no change, and takes back the latest one.
+    expect((await undo(id)).json).toMatchObject({ category: null })
+    expect((await changes(id)).map((c) => [c.kind, c.newValue])).toEqual([
+      ['categorize', 'Coaching'],
+      ['uncategorize', null],
+      ['categorize', 'Recognition routine'],
+      ['uncategorize', null],
+    ])
+  })
+
+  it('saves only one of two categorizations sent at once, with one change in the history', async () => {
+    const id = await waiting('Stand-up walks')
+    // Both requests read the entry and the chosen menu option before either writes (left alone, the second request reads
+    // after the first has written), so only the write's own condition can stop the second.
+    const gate = (menuOptionRead = twoArrivals())
+    const tries = await Promise.all([categorize(id, { category: 'Coaching', from: null }), categorize(id, { category: 'Recognition routine', from: null })]).finally(() => (menuOptionRead = null))
+    expect(gate.met, 'both requests read the menu option before either wrote').toBe(true)
+    expect(tries.map((t) => t.status).sort((x, y) => x - y)).toEqual([200, 409])
+    const saved = tries.find((t) => t.status === 200)!.json
+    expect(await categoryOf(id)).toBe(saved.category)
+    expect((await changes(id)).map((c) => [c.id, c.kind, c.oldValue, c.newValue])).toEqual([[saved.changeId, 'categorize', null, saved.category]])
   })
 })

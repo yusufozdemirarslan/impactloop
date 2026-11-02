@@ -12,9 +12,9 @@ async function categorizeAndUndo(page: Page) {
   // The labels also name the team (the row's second line starts with it): one entry logged for several teams is listed once per team.
   const team = (await row.locator('p').nth(1).innerText()).split(' · ')[0].trim()
   const select = row.getByLabel(`Category for ${name}, ${team}`, { exact: true })
-  const posts: string[] = []
+  const posts: { path: string; body: unknown }[] = []
   page.on('request', (r) => {
-    if (r.method() === 'POST' && r.url().includes('/categorize')) posts.push(new URL(r.url()).pathname)
+    if (r.method() === 'POST' && r.url().includes('/categorize')) posts.push({ path: new URL(r.url()).pathname, body: r.postDataJSON() })
   })
   await select.selectOption('Coaching')
   await row.getByRole('button', { name: 'Categorize', exact: true }).click()
@@ -28,7 +28,9 @@ async function categorizeAndUndo(page: Page) {
   expect(posts).toEqual([])
 
   await row.getByRole('button', { name: 'Categorize', exact: true }).click()
+  const saved = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith('/categorize'))
   await row.getByRole('button', { name: 'Confirm category' }).click()
+  const { changeId } = await (await saved).json()
   await expect(row.getByText('Categorized as')).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: `${name} is now categorized as Coaching.` })).toBeVisible()
   const undo = row.getByRole('button', { name: `Undo the category for ${name}, ${team}`, exact: true })
@@ -38,7 +40,12 @@ async function categorizeAndUndo(page: Page) {
   await expect(page.getByRole('status').filter({ hasText: `Undone: ${name} on ${team} is no longer categorized as Coaching.` })).toBeVisible()
   await expect(select).toHaveValue('')
   await expect(select).toBeFocused()
-  expect(posts.map((p) => p.split('/').pop())).toEqual(['categorize', 'undo'])
+  // The category is saved over the one the row showed (none, while the entry waits), and Undo names the change it takes
+  // back, so neither can act on a change made elsewhere (UX-11).
+  expect(posts.map((p) => [p.path.split('/').pop(), p.body])).toEqual([
+    ['categorize', { category: 'Coaching', from: null }],
+    ['undo', { changeId }],
+  ])
 }
 
 test('an HR business partner confirms a category for an "Other" entry, then undoes it', async ({ page }) => categorizeAndUndo(page))
@@ -46,6 +53,37 @@ test('an HR business partner confirms a category for an "Other" entry, then undo
 test.describe('phone width', () => {
   test.use({ viewport: { width: 390, height: 844 } })
   test('an HR business partner confirms and undoes a category on a phone', async ({ page }) => categorizeAndUndo(page))
+})
+
+test('a category chosen in a stale tab is refused, and that tab then shows the entry as it is now (UX-11)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  const stale = await page.context().newPage()
+  await page.goto('/menu')
+  await stale.goto('/menu')
+  const card = (p: Page) => p.locator('section').filter({ has: p.getByRole('heading', { name: 'Waiting to be categorized' }) })
+  const row = card(page).getByRole('listitem').first()
+  const name = (await row.getByRole('link').innerText()).trim()
+  const team = (await row.locator('p').nth(1).innerText()).split(' · ')[0].trim()
+  const label = `Category for ${name}, ${team}`
+  // This tab categorizes the entry, while the other, opened before, still shows it waiting.
+  await row.getByLabel(label, { exact: true }).selectOption('Coaching')
+  await row.getByRole('button', { name: 'Categorize', exact: true }).click()
+  await row.getByRole('button', { name: 'Confirm category' }).click()
+  await expect(row.getByText('Categorized as')).toBeVisible()
+  const staleRow = card(stale)
+    .getByRole('listitem')
+    .filter({ has: stale.getByRole('link', { name, exact: true }) })
+    .filter({ hasText: `${team} · ` })
+  await staleRow.getByLabel(label, { exact: true }).selectOption('Recognition routine')
+  await staleRow.getByRole('button', { name: 'Categorize', exact: true }).click()
+  await staleRow.getByRole('button', { name: 'Confirm category' }).click()
+  await expect(stale.getByRole('status').filter({ hasText: 'The category of this entry changed meanwhile.' })).toBeVisible()
+  // The stale tab reloads its list: the entry is categorized, so it no longer waits there.
+  await expect(card(stale).getByLabel(label, { exact: true })).toHaveCount(0)
+  await stale.close()
+  // This tab's Undo still takes back its own category.
+  await row.getByRole('button', { name: `Undo the category for ${name}, ${team}`, exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: `Undone: ${name} on ${team} is no longer categorized as Coaching.` })).toBeVisible()
 })
 
 test('a Needs attention item opens Menu at its entry, marked, with focus on it', async ({ page }) => {

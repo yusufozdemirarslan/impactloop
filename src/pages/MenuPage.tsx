@@ -12,6 +12,12 @@ import { useToast } from '../components/ui/Toast'
 type Option = MenuDto['menu'][number]
 type Entry = MenuDto['uncategorized'][number]
 
+/** Reply to POST /api/interventions/:id/categorize (server/routes/write.ts): the change Undo names (UX-11); not yet in shared/api.ts. */
+interface CategorizedDto {
+  category: string
+  changeId: number
+}
+
 /** Reply to POST /api/interventions/:id/categorize/undo (server/routes/write.ts); not yet in shared/api.ts. */
 interface UndoneDto {
   category: string | null
@@ -345,7 +351,7 @@ function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[];
   // Entries categorized or undone on this visit keep their place, with the category and Undo, until the page is left
   // (R-15, as on Check-ins), so focus can follow even while the list reloads; the server's own copy wins once it has one.
   const [touched, setTouched] = useState<Record<string, Entry>>({})
-  const [categorized, setCategorized] = useState<Record<string, string>>({})
+  const [categorized, setCategorized] = useState<Record<string, CategorizedDto>>({})
   const byId = new Map<string, Entry>([...Object.values(touched), ...entries].map((e) => [e.id, e]))
   const rows = [...byId.values()].sort((a, b) => a.teamName.localeCompare(b.teamName, 'en', { numeric: true }) || a.startDate.localeCompare(b.startDate))
   // A Needs attention item opens this page at its entry (?entry=, as Check-ins does with ?intervention=): the entry is
@@ -374,17 +380,24 @@ function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[];
               menu={menu}
               highlighted={e.id === marked}
               savedAs={categorized[e.id]}
-              onSaved={(category, message) => {
+              onSaved={(saved, message) => {
                 setTouched((t) => ({ ...t, [e.id]: e }))
-                setCategorized((c) => ({ ...c, [e.id]: category }))
+                setCategorized((c) => ({ ...c, [e.id]: saved }))
                 onChanged(message)
               }}
               onUndone={(undone) => {
                 setCategorized((c) => without(c, e.id))
-                // Waiting again: the row stays, with the category list. Refused, or back to an earlier category (two people
-                // categorized it at once): the entry shows as the server has it.
-                if (!undone || undone.category) setTouched((t) => without(t, e.id))
-                onChanged(undone?.message)
+                // Waiting again: the row stays, with the category list. Back to an earlier category (one set through the
+                // API, D51): the entry shows as the server has it.
+                if (undone.category) setTouched((t) => without(t, e.id))
+                onChanged(undone.message)
+              }}
+              onStale={() => {
+                // Refused because the category changed meanwhile, in another tab or by someone else (UX-11): the entry
+                // shows as the server has it.
+                setCategorized((c) => without(c, e.id))
+                setTouched((t) => without(t, e.id))
+                onChanged()
               }}
             />
           ))}
@@ -404,15 +417,18 @@ function EntryRow({
   savedAs,
   onSaved,
   onUndone,
+  onStale,
 }: {
   entry: Entry
   menu: Option[]
   /** The entry a Needs attention item links to. */
   highlighted: boolean
-  savedAs?: string
-  onSaved: (category: string, message: string) => void
-  /** The server's reply, or null when it refused because the category changed meanwhile. */
-  onUndone: (undone: UndoneDto | null) => void
+  /** The category saved on this visit, with the change Undo names. */
+  savedAs?: CategorizedDto
+  onSaved: (saved: CategorizedDto, message: string) => void
+  onUndone: (undone: UndoneDto) => void
+  /** The server refused a category or an undo because the category changed meanwhile. */
+  onStale: () => void
 }) {
   const toast = useToast()
   const id = `categorize-${entry.id}`
@@ -445,15 +461,18 @@ function EntryRow({
     wasSaving.current = saving
   }, [saving, view])
 
+  // The server saves a category only over the one this row showed, none while the entry waits, and Undo names the change
+  // this row made, so a stale tab never stacks a second category or takes back someone else's (UX-11).
   const save = async () => {
     setSaving(true)
     try {
-      const res = await api<{ category: string }>(`/interventions/${entry.id}/categorize`, { body: { category } })
+      const res = await api<CategorizedDto>(`/interventions/${entry.id}/categorize`, { body: { category, from: null } })
       setConfirming(false)
       setCategory('')
-      onSaved(res.category, `${name} is now categorized as ${res.category}.`)
+      onSaved(res, `${name} is now categorized as ${res.category}.`)
     } catch (e) {
       toast(errorText(e, 'The category could not be saved. Try again.'), 'error')
+      if (e instanceof ApiError && e.status === 409) onStale()
     } finally {
       setSaving(false)
     }
@@ -462,12 +481,12 @@ function EntryRow({
   const undo = async () => {
     setSaving(true)
     try {
-      const res = await api<UndoneDto>(`/interventions/${entry.id}/categorize/undo`, { body: {} })
+      const res = await api<UndoneDto>(`/interventions/${entry.id}/categorize/undo`, { body: { changeId: savedAs?.changeId } })
       onUndone(res)
     } catch (e) {
       toast(errorText(e, 'The category could not be undone. Try again.'), 'error')
       // Someone else already changed it: show the entry as the server now has it.
-      if (e instanceof ApiError && e.status === 409) onUndone(null)
+      if (e instanceof ApiError && e.status === 409) onStale()
     } finally {
       setSaving(false)
     }
@@ -490,7 +509,7 @@ function EntryRow({
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
           <p className="inline-flex items-center gap-1.5 text-sm text-ink">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-strong" aria-hidden />
-            Categorized as <span className="font-semibold">{savedAs}</span>
+            Categorized as <span className="font-semibold">{savedAs.category}</span>
           </p>
           <Button ref={undoRef} variant="ghost" size="sm" disabled={saving} onClick={undo} aria-label={`Undo the category for ${which}`}>
             {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}

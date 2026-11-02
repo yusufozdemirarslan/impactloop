@@ -262,12 +262,26 @@ export function writeRoutes(s: Services) {
     if (iv.type !== 'Other') return void res.status(400).json({ error: 'Only "Other" entries are categorized.' })
     const menu = await s.db.menuOption.findUnique({ where: { type: String(req.body?.category ?? '') } })
     if (!menu) return void res.status(400).json({ error: 'Choose a menu type.' })
+    // The category the screen showed when this one was chosen, null while the entry waited (UX-11). A screen from before
+    // sends none, and expects the category read here.
+    const sent = req.body?.from
+    if (sent !== undefined && sent !== null && typeof sent !== 'string') return void res.status(400).json({ error: 'Choose a menu type.' })
+    const from: string | null = sent === undefined ? iv.playbookCategory : sent
+    if (from === menu.type) return void res.status(400).json({ error: `This entry is already categorized as ${menu.type}.` })
     const st = await s.data.state()
-    await s.db.intervention.update({ where: { id: iv.id }, data: { playbookCategory: menu.type } })
-    await s.db.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'categorize', field: 'playbookCategory', oldValue: iv.playbookCategory, newValue: menu.type, affectsAssessment: false, changedAt: onAppDate(st.currentDate) } })
-    await s.data.bump()
+    // Only while the entry still has that category, so two categorizations sent at once, or one from a stale tab, never
+    // stack: the later one is refused, and Undo always has its own step to take back. The change is saved in the same
+    // transaction, and its id is what Undo names (UX-11).
+    const changeId = await s.db.$transaction(async (tx) => {
+      const { count } = await tx.intervention.updateMany({ where: { id: iv.id, playbookCategory: from }, data: { playbookCategory: menu.type } })
+      if (!count) return null
+      const change = await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'categorize', field: 'playbookCategory', oldValue: from, newValue: menu.type, affectsAssessment: false, changedAt: onAppDate(st.currentDate) } })
+      await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
+      return change.id
+    })
+    if (changeId === null) return void res.status(409).json({ error: 'The category of this entry changed meanwhile. Reload the page to see it as it is now.' })
     await s.audit(user.id, 'categorize other entry', iv.id, { category: menu.type })
-    res.json({ category: menu.type })
+    res.json({ category: menu.type, changeId })
   })
 
   // A category set by mistake can be undone (R-15): the entry gets back the category it had before, which for a
@@ -278,12 +292,16 @@ export function writeRoutes(s: Services) {
     const iv = await scopedIntervention(s, user, String(req.params.id), res)
     if (!iv) return
     if (iv.type !== 'Other') return void res.status(400).json({ error: 'Only "Other" entries are categorized.' })
+    // The change a screen made, as categorizing returned it (UX-11): Undo takes back only that change, never a later one
+    // made elsewhere. A screen from before names none, and takes back the latest change, as before.
+    const changeId = req.body?.changeId ?? null
+    if (changeId !== null && !(Number.isInteger(changeId) && changeId > 0)) return void res.status(400).json({ error: 'Name the category change to undo.' })
     const current = iv.playbookCategory
     if (!current) return void res.status(409).json({ error: 'This entry is not categorized, so there is nothing to undo.' })
     const last = await s.db.interventionChange.findFirst({ where: { interventionId: iv.id, field: 'playbookCategory' }, orderBy: { id: 'desc' } })
     if (!last) return void res.status(409).json({ error: 'This category came with the original data, so it cannot be undone here.' })
     const undone = { error: 'The latest category change was already undone.' }
-    if (last.kind !== 'categorize' || last.newValue !== current) return void res.status(409).json(undone)
+    if ((changeId !== null && last.id !== changeId) || last.kind !== 'categorize' || last.newValue !== current) return void res.status(409).json(undone)
     const previous = last.oldValue
     const st = await s.data.state()
     const changed = await s.db.$transaction(async (tx) => {

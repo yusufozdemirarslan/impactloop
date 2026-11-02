@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { AlertCircle, Ban, ChevronDown, ChevronRight, CircleHelp, ClipboardCheck, EyeOff, Tag, X } from 'lucide-react'
 import { screenForPath } from '../../shared/access'
+import { ATTENTION_KINDS } from '../../shared/attention'
 import type { DashboardDto, FirstRunStep, ShownAssessment, ShownIntervention, StartHereDto, TeamDashboardDto, UnitDashboardDto } from '../types'
 import { useApi } from '../lib/api'
 import { formatShortDate, pct, plural } from '../lib/format'
@@ -140,7 +141,8 @@ function StartHere({ example }: { example: StartHereDto }) {
   )
 }
 
-const NOTICE_ORDER = ['overdue', 'not-carried-out', 'completion-unknown', 'uncategorized']
+// Items list in the order of their reasons, overdue check-ins first, as the shared rule names them (UX-13).
+const NOTICE_ORDER: readonly string[] = ATTENTION_KINDS
 const NOTICE_LIMIT = 5
 const noticeRank = (kind: string) => {
   const i = NOTICE_ORDER.indexOf(kind)

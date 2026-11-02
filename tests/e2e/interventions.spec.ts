@@ -1,8 +1,9 @@
 // Decision-ready lists (FR-13): Home's improvements link opens exactly those interventions, the result
-// filter and team search live in the URL and are read out to screen readers once they settle (WCAG 4.1.3), a
-// Needs attention notice opens its check-ins, marked, and the logging tile opens the team dashboard that shows
-// which teams logged.
-import { BELL, expect, signIn, test } from './fixtures'
+// filter and team search live in the URL and are read out to screen readers once they settle (WCAG 4.1.3), Home's
+// Needs attention and the Interventions tab of that name list the same interventions, a Needs attention notice opens
+// its check-ins, marked, and the logging tile opens the team dashboard that shows which teams logged.
+import type { Locator } from '@playwright/test'
+import { BELL, expect, signIn, signOut, test } from './fixtures'
 
 test('Home lists the meaningful improvements in one click, and the team search narrows them', async ({ page }) => {
   await signIn(page, 'jordan')
@@ -63,6 +64,26 @@ test('Home counts its to-do list in items, keeping "notices" for the bell', asyn
   await expect(card.getByText(n === 1 ? '1 item' : `${n} items`, { exact: true })).toBeVisible()
   await expect(card.getByText(/notices?\b/i)).toHaveCount(0)
   await expect(page.getByRole('button', { name: BELL })).toBeVisible()
+})
+
+test('Home’s Needs attention items and the Interventions Needs attention tab name the same interventions (UX-13)', async ({ page }) => {
+  // Each item or row links to its intervention: its check-ins, its page or its menu entry. Home may list one twice.
+  const named = async (links: Locator) => [...new Set((await links.evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))).flatMap((href) => /IL-\d+/.exec(href) ?? []))].sort()
+  // An HR business partner, whose lists both held 13 under the two earlier rules, 4 of them different, and a manager.
+  for (const account of ['jordan', 'sam']) {
+    await signIn(page, account)
+    const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Needs attention', exact: true }) })
+    await expect(card.getByRole('listitem').first()).toBeVisible()
+    const more = card.getByRole('button', { name: /^Show \d+ more$/ })
+    if (await more.count()) await more.click()
+    const home = await named(card.getByRole('listitem').getByRole('link'))
+    await page.goto('/interventions?view=attention')
+    await expect(page.getByRole('tab', { name: /^Needs attention/ })).toHaveAttribute('aria-selected', 'true')
+    const rows = page.locator('main tbody tr')
+    await expect(rows, account).toHaveCount(home.length)
+    expect(await named(rows.getByRole('link')), account).toEqual(home)
+    await signOut(page)
+  }
 })
 
 test('a Needs attention row opens Check-ins at its intervention, marked and focused', async ({ page }) => {

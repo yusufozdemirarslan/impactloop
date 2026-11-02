@@ -1,6 +1,7 @@
 // Reports built from the engine: intervention rows, the dashboard (FR-13), team results (FR-15),
 // the playbook (FR-11) and leadership-summary facts (FR-12). Minimums are applied here:
 // playbook cells and summary figures need 4 teams, and no total reveals a hidden figure.
+import { attentionReasons, type AttentionKind } from '../../shared/attention'
 import { quarterById } from '../../shared/calendar'
 import { formatShortDate } from '../../shared/dates'
 import { FUNCTIONS, ITEM_META, MENU_TYPES, OUTCOMES, PLAYBOOK_MIN, Q12_ITEMS, VERDICT_LABELS, measureMeta, measureName, type FunctionName, type MeasureId, type VerdictLabel } from '../../shared/domain'
@@ -71,6 +72,22 @@ export function interventionList(engine: Engine, teamIds: Set<string>) {
 
 const latestAnnual = (engine: Engine) => [...engine.panel.quarterIds].reverse().find((q) => quarterById(q)!.season === 4)!
 
+/** Home's "Needs attention" item for one reason an intervention needs attention (shared/attention.ts): its words and link. */
+function attentionItem(kind: AttentionKind, r: InterventionSummary, canCategorize: boolean) {
+  switch (kind) {
+    // The link opens Check-ins at this intervention's rows, marked, instead of the whole list.
+    case 'overdue':
+      return { title: `${r.overdue} overdue check-in${r.overdue === 1 ? '' : 's'}`, text: `${r.typeLabel} on ${r.teamName}, started ${formatShortDate(r.startDate)}. Completion stays unknown until it is recorded.`, link: `/check-ins?intervention=${r.id}` }
+    case 'not-carried-out':
+      return { title: 'Not carried out', text: `${r.typeLabel} on ${r.teamName} was mostly not done. Complete or re-plan it before assessing.`, link: `/interventions/${r.id}` }
+    // Listed only while check-ins are open, since a missing check-in can be recorded only then (FR-03).
+    case 'completion-unknown':
+      return { title: 'Completion unknown', text: `${r.typeLabel} on ${r.teamName}. Record the missing check-in.`, link: `/interventions/${r.id}` }
+    case 'uncategorized':
+      return { title: 'Uncategorized "Other" entry', text: `${r.typeLabel} on ${r.teamName} can join the playbook once an HR business partner categorizes it.`, link: canCategorize ? `/menu?entry=${r.id}` : `/interventions/${r.id}` }
+  }
+}
+
 // ---------------------------------------------------------------- dashboard (FR-13)
 export function dashboard(engine: Engine, teamIds: Set<string>, canCategorize = true) {
   const rows = interventionList(engine, teamIds)
@@ -93,16 +110,8 @@ export function dashboard(engine: Engine, teamIds: Set<string>, canCategorize = 
       overdue: ivs.reduce((n, r) => n + r.overdue, 0),
     }
   })
-  const notices = rows.flatMap((r) => {
-    const out: { kind: string; title: string; text: string; link: string; interventionId: string }[] = []
-    // The link opens Check-ins at this intervention's rows, marked, instead of the whole list.
-    if (r.overdue > 0) out.push({ kind: 'overdue', title: `${r.overdue} overdue check-in${r.overdue === 1 ? '' : 's'}`, text: `${r.typeLabel} on ${r.teamName}, started ${formatShortDate(r.startDate)}. Completion stays unknown until it is recorded.`, link: `/check-ins?intervention=${r.id}`, interventionId: r.id })
-    else if (r.assessment.state === 'not-carried-out') out.push({ kind: 'not-carried-out', title: 'Not carried out', text: `${r.typeLabel} on ${r.teamName} was mostly not done. Complete or re-plan it before assessing.`, link: `/interventions/${r.id}`, interventionId: r.id })
-    // A missing check-in can be recorded only while check-ins are open (FR-03).
-    else if (r.assessment.state === 'completion-unknown' && r.checkInsOpen) out.push({ kind: 'completion-unknown', title: 'Completion unknown', text: `${r.typeLabel} on ${r.teamName}. Record the missing check-in.`, link: `/interventions/${r.id}`, interventionId: r.id })
-    if (r.type === 'Other' && !r.categorized) out.push({ kind: 'uncategorized', title: 'Uncategorized "Other" entry', text: `${r.typeLabel} on ${r.teamName} can join the playbook once an HR business partner categorizes it.`, link: canCategorize ? `/menu?entry=${r.id}` : `/interventions/${r.id}`, interventionId: r.id })
-    return out
-  })
+  // One item for each reason an intervention needs attention, by the rule the Interventions tab uses too (UX-13).
+  const notices = rows.flatMap((r) => attentionReasons(r).map((kind) => ({ kind, ...attentionItem(kind, r, canCategorize), interventionId: r.id })))
   const recent = rows
     .filter((r) => r.status !== 'Stopped' && ['verdict', 'descriptive', 'not-reportable'].includes(r.assessment.state))
     .sort((x, y) => Number(y.assessment.state === 'verdict') - Number(x.assessment.state === 'verdict') || y.startDate.localeCompare(x.startDate))

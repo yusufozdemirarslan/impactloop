@@ -63,8 +63,8 @@ test('Playbook keeps its function and intended outcome through a type’s interv
   const disputes = page.getByRole('tab', { name: 'Card disputes and fraud' })
   await disputes.click()
   const outcome = page.getByLabel('Intended outcome')
-  await outcome.selectOption({ index: 1 })
-  const chosen = await outcome.inputValue()
+  // The value the option holds, from the choice itself: until the address takes it, the field still shows the old one.
+  const [chosen] = await outcome.selectOption({ index: 1 })
   await expect.poll(() => query(page)).toEqual({ fn: 'Card disputes and fraud', outcome: chosen })
   await page.getByRole('link', { name: /^View interventions: / }).first().click()
   await expect(page).toHaveURL(/\/interventions\?type=/)

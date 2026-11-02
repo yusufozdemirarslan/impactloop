@@ -389,7 +389,9 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
       <header className="border-b-3 border-ink pb-6 print:pb-4">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <Eyebrow tone="brand">Leadership summary · {s.quarterLabel}</Eyebrow>
-          <span className="rounded-sm border border-line-strong px-1.5 py-px text-2xs font-semibold uppercase tracking-kicker text-muted">Synthetic data</span>
+          {/* On screen the utility bar labels the data synthetic (FR-26); the sheet's own tag shows when it is printed, as the
+              download keeps its tag (CNT-04). */}
+          <span className="hidden rounded-sm border border-line-strong px-1.5 py-px text-2xs font-semibold uppercase tracking-kicker text-muted print:inline-block">Synthetic data</span>
         </div>
         <h1 className="mt-2 font-serif text-3xl leading-display sm:text-4xl">Engagement interventions: what was tried and what followed</h1>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-soft">
@@ -398,9 +400,8 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-soft">
           {s.status === 'Approved' ? (
             <>
-              <Chip tone="brand">
-                Approved · frozen
-              </Chip>
+              {/* The line beside it says who approved it and when (FR-12). */}
+              <Chip tone="brand">Frozen</Chip>
               <span>
                 Approved {day(s.approvedAt)}
                 {s.approvedBy ? ` by ${s.approvedBy}` : ''}

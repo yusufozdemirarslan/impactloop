@@ -292,8 +292,9 @@ describe('FR-12 download: the same one page as the screen', () => {
 
   it('marks approvals and drafts like the screen', () => {
     const approved = renderSummaryHtml(doc(facts))
-    expect(approved).toContain('Approved · frozen')
-    expect(approved).toContain('Approved October 30, 2026 by Avery Approver')
+    // The chip says the summary is frozen; the line after it says who approved it and when (CNT-04).
+    expect(approved).toContain('<span class="chip brand">Frozen</span>Approved October 30, 2026 by Avery Approver')
+    expect(approved).not.toContain('Approved · frozen')
     const draft = renderSummaryHtml(doc(facts, 'Draft'))
     expect(draft).toContain('Draft · ready for approval')
     expect(draft).toContain('Requested October 29, 2026')

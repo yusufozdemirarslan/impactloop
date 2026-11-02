@@ -92,7 +92,7 @@ function ChartTable({ table }: { table: ChartTableData }) {
 }
 
 /** Explains the line styles to sighted readers; the chart's table names each series for screen readers. */
-export function LineKey({ comparison = true, baseline = true, teamLabel = 'Team', comparisonLabel = 'Similar teams (combined average)' }: { comparison?: boolean; baseline?: boolean; teamLabel?: string; comparisonLabel?: string }) {
+export function LineKey({ comparison = true, baseline = true, teamLabel = 'Team', comparisonLabel = 'Similar teams, combined average' }: { comparison?: boolean; baseline?: boolean; teamLabel?: string; comparisonLabel?: string }) {
   return (
     <div aria-hidden className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-ink-soft">
       <span className="inline-flex items-center gap-2">

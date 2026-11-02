@@ -361,7 +361,7 @@ export function renderSummaryHtml(doc: { quarterLabel: string; units: string[]; 
       : `Fewer than 4 teams started an intervention by the end of ${doc.quarterLabel}`
   const status =
     doc.status === 'Approved'
-      ? `<span class="chip brand">Approved · frozen</span>Approved ${esc(day(doc.approvedAt))}${doc.approvedBy ? ` by ${esc(doc.approvedBy)}` : ''}`
+      ? `<span class="chip brand">Frozen</span>Approved ${esc(day(doc.approvedAt))}${doc.approvedBy ? ` by ${esc(doc.approvedBy)}` : ''}`
       : `<span class="chip caution">Draft · ready for approval</span>Requested ${esc(day(doc.createdAt))}`
   const counts = f.verdictCounts.map((v) => `<div>${v.teams === null ? '<p class="few">Fewer than 4</p>' : `<p class="big">${v.teams}</p>`}<p class="label">${COUNT_LABEL[v.label]}</p></div>`).join('')
   const shownCompletion = f.completion.filter((c) => c.teams !== null).map((c) => `${c.teams} ${c.label.toLowerCase()}`)

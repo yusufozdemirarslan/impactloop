@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { memo, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, ShieldAlert, Undo2 } from 'lucide-react'
 import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type ConversationsDto, type InterventionChart, type ShownAssessment } from '../types'
@@ -78,7 +78,9 @@ export default function AskPage() {
 
   // Only the opened conversation's own turns count, loaded since it was opened.
   const loaded = history.data && history.data !== superseded && history.data.conversationId === opened ? history.data : undefined
-  const thread = mergeTurns(loaded?.turns ?? [], turns)
+  // Merged again only when the stored or new turns change, never on a keystroke in the question box, so each answer keeps
+  // the object it was drawn from and is not drawn again (UX-16).
+  const thread = useMemo(() => mergeTurns(loaded?.turns ?? [], turns), [loaded, turns])
   const loadingHistory = !!opened && !loaded && !history.error
   const newest = thread[thread.length - 1]
   const awaitingClarification = newest?.answerType === 'clarify' && !newest.retracted
@@ -492,7 +494,8 @@ function RetractedNotice({ onAskAgain, busy }: { onAskAgain: () => void; busy: b
   )
 }
 
-function AnswerView({ answer }: { answer: AnswerDto }) {
+/** One answer, drawn again only when it changes: typing the next question leaves the answers and charts above alone. */
+const AnswerView = memo(function AnswerView({ answer }: { answer: AnswerDto }) {
   const notes = answer.notes ?? []
   const withheld = answer.checkStatus === 'withheld'
   return (
@@ -523,7 +526,7 @@ function AnswerView({ answer }: { answer: AnswerDto }) {
       </div>
     </div>
   )
-}
+})
 
 function WithheldNotice({ notes }: { notes: string[] }) {
   const lines = notes.length ? notes : ['It may have shown information outside your scope or below the privacy minimum. A reviewer will check it.']

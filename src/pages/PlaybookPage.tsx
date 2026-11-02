@@ -48,24 +48,28 @@ export default function PlaybookPage() {
         />
         <Tabs label="Function" value={fn} onChange={setFn} options={FUNCTIONS.map((f) => ({ value: f, label: f }))} panelId={panelId} />
       </Container>
-      <div {...tabPanelProps(panelId, fn)}>
-        {/* Keyed by outcome so a slower, older response can never replace the newer one. */}
-        <PlaybookResults key={outcome} outcome={outcome} fn={fn} onShowAll={() => setOutcome('all')} />
-      </div>
+      <PlaybookResults outcome={outcome} fn={fn} panelId={panelId} onShowAll={() => setOutcome('all')} />
     </>
   )
 }
 
-function PlaybookResults({ outcome, fn, onShowAll }: { outcome: string; fn: FunctionName; onShowAll: () => void }) {
+/**
+ * The chosen function's panel. While another outcome's results load, the last ones stay on screen and the panel is busy:
+ * useApi keeps its data while the next request runs and never lets an older response replace a newer one (UX-16).
+ */
+function PlaybookResults({ outcome, fn, panelId, onShowAll }: { outcome: string; fn: FunctionName; panelId: string; onShowAll: () => void }) {
   const state = useApi<PlaybookDto>(`/playbook?outcome=${encodeURIComponent(outcome)}`)
   return (
-    <Loadable state={state} label="Loading the playbook">
-      {(p) => (
-        <Container className="pt-8">
-          <Playbook p={p} fn={fn} onShowAll={onShowAll} />
-        </Container>
-      )}
-    </Loadable>
+    // Busy only while loading: React writes aria-busy="false" for false, so at rest it is left out.
+    <div {...tabPanelProps(panelId, fn)} aria-busy={state.loading || undefined}>
+      <Loadable state={state} label="Loading the playbook">
+        {(p) => (
+          <Container className="pt-8">
+            <Playbook p={p} fn={fn} onShowAll={onShowAll} />
+          </Container>
+        )}
+      </Loadable>
+    </div>
   )
 }
 

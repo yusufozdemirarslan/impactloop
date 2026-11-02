@@ -1,7 +1,7 @@
 // Leadership summary (FR-12). Every figure comes from the fixed rules on the server. HR business
 // partners request a draft, edit only its connecting wording (rechecked on save) and approve it,
 // which freezes it for leaders. Leaders read approved summaries only.
-import { Fragment, useId, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle, CheckCircle2, Download, FilePlus2, PenLine, Printer } from 'lucide-react'
 import type { Confidence, SummariesDto, SummaryDto, VerdictLabel, Wording } from '../types'
 import { outcomeDef, VERDICT_LABELS } from '../types'
@@ -363,9 +363,10 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
     f.started !== null && f.startedTeams !== null
       ? `${f.started} interventions started on ${f.startedTeams} teams by the end of ${s.quarterLabel}`
       : `Fewer than 4 teams started an intervention by the end of ${s.quarterLabel}`
-  const bars = f.byType.flatMap((t) => (t.counts ? [{ name: t.type, ...t.counts }] : []))
-  const turnover = f.turnoverByQuarter.map((q) => ({ label: q.label, value: q.value }))
-  const reported = f.turnoverByQuarter.flatMap((q) => (q.value === null ? [] : [{ label: q.label, value: q.value }]))
+  // Kept while the wording is edited, so the memoized charts are not drawn again on each keystroke (UX-16).
+  const bars = useMemo(() => f.byType.flatMap((t) => (t.counts ? [{ name: t.type, ...t.counts }] : [])), [f])
+  const turnover = useMemo(() => f.turnoverByQuarter.map((q) => ({ label: q.label, value: q.value })), [f])
+  const reported = useMemo(() => f.turnoverByQuarter.flatMap((q) => (q.value === null ? [] : [{ label: q.label, value: q.value }])), [f])
   const shownCompletion = f.completion.filter((c) => c.teams !== null).map((c) => `${c.teams} ${c.label.toLowerCase()}`)
   const hiddenCompletion = f.completion.filter((c) => c.teams === null).map((c) => c.label.toLowerCase())
 

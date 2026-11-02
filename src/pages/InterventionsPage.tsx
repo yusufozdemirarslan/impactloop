@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import { measureName, VERDICT_LABELS, type InterventionsDto, type InterventionView, type ShownIntervention } from '../types'
@@ -74,9 +74,16 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   // ?team= while the list stays open, and the box follows those.
   const location = useLocation()
   const navigation = useNavigationType()
+  // The box's text reaches the address 300 ms after the last keystroke, so typing writes it once (UX-16).
+  const teamWrite = useRef<number | undefined>(undefined)
   useEffect(() => {
-    if (navigation !== 'REPLACE') setTeam(searchable ? (new URLSearchParams(location.search).get('team') ?? '') : '')
+    if (navigation === 'REPLACE') return
+    // A write still waiting would put the old search back on the new address.
+    window.clearTimeout(teamWrite.current)
+    setTeam(searchable ? (new URLSearchParams(location.search).get('team') ?? '') : '')
   }, [location.key, location.search, navigation, searchable])
+  // Leaving the list drops a write still waiting, which would otherwise land on the next page's address.
+  useEffect(() => () => window.clearTimeout(teamWrite.current), [])
   // R-11: how the list is narrowed, once when it opens and on each change; never the typed team, only whether a search is in use.
   // A view counts once it has held for 800 ms, so arrowing through the tabs counts only the one the list settles on (UX-21).
   useTrack({ event: 'interventions_filtered', view: view.value, result, type, searched: team.trim() !== '' }, { settleMs: 800 })
@@ -98,10 +105,12 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   const searchTeam = (v: string) => {
     edited()
     setTeam(v)
-    setParam('team', v.trim())
+    window.clearTimeout(teamWrite.current)
+    teamWrite.current = window.setTimeout(() => setParam('team', v.trim()), 300)
   }
   const showAll = () => {
     edited()
+    window.clearTimeout(teamWrite.current)
     setTeam('')
     setParams({}, { replace: true })
   }

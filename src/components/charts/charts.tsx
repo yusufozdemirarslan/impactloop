@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { Fragment, memo, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import {
   Bar,
   BarChart,
@@ -177,8 +177,11 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
   )
 }
 
-/** Small trend line for team results, answers and the leadership summary; `label` captions its table. */
-export function TrendChart({
+/**
+ * Small trend line for team results, answers and the leadership summary; `label` captions its table. Memoized, so it is
+ * drawn again only when its props change, not while someone types nearby (UX-16).
+ */
+export const TrendChart = memo(function TrendChart({
   data,
   height = 120,
   decimals = 2,
@@ -220,7 +223,7 @@ export function TrendChart({
       <ChartTable table={trendTable({ label, seriesLabel, data, decimals, suffix })} />
     </div>
   )
-}
+})
 
 export const VERDICT_COLORS: Record<VerdictLabel, string> = {
   'Meaningful improvement': 'var(--color-chart-improve)',
@@ -301,8 +304,11 @@ export function VerdictKey({ labels }: { labels: VerdictLabel[] }) {
   )
 }
 
-/** Verdict counts by intervention type (playbook, playbook answers and the leadership summary); `label` captions its table. */
-export function VerdictBars({ data, height = 220, label }: { data: ({ name: string } & Record<VerdictLabel, number | null>)[]; height?: number; label: string }) {
+/**
+ * Verdict counts by intervention type (playbook, playbook answers and the leadership summary); `label` captions its table.
+ * Memoized, as TrendChart is.
+ */
+export const VerdictBars = memo(function VerdictBars({ data, height = 220, label }: { data: ({ name: string } & Record<VerdictLabel, number | null>)[]; height?: number; label: string }) {
   const labels = Object.keys(VERDICT_COLORS) as VerdictLabel[]
   const box = useRef<HTMLDivElement>(null)
   const width = useWidth(box)
@@ -332,4 +338,4 @@ export function VerdictBars({ data, height = 220, label }: { data: ({ name: stri
       <ChartTable table={verdictTable(label, data)} />
     </div>
   )
-}
+})

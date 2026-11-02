@@ -10,8 +10,17 @@
     /* Light only: the palette is Gallup's, so browsers must not force-darken it. */
     color-scheme: only light;
     -webkit-tap-highlight-color: transparent;
-    /* Keyboard focus and in-page jumps stop below the sticky nav (phone header 100 px, computer nav 52 px). */
+    /* Keyboard focus and in-page jumps stop below the sticky nav (phone header 100 px, computer nav 52 px), and above the
+       toast fixed 24 px from the bottom, so it never covers the control that takes focus, such as Check-ins' Undo (WCAG
+       2.4.11). A late check-in's confirmation takes five 21 px lines on a 320 px phone: 24 + 24 + 105 = 153 px. */
     scroll-padding-top: calc(var(--spacing) * 28);
+    scroll-padding-bottom: calc(var(--spacing) * 40);
+  }
+  /* From 640 px the toast is 512 px wide: that confirmation takes two lines, and 120 px leaves room for three (111 px). */
+  @media (width >= 40rem) {
+    html {
+      scroll-padding-bottom: calc(var(--spacing) * 30);
+    }
   }
   @media (width >= 64rem) {
     html {

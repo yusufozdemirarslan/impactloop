@@ -36,7 +36,7 @@
   - paragraph: Page not found
   - heading "This page does not exist" [level=1]
   - paragraph: The link may be out of date. Start again from your home screen.
-  - link "Go to my home screen":
+  - link "Go to your home screen":
     - /url: /
 - contentinfo:
   - text: ImpactLoop

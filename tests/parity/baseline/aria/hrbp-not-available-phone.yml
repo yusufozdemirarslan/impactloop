@@ -35,7 +35,7 @@
 - main:
   - heading "Not available for the HR business partner role" [level=1]
   - paragraph: Each role sees only what it needs. Choose another demo role at the top of the screen.
-  - link "Go to my home screen":
+  - link "Go to your home screen":
     - /url: /
 - contentinfo:
   - text: ImpactLoop

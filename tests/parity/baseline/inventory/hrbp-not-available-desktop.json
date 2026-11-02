@@ -134,7 +134,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Go to my home screen",
+  "name": "Go to your home screen",
   "attributes": {
    "href": "/",
    "data-discover": "true"

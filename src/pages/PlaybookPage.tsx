@@ -1,22 +1,14 @@
 import { useId, useState, type ReactNode } from 'react'
 import { EyeOff, PauseCircle } from 'lucide-react'
-import { FUNCTIONS, PLAYBOOK_MIN, VERDICT_LABELS, measureName, type FunctionName, type PlaybookCell, type PlaybookDto, type VerdictLabel } from '../types'
+import { FUNCTIONS, PLAYBOOK_MIN, VERDICT_LABELS, measureName, type FunctionName, type PlaybookCell, type PlaybookDto } from '../types'
 import { useApi } from '../lib/api'
 import { logLink } from '../lib/logLink'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Container, Eyebrow, PageHeader, Select, Tabs, TextLink, cx, tabPanelProps } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Container, Eyebrow, PageHeader, Select, Tabs, TextLink, tabPanelProps } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { VerdictBars } from '../components/charts/charts'
 
 const SHORT_FUNCTION: Record<FunctionName, string> = { 'Customer service': 'Service', 'Card disputes and fraud': 'Disputes' }
-
-// Same theme tokens as the chart's verdict colors.
-const SWATCH: Record<VerdictLabel, string> = {
-  'Meaningful improvement': 'bg-chart-improve',
-  'No meaningful change': 'bg-chart-neutral',
-  'Mixed result': 'bg-chart-mixed',
-  Decline: 'bg-chart-decline',
-}
 
 type MenuEntry = PlaybookDto['menu'][number]
 
@@ -92,7 +84,8 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_420px]">
       <Card className="flex flex-col">
-        <CardHeader eyebrow={`In menu order · ${fn}`} title="Intervention types" />
+        {/* The chosen tab names the function; the chart's table of numbers keeps it in its caption (CNT-01). */}
+        <CardHeader eyebrow="In menu order" title="Intervention types" />
         {p.paused ? (
           <div className="flex items-start gap-3 border-b border-line bg-surface px-6 py-4">
             <PauseCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
@@ -143,7 +136,7 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
 
       <div className="space-y-8">
         <Card className="p-6">
-          <h2 className="mb-3 text-balance font-sans text-base font-bold text-ink">Verdict counts by type · {fn}</h2>
+          <h2 className="mb-3 text-balance font-sans text-base font-bold text-ink">Verdict counts by type</h2>
           {bars.length ? (
             // Axis plus a fixed band per type, so one bar is as thick as five.
             <VerdictBars data={bars} height={34 + bars.length * 37} label={`Verdict counts by type · ${fn}`} />
@@ -224,13 +217,8 @@ function Counts({ c }: { c: PlaybookCell }) {
         verdicts showed a meaningful improvement · {c.teams} teams · {c.tier3} at Tier 3, {c.tier2} at Tier 2
         {c.overlaps ? ` · ${c.overlaps} with overlapping interventions` : ''}
       </p>
-      {/* The line under the bar gives the same counts as text. */}
-      <div className="mt-3 flex h-2.5 overflow-hidden" aria-hidden>
-        {labels.map((l) => (
-          <span key={l} className={cx('border-r border-canvas last:border-0', SWATCH[l])} style={{ width: `${(c.counts[l] / total) * 100}%` }} />
-        ))}
-      </div>
-      <p className="tabular mt-1.5 text-xs text-muted">{labels.map((l) => `${c.counts[l]} ${l.toLowerCase()}`).join(' · ')}</p>
+      {/* Each verdict's count as text; the chart beside the list draws them (CNT-01). */}
+      <p className="tabular mt-1 text-xs text-muted">{labels.map((l) => `${c.counts[l]} ${l.toLowerCase()}`).join(' · ')}</p>
     </>
   )
 }

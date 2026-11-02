@@ -96,7 +96,7 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
         ) : (
           <EmptyState
             title="No approved summary yet"
-            text="An HR business partner requests each quarter's summary and approves it for leaders. A notice appears in ImpactLoop when one is ready."
+            text="An HR business partner requests each quarter’s summary and approves it for leaders. A notice appears in ImpactLoop when one is ready."
             action={
               <ButtonLink to={user.home} variant="secondary" size="sm">
                 Open the unit dashboard
@@ -159,7 +159,7 @@ function RequestForm({ quarters, onCreated, onCancel, autoFocus = false }: { qua
   const request = useRef<HTMLButtonElement>(null)
   // A request that fails keeps the form, and focus that fell to the page while it was busy goes back to Request summary.
   useFocusHandoff(true, { busy, onFail: request })
-  if (!quarters.length) return <p className="text-sm text-ink-soft">No quarter's data has arrived yet, so there is nothing to summarize.</p>
+  if (!quarters.length) return <p className="text-sm text-ink-soft">No quarter’s data has arrived yet, so there is nothing to summarize.</p>
   const submit = async () => {
     setBusy(true)
     try {

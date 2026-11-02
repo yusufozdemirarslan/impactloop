@@ -11,7 +11,7 @@ export default function NotFoundPage() {
         <p className="mt-3 text-balance text-lg font-light text-ink">The link may be out of date. Start again from your home screen.</p>
         {/* Each role has its own home: reviewers start at the review queue and administrators at Administration (R-16). */}
         <ButtonLink to={user.home} className="mt-6">
-          Go to my home screen
+          Go to your home screen
         </ButtonLink>
       </div>
     </Container>

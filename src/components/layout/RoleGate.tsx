@@ -15,7 +15,7 @@ export function RoleGate({ screen, children }: { screen: string; children: React
           {user.roles.length > 1 ? 'Each role sees only what it needs. Choose another demo role at the top of the screen.' : 'Each account has one role, and each role sees only what it needs.'}
         </p>
         <ButtonLink to={user.home} className="mt-6">
-          Go to my home screen
+          Go to your home screen
         </ButtonLink>
       </div>
     </Container>

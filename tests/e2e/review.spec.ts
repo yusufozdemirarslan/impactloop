@@ -133,6 +133,6 @@ test('a page that does not exist leads to the reader’s own home', async ({ pag
   allowed.statuses.add('404 /no-such-page')
   await signIn(page, 'morgan')
   await page.goto('/no-such-page')
-  await page.getByRole('link', { name: 'Go to my home screen' }).click()
+  await page.getByRole('link', { name: 'Go to your home screen' }).click()
   await expect(page).toHaveURL(/\/review$/)
 })

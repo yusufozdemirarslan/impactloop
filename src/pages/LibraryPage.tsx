@@ -133,7 +133,7 @@ function ReviewQuestions({ d }: { d: LibraryDto }) {
 
 function Entries({ d, reload }: { d: LibraryDto; reload: () => void }) {
   const { user } = useAuth()
-  if (!d.entries.length) return <EmptyState title="No measures or method notes yet" text="ImpactLoop's explanations load with the reference data at setup. Ask an administrator to run the setup again." />
+  if (!d.entries.length) return <EmptyState title="No measures or method notes yet" text="ImpactLoop’s explanations load with the reference data at setup. Ask an administrator to run the setup again." />
   return (
     <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
       {d.entries.map((e) => (

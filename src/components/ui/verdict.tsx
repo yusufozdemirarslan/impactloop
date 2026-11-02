@@ -220,7 +220,7 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false 
       setRated(helpful ? 'up' : 'down')
       toast('Thanks for the rating.')
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'The rating could not be saved.', 'error')
+      toast(e instanceof ApiError ? e.message : 'The rating could not be saved. Try again.', 'error')
     } finally {
       sending.current = false
     }
@@ -241,7 +241,7 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false 
       setFlagging(false)
       toast(r.message)
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : 'The flag could not be saved.', 'error')
+      toast(err instanceof ApiError ? err.message : 'The flag could not be saved. Try again.', 'error')
     } finally {
       sending.current = false
       setSendingFlag(false)

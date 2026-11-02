@@ -304,7 +304,7 @@ export default function AskPage() {
             >
               {busy ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Checking the data...
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Checking the data…
                 </>
               ) : (
                 <>

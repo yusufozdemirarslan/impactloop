@@ -355,7 +355,7 @@ function History({ rows }: { rows: CheckInRowDto[] }) {
           </ul>
           {rows.length > HISTORY_ROWS && (
             <p className="border-t border-line px-6 py-3 text-xs text-muted">
-              The {HISTORY_ROWS} most recent of {rows.length}. Each intervention's page lists all of its check-ins.
+              The {HISTORY_ROWS} most recent of {rows.length}. Each intervention’s page lists all of its check-ins.
             </p>
           )}
         </>

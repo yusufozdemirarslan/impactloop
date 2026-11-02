@@ -260,7 +260,7 @@ function LinkEditor({ account, u, onCancel, onSaved }: { account: Account; u: Ad
     setBusy(true)
     try {
       await api(`/admin/users/${account.id}`, { method: 'PATCH', body: isHrbp ? { unitIds: [...picked] } : { teamIds: [...picked] } })
-      toast(`${account.name}'s ${isHrbp ? 'units were' : 'teams were'} updated.`)
+      toast(`${account.name}’s ${isHrbp ? 'units were' : 'teams were'} updated.`)
       onSaved()
     } catch (e) {
       toast(errorText(e, 'The links could not be saved. Try again.'), 'error')

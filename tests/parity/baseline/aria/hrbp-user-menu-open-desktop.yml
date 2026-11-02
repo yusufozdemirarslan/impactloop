@@ -38,9 +38,9 @@
 - paragraph: ImpactLoop information never feeds ratings, rankings, or pay.
 - button "Sign out"
 - main:
-  - paragraph: Home · Ashford Center, Bellmont Center, Carrow Center and Dunmore Center · 48 teams
+  - paragraph: Home
   - heading "Interventions across your units" [level=1]
-  - paragraph: Verdicts and follow-through as of the Q3 2026 results.
+  - paragraph: Verdicts and follow-through as of the Q3 2026 results. Ashford Center, Bellmont Center, Carrow Center and Dunmore Center · 48 teams
   - region "Start here":
     - paragraph: Start here
     - heading "Follow one example through ImpactLoop" [level=2]

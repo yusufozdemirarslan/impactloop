@@ -1,4 +1,4 @@
-// Login, wrong password, signed-out redirect, the data-use notice (FR-17) and logout.
+// Login, wrong password, signed-out redirect, the data-use notice (FR-17) under sign-in's utility bar (UX-20), and logout.
 import { ACCOUNT, allowed, expect, signIn, signOut, test } from './fixtures'
 
 test('a wrong password shows a clear error and stays on the login page', async ({ page }) => {
@@ -54,6 +54,9 @@ test('the first sign-in shows the data-use notice, and sign-out ends the session
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page).toHaveURL(/\/welcome/)
   await expect(page).toHaveTitle('Data-use notice · ImpactLoop')
+  // Sign-in's utility bar stays, so the Synthetic data label shows at every step on the way in (UX-20).
+  await expect(page.getByText('Corvane Bank · Contact Centers', { exact: true })).toBeVisible()
+  await expect(page.getByText('Synthetic data', { exact: true })).toBeVisible()
   await expect(page.getByText(/never feeds ratings, rankings, or pay/i)).toBeVisible()
   await page.getByRole('button', { name: 'I understand and agree' }).click()
   await expect(page).toHaveURL(/\/$/)

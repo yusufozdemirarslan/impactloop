@@ -4,6 +4,7 @@ import { AlertCircle, Loader2 } from 'lucide-react'
 import type { MeDto } from '../types'
 import { api, ApiError } from '../lib/api'
 import { safeNext } from '../lib/safeNext'
+import { EntryBar } from '../components/layout/EntryBar'
 import { Wordmark } from '../components/layout/Logo'
 import { useFocusAfterRender } from '../components/ui/fields'
 import { Button, Eyebrow } from '../components/ui/primitives'
@@ -45,13 +46,7 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
-      {/* The shell's utility bar: white, small tracked capitals. */}
-      <div className="border-b border-line bg-canvas text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
-        <div className="mx-auto flex min-h-9 w-full max-w-page flex-wrap items-center gap-x-3 gap-y-1.5 px-6 py-1.5 lg:py-0 xl:px-0">
-          <span className="text-ink">Corvane Bank · Contact Centers</span>
-          <span className="shrink-0 rounded-sm border border-ink-soft px-1.5 py-px text-ink">Synthetic data</span>
-        </div>
-      </div>
+      <EntryBar />
       <main className="flex flex-1 items-center justify-center px-6 py-16">
         <div className="w-full max-w-md">
           <Wordmark />

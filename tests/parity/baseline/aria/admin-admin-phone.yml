@@ -30,16 +30,14 @@
   - heading "1 account" [level=2]
   - table:
     - rowgroup:
-      - row "Name Role Linked to Actions":
+      - row "Name Role Actions":
         - columnheader "Name"
         - columnheader "Role"
-        - columnheader "Linked to"
         - columnheader "Actions"
     - rowgroup:
-      - row /Jordan Ellery \(you\) jordan\.ellery@example\.com Last sign-in [A-Z][a-z]{2} \d{1,2}, \d{4} Every role Ashford Center, Bellmont Center, Carrow Center and Dunmore Center · 48 teams; as manager, Teams C and G/:
-        - cell /Jordan Ellery \(you\) jordan\.ellery@example\.com Last sign-in [A-Z][a-z]{2} \d{1,2}, \d{4}/
+      - row "Jordan Ellery (you) jordan.ellery@example.com Last sign-in Oct 26, 2026 Ashford Center, Bellmont Center, Carrow Center and Dunmore Center · 48 teams; as manager, Teams C and G Every role":
+        - cell "Jordan Ellery (you) jordan.ellery@example.com Last sign-in Oct 26, 2026 Ashford Center, Bellmont Center, Carrow Center and Dunmore Center · 48 teams; as manager, Teams C and G"
         - cell "Every role"
-        - cell "Ashford Center, Bellmont Center, Carrow Center and Dunmore Center · 48 teams; as manager, Teams C and G"
         - cell
   - paragraph: Units
   - heading "Sites and teams" [level=2]

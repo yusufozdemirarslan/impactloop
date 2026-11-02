@@ -37,54 +37,55 @@
   - heading "The options teams log from" [level=1]
   - paragraph: Teams log one of these options or “Other.” Options are team-wide and never change the survey. Adding, editing, or retiring an option never alters past entries.
   - button "Add option"
-  - table:
-    - rowgroup:
-      - row "Option Definition of done Suggested focus · outcome Status":
-        - columnheader "Option"
-        - columnheader "Definition of done"
-        - columnheader "Suggested focus · outcome"
-        - columnheader "Status"
-    - rowgroup:
-      - row "Weekly one-on-ones 15 to 30 minutes with each member, weekly. Every member has a one-on-one in at least 4 of every 5 weeks. Q05 Someone Cares About Me Lower voluntary turnover Active Edit Weekly one-on-ones Retire Weekly one-on-ones":
-        - cell "Weekly one-on-ones 15 to 30 minutes with each member, weekly."
-        - cell "Every member has a one-on-one in at least 4 of every 5 weeks."
-        - cell "Q05 Someone Cares About Me Lower voluntary turnover"
-        - cell "Active Edit Weekly one-on-ones Retire Weekly one-on-ones":
-          - text: Active
-          - button "Edit Weekly one-on-ones": Edit
-          - button "Retire Weekly one-on-ones": Retire
-      - row "Recognition routine Specific weekly recognition from the manager and peers. Recognition is shared in every weekly huddle and names the specific contribution. Q04 Recognition or Praise Higher productivity Active Edit Recognition routine Retire Recognition routine":
-        - cell "Recognition routine Specific weekly recognition from the manager and peers."
-        - cell "Recognition is shared in every weekly huddle and names the specific contribution."
-        - cell "Q04 Recognition or Praise Higher productivity"
-        - cell "Active Edit Recognition routine Retire Recognition routine":
-          - text: Active
-          - button "Edit Recognition routine": Edit
-          - button "Retire Recognition routine": Retire
-      - row "Coaching A monthly development conversation per member, around one stretch goal. Each member holds a monthly conversation and has a stretch goal on record. Q06 Encourages My Development Higher customer satisfaction Active Edit Coaching Retire Coaching":
-        - cell "Coaching A monthly development conversation per member, around one stretch goal."
-        - cell "Each member holds a monthly conversation and has a stretch goal on record."
-        - cell "Q06 Encourages My Development Higher customer satisfaction"
-        - cell "Active Edit Coaching Retire Coaching":
-          - text: Active
-          - button "Edit Coaching": Edit
-          - button "Retire Coaching": Retire
-      - row "Workload rebalancing Work reassigned fairly and matched to strengths. Queues and case types are reassigned and reviewed with the team each month. Q03 Do What I Do Best Lower voluntary turnover Active Edit Workload rebalancing Retire Workload rebalancing":
-        - cell "Workload rebalancing Work reassigned fairly and matched to strengths."
-        - cell "Queues and case types are reassigned and reviewed with the team each month."
-        - cell "Q03 Do What I Do Best Lower voluntary turnover"
-        - cell "Active Edit Workload rebalancing Retire Workload rebalancing":
-          - text: Active
-          - button "Edit Workload rebalancing": Edit
-          - button "Retire Workload rebalancing": Retire
-      - row "Work-schedule redesign Shifts reworked with the team for predictability and easier swaps. Schedules are published two weeks ahead and swaps follow the agreed process. Q02 Materials and Equipment Lower absenteeism Active Edit Work-schedule redesign Retire Work-schedule redesign":
-        - cell "Work-schedule redesign Shifts reworked with the team for predictability and easier swaps."
-        - cell "Schedules are published two weeks ahead and swaps follow the agreed process."
-        - cell "Q02 Materials and Equipment Lower absenteeism"
-        - cell "Active Edit Work-schedule redesign Retire Work-schedule redesign":
-          - text: Active
-          - button "Edit Work-schedule redesign": Edit
-          - button "Retire Work-schedule redesign": Retire
+  - region "Menu options":
+    - table:
+      - rowgroup:
+        - row "Option Definition of done Suggested focus · outcome Status":
+          - columnheader "Option"
+          - columnheader "Definition of done"
+          - columnheader "Suggested focus · outcome"
+          - columnheader "Status"
+      - rowgroup:
+        - row "Weekly one-on-ones 15 to 30 minutes with each member, weekly. Every member has a one-on-one in at least 4 of every 5 weeks. Q05 Someone Cares About Me Lower voluntary turnover Active Edit Weekly one-on-ones Retire Weekly one-on-ones":
+          - cell "Weekly one-on-ones 15 to 30 minutes with each member, weekly."
+          - cell "Every member has a one-on-one in at least 4 of every 5 weeks."
+          - cell "Q05 Someone Cares About Me Lower voluntary turnover"
+          - cell "Active Edit Weekly one-on-ones Retire Weekly one-on-ones":
+            - text: Active
+            - button "Edit Weekly one-on-ones": Edit
+            - button "Retire Weekly one-on-ones": Retire
+        - row "Recognition routine Specific weekly recognition from the manager and peers. Recognition is shared in every weekly huddle and names the specific contribution. Q04 Recognition or Praise Higher productivity Active Edit Recognition routine Retire Recognition routine":
+          - cell "Recognition routine Specific weekly recognition from the manager and peers."
+          - cell "Recognition is shared in every weekly huddle and names the specific contribution."
+          - cell "Q04 Recognition or Praise Higher productivity"
+          - cell "Active Edit Recognition routine Retire Recognition routine":
+            - text: Active
+            - button "Edit Recognition routine": Edit
+            - button "Retire Recognition routine": Retire
+        - row "Coaching A monthly development conversation per member, around one stretch goal. Each member holds a monthly conversation and has a stretch goal on record. Q06 Encourages My Development Higher customer satisfaction Active Edit Coaching Retire Coaching":
+          - cell "Coaching A monthly development conversation per member, around one stretch goal."
+          - cell "Each member holds a monthly conversation and has a stretch goal on record."
+          - cell "Q06 Encourages My Development Higher customer satisfaction"
+          - cell "Active Edit Coaching Retire Coaching":
+            - text: Active
+            - button "Edit Coaching": Edit
+            - button "Retire Coaching": Retire
+        - row "Workload rebalancing Work reassigned fairly and matched to strengths. Queues and case types are reassigned and reviewed with the team each month. Q03 Do What I Do Best Lower voluntary turnover Active Edit Workload rebalancing Retire Workload rebalancing":
+          - cell "Workload rebalancing Work reassigned fairly and matched to strengths."
+          - cell "Queues and case types are reassigned and reviewed with the team each month."
+          - cell "Q03 Do What I Do Best Lower voluntary turnover"
+          - cell "Active Edit Workload rebalancing Retire Workload rebalancing":
+            - text: Active
+            - button "Edit Workload rebalancing": Edit
+            - button "Retire Workload rebalancing": Retire
+        - row "Work-schedule redesign Shifts reworked with the team for predictability and easier swaps. Schedules are published two weeks ahead and swaps follow the agreed process. Q02 Materials and Equipment Lower absenteeism Active Edit Work-schedule redesign Retire Work-schedule redesign":
+          - cell "Work-schedule redesign Shifts reworked with the team for predictability and easier swaps."
+          - cell "Schedules are published two weeks ahead and swaps follow the agreed process."
+          - cell "Q02 Materials and Equipment Lower absenteeism"
+          - cell "Active Edit Work-schedule redesign Retire Work-schedule redesign":
+            - text: Active
+            - button "Edit Work-schedule redesign": Edit
+            - button "Retire Work-schedule redesign": Retire
   - paragraph: “Other” entries
   - heading "Waiting to be categorized" [level=2]
   - list:

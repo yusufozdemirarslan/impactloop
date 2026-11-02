@@ -1,10 +1,1 @@
-[
- {
-  "id": "scrollable-region-focusable",
-  "impact": "serious",
-  "nodes": 1,
-  "targets": [
-   ".mt-5"
-  ]
- }
-]
+[]

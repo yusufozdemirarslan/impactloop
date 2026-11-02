@@ -72,194 +72,175 @@
   - tabpanel "All 18":
     - table:
       - rowgroup:
-        - row "Team Intervention Focus item · intended outcome Started Carried out? Current result":
+        - row "Team Intervention Focus item · intended outcome Started Carried out?":
           - columnheader "Team"
           - columnheader "Intervention"
           - columnheader "Focus item · intended outcome"
           - columnheader "Started"
           - columnheader "Carried out?"
-          - columnheader "Current result"
       - rowgroup:
-        - 'row "Team AA Carrow Center Workload rebalancing IL-0960 · Final verdict Q03 Do What I Do Best Voluntary turnover Aug 4, 2025 Partly carried out Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"':
+        - 'row "Team AA Carrow Center Workload rebalancing IL-0960 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence Q03 Do What I Do Best Voluntary turnover Aug 4, 2025 Partly carried out"':
           - cell "Team AA Carrow Center"
-          - cell "Workload rebalancing IL-0960 · Final verdict":
+          - 'cell "Workload rebalancing IL-0960 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"':
             - link "Workload rebalancing":
               - /url: /interventions/IL-0960
-            - text: IL-0960 · Final verdict
+            - text: "IL-0960 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"
           - cell "Q03 Do What I Do Best Voluntary turnover"
           - cell "Aug 4, 2025"
           - cell "Partly carried out"
-          - 'cell "Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"'
-        - 'row "Team C Ashford Center Weekly one-on-ones IL-1042 · Active Q05 Someone Cares About Me Voluntary turnover Jan 8, 2026 Carried out Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue Moderate confidence"':
+        - 'row "Team C Ashford Center Weekly one-on-ones IL-1042 · Active Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue Moderate confidence Q05 Someone Cares About Me Voluntary turnover Jan 8, 2026 Carried out"':
           - cell "Team C Ashford Center"
-          - cell "Weekly one-on-ones IL-1042 · Active":
+          - 'cell "Weekly one-on-ones IL-1042 · Active Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue Moderate confidence"':
             - link "Weekly one-on-ones":
               - /url: /interventions/IL-1042
-            - text: IL-1042 · Active
+            - text: "IL-1042 · Active Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue Moderate confidence"
           - cell "Q05 Someone Cares About Me Voluntary turnover"
           - cell "Jan 8, 2026"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue Moderate confidence"'
-        - 'row "Team GG Carrow Center Coaching IL-0932 · Active Q06 Encourages My Development Customer satisfaction Feb 10, 2025 Logged Feb 12, 2025 Carried out Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"':
+        - 'row "Team GG Carrow Center Coaching IL-0932 · Active Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence Q06 Encourages My Development Customer satisfaction Feb 10, 2025 Logged Feb 12, 2025 Carried out"':
           - cell "Team GG Carrow Center"
-          - cell "Coaching IL-0932 · Active":
+          - 'cell "Coaching IL-0932 · Active Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"':
             - link "Coaching":
               - /url: /interventions/IL-0932
-            - text: IL-0932 · Active
+            - text: "IL-0932 · Active Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"
           - cell "Q06 Encourages My Development Customer satisfaction"
           - cell "Feb 10, 2025 Logged Feb 12, 2025"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"'
-        - 'row "Team GG Carrow Center Weekly one-on-ones IL-0942 · Active Q05 Someone Cares About Me Voluntary turnover Mar 24, 2025 Logged Mar 25, 2025 Carried out Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"':
+        - 'row "Team GG Carrow Center Weekly one-on-ones IL-0942 · Active Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence Q05 Someone Cares About Me Voluntary turnover Mar 24, 2025 Logged Mar 25, 2025 Carried out"':
           - cell "Team GG Carrow Center"
-          - cell "Weekly one-on-ones IL-0942 · Active":
+          - 'cell "Weekly one-on-ones IL-0942 · Active Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"':
             - link "Weekly one-on-ones":
               - /url: /interventions/IL-0942
-            - text: IL-0942 · Active
+            - text: "IL-0942 · Active Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"
           - cell "Q05 Someone Cares About Me Voluntary turnover"
           - cell "Mar 24, 2025 Logged Mar 25, 2025"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"'
-        - 'row "Team HH Carrow Center Recognition routine IL-0920 · Final verdict Q04 Recognition or Praise Productivity Dec 30, 2024 Logged Jan 1, 2025 Carried out Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"':
+        - 'row "Team HH Carrow Center Recognition routine IL-0920 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence Q04 Recognition or Praise Productivity Dec 30, 2024 Logged Jan 1, 2025 Carried out"':
           - cell "Team HH Carrow Center"
-          - cell "Recognition routine IL-0920 · Final verdict":
+          - 'cell "Recognition routine IL-0920 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"':
             - link "Recognition routine":
               - /url: /interventions/IL-0920
-            - text: IL-0920 · Final verdict
+            - text: "IL-0920 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"
           - cell "Q04 Recognition or Praise Productivity"
           - cell "Dec 30, 2024 Logged Jan 1, 2025"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"'
-        - 'row "Team HH Carrow Center Work-schedule redesign IL-0956 · Final verdict Q02 Materials and Equipment Absenteeism Jun 23, 2025 Logged Jun 26, 2025 Carried out Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue High confidence"':
+        - 'row "Team HH Carrow Center Work-schedule redesign IL-0956 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue High confidence Q02 Materials and Equipment Absenteeism Jun 23, 2025 Logged Jun 26, 2025 Carried out"':
           - cell "Team HH Carrow Center"
-          - cell "Work-schedule redesign IL-0956 · Final verdict":
+          - 'cell "Work-schedule redesign IL-0956 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue High confidence"':
             - link "Work-schedule redesign":
               - /url: /interventions/IL-0956
-            - text: IL-0956 · Final verdict
+            - text: "IL-0956 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue High confidence"
           - cell "Q02 Materials and Equipment Absenteeism"
           - cell "Jun 23, 2025 Logged Jun 26, 2025"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue High confidence"'
-        - 'row "Team MM Carrow Center Recognition routine IL-0982 · Active Q04 Recognition or Praise Productivity Jan 26, 2026 Logged Jan 27, 2026 Partly carried out 1 check-in overdue Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"':
+        - 'row "Team MM Carrow Center Recognition routine IL-0982 · Active Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence Q04 Recognition or Praise Productivity Jan 26, 2026 Logged Jan 27, 2026 Partly carried out 1 check-in overdue"':
           - cell "Team MM Carrow Center"
-          - cell "Recognition routine IL-0982 · Active":
+          - 'cell "Recognition routine IL-0982 · Active Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"':
             - link "Recognition routine":
               - /url: /interventions/IL-0982
-            - text: IL-0982 · Active
+            - text: "IL-0982 · Active Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"
           - cell "Q04 Recognition or Praise Productivity"
           - cell "Jan 26, 2026 Logged Jan 27, 2026"
           - cell "Partly carried out 1 check-in overdue"
-          - 'cell "Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"'
-        - 'row "Team N Bellmont Center Work-schedule redesign IL-0918 · Final verdict Q02 Materials and Equipment Absenteeism Dec 9, 2024 Logged Dec 11, 2024 Carried out Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"':
+        - 'row "Team N Bellmont Center Work-schedule redesign IL-0918 · Final verdict Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence Q02 Materials and Equipment Absenteeism Dec 9, 2024 Logged Dec 11, 2024 Carried out"':
           - cell "Team N Bellmont Center"
-          - cell "Work-schedule redesign IL-0918 · Final verdict":
+          - 'cell "Work-schedule redesign IL-0918 · Final verdict Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"':
             - link "Work-schedule redesign":
               - /url: /interventions/IL-0918
-            - text: IL-0918 · Final verdict
+            - text: "IL-0918 · Final verdict Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"
           - cell "Q02 Materials and Equipment Absenteeism"
           - cell "Dec 9, 2024 Logged Dec 11, 2024"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"'
-        - 'row "Team P Bellmont Center Recognition routine IL-1045 · Active Q04 Recognition or Praise Productivity Jan 8, 2026 Logged Jan 10, 2026 Carried out Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"':
+        - 'row "Team P Bellmont Center Recognition routine IL-1045 · Active Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence Q04 Recognition or Praise Productivity Jan 8, 2026 Logged Jan 10, 2026 Carried out"':
           - cell "Team P Bellmont Center"
-          - cell "Recognition routine IL-1045 · Active":
+          - 'cell "Recognition routine IL-1045 · Active Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"':
             - link "Recognition routine":
               - /url: /interventions/IL-1045
-            - text: IL-1045 · Active
+            - text: "IL-1045 · Active Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"
           - cell "Q04 Recognition or Praise Productivity"
           - cell "Jan 8, 2026 Logged Jan 10, 2026"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"'
-        - 'row "Team P Bellmont Center Coaching IL-1046 · Active Q06 Encourages My Development Productivity Jan 12, 2026 Logged Jan 13, 2026 Carried out Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"':
+        - 'row "Team P Bellmont Center Coaching IL-1046 · Active Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence Q06 Encourages My Development Productivity Jan 12, 2026 Logged Jan 13, 2026 Carried out"':
           - cell "Team P Bellmont Center"
-          - cell "Coaching IL-1046 · Active":
+          - 'cell "Coaching IL-1046 · Active Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"':
             - link "Coaching":
               - /url: /interventions/IL-1046
-            - text: IL-1046 · Active
+            - text: "IL-1046 · Active Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"
           - cell "Q06 Encourages My Development Productivity"
           - cell "Jan 12, 2026 Logged Jan 13, 2026"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"'
-        - 'row "Team PP Dunmore Center Workload rebalancing IL-0962 · Final verdict Q03 Do What I Do Best Voluntary turnover Sep 8, 2025 Logged Sep 9, 2025 Carried out Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"':
+        - 'row "Team PP Dunmore Center Workload rebalancing IL-0962 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence Q03 Do What I Do Best Voluntary turnover Sep 8, 2025 Logged Sep 9, 2025 Carried out"':
           - cell "Team PP Dunmore Center"
-          - cell "Workload rebalancing IL-0962 · Final verdict":
+          - 'cell "Workload rebalancing IL-0962 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"':
             - link "Workload rebalancing":
               - /url: /interventions/IL-0962
-            - text: IL-0962 · Final verdict
+            - text: "IL-0962 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"
           - cell "Q03 Do What I Do Best Voluntary turnover"
           - cell "Sep 8, 2025 Logged Sep 9, 2025"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"'
-        - 'row "Team RR Dunmore Center Workload rebalancing IL-0926 · Final verdict Q03 Do What I Do Best Voluntary turnover Jan 13, 2025 Carried out Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"':
+        - 'row "Team RR Dunmore Center Workload rebalancing IL-0926 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence Q03 Do What I Do Best Voluntary turnover Jan 13, 2025 Carried out"':
           - cell "Team RR Dunmore Center"
-          - cell "Workload rebalancing IL-0926 · Final verdict":
+          - 'cell "Workload rebalancing IL-0926 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"':
             - link "Workload rebalancing":
               - /url: /interventions/IL-0926
-            - text: IL-0926 · Final verdict
+            - text: "IL-0926 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"
           - cell "Q03 Do What I Do Best Voluntary turnover"
           - cell "Jan 13, 2025"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"'
-        - 'row "Team V Bellmont Center Work-schedule redesign IL-0961 · Final verdict Q02 Materials and Equipment Absenteeism Oct 7, 2024 Logged Oct 8, 2024 Carried out Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue High confidence"':
+        - 'row "Team V Bellmont Center Work-schedule redesign IL-0961 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue High confidence Q02 Materials and Equipment Absenteeism Oct 7, 2024 Logged Oct 8, 2024 Carried out"':
           - cell "Team V Bellmont Center"
-          - cell "Work-schedule redesign IL-0961 · Final verdict":
+          - 'cell "Work-schedule redesign IL-0961 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue High confidence"':
             - link "Work-schedule redesign":
               - /url: /interventions/IL-0961
-            - text: IL-0961 · Final verdict
+            - text: "IL-0961 · Final verdict Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue High confidence"
           - cell "Q02 Materials and Equipment Absenteeism"
           - cell "Oct 7, 2024 Logged Oct 8, 2024"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue High confidence"'
-        - 'row "Team VV Dunmore Center Other: Mentoring circles IL-0936 · Final verdict In the playbook as Coaching Q06 Encourages My Development Voluntary turnover Mar 3, 2025 Logged Mar 4, 2025 Carried out Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"':
+        - 'row "Team VV Dunmore Center Other: Mentoring circles IL-0936 · Final verdict In the playbook as Coaching Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence Q06 Encourages My Development Voluntary turnover Mar 3, 2025 Logged Mar 4, 2025 Carried out"':
           - cell "Team VV Dunmore Center"
-          - 'cell "Other: Mentoring circles IL-0936 · Final verdict In the playbook as Coaching"':
+          - 'cell "Other: Mentoring circles IL-0936 · Final verdict In the playbook as Coaching Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"':
             - 'link "Other: Mentoring circles"':
               - /url: /interventions/IL-0936
-            - text: IL-0936 · Final verdict In the playbook as Coaching
+            - text: "IL-0936 · Final verdict In the playbook as Coaching Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"
           - cell "Q06 Encourages My Development Voluntary turnover"
           - cell "Mar 3, 2025 Logged Mar 4, 2025"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"'
-        - 'row "Team X Bellmont Center Other: Shift-swap app IL-0944 · Final verdict In the playbook as Work-schedule redesign Q02 Materials and Equipment Absenteeism Mar 24, 2025 Logged Mar 25, 2025 Carried out Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"':
+        - 'row "Team X Bellmont Center Other: Shift-swap app IL-0944 · Final verdict In the playbook as Work-schedule redesign Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence Q02 Materials and Equipment Absenteeism Mar 24, 2025 Logged Mar 25, 2025 Carried out"':
           - cell "Team X Bellmont Center"
-          - 'cell "Other: Shift-swap app IL-0944 · Final verdict In the playbook as Work-schedule redesign"':
+          - 'cell "Other: Shift-swap app IL-0944 · Final verdict In the playbook as Work-schedule redesign Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"':
             - 'link "Other: Shift-swap app"':
               - /url: /interventions/IL-0944
-            - text: IL-0944 · Final verdict In the playbook as Work-schedule redesign
+            - text: "IL-0944 · Final verdict In the playbook as Work-schedule redesign Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"
           - cell "Q02 Materials and Equipment Absenteeism"
           - cell "Mar 24, 2025 Logged Mar 25, 2025"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Moderate confidence"'
-        - 'row "Team XX Dunmore Center Coaching IL-0916 · Final verdict Q06 Encourages My Development Customer satisfaction Nov 18, 2024 Partly carried out Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"':
+        - 'row "Team XX Dunmore Center Coaching IL-0916 · Final verdict Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence Q06 Encourages My Development Customer satisfaction Nov 18, 2024 Partly carried out"':
           - cell "Team XX Dunmore Center"
-          - cell "Coaching IL-0916 · Final verdict":
+          - 'cell "Coaching IL-0916 · Final verdict Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"':
             - link "Coaching":
               - /url: /interventions/IL-0916
-            - text: IL-0916 · Final verdict
+            - text: "IL-0916 · Final verdict Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"
           - cell "Q06 Encourages My Development Customer satisfaction"
           - cell "Nov 18, 2024"
           - cell "Partly carried out"
-          - 'cell "Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"'
-        - 'row "Team Y Bellmont Center Recognition routine IL-1047 · Active Q04 Recognition or Praise Productivity Jan 14, 2026 Carried out Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"':
+        - 'row "Team Y Bellmont Center Recognition routine IL-1047 · Active Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence Q04 Recognition or Praise Productivity Jan 14, 2026 Carried out"':
           - cell "Team Y Bellmont Center"
-          - cell "Recognition routine IL-1047 · Active":
+          - 'cell "Recognition routine IL-1047 · Active Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"':
             - link "Recognition routine":
               - /url: /interventions/IL-1047
-            - text: IL-1047 · Active
+            - text: "IL-1047 · Active Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"
           - cell "Q04 Recognition or Praise Productivity"
           - cell "Jan 14, 2026"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"'
-        - 'row "Team Z Bellmont Center Recognition routine IL-0930 · Final verdict Q04 Recognition or Praise Productivity Jan 27, 2025 Logged Jan 29, 2025 Carried out Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"':
+        - 'row "Team Z Bellmont Center Recognition routine IL-0930 · Final verdict Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence Q04 Recognition or Praise Productivity Jan 27, 2025 Logged Jan 29, 2025 Carried out"':
           - cell "Team Z Bellmont Center"
-          - cell "Recognition routine IL-0930 · Final verdict":
+          - 'cell "Recognition routine IL-0930 · Final verdict Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"':
             - link "Recognition routine":
               - /url: /interventions/IL-0930
-            - text: IL-0930 · Final verdict
+            - text: "IL-0930 · Final verdict Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"
           - cell "Q04 Recognition or Praise Productivity"
           - cell "Jan 27, 2025 Logged Jan 29, 2025"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"'
 - contentinfo:
   - text: ImpactLoop
   - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."

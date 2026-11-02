@@ -266,6 +266,16 @@
   }
  },
  {
+  "tag": "div",
+  "role": "region",
+  "name": "Results by intervention type",
+  "attributes": {
+   "tabindex": "0",
+   "role": "region",
+   "aria-label": "Results by intervention type"
+  }
+ },
+ {
   "tag": "g",
   "role": "",
   "name": "",

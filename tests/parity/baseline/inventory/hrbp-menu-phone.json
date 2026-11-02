@@ -140,6 +140,16 @@
   }
  },
  {
+  "tag": "div",
+  "role": "region",
+  "name": "Menu options",
+  "attributes": {
+   "tabindex": "0",
+   "role": "region",
+   "aria-label": "Menu options"
+  }
+ },
+ {
   "tag": "button",
   "role": "button",
   "name": "Edit Weekly one-on-ones",

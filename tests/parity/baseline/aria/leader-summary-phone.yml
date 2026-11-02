@@ -115,45 +115,46 @@
     - paragraph: Verdicts per type, for types with verdicts from at least 4 teams.
     - heading "What improved, what did not, and what to do next" [level=2]
     - paragraph: Meaningful improvements coincided with interventions on 15 teams, alongside results that showed no meaningful change.
-    - table:
-      - rowgroup:
-        - row "Intervention type Verdicts Tiers · confidence Outcome change vs similar teams Recommendation":
-          - columnheader "Intervention type"
-          - columnheader "Verdicts"
-          - columnheader "Tiers · confidence"
-          - columnheader "Outcome change vs similar teams"
-          - columnheader "Recommendation"
-      - rowgroup:
-        - row "Weekly one-on-ones 2 meaningful improvement, 5 no meaningful change, 1 decline from 8 teams Tiers 2 and 3 Moderate and Low confidence −23.4 pp voluntary turnover Keep testing":
-          - cell "Weekly one-on-ones"
-          - cell "2 meaningful improvement, 5 no meaningful change, 1 decline from 8 teams"
-          - cell "Tiers 2 and 3 Moderate and Low confidence"
-          - cell "−23.4 pp voluntary turnover"
-          - cell "Keep testing"
-        - row "Recognition routine 5 meaningful improvement, 5 no meaningful change from 10 teams Tiers 2 and 3 High, Moderate and Low confidence +1.5 pts productivity Keep testing":
-          - cell "Recognition routine"
-          - cell "5 meaningful improvement, 5 no meaningful change from 10 teams"
-          - cell "Tiers 2 and 3 High, Moderate and Low confidence"
-          - cell "+1.5 pts productivity"
-          - cell "Keep testing"
-        - row "Coaching 4 meaningful improvement, 5 no meaningful change, 1 mixed result from 10 teams Tiers 2 and 3 High, Moderate and Low confidence Fewer than 4 Tier 3 teams Keep testing":
-          - cell "Coaching"
-          - cell "4 meaningful improvement, 5 no meaningful change, 1 mixed result from 10 teams"
-          - cell "Tiers 2 and 3 High, Moderate and Low confidence"
-          - cell "Fewer than 4 Tier 3 teams"
-          - cell "Keep testing"
-        - row "Workload rebalancing 3 meaningful improvement, 5 no meaningful change, 1 decline from 9 teams Tiers 2 and 3 High, Moderate and Low confidence −11.5 pp voluntary turnover Keep testing":
-          - cell "Workload rebalancing"
-          - cell "3 meaningful improvement, 5 no meaningful change, 1 decline from 9 teams"
-          - cell "Tiers 2 and 3 High, Moderate and Low confidence"
-          - cell "−11.5 pp voluntary turnover"
-          - cell "Keep testing"
-        - row "Work-schedule redesign 4 meaningful improvement, 8 no meaningful change, 1 decline from 13 teams Tiers 2 and 3 High, Moderate and Low confidence −0.3 pp absenteeism Keep testing":
-          - cell "Work-schedule redesign"
-          - cell "4 meaningful improvement, 8 no meaningful change, 1 decline from 13 teams"
-          - cell "Tiers 2 and 3 High, Moderate and Low confidence"
-          - cell "−0.3 pp absenteeism"
-          - cell "Keep testing"
+    - region "Results by intervention type":
+      - table:
+        - rowgroup:
+          - row "Intervention type Verdicts Tiers · confidence Outcome change vs similar teams Recommendation":
+            - columnheader "Intervention type"
+            - columnheader "Verdicts"
+            - columnheader "Tiers · confidence"
+            - columnheader "Outcome change vs similar teams"
+            - columnheader "Recommendation"
+        - rowgroup:
+          - row "Weekly one-on-ones 2 meaningful improvement, 5 no meaningful change, 1 decline from 8 teams Tiers 2 and 3 Moderate and Low confidence −23.4 pp voluntary turnover Keep testing":
+            - cell "Weekly one-on-ones"
+            - cell "2 meaningful improvement, 5 no meaningful change, 1 decline from 8 teams"
+            - cell "Tiers 2 and 3 Moderate and Low confidence"
+            - cell "−23.4 pp voluntary turnover"
+            - cell "Keep testing"
+          - row "Recognition routine 5 meaningful improvement, 5 no meaningful change from 10 teams Tiers 2 and 3 High, Moderate and Low confidence +1.5 pts productivity Keep testing":
+            - cell "Recognition routine"
+            - cell "5 meaningful improvement, 5 no meaningful change from 10 teams"
+            - cell "Tiers 2 and 3 High, Moderate and Low confidence"
+            - cell "+1.5 pts productivity"
+            - cell "Keep testing"
+          - row "Coaching 4 meaningful improvement, 5 no meaningful change, 1 mixed result from 10 teams Tiers 2 and 3 High, Moderate and Low confidence Fewer than 4 Tier 3 teams Keep testing":
+            - cell "Coaching"
+            - cell "4 meaningful improvement, 5 no meaningful change, 1 mixed result from 10 teams"
+            - cell "Tiers 2 and 3 High, Moderate and Low confidence"
+            - cell "Fewer than 4 Tier 3 teams"
+            - cell "Keep testing"
+          - row "Workload rebalancing 3 meaningful improvement, 5 no meaningful change, 1 decline from 9 teams Tiers 2 and 3 High, Moderate and Low confidence −11.5 pp voluntary turnover Keep testing":
+            - cell "Workload rebalancing"
+            - cell "3 meaningful improvement, 5 no meaningful change, 1 decline from 9 teams"
+            - cell "Tiers 2 and 3 High, Moderate and Low confidence"
+            - cell "−11.5 pp voluntary turnover"
+            - cell "Keep testing"
+          - row "Work-schedule redesign 4 meaningful improvement, 8 no meaningful change, 1 decline from 13 teams Tiers 2 and 3 High, Moderate and Low confidence −0.3 pp absenteeism Keep testing":
+            - cell "Work-schedule redesign"
+            - cell "4 meaningful improvement, 8 no meaningful change, 1 decline from 13 teams"
+            - cell "Tiers 2 and 3 High, Moderate and Low confidence"
+            - cell "−0.3 pp absenteeism"
+            - cell "Keep testing"
     - paragraph: Tier 2 Before/after uses the team’s own baseline; Tier 3 Compared with similar teams. Outcome change is the average intended-outcome result of Tier 3 verdicts.
     - heading "Voluntary turnover by quarter" [level=2]
     - paragraph: Average across reportable teams in these units, annualized.

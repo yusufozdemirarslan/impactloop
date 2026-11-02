@@ -12,6 +12,32 @@ test('a wrong password shows a clear error and stays on the login page', async (
   await expect(page).toHaveURL(/\/login/)
 })
 
+test('a sign-in problem is read from both fields, and focus goes to the first empty one, otherwise Email (A11Y-07)', async ({ page }) => {
+  allowed.statuses.add('401 /api/auth/login')
+  await page.goto('/login')
+  const email = page.getByLabel('Email')
+  const password = page.getByLabel('Password')
+  const submit = page.getByRole('button', { name: 'Sign in' })
+  // At rest neither field points at a message.
+  await expect(email).not.toHaveAttribute('aria-describedby')
+  await submit.click()
+  await expect(email).toBeFocused()
+  await expect(email).toHaveAttribute('aria-invalid', 'true')
+  await expect(email).toHaveAccessibleDescription('Enter your email and password.')
+  await expect(password).toHaveAccessibleDescription('Enter your email and password.')
+  // With an email, the empty password is the first empty field.
+  await email.fill(ACCOUNT.sam.email)
+  await submit.click()
+  await expect(password).toBeFocused()
+  // A wrong password: Sign in was busy, and Email takes focus and reads the server's message.
+  await password.fill('not-the-right-password')
+  await submit.click()
+  await expect(page.getByRole('alert')).toHaveText(/email or password is incorrect/i)
+  await expect(email).toBeFocused()
+  await expect(email).toHaveAccessibleDescription(/email or password is incorrect/i)
+  await expect(password).toHaveAccessibleDescription(/email or password is incorrect/i)
+})
+
 test('opening a protected page while signed out redirects to login, then back after sign-in', async ({ page }) => {
   await page.goto('/check-ins')
   await expect(page).toHaveURL(/\/login\?next=%2Fcheck-ins/)

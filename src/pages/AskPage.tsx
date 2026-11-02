@@ -7,6 +7,7 @@ import { formatDate, plural } from '../lib/format'
 import { wholeDates } from '../lib/wholeDates'
 import { useAuth } from '../components/layout/AuthContext'
 import { LoopMark } from '../components/layout/Logo'
+import { FieldError, fieldErrorId, useFocusAfterRender } from '../components/ui/fields'
 import { Button, Card, Chip, Container, cx, Eyebrow, SuppressedPanel, tabPanelProps, Tabs, TextLink } from '../components/ui/primitives'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
@@ -20,6 +21,10 @@ const storageKey = (userId: number, role: string) => `impactloop.ask.conversatio
 const CONVERSATION_ID = /^[a-f0-9-]{36}$/
 /** Conversations listed before "Show more", as on Home's "Needs attention". */
 const CONVERSATION_LIMIT = 5
+/** The shortest question the server answers. */
+const QUESTION_MIN = 3
+/** The question box's message, under it, while a question is too short (UX-06). */
+const SHORT_ID = fieldErrorId('ask', 'question')
 
 function readConversation(key: string): string | null {
   try {
@@ -70,6 +75,10 @@ export default function AskPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paused, setPaused] = useState<string | null>(null)
+  // A question too short to send keeps its message under the box until it is long enough, or until a question is sent.
+  const [shortChecked, setShortChecked] = useState(false)
+  const tooShort = shortChecked && draft.trim().length < QUESTION_MIN
+  const focusAfterRender = useFocusAfterRender()
   const [latestId, setLatestId] = useState<number | null>(null)
   const boxRef = useRef<HTMLTextAreaElement>(null)
   const latestRef = useRef<HTMLElement>(null)
@@ -121,7 +130,8 @@ export default function AskPage() {
 
   const ask = async (text: string) => {
     const question = text.trim()
-    if (busy || question.length < 3) return
+    if (busy || question.length < QUESTION_MIN) return
+    setShortChecked(false)
     setDraft(question)
     setBusy(true)
     setError(null)
@@ -185,19 +195,32 @@ export default function AskPage() {
     setError(null)
     setPaused(null)
     setDraft('')
+    setShortChecked(false)
     saveConversation(key, null)
     toast(listed ? 'New conversation started. Reopen the earlier one from Your conversations.' : 'New conversation started.')
     boxRef.current?.focus()
   }
 
+  // Ask is disabled only while the box is empty; a question of one or two characters is explained under the box, which
+  // keeps focus (UX-06).
+  const askDraft = () => {
+    const length = draft.trim().length
+    if (busy || !length) return
+    if (length < QUESTION_MIN) {
+      setShortChecked(true)
+      focusAfterRender(() => boxRef.current)
+      return
+    }
+    void ask(draft)
+  }
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    void ask(draft)
+    askDraft()
   }
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()
-      void ask(draft)
+      askDraft()
     }
   }
 
@@ -253,8 +276,9 @@ export default function AskPage() {
           <label htmlFor="ask-question" className="sr-only">
             Your question
           </label>
-          {/* Gallup's field, with the focus ring drawn around the whole field instead of the bare textarea. */}
-          <div className="flex items-end gap-3 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-4 transition-colors focus-within:border-brand has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-brand">
+          {/* Gallup's field, with the focus ring drawn around the whole field instead of the bare textarea; its rule is red
+              while the question is too short. */}
+          <div className="flex items-end gap-3 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-4 transition-colors focus-within:border-brand has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-brand has-[textarea[aria-invalid=true]]:border-danger">
             <textarea
               id="ask-question"
               ref={boxRef}
@@ -266,12 +290,13 @@ export default function AskPage() {
               maxLength={500}
               enterKeyHint="send"
               placeholder={awaitingClarification ? 'Answer the question above' : 'Ask about an intervention, a team, or the playbook'}
-              aria-describedby="ask-hint"
+              aria-invalid={tooShort || undefined}
+              aria-describedby={tooShort ? `${SHORT_ID} ask-hint` : 'ask-hint'}
               className="field-sizing-content max-h-48 min-h-12 min-w-0 flex-1 resize-none bg-transparent py-3 text-base leading-6 text-ink outline-none placeholder:text-muted sm:text-base"
             />
             <button
               type="submit"
-              disabled={busy || draft.trim().length < 3}
+              disabled={busy || !draft.trim()}
               className={cx(
                 'mb-1.5 flex h-9 shrink-0 items-center gap-1.5 rounded-sm border border-brand bg-brand px-3 text-xs font-medium uppercase tracking-kicker text-ink transition-colors not-disabled:hover:bg-canvas active:bg-surface',
                 busy ? 'cursor-wait' : 'disabled:cursor-not-allowed disabled:opacity-50',
@@ -288,6 +313,7 @@ export default function AskPage() {
               )}
             </button>
           </div>
+          <FieldError prefix="ask" field="question" message={tooShort ? `Ask a question of at least ${QUESTION_MIN} characters.` : null} alert />
           <p id="ask-hint" className="mt-2 hidden text-xs text-muted sm:block">
             Enter to ask · Shift+Enter for a new line
           </p>

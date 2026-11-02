@@ -1,0 +1,333 @@
+// Forms say what is missing (UX-06) and show it where it is (A11Y-07). A submit button is disabled only while its required
+// field is empty; any other problem shows as a message under its field, which is marked invalid, reads it and takes focus,
+// or as one message by the buttons (nothing to save yet). Enter submits every editor, and fields for names and addresses
+// offer no earlier entries and mark no spelling (UX-19). Saves are answered by the test itself and questions are never
+// sent, so nothing reaches the database or the model.
+import type { Page } from '@playwright/test'
+import { allowed, expect, signIn, test } from './fixtures'
+import { serveDraftSummary, storeAnswer } from './helpers'
+
+/** A question with a stored answer (the parity fixture), so an answer shows without asking the model. */
+const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+
+/** The accessible name of the first button in `scope` whose name starts with "Edit ", which names its row or entry. */
+async function firstEdit(page: Page, scope: string) {
+  return (await page.locator(scope).getByRole('button', { name: /^Edit / }).first().getAttribute('aria-label'))!
+}
+
+/** An open answer in the review queue, as GET /api/review lists it. */
+const openAnswer = (id: number, question: string) => ({
+  id,
+  reason: 'Flagged',
+  status: 'Open',
+  receivedAt: '2026-10-28T09:00:00.000Z',
+  dueBy: '2026-11-02',
+  reviewNote: null,
+  reviewedAt: null,
+  query: {
+    id,
+    question,
+    askerRole: 'hrbp',
+    answerType: 'verdict',
+    checkStatus: 'passed',
+    checkNotes: [],
+    explanation: 'Coaching on Team S coincided with no meaningful change.',
+    restatement: null,
+    verdicts: [],
+    flagReason: 'Checking what a short correction says.',
+    model: null,
+    retracted: false,
+  },
+})
+
+test('fields for names and addresses offer no earlier entries, mark no spelling and get no name (UX-19)', async ({ page }) => {
+  await page.goto('/login')
+  const email = page.getByLabel('Email')
+  await expect(email).toHaveAttribute('autocomplete', 'username')
+  await expect(email).toHaveAttribute('spellcheck', 'false')
+  await expect(email).toHaveAttribute('autocapitalize', 'none')
+  await signIn(page, 'jordan')
+  // The team search on Interventions (SearchField), and on Log the team search and the "Other" short name. No form posts
+  // natively, so none of them gets a name.
+  await page.goto('/interventions')
+  const search = page.getByLabel('Team', { exact: true })
+  await expect(search).toHaveAttribute('autocomplete', 'off')
+  await expect(search).toHaveAttribute('spellcheck', 'false')
+  await expect(search).not.toHaveAttribute('name')
+  await page.goto('/log')
+  await page.getByRole('radio', { name: /^Other/ }).check()
+  for (const field of [page.getByRole('searchbox', { name: 'Find a team' }), page.getByRole('textbox', { name: /^Short name/ })]) {
+    await expect(field).toHaveAttribute('autocomplete', 'off')
+    await expect(field).toHaveAttribute('spellcheck', 'false')
+    await expect(field).not.toHaveAttribute('name')
+  }
+})
+
+test('Ask explains a question of one or two characters under the box, which keeps focus (UX-06)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  let asked = 0
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/ask') asked++
+  })
+  await page.goto('/ask')
+  const box = page.getByLabel('Your question')
+  const ask = page.getByRole('button', { name: 'Ask', exact: true })
+  // Empty, Ask stays disabled, as before.
+  await expect(ask).toBeDisabled()
+  await box.fill('hi')
+  await expect(ask).toBeEnabled()
+  await ask.click()
+  await expect(box).toBeFocused()
+  await expect(box).toHaveAttribute('aria-invalid', 'true')
+  await expect(box).toHaveAccessibleDescription(/^Ask a question of at least 3 characters\./)
+  // Enter says the same and sends nothing.
+  await box.press('Enter')
+  await expect(box).toHaveValue('hi')
+  // Long enough, the message goes. (Nothing more is pressed: that would ask the model.)
+  await box.pressSequentially('!')
+  await expect(box).not.toHaveAttribute('aria-invalid')
+  await expect(page.getByText('Ask a question of at least 3 characters.')).toHaveCount(0)
+  expect(asked).toBe(0)
+})
+
+test('a short flag reason is explained under its box, and Enter sends the flag (UX-06)', async ({ page }) => {
+  const conversationId = await storeAnswer('jordan', QUESTION)
+  await signIn(page, 'jordan')
+  const flags: unknown[] = []
+  await page.route('**/api/answers/*/flag', (route) => {
+    flags.push(route.request().postDataJSON())
+    return route.fulfill({ json: { flagged: true, message: 'Thanks. A reviewer will look at this answer within three working days, and you will see the outcome in your notices.' } })
+  })
+  await page.goto(`/ask?c=${conversationId}`)
+  const answer = page.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
+  await expect(answer.getByText(QUESTION, { exact: true })).toBeVisible()
+  await answer.getByRole('button', { name: 'Flag with a reason' }).click()
+  const reason = answer.getByLabel('Reason for the flag')
+  const send = answer.getByRole('button', { name: 'Send flag' })
+  await expect(send).toBeDisabled()
+  await reason.fill('no')
+  await expect(send).toBeEnabled()
+  await reason.press('Enter')
+  await expect(reason).toBeFocused()
+  await expect(reason).toHaveAttribute('aria-invalid', 'true')
+  await expect(reason).toHaveAccessibleDescription('Give a reason of at least 3 characters.')
+  expect(flags).toEqual([])
+  await reason.fill('The comparison group looks too small.')
+  await expect(reason).not.toHaveAttribute('aria-invalid')
+  await reason.press('Enter')
+  await expect(answer.getByText('Flagged for review')).toBeVisible()
+  expect(flags).toEqual([{ reason: 'The comparison group looks too small.' }])
+})
+
+test('Fill the form explains a description that is too short at its box, and sends nothing (UX-06)', async ({ page }) => {
+  await signIn(page, 'sam')
+  let parses = 0
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/interventions/parse') parses++
+  })
+  await page.goto('/log')
+  await page.getByText('Prefer to describe it?').click()
+  const box = page.getByLabel('Describe it in a sentence')
+  const fill = page.getByRole('button', { name: 'Fill the form' })
+  // Empty, Fill the form stays disabled.
+  await expect(fill).toBeDisabled()
+  await box.fill('Huddles')
+  await fill.click()
+  await expect(box).toBeFocused()
+  await expect(box).toHaveAttribute('aria-invalid', 'true')
+  await expect(box).toHaveAccessibleDescription('Describe it in at least 10 characters.')
+  // Long enough, the message goes. (Fill the form is not pressed again: that would ask the model.)
+  await box.fill('Weekly team huddles')
+  await expect(box).not.toHaveAttribute('aria-invalid')
+  expect(parses).toBe(0)
+})
+
+test('the library editor saves on Enter, says when nothing changed, and explains a short title (UX-06)', async ({ page }) => {
+  await signIn(page, 'riley')
+  await page.goto('/library')
+  await page.getByRole('tab', { name: 'Measures and methods' }).click()
+  const name = await firstEdit(page, 'main')
+  const id = name.replace(/^Edit /, '').split(', ')[0]
+  const saves: unknown[] = []
+  await page.route(`**/api/library/${id}`, (route) => {
+    const body = route.request().postDataJSON() as { title: string; body: string }
+    saves.push(body)
+    return route.fulfill({ json: { id, category: 'Method', source: 'ImpactLoop', ...body } })
+  })
+  await page.getByRole('button', { name, exact: true }).click()
+  const title = page.getByLabel('Title')
+  await expect(title).toBeFocused()
+  // Unchanged, Save entry is enabled and says there is nothing to save.
+  await expect(page.getByRole('button', { name: 'Save entry' })).toBeEnabled()
+  await title.press('Enter')
+  await expect(page.getByRole('alert')).toHaveText('Nothing to save yet: change the title or text.')
+  // A title too short is explained under it, and the title keeps focus.
+  await title.fill('Ab')
+  await title.press('Enter')
+  await expect(title).toBeFocused()
+  await expect(title).toHaveAttribute('aria-invalid', 'true')
+  await expect(title).toHaveAccessibleDescription('Give the entry a title of at least 3 characters.')
+  expect(saves).toEqual([])
+  // Enter saves a real change.
+  await title.fill('Edited by a test')
+  await title.press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: `${id} saved.` })).toBeVisible()
+  expect(saves).toEqual([expect.objectContaining({ title: 'Edited by a test' })])
+})
+
+test('a short correction is explained under the text, and Enter in the note sends the review (UX-06)', async ({ page }) => {
+  const question = 'Did coaching help Team S?'
+  await page.route('**/api/review', (route) => route.fulfill({ json: { items: [openAnswer(9101, question)] } }))
+  const reviews: unknown[] = []
+  await page.route('**/api/review/*', (route) => {
+    reviews.push(route.request().postDataJSON())
+    return route.fulfill({ json: { status: 'Corrected' } })
+  })
+  await signIn(page, 'morgan')
+  const item = page.getByRole('tabpanel', { name: /^Answers to review/ }).getByRole('listitem').filter({ hasText: question })
+  await item.getByRole('button', { name: 'Correct', exact: true }).click()
+  const text = item.getByLabel('Corrected explanation')
+  const save = item.getByRole('button', { name: 'Save correction' })
+  await text.fill('Too short')
+  await expect(save).toBeEnabled()
+  await save.click()
+  await expect(text).toBeFocused()
+  await expect(text).toHaveAttribute('aria-invalid', 'true')
+  await expect(text).toHaveAccessibleDescription('Write the corrected explanation in at least 10 characters.')
+  expect(reviews).toEqual([])
+  await text.fill('Coaching on Team S coincided with a meaningful improvement.')
+  await item.getByLabel(/^Note to the asker/).press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: 'Corrected. The asker has a notice.' })).toBeVisible()
+  expect(reviews).toEqual([{ action: 'correct', explanation: 'Coaching on Team S coincided with a meaningful improvement.' }])
+})
+
+test('a short withdrawal reason is explained under it, and Enter withdraws the entry (UX-06)', async ({ page }) => {
+  const withdrawals: unknown[] = []
+  await page.route('**/api/playbook/withdrawals', (route) => {
+    const body = route.request().postDataJSON() as { type: string; function: string; reason: string }
+    withdrawals.push(body)
+    return route.fulfill({ status: 201, json: { id: 9201, ...body } })
+  })
+  await signIn(page, 'morgan')
+  await page.getByRole('button', { name: 'Withdraw an entry' }).click()
+  const reason = page.getByLabel('Reason', { exact: true })
+  const withdraw = page.getByRole('button', { name: 'Withdraw entry' })
+  // Empty, Withdraw entry stays disabled.
+  await expect(withdraw).toBeDisabled()
+  await reason.fill('no')
+  await expect(withdraw).toBeEnabled()
+  await withdraw.click()
+  await expect(reason).toBeFocused()
+  await expect(reason).toHaveAttribute('aria-invalid', 'true')
+  await expect(reason).toHaveAccessibleDescription('Give a reason of at least 3 characters.')
+  expect(withdrawals).toEqual([])
+  await reason.fill('The comparison groups were too thin.')
+  await reason.press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: /is withdrawn from the playbook\.$/ })).toBeVisible()
+  expect(withdrawals).toEqual([expect.objectContaining({ reason: 'The comparison groups were too thin.' })])
+})
+
+test('the risk editor says when nothing changed, shows a missing date at its field, and saves on Enter (UX-06)', async ({ page }) => {
+  const saves: { path: string; body: unknown }[] = []
+  await page.route('**/api/risks/*', (route) => {
+    saves.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() })
+    return route.fulfill({ json: {} })
+  })
+  await signIn(page, 'morgan')
+  await page.getByRole('tab', { name: /^Risk register/ }).click()
+  const name = await firstEdit(page, 'main table')
+  const id = name.replace(/^Edit /, '').split(', ')[0]
+  await page.getByRole('button', { name, exact: true }).click()
+  const save = page.getByRole('button', { name: 'Save changes' })
+  // Unchanged, Save changes is enabled and says there is nothing to save.
+  await expect(save).toBeEnabled()
+  await save.click()
+  await expect(page.getByRole('alert')).toHaveText('Nothing to save yet: change at least one field.')
+  const review = page.getByLabel('Review date')
+  await review.fill('')
+  await save.click()
+  await expect(review).toBeFocused()
+  await expect(review).toHaveAttribute('aria-invalid', 'true')
+  await expect(review).toHaveAccessibleDescription('Choose a date.')
+  expect(saves).toEqual([])
+  // Two date fields: Enter in either saves through Save changes.
+  await review.fill('2027-03-31')
+  await review.press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: `${id} updated.` })).toBeVisible()
+  expect(saves).toEqual([{ path: `/api/risks/${id}`, body: { reviewDate: '2027-03-31' } }])
+})
+
+test('Save correction says when nothing changed, a cleared start date is the date’s problem, and a refused save focuses its message (UX-06, A11Y-07)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  const patches: unknown[] = []
+  // The server's refusal, given here, so nothing changes.
+  allowed.statuses.add('400 /api/interventions/IL-1042')
+  await page.route('**/api/interventions/IL-1042', (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback()
+    patches.push(route.request().postDataJSON())
+    return route.fulfill({ status: 400, json: { error: 'The start date can be at most 90 days ahead.' } })
+  })
+  await page.goto('/interventions/IL-1042')
+  await page.getByRole('button', { name: 'Correct', exact: true }).click()
+  const save = page.getByRole('button', { name: 'Save correction' })
+  await expect(save).toBeEnabled()
+  await save.click()
+  await expect(page.getByRole('alert')).toHaveText('Nothing to save yet: change at least one field.')
+  const start = page.getByLabel('Start date')
+  await start.fill('')
+  await save.click()
+  await expect(start).toBeFocused()
+  await expect(start).toHaveAttribute('aria-invalid', 'true')
+  await expect(start).toHaveAccessibleDescription('Choose a start date.')
+  expect(patches).toEqual([])
+  // Save is busy while it waits, so focus falls to the page: the refusal's message takes it.
+  await start.fill('2026-01-09')
+  await save.click()
+  await expect(page.getByRole('alert').filter({ hasText: 'The start date can be at most 90 days ahead.' })).toBeFocused()
+  expect(patches).toEqual([{ startDate: '2026-01-09' }])
+})
+
+test('the Stop form points the date at its problem and focuses it (A11Y-07)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  const stops: unknown[] = []
+  // The server's refusal of a date before the start, given here, so nothing is stopped.
+  allowed.statuses.add('400 /api/interventions/IL-1042/stop')
+  await page.route('**/api/interventions/IL-1042/stop', (route) => {
+    stops.push(route.request().postDataJSON())
+    return route.fulfill({ status: 400, json: { error: 'The stop date must be between the start date and today.' } })
+  })
+  await page.goto('/interventions/IL-1042')
+  await page.getByRole('button', { name: 'Stop intervention' }).click()
+  const date = page.getByLabel('Stop date')
+  const confirm = page.getByRole('button', { name: 'Confirm stop' })
+  await date.fill('')
+  await confirm.click()
+  await expect(date).toBeFocused()
+  await expect(date).toHaveAttribute('aria-invalid', 'true')
+  await expect(date).toHaveAccessibleDescription('Choose a stop date.')
+  expect(stops).toEqual([])
+  await date.fill('2025-12-01')
+  await confirm.click()
+  await expect(date).toBeFocused()
+  await expect(date).toHaveAccessibleDescription('The stop date must be between the start date and today.')
+  expect(stops).toEqual([{ stoppedDate: '2025-12-01' }])
+})
+
+test('a wording save the check refuses focuses the first part it marked, which reads its problem (A11Y-07)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await serveDraftSummary(page)
+  // The check's answer to wording that names a team, given here for the test's own draft.
+  allowed.statuses.add('422 /api/summaries/9001')
+  await page.route('**/api/summaries/9001', (route) =>
+    route.request().method() === 'PATCH' ? route.fulfill({ status: 422, json: { error: 'The wording did not pass the check.', problems: ['Results: summaries never name a team.'] } }) : route.fallback(),
+  )
+  await page.goto('/summary')
+  await page.getByRole('button', { name: 'Edit wording' }).click()
+  const results = page.getByLabel('Results wording')
+  await results.fill('Weekly one-on-ones on Team C coincided with lower turnover.')
+  await page.getByRole('button', { name: 'Save wording' }).click()
+  await expect(results).toBeFocused()
+  await expect(results).toHaveAttribute('aria-invalid', 'true')
+  await expect(results).toHaveAccessibleDescription('Summaries never name a team.')
+  await expect(page.getByLabel('Intro wording')).toHaveAttribute('aria-invalid', 'false')
+})

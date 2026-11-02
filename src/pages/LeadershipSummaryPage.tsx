@@ -206,9 +206,16 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
   const approveButton = useRef<HTMLButtonElement>(null)
   const freezeButton = useRef<HTMLButtonElement>(null)
   const download = useRef<HTMLAnchorElement>(null)
+  const failureRef = useRef<HTMLDivElement>(null)
+  // After a save the check refused, the first part it marked takes focus and reads its problems; problems it could not
+  // place are read from the message above the sheet, which takes focus instead (A11Y-07).
+  const firstProblem = () => {
+    const part = PARTS.find((k) => problems.some((p) => p.startsWith(`${partName(k)}:`)))
+    return (part ? document.getElementById(`wording-${part}`) : null) ?? failureRef.current
+  }
   // Edit wording gives way to Cancel and Save wording: the Intro wording takes focus, Edit wording gets it back when the
-  // editor closes, and a save that fails returns it to Save wording.
-  useFocusHandoff(draft !== null, { onOpen: () => document.getElementById('wording-intro'), onClose: editButton, busy: busy === 'save', onFail: saveButton })
+  // editor closes, and a save that fails goes to its first problem, or back to Save wording when the check found none.
+  useFocusHandoff(draft !== null, { onOpen: () => document.getElementById('wording-intro'), onClose: editButton, busy: busy === 'save', onFail: () => firstProblem() ?? saveButton.current })
   // Approve for leaders waits while its confirmation shows: Approve and freeze takes focus, and Approve for leaders gets it
   // back on Cancel or a failed approval, or Download once the approved summary no longer offers approval.
   useFocusHandoff(confirming, { onOpen: freezeButton, onClose: approveButton, fallback: download })
@@ -330,7 +337,7 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
       )}
 
       {failure && (
-        <div role="alert" className="no-print mx-auto mb-6 flex max-w-240 items-start gap-3 border-l-3 border-danger bg-canvas p-5">
+        <div ref={failureRef} role="alert" tabIndex={-1} className="no-print mx-auto mb-6 flex max-w-240 items-start gap-3 border-l-3 border-danger bg-canvas p-5">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden />
           <div>
             <p className="text-sm font-semibold text-ink">{failure}</p>

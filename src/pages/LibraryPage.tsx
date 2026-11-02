@@ -1,12 +1,13 @@
 // Reference library (FR-20), open to every role. Gallup wording, discussion questions and review
 // questions appear unaltered and attributed; administrators may edit only ImpactLoop's own entries.
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import type { LibraryDto } from '../types'
 import { measureName, outcomeDef } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { plural } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
+import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
 import { Button, ButtonLink, Card, CardHeader, Container, cx, Eyebrow, KeyValue, PageHeader, tabPanelProps, Tabs, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
@@ -20,8 +21,11 @@ const TABS: { value: Tab; label: string }[] = [
   { value: 'menu', label: 'Menu descriptions' },
 ]
 
-// Gallup's field: a gray fill with a 2 px rule that turns green on focus.
-const INPUT = 'w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-brand sm:text-sm'
+// Gallup's field: a gray fill with a 2 px rule that turns green on focus (red while it has a problem).
+const INPUT = 'w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-brand aria-[invalid=true]:border-danger sm:text-sm'
+/** The server's shortest title and text for an entry. */
+const TITLE_MIN = 3
+const TEXT_MIN = 10
 
 export default function LibraryPage() {
   const [tab, setTab] = useState<Tab>('items')
@@ -152,11 +156,22 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
   const [title, setTitle] = useState(entry.title)
   const [body, setBody] = useState(entry.body)
   const [busy, setBusy] = useState(false)
-  const valid = title.trim().length >= 3 && body.trim().length >= 10
+  // Once Save entry has been pressed, the editor is checked again as it changes, so a message goes once it is dealt with.
+  const [checked, setChecked] = useState(false)
   const changed = title.trim() !== e.title || body.trim() !== e.body
+  const problems = {
+    title: title.trim().length < TITLE_MIN ? `Give the entry a title of at least ${TITLE_MIN} characters.` : null,
+    text: body.trim().length < TEXT_MIN ? `Write at least ${TEXT_MIN} characters of text.` : null,
+  }
+  const messages = checked ? problems : { title: null, text: null }
+  // Save entry stays enabled unless it is busy or a field is empty: an entry that changes nothing says so (UX-06).
+  const nothing = checked && !problems.title && !problems.text && !changed ? 'Nothing to save yet: change the title or text.' : null
+  const id = useId()
   const editButton = useRef<HTMLButtonElement>(null)
   const titleField = useRef<HTMLInputElement>(null)
+  const textField = useRef<HTMLTextAreaElement>(null)
   const saveButton = useRef<HTMLButtonElement>(null)
+  const focusAfterRender = useFocusAfterRender()
   // Edit hides while the editor is open: Title takes focus, Edit gets it back on Cancel or once the entry is saved, and a
   // save that fails returns it to Save entry.
   useFocusHandoff(editing, { onOpen: titleField, onClose: editButton, busy, onFail: saveButton })
@@ -164,9 +179,19 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
   const start = () => {
     setTitle(e.title)
     setBody(e.body)
+    setChecked(false)
     setEditing(true)
   }
-  const save = async () => {
+  const save = async (ev: FormEvent) => {
+    ev.preventDefault()
+    if (busy) return
+    setChecked(true)
+    const first = problems.title ? titleField : problems.text ? textField : null
+    if (first) {
+      focusAfterRender(() => first.current)
+      return
+    }
+    if (!changed) return
     setBusy(true)
     try {
       const next = await api<Entry>(`/library/${e.id}`, { method: 'PATCH', body: { title: title.trim(), body: body.trim() } })
@@ -189,25 +214,41 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
         <span className="whitespace-nowrap text-xs font-semibold text-muted">{e.source}</span>
       </div>
       {editing ? (
-        <div className="mt-3 space-y-3">
-          <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
-            Title
-            <input ref={titleField} value={title} onChange={(ev) => setTitle(ev.target.value)} maxLength={80} className={cx(INPUT, 'h-11 sm:h-10')} />
-          </label>
-          <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
-            Text
-            <textarea value={body} onChange={(ev) => setBody(ev.target.value)} rows={6} maxLength={800} className={cx(INPUT, 'py-2 leading-relaxed')} />
-          </label>
+        // A form, so Enter in the title saves the entry.
+        <form onSubmit={save} noValidate className="mt-3 space-y-3">
+          <div>
+            <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
+              Title
+              <input
+                ref={titleField}
+                value={title}
+                onChange={(ev) => setTitle(ev.target.value)}
+                maxLength={80}
+                autoComplete="off"
+                className={cx(INPUT, 'h-11 sm:h-10')}
+                {...invalidProps(id, 'title', messages.title)}
+              />
+            </label>
+            <FieldError prefix={id} field="title" message={messages.title} alert />
+          </div>
+          <div>
+            <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
+              Text
+              <textarea ref={textField} value={body} onChange={(ev) => setBody(ev.target.value)} rows={6} maxLength={800} className={cx(INPUT, 'py-2 leading-relaxed')} {...invalidProps(id, 'text', messages.text)} />
+            </label>
+            <FieldError prefix={id} field="text" message={messages.text} alert />
+          </div>
           <p className="tabular text-xs text-muted">{800 - body.length} characters left.</p>
+          <FormError message={nothing} />
           <div className="flex flex-wrap gap-3">
-            <Button ref={saveButton} size="sm" onClick={save} disabled={busy || !valid || !changed}>
+            <Button ref={saveButton} type="submit" size="sm" disabled={busy || !title.trim() || !body.trim()}>
               {busy ? 'Saving…' : 'Save entry'}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={busy}>
               Cancel
             </Button>
           </div>
-        </div>
+        </form>
       ) : (
         <>
           <h2 className="mt-2 font-serif text-xl leading-snug">{e.title}</h2>

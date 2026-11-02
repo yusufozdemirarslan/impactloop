@@ -1,6 +1,6 @@
 // Review queue (FR-22 to FR-24), reviewers only: answers to confirm, correct or retract; the risk
 // register; reviewer modes; and playbook withdrawals. The server saves, logs and notifies.
-import { Fragment, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type ComponentProps, type FormEvent, type ReactNode, type Ref } from 'react'
 import { ChevronRight } from 'lucide-react'
 import type { MetaDto, PlaybookDto, ReviewItemDto, RiskDto } from '../types'
 import { ROLE_LABELS } from '../types'
@@ -8,6 +8,7 @@ import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate, shortDay } from '../lib/format'
 import { wholeDates } from '../lib/wholeDates'
 import { useAuth } from '../components/layout/AuthContext'
+import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
 import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, Select, tabPanelProps, Tabs, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
@@ -49,7 +50,10 @@ const LEVELS: RiskDto['likelihood'][] = ['Low', 'Medium', 'High']
 const RISK_STATUSES = ['Monitored', 'Correction active', 'Closed']
 const LEVEL_STYLE: Record<string, string> = { High: 'text-danger', Medium: 'text-caution', Low: 'text-ink-soft' }
 // Gallup's field: a gray fill with a 2 px rule that turns green on focus (red while it has a problem).
-const INPUT = 'rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-brand sm:text-sm'
+const INPUT = 'rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-brand aria-[invalid=true]:border-danger sm:text-sm'
+/** The server's shortest corrected explanation and withdrawal reason. */
+const CORRECTION_MIN = 10
+const REASON_MIN = 3
 
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
@@ -235,12 +239,28 @@ function ReviewForm({ item, action, onCancel, onSaved }: { item: ReviewItemDto; 
   const toast = useToast()
   const [note, setNote] = useState('')
   const [text, setText] = useState(item.query.explanation ?? '')
+  // What the answer check said about the last correction.
   const [error, setError] = useState<string | null>(null)
+  // A correction too short to send keeps its message until it is long enough (UX-06).
+  const [checked, setChecked] = useState(false)
   const [busy, setBusy] = useState(false)
   const id = `review-${item.id}`
   const t = ACTION_TEXT[action]
+  const correcting = action === 'correct'
+  const short = correcting && checked && text.trim().length < CORRECTION_MIN ? `Write the corrected explanation in at least ${CORRECTION_MIN} characters.` : null
+  const textProblem = short ?? error
+  const textField = useRef<HTMLTextAreaElement>(null)
+  const focusAfterRender = useFocusAfterRender()
 
-  const submit = async () => {
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (busy) return
+    if (correcting && text.trim().length < CORRECTION_MIN) {
+      setChecked(true)
+      setError(null)
+      focusAfterRender(() => textField.current)
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -249,37 +269,41 @@ function ReviewForm({ item, action, onCancel, onSaved }: { item: ReviewItemDto; 
       })
       toast(`${r.status}. The asker has a notice.`)
       onSaved()
-    } catch (e) {
-      // A correction that fails the answer check comes back as a 400 and is shown next to the text.
-      if (action === 'correct' && e instanceof ApiError && e.status === 400) setError(e.message)
-      else toast(errorText(e, 'The review could not be saved. Try again.'), 'error')
+    } catch (err) {
+      // A correction that fails the answer check comes back as a 400: it is shown under the text, which takes focus.
+      if (correcting && err instanceof ApiError && err.status === 400) {
+        setError(err.message)
+        focusAfterRender(() => textField.current)
+      } else toast(errorText(err, 'The review could not be saved. Try again.'), 'error')
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <div className="mt-4 border-t border-line pt-4">
+    // A form, so Enter in the note sends the review.
+    <form onSubmit={submit} noValidate className="mt-4 border-t border-line pt-4">
       <p className="text-sm font-semibold text-ink">{t.title}</p>
       <p className="mt-0.5 text-sm leading-relaxed text-ink-soft">{t.hint}</p>
-      {action === 'correct' && (
+      {correcting && (
         <>
           <label htmlFor={`${id}-text`} className="mt-3 block text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
             Corrected explanation
           </label>
           <textarea
+            ref={textField}
             id={`${id}-text`}
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={4}
             maxLength={700}
-            aria-invalid={!!error}
-            aria-describedby={error ? `${id}-error` : undefined}
-            className={cx(INPUT, 'mt-1.5 w-full py-2 leading-relaxed aria-[invalid=true]:border-danger')}
+            aria-invalid={!!textProblem}
+            aria-describedby={textProblem ? `${id}-error` : undefined}
+            className={cx(INPUT, 'mt-1.5 w-full py-2 leading-relaxed')}
           />
-          {error && (
+          {textProblem && (
             <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm text-danger">
-              {error}
+              {textProblem}
             </p>
           )}
         </>
@@ -287,16 +311,17 @@ function ReviewForm({ item, action, onCancel, onSaved }: { item: ReviewItemDto; 
       <label htmlFor={`${id}-note`} className="mt-3 block text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
         Note to the asker <span className="font-normal text-muted">(optional)</span>
       </label>
-      <input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={400} className={cx(INPUT, 'mt-1.5 h-11 w-full sm:h-10')} />
+      <input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={400} autoComplete="off" className={cx(INPUT, 'mt-1.5 h-11 w-full sm:h-10')} />
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button size="sm" onClick={submit} disabled={busy || (action === 'correct' && text.trim().length < 10)}>
+        {/* Disabled only while sending, or while a correction is empty; a short one is explained under the text (UX-06). */}
+        <Button type="submit" size="sm" disabled={busy || (correcting && !text.trim())}>
           {busy ? 'Saving…' : t.submit}
         </Button>
         <Button size="sm" variant="ghost" onClick={onCancel} disabled={busy}>
           Cancel
         </Button>
       </div>
-    </div>
+    </form>
   )
 }
 
@@ -489,6 +514,12 @@ function Withdrawals() {
   const [fn, setFn] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
+  // A reason too short to send keeps its message until it is long enough (UX-06).
+  const [checked, setChecked] = useState(false)
+  const reasonProblem = checked && reason.trim().length < REASON_MIN ? `Give a reason of at least ${REASON_MIN} characters.` : null
+  const id = useId()
+  const reasonField = useRef<HTMLInputElement>(null)
+  const focusAfterRender = useFocusAfterRender()
   const withdrawButton = useRef<HTMLButtonElement>(null)
   const submitButton = useRef<HTMLButtonElement>(null)
   // Withdraw an entry gives way to its form, whose Intervention type takes focus; Withdraw an entry gets it back on Cancel
@@ -500,16 +531,24 @@ function Withdrawals() {
   const pickedType = type || types[0] || ''
   const pickedFn = fn || functions[0] || ''
 
-  const withdraw = async () => {
+  const withdraw = async (e: FormEvent) => {
+    e.preventDefault()
+    if (busy || !pickedType || !pickedFn || !reason.trim()) return
+    if (reason.trim().length < REASON_MIN) {
+      setChecked(true)
+      focusAfterRender(() => reasonField.current)
+      return
+    }
     setBusy(true)
     try {
       await api('/playbook/withdrawals', { body: { type: pickedType, function: pickedFn, reason: reason.trim() } })
       toast(`${pickedType} for ${pickedFn.toLowerCase()} teams is withdrawn from the playbook.`)
       setAdding(false)
       setReason('')
+      setChecked(false)
       pb.reload()
-    } catch (e) {
-      toast(errorText(e, 'The entry could not be withdrawn. Try again.'), 'error')
+    } catch (err) {
+      toast(errorText(err, 'The entry could not be withdrawn. Try again.'), 'error')
     } finally {
       setBusy(false)
     }
@@ -555,22 +594,36 @@ function Withdrawals() {
           <p className="mt-3 text-sm text-muted">No entries withdrawn.</p>
         )}
         {adding ? (
-          <div className="mt-3 space-y-3 border-t border-line pt-3">
+          // A form, so Enter in the reason withdraws the entry.
+          <form onSubmit={withdraw} noValidate className="mt-3 space-y-3 border-t border-line pt-3">
             <Select label="Intervention type" value={pickedType} onChange={setType} options={types.map((t) => ({ value: t, label: t }))} autoFocus />
             <Select label="Function" value={pickedFn} onChange={setFn} options={functions.map((f) => ({ value: f, label: f }))} />
-            <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
-              Reason
-              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="What the reviewers found" className={cx(INPUT, 'h-11 sm:h-10')} />
-            </label>
+            <div>
+              <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
+                Reason
+                <input
+                  ref={reasonField}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  maxLength={300}
+                  autoComplete="off"
+                  placeholder="What the reviewers found"
+                  className={cx(INPUT, 'h-11 sm:h-10')}
+                  {...invalidProps(id, 'reason', reasonProblem)}
+                />
+              </label>
+              <FieldError prefix={id} field="reason" message={reasonProblem} alert />
+            </div>
             <div className="flex flex-wrap gap-2">
-              <Button ref={submitButton} size="sm" onClick={withdraw} disabled={busy || !pickedType || !pickedFn || reason.trim().length < 3}>
+              {/* Disabled only while sending or while the reason is empty; a short one is explained under it (UX-06). */}
+              <Button ref={submitButton} type="submit" size="sm" disabled={busy || !pickedType || !pickedFn || !reason.trim()}>
                 {busy ? 'Saving…' : 'Withdraw entry'}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setAdding(false)} disabled={busy}>
                 Cancel
               </Button>
             </div>
-          </div>
+          </form>
         ) : (
           <Button ref={withdrawButton} size="sm" variant="secondary" className="mt-3" onClick={() => setAdding(true)} disabled={types.length === 0}>
             Withdraw an entry
@@ -689,49 +742,90 @@ function RiskForm({ risk, onCancel, onSaved }: { risk: RiskDto; onCancel: () => 
   const saveButton = useRef<HTMLButtonElement>(null)
   // A save that fails keeps the edit row open, and focus that fell to the page while it was busy goes back to Save changes.
   useFocusHandoff(true, { busy, onFail: saveButton })
+  // Save changes stays enabled unless it is busy: once pressed, a missing date shows at its field and a form that changes
+  // nothing says so, each checked again as the form changes (UX-06).
+  const [checked, setChecked] = useState(false)
+  const id = useId()
+  const dateFields = { lastTest: useRef<HTMLInputElement>(null), reviewDate: useRef<HTMLInputElement>(null) }
+  const focusAfterRender = useFocusAfterRender()
+  const missing = { lastTest: v.lastTest ? null : 'Choose a date.', reviewDate: v.reviewDate ? null : 'Choose a date.' }
+  const shown = checked ? missing : { lastTest: null, reviewDate: null }
+  const nothing = checked && !missing.lastTest && !missing.reviewDate && Object.keys(changes).length === 0 ? 'Nothing to save yet: change at least one field.' : null
 
-  const save = async () => {
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    if (busy) return
+    setChecked(true)
+    const first = missing.lastTest ? 'lastTest' : missing.reviewDate ? 'reviewDate' : null
+    if (first) {
+      focusAfterRender(() => dateFields[first].current)
+      return
+    }
+    if (Object.keys(changes).length === 0) return
     setBusy(true)
     try {
       await api(`/risks/${risk.id}`, { method: 'PATCH', body: changes })
       toast(`${risk.id} updated.`)
       onSaved()
-    } catch (e) {
-      toast(errorText(e, 'The risk could not be saved. Try again.'), 'error')
+    } catch (err) {
+      toast(errorText(err, 'The risk could not be saved. Try again.'), 'error')
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    // Pinned to the left edge so it stays in view when the table scrolls sideways on a phone.
-    <div className="sticky left-0 w-[calc(100vw-3rem)] max-w-5xl px-6 py-4">
+    // Pinned to the left edge so it stays in view when the table scrolls sideways on a phone. Save changes submits the
+    // form, so Enter in a date saves the edit (with two date fields the browser submits only through a submit button).
+    <form onSubmit={save} noValidate className="sticky left-0 w-[calc(100vw-3rem)] max-w-5xl px-6 py-4">
       <p className="text-sm font-semibold text-ink">Edit {risk.id}</p>
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Select label="Likelihood" value={v.likelihood} onChange={set('likelihood')} options={LEVELS.map((l) => ({ value: l, label: l }))} autoFocus />
         <Select label="Harm" value={v.harm} onChange={set('harm')} options={LEVELS.map((l) => ({ value: l, label: l }))} />
         <Select label="Status" value={v.status} onChange={set('status')} options={statuses.map((s) => ({ value: s, label: s }))} />
-        <DateField label="Last correction test" value={v.lastTest} onChange={set('lastTest')} />
-        <DateField label="Review date" value={v.reviewDate} onChange={set('reviewDate')} />
+        <DateField ref={dateFields.lastTest} label="Last correction test" value={v.lastTest} onChange={set('lastTest')} prefix={id} field="lastTest" message={shown.lastTest} />
+        <DateField ref={dateFields.reviewDate} label="Review date" value={v.reviewDate} onChange={set('reviewDate')} prefix={id} field="reviewDate" message={shown.reviewDate} />
       </div>
+      <FormError message={nothing} className="mt-4" />
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button ref={saveButton} size="sm" onClick={save} disabled={busy || Object.keys(changes).length === 0 || !v.lastTest || !v.reviewDate}>
+        <Button ref={saveButton} type="submit" size="sm" disabled={busy}>
           {busy ? 'Saving…' : 'Save changes'}
         </Button>
         <Button size="sm" variant="ghost" onClick={onCancel} disabled={busy}>
           Cancel
         </Button>
       </div>
-    </div>
+    </form>
   )
 }
 
-function DateField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+/** A required date in the risk editor, with its message under it while it is missing. */
+function DateField({
+  label,
+  value,
+  onChange,
+  prefix,
+  field,
+  message,
+  ref,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  prefix: string
+  field: string
+  message: string | null
+  ref?: Ref<HTMLInputElement>
+}) {
   return (
-    <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
-      {label}
-      <input type="date" value={value} onChange={(e) => onChange(e.target.value)} required className={cx(INPUT, 'h-11 sm:h-10')} />
-    </label>
+    // The field and its message share a grid cell.
+    <div>
+      <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
+        {label}
+        <input ref={ref} type="date" value={value} onChange={(e) => onChange(e.target.value)} required className={cx(INPUT, 'h-11 sm:h-10')} {...invalidProps(prefix, field, message)} />
+      </label>
+      <FieldError prefix={prefix} field={field} message={message} alert />
+    </div>
   )
 }
 

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { AlertCircle, CheckCircle2, Loader2, Plus } from 'lucide-react'
 import { measureName, type MenuDto } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
+import { FieldError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
 import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
@@ -24,9 +25,13 @@ interface UndoneDto {
   message: string
 }
 
-// Gallup's field: the label in tracked capitals over a gray field with a 2 px rule.
+/** The option form's fields, in the order Save checks them (A11Y-07). */
+const OPTION_FIELDS = ['name', 'description', 'definitionOfDone', 'focusItem', 'outcome'] as const
+type OptionField = (typeof OPTION_FIELDS)[number]
+
+// Gallup's field: the label in tracked capitals over a gray field with a 2 px rule (red while it has a problem).
 const labelCls = 'block text-2xs font-semibold uppercase tracking-kicker text-ink-soft'
-const control = 'mt-1.5 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors placeholder:text-muted focus:border-brand sm:text-sm'
+const control = 'mt-1.5 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors placeholder:text-muted focus:border-brand aria-[invalid=true]:border-danger sm:text-sm'
 /** The table's row actions (Edit, Retire, Restore) share one quiet text style, each at least a 24 px target. */
 const rowAction = 'inline-flex min-h-6 min-w-6 items-center text-sm font-semibold text-brand-strong hover:underline active:underline disabled:cursor-not-allowed disabled:opacity-50'
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
@@ -265,34 +270,61 @@ function OptionForm({
   const [definitionOfDone, setDefinitionOfDone] = useState(option?.definitionOfDone ?? '')
   const [focusItem, setFocusItem] = useState<string>(option?.focusItem ?? '')
   const [outcome, setOutcome] = useState(option?.outcome ?? '')
+  // The field whose problem the last save found: its message shows under it until that field is fixed (A11Y-07).
+  const [problemAt, setProblemAt] = useState<OptionField | null>(null)
+  // What the server said about the last save.
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const items = meta.items.filter((i) => i.id !== 'Q00')
+  const id = useId()
   const submitButton = useRef<HTMLButtonElement>(null)
+  const controls = {
+    name: useRef<HTMLInputElement>(null),
+    description: useRef<HTMLTextAreaElement>(null),
+    definitionOfDone: useRef<HTMLTextAreaElement>(null),
+    focusItem: useRef<HTMLSelectElement>(null),
+    outcome: useRef<HTMLSelectElement>(null),
+  }
+  const focusAfterRender = useFocusAfterRender()
   // A save that fails keeps the form open, and focus that fell to the page while it was busy goes back to the save button.
   useFocusHandoff(true, { busy: saving, onFail: submitButton })
 
-  const problem = () => {
-    const name = type.trim()
-    if (!option) {
+  /** What is wrong with one field, if anything. */
+  const check = (field: OptionField): string | null => {
+    if (field === 'name') {
+      // An edited option keeps its name.
+      if (option) return null
+      const name = type.trim()
       if (name.length < 3 || name.length > 60) return 'Give the option a name of 3 to 60 characters.'
       if (name.toLowerCase() === 'other') return '“Other” is always available, so it cannot be added.'
       if (taken.some((t) => t.toLowerCase() === name.toLowerCase())) return 'A menu option with that name exists.'
+      return null
     }
-    const d = description.trim()
-    if (d.length < 5 || d.length > 300) return 'Describe what the team does in 5 to 300 characters.'
-    const done = definitionOfDone.trim()
-    if (done.length < 5 || done.length > 300) return 'Give a definition of done of 5 to 300 characters.'
-    if (!focusItem) return 'Choose a suggested focus item.'
-    if (!outcome) return 'Choose a suggested intended outcome.'
-    return null
+    if (field === 'description') {
+      const d = description.trim()
+      return d.length < 5 || d.length > 300 ? 'Describe what the team does in 5 to 300 characters.' : null
+    }
+    if (field === 'definitionOfDone') {
+      const done = definitionOfDone.trim()
+      return done.length < 5 || done.length > 300 ? 'Give a definition of done of 5 to 300 characters.' : null
+    }
+    if (field === 'focusItem') return focusItem ? null : 'Choose a suggested focus item.'
+    return outcome ? null : 'Choose a suggested intended outcome.'
   }
+  // One message at a time: the field the last save found, checked again as it changes, so the message goes once it is fixed.
+  const message = problemAt ? check(problemAt) : null
+  const messageAt = (field: OptionField) => (problemAt === field ? message : null)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const issue = problem()
-    setError(issue)
-    if (issue) return
+    setError(null)
+    // The first field in form order with a problem shows its message and takes focus.
+    const first = OPTION_FIELDS.find((f) => check(f)) ?? null
+    setProblemAt(first)
+    if (first) {
+      focusAfterRender(() => controls[first].current)
+      return
+    }
     const fields = { description: description.trim(), definitionOfDone: definitionOfDone.trim(), focusItem, outcome }
     const changes: Partial<typeof fields> = {}
     if (option) {
@@ -320,52 +352,96 @@ function OptionForm({
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
       {!option && (
-        <label className="block max-w-md">
-          <span className={labelCls}>Name</span>
-          <input value={type} onChange={(e) => setType(e.target.value)} maxLength={60} placeholder="For example: Peer feedback circles" autoFocus={autoFocus} className={cx(control, 'h-11 sm:h-10')} />
-        </label>
+        <div className="max-w-md">
+          <label className="block">
+            <span className={labelCls}>Name</span>
+            <input
+              ref={controls.name}
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              maxLength={60}
+              autoComplete="off"
+              placeholder="For example: Peer feedback circles"
+              autoFocus={autoFocus}
+              className={cx(control, 'h-11 sm:h-10')}
+              {...invalidProps(id, 'name', messageAt('name'))}
+            />
+          </label>
+          <FieldError prefix={id} field="name" message={messageAt('name')} alert />
+        </div>
       )}
+      {/* Each field and its message share a grid cell. */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <label className="block">
-          <span className={labelCls}>What the team does</span>
-          {/* An edited option keeps its name, so this is its first field. */}
-          <textarea rows={3} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} autoFocus={autoFocus && !!option} className={cx(control, 'py-2')} />
-        </label>
-        <label className="block">
-          <span className={labelCls}>Definition of done</span>
-          <textarea rows={3} maxLength={300} value={definitionOfDone} onChange={(e) => setDefinitionOfDone(e.target.value)} className={cx(control, 'py-2')} />
-        </label>
-        <label className="block">
-          <span className={labelCls}>Suggested focus item</span>
-          <select value={focusItem} onChange={(e) => setFocusItem(e.target.value)} className={cx(control, 'h-11 sm:h-10')}>
-            {!focusItem && (
-              <option value="" disabled>
-                Choose a focus item
-              </option>
-            )}
-            {items.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.id} {i.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className={labelCls}>Suggested intended outcome</span>
-          <select value={outcome} onChange={(e) => setOutcome(e.target.value)} className={cx(control, 'h-11 sm:h-10')}>
-            {!outcome && (
-              <option value="" disabled>
-                Choose an outcome
-              </option>
-            )}
-            {meta.outcomes.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.intendedOutcome}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div>
+          <label className="block">
+            <span className={labelCls}>What the team does</span>
+            {/* An edited option keeps its name, so this is its first field. */}
+            <textarea
+              ref={controls.description}
+              rows={3}
+              maxLength={300}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              autoFocus={autoFocus && !!option}
+              className={cx(control, 'py-2')}
+              {...invalidProps(id, 'description', messageAt('description'))}
+            />
+          </label>
+          <FieldError prefix={id} field="description" message={messageAt('description')} alert />
+        </div>
+        <div>
+          <label className="block">
+            <span className={labelCls}>Definition of done</span>
+            <textarea
+              ref={controls.definitionOfDone}
+              rows={3}
+              maxLength={300}
+              value={definitionOfDone}
+              onChange={(e) => setDefinitionOfDone(e.target.value)}
+              className={cx(control, 'py-2')}
+              {...invalidProps(id, 'definitionOfDone', messageAt('definitionOfDone'))}
+            />
+          </label>
+          <FieldError prefix={id} field="definitionOfDone" message={messageAt('definitionOfDone')} alert />
+        </div>
+        <div>
+          <label className="block">
+            <span className={labelCls}>Suggested focus item</span>
+            <select ref={controls.focusItem} value={focusItem} onChange={(e) => setFocusItem(e.target.value)} className={cx(control, 'h-11 sm:h-10')} {...invalidProps(id, 'focusItem', messageAt('focusItem'))}>
+              {!focusItem && (
+                <option value="" disabled>
+                  Choose a focus item
+                </option>
+              )}
+              {items.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.id} {i.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <FieldError prefix={id} field="focusItem" message={messageAt('focusItem')} alert />
+        </div>
+        <div>
+          <label className="block">
+            <span className={labelCls}>Suggested intended outcome</span>
+            <select ref={controls.outcome} value={outcome} onChange={(e) => setOutcome(e.target.value)} className={cx(control, 'h-11 sm:h-10')} {...invalidProps(id, 'outcome', messageAt('outcome'))}>
+              {!outcome && (
+                <option value="" disabled>
+                  Choose an outcome
+                </option>
+              )}
+              {meta.outcomes.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.intendedOutcome}
+                </option>
+              ))}
+            </select>
+          </label>
+          <FieldError prefix={id} field="outcome" message={messageAt('outcome')} alert />
+        </div>
       </div>
+      {/* The server's answer to a save; the form's own checks show at their fields. */}
       {error && <Alert>{error}</Alert>}
       <div className="flex flex-wrap gap-3">
         <Button ref={submitButton} type="submit" disabled={saving}>

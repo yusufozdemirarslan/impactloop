@@ -1,6 +1,7 @@
 // The reviewer loop (FR-22 to FR-24, R-16): a flag reaches reviewers as a notice that opens the review queue,
 // reviewer modes apply only after the reviewer confirms, and "page not found" leads to the reader's own home.
 // The loop flags a stored answer, so it asks no model; flagging a new live answer is checked in the full check (@live).
+import type { Route } from '@playwright/test'
 import { allowed, expect, signIn, signOut, test } from './fixtures'
 import { askQuestion, storeAnswer } from './helpers'
 
@@ -54,6 +55,42 @@ test('a flag reaches the reviewer as a notice that opens the review queue', asyn
   await page.getByRole('button').filter({ hasText: 'An answer was flagged for review' }).filter({ hasText: QUESTION }).first().click()
   await expect(page).toHaveURL(/\/review$/)
   await expect(page.getByText(`“${QUESTION}”`).first()).toBeVisible()
+})
+
+test('a double click sends one rating and one flag, and the pressed thumb keeps focus (UX-12)', async ({ page }) => {
+  const conversationId = await storeAnswer('jordan', QUESTION)
+  await signIn(page, 'jordan')
+  // Requests, not toasts, are counted: one toast shows at a time, whatever was sent.
+  const sent = { rate: 0, flag: 0 }
+  page.on('request', (r) => {
+    const kind = /^\/api\/answers\/\d+\/(rate|flag)$/.exec(new URL(r.url()).pathname)?.[1]
+    if (r.method() === 'POST' && (kind === 'rate' || kind === 'flag')) sent[kind]++
+  })
+  // Answered here after a pause, as over a network, so the second click lands while the first is still sending; nothing
+  // reaches the database.
+  const slowly = (json: (body: { helpful?: boolean }) => unknown) => async (route: Route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await route.fulfill({ json: json(route.request().postDataJSON()) })
+  }
+  await page.route('**/api/answers/*/rate', slowly((b) => ({ rating: b.helpful ? 'helpful' : 'not-helpful' })))
+  await page.route('**/api/answers/*/flag', slowly(() => ({ flagged: true, message: 'Thanks. A reviewer will look at this answer within three working days, and you will see the outcome in your notices.' })))
+  await page.goto(`/ask?c=${conversationId}`)
+  const answer = page.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
+  await expect(answer.getByText(QUESTION, { exact: true })).toBeVisible()
+
+  const helpful = answer.getByRole('button', { name: 'Helpful', exact: true })
+  await helpful.dblclick()
+  await expect(helpful).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('status').filter({ hasText: 'Thanks for the rating.' })).toBeVisible()
+  // The thumb is not disabled while it sends, so keyboard focus stays on it.
+  await expect(helpful).toBeFocused()
+  expect(sent.rate).toBe(1)
+
+  await answer.getByRole('button', { name: 'Flag with a reason' }).click()
+  await answer.getByLabel('Reason for the flag').fill('Checking that a double click flags once.')
+  await answer.getByRole('button', { name: 'Send flag' }).dblclick()
+  await expect(answer.getByText('Flagged for review')).toBeVisible()
+  expect(sent.flag).toBe(1)
 })
 
 test('reviewer modes change nothing until the reviewer confirms', async ({ page }) => {

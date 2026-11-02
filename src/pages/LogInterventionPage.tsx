@@ -9,6 +9,7 @@ import { deviceKind, useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
+import { describedByProps, FieldError, goToField, invalidProps, useFocusAfterRender } from '../components/ui/fields'
 import { Button, Card, Container, cx, PageHeader, TextLink } from '../components/ui/primitives'
 import { EmptyState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
@@ -73,35 +74,13 @@ const FIELDS = ['type', 'other', 'teams', 'start', 'focus', 'outcome'] as const
 type Field = (typeof FIELDS)[number]
 type Problems = Partial<Record<Field, string>>
 
-/** Marks a field that has a problem and points it at the message under it. */
-const invalidProps = (field: Field, message?: string) => (message ? { 'aria-invalid': true, 'aria-describedby': `log-error-${field}` } : {})
-
-/** Points each control of a grouped field (an option, a team, the team search) at the field's message, so the control
- * that Save focuses reads it too; a radio or button cannot carry aria-invalid, which stays on the group. */
-const describedBy = (field: Field, message?: string) => (message ? { 'aria-describedby': `log-error-${field}` } : {})
+/** Each message's id is `log-error-<field>` (fields.tsx). */
+const LOG = 'log'
+/** The rule "Fill the form" checks before it sends a description (UX-06). */
+const DESCRIBE_MIN = 10
 
 /** The control a problem moves focus to: the first option, the team search (or else the first team), or the field itself. */
 const FOCUS: Record<Field, string> = { type: 'input[type="radio"]', other: 'input', teams: 'input[type="search"], [role="group"] button', start: 'input', focus: 'select', outcome: 'select' }
-
-/** Brings a field into view below the sticky header and moves focus to it. */
-function goToField(field: Field) {
-  const group = document.getElementById(`log-field-${field}`)
-  if (!group) return
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  group.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
-  ;(group.querySelector<HTMLElement>(FOCUS[field]) ?? group.querySelector<HTMLElement>('input, select, button'))?.focus({ preventScroll: true })
-}
-
-/** A field's problem, under the field. Not a live region: the summary by Save announces the problems. */
-function FieldError({ field, message }: { field: Field; message?: string }) {
-  if (!message) return null
-  return (
-    <p id={`log-error-${field}`} className="mt-1.5 flex items-start gap-1.5 text-sm font-semibold text-danger">
-      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-      {message}
-    </p>
-  )
-}
 
 export default function LogInterventionPage() {
   const { user, meta } = useAuth()
@@ -160,6 +139,10 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const [description, setDescription] = useState('')
   const [filling, setFilling] = useState(false)
   const [fillNote, setFillNote] = useState<string | null>(null)
+  // After "Fill the form" finds the description too short, its message stays until the description is long enough.
+  const [describeChecked, setDescribeChecked] = useState(false)
+  const describeRef = useRef<HTMLTextAreaElement>(null)
+  const focusAfterRender = useFocusAfterRender()
   // After a Save finds a problem, every change re-checks the form, so a message clears as soon as its field is fixed (R-05).
   const [showProblems, setShowProblems] = useState(false)
   // What the server said about the last Save (for example a duplicate). Only another Save can re-check it.
@@ -230,9 +213,17 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
 
   const toggleTeam = (id: string) => setTeamIds((ids) => (multi ? (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]) : [id]))
 
+  const describeProblem = describeChecked && description.trim().length < DESCRIBE_MIN ? `Describe it in at least ${DESCRIBE_MIN} characters.` : null
+
   const fill = async () => {
     const text = description.trim()
-    if (text.length < 10) return toast('Describe the intervention in a sentence or two.', 'error')
+    // The button is disabled while the box is empty; a description that is too short is explained at the box (UX-06).
+    if (text.length < DESCRIBE_MIN) {
+      setDescribeChecked(true)
+      focusAfterRender(() => describeRef.current)
+      return
+    }
+    setDescribeChecked(false)
     setFilling(true)
     setFillNote(null)
     try {
@@ -309,7 +300,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
     const first = FIELDS.find((f) => issues[f])
     if (first) {
       setShowProblems(true)
-      goToField(first)
+      goToField(document.getElementById(`log-field-${first}`), FOCUS[first])
       return
     }
     setSaving(true)
@@ -340,17 +331,22 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
             <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
           </summary>
           <div className="space-y-3 border-t border-line px-5 py-4">
-            <label className="block">
-              <span className={labelCls}>Describe it in a sentence</span>
-              <textarea
-                rows={2}
-                maxLength={600}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="For example: starting weekly one-on-ones next Monday to help with turnover"
-                className="mt-1 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 py-2 text-base text-ink placeholder:text-muted transition-colors focus:border-brand sm:text-sm"
-              />
-            </label>
+            <div>
+              <label className="block">
+                <span className={labelCls}>Describe it in a sentence</span>
+                <textarea
+                  ref={describeRef}
+                  rows={2}
+                  maxLength={600}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="For example: starting weekly one-on-ones next Monday to help with turnover"
+                  className={cx('mt-1 w-full rounded-t-sm border-0 border-b-2 bg-surface px-3 py-2 text-base text-ink placeholder:text-muted transition-colors sm:text-sm', describeProblem ? 'border-danger' : 'border-ink-soft focus:border-brand')}
+                  {...invalidProps(LOG, 'describe', describeProblem)}
+                />
+              </label>
+              <FieldError prefix={LOG} field="describe" message={describeProblem} alert />
+            </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <Button variant="secondary" onClick={fill} disabled={filling || !description.trim()}>
                 {filling && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
@@ -367,7 +363,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
           </div>
         </details>
 
-        <fieldset id="log-field-type" className="min-w-0" {...invalidProps('type', errors.type)}>
+        <fieldset id="log-field-type" className="min-w-0" {...invalidProps(LOG, 'type', errors.type)}>
           <legend className={legendCls}>1. Intervention</legend>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {[...menu.map((m) => ({ type: m.type, text: m.description })), { type: OTHER, text: 'Something not on the menu. Give it a short name.' }].map((o) => {
@@ -389,7 +385,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                       chooseType(o.type)
                     }}
                     className="mt-1 h-4 w-4 shrink-0 accent-brand-strong focus-visible:outline-none"
-                    {...describedBy('type', errors.type)}
+                    {...describedByProps(LOG, 'type', errors.type)}
                   />
                   <span className="min-w-0">
                     <span className="block text-base font-semibold text-ink">{o.type}</span>
@@ -399,7 +395,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
               )
             })}
           </div>
-          <FieldError field="type" message={errors.type} />
+          <FieldError prefix={LOG} field="type" message={errors.type} />
           {type === OTHER && (
             <div id="log-field-other" className="mt-4">
               <label className="block">
@@ -409,13 +405,16 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                   value={otherName}
                   onChange={(e) => setOtherName(e.target.value)}
                   maxLength={60}
+                  // A name for this entry, not one the browser should offer from earlier forms or mark as misspelled (UX-19).
+                  autoComplete="off"
+                  spellCheck={false}
                   placeholder="For example: Peer buddy program"
                   className={controlCls(!!errors.other)}
-                  {...invalidProps('other', errors.other)}
+                  {...invalidProps(LOG, 'other', errors.other)}
                 />
                 <span className={hintCls}>2 to 60 characters. An HR business partner categorizes it before it joins the playbook.</span>
               </label>
-              <FieldError field="other" message={errors.other} />
+              <FieldError prefix={LOG} field="other" message={errors.other} />
             </div>
           )}
           {option && (
@@ -439,7 +438,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                 {multi ? 'Teams (each becomes a separate entry)' : 'Team'}
               </p>
               {/* Under the label, not the picker: an HR business partner's picker is taller than a phone screen. */}
-              <FieldError field="teams" message={errors.teams} />
+              <FieldError prefix={LOG} field="teams" message={errors.teams} />
               <div className={cx('mt-1', errors.teams && 'border-l-3 border-danger pl-3')}>
                 {teams.length > TEAM_SEARCH_ABOVE && (
                   <span className="relative mb-2 block">
@@ -451,13 +450,15 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                       onChange={(e) => setTeamQuery(e.target.value)}
                       // Enter here only searches; it must not submit the whole form.
                       onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                      autoComplete="off"
+                      spellCheck={false}
                       placeholder="Find a team, for example Team C"
                       className="h-11 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface pl-9 pr-3 text-base text-ink placeholder:text-muted transition-colors focus:border-brand sm:h-10 sm:text-sm"
-                      {...describedBy('teams', errors.teams)}
+                      {...describedByProps(LOG, 'teams', errors.teams)}
                     />
                   </span>
                 )}
-                <div role="group" aria-labelledby="log-teams" {...invalidProps('teams', errors.teams)} className="flex flex-wrap gap-2">
+                <div role="group" aria-labelledby="log-teams" {...invalidProps(LOG, 'teams', errors.teams)} className="flex flex-wrap gap-2">
                   {shownTeams.map((t) => {
                     const on = teamIds.includes(t.id)
                     return (
@@ -466,7 +467,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                         type="button"
                         aria-pressed={on}
                         onClick={() => toggleTeam(t.id)}
-                        {...describedBy('teams', errors.teams)}
+                        {...describedByProps(LOG, 'teams', errors.teams)}
                         className={cx('h-9 rounded-sm border px-3 text-sm font-semibold transition-colors sm:h-10', on ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong text-ink hover:border-ink-soft active:border-ink-soft active:bg-surface')}
                       >
                         {t.name}
@@ -481,7 +482,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
             <div id="log-field-start">
               <label className="block">
                 <span className={labelCls}>Start date</span>
-                <input type="date" value={start} min={minStart} max={maxStart} onChange={(e) => setStart(e.target.value)} className={controlCls(!!errors.start)} {...invalidProps('start', errors.start)} />
+                <input type="date" value={start} min={minStart} max={maxStart} onChange={(e) => setStart(e.target.value)} className={controlCls(!!errors.start)} {...invalidProps(LOG, 'start', errors.start)} />
                 <span className={hintCls}>
                   Up to {MAX_FUTURE_START_DAYS} days ahead ({formatDate(maxStart)}).
                 </span>
@@ -491,7 +492,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                   </span>
                 )}
               </label>
-              <FieldError field="start" message={errors.start} />
+              <FieldError prefix={LOG} field="start" message={errors.start} />
             </div>
             <label className="block">
               <span className={labelCls}>Check-in interval</span>
@@ -534,7 +535,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
             <div id="log-field-focus">
               <label className="block">
                 <span className={labelCls}>Focus item</span>
-                <select value={focus} onChange={(e) => setFocus(e.target.value)} className={controlCls(!!errors.focus)} {...invalidProps('focus', errors.focus)}>
+                <select value={focus} onChange={(e) => setFocus(e.target.value)} className={controlCls(!!errors.focus)} {...invalidProps(LOG, 'focus', errors.focus)}>
                   {!focus && (
                     <option value="" disabled>
                       Choose a focus item
@@ -547,12 +548,12 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                   ))}
                 </select>
               </label>
-              <FieldError field="focus" message={errors.focus} />
+              <FieldError prefix={LOG} field="focus" message={errors.focus} />
             </div>
             <div id="log-field-outcome">
               <label className="block">
                 <span className={labelCls}>Intended outcome</span>
-                <select value={outcome} onChange={(e) => setOutcome(e.target.value)} className={controlCls(!!errors.outcome)} {...invalidProps('outcome', errors.outcome)}>
+                <select value={outcome} onChange={(e) => setOutcome(e.target.value)} className={controlCls(!!errors.outcome)} {...invalidProps(LOG, 'outcome', errors.outcome)}>
                   {!outcome && (
                     <option value="" disabled>
                       Choose an outcome
@@ -565,7 +566,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                   ))}
                 </select>
               </label>
-              <FieldError field="outcome" message={errors.outcome} />
+              <FieldError prefix={LOG} field="outcome" message={errors.outcome} />
             </div>
           </div>
         </fieldset>

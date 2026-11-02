@@ -1,13 +1,14 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleMinus, CircleX, EyeOff, LoaderCircle } from 'lucide-react'
-import { LOCK_DAYS, MAX_FUTURE_START_DAYS, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
+import { ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleMinus, CircleX, EyeOff, LoaderCircle } from 'lucide-react'
+import { LOCK_DAYS, MAX_FUTURE_START_DAYS, OTHER_NAME_PATTERN, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, formatShortDate, plural } from '../lib/format'
 import { logLink, type LogLinkState } from '../lib/logLink'
 import { useTrack } from '../lib/metrics'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
+import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
 import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, Select, SuppressedPanel, Tabs, TextLink, cx, tabPanelProps } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
@@ -17,9 +18,10 @@ import { BeforeAfterChart } from '../components/charts/charts'
 type CheckIn = InterventionDetailDto['checkIns'][number]
 type HistoryEntry = InterventionDetailDto['history'][number]
 
-// Gallup's field, as Select and SearchField draw it; 16 px text on phones so the browser does not zoom in.
+// Gallup's field, as Select and SearchField draw it (red while it has a problem); 16 px text on phones so the browser
+// does not zoom in.
 const fieldClass = 'flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft'
-const inputClass = 'h-11 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand sm:h-10 sm:text-sm'
+const inputClass = 'h-11 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand aria-[invalid=true]:border-danger sm:h-10 sm:text-sm'
 
 /** FR-05 to FR-10 and FR-14: one intervention's result, chart, next step and history. */
 export default function InterventionDetailPage() {
@@ -396,15 +398,8 @@ function HistoryList({ history }: { history: HistoryEntry[] }) {
 
 // ---------------------------------------------------------------- actions (FR-03)
 
-function FormError({ message }: { message: string | null }) {
-  if (!message) return null
-  return (
-    <p role="alert" className="mt-4 flex items-start gap-2 border-l-3 border-danger px-3 py-2.5 text-sm text-danger">
-      <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-      {message}
-    </p>
-  )
-}
+/** The message for a correction that changes nothing (UX-06). */
+const NOTHING_TO_SAVE = 'Nothing to save yet: change at least one field.'
 
 function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: () => void; onCancel: () => void }) {
   const { meta } = useAuth()
@@ -416,25 +411,57 @@ function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: 
   const [weeks, setWeeks] = useState(String(iv.checkInWeeks))
   const [otherName, setOtherName] = useState(iv.otherName ?? '')
   const [busy, setBusy] = useState(false)
+  // Once Save has been pressed, the form is checked again as it changes, so a message goes as soon as it is dealt with.
+  const [checked, setChecked] = useState(false)
+  // What the server said about the last save.
   const [error, setError] = useState<string | null>(null)
+  const id = useId()
+  const dateField = useRef<HTMLInputElement>(null)
+  const nameField = useRef<HTMLInputElement>(null)
+  const errorRef = useRef<HTMLParagraphElement>(null)
+  const focusAfterRender = useFocusAfterRender()
   const isOther = iv.type === 'Other'
+  const name = otherName.trim()
+
+  // The start date is required, and a changed name follows the Log form's rule (the server's own).
+  const problems = {
+    start: isIsoDate(startDate) ? null : 'Choose a start date.',
+    name:
+      !isOther || name === (iv.otherName ?? '')
+        ? null
+        : name.length < 2 || name.length > 60
+          ? 'Give the “Other” entry a short name of 2 to 60 characters.'
+          : OTHER_NAME_PATTERN.test(name)
+            ? null
+            : 'Use letters, numbers and simple punctuation only.',
+  }
+  const shown = checked ? problems : { start: null, name: null }
 
   // Only changed fields are sent; the server keeps the earlier values in the change history.
   const body: Record<string, string | number> = {}
   if (focusItem !== iv.focusItem) body.focusItem = focusItem
   if (outcome !== iv.outcome) body.outcome = outcome
-  if (startDate && startDate !== iv.startDate) body.startDate = startDate
+  if (startDate !== iv.startDate) body.startDate = startDate
   if (owner !== iv.owner) body.owner = owner
   if (Number(weeks) !== iv.checkInWeeks) body.checkInWeeks = Number(weeks)
-  if (isOther && otherName.trim() && otherName.trim() !== iv.otherName) body.otherName = otherName.trim()
+  if (isOther && name !== (iv.otherName ?? '')) body.otherName = name
   const dirty = Object.keys(body).length > 0
   const locked = daysBetween(iv.loggedDate, meta.currentDate) > LOCK_DAYS
+  // Save stays enabled unless it is busy: a correction that changes nothing says so instead (UX-06).
+  const formMessage = error ?? (checked && !problems.start && !problems.name && !dirty ? NOTHING_TO_SAVE : null)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!dirty || busy) return
-    setBusy(true)
+    if (busy) return
+    setChecked(true)
     setError(null)
+    const first = problems.start ? dateField : problems.name ? nameField : null
+    if (first) {
+      focusAfterRender(() => first.current)
+      return
+    }
+    if (!dirty) return
+    setBusy(true)
     try {
       const r = await api<{ changed: number; locked?: boolean; note?: string | null }>(`/interventions/${encodeURIComponent(iv.id)}`, { method: 'PATCH', body })
       toast(r.note || (r.changed ? 'Correction saved. The change history keeps the earlier values.' : 'Nothing changed.'))
@@ -442,6 +469,8 @@ function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: 
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'The correction could not be saved. Try again.')
       setBusy(false)
+      // Save was busy, so focus fell to the page: the message takes it (A11Y-07).
+      focusAfterRender(() => errorRef.current)
     }
   }
 
@@ -458,17 +487,42 @@ function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: 
             options={meta.items.filter((i) => i.id !== 'Q00').map((i) => ({ value: i.id, label: `${i.id} ${i.name}` }))}
           />
           <Select label="Intended outcome" value={outcome} onChange={setOutcome} options={meta.outcomes.map((o) => ({ value: o.id, label: o.intendedOutcome }))} />
-          <label className={fieldClass}>
-            Start date
-            <input type="date" value={startDate} max={addDays(meta.currentDate, MAX_FUTURE_START_DAYS)} onChange={(e) => setStartDate(e.target.value)} className={inputClass} />
-          </label>
+          {/* Each field and its message share a grid cell. */}
+          <div>
+            <label className={fieldClass}>
+              Start date
+              <input
+                ref={dateField}
+                type="date"
+                value={startDate}
+                max={addDays(meta.currentDate, MAX_FUTURE_START_DAYS)}
+                onChange={(e) => setStartDate(e.target.value)}
+                className={inputClass}
+                {...invalidProps(id, 'start', shown.start)}
+              />
+            </label>
+            <FieldError prefix={id} field="start" message={shown.start} alert />
+          </div>
           <Select label="Owner" value={owner} onChange={setOwner} options={OWNERS.map((o) => ({ value: o, label: o }))} />
           <Select label="Check-in interval" value={weeks} onChange={setWeeks} options={[2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: `Every ${n} weeks` }))} />
           {isOther && (
-            <label className={fieldClass}>
-              Name
-              <input type="text" value={otherName} maxLength={60} onChange={(e) => setOtherName(e.target.value)} className={inputClass} />
-            </label>
+            <div>
+              <label className={fieldClass}>
+                Name
+                <input
+                  ref={nameField}
+                  type="text"
+                  value={otherName}
+                  maxLength={60}
+                  onChange={(e) => setOtherName(e.target.value)}
+                  // The entry's own name: nothing for the browser to offer from earlier forms (UX-19).
+                  autoComplete="off"
+                  className={inputClass}
+                  {...invalidProps(id, 'name', shown.name)}
+                />
+              </label>
+              <FieldError prefix={id} field="name" message={shown.name} alert />
+            </div>
           )}
         </div>
         {locked && (
@@ -476,9 +530,9 @@ function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: 
             Logged more than {LOCK_DAYS} days ago: a new start date, focus item or outcome is recorded, but the assessment keeps the original and shows new measures as exploratory.
           </p>
         )}
-        <FormError message={error} />
+        <FormError ref={errorRef} message={formMessage} className="mt-4" />
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={!dirty || busy}>
+          <Button type="submit" disabled={busy}>
             {busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}
             Save correction
           </Button>
@@ -496,12 +550,23 @@ function StopForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: () 
   const toast = useToast()
   const [date, setDate] = useState(meta.currentDate)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // A problem with the date (none chosen, or one the server refuses as outside the start date and today) is the date
+  // field's: the field points at the message and takes focus. Any other failure takes focus itself (A11Y-07).
+  const [error, setError] = useState<{ message: string; onDate: boolean } | null>(null)
+  const id = useId()
+  const errorId = `${id}-error`
+  const dateField = useRef<HTMLInputElement>(null)
+  const errorRef = useRef<HTMLParagraphElement>(null)
+  const focusAfterRender = useFocusAfterRender()
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
-    if (!isIsoDate(date)) return setError('Choose a stop date.')
+    if (!isIsoDate(date)) {
+      setError({ message: 'Choose a stop date.', onDate: true })
+      focusAfterRender(() => dateField.current)
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -509,8 +574,10 @@ function StopForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: () 
       toast(r.message)
       onDone()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'The intervention could not be stopped. Try again.')
+      const onDate = err instanceof ApiError && err.status === 400
+      setError({ message: err instanceof ApiError ? err.message : 'The intervention could not be stopped. Try again.', onDate })
       setBusy(false)
+      focusAfterRender(() => (onDate ? dateField : errorRef).current)
     }
   }
 
@@ -523,9 +590,19 @@ function StopForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: () 
         </p>
         <label className={cx(fieldClass, 'mt-4 w-full sm:w-56')}>
           Stop date
-          <input type="date" value={date} min={iv.startDate} max={meta.currentDate} onChange={(e) => setDate(e.target.value)} className={inputClass} />
+          <input
+            ref={dateField}
+            type="date"
+            value={date}
+            min={iv.startDate}
+            max={meta.currentDate}
+            onChange={(e) => setDate(e.target.value)}
+            className={inputClass}
+            aria-invalid={error?.onDate || undefined}
+            aria-describedby={error?.onDate ? errorId : undefined}
+          />
         </label>
-        <FormError message={error} />
+        <FormError id={errorId} ref={errorRef} message={error?.message} className="mt-4" />
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={busy}>
             {busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}

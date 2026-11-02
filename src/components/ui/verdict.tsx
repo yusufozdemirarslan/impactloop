@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AlertTriangle, Flag, ThumbsDown, ThumbsUp } from 'lucide-react'
 import type { AnswerDto, Confidence, DiscussionDto, ResultLine, ShownAssessment } from '../../types'
 import { api, ApiError } from '../../lib/api'
 import { formatChange, formatDate, formatRange, quarterLabel } from '../../lib/format'
 import { wholeDates } from '../../lib/wholeDates'
+import { FieldError, invalidProps, useFocusAfterRender } from './fields'
 import { Button, Chip, cx, Eyebrow } from './primitives'
 import { useToast } from './Toast'
 
@@ -186,6 +187,9 @@ export function DiscussionQuestions({ discussion, reviewQuestions, notice }: { d
   )
 }
 
+/** The shortest flag reason the server takes. */
+const FLAG_REASON_MIN = 3
+
 /** Rate or flag an answer (FR-22). A reopened answer starts from the asker's earlier rating and flag. */
 export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false }: { answerId: number; rating?: 'helpful' | 'not-helpful' | null; flagged?: boolean }) {
   const toast = useToast()
@@ -193,23 +197,51 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false 
   const [flagging, setFlagging] = useState(false)
   const [reason, setReason] = useState('')
   const [flagged, setFlagged] = useState(wasFlagged)
+  // Set while a rating or flag request runs, so a second tap or click is ignored instead of sent again (UX-12). The
+  // pressed button stays enabled, so keyboard focus stays on it.
+  const sending = useRef(false)
+  const [sendingFlag, setSendingFlag] = useState(false)
+  // Send flag is disabled only while the reason is empty; a shorter reason than the server takes is explained under the
+  // box until it is long enough (UX-06).
+  const [reasonChecked, setReasonChecked] = useState(false)
+  const reasonField = useRef<HTMLInputElement>(null)
+  const focusAfterRender = useFocusAfterRender()
+  const fieldId = `flag-${answerId}`
+  const reasonProblem = reasonChecked && reason.trim().length < FLAG_REASON_MIN ? `Give a reason of at least ${FLAG_REASON_MIN} characters.` : null
+
   const rate = async (helpful: boolean) => {
+    if (sending.current) return
+    sending.current = true
     try {
       await api(`/answers/${answerId}/rate`, { body: { helpful } })
       setRated(helpful ? 'up' : 'down')
       toast('Thanks for the rating.')
     } catch (e) {
       toast(e instanceof ApiError ? e.message : 'The rating could not be saved.', 'error')
+    } finally {
+      sending.current = false
     }
   }
-  const flag = async () => {
+  const flag = async (e: FormEvent) => {
+    e.preventDefault()
+    if (sending.current || !reason.trim()) return
+    if (reason.trim().length < FLAG_REASON_MIN) {
+      setReasonChecked(true)
+      focusAfterRender(() => reasonField.current)
+      return
+    }
+    sending.current = true
+    setSendingFlag(true)
     try {
       const r = await api<{ message: string }>(`/answers/${answerId}/flag`, { body: { reason } })
       setFlagged(true)
       setFlagging(false)
       toast(r.message)
-    } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'The flag could not be saved.', 'error')
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : 'The flag could not be saved.', 'error')
+    } finally {
+      sending.current = false
+      setSendingFlag(false)
     }
   }
   return (
@@ -233,15 +265,29 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false 
         )}
       </div>
       {flagging && (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <label className="sr-only" htmlFor={`flag-${answerId}`}>
-            Reason for the flag
-          </label>
-          <input id={`flag-${answerId}`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="What looks wrong?" className="h-8 min-w-60 flex-1 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-2 text-base text-ink transition-colors placeholder:text-muted focus:border-brand sm:text-sm" />
-          <Button size="sm" onClick={flag} disabled={reason.trim().length < 3}>
-            Send flag
-          </Button>
-        </div>
+        // A form, so Enter in the reason sends the flag.
+        <form onSubmit={flag} noValidate className="mt-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="sr-only" htmlFor={fieldId}>
+              Reason for the flag
+            </label>
+            <input
+              ref={reasonField}
+              id={fieldId}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              maxLength={300}
+              autoComplete="off"
+              placeholder="What looks wrong?"
+              className="h-8 min-w-60 flex-1 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-2 text-base text-ink transition-colors placeholder:text-muted focus:border-brand aria-[invalid=true]:border-danger sm:text-sm"
+              {...invalidProps(fieldId, 'reason', reasonProblem)}
+            />
+            <Button type="submit" size="sm" disabled={!reason.trim()}>
+              {sendingFlag ? 'Sending…' : 'Send flag'}
+            </Button>
+          </div>
+          <FieldError prefix={fieldId} field="reason" message={reasonProblem} alert />
+        </form>
       )}
     </div>
   )

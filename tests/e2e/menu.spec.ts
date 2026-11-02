@@ -86,6 +86,37 @@ test('a category chosen in a stale tab is refused, and that tab then shows the e
   await expect(page.getByRole('status').filter({ hasText: `Undone: ${name} on ${team} is no longer categorized as Coaching.` })).toBeVisible()
 })
 
+test('Add option shows one problem at a time, under its field, which takes focus and reads it (A11Y-07)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await page.goto('/menu')
+  let posts = 0
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/menu') posts++
+  })
+  await page.getByRole('button', { name: 'Add option' }).click()
+  const name = page.getByLabel('Name', { exact: true })
+  const does = page.getByLabel('What the team does')
+  await expect(name).toBeFocused()
+  // The form's own Add option, now the only one: an empty form's first problem is the name.
+  await page.getByRole('button', { name: 'Add option' }).click()
+  await expect(name).toBeFocused()
+  await expect(name).toHaveAttribute('aria-invalid', 'true')
+  await expect(name).toHaveAccessibleDescription('Give the option a name of 3 to 60 characters.')
+  // One message at a time: the other empty fields wait for the next save.
+  await expect(page.getByRole('alert')).toHaveCount(1)
+  await expect(does).not.toHaveAttribute('aria-invalid')
+  // The message goes as soon as its field is fixed, and Enter saves again: the next problem takes focus.
+  await name.fill('Peer feedback circles')
+  await expect(name).not.toHaveAttribute('aria-invalid')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await name.press('Enter')
+  await expect(does).toBeFocused()
+  await expect(does).toHaveAttribute('aria-invalid', 'true')
+  await expect(does).toHaveAccessibleDescription('Describe what the team does in 5 to 300 characters.')
+  await expect(page.getByRole('alert')).toHaveCount(1)
+  expect(posts).toBe(0)
+})
+
 test('a Needs attention item opens Menu at its entry, marked, with focus on it', async ({ page }) => {
   await signIn(page, 'jordan')
   await page.goto('/menu?entry=IL-1016')

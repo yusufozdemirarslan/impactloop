@@ -331,7 +331,10 @@ export function Select({
   )
 }
 
-/** A labeled search box styled like Select; phones get 16 px text so the browser does not zoom in. */
+/**
+ * A labeled search box styled like Select; phones get 16 px text so the browser does not zoom in. It searches names, so
+ * the browser neither offers earlier entries nor marks them as misspelled (UX-19).
+ */
 export function SearchField({ label, value, onChange, placeholder, className }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; className?: string }) {
   return (
     <label className={cx('flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft', className)}>
@@ -342,6 +345,8 @@ export function SearchField({ label, value, onChange, placeholder, className }: 
           type="search"
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
           placeholder={placeholder}
           className="h-11 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface pl-9 pr-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-brand sm:h-10 sm:text-sm"
         />

@@ -5,7 +5,7 @@ import type { Server } from 'node:http'
 import { join } from 'node:path'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import session from 'express-session'
-import helmet from 'helmet'
+import helmet, { type HelmetOptions } from 'helmet'
 import { canOpen, ROLE_HOME, screenForPath } from '../shared/access'
 import { configurePassport, PrismaSessionStore, SESSION_HOURS } from './auth'
 import { AzureLlm, type LlmClient } from './agent/llm'
@@ -34,6 +34,16 @@ export interface AppOptions {
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
+/**
+ * helmet's headers. The production build keeps helmet's default content security policy, but asks browsers to upgrade
+ * requests to HTTPS only when the app is served over HTTPS (`https`, as for secure cookies). Over plain HTTP, a local
+ * run or a phone on the local network, that directive makes Safari and other WebKit browsers request every script and
+ * style sheet over HTTPS, which the server does not answer, so the page stays blank.
+ */
+export function securityHeaders(mode: Mode, https: boolean): HelmetOptions {
+  return { contentSecurityPolicy: mode === 'prod' ? { directives: { upgradeInsecureRequests: https ? [] : null } } : false, crossOriginEmbedderPolicy: false }
+}
+
 /** CSRF defence on top of SameSite=Strict cookies: same-origin writes with JSON bodies only. */
 function sameOriginJson(req: Request, res: Response, next: NextFunction) {
   if (!WRITE_METHODS.has(req.method)) return next()
@@ -57,9 +67,11 @@ export async function createApp(opts: AppOptions) {
   // Every AI call is metered against the monthly spending limit (PRD Section 11).
   const llm = new MeteredLlm(opts.llm ?? new AzureLlm(cfg), db, cfg)
   const services = new Services(db, cfg, llm)
+  // Production is served over HTTPS unless COOKIE_SECURE=false says otherwise.
+  const https = cfg.appEnv === 'production' && process.env.COOKIE_SECURE !== 'false'
   const app = express()
   app.disable('x-powered-by')
-  app.use(helmet({ contentSecurityPolicy: mode === 'prod' ? undefined : false, crossOriginEmbedderPolicy: false }))
+  app.use(helmet(securityHeaders(mode, https)))
   app.use(express.json({ limit: '64kb' }))
   app.use(
     session({
@@ -69,7 +81,7 @@ export async function createApp(opts: AppOptions) {
       resave: false,
       saveUninitialized: false,
       rolling: true,
-      cookie: { httpOnly: true, sameSite: 'strict', secure: cfg.appEnv === 'production' && process.env.COOKIE_SECURE !== 'false', maxAge: SESSION_HOURS * 3600_000 },
+      cookie: { httpOnly: true, sameSite: 'strict', secure: https, maxAge: SESSION_HOURS * 3600_000 },
     }),
   )
   const passport = configurePassport(db)

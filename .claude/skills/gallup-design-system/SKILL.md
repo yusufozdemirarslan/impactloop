@@ -95,6 +95,7 @@ ImpactLoop must read as a Gallup product. `DESIGN.md` has the sources and ration
 - **Type:** the title is `text-base font-bold`; ticks are 12 px `muted`; category labels are 12 px `ink`; the drawing's wrapper is `tabular`.
 - **Wrapped labels:** render them as HTML in a `foreignObject` (see `CategoryTick`), never with Recharts `<Text width>`: its word measuring can read a stale 16 px style in Chrome and caches it.
 - **Layers:** use only Recharts' `DefaultZIndexes`. Any other z-index adds an SVG group with `tabindex="-1"`, which changes the parity inventory.
+- **Print and upgrades:** a print rule in `src/styles/global.css` shrinks a chart to its printed column. Recharts is pinned to 3.10.1: an upgrade needs a parity run and a fresh WebKit and print look (`DESIGN.md`, Charts).
 - **Accessibility:** keep every chart's screen-reader table and caption. The drawing stays `aria-hidden`.
 
 ## 5. Avoid (AI tells)

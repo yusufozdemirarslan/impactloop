@@ -1,9 +1,15 @@
 // Fixes from the red-team pass and the security review: no duplicate interventions on a double
 // submit, plain validation messages, invitations that need a real name and a scope, no internal
-// answer-check lists in Ask responses, and a cap on failed sign-ins across emails.
+// answer-check lists in Ask responses, a cap on failed sign-ins across emails, and security headers
+// that let WebKit load the production build over plain HTTP.
+import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
+import type { AddressInfo } from 'node:net'
+import express from 'express'
+import helmet from 'helmet'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { impactFacts } from '../../server/agent/tools'
+import { securityHeaders, type Mode } from '../../server/app'
 import { parseCsv } from '../../server/data/csv'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 import { FakeLlm, defaultScript, final, reply, toolCall, type Script } from '../helpers/fake-llm'
@@ -214,6 +220,33 @@ describe('corrections and entries (code review)', () => {
     for (const l of paused.result_lines) expect(l).toMatchObject({ matched_similar_teams: null, matched_broader_trend: null, similar_teams_change: null, compared_with: null })
     expect(paused.caveats.some((c) => /^Change matched/.test(c))).toBe(false)
     expect(paused.comparison).toBeNull()
+  })
+})
+
+describe('security headers (WebKit check, ENG-14)', () => {
+  /** The content security policy a server with these headers sends; a bare app, so no production build is needed. */
+  async function policy(mode: Mode, https: boolean) {
+    const server = express()
+      .use(helmet(securityHeaders(mode, https)))
+      .get('/', (_req, res) => void res.send('ok'))
+      .listen(0)
+    await once(server, 'listening')
+    try {
+      const r = await fetch(`http://localhost:${(server.address() as AddressInfo).port}/`)
+      return r.headers.get('content-security-policy')
+    } finally {
+      server.close()
+    }
+  }
+
+  it('keeps helmet’s policy for the production build, and asks for HTTPS upgrades only when the app is served over HTTPS', async () => {
+    // Over plain HTTP the upgrade made Safari and WebKit request every script over HTTPS and show a blank page.
+    const plain = await policy('prod', false)
+    expect(plain).toContain("default-src 'self'")
+    expect(plain).toContain("script-src 'self'")
+    expect(plain).not.toContain('upgrade-insecure-requests')
+    expect(await policy('prod', true)).toContain('upgrade-insecure-requests')
+    expect(await policy('dev', false)).toBeNull()
   })
 })
 

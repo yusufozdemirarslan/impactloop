@@ -1,20 +1,42 @@
 // Design-review screenshots: every screen of every role (tests/parity/support.ts), the sign-in page and the data-use
 // notice, full page at 1440 and 390 wide, into design-review/before/ or design-review/after/.
-//   npm run design:shoot -- after [filter]      e.g. npm run design:shoot -- after hrbp-home
+//   npm run design:shoot -- after [filters]     e.g. npm run design:shoot -- after hrbp-home,leader-summary
+// Filters are comma-separated parts of a shot's name. A look in WebKit, or at the print style sheet (page.emulateMedia:
+// print CSS, not page breaks), goes to a folder outside the repo, since before/ and after/ hold the Chromium screen
+// shots the redesign is compared by (DESIGN.md, Charts):
+//   npm run design:shoot -- <folder outside the repo> [filters] --browser=webkit --media=print
 // With BASE set (BASE=http://localhost:3300) it reuses that server; otherwise it builds the app and serves it on its
 // own copy of the parity database (port 3310, dummy AI key, so nothing reaches the model) and stops it afterwards.
 // Each shot waits for the network, the fonts and loading states, with animations off.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
-import { chromium, type Browser, type Page } from '@playwright/test'
+import { isAbsolute, relative, resolve } from 'node:path'
+import { chromium, webkit, type Browser, type Page } from '@playwright/test'
 import { DEMO, SCREENS, settle, useRole, VIEWPORTS } from '../tests/parity/support'
 
-const [folder = 'after', filter = ''] = process.argv.slice(2)
-if (folder !== 'before' && folder !== 'after') {
-  console.error('Usage: npm run design:shoot -- before|after [filter]')
+const args = process.argv.slice(2)
+const option = (name: string, fallback: string) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback
+const [folder = 'after', filter = ''] = args.filter((a) => !a.startsWith('--'))
+const engine = option('browser', 'chromium')
+const media = option('media', 'screen')
+const comparison = folder === 'before' || folder === 'after'
+const outsideRepo = (dir: string) => {
+  const r = relative(process.cwd(), resolve(dir))
+  return r.startsWith('..') || isAbsolute(r)
+}
+if (!['chromium', 'webkit'].includes(engine) || !['screen', 'print'].includes(media) || (comparison ? engine !== 'chromium' || media !== 'screen' : !outsideRepo(folder))) {
+  console.error(
+    [
+      'Usage: npm run design:shoot -- before|after [filters]',
+      '       npm run design:shoot -- <folder outside the repo> [filters] [--browser=webkit] [--media=print]',
+      'before/ and after/ hold Chromium screen shots only; a WebKit or print look goes to its own folder outside the repo.',
+    ].join('\n'),
+  )
   process.exit(1)
 }
-const OUT = `design-review/${folder}`
+const OUT = comparison ? `design-review/${folder}` : folder
+const filters = filter.split(',').filter(Boolean)
+const wanted = (name: string) => !filters.length || filters.some((f) => name.includes(f))
 const PORT = 3310
 const BASE = process.env.BASE ?? `http://localhost:${PORT}`
 const STILL = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }'
@@ -38,7 +60,7 @@ async function startServer(): Promise<ChildProcess> {
 }
 
 async function shoot(page: Page, name: string) {
-  if (filter && !name.includes(filter)) return
+  if (!wanted(name)) return
   await page.addStyleTag({ content: STILL })
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true, animations: 'disabled' })
@@ -49,13 +71,15 @@ async function newPage(browser: Browser, size: keyof typeof VIEWPORTS) {
   const context = await browser.newContext({ ...VIEWPORTS[size], baseURL: BASE, deviceScaleFactor: 1, reducedMotion: 'reduce', bypassCSP: true })
   // tsx keeps function names through a __name helper, which page.evaluate callbacks may reference.
   await context.addInitScript('window.__name = (f) => f')
-  return context.newPage()
+  const page = await context.newPage()
+  if (media === 'print') await page.emulateMedia({ media: 'print' })
+  return page
 }
 
 const reused = await healthy()
 const server = reused ? null : await startServer()
 mkdirSync(OUT, { recursive: true })
-const browser = await chromium.launch()
+const browser = await (engine === 'webkit' ? webkit : chromium).launch()
 try {
   // Both sizes reach the data-use notice before either accepts it.
   const pages = { desktop: await newPage(browser, 'desktop'), phone: await newPage(browser, 'phone') }
@@ -78,7 +102,7 @@ try {
       await page.waitForURL((u) => !u.pathname.startsWith('/welcome'))
     }
     for (const screen of SCREENS) {
-      if (filter && !`${screen.key}-${size}`.includes(filter)) continue
+      if (!wanted(`${screen.key}-${size}`)) continue
       await useRole(page, screen.role)
       await page.goto(screen.path)
       await settle(page)
@@ -97,4 +121,4 @@ try {
     else server.kill('SIGTERM')
   }
 }
-console.log(`Saved to ${OUT}/`)
+console.log(`Saved to ${OUT}/ (${engine}, ${media} media)`)

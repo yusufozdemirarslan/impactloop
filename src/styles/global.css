@@ -104,4 +104,19 @@
     max-width: none !important;
     padding: 0 !important;
   }
+  /* Recharts sizes a chart once, on screen, and print layout runs no script, so a chart drawn wider than its printed
+     column would run past it. It shrinks to fit instead (never grows), and its SVG keeps its proportions through its
+     viewBox, labels included. The chart sits in a zero-size box inside ResponsiveContainer, which takes the column's
+     width here so the chart has something to fit. */
+  .recharts-responsive-container > div {
+    width: 100% !important;
+    height: auto !important;
+  }
+  .recharts-wrapper {
+    max-width: 100%;
+    height: auto !important;
+  }
+  .recharts-wrapper > .recharts-surface {
+    height: auto !important;
+  }
 }

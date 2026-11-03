@@ -147,11 +147,35 @@ function measureMentions(sentence: string): Mention[] {
 
 /** Words that say which way a figure moved, and words that say whether a change was good or bad for the team. */
 const CLAIM_WORDS: [Claim, RegExp][] = [
-  ['rise', /^(?:rose|rise|rises|rising|risen|increased|increase|increases|increasing|grew|grow|grows|growing|grown|climbed|climbs|climbing|jumped|higher|up)$/i],
-  ['fall', /^(?:fell|fall|falls|falling|fallen|declined|declines|declining|dropped|drop|drops|dropping|decreased|decrease|decreases|decreasing|lower|lowered|reduced|shrank|dipped|slipped|down)$/i],
+  ['rise', /^(?:rose|rise|rises|rising|risen|increased|increase|increases|increasing|grew|grow|grows|growing|grown|climbed|climbs|climbing|jumped|surged|surging|soared|soars|soaring|spiked|spiking|doubled|tripled|gained|leapt|leaped|swelled|higher|up)$/i],
+  ['fall', /^(?:fell|fall|falls|falling|fallen|declined|declines|declining|dropped|drop|drops|dropping|decreased|decrease|decreases|decreasing|reduction|lower|lowered|reduced|shrank|shrunk|dipped|slipped|plunged|plunging|plummeted|plummeting|tumbled|tumbling|sank|sinking|sunk|slid|sliding|slumped|eased|easing|halved|cut|lessened|dwindled|receded|down)$/i],
   ['better', /^(?:improved|improve|improves|improving|improvement|better|favorable|favourable)$/i],
-  ['worse', /^(?:worsened|worsen|worsens|worsening|worse|deteriorated|unfavorable|unfavourable)$/i],
+  ['worse', /^(?:worsened|worsen|worsens|worsening|worse|deteriorated|deterioration|unfavorable|unfavourable)$/i],
 ]
+/**
+ * Nouns that say which way a figure moved when they come before the measure: "a 78 pp drop in voluntary turnover", "a
+ * rise of 2 pp in absenteeism", "an improvement in Q05".
+ */
+const CLAIM_NOUNS: [Claim, RegExp][] = [
+  ['rise', /^(?:rise|rises|increase|increases|gain|gains|jump|jumps|climb|climbs|surge|surges|spike|spikes|uptick|upturn)$/i],
+  ['fall', /^(?:fall|falls|drop|drops|decline|declines|decrease|decreases|reduction|reductions|dip|dips|cut|cuts|plunge|plunges|slide|slides|downturn|downtick)$/i],
+  ['better', /^(?:improvement|improvements)$/i],
+  ['worse', /^(?:deterioration|worsening)$/i],
+]
+/** Written as a label, "Decline" says the result got worse ("a Decline in turnover"); written plainly, a fall. */
+const nounClaim = (word: string): Claim | null => (/^Declines?$/.test(word) ? 'worse' : (CLAIM_NOUNS.find(([, re]) => re.test(word))?.[0] ?? null))
+/**
+ * A noun phrase that ends just before a measure and may hold a claim: an article, a figure, the noun, "of" and a figure,
+ * then "in", "on" or "for" ("a 78 pp drop in ", "a drop of 78 pp in the ", "an improvement in Team C's ").
+ */
+const PRE_CLAIM =
+  /(?:\b(?:[Aa]n?|[Tt]he)\s+)?(?:([+−-]?\d+(?:[.,]\d+)?)[\s-]*(?:pp|pts?|points?|percentage[\s-]+points?|%)?[\s-]+)?\b([A-Za-z]+)(?:\s+of\s+(?:about\s+|around\s+|roughly\s+|nearly\s+|almost\s+|some\s+)?([+−-]?\d+(?:[.,]\d+)?)\s*(?:pp|pts?|points?|percentage\s+points?|%)?)?\s+(?:in|on|for)\s+(?:(?:the|its|their)\s+|[Tt]eams?\s+[A-Z]{1,2}['’]s\s+)?$/
+/** Where the clause that leads into a claim noun starts. */
+const LEAD_START = /[;:,]|\s(?:and|but|while|whereas|although|though|however|yet)\s/i
+/** A goal or a possibility in the words before a claim noun: "aimed at a drop in", "the goal was a rise in", "meant to bring a cut in". */
+const GOAL_BEFORE = /\b(?:meant|aim|aims|aimed|aiming|intend|intends|intended|goal|goals|target|targets|targeted|targeting|expect|expects|expected|expecting|hope|hoped|hopes|hoping|plan|plans|planned|want|wants|wanted|seek|seeks|sought|should|would|could|might|may|will|to|toward|towards)\b(?:\s+\S+){0,3}\s*$/i
+/** Measures listed with the one before them, so they share its claim noun ("a drop in Q03 and voluntary turnover"). */
+const LISTED_WITH = /^\s*,?\s*(?:and|&|as well as|plus)\s+(?:(?:in|on|for)\s+)?(?:(?:the|its|their)\s+)?$/i
 /** A claim as a check note restates it: "declined", "dropped" and "is down" all say the figure fell. */
 const CLAIM_SAID: Record<Claim, string> = { rise: 'rose', fall: 'fell', better: 'improved', worse: 'got worse' }
 /** "decline" is a fall in a measure ("a decline in turnover"); written as a label, "Decline", it says the result got worse. */
@@ -187,6 +211,25 @@ function firstClaim(text: string): { claim: Claim; word: string; index: number }
 }
 
 const parseNumber = (s: string) => Math.abs(Number(s.replace('−', '-').replace(',', '')))
+
+/** A claim noun phrase before a measure: where it starts in the text before the measure, and its claim (none when negated or a goal). */
+interface PreClaim {
+  at: number
+  claim: Claim | null
+  word: string
+  figure: number | null
+}
+
+/** The claim noun phrase that ends `before` (the text up to a measure), if any. */
+function preClaim(before: string): PreClaim | null {
+  const m = PRE_CLAIM.exec(before)
+  const claim = m ? nounClaim(m[2]) : null
+  if (!m || !claim) return null
+  // Only the clause that leads into it: "no drop in", "without a rise in" or "aimed at a drop in" states no result.
+  const lead = before.slice(0, m.index).split(LEAD_START).pop() ?? ''
+  const figure = m[1] ?? m[3]
+  return { at: m.index, claim: NEGATION.test(lead) || GOAL_BEFORE.test(lead) ? null : claim, word: m[2], figure: figure ? parseNumber(figure) : null }
+}
 const holds = (claim: Claim, v: number, direction: number) => (claim === 'rise' ? v > 0 : claim === 'fall' ? v < 0 : claim === 'better' ? v * direction > 0 : v * direction < 0)
 
 /**
@@ -226,14 +269,19 @@ export function directionProblems(text: string, verdicts: VerdictFacts[]): strin
     if (NO_RESULT_SENTENCE.test(sentence)) continue
     const named = teamsNamed(sentence).filter((t) => verdicts.some((v) => v.teamId === t))
     const mentions = measureMentions(sentence)
+    // A claim noun phrase that ends at a measure ("a 78 pp drop in voluntary turnover") belongs to that measure, so the
+    // measure before it never reads it as its own. Each starts where the text before its measure starts, plus `at`.
+    const starts = mentions.map((_, i) => (i ? mentions[i - 1].end : 0))
+    const pres = mentions.map((m, i) => preClaim(sentence.slice(starts[i], m.start)))
+    const preStart = (i: number) => (pres[i] ? starts[i] + pres[i]!.at : mentions[i].start)
     // Each measure's claim: the first claim word after it, up to the next measure or clause. A measure followed only by
     // "and" shares the next one's claim ("Q03 and voluntary turnover moved in an unfavorable direction").
-    const claims: ({ claim: Claim; word: string; figure: number | null } | null)[] = new Array(mentions.length).fill(null)
+    const claims: ({ claim: Claim; word: string; figure: number | null; shared?: boolean; pre?: boolean } | null)[] = new Array(mentions.length).fill(null)
     for (let i = mentions.length - 1; i >= 0; i--) {
       const next = mentions[i + 1]
-      let rest = sentence.slice(mentions[i].end, next?.start ?? sentence.length)
-      if (next && /^\s*(?:,\s*)?(?:and|&|as well as|plus)?\s*(?:both\s+)?$/i.test(rest)) {
-        claims[i] = claims[i + 1] && { ...claims[i + 1]!, figure: null }
+      let rest = sentence.slice(mentions[i].end, next ? preStart(i + 1) : sentence.length)
+      if (next && !pres[i + 1] && /^\s*(?:,\s*)?(?:and|&|as well as|plus)?\s*(?:both\s+)?$/i.test(rest)) {
+        claims[i] = claims[i + 1] && { ...claims[i + 1]!, figure: null, shared: true }
         continue
       }
       const cut = rest.search(CLAUSE_END)
@@ -247,6 +295,16 @@ export function directionProblems(text: string, verdicts: VerdictFacts[]): strin
       const before = /^(?:higher|lower|better|worse)$/i.test(found.word) ? NUMBER_BEFORE.exec(rest.slice(0, found.index)) : null
       const figure = after ? parseNumber(after[1]) : before ? parseNumber(before[1]) : null
       claims[i] = { claim: found.claim, word: found.word, figure }
+    }
+    // A claim noun before a measure counts when the measure says nothing after it, or only shares the next one's claim,
+    // and so do the measures listed with it ("a drop in Q03 and voluntary turnover").
+    for (let i = 0; i < mentions.length; i++) {
+      const pre = pres[i]
+      if (pre) {
+        if (pre.claim && (!claims[i] || claims[i]!.shared)) claims[i] = { claim: pre.claim, word: pre.word, figure: pre.figure, pre: true }
+      } else if (!claims[i] && i && claims[i - 1]?.pre && LISTED_WITH.test(sentence.slice(mentions[i - 1].end, mentions[i].start))) {
+        claims[i] = { ...claims[i - 1]!, figure: null }
+      }
     }
     mentions.forEach((m, i) => {
       const c = claims[i]
@@ -266,7 +324,9 @@ export function directionProblems(text: string, verdicts: VerdictFacts[]): strin
     const teamLists = [...sentence.matchAll(TEAM_LIST)]
     teamLists.forEach((t, k) => {
       const end = t.index + t[0].length
-      const stop = Math.min(teamLists[k + 1]?.index ?? sentence.length, mentions.find((m) => m.start >= end)?.start ?? sentence.length)
+      // Up to the next team, or the next measure and any claim noun phrase that leads into it ("a drop in turnover").
+      const j = mentions.findIndex((m) => m.start >= end)
+      const stop = Math.min(teamLists[k + 1]?.index ?? sentence.length, j < 0 ? sentence.length : Math.max(end, preStart(j)))
       let rest = sentence.slice(end, stop)
       const cut = rest.search(/;|\s(?:but|while|whereas|although|though|however|yet|than|like)\b|\b(?:similar|other)\s+teams\b|\bcomparison\b/i)
       if (cut >= 0) rest = rest.slice(0, cut)
@@ -300,7 +360,7 @@ export function checkExplanation(text: string, allowedNumbers: number[], allowed
     if (!ok) problems.push(`Mentions a number (${n}) that is not in the analysis.`)
   }
   const teams = new Set(allowedTeams)
-  for (const t of teamsNamed(text)) if (!teams.has(t)) problems.push(`Mentions Team ${t}, which is outside this answer's scope.`)
+  for (const t of teamsNamed(text)) if (!teams.has(t)) problems.push(outsideScope(t))
   if (wordCount(text) > 80) problems.push(`Is longer than 80 words (${wordCount(text)}).`)
   if (facts?.confidences?.length) {
     // "High confidence", "high-confidence", "confidence is High", "confidence: Low", "confidence level is Moderate".
@@ -316,6 +376,9 @@ export function checkExplanation(text: string, allowedNumbers: number[], allowed
   if (facts?.verdicts?.length) problems.push(...directionProblems(text, facts.verdicts))
   return [...new Set(problems)]
 }
+
+/** The privacy problem of a team named outside an answer's scope. */
+export const outsideScope = (team: string) => `Mentions Team ${team}, which is outside this answer's scope.`
 
 /** Problems that make the answer unsafe to show at all (withheld rather than rewritten). */
 export const isPrivacyProblem = (p: string) => p.startsWith('Mentions Team')

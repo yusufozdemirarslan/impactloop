@@ -198,6 +198,26 @@ describe('FR-04 scoped tools and declines', () => {
     expect(await reviewItemOf(json.id)).toMatchObject({ reason: 'Withheld' })
   })
 
+  it('withholds an answer whose restatement, decline reason, alternative or clarifying question names a team outside the scope that the question did not name, and sends none of those words (K10, FR-21)', async () => {
+    const outsideAA = ["Mentions Team AA, which is outside this answer's scope."]
+    const decline = { answer_type: 'decline', restatement: 'You asked about Team CC.', explanation: 'Team CC is outside your scope.', decline_reason: 'Team CC is outside your teams.', alternative: 'Ask about Team C or Team G.' }
+    for (const leak of [{ restatement: 'You asked about Teams CC and AA.' }, { decline_reason: 'Team CC is outside your teams, and so is Team AA.' }, { alternative: 'Ask about Team C, Team G or Team AA instead.' }]) {
+      script = scripted({ answer: { ...decline, ...leak } })
+      const { json } = await ask(c.manager, 'Has anything changed on Team CC?')
+      expect(json, JSON.stringify(leak)).toMatchObject({ answerType: 'decline', checkStatus: 'withheld', explanation: null, decline: null, verdicts: [] })
+      expect(withoutQuestion(json)).not.toMatch(/\bAA\b/)
+      // A restatement that names no team outside the scope still shows above the notice.
+      expect(json.restatement).toBe(leak.restatement ? '' : decline.restatement)
+      expect(JSON.parse((await storedQuery(json.id)).checkNotes!)).toEqual(outsideAA)
+      expect(await reviewItemOf(json.id)).toMatchObject({ reason: 'Withheld' })
+    }
+    script = scripted({ answer: { answer_type: 'clarify', explanation: 'More than one meeting intervention fits.', clarifying_question: 'Do you mean the weekly team huddle on Team G or the one on Team AA?' } })
+    const clarify = await ask(c.manager, 'Have the new meetings on our teams helped?')
+    expect(clarify.json).toMatchObject({ answerType: 'clarify', checkStatus: 'withheld', explanation: null, clarifyingQuestion: null })
+    expect(withoutQuestion(clarify.json)).not.toMatch(/\bAA\b/)
+    expect(JSON.parse((await storedQuery(clarify.json.id)).checkNotes!)).toEqual(outsideAA)
+  })
+
   it('always gives a decline a reason and an alternative, and a clarifying answer one question', async () => {
     script = scripted({ answer: { answer_type: 'decline', explanation: 'ImpactLoop does not rank teams.', decline_reason: null, alternative: null } })
     const rank = await ask(c.manager, 'Rank my teams from best to worst.')

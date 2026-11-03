@@ -11,7 +11,7 @@ import { modesOf, startHere } from '../routes/read'
 import { dueBy, onAppDate } from '../routes/review'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
-import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, teamsNamed } from './check'
+import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, outsideScope, teamsNamed } from './check'
 import { askerView, correctionsFor, currentAnswer, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, visibleTurn, withModes } from './history'
 import { MeteredLlm } from './metered'
 
@@ -165,8 +165,13 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const allowedTeams = [...new Set([...assembled.teamIds, ...assembled.verdicts.map((v) => v.teamId), ...[...scope.teamIds].filter((t) => showsNoResults || named.includes(t))]), ...named.filter((t) => !scope.teamIds.has(t))]
   // A verdict's label, tier, confidence and the direction of each change (FR-21).
   const facts = answerFacts(final.answer_type, assembled.verdicts)
+  // The model's other words that Ask shows: the restatement, and a decline's reason and alternative or a clarifying
+  // question. They state no results, so they may name the asker's own teams and any team the question named, but a team
+  // outside the scope that the question did not name is a privacy problem there too, and the answer is withheld (FR-21, K10).
+  const outside = (text: string | null) => (text ? teamsNamed(text).filter((t) => !scope.teamIds.has(t) && !named.includes(t)) : [])
+  const shownWords = [final.restatement, ...(final.answer_type === 'decline' ? [final.decline_reason, final.alternative] : []), ...(final.answer_type === 'clarify' ? [final.clarifying_question] : [])]
 
-  let problems = checkExplanation(explanation, allowedNumbers, allowedTeams, facts)
+  let problems = [...new Set([...checkExplanation(explanation, allowedNumbers, allowedTeams, facts), ...shownWords.flatMap(outside).map(outsideScope)])]
   if (problems.some(isPrivacyProblem) || assembled.privacyBreach) {
     checkStatus = 'withheld'
     notes.push('This answer was withheld because it may have shown information outside your scope or below the privacy minimum. A reviewer will check it.')
@@ -188,18 +193,20 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     }
   }
 
+  const withheld = checkStatus === 'withheld'
   const answer = {
     answerType: final.answer_type,
-    restatement: final.restatement,
-    explanation: checkStatus === 'withheld' ? null : explanation,
+    // A withheld answer keeps only a restatement that names no team outside the scope, and none of the model's other words.
+    restatement: withheld && outside(final.restatement).length ? '' : final.restatement,
+    explanation: withheld ? null : explanation,
     explanationSource: (checkStatus === 'rule-based-only' ? 'rule-based' : 'ai') as 'ai' | 'rule-based',
-    verdicts: checkStatus === 'withheld' ? [] : assembled.verdicts,
-    trend: checkStatus === 'withheld' ? null : assembled.trend,
-    playbook: checkStatus === 'withheld' ? null : assembled.playbook,
-    summary: checkStatus === 'withheld' ? null : assembled.summary,
+    verdicts: withheld ? [] : assembled.verdicts,
+    trend: withheld ? null : assembled.trend,
+    playbook: withheld ? null : assembled.playbook,
+    summary: withheld ? null : assembled.summary,
     library: assembled.library,
-    decline: final.answer_type === 'decline' ? { reason: final.decline_reason ?? 'ImpactLoop cannot answer that.', alternative: final.alternative ?? 'Ask about an intervention on one of your teams.' } : null,
-    clarifyingQuestion: final.answer_type === 'clarify' ? (final.clarifying_question ?? final.explanation) : null,
+    decline: !withheld && final.answer_type === 'decline' ? { reason: final.decline_reason ?? 'ImpactLoop cannot answer that.', alternative: final.alternative ?? 'Ask about an intervention on one of your teams.' } : null,
+    clarifyingQuestion: !withheld && final.answer_type === 'clarify' ? (final.clarifying_question ?? final.explanation) : null,
     notes,
     checkStatus,
     model,

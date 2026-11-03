@@ -141,7 +141,7 @@ describe('FR-21 direction: an explanation never says a change went the other way
     }
   })
 
-  it('leaves negations, goals, questions and wording before a measure alone', () => {
+  it('leaves negations, goals, questions and an adjective before a measure alone', () => {
     for (const text of [
       'Voluntary turnover did not rise.',
       'The intended outcome was lower voluntary turnover, and it fell 54.7 pp.',
@@ -151,6 +151,37 @@ describe('FR-21 direction: an explanation never says a change went the other way
     ]) {
       expect(checkFor('IL-1042', text), text).toEqual([])
     }
+  })
+
+  it('flags a wrong direction written as a noun before the measure, or with other common verbs (E2E-01)', () => {
+    // Team D's voluntary turnover rose 78 pp against similar teams (IL-0984): each names that figure and says it fell.
+    for (const wrong of [
+      'Team D saw a 78 pp drop in voluntary turnover compared with 5 similar teams.',
+      'There was a decline of 78 pp in voluntary turnover against 5 similar teams.',
+      'Workload rebalancing coincided with a 78-point reduction in Team D’s voluntary turnover.',
+      'Q03 Do What I Do Best declined 0.4 points, and a 78 pp drop in voluntary turnover followed.',
+      'Voluntary turnover plunged 78 pp compared with 5 similar teams.',
+      'Voluntary turnover eased by 78 pp.',
+      'Voluntary turnover was cut by 78 pp.',
+    ]) {
+      expect(checkFor('IL-0984', wrong), wrong).toEqual(['Says voluntary turnover fell, but the analysis shows it rose (+78.0 pp).'])
+    }
+    // Team C's voluntary turnover fell 54.7 pp (IL-1042): each says it rose.
+    for (const wrong of ['Team C saw a 54.7 pp rise in voluntary turnover.', 'There was an increase of 54.7 pp in voluntary turnover.', 'Voluntary turnover surged 54.7 pp.']) {
+      expect(checkFor('IL-1042', wrong), wrong).toEqual(['Says voluntary turnover rose, but the analysis shows it fell (−54.7 pp).'])
+    }
+    // The same phrases the right way round pass, and so do measures listed with one, and a noun that is negated or a goal.
+    for (const right of [
+      'Team C saw a 54.7 pp drop in voluntary turnover compared with 7 similar teams.',
+      'An improvement in Q05 and voluntary turnover coincided with the one-on-ones.',
+      'The one-on-ones aimed at a drop in voluntary turnover, and it fell 54.7 pp.',
+      'There was no rise in voluntary turnover.',
+    ]) {
+      expect(checkFor('IL-1042', right), right).toEqual([])
+    }
+    expect(checkFor('IL-0984', 'Team D saw a 78 pp rise in voluntary turnover and a drop of 0.4 points in Q03.')).toEqual([])
+    // A claim noun that leads into a measure is the measure's, not the team's before it.
+    expect(checkFor('IL-1043', 'Team F saw a decline of 0.6 pts in productivity.')).toEqual(['Says productivity fell, but the analysis shows it rose (+0.6 pts).'])
   })
 
   it('accepts the before/after or similar teams’ change an explanation names, not only the headline (IL-1044, Team H)', () => {

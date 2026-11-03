@@ -55,6 +55,17 @@ export function cancelLeave() {
   leaving = false
 }
 
+/** A full page load the app starts with nothing to ask: the page is out of date with the server (K12, AuthContext.tsx). */
+export function leaveWithoutAsking() {
+  leaving = true
+}
+
+// Back and Forward can bring a page back from the browser's back-forward cache as it was when the reader left it. It is
+// open again, so reload and closing the tab ask again while an editor still holds input (K8).
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) leaving = false
+})
+
 /** Whether a new address on the page's own path shows something else, from the page on screen whose address says. */
 type ShowsOther = (current: Location, next: Location) => boolean
 let showsOther: ShowsOther | null = null

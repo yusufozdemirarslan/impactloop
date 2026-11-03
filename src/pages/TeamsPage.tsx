@@ -29,9 +29,9 @@ function TeamsView({ d }: { d: TeamsDto }) {
   const unitFilter = user.role === 'hrbp' && units.length > 1
   const searchable = d.teams.length > TEAM_SEARCH_ABOVE
   // The unit, the function and the team search live in the address, as on Interventions (UX-07), so Back from a team, a
-  // reload and a shared link keep them. A unit or function this list does not hold reads as all.
-  const [unitParam, setUnit] = useUrlChoice<string>('unit', 'all')
-  const unit = unitFilter && units.some(([id]) => id === unitParam) ? unitParam : 'all'
+  // reload and a shared link keep them. A unit or function this list does not hold reads as all, and leaves the address
+  // (B24).
+  const [unit, setUnit] = useUrlChoice<string>('unit', 'all', unitFilter ? ['all', ...units.map(([id]) => id)] : ['all'])
   const [fn, setFn] = useUrlChoice<string>('fn', 'all', ['all', ...FUNCTIONS])
   const search = useUrlSearch('team', searchable)
   const write = useWriteParams()

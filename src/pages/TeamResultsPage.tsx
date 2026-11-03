@@ -10,6 +10,8 @@ import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
 import { ButtonLink, Card, CardHeader, Container, Eyebrow, SuppressedPanel, Tabs, TextLink, tabPanelProps } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
+import { NotAvailable } from '../components/layout/RoleGate'
+import NotFoundPage from './NotFoundPage'
 import { DiscussionQuestions, TierBadge, VerdictBadge } from '../components/ui/verdict'
 import { TrendChart } from '../components/charts/charts'
 
@@ -25,15 +27,10 @@ export default function TeamResultsPage() {
 
 function TeamLoader({ id }: { id: string }) {
   const state = useApi<TeamResultsDto>(`/teams/${encodeURIComponent(id)}`)
-  if (state.error && (state.error.status === 403 || state.error.status === 404))
-    return (
-      <Container className="py-10">
-        <ErrorState error={state.error} />
-        <TextLink to="/teams" className="mt-4">
-          Back to team results
-        </TextLink>
-      </Container>
-    )
+  // A team that does not exist, or one outside the scope, gets Page not found or Not available, as the server answers its
+  // address (E2E-04).
+  if (state.error?.status === 404) return <NotFoundPage />
+  if (state.error?.status === 403) return <NotAvailable reason={state.error.message} />
   return (
     <Loadable state={state} label="Loading team results">
       {(r) => <TeamResults r={r} />}

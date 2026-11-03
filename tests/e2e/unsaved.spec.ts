@@ -198,6 +198,29 @@ test('Sign out from a changed form asks once: Cancel stays signed in with the in
   expect(dialogs.seen).toEqual([LEAVE, LEAVE])
 })
 
+test('a page the back-forward cache brings back after a confirmed role switch loads again, with no second question (K8)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await page.goto('/log')
+  const dialogs = answerDialogs(page)
+  const coaching = page.getByRole('radio', { name: /^Coaching/ })
+  await coaching.check()
+  // The switch is held on its way to the server, so the page that left stays here to be brought back, as the back-forward
+  // cache brings a page back. The browsers under test keep no such copy (Playwright turns the cache off), so the event the
+  // cache sends is sent here.
+  await page.route('**/api/auth/role', () => undefined)
+  await page.getByLabel('Demo role').selectOption({ label: 'Reviewer' })
+  dialogs.next = 'accept'
+  await page.getByRole('button', { name: 'Switch', exact: true }).click()
+  await expect.poll(() => dialogs.seen).toEqual([LEAVE])
+  const loaded = page.waitForEvent('load')
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+  await loaded
+  // Loaded afresh: the reader gave up that input when confirming the switch, so nothing asks again, and the form is new.
+  await expect(page).toHaveURL(/\/log$/)
+  await expect(coaching).not.toBeChecked()
+  expect(dialogs.seen).toEqual([LEAVE])
+})
+
 test('reload and closing the tab ask through the browser while a form holds unsaved input', async ({ page }) => {
   await signIn(page, 'sam')
   await page.goto('/log')

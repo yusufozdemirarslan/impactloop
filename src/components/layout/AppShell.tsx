@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { Bell, Calendar, ChevronDown, CircleHelp, Plus } from 'lucide-react'
 import { noticeTarget, pageTitle, SCREEN_NAMES, screenForPath, type Screen } from '../../../shared/access'
@@ -267,7 +267,23 @@ function UserMenu() {
 /** Screens with a primary action of their own: saving a log, asking, adding a menu option, requesting or approving a summary. */
 const OWN_PRIMARY: Screen[] = ['log', 'ask', 'menu', 'summary']
 
-function TopNav() {
+/** Set while the page on screen leads only home (useLeadsHome). */
+const LeadsHome = createContext<((on: boolean) => void) | null>(null)
+
+/**
+ * Marks the page on screen as one whose one primary action leads home, as Page not found and Not available do, so the
+ * header's Log shortcut steps back there. A detail page shows one in place of a record the server cannot show (E2E-04),
+ * which its path alone does not tell.
+ */
+export function useLeadsHome() {
+  const set = useContext(LeadsHome)
+  useLayoutEffect(() => {
+    set?.(true)
+    return () => set?.(false)
+  }, [set])
+}
+
+function TopNav({ leadsHome }: { leadsHome: boolean }) {
   const { user } = useAuth()
   const { pathname } = useLocation()
   const navRef = useRef<HTMLElement>(null)
@@ -277,7 +293,7 @@ function TopNav() {
   // The header's Log shortcut steps back to the secondary style where the page has its own primary action, and on the
   // not-found and not-available pages, whose one primary action leads home, so each screen keeps one primary action.
   const screen = screenForPath(pathname)
-  const quietLog = screen === null || !user.screens.includes(screen) || OWN_PRIMARY.includes(screen)
+  const quietLog = leadsHome || screen === null || !user.screens.includes(screen) || OWN_PRIMARY.includes(screen)
   // Library and Menu stay reachable through Help and in-page links, keeping the bar uncrowded.
   const compact = user.role === 'hrbp' || user.role === 'manager'
   const items = NAV.filter((n) => user.screens.includes(n.key) && !(compact && (n.key === 'menu' || n.key === 'library')))
@@ -415,6 +431,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const main = useRef<HTMLElement>(null)
   // The path last shown: null before the first, whose focus stays as the browser gives it to a newly loaded page.
   const shown = useRef<string | null>(null)
+  const [leadsHome, setLeadsHome] = useState(false)
   useEffect(() => {
     // Each screen names itself in the browser tab, history and bookmarks (WCAG 2.4.2).
     document.title = pageTitle(pathname, user.screens)
@@ -442,9 +459,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <UtilityBar />
-      <TopNav />
+      <TopNav leadsHome={leadsHome} />
       <main id="main" ref={main} className="flex-1">
-        {children}
+        <LeadsHome.Provider value={setLeadsHome}>{children}</LeadsHome.Provider>
       </main>
       <Footer />
     </div>

@@ -119,8 +119,11 @@ export async function createApp(opts: AppOptions) {
     render = async () => '<!doctype html><html lang="en"><head><title>ImpactLoop</title></head><body><div id="root"></div></body></html>'
   }
 
+  // Every page is sent for the browser to keep no copy (E2E-03, K12): Back after Sign out or a role switch then asks the
+  // server again, which sends a signed-out reader to sign in and draws the role now in use, instead of reopening a stored
+  // page or a signed-in screen from the back-forward cache.
   const page = async (res: Response, url: string, status = 200) => {
-    res.status(status).type('html').send(await render(url))
+    res.status(status).set('Cache-Control', 'no-store').type('html').send(await render(url))
   }
 
   app.get(/.*/, async (req, res, next) => {

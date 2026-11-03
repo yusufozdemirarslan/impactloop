@@ -33,7 +33,10 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     if (res.ok) throw new ApiError(0, 'The server could not be reached. Check your connection and try again.')
   }
   if (!res.ok) {
-    if (res.status === 401 && !path.startsWith('/auth/')) redirect('/login')
+    // Signed out: a request goes to sign in, and back here after. The auth steps say why on their own page (a wrong
+    // password, say), except who is signed in, which every app screen asks first: a page that opens without a session,
+    // as Back after Sign out can reopen one, goes to sign in too instead of waiting on it (E2E-03).
+    if (res.status === 401 && (path === '/auth/me' || !path.startsWith('/auth/'))) redirect('/login')
     if (res.status === 428) redirect('/welcome')
     throw new ApiError(res.status, typeof json.error === 'string' ? json.error : 'Something went wrong. Try again.', json)
   }

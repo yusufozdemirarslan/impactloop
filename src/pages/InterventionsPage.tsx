@@ -7,7 +7,7 @@ import { formatShortDate, plural } from '../lib/format'
 import { inView } from '../lib/interventionViews'
 import { useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
-import { useUrlSearch, useWriteParams } from '../lib/urlState'
+import { useDefaultsLeftOut, useUrlSearch, useWriteParams } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, ButtonLink, Card, Container, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
@@ -56,6 +56,8 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   // While reviewers pause verdicts there are no labels, so there is no result filter either.
   const paused = meta.modes.pauseVerdicts
   const result = (!paused && VERDICT_LABELS.find((l) => l === params.get('result'))) || 'all'
+  // A value the list does not offer, from an old or edited link, reads as all and leaves the address, as all does (B24).
+  useDefaultsLeftOut({ view: view.value === 'all', unit: unit === 'all', type: type === 'all', result: result === 'all' })
   const searchable = new Set(rows.map((iv) => iv.teamId)).size > TEAM_SEARCH_ABOVE
   // The box keeps its own text, which reaches ?team= once typing pauses (UX-16), or as the box loses focus, so a search
   // typed just before following a link is there on Back (UX-07); a link, Back or Forward that changes ?team= while the

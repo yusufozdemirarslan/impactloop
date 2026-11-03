@@ -1,7 +1,8 @@
 /**
  * The utility bar of the two pages before the app shell, sign-in and the data-use notice: the workspace and the
  * Synthetic data label, as every app screen shows them, so the label never drops out on the way in (UX-20). Neither
- * page has the app's settings yet, so the workspace is named here.
+ * page has the app's settings yet, so the workspace is named here. The page shown when a screen fails to draw keeps it
+ * too (K7).
  */
 export function EntryBar() {
   return (

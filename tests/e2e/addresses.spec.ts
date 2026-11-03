@@ -92,6 +92,33 @@ test('a chosen tab survives a reload on the Library, Team results’ trends and 
   expect(query(page)).toEqual({ measure })
 })
 
+test('a value a screen does not offer reads as its default and leaves the address, so a filter chosen later joins nothing stale (B24)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await page.goto('/interventions?view=bogus&result=Nope&type=Nothing&unit=Mars&team=')
+  await expect(page.getByRole('tab', { name: /^All/ })).toHaveAttribute('aria-selected', 'true')
+  const select = (name: string) => page.getByRole('combobox', { name, exact: true })
+  await expect(select('Result')).toHaveValue('all')
+  await expect(select('Intervention type')).toHaveValue('all')
+  await expect(select('Unit')).toHaveValue('all')
+  await expect.poll(() => query(page)).toEqual({})
+  // A filter chosen next is all the address names.
+  await select('Result').selectOption('Meaningful improvement')
+  await expect.poll(() => query(page)).toEqual({ result: 'Meaningful improvement' })
+  // A value the screen offers stays beside one it does not.
+  await page.goto('/interventions?view=attention&result=Nope')
+  await expect.poll(() => query(page)).toEqual({ view: 'attention' })
+  // Tabs and selects kept by the other screens' choices follow the same rule.
+  for (const [path, kept] of [
+    ['/library?tab=bogus', {}],
+    ['/teams?unit=Mars&fn=Nope&team=Team+C', { team: 'Team C' }],
+    ['/playbook?fn=Nope&outcome=nothing', {}],
+    ['/teams/C?period=year', {}],
+  ] as const) {
+    await page.goto(path)
+    await expect.poll(() => query(page), path).toEqual(kept)
+  }
+})
+
 test('a chosen tab survives a reload on the review queue and the Data guide', async ({ page }) => {
   await signIn(page, 'morgan')
   await tabKeeps(page, '/review', 'Review sections', /^Risk register/, { tab: 'risks' })

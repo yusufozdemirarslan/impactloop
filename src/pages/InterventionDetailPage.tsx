@@ -13,7 +13,9 @@ import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
 import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, Select, SuppressedPanel, Tabs, TextLink, cx, tabPanelProps } from '../components/ui/primitives'
-import { EmptyState, ErrorState, Loadable } from '../components/ui/states'
+import { EmptyState, Loadable } from '../components/ui/states'
+import { NotAvailable } from '../components/layout/RoleGate'
+import NotFoundPage from './NotFoundPage'
 import { useToast } from '../components/ui/Toast'
 import { CaveatsList, DiscussionQuestions, NextStepCard, ShowYourWork, VerdictCard } from '../components/ui/verdict'
 import { BeforeAfterChart } from '../components/charts/charts'
@@ -37,15 +39,10 @@ function InterventionLoader({ id }: { id: string }) {
   const state = useApi<InterventionDetailDto>(`/interventions/${encodeURIComponent(id)}`)
   // R-11: one verdict view per opened page, once it has loaded; the server looks up what it showed and keeps no id.
   useTrack(state.data ? { event: 'verdict_viewed', source: 'detail', interventionId: state.data.intervention.id } : null)
-  if (state.error && (state.error.status === 403 || state.error.status === 404))
-    return (
-      <Container className="py-10">
-        <ErrorState error={state.error} />
-        <TextLink to="/interventions" className="mt-4">
-          Back to interventions
-        </TextLink>
-      </Container>
-    )
+  // An id that does not exist, or one outside the scope, gets Page not found or Not available, as the server answers its
+  // address (E2E-04).
+  if (state.error?.status === 404) return <NotFoundPage />
+  if (state.error?.status === 403) return <NotAvailable reason={state.error.message} />
   return (
     <Loadable state={state} label="Loading intervention">
       {(d) => <InterventionDetail d={d} reload={state.reload} />}

@@ -57,15 +57,20 @@ export function screenForPath(path: string): Screen | null {
 
 export const canOpen = (role: Role, screen: Screen) => ROLE_SCREENS[role].includes(screen)
 
+/** The titles of the pages shown in place of a screen: an unknown path or record, and one the role or its scope may not open. */
+export const NOT_FOUND_TITLE = 'Page not found · ImpactLoop'
+export const NOT_AVAILABLE_TITLE = 'Not available · ImpactLoop'
+
 /**
  * The browser title for a page path (WCAG 2.4.2): '<screen> · ImpactLoop', with the id first on a detail page
  * ('IL-1042 · Interventions · ImpactLoop', 'Team C · Team results · ImpactLoop'). `screens` are the ones the signed-in
- * role may open; any other screen is titled as the page it shows instead, as is an unknown path.
+ * role may open; any other screen is titled as the page it shows instead, as is an unknown path. A detail page whose
+ * record does not exist or is outside the scope takes the same titles once the server says so (E2E-04).
  */
 export function pageTitle(path: string, screens: readonly string[]): string {
   const screen = screenForPath(path)
-  if (!screen) return 'Page not found · ImpactLoop'
-  if (!screens.includes(screen)) return 'Not available · ImpactLoop'
+  if (!screen) return NOT_FOUND_TITLE
+  if (!screens.includes(screen)) return NOT_AVAILABLE_TITLE
   const p = bare(path)
   const team = /^\/teams\/([A-Z]{1,2})$/.exec(p)?.[1]
   // Team names are "Team <id>" (server/data/org.ts).

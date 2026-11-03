@@ -350,6 +350,24 @@ describe('Section 4 screens: every page path is guarded on the server', () => {
     expect((await as.hrbp.get('/interventions/IL-9999')).status).toBe(404)
   })
 
+  it('asks the browser to keep no copy of any page, so Back after Sign out or a role switch asks the server again (E2E-03, K12)', async () => {
+    const notice = app.client()
+    await notice.login(EMAIL.managerQQ, password(EMAIL.managerQQ), false)
+    const pages: [Client, string, number][] = [
+      [as.hrbp, '/teams/C', 200],
+      [as.manager, '/teams/QQ', 403],
+      [as.reviewer, '/', 403],
+      [as.hrbp, '/interventions/IL-9999', 404],
+      [app.client(), '/login', 200],
+      [notice, '/welcome', 200],
+    ]
+    for (const [c, p, status] of pages) {
+      const r = await c.get(p)
+      expect(r.status, p).toBe(status)
+      expect(r.headers.get('cache-control'), p).toBe('no-store')
+    }
+  })
+
   it('applies the same detail-page checks when the path ends with a slash', async () => {
     // screenForPath treats "/teams/C/" as the Team results screen, so the scope check must apply too.
     expect((await as.hrbp.get('/teams/C/')).status).toBe(200)

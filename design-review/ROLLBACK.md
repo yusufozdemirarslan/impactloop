@@ -1,35 +1,59 @@
 # Rolling back the Gallup UI redesign
 
-The redesign is on the branch `gallup-ui-redesign`. It starts from `ux-audit-implementation` (the original branch) at `c2f70f9`. That commit is also saved as the tag `pre-gallup-ui` and the branch `backup/pre-gallup-ui`. The original branch has no redesign commits.
+The redesign is on the branch `gallup-ui-redesign`. It starts from `ux-audit-implementation` (the original branch) at `c2f70f9`. That commit is also saved as the tag `pre-gallup-ui`; the duplicate branch `backup/pre-gallup-ui` was deleted after the merge, once the new backup bundle held it (D71). The original branch has no redesign commits.
 
 The open-issues fixes are on the branch `open-issues`, which starts from the redesign's last commit, `b576bdd`. That commit is also saved as the tag `pre-open-issues`.
 
+On November 3, 2026, after the two green full checks (ENG-05), the work merged into `main` with two `--no-ff` merges (ENG-09, D71):
+
+- `ac522b2` merges `ux-audit-implementation` (`c2f70f9`).
+- `9f80746` merges `open-issues` (`c808259`), which brings the redesign and the open-issues fixes.
+
+`main` then held exactly the tree of `open-issues`. The branches themselves are unchanged.
+
 ## Backups
 
-The repo has no remote. On November 1, 2026, before the open-issues fixes, two backup files were made in `C:\Users\yusuf\impactloop-backup\`, outside the repo and outside the Google Drive-synced Desktop (D65):
+The repo has no remote. The backup files are in `C:\Users\yusuf\impactloop-backup\`, outside the repo and outside the Google Drive-synced Desktop (D65).
 
-- `impactloop-2026-11-01.bundle` (about 2 MB): a git bundle of every branch and tag, with complete history. It holds the branches `main`, `ux-audit-implementation`, `gallup-ui-redesign`, `backup/pre-gallup-ui` and `open-issues`, and the tags `pre-ux-audit`, `pre-gallup-ui` and `pre-open-issues` (the restore point at `b576bdd`).
-- `artifacts-2026-11-01.zip` (about 48 MB): the ignored files that are hard to recreate. It holds `design-review/before`, `design-review/after` and `design-review/gallup-ref`, `reports/` (the eval reports), `db/impactloop.db` (the local demo database) and `.impeccable/`. It holds no `.env`.
+Made after the merge, on November 3, 2026:
 
-Both files are still only on this computer. Copy them off the PC, to a USB drive, another disk or a manual cloud upload of the two files, and make new ones after each milestone (the merge, the release).
+- `impactloop-2026-11-03-merged.bundle`: a git bundle of every branch and tag, with complete history. It holds the branches `main`, `ux-audit-implementation`, `gallup-ui-redesign`, `open-issues` and `backup/pre-gallup-ui` (deleted from the repo afterwards; the tag `pre-gallup-ui` names the same commit), and the tags `pre-ux-audit`, `pre-gallup-ui` and `pre-open-issues`.
+- `artifacts-2026-11-03.zip`: the ignored files that are hard to recreate, as they were after the merge. It holds `design-review/before`, `design-review/after` and `design-review/gallup-ref`, `reports/` (the eval reports and the spend ledger), `db/impactloop.db` (a consistent copy of the local demo database) and `.impeccable/`. It holds no `.env`.
 
-A third file in the same folder, `impactloop-db-before-eng11.db`, is `db/impactloop.db` as it was on November 2, 2026, before ENG-11 added the approved example leadership summary to it (nothing else in that database changed). To go back, stop the app and copy it over `db/impactloop.db`.
+Made before the open-issues fixes, on November 1, 2026:
+
+- `impactloop-2026-11-01.bundle` (about 2 MB): every branch and tag as they were then. It holds the branches `main`, `ux-audit-implementation`, `gallup-ui-redesign`, `backup/pre-gallup-ui` and `open-issues`, and the tags `pre-ux-audit`, `pre-gallup-ui` and `pre-open-issues` (the restore point at `b576bdd`).
+- `artifacts-2026-11-01.zip` (about 48 MB): the same folders as they were then. It holds no `.env`.
+
+A fifth file, `impactloop-db-before-eng11.db`, is `db/impactloop.db` as it was on November 2, 2026, before ENG-11 added the approved example leadership summary to it (ENG-11 changed nothing else). Since then the app and the two full checks have added rows (test reports, AI spending, the audit log), so copying it back loses those; the November 3 zip holds the newer copy. To go back to either copy, stop the app and copy it over `db/impactloop.db`.
+
+All of these files are still only on this computer. Copy them off the PC, to a USB drive, another disk or a manual cloud upload, and make new ones after each milestone.
 
 **Restore from the backups:**
 
 ```powershell
-git bundle verify C:\Users\yusuf\impactloop-backup\impactloop-2026-11-01.bundle
-git clone C:\Users\yusuf\impactloop-backup\impactloop-2026-11-01.bundle C:\dev\impactloop-restore
+git bundle verify C:\Users\yusuf\impactloop-backup\impactloop-2026-11-03-merged.bundle
+git clone C:\Users\yusuf\impactloop-backup\impactloop-2026-11-03-merged.bundle C:\dev\impactloop-restore
 ```
 
-The clone lists the branches under `origin/` (`git branch -a`). The zip keeps each folder at its top level: put `before`, `after` and `gallup-ref` in `design-review/`, `impactloop.db` in `db/`, and `reports` and `.impeccable` at the repo root. Then `npm run setup` installs the packages and writes a new `.env` (put the key in it by hand); it keeps the restored database.
+The clone checks out `main` and lists the other branches under `origin/` (`git branch -a`). The zip keeps each folder at its top level: put `before`, `after` and `gallup-ref` in `design-review/`, `impactloop.db` in `db/`, and `reports` and `.impeccable` at the repo root. Then `npm run setup` installs the packages and writes a new `.env` (put the key in it by hand); it keeps the restored database.
 
-**Throw away the redesign.** The original branch is untouched:
+**Undo the merge on `main`.** Each merge is one commit that `git revert -m 1` undoes:
+
+```bash
+git switch main
+git revert -m 1 9f80746   # undoes the redesign and the open-issues fixes, keeps the UX audit
+git revert -m 1 ac522b2   # afterwards, only to undo the UX audit as well
+```
+
+**Throw away the redesign on the branches.** The original branch is untouched:
 
 ```bash
 git switch ux-audit-implementation
 git branch -D gallup-ui-redesign   # optional
 ```
+
+Deleting the branch does not change `main`; there, use the revert above.
 
 **Restore the exact pre-redesign state anywhere:**
 
@@ -49,6 +73,4 @@ git switch -c restore-pre-open-issues pre-open-issues
 git restore --source 1602497^ -- <file>
 ```
 
-The file goes back to how it was before that commit. On `open-issues`, later fixes to the same file go with it, so read `git diff` before committing.
-
-**After the merge (ENG-09, D71):** the redesign and the open-issues fixes reach `main` together in the second `--no-ff` merge commit, after the UX-audit merge. `git revert -m 1 <that merge commit>` on `main` undoes both in one step and keeps the UX-audit merge.
+The file goes back to how it was before that commit. Later fixes to the same file, from `open-issues` and now in `main`, go with it, so read `git diff` before committing.

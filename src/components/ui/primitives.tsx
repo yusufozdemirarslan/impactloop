@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { Link } from 'react-router'
-import { ArrowRight, EyeOff, Search } from 'lucide-react'
+import { ChevronRight, EyeOff, Search } from 'lucide-react'
 
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 
@@ -20,15 +20,17 @@ export function Eyebrow({ children, className, tone = 'muted' }: { children: Rea
 }
 
 export function Card({ children, className, as: As = 'section' }: { children: ReactNode; className?: string; as?: 'section' | 'div' | 'article' }) {
-  return <As className={cx('rounded-sm border border-line bg-canvas', className)}>{children}</As>
+  // Gallup's cards are square, with a thin rule and no shadow.
+  return <As className={cx('border border-line bg-canvas', className)}>{children}</As>
 }
 
 export function CardHeader({ eyebrow, title, action, className }: { eyebrow?: ReactNode; title: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={cx('flex items-start justify-between gap-4 border-b border-line px-6 py-4', className)}>
+    <div className={cx('flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-line px-6 py-4', className)}>
       <div className="min-w-0">
-        {eyebrow && <Eyebrow className="mb-1">{eyebrow}</Eyebrow>}
-        <h2 className="font-serif text-[20px] leading-tight text-ink">{title}</h2>
+        {/* A quiet line, not a kicker: Gallup puts no capitals above a section title. */}
+        {eyebrow && <p className="mb-1 text-xs font-semibold text-muted">{eyebrow}</p>}
+        <h2 className="text-balance font-serif text-xl leading-tight text-ink">{title}</h2>
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
@@ -37,11 +39,20 @@ export function CardHeader({ eyebrow, title, action, className }: { eyebrow?: Re
 
 type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'inverse'
 const btnClasses: Record<BtnVariant, string> = {
-  primary: 'bg-brand-strong text-on-dark hover:bg-brand-hover border-brand-strong',
-  secondary: 'bg-canvas text-ink border-line-strong hover:border-ink-soft',
-  ghost: 'bg-transparent text-brand-strong border-transparent hover:bg-brand-tint',
-  inverse: 'bg-canvas text-brand-deep border-canvas hover:bg-brand-tint',
+  // Gallup's buttons: green with black text (5.9:1), or white with a green rule; both in tracked capitals.
+  // Hover leaves disabled buttons alone; a press shows on touch screens, where hover never does.
+  primary: 'border-brand bg-brand text-ink not-disabled:hover:bg-canvas active:bg-surface',
+  secondary: 'border-brand bg-canvas text-ink not-disabled:hover:bg-surface active:bg-surface',
+  ghost: 'border-transparent bg-transparent text-brand-strong underline-offset-4 not-disabled:hover:bg-brand-tint not-disabled:hover:underline active:bg-brand-tint',
+  // On a dark band: white with the green rule, so a screen keeps one solid green button.
+  inverse: 'border-brand bg-canvas text-ink not-disabled:hover:bg-surface active:bg-surface',
 }
+
+const BTN_SIZES = { sm: 'h-8 px-3 text-2xs', md: 'h-10 px-4 text-xs', lg: 'h-12 px-6 text-sm' } as const
+
+/** A link drawn as a button: ButtonLink, and plain <a> elements such as a download. */
+export const linkButtonClass = (variant: BtnVariant = 'primary', size: keyof typeof BTN_SIZES = 'md') =>
+  cx('inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline', BTN_SIZES[size], btnClasses[variant])
 
 export function Button({
   variant = 'primary',
@@ -55,10 +66,8 @@ export function Button({
       type="button"
       {...rest}
       className={cx(
-        'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-        size === 'sm' && 'h-8 px-3 text-[13px]',
-        size === 'md' && 'h-10 px-4 text-sm',
-        size === 'lg' && 'h-12 px-6 text-[15px]',
+        'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-medium uppercase tracking-kicker transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        BTN_SIZES[size],
         btnClasses[variant],
         className,
       )}
@@ -72,35 +81,29 @@ export function ButtonLink({ to, variant = 'primary', size = 'md', children, cla
   return (
     <Link
       to={to}
-      className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-sm border font-semibold no-underline transition-colors hover:no-underline',
-        size === 'sm' && 'h-8 px-3 text-[13px]',
-        size === 'md' && 'h-10 px-4 text-sm',
-        size === 'lg' && 'h-12 px-6 text-[15px]',
-        btnClasses[variant],
-        className,
-      )}
+      className={cx(linkButtonClass(variant, size), className)}
     >
       {children}
     </Link>
   )
 }
 
-export function TextLink({ to, children, className, onClick }: { to: string; children: ReactNode; className?: string; onClick?: () => void }) {
-  // Inline, not flex: when a label wraps, the arrow follows its last word at full size. A word joiner and nowrap keep it
+/** A text link; state is router state for the next page, which stays out of the address (as Log links pass an "Other" name). */
+export function TextLink({ to, state, children, className, onClick }: { to: string; state?: unknown; children: ReactNode; className?: string; onClick?: () => void }) {
+  // Inline, not flex: when a label wraps, the chevron follows its last word at full size. A word joiner and nowrap keep it
   // on that word's line (a line may otherwise break before an inline icon).
   return (
-    <Link to={to} onClick={onClick} className={cx('inline-block text-sm font-semibold text-brand-strong', className)}>
+    <Link to={to} state={state} onClick={onClick} className={cx('inline-block py-0.5 text-sm font-semibold text-brand-strong', className)}>
       {children}
       <span aria-hidden className="whitespace-nowrap">
         {'\u2060'}
-        <ArrowRight className="ml-1 inline-block h-3.5 w-3.5 align-[-2px]" />
+        <ChevronRight className="ml-0.5 inline-block h-4 w-4 align-[-3px]" />
       </span>
     </Link>
   )
 }
 
-type ChipTone = 'neutral' | 'brand' | 'danger' | 'caution' | 'info' | 'outline' | 'dark'
+export type ChipTone = 'neutral' | 'brand' | 'danger' | 'caution' | 'info' | 'outline' | 'dark'
 const chipTones: Record<ChipTone, string> = {
   neutral: 'bg-surface text-ink-soft border-transparent',
   brand: 'bg-brand-tint text-brand-strong border-transparent',
@@ -113,7 +116,7 @@ const chipTones: Record<ChipTone, string> = {
 
 export function Chip({ tone = 'neutral', children, className, icon }: { tone?: ChipTone; children: ReactNode; className?: string; icon?: ReactNode }) {
   return (
-    <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-sm border px-2 py-0.5 text-[12px] font-semibold leading-5', chipTones[tone], className)}>
+    <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-sm border px-2 py-0.5 text-xs font-semibold leading-5', chipTones[tone], className)}>
       {icon}
       {children}
     </span>
@@ -127,8 +130,8 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow: 
         <Eyebrow tone="brand" className="mb-2">
           {eyebrow}
         </Eyebrow>
-        <h1 className="font-serif text-[40px] font-normal leading-[1.1] tracking-[-0.01em]">{title}</h1>
-        {description && <p className="mt-3 text-[17px] leading-relaxed text-ink-soft">{description}</p>}
+        <h1 className="font-serif text-3xl leading-display sm:text-4xl">{title}</h1>
+        {description && <p className="mt-3 text-pretty text-lg font-light text-ink">{description}</p>}
       </div>
       {actions && <div className="no-print flex flex-wrap items-center gap-3 max-sm:w-full">{actions}</div>}
     </header>
@@ -137,11 +140,16 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow: 
 
 export function StatTile({ label, value, sub, link, linkText }: { label: string; value: ReactNode; sub: ReactNode; link?: string; linkText?: string }) {
   return (
-    <div className="flex flex-col border-t-[3px] border-ink pt-4">
+    <div className="flex flex-col border-t-3 border-ink pt-4">
       <Eyebrow>{label}</Eyebrow>
-      <p className="tabular mt-2 font-serif text-[52px] font-light leading-none text-ink">{value}</p>
-      <p className="mt-2 min-h-[42px] text-sm leading-snug text-ink-soft">{sub}</p>
-      {link && linkText && <TextLink to={link} className="mt-2">{linkText}</TextLink>}
+      {/* Gallup's key-number treatment: the serif figure on a pale green highlight. */}
+      <p className="tabular mt-2 w-fit highlight font-serif text-5xl font-semibold leading-none text-ink">{value}</p>
+      <p className="my-2 text-pretty text-sm leading-snug text-ink-soft">{sub}</p>
+      {link && linkText && (
+        <TextLink to={link} className="mt-auto self-start">
+          {linkText}
+        </TextLink>
+      )}
     </div>
   )
 }
@@ -149,21 +157,42 @@ export function StatTile({ label, value, sub, link, linkText }: { label: string;
 /** The id of the tab that shows a panel's content for one value (ids hold no spaces). */
 export const tabId = (panelId: string, value: string) => `${panelId}-tab-${value.replace(/\s+/g, '-')}`
 
-/** Makes an element the panel a Tabs list controls, named by the chosen tab (R-17); nothing while no tab list shows. */
+/**
+ * Makes an element the panel a Tabs list controls, named by the chosen tab (R-17); nothing while no tab list shows. It
+ * gets no tab stop of its own: WAI-ARIA suggests one, WCAG does not ask for it, and it would add a focus ring (A11Y-11).
+ */
 export const tabPanelProps = (panelId: string, value: string, shown = true): { role?: string; id?: string; 'aria-labelledby'?: string } =>
   shown ? { role: 'tabpanel', id: panelId, 'aria-labelledby': tabId(panelId, value) } : {}
 
+/** How far an edge fade reaches: wider than the 24 px gap between tabs, so it always reaches a tab, never only empty space. */
+const FADE = 40
+
+/**
+ * The mask that fades a sideways-scrolling box at each edge it can still scroll toward (`start`, `end`), using only
+ * transparency. A column pinned at an edge (`pinned`, its width in px) stays whole: the fade falls just inside it, so
+ * what scrolls under the column fades out against its hairline.
+ */
+function edgeFade(start: boolean, end: boolean, pinned = { start: 0, end: 0 }): CSSProperties | undefined {
+  if (!start && !end) return undefined
+  const from = !start ? 'black' : pinned.start ? `black ${pinned.start}px, transparent ${pinned.start}px, black ${pinned.start + FADE}px` : `transparent, black ${FADE}px`
+  const to = !end ? 'black' : pinned.end ? `black calc(100% - ${pinned.end + FADE}px), transparent calc(100% - ${pinned.end}px), black calc(100% - ${pinned.end}px)` : `black calc(100% - ${FADE}px), transparent`
+  const mask = `linear-gradient(to right, ${from}, ${to})`
+  return { maskImage: mask, WebkitMaskImage: mask }
+}
+
+/** Whether a box can still scroll toward its start and its end. */
+const scrollEdges = (el: HTMLElement) => ({ start: el.scrollLeft > 1, end: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 })
+
 /**
  * Fades a sideways-scrolling row at each edge it can still scroll toward, so items out of view show they are there.
- * The mask uses only transparency; returns the style and a function to re-check after the content changes.
+ * Returns the style and a function to re-check after the content changes.
  */
-function useEdgeFade(ref: { current: HTMLElement | null }): [CSSProperties | undefined, () => void] {
+export function useEdgeFade(ref: { current: HTMLElement | null }): [CSSProperties | undefined, () => void] {
   const [edges, setEdges] = useState({ start: false, end: false })
   const update = useRef(() => {
     const el = ref.current
     if (!el) return
-    const start = el.scrollLeft > 1
-    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+    const { start, end } = scrollEdges(el)
     setEdges((e) => (e.start === start && e.end === end ? e : { start, end }))
   }).current
   useEffect(() => {
@@ -178,10 +207,108 @@ function useEdgeFade(ref: { current: HTMLElement | null }): [CSSProperties | und
       resized.disconnect()
     }
   }, [ref, update])
-  if (!edges.start && !edges.end) return [undefined, update]
-  // Wider than the 24 px gap between tabs, so the fade always reaches the edge of a tab, never only empty space.
-  const mask = `linear-gradient(to right, ${edges.start ? 'transparent, black 40px' : 'black'}, ${edges.end ? 'black calc(100% - 40px), transparent' : 'black'})`
-  return [{ maskImage: mask, WebkitMaskImage: mask }, update]
+  return [edgeFade(edges.start, edges.end), update]
+}
+
+/** The width of a table cell that stays pinned while its table scrolls (a sticky first or last column), else 0. */
+const pinnedWidth = (cell: Element | null | undefined) => (cell && getComputedStyle(cell).position === 'sticky' ? Math.round(cell.getBoundingClientRect().width) : 0)
+
+/**
+ * The box a wide table scrolls sideways in. While the table is wider than the box (on a phone), the box is a region named
+ * `label` with a tab stop of its own, so a keyboard reaches the columns out of view and scrolls them with the arrow keys
+ * (WCAG 2.1.1, A11Y-04), and its edges fade where columns wait out of view, as the tab rows do, so a column cut at the
+ * edge reads as one that scrolls (E2E-09); a pinned column stays whole, with the fade just inside it. Where the table
+ * fits, as on a computer, it is a plain box and adds no tab stop. The focus ring is drawn inside its edge, which can be
+ * the screen's. Print lays out a page without running script, so the fade the screen last showed is dropped there.
+ * `fade` is off while the table holds a row kept in view as the table scrolls, such as the Menu's option editor, which
+ * the fade would otherwise cross.
+ */
+export function ScrollRegion({ label, className, fade = true, children }: { label: string; className?: string; fade?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [view, setView] = useState({ scrolls: false, start: false, end: false, pinStart: 0, pinEnd: 0 })
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const update = () => {
+      const scrolls = el.scrollWidth > el.clientWidth + 1
+      const edges = scrollEdges(el)
+      // A table's columns share their widths, so its first row shows which column, if any, is pinned at each edge.
+      const row = scrolls ? el.querySelector('tr') : null
+      const next = { scrolls, start: scrolls && edges.start, end: scrolls && edges.end, pinStart: pinnedWidth(row?.firstElementChild), pinEnd: pinnedWidth(row?.lastElementChild) }
+      setView((v) => (v.scrolls === next.scrolls && v.start === next.start && v.end === next.end && v.pinStart === next.pinStart && v.pinEnd === next.pinEnd ? v : next))
+    }
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    // The box follows the window; the table can also widen or narrow on its own, as its rows or an editor in them change.
+    const resized = new ResizeObserver(update)
+    resized.observe(el)
+    if (el.firstElementChild) resized.observe(el.firstElementChild)
+    return () => {
+      el.removeEventListener('scroll', update)
+      resized.disconnect()
+    }
+  }, [])
+  return (
+    <div
+      ref={ref}
+      tabIndex={view.scrolls ? 0 : undefined}
+      role={view.scrolls ? 'region' : undefined}
+      aria-label={view.scrolls ? label : undefined}
+      style={fade ? edgeFade(view.start, view.end, { start: view.pinStart, end: view.pinEnd }) : undefined}
+      className={cx('overflow-x-auto focus-visible:-outline-offset-2 print:mask-none!', className)}
+    >
+      {children}
+    </div>
+  )
+}
+
+/** A control that focus can move to: a ref, or a function that finds it at that moment (a row's button, a field by id). */
+export type FocusTarget = RefObject<HTMLElement | null> | (() => HTMLElement | null | undefined)
+
+const targetOf = (target?: FocusTarget) => (typeof target === 'function' ? target() : target?.current) ?? null
+
+/**
+ * Moves focus to a control, or to the heading or message that takes the place of one. A heading or message, which
+ * cannot take focus itself, holds a tabindex only while it has focus, so Tab moves on from it and never stops on it
+ * again. The tabindex is 0, not -1: Chromium sends Tab from a focused element outside the Tab order that ends an open
+ * <details> back to the first control inside it instead of on past it (Log's fill note, D125).
+ */
+export function moveFocus(el: HTMLElement | null | undefined) {
+  if (!el) return
+  if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) {
+    el.setAttribute('tabindex', '0')
+    el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true })
+  }
+  el.focus()
+}
+
+/**
+ * Keeps keyboard focus with a panel that a control opens, so it never falls to the page when that control hides or
+ * disables itself (A11Y-01), as the reviewer modes and "Other" entries do. When `open` turns true, focus moves to `onOpen`
+ * (the panel's confirm button or first field; a form that mounts with the panel may focus its own first field instead).
+ * When it turns false, focus goes back to `onClose`, the control that opened the panel, or to `fallback` once that control
+ * is gone, as after a success that removes it. When `busy` ends with the panel still open (a failed save), it goes back to
+ * `onFail`, by default `onOpen`. Only focus that fell to the page, or that still sits on the control that opened the
+ * panel (a disabled button keeps it until the next frame), moves: focus the reader has put elsewhere stays there. A
+ * target can be a heading or message that replaces the control, such as what a save says (moveFocus).
+ */
+export function useFocusHandoff(
+  open: boolean,
+  { onOpen, onClose, fallback, busy = false, onFail = onOpen }: { onOpen?: FocusTarget; onClose?: FocusTarget; fallback?: FocusTarget; busy?: boolean; onFail?: FocusTarget },
+) {
+  const last = useRef({ open, busy })
+  useEffect(() => {
+    const was = last.current
+    last.current = { open, busy }
+    const active = document.activeElement
+    const fell = !active || active === document.body
+    if (open && !was.open) {
+      if (fell || active === targetOf(onClose)) moveFocus(targetOf(onOpen))
+    } else if (!open && was.open) {
+      if (fell) moveFocus(targetOf(onClose) ?? targetOf(fallback))
+    } else if (open && was.busy && !busy && fell) moveFocus(targetOf(onFail))
+    // The targets are refs or finders, read when focus moves.
+  }, [open, busy])
 }
 
 /** Where each key moves from a tab; the arrows wrap around. */
@@ -221,7 +348,10 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
     const to = move(from, tabs.length - 1)
     e.preventDefault()
     tabs[to].focus()
-    if (options[to].value !== value) onChange(options[to].value)
+    // The focused tab is chosen even when it is the one drawn as chosen: a tab kept in the address is drawn a moment
+    // after the address changes, so until then `value` can still be the tab chosen before the last key (UX-07). Choosing
+    // the tab already chosen changes nothing, as with a click.
+    onChange(options[to].value)
   }
   return (
     <div
@@ -243,26 +373,49 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
           tabIndex={i === chosen ? 0 : -1}
           onClick={() => onChange(o.value)}
           className={cx(
-            'shrink-0 whitespace-nowrap border-b-[3px] pb-3 pt-1 text-sm font-semibold transition-colors',
-            value === o.value ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink',
+            'shrink-0 whitespace-nowrap border-b-3 pb-3 pt-1 text-sm font-semibold transition-colors',
+            value === o.value ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink active:text-ink',
           )}
         >
           {o.label}
-          {o.count !== undefined && <span className="ml-1.5 font-normal text-muted">{o.count}</span>}
+          {/* A hidden space sets the count apart, so the tab (and the panel it names) reads "With a verdict 53", not
+              "With a verdict53"; the margin keeps the look (A11Y-11). */}
+          {o.count !== undefined && (
+            <span className="tabular ml-1.5 font-normal text-muted">
+              <span className="sr-only">{' '}</span>
+              {o.count}
+            </span>
+          )}
         </button>
       ))}
     </div>
   )
 }
 
-export function Select({ label, value, onChange, options, className }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; className?: string }) {
+/** A labeled select; with autoFocus it takes focus when it appears, as the first field of a panel that has just opened. */
+export function Select({
+  label,
+  value,
+  onChange,
+  options,
+  className,
+  autoFocus,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  options: { value: string; label: string }[]
+  className?: string
+  autoFocus?: boolean
+}) {
   return (
-    <label className={cx('flex flex-col gap-1 text-[13px] font-semibold text-ink-soft', className)}>
+    <label className={cx('flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft', className)}>
       {label}
       <select
         value={value}
+        autoFocus={autoFocus}
         onChange={(e) => onChange(e.target.value)}
-        className="h-10 rounded-sm border border-line-strong bg-canvas px-3 text-sm font-normal text-ink focus:border-brand-strong"
+        className="h-11 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand sm:h-10 sm:text-sm"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -274,10 +427,28 @@ export function Select({ label, value, onChange, options, className }: { label: 
   )
 }
 
-/** A labeled search box styled like Select; phones get 16 px text so the browser does not zoom in. */
-export function SearchField({ label, value, onChange, placeholder, className }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; className?: string }) {
+/**
+ * A labeled search box styled like Select; phones get 16 px text so the browser does not zoom in. It searches names, so
+ * the browser neither offers earlier entries nor marks them as misspelled (UX-19). onBlur runs as it loses focus, as it
+ * does when the reader follows a link (a search kept in the address writes it then, UX-07).
+ */
+export function SearchField({
+  label,
+  value,
+  onChange,
+  onBlur,
+  placeholder,
+  className,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  onBlur?: () => void
+  placeholder?: string
+  className?: string
+}) {
   return (
-    <label className={cx('flex flex-col gap-1 text-[13px] font-semibold text-ink-soft', className)}>
+    <label className={cx('flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft', className)}>
       {label}
       <span className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -285,19 +456,55 @@ export function SearchField({ label, value, onChange, placeholder, className }: 
           type="search"
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
+          autoComplete="off"
+          spellCheck={false}
           placeholder={placeholder}
-          className="h-10 w-full rounded-sm border border-line-strong bg-canvas pl-9 pr-3 text-base font-normal text-ink placeholder:text-muted focus:border-brand-strong sm:text-sm"
+          className="h-11 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface pl-9 pr-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-brand sm:h-10 sm:text-sm"
         />
       </span>
     </label>
   )
 }
 
+/**
+ * A filtered list's status line, for screen readers only (WCAG 4.1.3). It stays empty until the reader changes a filter
+ * or the search (`edits` counts those changes), then reads `text` once 500 ms pass without another change, so a search
+ * is read out when typing pauses. A list that changes with Back or Forward is not read out: the line empties instead of
+ * keeping a count that no longer holds.
+ */
+export function FilterStatus({ text, edits }: { text: string; edits: number }) {
+  const [said, setSaid] = useState('')
+  const latest = useRef(text)
+  const waiting = useRef(false)
+  useEffect(() => {
+    latest.current = text
+    if (!waiting.current) setSaid('')
+  }, [text])
+  useEffect(() => {
+    if (!edits) return
+    // Emptied first, so the same count read again after another change is still announced.
+    waiting.current = true
+    setSaid('')
+    const timer = window.setTimeout(() => {
+      waiting.current = false
+      setSaid(latest.current)
+    }, 500)
+    return () => window.clearTimeout(timer)
+  }, [edits])
+  return (
+    <div aria-live="polite" aria-atomic="true" className="sr-only">
+      {said}
+    </div>
+  )
+}
+
 export function SuppressedPanel({ teamName, compact = false }: { teamName: string; compact?: boolean }) {
   return (
-    <div className={cx('flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised', compact ? 'p-4' : 'p-6')}>
+    // Gallup's quiet note: a gray band with one muted icon.
+    <div className={cx('flex items-start gap-3 bg-surface', compact ? 'p-4' : 'p-6')}>
       <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
-      <div>
+      <div className="min-w-0 break-words">
         <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
         <p className="mt-1 text-sm leading-relaxed text-ink-soft">
           {teamName} has fewer than 4 members, so its survey results, outcomes, and response rate are excluded from every view and calculation, including totals.
@@ -311,12 +518,12 @@ export function SuppressedPanel({ teamName, compact = false }: { teamName: strin
 export function KeyValue({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-[12px] font-semibold uppercase tracking-[0.06em] text-muted">{label}</dt>
-      <dd className="mt-1 text-sm text-ink">{children}</dd>
+      <dt className="text-xs font-semibold text-muted">{label}</dt>
+      <dd className="mt-0.5 text-sm text-ink">{children}</dd>
     </div>
   )
 }
 
 export function Container({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx('mx-auto w-full max-w-page px-6 xl:px-10', className)}>{children}</div>
+  return <div className={cx('mx-auto w-full max-w-page px-6 xl:px-0', className)}>{children}</div>
 }

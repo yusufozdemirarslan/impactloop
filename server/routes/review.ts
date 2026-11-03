@@ -1,11 +1,16 @@
 // Human review (FR-22, FR-23), the risk register and reviewer modes (FR-24), playbook withdrawals.
 import { Router } from 'express'
 import { z } from 'zod'
-import { addDays, addWorkingDays, formatDate } from '../../shared/dates'
+import { addDays, addWorkingDays, formatDate, isIsoDate } from '../../shared/dates'
+import { riskDateProblems } from '../../shared/risks'
 import { requireRole } from '../auth'
-import { checkExplanation } from '../agent/check'
+import { answerFacts, checkExplanation } from '../agent/check'
 import type { Services } from '../services'
 import { userOf } from '../services'
+import { onAppDate } from '../services/clock'
+
+/** A review step's time on the app's clock (D23), so an item is never received after its due date (server/services/clock.ts). */
+export { onAppDate }
 
 export function reviewRoutes(s: Services) {
   const r = Router()
@@ -31,10 +36,9 @@ export function reviewRoutes(s: Services) {
     await s.db.answerFeedback.upsert({ where: { queryId_userId: { queryId: id, userId: q.userId } }, update: { flagReason: reason }, create: { queryId: id, userId: q.userId, flagReason: reason } })
     const st = await s.data.state()
     const due = dueBy(st.currentDate)
-    const before = await s.db.reviewItem.findUnique({ where: { queryId: id } })
-    await s.db.reviewItem.upsert({ where: { queryId: id }, update: { reason: 'Flagged', status: 'Open', dueBy: due }, create: { queryId: id, reason: 'Flagged', dueBy: due, receivedAt: onAppDate(st.currentDate) } })
-    // Reviewers hear about a new flag in the app (R-16); flagging an answer that already waits as Flagged adds no second notice.
-    if (!(before?.status === 'Open' && before.reason === 'Flagged')) await s.notify(await s.roleHolders('reviewer'), 'flag', `An answer was flagged for review, due ${formatDate(due)}: "${q.question.slice(0, 80)}"`, '/review')
+    // Reviewers hear about a new flag in the app (R-16), once: only the flag that puts the answer in the queue as Flagged
+    // notifies, so flagging an answer that already waits as Flagged, or two flags sent at once, adds no second notice.
+    if (await flagForReview(s, id, due, onAppDate(st.currentDate))) await s.notify(await s.roleHolders('reviewer'), 'flag', `An answer was flagged for review, due ${formatDate(due)}: "${q.question.slice(0, 80)}"`, '/review')
     await s.audit(q.userId, 'flag answer', String(id), { reason })
     res.json({ flagged: true, message: 'Thanks. A reviewer will look at this answer within three working days, and you will see the outcome in your notices.' })
   })
@@ -45,7 +49,10 @@ export function reviewRoutes(s: Services) {
     const items = (await s.db.reviewItem.findMany({ include: { query: { include: { user: true, feedback: true } } } })).sort((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1) || a.dueBy.localeCompare(b.dueBy) || a.id - b.id)
     res.json({
       items: items.map((i) => {
-        const answer = JSON.parse(i.query.answer)
+        // A retracted answer keeps its question, but its content (and any correction of it) never reaches the browser
+        // again, here as on Ask (UX-01): the asking account may hold the Reviewer role too (D35).
+        const retracted = i.query.retracted
+        const answer = retracted ? {} : JSON.parse(i.query.answer)
         return {
           id: i.id,
           reason: i.reason,
@@ -60,8 +67,8 @@ export function reviewRoutes(s: Services) {
             askerRole: i.query.user.role,
             answerType: i.query.answerType,
             checkStatus: i.query.checkStatus,
-            checkNotes: i.query.checkNotes ? JSON.parse(i.query.checkNotes) : [],
-            explanation: i.query.correctedExplanation ?? answer.explanation ?? null,
+            checkNotes: !retracted && i.query.checkNotes ? JSON.parse(i.query.checkNotes) : [],
+            explanation: retracted ? null : (i.query.correctedExplanation ?? answer.explanation ?? null),
             restatement: answer.restatement ?? null,
             verdicts: (answer.verdicts ?? []).map((v: { interventionId: string; teamName: string; typeLabel: string; assessment: { stateLabel: string; tier: number; confidence?: string } }) => ({ interventionId: v.interventionId, teamName: v.teamName, typeLabel: v.typeLabel, stateLabel: v.assessment.stateLabel, tier: v.assessment.tier, confidence: v.assessment.confidence ?? null })),
             flagReason: i.query.feedback.find((f) => f.flagReason)?.flagReason ?? null,
@@ -85,11 +92,9 @@ export function reviewRoutes(s: Services) {
     if (action === 'correct') {
       if (!explanation || explanation.length < 10) return void res.status(400).json({ error: 'Write the corrected explanation.' })
       const answer = JSON.parse(item.query.answer)
-      const verdicts: { assessment: { label?: string; confidence?: string; tier: number } }[] = answer.verdicts ?? []
-      const facts = ['verdict', 'completion'].includes(answer.answerType)
-        ? { labels: verdicts.map((v) => v.assessment.label).filter((x): x is string => !!x), confidences: verdicts.map((v) => v.assessment.confidence).filter((x): x is string => !!x), tiers: verdicts.map((v) => v.assessment.tier) }
-        : undefined
-      const problems = checkExplanation(explanation, answer.allowedNumbers ?? [], answer.allowedTeams ?? [], facts)
+      // The same fixed checks as an AI-written explanation (FR-21), so a correction never contradicts the results it
+      // explains: their label, tier, confidence and the direction of each change.
+      const problems = checkExplanation(explanation, answer.allowedNumbers ?? [], answer.allowedTeams ?? [], answerFacts(answer.answerType, answer.verdicts ?? []))
       if (problems.length) return void res.status(400).json({ error: `The correction did not pass the answer check: ${problems.join(' ')}` })
       await s.db.agentQuery.updateMany({ where: sameAnswer, data: { correctedExplanation: explanation } })
     }
@@ -114,6 +119,7 @@ export function reviewRoutes(s: Services) {
     const risk = await s.db.risk.findUnique({ where: { id: String(req.params.id) } })
     if (!risk) return void res.status(404).json({ error: 'No risk with that id.' })
     const level = z.enum(['Low', 'Medium', 'High'])
+    const date = z.string().refine(isIsoDate)
     const parsed = z
       .object({
         likelihood: level.optional(),
@@ -121,11 +127,16 @@ export function reviewRoutes(s: Services) {
         status: z.enum(['Monitored', 'Correction active', 'Closed']).optional(),
         correction: z.string().trim().min(5).max(300).optional(),
         signal: z.string().trim().min(5).max(300).optional(),
-        lastTest: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-        reviewDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        lastTest: date.optional(),
+        reviewDate: date.optional(),
       })
       .safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: 'Check the risk fields.' })
+    // A correction test that has happened by the app's date, and a review no earlier than it, by the rule the risk editor
+    // shows at its fields (B11).
+    const dates = riskDateProblems({ lastTest: parsed.data.lastTest ?? risk.lastTest, reviewDate: parsed.data.reviewDate ?? risk.reviewDate }, risk, (await s.data.state()).currentDate)
+    const problem = dates.lastTest ?? dates.reviewDate
+    if (problem) return void res.status(400).json({ error: problem })
     const updated = await s.db.risk.update({ where: { id: risk.id }, data: { ...parsed.data, updatedById: userOf(req).id } })
     await s.audit(userOf(req).id, 'update risk', risk.id, parsed.data)
     res.json(updated)
@@ -170,9 +181,27 @@ export function reviewRoutes(s: Services) {
 /** Three working days after a date (FR-23). */
 export const dueBy = (from: string) => addWorkingDays(from, 3)
 
-/** A review step's time on the app's clock (D23): the synthetic current date at the time of day now, so an item is never
- * received after its due date. */
-export const onAppDate = (date: string) => new Date(`${date}T${new Date().toISOString().slice(11)}`)
+/**
+ * Puts an answer in the review queue as Flagged and Open, due on `due`, and says whether this call did so: false when the
+ * answer already waits as Flagged, which keeps the due date its reviewers were told. One write decides it, never a read
+ * followed by a write, so of two flags sent at once only one finds the answer not yet flagged (UX-12): the item is
+ * created, or else an item that is reviewed or waits for another reason (a spot-check, a withheld answer) is moved, by
+ * a write whose condition is that it is not already Open and Flagged.
+ */
+async function flagForReview(s: Services, queryId: number, due: string, receivedAt: Date) {
+  try {
+    await s.db.reviewItem.create({ data: { queryId, reason: 'Flagged', dueBy: due, receivedAt } })
+    return true
+  } catch (e) {
+    // The answer has an item already, perhaps one the other flag has just added.
+    if ((e as { code?: string }).code !== 'P2002') throw e
+  }
+  const moved = await s.db.reviewItem.updateMany({
+    where: { queryId, OR: [{ status: { not: 'Open' } }, { reason: { not: 'Flagged' } }] },
+    data: { reason: 'Flagged', status: 'Open', dueBy: due },
+  })
+  return moved.count === 1
+}
 
 /**
  * When a review is made, on the app's clock (D23): after the item's receipt and after every review already made on the

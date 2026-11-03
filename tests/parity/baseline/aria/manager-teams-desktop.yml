@@ -1,0 +1,67 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Corvane Bank · Contact Centers Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner"
+  - option "People manager" [selected]
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+- button "Notices"
+- link "Log intervention":
+  - /url: /log
+- button "JE, Jordan Ellery, People manager": JE
+- main:
+  - paragraph: Team results
+  - heading "Teams at a glance" [level=1]
+  - paragraph: Latest results for Q3 2026, listed alphabetically and never ranked. Open a team for its items, trends and verdicts.
+  - text: Function
+  - combobox "Function":
+    - option "All functions" [selected]
+    - option "Customer service"
+    - option "Card disputes and fraud"
+  - link "Customer service Team C 17 members Engagement score 4.60 Response rate 89% 1 intervention Meaningful improvement":
+    - /url: /teams/C
+    - paragraph: Customer service
+    - heading "Team C" [level=2]
+    - paragraph: 17 members
+    - term: Engagement score
+    - definition: "4.60"
+    - term: Response rate
+    - definition: 89%
+    - paragraph: 1 intervention
+    - text: Meaningful improvement
+  - link "Customer service Team G 10 members Engagement score 4.44 Response rate 80% 2 interventions · latest Completion unknown":
+    - /url: /teams/G
+    - paragraph: Customer service
+    - heading "Team G" [level=2]
+    - paragraph: 10 members
+    - term: Engagement score
+    - definition: "4.44"
+    - term: Response rate
+    - definition: 80%
+    - paragraph: 2 interventions · latest
+    - text: Completion unknown
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

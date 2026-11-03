@@ -1,16 +1,24 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { AlertCircle, CheckCircle2, Loader2, Plus, Tag } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Loader2, Plus } from 'lucide-react'
 import { measureName, type MenuDto } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate } from '../lib/format'
+import { useUnsavedChanges } from '../lib/unsaved'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Chip, Container, cx, PageHeader } from '../components/ui/primitives'
+import { FieldError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
+import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, ScrollRegion, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
 type Option = MenuDto['menu'][number]
 type Entry = MenuDto['uncategorized'][number]
+
+/** Reply to POST /api/interventions/:id/categorize (server/routes/write.ts): the change Undo names (UX-11); not yet in shared/api.ts. */
+interface CategorizedDto {
+  category: string
+  changeId: number
+}
 
 /** Reply to POST /api/interventions/:id/categorize/undo (server/routes/write.ts); not yet in shared/api.ts. */
 interface UndoneDto {
@@ -18,15 +26,20 @@ interface UndoneDto {
   message: string
 }
 
-const labelCls = 'block text-[13px] font-semibold text-ink-soft'
-const control = 'mt-1 w-full rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong sm:text-sm'
-/** The table's row actions (Edit, Retire, Restore) share one quiet text style. */
-const rowAction = 'text-[13px] font-semibold text-brand-strong hover:underline disabled:cursor-not-allowed disabled:opacity-50'
+/** The option form's fields, in the order Save checks them (A11Y-07). */
+const OPTION_FIELDS = ['name', 'description', 'definitionOfDone', 'focusItem', 'outcome'] as const
+type OptionField = (typeof OPTION_FIELDS)[number]
+
+// Gallup's field: the label in tracked capitals over a gray field with a 2 px rule (red while it has a problem).
+const labelCls = 'block text-2xs font-semibold uppercase tracking-kicker text-ink-soft'
+const control = 'mt-1.5 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors placeholder:text-muted focus:border-brand aria-[invalid=true]:border-danger sm:text-sm'
+/** The table's row actions (Edit, Retire, Restore) share one quiet text style, each at least a 24 px target. */
+const rowAction = 'inline-flex min-h-6 min-w-6 items-center text-sm font-semibold text-brand-strong hover:underline active:underline disabled:cursor-not-allowed disabled:opacity-50'
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
 function Alert({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="flex items-start gap-2 rounded-sm bg-danger-tint px-3 py-2.5 text-sm text-danger">
+    <p role="alert" className="flex items-start gap-2 border-l-3 border-danger px-3 py-2.5 text-sm text-danger">
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       {children}
     </p>
@@ -39,6 +52,10 @@ export default function MenuPage() {
   const state = useApi<MenuDto>('/menu')
   const canEdit = user.role === 'hrbp'
   const [adding, setAdding] = useState(false)
+  const addButton = useRef<HTMLButtonElement>(null)
+  // Add option hides while its form is open, whose Name takes focus; Add option gets it back on Cancel or once the option
+  // is added.
+  useFocusHandoff(adding, { onClose: addButton })
 
   // Menu changes also refresh the metadata the logging form reads its options from.
   const menuChanged = (message: string) => {
@@ -56,7 +73,7 @@ export default function MenuPage() {
           description="Teams log one of these options or “Other.” Options are team-wide and never change the survey. Adding, editing, or retiring an option never alters past entries."
           actions={
             canEdit && state.data && !adding ? (
-              <Button onClick={() => setAdding(true)}>
+              <Button ref={addButton} onClick={() => setAdding(true)}>
                 <Plus className="h-4 w-4" aria-hidden /> Add option
               </Button>
             ) : null
@@ -73,6 +90,7 @@ export default function MenuPage() {
                   <div className="p-5 sm:p-6">
                     <OptionForm
                       taken={data.menu.map((m) => m.type)}
+                      autoFocus
                       onCancel={() => setAdding(false)}
                       onSaved={(message) => {
                         setAdding(false)
@@ -82,7 +100,16 @@ export default function MenuPage() {
                   </div>
                 </Card>
               )}
-              <Options menu={data.menu} canEdit={canEdit} onChanged={menuChanged} onAdd={() => setAdding(true)} />
+              <Options
+                menu={data.menu}
+                canEdit={canEdit}
+                onChanged={menuChanged}
+                onStale={() => {
+                  state.reload()
+                  reloadMeta()
+                }}
+                onAdd={() => setAdding(true)}
+              />
             </div>
             <OtherEntries
               entries={data.uncategorized}
@@ -100,15 +127,31 @@ export default function MenuPage() {
   )
 }
 
-function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit: boolean; onChanged: (message: string) => void; onAdd: () => void }) {
+function Options({ menu, canEdit, onChanged, onStale, onAdd }: { menu: Option[]; canEdit: boolean; onChanged: (message: string) => void; onStale: () => void; onAdd: () => void }) {
   const { meta } = useAuth()
   const toast = useToast()
   const [editing, setEditing] = useState<number | null>(null)
   const [busy, setBusy] = useState<number | null>(null)
   const outcomeName = (id: string) => meta.outcomes.find((o) => o.id === id)?.intendedOutcome ?? measureName(id)
+  // Each row's Edit by option id, and the option last opened for editing.
+  const editButtons = useRef(new Map<number, HTMLButtonElement>())
+  const edited = useRef<number | null>(null)
+  const edit = (id: number) => {
+    edited.current = id
+    setEditing(id)
+  }
+  // A row's Edit gives way to its edit row, whose first field takes focus; that row's Edit gets it back on Cancel or once
+  // the change is saved.
+  useFocusHandoff(editing !== null, { onClose: () => (edited.current === null ? null : editButtons.current.get(edited.current)) })
+  // Each row's Retire or Restore by option id, and the option last retired or restored: its button is disabled while the
+  // change is saved, and focus that fell to the page meanwhile goes back to it, now offering the other change (A11Y-01).
+  const statusButtons = useRef(new Map<number, HTMLButtonElement>())
+  const statusChanged = useRef<number | null>(null)
+  useFocusHandoff(true, { busy: busy !== null, onFail: () => (statusChanged.current === null ? null : statusButtons.current.get(statusChanged.current)) })
 
   const setStatus = async (m: Option) => {
     const status = m.status === 'Retired' ? 'Active' : 'Retired'
+    statusChanged.current = m.id
     setBusy(m.id)
     try {
       await api(`/menu/${m.id}`, { method: 'PATCH', body: { status } })
@@ -137,9 +180,11 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
 
   return (
     <Card>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[580px] text-left text-sm">
-          <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
+      {/* An open editor stays in view as the table scrolls (below), so the table's edge fade is off while it is open. */}
+      <ScrollRegion label="Menu options" fade={editing === null}>
+        <table className="w-full min-w-145 text-left text-sm">
+          <caption className="sr-only">Menu options</caption>
+          <thead className="border-b border-ink text-xs text-ink">
             <tr>
               <th scope="col" className="px-6 py-3 font-semibold">
                 Option
@@ -147,10 +192,11 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
               <th scope="col" className="px-3 py-3 font-semibold">
                 Definition of done
               </th>
-              <th scope="col" className="px-3 py-3 font-semibold">
+              <th scope="col" className="whitespace-nowrap px-3 py-3 font-semibold">
                 Suggested focus · outcome
               </th>
-              <th scope="col" className="px-6 py-3 font-semibold">
+              {/* On phones Status and its row actions stay pinned at the right while the middle columns scroll. */}
+              <th scope="col" className="px-6 py-3 font-semibold max-sm:sticky max-sm:right-0 max-sm:shadow-edge-l max-sm:bg-canvas">
                 Status
               </th>
             </tr>
@@ -159,15 +205,18 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
             {menu.map((m) =>
               editing === m.id ? (
                 <tr key={m.id}>
-                  <td colSpan={4} className="bg-surface-raised px-6 py-5">
-                    <p className="mb-4 text-[15px] font-semibold text-ink">Edit {m.type}</p>
+                  {/* On phones the editor stays in view while the wide table scrolls, as the risk editor does. */}
+                  <td colSpan={4} className="bg-brand-tint px-6 py-5 max-sm:*:sticky max-sm:*:left-6 max-sm:*:w-[calc(100vw-6rem)]">
+                    <p className="mb-4 text-base font-semibold text-ink">Edit {m.type}</p>
                     <OptionForm
                       option={m}
+                      autoFocus
                       onCancel={() => setEditing(null)}
                       onSaved={(message) => {
                         setEditing(null)
                         onChanged(message)
                       }}
+                      onStale={onStale}
                     />
                   </td>
                 </tr>
@@ -175,21 +224,34 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
                 <tr key={m.id} className="align-top">
                   <td className="px-6 py-4">
                     <span className={cx('font-semibold', m.status === 'Retired' ? 'text-muted' : 'text-ink')}>{m.type}</span>
-                    <span className="block text-[13px] text-ink-soft">{m.description}</span>
+                    <span className="block text-sm text-ink-soft">{m.description}</span>
                   </td>
-                  <td className="px-3 py-4 text-[13px] text-ink-soft">{m.definitionOfDone}</td>
-                  <td className="px-3 py-4 text-[13px] text-ink-soft">
+                  <td className="px-3 py-4 text-sm text-ink-soft">{m.definitionOfDone}</td>
+                  <td className="px-3 py-4 text-sm text-ink-soft">
                     {measureName(m.focusItem)}
-                    <span className="block">{outcomeName(m.outcome)}</span>
+                    <span className="mt-1 block">{outcomeName(m.outcome)}</span>
                   </td>
-                  <td className="px-6 py-4">
-                    <Chip tone={m.status === 'Retired' ? 'outline' : 'brand'}>{m.status}</Chip>
+                  <td className="px-6 py-4 max-sm:sticky max-sm:right-0 max-sm:shadow-edge-l max-sm:bg-canvas">
+                    <Chip tone={m.status === 'Retired' ? 'outline' : 'neutral'}>{m.status}</Chip>
                     {canEdit && (
                       <div className="mt-2 flex flex-col items-start gap-1">
-                        <button type="button" onClick={() => setEditing(m.id)} aria-label={`Edit ${m.type}`} className={rowAction}>
+                        <button
+                          ref={(el) => {
+                            if (el) editButtons.current.set(m.id, el)
+                            else editButtons.current.delete(m.id)
+                          }}
+                          type="button"
+                          onClick={() => edit(m.id)}
+                          aria-label={`Edit ${m.type}`}
+                          className={rowAction}
+                        >
                           Edit
                         </button>
                         <button
+                          ref={(el) => {
+                            if (el) statusButtons.current.set(m.id, el)
+                            else statusButtons.current.delete(m.id)
+                          }}
                           type="button"
                           onClick={() => setStatus(m)}
                           disabled={busy === m.id}
@@ -206,58 +268,120 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </Card>
   )
 }
 
-/** Add a menu option, or edit one (its name stays fixed). */
-function OptionForm({ option, taken = [], onCancel, onSaved }: { option?: Option; taken?: string[]; onCancel: () => void; onSaved: (message: string) => void }) {
+/** The message for an edit that changes nothing (UX-06), as the risk editor and Correct say it. */
+const NOTHING_TO_SAVE = 'Nothing to save yet: change at least one field.'
+/** The fields an edit can change. */
+const EDITABLE = ['description', 'definitionOfDone', 'focusItem', 'outcome'] as const
+
+/**
+ * Add a menu option, or edit one (its name stays fixed). With autoFocus, its first field takes focus when it opens.
+ * onStale: an edit was refused because the option changed meanwhile.
+ */
+function OptionForm({
+  option,
+  taken = [],
+  autoFocus = false,
+  onCancel,
+  onSaved,
+  onStale,
+}: {
+  option?: Option
+  taken?: string[]
+  autoFocus?: boolean
+  onCancel: () => void
+  onSaved: (message: string) => void
+  onStale?: () => void
+}) {
   const { meta } = useAuth()
+  // The option as the form opened it. An edit is compared with it, and saved only while the option still holds it, so an
+  // edit from a stale tab never overwrites a change saved meanwhile (B08, as categorizing does, UX-11).
+  const [opened] = useState(option)
   const [type, setType] = useState('')
-  const [description, setDescription] = useState(option?.description ?? '')
-  const [definitionOfDone, setDefinitionOfDone] = useState(option?.definitionOfDone ?? '')
-  const [focusItem, setFocusItem] = useState<string>(option?.focusItem ?? '')
-  const [outcome, setOutcome] = useState(option?.outcome ?? '')
+  const [description, setDescription] = useState(opened?.description ?? '')
+  const [definitionOfDone, setDefinitionOfDone] = useState(opened?.definitionOfDone ?? '')
+  const [focusItem, setFocusItem] = useState<string>(opened?.focusItem ?? '')
+  const [outcome, setOutcome] = useState(opened?.outcome ?? '')
+  const fields = { description: description.trim(), definitionOfDone: definitionOfDone.trim(), focusItem, outcome }
+  const changed = opened ? EDITABLE.filter((k) => fields[k] !== opened[k]) : []
+  // A field changed from what the form opened with (an option's own values, or empty) asks before the page changes, until
+  // the option is saved (UX-03).
+  useUnsavedChanges(type.trim() !== '' || (opened ? changed.length > 0 : EDITABLE.some((k) => fields[k] !== '')))
+  // Once Save changes has been pressed, an edit that changes nothing says so, checked again as the form changes (UX-06,
+  // B23), as the library and risk editors do.
+  const [checked, setChecked] = useState(false)
+  // The field whose problem the last save found: its message shows under it until that field is fixed (A11Y-07).
+  const [problemAt, setProblemAt] = useState<OptionField | null>(null)
+  // What the server said about the last save.
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const items = meta.items.filter((i) => i.id !== 'Q00')
+  const id = useId()
+  const submitButton = useRef<HTMLButtonElement>(null)
+  const controls = {
+    name: useRef<HTMLInputElement>(null),
+    description: useRef<HTMLTextAreaElement>(null),
+    definitionOfDone: useRef<HTMLTextAreaElement>(null),
+    focusItem: useRef<HTMLSelectElement>(null),
+    outcome: useRef<HTMLSelectElement>(null),
+  }
+  const focusAfterRender = useFocusAfterRender()
+  // A save that fails keeps the form open, and focus that fell to the page while it was busy goes back to the save button.
+  useFocusHandoff(true, { busy: saving, onFail: submitButton })
 
-  const problem = () => {
-    const name = type.trim()
-    if (!option) {
+  /** What is wrong with one field, if anything. */
+  const check = (field: OptionField): string | null => {
+    if (field === 'name') {
+      // An edited option keeps its name.
+      if (opened) return null
+      const name = type.trim()
       if (name.length < 3 || name.length > 60) return 'Give the option a name of 3 to 60 characters.'
       if (name.toLowerCase() === 'other') return '“Other” is always available, so it cannot be added.'
       if (taken.some((t) => t.toLowerCase() === name.toLowerCase())) return 'A menu option with that name exists.'
+      return null
     }
-    const d = description.trim()
-    if (d.length < 5 || d.length > 300) return 'Describe what the team does in 5 to 300 characters.'
-    const done = definitionOfDone.trim()
-    if (done.length < 5 || done.length > 300) return 'Give a definition of done of 5 to 300 characters.'
-    if (!focusItem) return 'Choose a suggested focus item.'
-    if (!outcome) return 'Choose a suggested intended outcome.'
-    return null
+    if (field === 'description') {
+      const d = description.trim()
+      return d.length < 5 || d.length > 300 ? 'Describe what the team does in 5 to 300 characters.' : null
+    }
+    if (field === 'definitionOfDone') {
+      const done = definitionOfDone.trim()
+      return done.length < 5 || done.length > 300 ? 'Give a definition of done of 5 to 300 characters.' : null
+    }
+    if (field === 'focusItem') return focusItem ? null : 'Choose a suggested focus item.'
+    return outcome ? null : 'Choose a suggested intended outcome.'
   }
+  // One message at a time: the field the last save found, checked again as it changes, so the message goes once it is fixed.
+  const message = problemAt ? check(problemAt) : null
+  const messageAt = (field: OptionField) => (problemAt === field ? message : null)
+  // A problem no one field holds, by the buttons: what the server said, or else an edit that changes nothing.
+  const formMessage = error ?? (checked && opened && !changed.length && !OPTION_FIELDS.some((f) => check(f)) ? NOTHING_TO_SAVE : null)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const issue = problem()
-    setError(issue)
-    if (issue) return
-    const fields = { description: description.trim(), definitionOfDone: definitionOfDone.trim(), focusItem, outcome }
-    const changes: Partial<typeof fields> = {}
-    if (option) {
-      if (fields.description !== option.description) changes.description = fields.description
-      if (fields.definitionOfDone !== option.definitionOfDone) changes.definitionOfDone = fields.definitionOfDone
-      if (fields.focusItem !== option.focusItem) changes.focusItem = fields.focusItem
-      if (fields.outcome !== option.outcome) changes.outcome = fields.outcome
-      if (!Object.keys(changes).length) return onCancel()
+    setError(null)
+    setChecked(true)
+    // The first field in form order with a problem shows its message and takes focus.
+    const first = OPTION_FIELDS.find((f) => check(f)) ?? null
+    setProblemAt(first)
+    if (first) {
+      focusAfterRender(() => controls[first].current)
+      return
     }
+    // Save changes stays enabled: an edit that changes nothing says so by the buttons, and the editor stays open (B23).
+    if (opened && !changed.length) return
     setSaving(true)
     try {
-      if (option) {
-        await api(`/menu/${option.id}`, { method: 'PATCH', body: changes })
-        onSaved(`${option.type} updated.`)
+      if (opened) {
+        // Only the changed fields, each with the value the form opened with.
+        const changes = Object.fromEntries(changed.map((k) => [k, fields[k]]))
+        const from = Object.fromEntries(changed.map((k) => [k, opened[k]]))
+        await api(`/menu/${opened.id}`, { method: 'PATCH', body: { ...changes, from } })
+        onSaved(`${opened.type} updated.`)
       } else {
         await api('/menu', { body: { type: type.trim(), ...fields } })
         onSaved(`${type.trim()} added. Teams can log it now.`)
@@ -265,64 +389,112 @@ function OptionForm({ option, taken = [], onCancel, onSaved }: { option?: Option
     } catch (err) {
       setError(errorText(err, 'The server could not be reached. Check your connection and try again.'))
       setSaving(false)
+      // The option changed meanwhile (B08): the form keeps what was typed and says so, and the list loads again, so Cancel
+      // shows the option as it is now.
+      if (opened && err instanceof ApiError && err.status === 409) onStale?.()
     }
   }
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
-      {!option && (
-        <label className="block max-w-md">
-          <span className={labelCls}>Name</span>
-          <input value={type} onChange={(e) => setType(e.target.value)} maxLength={60} placeholder="For example: Peer feedback circles" className={cx(control, 'h-11 sm:h-10')} />
-        </label>
+      {!opened && (
+        <div className="max-w-md">
+          <label className="block">
+            <span className={labelCls}>Name</span>
+            <input
+              ref={controls.name}
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              maxLength={60}
+              autoComplete="off"
+              placeholder="For example: Peer feedback circles"
+              autoFocus={autoFocus}
+              className={cx(control, 'h-11 sm:h-10')}
+              {...invalidProps(id, 'name', messageAt('name'))}
+            />
+          </label>
+          <FieldError prefix={id} field="name" message={messageAt('name')} alert />
+        </div>
       )}
+      {/* Each field and its message share a grid cell. */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <label className="block">
-          <span className={labelCls}>What the team does</span>
-          <textarea rows={3} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} className={cx(control, 'py-2')} />
-        </label>
-        <label className="block">
-          <span className={labelCls}>Definition of done</span>
-          <textarea rows={3} maxLength={300} value={definitionOfDone} onChange={(e) => setDefinitionOfDone(e.target.value)} className={cx(control, 'py-2')} />
-        </label>
-        <label className="block">
-          <span className={labelCls}>Suggested focus item</span>
-          <select value={focusItem} onChange={(e) => setFocusItem(e.target.value)} className={cx(control, 'h-11 sm:h-10')}>
-            {!focusItem && (
-              <option value="" disabled>
-                Choose a focus item
-              </option>
-            )}
-            {items.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.id} {i.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className={labelCls}>Suggested intended outcome</span>
-          <select value={outcome} onChange={(e) => setOutcome(e.target.value)} className={cx(control, 'h-11 sm:h-10')}>
-            {!outcome && (
-              <option value="" disabled>
-                Choose an outcome
-              </option>
-            )}
-            {meta.outcomes.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.intendedOutcome}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div>
+          <label className="block">
+            <span className={labelCls}>What the team does</span>
+            {/* An edited option keeps its name, so this is its first field. */}
+            <textarea
+              ref={controls.description}
+              rows={3}
+              maxLength={300}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              autoFocus={autoFocus && !!opened}
+              className={cx(control, 'py-2')}
+              {...invalidProps(id, 'description', messageAt('description'))}
+            />
+          </label>
+          <FieldError prefix={id} field="description" message={messageAt('description')} alert />
+        </div>
+        <div>
+          <label className="block">
+            <span className={labelCls}>Definition of done</span>
+            <textarea
+              ref={controls.definitionOfDone}
+              rows={3}
+              maxLength={300}
+              value={definitionOfDone}
+              onChange={(e) => setDefinitionOfDone(e.target.value)}
+              className={cx(control, 'py-2')}
+              {...invalidProps(id, 'definitionOfDone', messageAt('definitionOfDone'))}
+            />
+          </label>
+          <FieldError prefix={id} field="definitionOfDone" message={messageAt('definitionOfDone')} alert />
+        </div>
+        <div>
+          <label className="block">
+            <span className={labelCls}>Suggested focus item</span>
+            <select ref={controls.focusItem} value={focusItem} onChange={(e) => setFocusItem(e.target.value)} className={cx(control, 'h-11 sm:h-10')} {...invalidProps(id, 'focusItem', messageAt('focusItem'))}>
+              {!focusItem && (
+                <option value="" disabled>
+                  Choose a focus item
+                </option>
+              )}
+              {items.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.id} {i.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <FieldError prefix={id} field="focusItem" message={messageAt('focusItem')} alert />
+        </div>
+        <div>
+          <label className="block">
+            <span className={labelCls}>Suggested intended outcome</span>
+            <select ref={controls.outcome} value={outcome} onChange={(e) => setOutcome(e.target.value)} className={cx(control, 'h-11 sm:h-10')} {...invalidProps(id, 'outcome', messageAt('outcome'))}>
+              {!outcome && (
+                <option value="" disabled>
+                  Choose an outcome
+                </option>
+              )}
+              {meta.outcomes.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.intendedOutcome}
+                </option>
+              ))}
+            </select>
+          </label>
+          <FieldError prefix={id} field="outcome" message={messageAt('outcome')} alert />
+        </div>
       </div>
-      {error && <Alert>{error}</Alert>}
+      {/* The server's answer to a save, or an edit that changes nothing; the form's own checks show at their fields. */}
+      {formMessage && <Alert>{formMessage}</Alert>}
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={saving}>
+        <Button ref={submitButton} type="submit" disabled={saving}>
           {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-          {option ? 'Save changes' : 'Add option'}
+          {opened ? 'Save changes' : 'Add option'}
         </Button>
-        <Button variant="secondary" onClick={onCancel} disabled={saving}>
+        <Button variant="ghost" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>
       </div>
@@ -342,7 +514,7 @@ function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[];
   // Entries categorized or undone on this visit keep their place, with the category and Undo, until the page is left
   // (R-15, as on Check-ins), so focus can follow even while the list reloads; the server's own copy wins once it has one.
   const [touched, setTouched] = useState<Record<string, Entry>>({})
-  const [categorized, setCategorized] = useState<Record<string, string>>({})
+  const [categorized, setCategorized] = useState<Record<string, CategorizedDto>>({})
   const byId = new Map<string, Entry>([...Object.values(touched), ...entries].map((e) => [e.id, e]))
   const rows = [...byId.values()].sort((a, b) => a.teamName.localeCompare(b.teamName, 'en', { numeric: true }) || a.startDate.localeCompare(b.startDate))
   // A Needs attention item opens this page at its entry (?entry=, as Check-ins does with ?intervention=): the entry is
@@ -357,6 +529,15 @@ function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[];
     first.scrollIntoView({ block: 'center' })
     // Only on arrival: reloads after categorizing keep focus where the user is.
   }, [marked])
+  // An entry whose category changed meanwhile, and its place in the list: once the list reloads it can be gone, its
+  // controls with it, and focus goes to the first control of the entry now in its place (or the last one), or to the
+  // note that none is waiting (A11Y-01).
+  const [stale, setStale] = useState<{ id: string; at: number } | null>(null)
+  const noneWaiting = useRef<HTMLParagraphElement>(null)
+  useFocusHandoff(stale !== null && rows.some((e) => e.id === stale.id), {
+    onClose: () => (stale ? list.current?.querySelectorAll(':scope > li')[Math.min(stale.at, rows.length - 1)]?.querySelector<HTMLElement>('select, button') : null),
+    fallback: noneWaiting,
+  })
   return (
     <Card className="min-w-0">
       <CardHeader eyebrow="“Other” entries" title="Waiting to be categorized" />
@@ -371,25 +552,35 @@ function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[];
               menu={menu}
               highlighted={e.id === marked}
               savedAs={categorized[e.id]}
-              onSaved={(category, message) => {
+              onSaved={(saved, message) => {
                 setTouched((t) => ({ ...t, [e.id]: e }))
-                setCategorized((c) => ({ ...c, [e.id]: category }))
+                setCategorized((c) => ({ ...c, [e.id]: saved }))
                 onChanged(message)
               }}
               onUndone={(undone) => {
                 setCategorized((c) => without(c, e.id))
-                // Waiting again: the row stays, with the category list. Refused, or back to an earlier category (two people
-                // categorized it at once): the entry shows as the server has it.
-                if (!undone || undone.category) setTouched((t) => without(t, e.id))
-                onChanged(undone?.message)
+                // Waiting again: the row stays, with the category list. Back to an earlier category (one set through the
+                // API, D51): the entry shows as the server has it.
+                if (undone.category) setTouched((t) => without(t, e.id))
+                onChanged(undone.message)
+              }}
+              onStale={() => {
+                // Refused because the category changed meanwhile, in another tab or by someone else (UX-11): the entry
+                // shows as the server has it.
+                setStale({ id: e.id, at: rows.indexOf(e) })
+                setCategorized((c) => without(c, e.id))
+                setTouched((t) => without(t, e.id))
+                onChanged()
               }}
             />
           ))}
         </ul>
       ) : (
-        <p className="px-6 py-4 text-sm text-ink-soft">None are waiting in your units. New ones appear here when teams log them.</p>
+        <p ref={noneWaiting} className="px-6 py-4 text-sm text-ink-soft">
+          None are waiting in your units. New ones appear here when teams log them.
+        </p>
       )}
-      <p className="border-t border-line px-6 py-3 text-[12px] text-muted">&ldquo;Other&rdquo; entries can receive verdicts but join the playbook only after they are categorized.</p>
+      <p className="border-t border-line px-6 py-3 text-xs text-muted">&ldquo;Other&rdquo; entries can receive verdicts but join the playbook only after they are categorized.</p>
     </Card>
   )
 }
@@ -401,15 +592,18 @@ function EntryRow({
   savedAs,
   onSaved,
   onUndone,
+  onStale,
 }: {
   entry: Entry
   menu: Option[]
   /** The entry a Needs attention item links to. */
   highlighted: boolean
-  savedAs?: string
-  onSaved: (category: string, message: string) => void
-  /** The server's reply, or null when it refused because the category changed meanwhile. */
-  onUndone: (undone: UndoneDto | null) => void
+  /** The category saved on this visit, with the change Undo names. */
+  savedAs?: CategorizedDto
+  onSaved: (saved: CategorizedDto, message: string) => void
+  onUndone: (undone: UndoneDto) => void
+  /** The server refused a category or an undo because the category changed meanwhile. */
+  onStale: () => void
 }) {
   const toast = useToast()
   const id = `categorize-${entry.id}`
@@ -442,15 +636,18 @@ function EntryRow({
     wasSaving.current = saving
   }, [saving, view])
 
+  // The server saves a category only over the one this row showed, none while the entry waits, and Undo names the change
+  // this row made, so a stale tab never stacks a second category or takes back someone else's (UX-11).
   const save = async () => {
     setSaving(true)
     try {
-      const res = await api<{ category: string }>(`/interventions/${entry.id}/categorize`, { body: { category } })
+      const res = await api<CategorizedDto>(`/interventions/${entry.id}/categorize`, { body: { category, from: null } })
       setConfirming(false)
       setCategory('')
-      onSaved(res.category, `${name} is now categorized as ${res.category}.`)
+      onSaved(res, `${name} is now categorized as ${res.category}.`)
     } catch (e) {
       toast(errorText(e, 'The category could not be saved. Try again.'), 'error')
+      if (e instanceof ApiError && e.status === 409) onStale()
     } finally {
       setSaving(false)
     }
@@ -459,12 +656,12 @@ function EntryRow({
   const undo = async () => {
     setSaving(true)
     try {
-      const res = await api<UndoneDto>(`/interventions/${entry.id}/categorize/undo`, { body: {} })
+      const res = await api<UndoneDto>(`/interventions/${entry.id}/categorize/undo`, { body: { changeId: savedAs?.changeId } })
       onUndone(res)
     } catch (e) {
       toast(errorText(e, 'The category could not be undone. Try again.'), 'error')
       // Someone else already changed it: show the entry as the server now has it.
-      if (e instanceof ApiError && e.status === 409) onUndone(null)
+      if (e instanceof ApiError && e.status === 409) onStale()
     } finally {
       setSaving(false)
     }
@@ -475,20 +672,23 @@ function EntryRow({
       data-highlight={highlighted || undefined}
       aria-current={highlighted || undefined}
       // The brand bar and tint Check-ins uses for a linked row.
-      className={cx('py-4', highlighted ? 'border-l-[3px] border-l-brand bg-brand-tint pl-[21px] pr-6' : 'px-6')}
+      className={cx('break-words py-4', highlighted ? 'border-l-3 border-l-brand bg-brand-tint pl-5.25 pr-6' : 'px-6')}
     >
-      <p className="flex items-center gap-2 text-sm font-semibold">
-        <Tag className="h-4 w-4 shrink-0 text-info" aria-hidden />
-        <Link to={`/interventions/${entry.id}`}>{name}</Link>
+      <p className="text-sm font-semibold">
+        {/* 2 px of padding, as a TextLink has, so the name is a target at least 24 px tall (E2E-14); the negative margin
+            keeps the lines where they were. */}
+        <Link to={`/interventions/${entry.id}`} className="-my-0.5 inline-block py-0.5">
+          {name}
+        </Link>
       </p>
-      <p className="mt-0.5 text-[13px] text-ink-soft">
+      <p className="mt-0.5 text-sm text-ink-soft">
         {entry.teamName} · started {formatShortDate(entry.startDate)} · {measureName(entry.focusItem)}
       </p>
       {savedAs ? (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
           <p className="inline-flex items-center gap-1.5 text-sm text-ink">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-strong" aria-hidden />
-            Categorized as <span className="font-semibold">{savedAs}</span>
+            Categorized as <span className="font-semibold">{savedAs.category}</span>
           </p>
           <Button ref={undoRef} variant="ghost" size="sm" disabled={saving} onClick={undo} aria-label={`Undo the category for ${which}`}>
             {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
@@ -497,10 +697,10 @@ function EntryRow({
         </div>
       ) : confirming ? (
         // The confirm style of "Approve for leaders"; the question names the group, and the sentence describes the confirm button.
-        <div role="group" aria-labelledby={`${id}-ask`} className="mt-3 rounded-sm border-l-[3px] border-brand bg-brand-tint px-4 py-3">
+        <div role="group" aria-labelledby={`${id}-ask`} className="mt-3 border-l-3 border-brand bg-brand-tint px-4 py-3">
           <p id={`${id}-ask`} className="text-sm font-semibold text-ink">Categorize as {category}?</p>
           {/* Entries logged during use never join the playbook (PRD Section 8, D27), so the sentence says so for them. */}
-          <p id={`${id}-means`} className="mt-1 text-[13px] leading-relaxed text-ink">
+          <p id={`${id}-means`} className="mt-1 text-sm leading-relaxed text-ink">
             {entry.loggedDuringUse
               ? `${name} is categorized as ${category} and keeps its own name, focus item and intended outcome. Entries logged during use stay out of the playbook.`
               : `${name} joins the playbook as ${category} and keeps its own name, focus item and intended outcome.`}
@@ -516,13 +716,15 @@ function EntryRow({
           </div>
         </div>
       ) : (
-        <div className="mt-3 flex gap-2">
+        // The list keeps room for "Categorize as…" (155 px in a phone's 16 px text); where that and Categorize do not fit
+        // side by side, Categorize wraps below it (E2E-12).
+        <div className="mt-3 flex flex-wrap gap-2">
           <select
             ref={selectRef}
             aria-label={`Category for ${which}`}
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="h-10 min-w-0 flex-1 rounded-sm border border-line-strong bg-canvas px-3 text-base text-ink focus:border-brand-strong sm:text-sm"
+            className="h-10 min-w-0 grow basis-39 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors focus:border-brand sm:text-sm"
           >
             <option value="">Categorize as…</option>
             {menu.map((m) => (

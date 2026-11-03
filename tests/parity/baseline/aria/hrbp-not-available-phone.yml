@@ -1,0 +1,43 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner" [selected]
+  - option "People manager"
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+  - link "Leadership summary":
+    - /url: /summary
+- button "Notices"
+- link "Log intervention":
+  - /url: /log
+- button "JE, Jordan Ellery, HR business partner": JE
+- main:
+  - heading "Not available for the HR business partner role" [level=1]
+  - paragraph: Each role sees only what it needs. Choose another demo role at the top of the screen.
+  - link "Go to your home screen":
+    - /url: /
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

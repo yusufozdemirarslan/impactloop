@@ -1,0 +1,128 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Corvane Bank · Contact Centers Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner" [selected]
+  - option "People manager"
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+  - link "Leadership summary":
+    - /url: /summary
+- button "Notices"
+- link "Log intervention":
+  - /url: /log
+- button "JE, Jordan Ellery, HR business partner": JE
+- main:
+  - navigation "Breadcrumb":
+    - link "Interventions":
+      - /url: /interventions
+    - text: IL-1077
+  - paragraph: Customer service · Ashford Center
+  - heading "Coaching on Team M" [level=1]
+  - paragraph:
+    - text: Focus item
+    - strong: Q06 Encourages My Development
+    - text: · Intended outcome
+    - strong: customer satisfaction
+    - text: · Started September 3, 2026
+  - button "Correct"
+  - button "Stop intervention"
+  - paragraph: Result
+  - text: Tier 1 · Descriptive
+  - heading "Below the evidence minimum" [level=2]
+  - paragraph: "Here is what has changed so far: no after quarter has arrived yet. The earliest verdict date is April 1, 2027."
+  - paragraph: Rule-based explanation of fixed results
+  - paragraph: What is missing
+  - list:
+    - listitem: Two reportable after quarters are needed (0 of 2 so far).
+  - paragraph: "Earliest verdict date: April 1, 2027"
+  - paragraph: Team vs its own baseline
+  - heading "Headline measures by quarter" [level=2]
+  - tablist "Headline measure":
+    - tab "Customer satisfaction" [selected]
+    - tab "Q06 Encourages My Development"
+  - tabpanel "Customer satisfaction":
+    - figure "Customer satisfaction by quarter":
+      - text: Customer satisfaction by quarter
+      - table "Customer satisfaction by quarter, Team M. The start is marked at Q3 '26. Baseline average 77.5.":
+        - caption: Customer satisfaction by quarter, Team M. The start is marked at Q3 '26. Baseline average 77.5.
+        - rowgroup:
+          - row "Quarter Period Team M":
+            - columnheader "Quarter"
+            - columnheader "Period"
+            - columnheader "Team M"
+        - rowgroup:
+          - row "Q3 '25 Baseline 77.2":
+            - rowheader "Q3 '25"
+            - cell "Baseline"
+            - cell "77.2"
+          - row "Q4 '25 Baseline 77.0":
+            - rowheader "Q4 '25"
+            - cell "Baseline"
+            - cell "77.0"
+          - row "Q1 '26 Baseline 77.6":
+            - rowheader "Q1 '26"
+            - cell "Baseline"
+            - cell "77.6"
+          - row "Q2 '26 Baseline 78.1":
+            - rowheader "Q2 '26"
+            - cell "Baseline"
+            - cell "78.1"
+          - row "Q3 '26 Skipped 78.8":
+            - rowheader "Q3 '26"
+            - cell "Skipped"
+            - cell "78.8"
+    - paragraph: "Baseline: 4 quarters before the start, with the quarter in between skipped. No after quarter has arrived yet."
+  - heading "Show your work" [level=2]
+  - group: Show your work Data, method and rules behind this result
+  - heading "Change history" [level=2]
+  - group: Change history No changes since logging
+  - complementary:
+    - paragraph: Recommended next step
+    - paragraph: Continue until a verdict is possible
+    - paragraph: The evidence minimum is not met yet. The manager and team decide.
+    - heading "Intervention details" [level=2]
+    - term: Team
+    - definition:
+      - link "Team M":
+        - /url: /teams/M
+    - term: Owner
+    - definition: Manager
+    - term: Logged
+    - definition: Sep 4, 2026 1 day after start
+    - term: Check-in interval
+    - definition: Every 4 weeks
+    - term: Completion
+    - definition: Not yet assessed
+    - term: Status
+    - definition: Active
+    - heading "Completion check-ins" [level=2]
+    - group: Completion check-ins 1 recorded, next due Oct 29, 2026
+    - heading "Caveats" [level=2]
+    - group: Caveats 4 limits to keep in mind
+    - heading "Discussion questions" [level=2]
+    - group: Discussion questions For the team review on Q06 Encourages My Development
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

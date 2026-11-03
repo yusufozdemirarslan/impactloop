@@ -1,0 +1,797 @@
+[
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Skip to content",
+  "attributes": {
+   "href": "#main"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Help",
+  "attributes": {
+   "href": "/library",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Demo role",
+  "attributes": {},
+  "value": "hrbp",
+  "options": [
+   "hrbp = HR business partner",
+   "manager = People manager",
+   "leader = Leader",
+   "reviewer = Reviewer",
+   "admin = Administrator"
+  ]
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "ImpactLoop home",
+  "attributes": {
+   "aria-label": "ImpactLoop home",
+   "href": "/",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Home",
+  "attributes": {
+   "href": "/",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Ask",
+  "attributes": {
+   "href": "/ask",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Interventions",
+  "attributes": {
+   "href": "/interventions",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Check-ins",
+  "attributes": {
+   "href": "/check-ins",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team results",
+  "attributes": {
+   "href": "/teams",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Playbook",
+  "attributes": {
+   "href": "/playbook",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Leadership summary",
+  "attributes": {
+   "href": "/summary",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Notices",
+  "attributes": {
+   "aria-label": "Notices",
+   "aria-expanded": "false"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Log intervention",
+  "attributes": {
+   "title": "Log intervention",
+   "aria-current": "page",
+   "href": "/log",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "JE, Jordan Ellery, HR business partner",
+  "attributes": {
+   "aria-expanded": "false",
+   "aria-label": "JE, Jordan Ellery, HR business partner"
+  }
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "Prefer to describe it?Write a sentence and ImpactLoop fills the form for you to check.",
+  "attributes": {}
+ },
+ {
+  "tag": "input",
+  "role": "radio",
+  "name": "Weekly one-on-ones15 to 30 minutes with each member, weekly.",
+  "attributes": {
+   "type": "radio",
+   "name": "type",
+   "aria-describedby": "log-error-type"
+  },
+  "value": "Weekly one-on-ones",
+  "checked": false
+ },
+ {
+  "tag": "input",
+  "role": "radio",
+  "name": "Recognition routineSpecific weekly recognition from the manager and peers.",
+  "attributes": {
+   "type": "radio",
+   "name": "type",
+   "aria-describedby": "log-error-type"
+  },
+  "value": "Recognition routine",
+  "checked": false
+ },
+ {
+  "tag": "input",
+  "role": "radio",
+  "name": "CoachingA monthly development conversation per member, around one stretch goal.",
+  "attributes": {
+   "type": "radio",
+   "name": "type",
+   "aria-describedby": "log-error-type"
+  },
+  "value": "Coaching",
+  "checked": false
+ },
+ {
+  "tag": "input",
+  "role": "radio",
+  "name": "Workload rebalancingWork reassigned fairly and matched to strengths.",
+  "attributes": {
+   "type": "radio",
+   "name": "type",
+   "aria-describedby": "log-error-type"
+  },
+  "value": "Workload rebalancing",
+  "checked": false
+ },
+ {
+  "tag": "input",
+  "role": "radio",
+  "name": "Work-schedule redesignShifts reworked with the team for predictability and easier swaps.",
+  "attributes": {
+   "type": "radio",
+   "name": "type",
+   "aria-describedby": "log-error-type"
+  },
+  "value": "Work-schedule redesign",
+  "checked": false
+ },
+ {
+  "tag": "input",
+  "role": "radio",
+  "name": "OtherSomething not on the menu. Give it a short name.",
+  "attributes": {
+   "type": "radio",
+   "name": "type",
+   "aria-describedby": "log-error-type"
+  },
+  "value": "Other",
+  "checked": false
+ },
+ {
+  "tag": "input",
+  "role": "searchbox",
+  "name": "Find a team",
+  "attributes": {
+   "aria-label": "Find a team",
+   "type": "search",
+   "aria-describedby": "log-error-teams"
+  },
+  "value": ""
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team A",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team AA",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team B",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team BB",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team C",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team CC",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team D",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team DD",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team E",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team EE",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team F",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team FF",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team G",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team GG",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team H",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team HH",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team J",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team JJ",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team K",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team KK",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team L",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team LL",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team M",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team MM",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team N",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team NN",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team P",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team PP",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team Q",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team QQ",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team R",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team RR",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team S",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team SS",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team T",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team TT",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team U",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team UU",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team V",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team VV",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team W",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team WW",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team X",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team XX",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team Y",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team YY",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team Z",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team ZZ",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "aria-describedby": "log-error-teams"
+  }
+ },
+ {
+  "tag": "input",
+  "role": "textbox",
+  "name": "Start dateUp to 90 days ahead (January 24, 2027).",
+  "attributes": {
+   "type": "date"
+  },
+  "value": "2026-10-26"
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Check-in interval",
+  "attributes": {},
+  "value": "4",
+  "options": [
+   "2 = Every 2 weeks",
+   "3 = Every 3 weeks",
+   "4 = Every 4 weeks (default)",
+   "5 = Every 5 weeks",
+   "6 = Every 6 weeks",
+   "7 = Every 7 weeks",
+   "8 = Every 8 weeks"
+  ]
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Manager",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Team member",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false"
+  }
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Focus item",
+  "attributes": {
+   "aria-invalid": "true",
+   "aria-describedby": "log-error-focus"
+  },
+  "value": "",
+  "options": [
+   " = Choose a focus item",
+   "Q01 = Q01 Know What's Expected",
+   "Q02 = Q02 Materials and Equipment",
+   "Q03 = Q03 Do What I Do Best",
+   "Q04 = Q04 Recognition or Praise",
+   "Q05 = Q05 Someone Cares About Me",
+   "Q06 = Q06 Encourages My Development",
+   "Q07 = Q07 Opinions Count",
+   "Q08 = Q08 Mission or Purpose",
+   "Q09 = Q09 Committed to Quality",
+   "Q10 = Q10 Best Friend at Work",
+   "Q11 = Q11 Talk About Progress",
+   "Q12 = Q12 Learn and Grow"
+  ]
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Intended outcome",
+  "attributes": {
+   "aria-invalid": "true",
+   "aria-describedby": "log-error-outcome"
+  },
+  "value": "",
+  "options": [
+   " = Choose an outcome",
+   "turnover = Lower voluntary turnover",
+   "absenteeism = Lower absenteeism",
+   "productivity = Higher productivity",
+   "csat = Higher customer satisfaction"
+  ]
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Save intervention",
+  "attributes": {
+   "type": "submit"
+  }
+ }
+]

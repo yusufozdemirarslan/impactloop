@@ -8,10 +8,10 @@ import type { PlaybookCell } from '../analysis/reports'
 import { applyModes } from '../routes/read'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
-import { teamsNamed } from './check'
+import { labelsNamed, teamsNamed } from './check'
 
 /** An answer as the query log stores it: the public answer plus the answer check's internal lists. */
-export type StoredAnswer = Omit<AnswerDto, 'id' | 'conversationId' | 'question' | 'fromCache' | 'latencyMs' | 'retracted' | 'rating' | 'flagged'> & { allowedNumbers?: number[]; allowedTeams?: string[] }
+export type StoredAnswer = Omit<AnswerDto, 'id' | 'conversationId' | 'question' | 'fromCache' | 'latencyMs' | 'retracted' | 'rating' | 'flagged' | 'review'> & { allowedNumbers?: number[]; allowedTeams?: string[] }
 
 export type Modes = { pauseVerdicts: boolean; limitToDescriptions: boolean }
 
@@ -47,26 +47,44 @@ export function askerView(engine: Engine, user: AuthUser, scope: Scope): AskerVi
 
 /**
  * Whether a stored turn may be shown again: every team it shows results for or names, in the question or the answer, is
- * in the active role's scope now (in a declined question, teams the asker named are their own words), and a leadership
- * summary only for a role that requests them, covering units still in scope. Checked on every read, so a role switch
- * (D35) or changed team links never reopen results outside the scope, for the asker or the AI.
+ * in the active role's scope now (in a decline, teams the asker named are their own words), and a leadership summary only
+ * for a role that requests them, covering units still in scope. Checked on every read, so a role switch (D35) or changed
+ * team links never reopen results outside the scope, for the asker or the AI. `earlier` holds the questions asked before
+ * this one in its conversation (earlierQuestions).
  */
-export function visibleTurn(question: string, a: StoredAnswer, view: AskerView) {
+export function visibleTurn(question: string, a: StoredAnswer, view: AskerView, earlier: readonly string[] = []) {
   const named = teamsNamed(question)
-  // A decline shows nothing about the teams the question named; any other answer may describe a team named while it was
-  // in scope, even with no result card (a general answer), so those teams must still be in scope.
-  const own = new Set(a.answerType === 'decline' ? named : [])
+  // A decline shows nothing about the teams the asker named, in this question or an earlier one of the conversation, as
+  // when "Why not?" follows a decline about Team CC and names it back (D129); any other answer may describe a team named
+  // while it was in scope, even with no result card (a general answer), so those teams must still be in scope.
+  const own = new Set(a.answerType === 'decline' ? [...named, ...earlier.flatMap(teamsNamed)] : [])
   const text = [a.restatement, a.explanation, a.clarifyingQuestion, a.decline?.reason, a.decline?.alternative, ...(a.notes ?? [])].filter(Boolean).join(' ')
   const teams = [...(a.verdicts ?? []).map((v) => v.teamId), ...(a.trend ? [a.trend.teamId] : []), ...[...named, ...teamsNamed(text)].filter((t) => !own.has(t))]
   if (teams.some((t) => !view.teamIds.has(t))) return false
   return !a.summary || (view.summaries && a.summary.facts.units.every((u) => view.unitNames.has(u)))
 }
 
-/** Reviewers' corrections by stored answer: one applies to the original and every copy served from storage, later copies included (FR-19, FR-23). */
+/** Each turn's earlier questions in its own conversation, by the time asked, for visibleTurn; rows may come in any order. */
+export function earlierQuestions(rows: readonly { id: number; conversationId: string; question: string; createdAt: Date }[]) {
+  const asked = new Map<string, string[]>()
+  const before = new Map<number, string[]>()
+  for (const r of [...rows].sort((x, y) => x.createdAt.getTime() - y.createdAt.getTime() || x.id - y.id)) {
+    const so = asked.get(r.conversationId) ?? []
+    before.set(r.id, so)
+    asked.set(r.conversationId, [...so, r.question])
+  }
+  return before
+}
+
+/**
+ * Reviewers' corrections by stored answer: one applies to the original and every copy served from storage, later copies
+ * included (FR-19, FR-23). A correction on an answer since retracted was withdrawn with it, so it never passes to a fresh
+ * answer the AI wrote to the same question afterwards (UX-01).
+ */
 export async function correctionsFor(s: Services, rows: { cacheKey: string }[]) {
   const keys = [...new Set(rows.map((r) => r.cacheKey))]
   if (!keys.length) return new Map<string, string>()
-  const corrected = await s.db.agentQuery.findMany({ where: { cacheKey: { in: keys }, correctedExplanation: { not: null } }, select: { cacheKey: true, correctedExplanation: true } })
+  const corrected = await s.db.agentQuery.findMany({ where: { cacheKey: { in: keys }, correctedExplanation: { not: null }, retracted: false }, select: { cacheKey: true, correctedExplanation: true } })
   return new Map(corrected.map((r) => [r.cacheKey, r.correctedExplanation!]))
 }
 
@@ -82,16 +100,43 @@ export function currentAnswer(row: { answer: string; cacheKey: string; corrected
 }
 
 /**
+ * A turn a reviewer retracted (FR-23), as it reopens: its question and type with no content, so neither the browser nor
+ * the AI's follow-up context ever gets the withdrawn answer again. Ask shows the retraction notice in its place.
+ */
+export function retractedTurn(q: { answerType: string; checkStatus: string }): StoredAnswer {
+  return {
+    answerType: q.answerType as AnswerDto['answerType'],
+    restatement: '',
+    explanation: null,
+    explanationSource: 'rule-based',
+    verdicts: [],
+    trend: null,
+    playbook: null,
+    summary: null,
+    library: [],
+    decline: null,
+    clarifyingQuestion: null,
+    notes: [],
+    checkStatus: q.checkStatus as AnswerDto['checkStatus'],
+    model: '',
+    synthetic: true,
+  }
+}
+
+/**
  * A stored answer under the reviewer modes in force now, as a new answer would show it (FR-24): results without a
- * label, tier or confidence, no explanation written before the mode (it may state a verdict or a count), and no
- * playbook counts or summary while verdicts are paused. With no mode on, the answer is as stored.
+ * label, tier or confidence, no explanation written before the mode that may state a verdict (one beside a verdict, a
+ * playbook or a summary, or any other that names a verdict label), and no playbook counts or summary while verdicts are
+ * paused. With no mode on, the answer is as stored.
  */
 export function withModes(a: StoredAnswer, modes: Modes): StoredAnswer {
   if (!modes.pauseVerdicts && !modes.limitToDescriptions) return a
   const verdicts = a.verdicts ?? []
   const pausePlaybook = modes.pauseVerdicts && !!a.playbook
   const pauseSummary = modes.pauseVerdicts && !!a.summary
-  const restate = verdicts.some((v) => v.assessment.state === 'verdict' && !v.assessment.paused) || pausePlaybook || pauseSummary
+  // A general or trend answer written before the mode can state a verdict in words alone. A decline names no result.
+  const labelled = a.answerType !== 'decline' && labelsNamed(a.explanation ?? '').length > 0
+  const restate = verdicts.some((v) => v.assessment.state === 'verdict' && !v.assessment.paused) || pausePlaybook || pauseSummary || labelled
   const notes = [...(a.notes ?? [])]
   if (modes.limitToDescriptions && verdicts.length) notes.push(LIMITED_NOTE)
   if (pausePlaybook) notes.push(PAUSED_PLAYBOOK_NOTE)

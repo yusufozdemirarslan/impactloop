@@ -1,0 +1,68 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner"
+  - option "People manager" [selected]
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+- button "Notices"
+- link "Log intervention":
+  - /url: /log
+- button "JE, Jordan Ellery, People manager": JE
+- main:
+  - paragraph: Ask ImpactLoop
+  - heading "Ask about your interventions" [level=1]
+  - paragraph: Answers cover your teams and organization-wide playbook results. Please don’t type names.
+  - region "Conversation":
+    - paragraph: Hello Jordan. I can tell you whether a meaningful improvement followed an intervention, how complete it was, and what has worked for similar teams. Fixed, tested rules produce every number and verdict; I explain them.
+    - text: Your question
+    - textbox "Your question":
+      - /placeholder: Ask about an intervention, a team, or the playbook
+    - button "Ask" [disabled]
+    - paragraph
+  - region "Suggested questions":
+    - heading "Suggested questions" [level=2]
+    - list:
+      - listitem:
+        - button "Did adding weekly one-on-ones reduce turnover on Team C?"
+      - listitem:
+        - button "How is recognition routine on Team G going so far?"
+      - listitem:
+        - button "What has worked for similar teams to reduce turnover?"
+  - region "Your conversations":
+    - heading "Your conversations" [level=2]
+    - list:
+      - listitem:
+        - link "Did adding weekly one-on-ones reduce turnover on Team C? 1 question":
+          - /url: /ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65
+      - listitem:
+        - link "Did adding weekly one-on-ones reduce turnover on Team C? 1 question":
+          - /url: /ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743
+      - listitem:
+        - link "Tell me a joke about bankers. 1 question":
+          - /url: /ask?c=5019a4c9-dcb8-46c0-b706-3e18fc4f8f00
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

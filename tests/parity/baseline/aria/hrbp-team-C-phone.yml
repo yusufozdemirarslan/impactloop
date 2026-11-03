@@ -1,0 +1,468 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner" [selected]
+  - option "People manager"
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+  - link "Leadership summary":
+    - /url: /summary
+- button "Notices"
+- link "Log intervention":
+  - /url: /log
+- button "JE, Jordan Ellery, HR business partner": JE
+- main:
+  - navigation "Breadcrumb":
+    - link "Team results":
+      - /url: /teams
+    - text: Team C
+  - paragraph: Customer service · 17 members
+  - heading "Team C" [level=1]
+  - paragraph: "Q3 2026 results for the State of the Team conversation. Descriptive only: no rankings, strength labels, percentiles or recommendations."
+  - paragraph: Engagement and outcomes · Q3 2026
+  - term: Engagement score
+  - definition: 4.60 company 4.50
+  - term: Q00 Overall satisfaction Q4 2025 annual survey
+  - definition: 4.66 company 4.55
+  - term: Voluntary turnover
+  - definition: 0.0% company 37.8%
+  - term: Absenteeism
+  - definition: 6.7% company 6.9%
+  - term: Productivity
+  - definition: 100.1 company 103.5
+  - term: Customer satisfaction
+  - definition: 81.6 company 78.4
+  - paragraph: Response rate 89%, a data-quality signal only.
+  - paragraph: The 12 items by level · Q3 2026
+  - heading "Item averages" [level=2]
+  - text: Foundation item
+  - table:
+    - rowgroup:
+      - row "Item Team average Change since Q2 2026 (last quarter) Company average":
+        - columnheader "Item"
+        - columnheader "Team average"
+        - columnheader "Change since Q2 2026 (last quarter)"
+        - columnheader "Company average"
+    - rowgroup:
+      - row "Basic needs":
+        - columnheader "Basic needs"
+      - row "Q01 Know What's ExpectedFoundation item 4.90 +0.07 4.69":
+        - rowheader "Q01 Know What's ExpectedFoundation item":
+          - text: Q01 Know What's Expected
+          - img "Foundation item": ●
+        - cell "4.90"
+        - cell "+0.07"
+        - cell "4.69"
+      - row "Q02 Materials and EquipmentFoundation item 4.77 −0.11 4.64":
+        - rowheader "Q02 Materials and EquipmentFoundation item":
+          - text: Q02 Materials and Equipment
+          - img "Foundation item": ●
+        - cell "4.77"
+        - cell "−0.11"
+        - cell "4.64"
+    - rowgroup:
+      - row "Individual":
+        - columnheader "Individual"
+      - row "Q03 Do What I Do BestFoundation item 4.52 −0.03 4.37":
+        - rowheader "Q03 Do What I Do BestFoundation item":
+          - text: Q03 Do What I Do Best
+          - img "Foundation item": ●
+        - cell "4.52"
+        - cell "−0.03"
+        - cell "4.37"
+      - row "Q04 Recognition or PraiseFoundation item 4.37 +0.02 4.36":
+        - rowheader "Q04 Recognition or PraiseFoundation item":
+          - text: Q04 Recognition or Praise
+          - img "Foundation item": ●
+        - cell "4.37"
+        - cell "+0.02"
+        - cell "4.36"
+      - row "Q05 Someone Cares About MeFoundation item Current focus item “My supervisor, or someone at work, seems to care about me as a person.” Weekly one-on-ones · Meaningful improvement 4.51 −0.49 4.54":
+        - rowheader "Q05 Someone Cares About MeFoundation item Current focus item “My supervisor, or someone at work, seems to care about me as a person.” Weekly one-on-ones · Meaningful improvement":
+          - text: Q05 Someone Cares About Me
+          - img "Foundation item": ●
+          - text: Current focus item “My supervisor, or someone at work, seems to care about me as a person.”
+          - link "Weekly one-on-ones · Meaningful improvement":
+            - /url: /interventions/IL-1042
+        - cell "4.51"
+        - cell "−0.49"
+        - cell "4.54"
+      - row "Q06 Encourages My DevelopmentFoundation item 4.45 +0.02 4.45":
+        - rowheader "Q06 Encourages My DevelopmentFoundation item":
+          - text: Q06 Encourages My Development
+          - img "Foundation item": ●
+        - cell "4.45"
+        - cell "+0.02"
+        - cell "4.45"
+    - rowgroup:
+      - row "Teamwork":
+        - columnheader "Teamwork"
+      - row "Q07 Opinions Count 4.51 −0.02 4.46":
+        - rowheader "Q07 Opinions Count"
+        - cell "4.51"
+        - cell "−0.02"
+        - cell "4.46"
+      - row "Q08 Mission or Purpose 4.72 +0.08 4.52":
+        - rowheader "Q08 Mission or Purpose"
+        - cell "4.72"
+        - cell "+0.08"
+        - cell "4.52"
+      - row "Q09 Committed to Quality 4.73 +0.20 4.68":
+        - rowheader "Q09 Committed to Quality"
+        - cell "4.73"
+        - cell "+0.20"
+        - cell "4.68"
+      - row "Q10 Best Friend at Work 4.55 +0.36 4.22":
+        - rowheader "Q10 Best Friend at Work"
+        - cell "4.55"
+        - cell "+0.36"
+        - cell "4.22"
+    - rowgroup:
+      - row "Growth":
+        - columnheader "Growth"
+      - row "Q11 Talk About Progress 4.75 +0.13 4.52":
+        - rowheader "Q11 Talk About Progress"
+        - cell "4.75"
+        - cell "+0.13"
+        - cell "4.52"
+      - row "Q12 Learn and Grow 4.42 −0.21 4.55":
+        - rowheader "Q12 Learn and Grow"
+        - cell "4.42"
+        - cell "−0.21"
+        - cell "4.55"
+  - paragraph: Verdicts compare each after quarter with the same season’s baseline quarter, and at Tier 3 with similar teams.
+  - paragraph: Item names abbreviate Gallup’s Q12 items. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: Results
+  - heading "Interventions on this team" [level=2]
+  - link "Log intervention":
+    - /url: /log?team=C
+  - list:
+    - listitem:
+      - link "Weekly one-on-ones Started Jan 8, 2026 · Active Meaningful improvement Tier 3 · Compared with similar teams":
+        - /url: /interventions/IL-1042
+        - paragraph: Weekly one-on-ones
+        - paragraph: Started Jan 8, 2026 · Active
+        - text: Meaningful improvement Tier 3 · Compared with similar teams
+  - heading "Discussion questions" [level=2]
+  - group: Discussion questions For the team review on Q05 Someone Cares About Me
+  - heading "Trends" [level=2]
+  - group:
+    - text: Trends Engagement, outcomes and response rate over time
+    - tablist "Trend period":
+      - tab "By quarter" [selected]
+      - tab "Weekly operations"
+    - tabpanel "By quarter":
+      - figure "Engagement score Average of the 12 item averages":
+        - text: Engagement score Average of the 12 item averages
+        - table "Team C Engagement score by quarter":
+          - caption: Team C Engagement score by quarter
+          - rowgroup:
+            - row "Period Team C":
+              - columnheader "Period"
+              - columnheader "Team C"
+          - rowgroup:
+            - row "Q4 '23 4.50":
+              - rowheader "Q4 '23"
+              - cell "4.50"
+            - row "Q1 '24 4.56":
+              - rowheader "Q1 '24"
+              - cell "4.56"
+            - row "Q2 '24 4.49":
+              - rowheader "Q2 '24"
+              - cell "4.49"
+            - row "Q3 '24 4.60":
+              - rowheader "Q3 '24"
+              - cell "4.60"
+            - row "Q4 '24 4.50":
+              - rowheader "Q4 '24"
+              - cell "4.50"
+            - row "Q1 '25 4.53":
+              - rowheader "Q1 '25"
+              - cell "4.53"
+            - row "Q2 '25 4.56":
+              - rowheader "Q2 '25"
+              - cell "4.56"
+            - row "Q3 '25 4.51":
+              - rowheader "Q3 '25"
+              - cell "4.51"
+            - row "Q4 '25 4.54":
+              - rowheader "Q4 '25"
+              - cell "4.54"
+            - row "Q1 '26 4.64":
+              - rowheader "Q1 '26"
+              - cell "4.64"
+            - row "Q2 '26 4.60":
+              - rowheader "Q2 '26"
+              - cell "4.60"
+            - row "Q3 '26 4.60":
+              - rowheader "Q3 '26"
+              - cell "4.60"
+      - figure "Q00 Overall satisfaction December annual survey only":
+        - text: Q00 Overall satisfaction December annual survey only
+        - table "Team C Q00 Overall satisfaction by quarter":
+          - caption: Team C Q00 Overall satisfaction by quarter
+          - rowgroup:
+            - row "Period Team C":
+              - columnheader "Period"
+              - columnheader "Team C"
+          - rowgroup:
+            - row "Q4 '23 4.44":
+              - rowheader "Q4 '23"
+              - cell "4.44"
+            - row "Q4 '24 4.60":
+              - rowheader "Q4 '24"
+              - cell "4.60"
+            - row "Q4 '25 4.66":
+              - rowheader "Q4 '25"
+              - cell "4.66"
+      - figure "Voluntary turnover":
+        - text: Voluntary turnover
+        - table "Team C Voluntary turnover by quarter":
+          - caption: Team C Voluntary turnover by quarter
+          - rowgroup:
+            - row "Period Team C":
+              - columnheader "Period"
+              - columnheader "Team C"
+          - rowgroup:
+            - row "Q4 '23 0.0%":
+              - rowheader "Q4 '23"
+              - cell "0.0%"
+            - row "Q1 '24 70.5%":
+              - rowheader "Q1 '24"
+              - cell "70.5%"
+            - row "Q2 '24 22.9%":
+              - rowheader "Q2 '24"
+              - cell "22.9%"
+            - row "Q3 '24 0.0%":
+              - rowheader "Q3 '24"
+              - cell "0.0%"
+            - row "Q4 '24 68.7%":
+              - rowheader "Q4 '24"
+              - cell "68.7%"
+            - row "Q1 '25 71.5%":
+              - rowheader "Q1 '25"
+              - cell "71.5%"
+            - row "Q2 '25 72.1%":
+              - rowheader "Q2 '25"
+              - cell "72.1%"
+            - row "Q3 '25 46.6%":
+              - rowheader "Q3 '25"
+              - cell "46.6%"
+            - row "Q4 '25 70.8%":
+              - rowheader "Q4 '25"
+              - cell "70.8%"
+            - row "Q1 '26 0.0%":
+              - rowheader "Q1 '26"
+              - cell "0.0%"
+            - row "Q2 '26 22.8%":
+              - rowheader "Q2 '26"
+              - cell "22.8%"
+            - row "Q3 '26 0.0%":
+              - rowheader "Q3 '26"
+              - cell "0.0%"
+      - figure "Absenteeism":
+        - text: Absenteeism
+        - table "Team C Absenteeism by quarter":
+          - caption: Team C Absenteeism by quarter
+          - rowgroup:
+            - row "Period Team C":
+              - columnheader "Period"
+              - columnheader "Team C"
+          - rowgroup:
+            - row "Q4 '23 8.8%":
+              - rowheader "Q4 '23"
+              - cell "8.8%"
+            - row "Q1 '24 8.7%":
+              - rowheader "Q1 '24"
+              - cell "8.7%"
+            - row "Q2 '24 8.5%":
+              - rowheader "Q2 '24"
+              - cell "8.5%"
+            - row "Q3 '24 8.8%":
+              - rowheader "Q3 '24"
+              - cell "8.8%"
+            - row "Q4 '24 8.3%":
+              - rowheader "Q4 '24"
+              - cell "8.3%"
+            - row "Q1 '25 9.0%":
+              - rowheader "Q1 '25"
+              - cell "9.0%"
+            - row "Q2 '25 8.6%":
+              - rowheader "Q2 '25"
+              - cell "8.6%"
+            - row "Q3 '25 9.2%":
+              - rowheader "Q3 '25"
+              - cell "9.2%"
+            - row "Q4 '25 8.8%":
+              - rowheader "Q4 '25"
+              - cell "8.8%"
+            - row "Q1 '26 7.3%":
+              - rowheader "Q1 '26"
+              - cell "7.3%"
+            - row "Q2 '26 6.3%":
+              - rowheader "Q2 '26"
+              - cell "6.3%"
+            - row "Q3 '26 6.7%":
+              - rowheader "Q3 '26"
+              - cell "6.7%"
+      - figure "Productivity":
+        - text: Productivity
+        - table "Team C Productivity by quarter":
+          - caption: Team C Productivity by quarter
+          - rowgroup:
+            - row "Period Team C":
+              - columnheader "Period"
+              - columnheader "Team C"
+          - rowgroup:
+            - row "Q4 '23 98.7":
+              - rowheader "Q4 '23"
+              - cell "98.7"
+            - row "Q1 '24 100.4":
+              - rowheader "Q1 '24"
+              - cell "100.4"
+            - row "Q2 '24 98.6":
+              - rowheader "Q2 '24"
+              - cell "98.6"
+            - row "Q3 '24 98.1":
+              - rowheader "Q3 '24"
+              - cell "98.1"
+            - row "Q4 '24 98.4":
+              - rowheader "Q4 '24"
+              - cell "98.4"
+            - row "Q1 '25 100.6":
+              - rowheader "Q1 '25"
+              - cell "100.6"
+            - row "Q2 '25 99.9":
+              - rowheader "Q2 '25"
+              - cell "99.9"
+            - row "Q3 '25 99.6":
+              - rowheader "Q3 '25"
+              - cell "99.6"
+            - row "Q4 '25 98.3":
+              - rowheader "Q4 '25"
+              - cell "98.3"
+            - row "Q1 '26 99.8":
+              - rowheader "Q1 '26"
+              - cell "99.8"
+            - row "Q2 '26 99.8":
+              - rowheader "Q2 '26"
+              - cell "99.8"
+            - row "Q3 '26 100.1":
+              - rowheader "Q3 '26"
+              - cell "100.1"
+      - figure "Customer satisfaction":
+        - text: Customer satisfaction
+        - table "Team C Customer satisfaction by quarter":
+          - caption: Team C Customer satisfaction by quarter
+          - rowgroup:
+            - row "Period Team C":
+              - columnheader "Period"
+              - columnheader "Team C"
+          - rowgroup:
+            - row "Q4 '23 80.8":
+              - rowheader "Q4 '23"
+              - cell "80.8"
+            - row "Q1 '24 81.7":
+              - rowheader "Q1 '24"
+              - cell "81.7"
+            - row "Q2 '24 81.5":
+              - rowheader "Q2 '24"
+              - cell "81.5"
+            - row "Q3 '24 82.2":
+              - rowheader "Q3 '24"
+              - cell "82.2"
+            - row "Q4 '24 80.6":
+              - rowheader "Q4 '24"
+              - cell "80.6"
+            - row "Q1 '25 81.3":
+              - rowheader "Q1 '25"
+              - cell "81.3"
+            - row "Q2 '25 80.3":
+              - rowheader "Q2 '25"
+              - cell "80.3"
+            - row "Q3 '25 82.5":
+              - rowheader "Q3 '25"
+              - cell "82.5"
+            - row "Q4 '25 81.2":
+              - rowheader "Q4 '25"
+              - cell "81.2"
+            - row "Q1 '26 82.1":
+              - rowheader "Q1 '26"
+              - cell "82.1"
+            - row "Q2 '26 82.6":
+              - rowheader "Q2 '26"
+              - cell "82.6"
+            - row "Q3 '26 81.6":
+              - rowheader "Q3 '26"
+              - cell "81.6"
+      - figure "Response rate A data-quality signal only":
+        - text: Response rate A data-quality signal only
+        - table "Team C Response rate by quarter":
+          - caption: Team C Response rate by quarter
+          - rowgroup:
+            - row "Period Team C":
+              - columnheader "Period"
+              - columnheader "Team C"
+          - rowgroup:
+            - row "Q4 '23 89%":
+              - rowheader "Q4 '23"
+              - cell "89%"
+            - row "Q1 '24 82%":
+              - rowheader "Q1 '24"
+              - cell "82%"
+            - row "Q2 '24 89%":
+              - rowheader "Q2 '24"
+              - cell "89%"
+            - row "Q3 '24 89%":
+              - rowheader "Q3 '24"
+              - cell "89%"
+            - row "Q4 '24 94%":
+              - rowheader "Q4 '24"
+              - cell "94%"
+            - row "Q1 '25 94%":
+              - rowheader "Q1 '25"
+              - cell "94%"
+            - row "Q2 '25 88%":
+              - rowheader "Q2 '25"
+              - cell "88%"
+            - row "Q3 '25 89%":
+              - rowheader "Q3 '25"
+              - cell "89%"
+            - row "Q4 '25 88%":
+              - rowheader "Q4 '25"
+              - cell "88%"
+            - row "Q1 '26 78%":
+              - rowheader "Q1 '26"
+              - cell "78%"
+            - row "Q2 '26 88%":
+              - rowheader "Q2 '26"
+              - cell "88%"
+            - row "Q3 '26 89%":
+              - rowheader "Q3 '26"
+              - cell "89%"
+    - paragraph: Gaps mark periods below the privacy minimum.
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

@@ -1,0 +1,145 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Corvane Bank · Contact Centers Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner"
+  - option "People manager" [selected]
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+- button "Notices"
+- link "Log intervention":
+  - /url: /log
+- button "JE, Jordan Ellery, People manager": JE
+- main:
+  - paragraph: Home
+  - heading "Your teams’ interventions" [level=1]
+  - paragraph: Verdicts and follow-through as of the Q3 2026 results. Teams C and G
+  - region "Start here":
+    - paragraph: Start here
+    - heading "Follow one example through ImpactLoop" [level=2]
+    - button "Dismiss"
+    - list:
+      - listitem:
+        - text: See a verdict
+        - link "Weekly one-on-ones on Team C":
+          - /url: /interventions/IL-1042
+      - listitem:
+        - text: Ask about it in your own words
+        - link "“Did adding weekly one-on-ones reduce turnover on Team C?”":
+          - /url: /ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Team%20C%3F
+      - listitem:
+        - text: Record what a team commits to
+        - link "Log intervention":
+          - /url: /log
+  - paragraph: Verdicts available
+  - paragraph: "2"
+  - paragraph: 1 with a meaningful improvement, from 3 interventions logged
+  - link "View the 1 improvement":
+    - /url: /interventions?result=Meaningful%20improvement
+  - paragraph: Check-ins on time
+  - paragraph: 96%
+  - paragraph: 4 check-ins overdue
+  - link "Record check-ins":
+    - /url: /check-ins
+  - paragraph: Logged since annual survey
+  - paragraph: 2 / 2
+  - paragraph: Teams with an intervention logged since the Q4 2025 survey
+  - link "See logging by team":
+    - /url: /#intervention-dashboard
+  - region "Ask ImpactLoop":
+    - heading "Did your last intervention make a difference?" [level=2]
+    - link "Ask a question":
+      - /url: /ask
+  - paragraph: Latest results
+  - heading "Recent interventions" [level=2]
+  - link "All interventions":
+    - /url: /interventions
+  - list:
+    - listitem:
+      - 'link "Weekly one-on-ones · Team C Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue Moderate confidence Started Jan 8, 2026"':
+        - /url: /interventions/IL-1042
+        - paragraph: Weekly one-on-ones · Team C
+        - text: Meaningful improvement Tier 3 · Compared with similar teams
+        - paragraph: "Next step: Expand to similar teams, or continue"
+        - text: Moderate confidence
+        - paragraph: Started Jan 8, 2026
+    - listitem:
+      - 'link "Other: Weekly team huddle · Team G No meaningful change Tier 3 · Compared with similar teams Next step: Adjust how it is done, or discontinue High confidence Started Mar 3, 2025"':
+        - /url: /interventions/IL-0995
+        - paragraph: "Other: Weekly team huddle · Team G"
+        - text: No meaningful change Tier 3 · Compared with similar teams
+        - paragraph: "Next step: Adjust how it is done, or discontinue"
+        - text: High confidence
+        - paragraph: Started Mar 3, 2025
+  - paragraph: 2 items
+  - heading "Needs attention" [level=2]
+  - list:
+    - listitem:
+      - link "4 overdue check-ins Recognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.":
+        - /url: /check-ins?intervention=IL-1050
+    - listitem:
+      - 'link "Uncategorized \"Other\" entry Other: Weekly team huddle on Team G can join the playbook once an HR business partner categorizes it."':
+        - /url: /interventions/IL-0995
+  - heading "Intervention dashboard" [level=2]
+  - group:
+    - text: Intervention dashboard Your teams 2 teams · Listed alphabetically. Teams cannot be sorted, ranked, or scored. Hide
+    - table:
+      - rowgroup:
+        - row "Team Interventions Completion Latest verdict Logging Overdue":
+          - columnheader "Team"
+          - columnheader "Interventions"
+          - columnheader "Completion"
+          - columnheader "Latest verdict"
+          - columnheader "Logging"
+          - columnheader "Overdue"
+      - rowgroup:
+        - row "Team C Ashford Center · Customer service Weekly one-on-ones Carried out Meaningful improvement Logged since Q4 2025 survey 100% of check-ins on time 0":
+          - rowheader "Team C Ashford Center · Customer service":
+            - link "Team C":
+              - /url: /teams/C
+            - text: Ashford Center · Customer service
+          - cell "Weekly one-on-ones":
+            - link "Weekly one-on-ones":
+              - /url: /interventions/IL-1042
+          - cell "Carried out"
+          - cell "Meaningful improvement"
+          - cell "Logged since Q4 2025 survey 100% of check-ins on time"
+          - cell "0"
+        - 'row "Team G Ashford Center · Customer service Other: Weekly team huddle Recognition routine Carried out No meaningful change Logged since Q4 2025 survey 94% of check-ins on time 4"':
+          - rowheader "Team G Ashford Center · Customer service":
+            - link "Team G":
+              - /url: /teams/G
+            - text: Ashford Center · Customer service
+          - 'cell "Other: Weekly team huddle Recognition routine"':
+            - 'link "Other: Weekly team huddle"':
+              - /url: /interventions/IL-0995
+            - link "Recognition routine":
+              - /url: /interventions/IL-1050
+          - cell "Carried out"
+          - cell "No meaningful change"
+          - cell "Logged since Q4 2025 survey 94% of check-ins on time"
+          - cell "4"
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

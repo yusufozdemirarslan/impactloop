@@ -1,0 +1,32 @@
+[
+ {
+  "tag": "input",
+  "role": "textbox",
+  "name": "Email",
+  "attributes": {
+   "aria-invalid": "false",
+   "type": "email",
+   "name": "email"
+  },
+  "value": ""
+ },
+ {
+  "tag": "input",
+  "role": "textbox",
+  "name": "Password",
+  "attributes": {
+   "aria-invalid": "false",
+   "type": "password",
+   "name": "password"
+  },
+  "value": ""
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Sign in",
+  "attributes": {
+   "type": "submit"
+  }
+ }
+]

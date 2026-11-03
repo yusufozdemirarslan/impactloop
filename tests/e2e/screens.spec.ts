@@ -1,11 +1,12 @@
-// Every screen for every role loads from the API without console errors or failed requests, labels
-// the data synthetic and shows the current date (FR-26); the phone screens fit a 390 px viewport
-// (PRD Screens and devices).
-import type { Page } from '@playwright/test'
+// Every screen for every role loads from the API without console errors or failed requests, names itself in
+// the browser title (WCAG 2.4.2), labels the data synthetic and shows the current date (FR-26); the phone
+// screens fit a 390 px viewport (PRD Screens and devices).
+import type { Locator, Page } from '@playwright/test'
 import { CURRENT_DATE } from '../../server/data/generator'
 import { ROLE_SCREENS } from '../../shared/access'
 import { formatDate } from '../../shared/dates'
-import { expect, signIn, test } from './fixtures'
+import { ACCOUNT, BELL, expect, signIn, signOut, test } from './fixtures'
+import { serveDraftSummary } from './helpers'
 
 const PATHS: Record<string, string> = {
   home: '/',
@@ -24,10 +25,32 @@ const PATHS: Record<string, string> = {
 }
 const DETAILS: Record<string, string[]> = { hrbp: ['/interventions/IL-1042', '/teams/C', '/teams/K'], manager: ['/interventions/IL-1050', '/teams/G'] }
 const ACCOUNTS = { hrbp: 'jordan', manager: 'sam', leader: 'avery', reviewer: 'morgan', admin: 'riley' } as const
+/** Each screen's browser title: its name in the navigation, then the app's; a detail page puts its id first. */
+const TITLES: Record<string, string> = {
+  '/': 'Home',
+  '/ask': 'Ask',
+  '/interventions': 'Interventions',
+  '/log': 'Log intervention',
+  '/check-ins': 'Check-ins',
+  '/teams': 'Team results',
+  '/playbook': 'Playbook',
+  '/summary': 'Leadership summary',
+  '/library': 'Library',
+  '/menu': 'Menu',
+  '/review': 'Review queue',
+  '/data-guide': 'Data guide',
+  '/admin': 'Administration',
+  '/interventions/IL-1042': 'IL-1042 · Interventions',
+  '/interventions/IL-1050': 'IL-1050 · Interventions',
+  '/teams/C': 'Team C · Team results',
+  '/teams/G': 'Team G · Team results',
+  '/teams/K': 'Team K · Team results',
+}
 
 async function expectScreen(page: Page, path: string) {
   await page.goto(path)
   await page.waitForLoadState('networkidle')
+  await expect(page, path).toHaveTitle(`${TITLES[path]} · ImpactLoop`)
   await expect(page.getByRole('heading', { level: 1 }).first(), path).toBeVisible()
   await expect(page.getByText('Synthetic data', { exact: true }).first(), path).toBeVisible()
   // The current date shows on every screen and size; phones drop only its label (still read by screen readers).
@@ -56,6 +79,92 @@ test.describe('phone width', () => {
       expect(overflow, `${path} is ${overflow}px wider than the screen`).toBeLessThanOrEqual(1)
     })
   }
+
+  test('wide tables keep what readers need in view: the result under each intervention, the recommendation pinned, an account’s links under its name (UX-02)', async ({ page }) => {
+    /** Whether an element lies within the screen's width (a table that scrolls sideways can hold it off to the right). */
+    const across = async (target: Locator, what: string) => {
+      const box = (await target.boundingBox())!
+      expect(box.x, what).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width, what).toBeLessThanOrEqual(390)
+    }
+    // The end-to-end database holds no leadership summary, so a draft is served.
+    await serveDraftSummary(page)
+    await signIn(page, 'jordan')
+
+    // Interventions: the Current result column is for wider screens; on a phone each result sits under its intervention.
+    await page.goto('/interventions')
+    await expect(page.locator('main tbody tr').first()).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Current result' })).toHaveCount(0)
+    const tiers = page.locator('main tbody tr').getByText(/^Tier \d/).filter({ visible: true })
+    expect(await tiers.count()).toBe(await page.locator('main tbody tr').count())
+    for (const tier of (await tiers.all()).slice(0, 5)) await across(tier, 'a result is on screen')
+
+    // Leadership summary: Recommendation is pinned to the right edge, wherever the table is scrolled.
+    await page.goto('/summary')
+    const recommendation = page.getByRole('columnheader', { name: 'Recommendation', exact: true })
+    for (const left of [0, 120, 10_000]) {
+      await recommendation.locator('xpath=ancestor::table[1]/..').evaluate((box, x) => box.scrollTo({ left: x }), left)
+      await across(recommendation, `Recommendation, with the table scrolled to ${left}`)
+    }
+    // Scrolled to the end, the column before it keeps a gap from its rule, as the columns keep between them.
+    const gap = await recommendation.evaluate((th) => {
+      let right = 0
+      for (const cell of th.closest('table')!.querySelectorAll('tr > :nth-last-child(2)')) {
+        const range = document.createRange()
+        range.selectNodeContents(cell)
+        for (const r of range.getClientRects()) if (r.width) right = Math.max(right, r.right)
+      }
+      return th.getBoundingClientRect().left - right
+    })
+    expect(gap, 'the outcome change column runs into the rule of the pinned column').toBeGreaterThanOrEqual(12)
+
+    // Team results: the change column's header drops "(last quarter)" from view, and keeps it in its name.
+    await page.goto('/teams/C')
+    const change = page.getByRole('columnheader', { name: /^change since q\d \d{4}\s+\(last quarter\)$/i })
+    await expect(change).toBeVisible()
+    expect(await change.getByText('(last quarter)').evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(1)
+
+    // Administration: an account's links show under its name, and with the demo's one account the table fits the screen.
+    await signOut(page)
+    await signIn(page, 'riley')
+    await page.goto('/admin')
+    await expect(page.getByRole('columnheader', { name: 'Role', exact: true })).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Linked to' })).toHaveCount(0)
+    const avery = page.getByRole('row').filter({ hasText: ACCOUNT.avery.email })
+    await expect(avery.getByRole('cell').first()).toContainText('Steering committee · all units, unit level only')
+    await page.route('**/api/admin/users', async (route) => {
+      const response = await route.fetch()
+      const data = (await response.json()) as { users: { email: string }[] }
+      await route.fulfill({ response, json: { ...data, users: data.users.filter((u) => u.email === ACCOUNT.jordan.email) } })
+    })
+    await page.reload()
+    const table = page.getByRole('columnheader', { name: 'Role', exact: true }).locator('xpath=ancestor::table[1]')
+    await expect(table.getByRole('row')).toHaveCount(2)
+    const [wide, room] = await table.locator('xpath=..').evaluate((box) => [box.scrollWidth, box.clientWidth])
+    expect(wide, 'the accounts table scrolls sideways').toBeLessThanOrEqual(room)
+  })
+
+  test('on narrower phones too, each intervention and the result under it end within the screen, beside the pinned Team column (UX-02)', async ({ page }) => {
+    await signIn(page, 'jordan')
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto('/interventions')
+      const table = page.locator('main table')
+      await expect(table.locator('tbody tr').first()).toBeVisible()
+      // Every line of each Intervention cell, the result included, ends inside the box the table scrolls in.
+      const cut = await table.evaluate((t) => {
+        const edge = t.parentElement!.getBoundingClientRect().right
+        const out = new Set<string>()
+        for (const cell of t.querySelectorAll('tbody tr > td:first-of-type')) {
+          const range = document.createRange()
+          range.selectNodeContents(cell)
+          for (const r of range.getClientRects()) if (r.width && r.right > edge + 0.5) out.add(cell.textContent!.trim().slice(0, 60))
+        }
+        return [...out]
+      })
+      expect(cut, `at ${width} px, cut off at the screen's edge`).toEqual([])
+    }
+  })
 
   test('/ask puts the question box on the first screen, before the suggested questions', async ({ page }) => {
     await signIn(page, 'sam')
@@ -104,9 +213,33 @@ test.describe('narrow phone width', () => {
   test('the logo and the header actions share the first row', async ({ page }) => {
     await signIn(page, 'jordan')
     const logo = (await page.getByRole('link', { name: 'ImpactLoop home' }).boundingBox())!
-    const bell = (await page.getByRole('button', { name: /notices/i }).boundingBox())!
+    const bell = (await page.getByRole('button', { name: BELL }).boundingBox())!
     expect(Math.abs(bell.y + bell.height / 2 - (logo.y + logo.height / 2)), 'the bell sits on the logo row').toBeLessThan(8)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(overflow, `the page is ${overflow}px wider than the screen`).toBeLessThanOrEqual(1)
   })
+})
+
+test('an empty Home or Interventions list offers Log intervention as a secondary button, so the header keeps the one primary action (UX-25)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  // As for teams that have logged nothing yet: no recent results on Home, and an empty intervention list.
+  await page.route('**/api/dashboard', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), recent: [] } })
+  })
+  await page.route('**/api/interventions', (route) => route.fulfill({ json: { interventions: [] } }))
+  for (const [path, empty] of [
+    ['/', 'No results yet'],
+    ['/interventions', 'No interventions logged yet'],
+  ]) {
+    await page.goto(path)
+    const title = page.getByText(empty, { exact: true })
+    await expect(title, path).toBeVisible()
+    const inEmptyState = title.locator('..').getByRole('link', { name: 'Log intervention' })
+    await expect(inEmptyState, path).toHaveCount(1)
+    await expect(inEmptyState, path).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    // Gallup green (#009d4e) fills only the header's Log intervention.
+    const green = await page.getByRole('link', { name: 'Log intervention' }).evaluateAll((links) => links.filter((l) => getComputedStyle(l).backgroundColor === 'rgb(0, 157, 78)').length)
+    expect(green, path).toBe(1)
+  }
 })

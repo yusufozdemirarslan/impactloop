@@ -1,0 +1,93 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Corvane Bank · Contact Centers Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner" [selected]
+  - option "People manager"
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+  - link "Leadership summary":
+    - /url: /summary
+- button "Notices"
+- link "Log intervention":
+  - /url: /log
+- button "JE, Jordan Ellery, HR business partner": JE
+- main:
+  - paragraph: Ask ImpactLoop
+  - heading "Ask about your interventions" [level=1]
+  - paragraph: Answers cover the teams in your units and organization-wide playbook results. Please don’t type names.
+  - region "Conversation":
+    - paragraph: Hello Jordan. I can tell you whether a meaningful improvement followed an intervention, how complete it was, what has worked for similar teams, and summarize results for leaders. Fixed, tested rules produce every number and verdict; I explain them.
+    - article:
+      - paragraph: Tell me a joke about bankers.
+      - paragraph: You asked for a joke about bankers.
+      - paragraph: Why ImpactLoop does not answer this
+      - paragraph: ImpactLoop only handles engagement and intervention questions for teams in scope, so I can’t help with general jokes.
+      - paragraph: What you can ask instead
+      - paragraph: I can help with a team intervention result, a metric trend, a playbook view, or a leadership summary instead.
+      - text: Was this answer helpful?
+      - button "Helpful"
+      - button "Not helpful"
+      - button "Flag with a reason"
+      - text: Synthetic data
+    - text: Your question
+    - textbox "Your question":
+      - /placeholder: Ask about an intervention, a team, or the playbook
+    - button "Ask" [disabled]
+    - paragraph: Enter to ask · Shift+Enter for a new line
+    - paragraph
+  - button "New conversation"
+  - region "Suggested questions":
+    - heading "Suggested questions" [level=2]
+    - list:
+      - listitem:
+        - button "Did adding weekly one-on-ones reduce turnover on Team C?"
+      - listitem:
+        - button "Absenteeism changed on Team BB after work-schedule redesign. Did that make the difference?"
+      - listitem:
+        - button "How is weekly one-on-ones on Team UU going so far?"
+      - listitem:
+        - button "What has worked for similar teams to reduce turnover?"
+  - region "Your conversations":
+    - heading "Your conversations" [level=2]
+    - list:
+      - listitem:
+        - link "Did adding weekly one-on-ones reduce turnover on Team C? 1 question":
+          - /url: /ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65
+      - listitem:
+        - link "Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that? 1 question":
+          - /url: /ask?c=e3a6bbe2-645d-43dd-b7ab-47950da7139c
+      - listitem:
+        - link "Is the recognition routine on Team F working? 1 question":
+          - /url: /ask?c=786b7241-3528-455b-a717-7dcf0cc13c63
+      - listitem:
+        - link "Did workload rebalancing on Team D work? 1 question":
+          - /url: /ask?c=d86d6ba3-4386-45a0-be04-c938c7e22aea
+      - listitem:
+        - link "Did adding weekly one-on-ones reduce turnover on Team C? 1 question":
+          - /url: /ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743
+    - button "Show 3 more"
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

@@ -11,8 +11,8 @@ import { modesOf, startHere } from '../routes/read'
 import { dueBy, onAppDate } from '../routes/review'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
-import { checkExplanation, collectNumbers, isPrivacyProblem, teamsNamed } from './check'
-import { askerView, correctionsFor, currentAnswer, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, visibleTurn, withModes } from './history'
+import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, outsideScope, teamsNamed } from './check'
+import { askerView, correctionsFor, currentAnswer, earlierQuestions, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, visibleTurn, withModes } from './history'
 import { MeteredLlm } from './metered'
 
 const LIMIT_MESSAGE = "Ask is paused: this month's AI spending limit is reached. Every other screen still shows rule-based results."
@@ -76,22 +76,32 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const convId = conversationId && /^[a-f0-9-]{36}$/.test(conversationId) ? conversationId : randomUUID()
 
   // Earlier turns give context for follow-ups: the latest six the asker may see in this role, as they read now, so a
-  // conversation reopened after a role switch (D35) gives the AI nothing outside the scope (PRD Section 4).
-  const latest = (await s.db.agentQuery.findMany({ where: { conversationId: convId, userId: user.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 6 })).reverse()
+  // conversation reopened after a role switch (D35) gives the AI nothing outside the scope (PRD Section 4). A turn a
+  // reviewer retracted is left out entirely (FR-23), so the AI can never repeat the withdrawn answer.
+  const latest = (await s.db.agentQuery.findMany({ where: { conversationId: convId, userId: user.id, retracted: false }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 6 })).reverse()
   const corrections = await correctionsFor(s, latest)
   const view = askerView(engine, user, scope)
-  const history = latest.map((h) => ({ question: h.question, answerType: h.answerType, answer: currentAnswer(h, corrections) })).filter((h) => visibleTurn(h.question, h.answer, view))
+  const earlier = earlierQuestions(latest)
+  const history = latest.map((h) => ({ question: h.question, answerType: h.answerType, answer: currentAnswer(h, corrections) })).filter((h, i) => visibleTurn(h.question, h.answer, view, earlier.get(latest[i].id)))
   const historyKey = history.map((h) => `${normalizeQuestion(h.question)}>${(h.answer.verdicts ?? []).map((v) => v.interventionId).join(',')}`).join('|')
   const cacheKey = createHash('sha256')
     .update([normalizeQuestion(q), [...scope.teamIds].sort().join(','), user.role, st.dataRevision, PROMPT_VERSION, historyKey].join('#'))
     .digest('hex')
+  // Teams the asker named, in this question or in an earlier one of this conversation that this role shows: naming them
+  // back reveals nothing, as after a decline about Team CC its follow-up "Why not?" (D129). The tools still give no data
+  // outside the scope. The cache key holds those earlier questions.
+  const named = [...new Set([...history.map((h) => h.question), q].flatMap(teamsNamed))]
+  // A team outside the scope that the asker did not name, in words an answer shows: a privacy problem (FR-21, K10).
+  const outside = (text: string | null | undefined) => (text ? teamsNamed(text).filter((t) => !scope.teamIds.has(t) && !named.includes(t)) : [])
 
   // PRD Section 11: at the spending limit Ask pauses; every other screen keeps its rule-based results.
   if (s.llm instanceof MeteredLlm && (await s.llm.status()).paused) throw new AskError(503, LIMIT_MESSAGE, 'AI_UNAVAILABLE')
 
-  // FR-19: the same question, access and data return the stored answer.
+  // FR-19: the same question, access and data return the stored answer. One stored before the check read every word an
+  // answer shows (D122) is served again only while those words pass it, and is otherwise answered afresh (D130).
   const stored = await s.db.agentQuery.findFirst({ where: { cacheKey, fromCache: false, retracted: false, checkStatus: { not: 'withheld' } }, orderBy: { createdAt: 'desc' } })
-  if (stored) {
+  const reusable = (a: ReturnType<typeof currentAnswer>) => ![a.restatement, a.explanation, a.decline?.reason, a.decline?.alternative, a.clarifyingQuestion].flatMap(outside).length
+  if (stored && reusable(currentAnswer(stored))) {
     // A reviewer's correction travels with every copy, so the copy also reopens corrected (FR-23).
     const answer = currentAnswer(stored)
     const row = await s.db.agentQuery.create({
@@ -156,14 +166,19 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   let checkStatus: 'passed' | 'rewritten' | 'rule-based-only' | 'withheld' = 'passed'
   let explanation = final.explanation.trim()
   const allowedNumbers = [...collectNumbers(toolResults), ...collectNumbers(assembled.verdicts.map((v) => v.assessment))]
-  const named = teamsNamed(q)
-  const allowedTeams = [...new Set([...assembled.teamIds, ...assembled.verdicts.map((v) => v.teamId), ...[...scope.teamIds].filter((t) => named.includes(t))]), ...named.filter((t) => !scope.teamIds.has(t))]
-  const verdictAnswer = ['verdict', 'completion'].includes(final.answer_type)
-  const facts = verdictAnswer
-    ? { labels: assembled.verdicts.map((v) => v.assessment.label).filter((x): x is NonNullable<typeof x> => !!x), confidences: assembled.verdicts.map((v) => v.assessment.confidence).filter((x): x is NonNullable<typeof x> => !!x), tiers: assembled.verdicts.map((v) => v.assessment.tier) }
-    : undefined
+  // A decline or a clarifying question shows no results, so it may name any of the asker's own teams, as when it offers
+  // them instead ("You can ask about Team C or Team G"). Any answer may name a team the asker named (`named`); a team
+  // outside the scope that the asker did not name is still a privacy problem, and the answer is withheld (FR-21).
+  const showsNoResults = final.answer_type === 'decline' || final.answer_type === 'clarify'
+  const allowedTeams = [...new Set([...assembled.teamIds, ...assembled.verdicts.map((v) => v.teamId), ...[...scope.teamIds].filter((t) => showsNoResults || named.includes(t))]), ...named.filter((t) => !scope.teamIds.has(t))]
+  // A verdict's label, tier, confidence and the direction of each change (FR-21).
+  const facts = answerFacts(final.answer_type, assembled.verdicts)
+  // The model's other words that Ask shows: the restatement, and a decline's reason and alternative or a clarifying
+  // question. They state no results, so they may name the asker's own teams and any team the asker named, but a team
+  // outside the scope that the asker did not name is a privacy problem there too, and the answer is withheld (FR-21, K10).
+  const shownWords = [final.restatement, ...(final.answer_type === 'decline' ? [final.decline_reason, final.alternative] : []), ...(final.answer_type === 'clarify' ? [final.clarifying_question] : [])]
 
-  let problems = checkExplanation(explanation, allowedNumbers, allowedTeams, facts)
+  let problems = [...new Set([...checkExplanation(explanation, allowedNumbers, allowedTeams, facts), ...shownWords.flatMap(outside).map(outsideScope)])]
   if (problems.some(isPrivacyProblem) || assembled.privacyBreach) {
     checkStatus = 'withheld'
     notes.push('This answer was withheld because it may have shown information outside your scope or below the privacy minimum. A reviewer will check it.')
@@ -185,18 +200,20 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     }
   }
 
+  const withheld = checkStatus === 'withheld'
   const answer = {
     answerType: final.answer_type,
-    restatement: final.restatement,
-    explanation: checkStatus === 'withheld' ? null : explanation,
+    // A withheld answer keeps only a restatement that names no team outside the scope, and none of the model's other words.
+    restatement: withheld && outside(final.restatement).length ? '' : final.restatement,
+    explanation: withheld ? null : explanation,
     explanationSource: (checkStatus === 'rule-based-only' ? 'rule-based' : 'ai') as 'ai' | 'rule-based',
-    verdicts: checkStatus === 'withheld' ? [] : assembled.verdicts,
-    trend: checkStatus === 'withheld' ? null : assembled.trend,
-    playbook: checkStatus === 'withheld' ? null : assembled.playbook,
-    summary: checkStatus === 'withheld' ? null : assembled.summary,
+    verdicts: withheld ? [] : assembled.verdicts,
+    trend: withheld ? null : assembled.trend,
+    playbook: withheld ? null : assembled.playbook,
+    summary: withheld ? null : assembled.summary,
     library: assembled.library,
-    decline: final.answer_type === 'decline' ? { reason: final.decline_reason ?? 'ImpactLoop cannot answer that.', alternative: final.alternative ?? 'Ask about an intervention on one of your teams.' } : null,
-    clarifyingQuestion: final.answer_type === 'clarify' ? (final.clarifying_question ?? final.explanation) : null,
+    decline: !withheld && final.answer_type === 'decline' ? { reason: final.decline_reason ?? 'ImpactLoop cannot answer that.', alternative: final.alternative ?? 'Ask about an intervention on one of your teams.' } : null,
+    clarifyingQuestion: !withheld && final.answer_type === 'clarify' ? (final.clarifying_question ?? final.explanation) : null,
     notes,
     checkStatus,
     model,

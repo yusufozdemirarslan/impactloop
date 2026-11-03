@@ -1,0 +1,168 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Corvane Bank · Contact Centers Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner" [selected]
+  - option "People manager"
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+  - link "Leadership summary":
+    - /url: /summary
+- button "Notices"
+- link "Log intervention":
+  - /url: /log
+- button "JE, Jordan Ellery, HR business partner": JE
+- main:
+  - paragraph: Ask ImpactLoop
+  - heading "Ask about your interventions" [level=1]
+  - paragraph: Answers cover the teams in your units and organization-wide playbook results. Please don’t type names.
+  - region "Conversation":
+    - paragraph: Hello Jordan. I can tell you whether a meaningful improvement followed an intervention, how complete it was, what has worked for similar teams, and summarize results for leaders. Fixed, tested rules produce every number and verdict; I explain them.
+    - article:
+      - paragraph: Did adding weekly one-on-ones reduce turnover on Team C?
+      - paragraph: You asked whether weekly one-on-ones on Team C coincided with a meaningful change in voluntary turnover.
+      - region "Weekly one-on-ones on Team C":
+        - paragraph: Team C · Weekly one-on-ones
+        - paragraph: Verdict
+        - text: Tier 3 · Compared with similar teams
+        - heading "Meaningful improvement" [level=2]
+        - text: Moderate confidence
+        - paragraph: "Team C’s weekly one-on-ones are assessed as Meaningful improvement. Voluntary turnover fell 54.7 pp more than at 7 similar teams, consistent with the intervention coinciding with improvement. This is not proof. Confidence is Moderate because three of four after quarters are in. Next step: Expand to similar teams, or continue."
+        - paragraph: AI-written explanation of fixed results · passed the answer check
+        - paragraph: Focus item
+        - paragraph: Q05 Someone Cares About Me
+        - paragraph: Change relative to similar teams · likely range +0.23 to +0.69
+        - paragraph: "+0.46"
+        - paragraph: Meaningful improvement
+        - paragraph: Intended outcome
+        - paragraph: Voluntary turnover
+        - paragraph: Change relative to similar teams · likely range −102.3 to −7.1
+        - paragraph: −54.7 pp
+        - paragraph: Meaningful improvement
+        - paragraph: Why confidence was lowered
+        - list:
+          - listitem: Fewer than four after quarters (three of four so far)
+        - tablist "Chart measure":
+          - tab "Intended outcome" [selected]
+          - tab "Focus item"
+        - tabpanel "Intended outcome":
+          - figure "Voluntary turnover by quarter":
+            - text: Voluntary turnover by quarter
+            - table "Voluntary turnover by quarter, Team C and similar teams (combined average). The start is marked at Q1 '26. Baseline average 65.3%.":
+              - caption: Voluntary turnover by quarter, Team C and similar teams (combined average). The start is marked at Q1 '26. Baseline average 65.3%.
+              - rowgroup:
+                - row "Quarter Period Team C Similar teams":
+                  - columnheader "Quarter"
+                  - columnheader "Period"
+                  - columnheader "Team C"
+                  - columnheader "Similar teams"
+              - rowgroup:
+                - row "Q1 '25 Baseline 71.5% 52.8%":
+                  - rowheader "Q1 '25"
+                  - cell "Baseline"
+                  - cell "71.5%"
+                  - cell "52.8%"
+                - row "Q2 '25 Baseline 72.1% 33.3%":
+                  - rowheader "Q2 '25"
+                  - cell "Baseline"
+                  - cell "72.1%"
+                  - cell "33.3%"
+                - row "Q3 '25 Baseline 46.6% 37.1%":
+                  - rowheader "Q3 '25"
+                  - cell "Baseline"
+                  - cell "46.6%"
+                  - cell "37.1%"
+                - row "Q4 '25 Baseline 70.8% 26.9%":
+                  - rowheader "Q4 '25"
+                  - cell "Baseline"
+                  - cell "70.8%"
+                  - cell "26.9%"
+                - row "Q1 '26 After quarter 0.0% 60.6%":
+                  - rowheader "Q1 '26"
+                  - cell "After quarter"
+                  - cell "0.0%"
+                  - cell "60.6%"
+                - row "Q2 '26 After quarter 22.8% 43.7%":
+                  - rowheader "Q2 '26"
+                  - cell "After quarter"
+                  - cell "22.8%"
+                  - cell "43.7%"
+                - row "Q3 '26 After quarter 0.0% 15.6%":
+                  - rowheader "Q3 '26"
+                  - cell "After quarter"
+                  - cell "0.0%"
+                  - cell "15.6%"
+        - paragraph: Recommended next step
+        - paragraph: Expand to similar teams, or continue
+        - paragraph: Both headline measures improved against similar teams with Moderate confidence and no overlap. The manager and team decide.
+        - group: Caveats 4
+        - group: Show your work
+        - group: Discussion questions
+        - link "Open intervention":
+          - /url: /interventions/IL-1042
+      - text: Was this answer helpful?
+      - button "Helpful"
+      - button "Not helpful"
+      - button "Flag with a reason"
+      - text: Synthetic data
+    - text: Your question
+    - textbox "Your question":
+      - /placeholder: Ask about an intervention, a team, or the playbook
+    - button "Ask" [disabled]
+    - paragraph: Enter to ask · Shift+Enter for a new line
+    - paragraph
+  - button "New conversation"
+  - region "Suggested questions":
+    - heading "Suggested questions" [level=2]
+    - list:
+      - listitem:
+        - button "Did adding weekly one-on-ones reduce turnover on Team C?"
+      - listitem:
+        - button "Absenteeism changed on Team BB after work-schedule redesign. Did that make the difference?"
+      - listitem:
+        - button "How is weekly one-on-ones on Team UU going so far?"
+      - listitem:
+        - button "What has worked for similar teams to reduce turnover?"
+  - region "Your conversations":
+    - heading "Your conversations" [level=2]
+    - list:
+      - listitem:
+        - link "Did adding weekly one-on-ones reduce turnover on Team C? 1 question":
+          - /url: /ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65
+      - listitem:
+        - link "Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that? 1 question":
+          - /url: /ask?c=e3a6bbe2-645d-43dd-b7ab-47950da7139c
+      - listitem:
+        - link "Is the recognition routine on Team F working? 1 question":
+          - /url: /ask?c=786b7241-3528-455b-a717-7dcf0cc13c63
+      - listitem:
+        - link "Did workload rebalancing on Team D work? 1 question":
+          - /url: /ask?c=d86d6ba3-4386-45a0-be04-c938c7e22aea
+      - listitem:
+        - link "Did adding weekly one-on-ones reduce turnover on Team C? 1 question":
+          - /url: /ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743
+    - button "Show 3 more"
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

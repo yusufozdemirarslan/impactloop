@@ -1,13 +1,15 @@
-import { useEffect, useId, useState } from 'react'
-import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
+import { useId, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
-import { measureName, VERDICT_LABELS, type InterventionsDto, type InterventionView, type ShownIntervention } from '../types'
+import { measureName, VERDICT_LABELS, type InterventionsDto, type InterventionView, type ShownAssessment, type ShownIntervention } from '../types'
 import { useApi } from '../lib/api'
 import { formatShortDate, plural } from '../lib/format'
+import { inView } from '../lib/interventionViews'
 import { useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
+import { useDefaultsLeftOut, useUrlSearch, useWriteParams } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Card, Container, PageHeader, SearchField, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, Container, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { ConfidenceMeter, TierBadge, VerdictBadge } from '../components/ui/verdict'
 
@@ -18,22 +20,9 @@ const VIEWS: { value: View; label: string; empty: { title: string; text: string 
   { value: 'all', label: 'All', empty: { title: 'No interventions match these filters', text: 'Pick another intervention type.' } },
   { value: 'verdicts', label: 'With a verdict', empty: { title: 'No verdicts yet', text: 'None of these interventions has a verdict yet.' } },
   { value: 'waiting', label: 'No verdict yet', empty: { title: 'Nothing waiting for a verdict', text: 'Each of these interventions has a verdict, has stopped, or needs attention.' } },
-  { value: 'attention', label: 'Needs attention', empty: { title: 'Nothing needs attention', text: 'No check-ins are overdue, and none is marked not carried out or completion unknown.' } },
+  { value: 'attention', label: 'Needs attention', empty: { title: 'Nothing needs attention', text: 'No check-ins are overdue, none is marked not carried out or waits for a missing check-in, and no “Other” entry waits to be categorized.' } },
   { value: 'ended', label: 'Stopped or final', empty: { title: 'Nothing stopped or final', text: 'None of these interventions has stopped or reached its final verdict, which arrives with the fourth after quarter.' } },
 ]
-
-const WAITING: string[] = ['descriptive', 'not-reportable', 'unreliable']
-const ATTENTION: string[] = ['completion-unknown', 'not-carried-out']
-
-function inView(iv: ShownIntervention, v: View) {
-  const a = iv.assessment
-  if (v === 'verdicts') return a.state === 'verdict' && !a.paused
-  // While reviewers pause verdicts, results show without a label, so they count as waiting.
-  if (v === 'waiting') return WAITING.includes(a.state) || (a.state === 'verdict' && !!a.paused)
-  if (v === 'attention') return ATTENTION.includes(a.state) || iv.overdue > 0
-  if (v === 'ended') return iv.status !== 'Active'
-  return true
-}
 
 export default function InterventionsPage() {
   const state = useApi<InterventionsDto>('/interventions')
@@ -47,7 +36,8 @@ export default function InterventionsPage() {
 function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   const { user, meta } = useAuth()
   const isHrbp = user.role === 'hrbp'
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
+  const write = useWriteParams()
   const panelId = useId()
 
   // Filter options come from the list itself: units by name, types in menu order with "Other" last.
@@ -66,33 +56,35 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   // While reviewers pause verdicts there are no labels, so there is no result filter either.
   const paused = meta.modes.pauseVerdicts
   const result = (!paused && VERDICT_LABELS.find((l) => l === params.get('result'))) || 'all'
+  // A value the list does not offer, from an old or edited link, reads as all and leaves the address, as all does (B24).
+  useDefaultsLeftOut({ view: view.value === 'all', unit: unit === 'all', type: type === 'all', result: result === 'all' })
   const searchable = new Set(rows.map((iv) => iv.teamId)).size > TEAM_SEARCH_ABOVE
-  // The box keeps its own text and copies it to the URL: the router applies URL changes later, so a box
-  // bound straight to the URL could drop keystrokes.
-  const [team, setTeam] = useState(() => (searchable ? (params.get('team') ?? '') : ''))
-  // The box's own edits replace the history entry; a link (such as the main navigation) or Back and Forward can change
-  // ?team= while the list stays open, and the box follows those.
-  const location = useLocation()
-  const navigation = useNavigationType()
-  useEffect(() => {
-    if (navigation !== 'REPLACE') setTeam(searchable ? (new URLSearchParams(location.search).get('team') ?? '') : '')
-  }, [location.key, location.search, navigation, searchable])
+  // The box keeps its own text, which reaches ?team= once typing pauses (UX-16), or as the box loses focus, so a search
+  // typed just before following a link is there on Back (UX-07); a link, Back or Forward that changes ?team= while the
+  // list stays open puts its search in the box (src/lib/urlState.ts).
+  const search = useUrlSearch('team', searchable)
+  const team = search.text
   // R-11: how the list is narrowed, once when it opens and on each change; never the typed team, only whether a search is in use.
-  useTrack({ event: 'interventions_filtered', view: view.value, result, type, searched: team.trim() !== '' })
-  const setParam = (key: 'view' | 'unit' | 'type' | 'result' | 'team', value: string) => {
-    // Build on the live URL: the router's copy can lag a render behind a quick second change.
-    const next = new URLSearchParams(window.location.search)
-    if (value === 'all' || value === '') next.delete(key)
-    else next.set(key, value)
-    setParams(next, { replace: true })
+  // A view counts once it has held for 800 ms, so arrowing through the tabs counts only the one the list settles on (UX-21).
+  useTrack({ event: 'interventions_filtered', view: view.value, result, type, searched: team.trim() !== '' }, { settleMs: 800 })
+  // Each change replaces the history entry and leaves "all" out of the address (UX-07).
+  const setParam = (key: 'view' | 'unit' | 'type' | 'result', value: string) => write({ [key]: value === 'all' ? null : value })
+  // The reader's own changes to the filters and the search, which the status line under them reads out (A11Y-06). The
+  // view tabs announce themselves.
+  const [edits, setEdits] = useState(0)
+  const edited = () => setEdits((n) => n + 1)
+  const filter = (key: 'unit' | 'type' | 'result', value: string) => {
+    edited()
+    setParam(key, value)
   }
   const searchTeam = (v: string) => {
-    setTeam(v)
-    setParam('team', v.trim())
+    edited()
+    search.type(v)
   }
   const showAll = () => {
-    setTeam('')
-    setParams({}, { replace: true })
+    edited()
+    search.clear()
+    write({ view: null, unit: null, type: null, result: null, team: null })
   }
 
   // A menu type also takes in the "Other" entries categorized as it, as the playbook groups them (FR-01); entries logged
@@ -102,6 +94,12 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   const shown = filtered.filter((iv) => inView(iv, view.value))
   const filtering = unit !== 'all' || type !== 'all' || result !== 'all' || team.trim() !== ''
   const emptyText = filtering ? 'Change or clear the filters above, or show every intervention.' : view.empty.text
+  // What the status line reads once the reader's changes settle: how many interventions show, or the empty state's title.
+  const status = shown.length ? `${plural(shown.length, 'intervention')} shown` : view.empty.title
+  // Show all interventions leaves with the empty state it sits in: focus goes to the first intervention now listed in its
+  // place (A11Y-01).
+  const results = useRef<HTMLDivElement>(null)
+  useFocusHandoff(shown.length === 0, { onClose: () => results.current?.querySelector<HTMLElement>('tbody a') })
 
   return (
     <Container>
@@ -121,9 +119,10 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
         <EmptyState
           title="No interventions logged yet"
           text="Interventions your teams log appear here with whether they were carried out and their current result."
+          // Secondary, as the header's Log intervention is the screen's one primary action (UX-25).
           action={
             user.screens.includes('log') ? (
-              <ButtonLink to="/log" size="sm">
+              <ButtonLink to="/log" variant="secondary" size="sm">
                 <Plus className="h-4 w-4" aria-hidden /> Log intervention
               </ButtonLink>
             ) : undefined
@@ -144,30 +143,32 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
               />
             </div>
             {/* On phones the filters stack at full width. */}
-            <div className="flex w-full flex-wrap gap-4 pb-2 sm:w-auto">
-              {searchable && <SearchField label="Team" value={team} onChange={searchTeam} placeholder="For example, Team C" className="w-full sm:w-52" />}
+            <div className="flex w-full flex-wrap gap-4 sm:w-auto">
+              {searchable && <SearchField label="Team" value={team} onChange={searchTeam} onBlur={search.flush} placeholder="For example, Team C" className="w-full sm:w-52" />}
               {!paused && (
                 <Select
                   label="Result"
                   value={result}
-                  onChange={(v) => setParam('result', v)}
+                  onChange={(v) => filter('result', v)}
                   options={[{ value: 'all', label: 'All results' }, ...VERDICT_LABELS.map((l) => ({ value: l, label: l }))]}
                   className="w-full sm:w-56"
                 />
               )}
               {isHrbp && (
-                <Select label="Unit" value={unit} onChange={(v) => setParam('unit', v)} options={[{ value: 'all', label: 'All units' }, ...units.map((u) => ({ value: u, label: u }))]} className="w-full sm:w-48" />
+                <Select label="Unit" value={unit} onChange={(v) => filter('unit', v)} options={[{ value: 'all', label: 'All units' }, ...units.map((u) => ({ value: u, label: u }))]} className="w-full sm:w-48" />
               )}
               <Select
                 label="Intervention type"
                 value={type}
-                onChange={(v) => setParam('type', v)}
+                onChange={(v) => filter('type', v)}
                 options={[{ value: 'all', label: 'All types' }, ...types.map((t) => ({ value: t, label: t }))]}
                 className="w-full sm:w-56"
               />
             </div>
           </div>
-          <div {...tabPanelProps(panelId, view.value)}>
+          {/* Outside the panel, so it stays put while the table and the empty state swap. */}
+          <FilterStatus text={status} edits={edits} />
+          <div ref={results} {...tabPanelProps(panelId, view.value)}>
             {shown.length === 0 ? (
               <EmptyState
                 className="mt-6"
@@ -180,15 +181,20 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                 }
               />
             ) : (
-              <Card className="mt-6">
+              // An open table under the header rule, as on Gallup News: no frame, only rules between rows.
+              <Card className="mt-6 border-0">
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[960px] text-left text-sm">
-                    <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
+                  <table className="w-full min-w-240 text-left text-sm">
+                    <thead className="border-b border-ink align-bottom text-xs text-ink">
                       <tr>
-                        <th scope="col" className="px-6 py-3 font-semibold">
+                        {/* On phones the pinned Team column takes only its names' width and the Intervention column the rest
+                            of the screen, so each intervention, and the result under it, stays in view at any phone width
+                            (9rem: the page's gutters and the widest Team column, less the cell's right padding, with a few
+                            pixels to spare); the other columns take the rest of the table's width. */}
+                        <th scope="col" className="sticky left-0 z-10 bg-canvas py-3 pl-0 pr-3 font-semibold max-sm:w-px max-sm:shadow-edge-r">
                           Team
                         </th>
-                        <th scope="col" className="px-3 py-3 font-semibold">
+                        <th scope="col" className="px-3 py-3 font-semibold max-sm:w-[calc(100vw-9rem)]">
                           Intervention
                         </th>
                         <th scope="col" className="px-3 py-3 font-semibold">
@@ -200,66 +206,62 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                         <th scope="col" className="px-3 py-3 font-semibold">
                           Carried out?
                         </th>
-                        <th scope="col" className="px-3 py-3 font-semibold">
+                        {/* Phones show the result under the intervention's name instead (UX-02). */}
+                        <th scope="col" className="px-3 py-3 font-semibold max-sm:hidden">
                           Current result
                         </th>
-                        <th scope="col" className="hidden px-6 py-3 font-semibold xl:table-cell">
+                        <th scope="col" className="hidden py-3 pl-3 pr-0 font-semibold xl:table-cell">
                           Confidence
                         </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
                       {shown.map((iv) => (
-                        <tr key={iv.id} className="align-top hover:bg-surface-raised">
-                          <td className="px-6 py-4">
+                        <tr key={iv.id} className="align-top">
+                          {/* The row's header (A11Y-05). On phones the table scrolls sideways under this pinned Team column. */}
+                          <th scope="row" className="sticky left-0 z-10 bg-canvas py-4 pl-0 pr-3 text-left font-normal max-sm:shadow-edge-r">
                             <span className="whitespace-nowrap font-semibold text-ink">{iv.teamName}</span>
-                            <div className="text-[12px] text-muted">{iv.unitName}</div>
-                          </td>
+                            <div className="whitespace-nowrap text-xs text-muted">{iv.unitName}</div>
+                          </th>
                           <td className="px-3 py-4">
                             <Link to={`/interventions/${iv.id}`} className="font-semibold">
                               {iv.typeLabel}
                             </Link>
-                            <div className="text-[12px] text-muted">
-                              {iv.id} · {iv.status}
+                            <div className="text-xs text-muted">
+                              <span translate="no">{iv.id}</span> · {iv.status}
                             </div>
                             {iv.playbookCategory && (
-                              <div className="text-[12px] text-muted">
+                              <div className="text-xs text-muted">
                                 {iv.loggedDuringUse ? `Categorized as ${iv.playbookCategory}; logged during use, so not in the playbook` : `In the playbook as ${iv.playbookCategory}`}
                               </div>
                             )}
+                            {/* Phones show the result here, under the name, instead of in its own column far off-screen (UX-02).
+                                Its labels wrap, as on Ask, so it never needs more width than the screen leaves it. */}
+                            <div className="mt-2 sm:hidden [&_span]:whitespace-normal">
+                              <ResultBlock a={iv.assessment} />
+                            </div>
                           </td>
-                          <td className="px-3 py-4 text-ink-soft">
+                          <td className="px-3 py-4 text-ink">
                             {measureName(iv.focusItem)}
-                            <div className="text-[13px]">{measureName(iv.outcome)}</div>
+                            <div className="mt-1.5 text-sm text-ink-soft">{measureName(iv.outcome)}</div>
                           </td>
-                          <td className="tabular px-3 py-4 text-ink-soft">
+                          <td className="tabular px-3 py-4 text-ink">
                             <span className="whitespace-nowrap">{formatShortDate(iv.startDate)}</span>
-                            {iv.loggedDate !== iv.startDate && <div className="text-[12px] text-muted">Logged {formatShortDate(iv.loggedDate)}</div>}
+                            {iv.loggedDate !== iv.startDate && <div className="whitespace-nowrap text-xs text-muted">Logged {formatShortDate(iv.loggedDate)}</div>}
                           </td>
-                          <td className="px-3 py-4 text-ink-soft">
+                          <td className="px-3 py-4 text-ink">
                             {iv.status === 'Stopped' ? 'Stopped by the team' : iv.assessment.completion}
                             {iv.overdue > 0 && (
-                              <div className="text-[12px] font-semibold text-caution">
+                              <div className="text-xs font-semibold text-caution">
                                 {plural(iv.overdue, 'check-in')} overdue
                               </div>
                             )}
                           </td>
-                          <td className="px-3 py-4">
-                            <VerdictBadge a={iv.assessment} size="sm" />
-                            <div className="mt-1">
-                              <TierBadge a={iv.assessment} />
-                            </div>
-                            {/* A verdict's next step, as on Home, so the list shows what to expand or stop without opening each row (F-05). */}
-                            {iv.assessment.state === 'verdict' && <div className="mt-1.5 max-w-56 text-[12px] leading-snug text-ink-soft">Next step: {iv.assessment.nextStep}</div>}
-                            {/* Narrower screens fold the confidence column in here, so it always shows with the verdict. */}
-                            {iv.assessment.confidence && (
-                              <div className="mt-1.5 xl:hidden">
-                                <ConfidenceMeter confidence={iv.assessment.confidence} />
-                              </div>
-                            )}
+                          <td className="px-3 py-4 max-sm:hidden">
+                            <ResultBlock a={iv.assessment} />
                           </td>
-                          <td className="hidden px-6 py-4 xl:table-cell">
-                            {iv.assessment.confidence ? <ConfidenceMeter confidence={iv.assessment.confidence} /> : <span className="text-[12px] text-muted">No verdict</span>}
+                          <td className="hidden py-4 pl-3 pr-0 xl:table-cell">
+                            {iv.assessment.confidence ? <ConfidenceMeter confidence={iv.assessment.confidence} size="sm" /> : <span className="text-xs text-muted">No verdict</span>}
                           </td>
                         </tr>
                       ))}
@@ -272,5 +274,28 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
         </>
       )}
     </Container>
+  )
+}
+
+/**
+ * A row's current result: its verdict or state, tier, next step and confidence. The Current result column shows it from
+ * 640 px; phones show it under the intervention's name (UX-02).
+ */
+function ResultBlock({ a }: { a: ShownAssessment }) {
+  return (
+    <>
+      <VerdictBadge a={a} size="sm" />
+      <div className="mt-1">
+        <TierBadge a={a} />
+      </div>
+      {/* A verdict's next step, as on Home, so the list shows what to expand or stop without opening each row (F-05). */}
+      {a.state === 'verdict' && <div className="mt-1.5 max-w-56 text-xs leading-snug text-ink-soft">Next step: {a.nextStep}</div>}
+      {/* Narrower screens fold the confidence column in here, so it always shows with the verdict. */}
+      {a.confidence && (
+        <div className="mt-1.5 xl:hidden">
+          <ConfidenceMeter confidence={a.confidence} size="sm" />
+        </div>
+      )}
+    </>
   )
 }

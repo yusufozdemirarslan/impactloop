@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { InterventionChart } from '../../shared/types'
 import { beforeAfterTable, chartValue, trendTable, verdictTable } from '../../src/lib/chartTables'
+import { formatNumber } from '../../src/lib/format'
 
 const chart: InterventionChart = {
   measure: 'turnover',
@@ -29,6 +30,19 @@ describe('chart tables (R-17)', () => {
     expect(chartValue(18.02, 1, '%')).toBe('18.0%')
     expect(chartValue(0, 0)).toBe('0')
     for (const gap of [null, undefined, 'x']) expect(chartValue(gap, 1, '%')).toBe('Not reportable')
+  })
+
+  it('separate thousands, as in the weekly work-completed chart, and give a negative the minus sign of ranges (UX-15)', () => {
+    expect(chartValue(4405, 0)).toBe('4,405')
+    expect(chartValue(12345.678, 1, '%')).toBe('12,345.7%')
+    expect(trendTable({ label: 'Team C Work completed by week', seriesLabel: 'Team C', data: [{ label: '10-12', value: 4405 }], decimals: 0, suffix: '' }).rows).toEqual([{ header: '10-12', cells: ['4,405'] }])
+    expect(formatNumber(-1.5, 1)).toBe('−1.5')
+    expect(formatNumber(-0, 2)).toBe('0.00')
+    expect(formatNumber(1234.5, 2)).toBe('1,234.50')
+    expect(formatNumber(1234567, 0)).toBe('1,234,567')
+    // The digits are toFixed's, as on every other screen: Intl.NumberFormat would round these two up.
+    expect(formatNumber(4.425, 2)).toBe('4.42')
+    expect(chartValue(1.005, 2)).toBe('1.00')
   })
 
   it('give a before/after chart one row per plotted quarter, with similar teams only when the chart draws them', () => {

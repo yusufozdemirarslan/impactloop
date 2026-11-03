@@ -1,15 +1,21 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleMinus, CircleX, Clock, EyeOff, LoaderCircle } from 'lucide-react'
-import { LOCK_DAYS, MAX_FUTURE_START_DAYS, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
+import { ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleMinus, CircleX, EyeOff, LoaderCircle } from 'lucide-react'
+import { LOCK_DAYS, MAX_FUTURE_START_DAYS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, formatShortDate, plural } from '../lib/format'
-import { logLink } from '../lib/logLink'
+import { logLink, type LogLinkState } from '../lib/logLink'
+import { useWide } from '../lib/media'
 import { useTrack } from '../lib/metrics'
+import { useUnsavedChanges } from '../lib/unsaved'
+import { useUrlChoice } from '../lib/urlState'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, Select, SuppressedPanel, Tabs, TextLink, cx, tabPanelProps } from '../components/ui/primitives'
-import { EmptyState, ErrorState, Loadable } from '../components/ui/states'
+import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
+import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, Select, SuppressedPanel, Tabs, TextLink, cx, tabPanelProps, useFocusHandoff } from '../components/ui/primitives'
+import { EmptyState, Loadable } from '../components/ui/states'
+import { NotAvailable } from '../components/layout/RoleGate'
+import NotFoundPage from './NotFoundPage'
 import { useToast } from '../components/ui/Toast'
 import { CaveatsList, DiscussionQuestions, NextStepCard, ShowYourWork, VerdictCard } from '../components/ui/verdict'
 import { BeforeAfterChart } from '../components/charts/charts'
@@ -17,8 +23,10 @@ import { BeforeAfterChart } from '../components/charts/charts'
 type CheckIn = InterventionDetailDto['checkIns'][number]
 type HistoryEntry = InterventionDetailDto['history'][number]
 
-const fieldClass = 'flex flex-col gap-1 text-[13px] font-semibold text-ink-soft'
-const inputClass = 'h-10 rounded-sm border border-line-strong bg-canvas px-3 text-sm font-normal text-ink focus:border-brand-strong'
+// Gallup's field, as Select and SearchField draw it (red while it has a problem); 16 px text on phones so the browser
+// does not zoom in.
+const fieldClass = 'flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft'
+const inputClass = 'h-11 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand aria-[invalid=true]:border-danger sm:h-10 sm:text-sm'
 
 /** FR-05 to FR-10 and FR-14: one intervention's result, chart, next step and history. */
 export default function InterventionDetailPage() {
@@ -31,15 +39,10 @@ function InterventionLoader({ id }: { id: string }) {
   const state = useApi<InterventionDetailDto>(`/interventions/${encodeURIComponent(id)}`)
   // R-11: one verdict view per opened page, once it has loaded; the server looks up what it showed and keeps no id.
   useTrack(state.data ? { event: 'verdict_viewed', source: 'detail', interventionId: state.data.intervention.id } : null)
-  if (state.error && (state.error.status === 403 || state.error.status === 404))
-    return (
-      <Container className="py-10">
-        <ErrorState error={state.error} />
-        <TextLink to="/interventions" className="mt-4">
-          Back to interventions
-        </TextLink>
-      </Container>
-    )
+  // An id that does not exist, or one outside the scope, gets Page not found or Not available, as the server answers its
+  // address (E2E-04).
+  if (state.error?.status === 404) return <NotFoundPage />
+  if (state.error?.status === 403) return <NotAvailable reason={state.error.message} />
   return (
     <Loadable state={state} label="Loading intervention">
       {(d) => <InterventionDetail d={d} reload={state.reload} />}
@@ -57,113 +60,169 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
   const expand = a.expansionQualifies && loggable && user.screens.includes('log') && meta.teams.length > 1
   const [panel, setPanel] = useState<'correct' | 'stop' | null>(null)
   const active = iv.status === 'Active'
-  const toggle = (p: 'correct' | 'stop') => setPanel((current) => (current === p ? null : p))
+  // The panels act on an active intervention: a confirmed stop closes its panel once the page shows the stopped result.
+  const shown = active ? panel : null
+  // Correct's and Stop intervention's buttons, the panel last opened, and the result.
+  const panelButtons = { correct: useRef<HTMLButtonElement>(null), stop: useRef<HTMLButtonElement>(null) }
+  const opened = useRef<'correct' | 'stop'>('correct')
+  const result = useRef<HTMLDivElement>(null)
+  // Cancel, Keep it running and a saved correction close the panel: focus goes back to the button that opened it. A
+  // confirmed stop removes both buttons, and focus goes to the result's title, which now reads Stopped (A11Y-01).
+  useFocusHandoff(shown !== null, { onClose: () => panelButtons[opened.current].current, fallback: () => result.current?.querySelector('h2') })
+  const toggle = (p: 'correct' | 'stop') => {
+    opened.current = p
+    setPanel((current) => (current === p ? null : p))
+  }
   const finish = () => {
     setPanel(null)
     reload()
   }
 
+  // Each part is built once, and the layout for the screen's width places it (A11Y-08). Crossing 1024 px, as when a tablet
+  // turns, draws the parts afresh, with their sections closed.
+  const wide = useWide()
+  // Not reportable: the privacy panel states the reason, so the card does not repeat it (as on Ask).
+  const verdict = <VerdictCard ref={result} a={a.state === 'not-reportable' ? { ...a, missing: [] } : a} source="rule-based" />
+  const chart = <HeadlineChart d={d} />
+  const nextStep = (
+    <NextStepCard
+      a={a}
+      action={
+        expand ? (
+          // An "Other" entry's short name goes in router state, out of the address (UX-23). With two teams, the
+          // intervention's own and one more, there is one other team to log it for.
+          <TextLink to={logLink({ type: iv.type, focus: iv.focusItem, outcome: iv.outcome })} state={iv.otherName ? ({ name: iv.otherName } satisfies LogLinkState) : undefined}>
+            {meta.teams.length === 2 ? 'Log the same intervention for another team' : 'Log the same intervention for more teams'}
+          </TextLink>
+        ) : undefined
+      }
+    />
+  )
+  const details = <DetailsCard d={d} />
+  // The collapsed sections, in two ruled lists: the main column's, under the chart, and the side column's.
+  const work = (
+    <>
+      <Disclosure eyebrow="Show your work" title="Data, method and rules behind this result">
+        <ShowYourWork a={a} />
+      </Disclosure>
+      <Disclosure eyebrow="Change history" title={d.history.length ? `${plural(d.history.length, 'change')} since logging` : 'No changes since logging'}>
+        <HistoryList history={d.history} />
+      </Disclosure>
+    </>
+  )
+  const side = (
+    <>
+      <Disclosure eyebrow="Completion check-ins" title={checkInSummary(d)} flush>
+        <CheckInList d={d} />
+      </Disclosure>
+      {a.caveats.length > 0 && (
+        <Disclosure eyebrow="Caveats" title={`${plural(a.caveats.length, 'limit')} to keep in mind`}>
+          <CaveatsList a={a} />
+        </Disclosure>
+      )}
+      {d.discussion && (
+        <Disclosure eyebrow="Discussion questions" title={<>For the team review on <span translate="no">{d.discussion.item.id}</span> {d.discussion.item.name}</>}>
+          <DiscussionQuestions discussion={d.discussion} reviewQuestions={meta.reviewQuestions} notice={meta.gallupNotice} />
+        </Disclosure>
+      )}
+    </>
+  )
+
   return (
     <Container className="pb-16">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 pt-8 text-[13px] text-muted">
-        <Link to="/interventions">Interventions</Link>
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 pt-8 text-sm text-muted">
+        <Link to="/interventions" className="inline-flex min-h-6 items-center">
+          Interventions
+        </Link>
         <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-        <span aria-current="page">{iv.id}</span>
+        <span aria-current="page" translate="no">{iv.id}</span>
       </nav>
       <header className="flex flex-wrap items-end justify-between gap-6 pb-8 pt-4">
-        <div className="max-w-3xl">
+        <div className="min-w-0 max-w-3xl">
           <Eyebrow tone="brand">
             {d.team.function} · {d.team.unitName}
           </Eyebrow>
-          <h1 className="mt-2 font-serif text-[32px] font-normal leading-[1.1] sm:text-[40px]">
+          <h1 className="mt-2 break-words font-serif text-3xl leading-display sm:text-4xl">
             {iv.typeLabel} on {d.team.name}
           </h1>
-          <p className="mt-3 text-[16px] text-ink-soft">
+          <p className="mt-3 text-balance text-lg font-light text-ink">
             Focus item <strong className="font-semibold text-ink">{measureName(iv.focusItem)}</strong> · Intended outcome{' '}
             <strong className="font-semibold text-ink">{measureName(iv.outcome).toLowerCase()}</strong> · Started {formatDate(iv.startDate)}
           </p>
         </div>
         {active && (
           <div className="no-print flex flex-wrap items-center gap-3">
-            <Button variant="secondary" onClick={() => toggle('correct')} aria-expanded={panel === 'correct'}>
+            <Button ref={panelButtons.correct} variant="secondary" onClick={() => toggle('correct')} aria-expanded={shown === 'correct'} className="aria-expanded:bg-surface">
               Correct
             </Button>
-            <Button variant="secondary" onClick={() => toggle('stop')} aria-expanded={panel === 'stop'}>
+            <Button ref={panelButtons.stop} variant="secondary" onClick={() => toggle('stop')} aria-expanded={shown === 'stop'} className="aria-expanded:bg-surface">
               Stop intervention
             </Button>
           </div>
         )}
       </header>
 
-      {panel === 'correct' && <CorrectForm iv={iv} onDone={finish} onCancel={() => setPanel(null)} />}
-      {panel === 'stop' && <StopForm iv={iv} onDone={finish} onCancel={() => setPanel(null)} />}
+      {shown === 'correct' && <CorrectForm iv={iv} onDone={finish} onCancel={() => setPanel(null)} />}
+      {/* A confirmed stop keeps its panel, busy, until the page shows the stopped result. */}
+      {shown === 'stop' && <StopForm iv={iv} onDone={reload} onCancel={() => setPanel(null)} />}
 
-      {/* Wider screens keep the approved two columns. Phones read verdict, next step, chart and details, then the collapsed sections. */}
-      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-        <div className="contents lg:block lg:space-y-8">
-          <div className="order-1">
-            {/* Not reportable: the privacy panel states the reason, so the card does not repeat it (as on Ask). */}
-            <VerdictCard a={a.state === 'not-reportable' ? { ...a, missing: [] } : a} source="rule-based" />
+      {wide ? (
+        // Wider screens keep the approved two columns.
+        <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+          <div className="space-y-8">
+            {verdict}
+            {chart}
+            <div className="divide-y divide-line border-y border-line">{work}</div>
           </div>
-          {(a.state === 'not-reportable' || d.charts.length > 0) && (
-            <div className="order-3">
-              <HeadlineChart d={d} />
-            </div>
-          )}
-          <div className="order-6 space-y-4">
-            <Disclosure eyebrow="Show your work" title="Data, method and rules behind this result">
-              <ShowYourWork a={a} />
-            </Disclosure>
-            <Disclosure eyebrow="Change history" title={d.history.length ? `${plural(d.history.length, 'change')} since logging` : 'No changes since logging'}>
-              <HistoryList history={d.history} />
-            </Disclosure>
+          <aside className="space-y-6">
+            {nextStep}
+            {details}
+            <div className="divide-y divide-line border-y border-line">{side}</div>
+          </aside>
+        </div>
+      ) : (
+        // Phones read one column in the order shown, which Tab and screen readers follow too (A11Y-08): verdict, next step,
+        // chart and details, then the collapsed sections as one ruled list, the side column's first.
+        <div className="flex flex-col gap-8">
+          {verdict}
+          {nextStep}
+          {chart}
+          {details}
+          <div className="divide-y divide-line border-y border-line">
+            {side}
+            {work}
           </div>
         </div>
-        <aside className="contents lg:block lg:space-y-6">
-          <div className="order-2">
-            <NextStepCard
-              a={a}
-              action={expand ? <TextLink to={logLink({ type: iv.type, focus: iv.focusItem, outcome: iv.outcome, name: iv.otherName })}>Log the same intervention for more teams</TextLink> : undefined}
-            />
-          </div>
-          <div className="order-4">
-            <DetailsCard d={d} />
-          </div>
-          <div className="order-5 space-y-4">
-            <Disclosure eyebrow="Completion check-ins" title={checkInSummary(d)} flush>
-              <CheckInList d={d} />
-            </Disclosure>
-            {a.caveats.length > 0 && (
-              <Disclosure eyebrow="Caveats" title={`${plural(a.caveats.length, 'limit')} to keep in mind`}>
-                <CaveatsList a={a} />
-              </Disclosure>
-            )}
-            {d.discussion && (
-              <Disclosure eyebrow="Discussion questions" title={`For the team review on ${d.discussion.item.id} ${d.discussion.item.name}`}>
-                <DiscussionQuestions discussion={d.discussion} reviewQuestions={meta.reviewQuestions} notice={meta.gallupNotice} />
-              </Disclosure>
-            )}
-          </div>
-        </aside>
-      </div>
+      )}
     </Container>
   )
 }
 
-/** The approved side-column card: what was logged (FR-02), the completion the rules found, and the status. */
+/** The side column's details: what was logged (FR-02), the completion the rules found, and the status. */
 function DetailsCard({ d }: { d: InterventionDetailDto }) {
   const { user } = useAuth()
   const iv = d.intervention
   const loggedAfter = daysBetween(iv.startDate, iv.loggedDate)
   return (
-    <Card className="p-6">
-      <Eyebrow className="mb-4">Intervention details</Eyebrow>
+    // Open, not boxed: a serif title over its key-value grid, between the callout and the ruled list.
+    <Card className="!border-0 p-6">
+      <h2 className="mb-4 font-serif text-xl font-semibold leading-tight text-ink">Intervention details</h2>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
-        <KeyValue label="Team">{user.screens.includes('teams') ? <Link to={`/teams/${d.team.id}`}>{d.team.name}</Link> : d.team.name}</KeyValue>
+        {/* The link takes 2 px of padding, as a TextLink does, so its target is at least 24 px tall (E2E-14); the negative
+            margin keeps its text in line with the Owner beside it. */}
+        <KeyValue label="Team">
+          {user.screens.includes('teams') ? (
+            <Link to={`/teams/${d.team.id}`} className="-my-0.5 inline-block py-0.5">
+              {d.team.name}
+            </Link>
+          ) : (
+            d.team.name
+          )}
+        </KeyValue>
         <KeyValue label="Owner">{iv.owner}</KeyValue>
         <KeyValue label="Logged">
           {formatShortDate(iv.loggedDate)}
-          {loggedAfter > 0 && <span className="block text-[12px] text-muted">{plural(loggedAfter, 'day')} after start</span>}
+          {loggedAfter > 0 && <span className="block text-xs text-muted">{plural(loggedAfter, 'day')} after start</span>}
         </KeyValue>
         <KeyValue label="Check-in interval">Every {iv.checkInWeeks} weeks</KeyValue>
         <KeyValue label="Completion">{iv.assessment.completion}</KeyValue>
@@ -173,19 +232,26 @@ function DetailsCard({ d }: { d: InterventionDetailDto }) {
   )
 }
 
-/** A collapsed card for secondary detail, styled like a card header. */
+/**
+ * A collapsed row for secondary detail; the rows of a group share Gallup-style rules instead of boxes. Its short label is
+ * also a heading for screen readers, outside the summary, whose content is read as one button, so heading navigation
+ * finds the section (A11Y-05).
+ */
 function Disclosure({ eyebrow, title, children, flush = false }: { eyebrow: string; title: ReactNode; children: ReactNode; flush?: boolean }) {
   return (
-    <details className="group rounded-sm border border-line bg-canvas">
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0">
-          <span className="eyebrow block">{eyebrow}</span>
-          <span className="mt-1 block font-serif text-[20px] leading-tight text-ink">{title}</span>
-        </span>
-        <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
-      </summary>
-      <div className={cx('border-t border-line', !flush && 'px-6 py-4')}>{children}</div>
-    </details>
+    <>
+      <h2 className="sr-only">{eyebrow}</h2>
+      <details className="group bg-canvas">
+        <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <span className="block text-xs font-semibold text-muted">{eyebrow}</span>
+            <span className="mt-1 block text-balance font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
+          </span>
+          <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className={cx('border-t border-line', !flush && 'px-6 py-4')}>{children}</div>
+      </details>
+    </>
   )
 }
 
@@ -193,16 +259,25 @@ function Disclosure({ eyebrow, title, children, flush = false }: { eyebrow: stri
 
 function HeadlineChart({ d }: { d: InterventionDetailDto }) {
   const a = d.intervention.assessment
-  const [measure, setMeasure] = useState<string>(d.charts[0]?.measure ?? '')
+  // The measure lives in the address (UX-07), so a reload, Back and a shared link keep the chart the reader chose.
+  const [measure, setMeasure] = useUrlChoice<string>('measure', d.charts[0]?.measure ?? '', d.charts.map((c) => c.measure))
   const panelId = useId()
   if (a.state === 'not-reportable') return <NotReportable a={a} teamName={d.team.name} />
   const chart = d.charts.find((c) => c.measure === measure) ?? d.charts[0]
-  if (!chart) return null
+  // The server draws no chart for a team below the privacy minimum (server/routes/read.ts), and a result that is still
+  // reportable there is a stopped intervention, so the privacy minimum is the only reason a chart is missing (UX-14).
+  if (!chart)
+    return (
+      <EmptyState
+        title="No chart: below the privacy minimum"
+        text={`${d.team.name} has fewer than ${PRIVACY_MIN} members, so its survey results and outcomes are excluded from every view and calculation, charts included.`}
+      />
+    )
   return (
     <Card>
-      <CardHeader eyebrow={chart.hasComparison ? 'Team vs similar teams' : 'Team vs its own baseline'} title="Headline measures by quarter" />
+      <CardHeader eyebrow={chart.hasComparison ? 'Team vs similar teams' : 'Team vs its own baseline'} title="Headline measures by quarter" className={cx(d.charts.length > 1 && '!border-b-0')} />
       {d.charts.length > 1 && (
-        <div className="px-4 pt-4 sm:px-6">
+        <div className="px-6 pt-4">
           <Tabs
             label="Headline measure"
             value={chart.measure as string}
@@ -212,9 +287,9 @@ function HeadlineChart({ d }: { d: InterventionDetailDto }) {
           />
         </div>
       )}
-      <div {...tabPanelProps(panelId, chart.measure as string, d.charts.length > 1)} className="px-4 py-5 sm:px-6">
+      <div {...tabPanelProps(panelId, chart.measure as string, d.charts.length > 1)} className="px-6 py-5">
         <BeforeAfterChart chart={chart} teamLabel={d.team.name} />
-        <p className="mt-3 text-[12px] leading-relaxed text-muted">{chartNote(a, chart.hasComparison)}</p>
+        <p className="mt-3 text-xs leading-relaxed text-muted">{chartNote(a, chart.hasComparison)}</p>
       </div>
     </Card>
   )
@@ -235,7 +310,7 @@ function chartNote(a: ShownAssessment, hasComparison: boolean) {
 function NotReportable({ a, teamName }: { a: ShownAssessment; teamName: string }) {
   if (a.missing.some((m) => m.includes(`fewer than ${PRIVACY_MIN} members`))) return <SuppressedPanel teamName={teamName} />
   return (
-    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised p-6">
+    <div className="flex items-start gap-3 bg-surface p-6">
       <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
@@ -249,13 +324,24 @@ function NotReportable({ a, teamName }: { a: ShownAssessment; teamName: string }
 
 // ---------------------------------------------------------------- check-ins (FR-03)
 
-function checkInSummary(d: InterventionDetailDto) {
+function checkInSummary(d: InterventionDetailDto): ReactNode {
   if (!d.checkIns.length) return 'None scheduled'
   const recorded = d.checkIns.filter((c) => c.recordedDate).length
   if (d.intervention.status !== 'Active') return `${recorded} recorded, check-ins ended`
   const next = d.checkIns.find((c) => !c.recordedDate && !c.overdue)
   const overdue = d.checkIns.filter((c) => c.overdue).length
-  return `${recorded} recorded${next ? `, next due ${formatShortDate(next.dueDate)}` : ''}${overdue ? ` · ${overdue} overdue` : ''}`
+  // The title breaks before the date, never inside it (narrow phones split "Nov 2," from "2026").
+  return (
+    <>
+      {recorded} recorded
+      {next && (
+        <>
+          , next due <span className="whitespace-nowrap">{formatShortDate(next.dueDate)}</span>
+        </>
+      )}
+      {overdue > 0 && ` · ${overdue} overdue`}
+    </>
+  )
 }
 
 function CheckInList({ d }: { d: InterventionDetailDto }) {
@@ -279,16 +365,16 @@ function CheckInList({ d }: { d: InterventionDetailDto }) {
     )
   return (
     <>
-      <ul className="max-h-[320px] divide-y divide-line overflow-y-auto">
+      <ul className="divide-y divide-line">
         {rows.map((c) => (
-          <li key={c.id} className="flex items-center justify-between gap-3 px-6 py-2.5 text-[13px]">
+          <li key={c.id} className="flex items-center justify-between gap-3 px-6 py-2.5 text-sm">
             <span className="flex items-center gap-2">
               <CheckInIcon c={c} />
               <span className="text-ink">{c.recordedDate ? c.response : c.overdue ? (active ? 'Overdue' : 'Not recorded') : 'Upcoming'}</span>
             </span>
-            <span className="flex items-center gap-2 whitespace-nowrap text-muted">
+            <span className="tabular flex items-center gap-2 whitespace-nowrap text-muted">
               {c.late && (
-                <Chip tone="caution" icon={<Clock className="h-3 w-3" aria-hidden />}>
+                <Chip tone="caution">
                   Late
                 </Chip>
               )}
@@ -298,7 +384,7 @@ function CheckInList({ d }: { d: InterventionDetailDto }) {
         ))}
       </ul>
       {(later.length > 0 || recordable) && (
-        <div className="space-y-2 border-t border-line px-6 py-3 text-[12px] text-muted">
+        <div className="space-y-2 border-t border-line px-6 py-3 text-xs text-muted">
           {later.length > 0 && (
             <p>
               {later.length} more scheduled, through {formatShortDate(later[later.length - 1].dueDate)}.
@@ -363,7 +449,7 @@ function HistoryList({ history }: { history: HistoryEntry[] }) {
       {history.map((h, i) => (
         <li key={`${h.at}-${h.field}-${i}`} className="py-3 first:pt-0 last:pb-0">
           <p className="text-sm text-ink">{describeChange(h)}</p>
-          <p className="mt-0.5 text-[12px] text-muted">{[KIND_LABELS[h.kind] ?? h.kind, asDate(h.at), assessmentNote(h)].filter(Boolean).join(' · ')}</p>
+          <p className="mt-0.5 text-xs text-muted">{[KIND_LABELS[h.kind] ?? h.kind, asDate(h.at), assessmentNote(h)].filter(Boolean).join(' · ')}</p>
         </li>
       ))}
     </ol>
@@ -372,15 +458,8 @@ function HistoryList({ history }: { history: HistoryEntry[] }) {
 
 // ---------------------------------------------------------------- actions (FR-03)
 
-function FormError({ message }: { message: string | null }) {
-  if (!message) return null
-  return (
-    <p role="alert" className="mt-4 flex items-start gap-2 rounded-sm bg-danger-tint px-3 py-2.5 text-sm text-danger">
-      <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-      {message}
-    </p>
-  )
-}
+/** The message for a correction that changes nothing (UX-06). */
+const NOTHING_TO_SAVE = 'Nothing to save yet: change at least one field.'
 
 function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: () => void; onCancel: () => void }) {
   const { meta } = useAuth()
@@ -392,25 +471,59 @@ function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: 
   const [weeks, setWeeks] = useState(String(iv.checkInWeeks))
   const [otherName, setOtherName] = useState(iv.otherName ?? '')
   const [busy, setBusy] = useState(false)
+  // Once Save has been pressed, the form is checked again as it changes, so a message goes as soon as it is dealt with.
+  const [checked, setChecked] = useState(false)
+  // What the server said about the last save.
   const [error, setError] = useState<string | null>(null)
+  const id = useId()
+  const dateField = useRef<HTMLInputElement>(null)
+  const nameField = useRef<HTMLInputElement>(null)
+  const errorRef = useRef<HTMLParagraphElement>(null)
+  const focusAfterRender = useFocusAfterRender()
   const isOther = iv.type === 'Other'
+  const name = otherName.trim()
+
+  // The start date is required, and a changed name follows the Log form's rule (the server's own).
+  const problems = {
+    start: isIsoDate(startDate) ? null : 'Choose a start date.',
+    name:
+      !isOther || name === (iv.otherName ?? '')
+        ? null
+        : name.length < 2 || name.length > 60
+          ? 'Give the “Other” entry a short name of 2 to 60 characters.'
+          : OTHER_NAME_PATTERN.test(name)
+            ? null
+            : 'Use letters, numbers and simple punctuation only.',
+  }
+  const shown = checked ? problems : { start: null, name: null }
 
   // Only changed fields are sent; the server keeps the earlier values in the change history.
   const body: Record<string, string | number> = {}
   if (focusItem !== iv.focusItem) body.focusItem = focusItem
   if (outcome !== iv.outcome) body.outcome = outcome
-  if (startDate && startDate !== iv.startDate) body.startDate = startDate
+  if (startDate !== iv.startDate) body.startDate = startDate
   if (owner !== iv.owner) body.owner = owner
   if (Number(weeks) !== iv.checkInWeeks) body.checkInWeeks = Number(weeks)
-  if (isOther && otherName.trim() && otherName.trim() !== iv.otherName) body.otherName = otherName.trim()
+  if (isOther && name !== (iv.otherName ?? '')) body.otherName = name
   const dirty = Object.keys(body).length > 0
+  // A change not yet saved asks before the page changes (UX-03).
+  useUnsavedChanges(dirty)
   const locked = daysBetween(iv.loggedDate, meta.currentDate) > LOCK_DAYS
+  // Save stays enabled unless it is busy: a correction that changes nothing says so instead (UX-06).
+  const formMessage = error ?? (checked && !problems.start && !problems.name && !dirty ? NOTHING_TO_SAVE : null)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!dirty || busy) return
-    setBusy(true)
+    if (busy) return
+    setChecked(true)
     setError(null)
+    const first = problems.start ? dateField : problems.name ? nameField : null
+    if (first) {
+      focusAfterRender(() => first.current)
+      return
+    }
+    if (!dirty) return
+    setBusy(true)
     try {
       const r = await api<{ changed: number; locked?: boolean; note?: string | null }>(`/interventions/${encodeURIComponent(iv.id)}`, { method: 'PATCH', body })
       toast(r.note || (r.changed ? 'Correction saved. The change history keeps the earlier values.' : 'Nothing changed.'))
@@ -418,13 +531,15 @@ function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: 
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'The correction could not be saved. Try again.')
       setBusy(false)
+      // Save was busy, so focus fell to the page: the message takes it (A11Y-07).
+      focusAfterRender(() => errorRef.current)
     }
   }
 
   return (
     <Card className="mb-8 p-5 sm:p-6">
       <form onSubmit={submit} noValidate>
-        <Eyebrow tone="brand">Correct this intervention</Eyebrow>
+        <h2 className="font-serif text-xl font-semibold leading-tight text-ink">Correct this intervention</h2>
         <p className="mt-1 text-sm text-ink-soft">Fix details logged by mistake. Earlier values stay in the change history.</p>
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Select
@@ -434,27 +549,56 @@ function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: 
             options={meta.items.filter((i) => i.id !== 'Q00').map((i) => ({ value: i.id, label: `${i.id} ${i.name}` }))}
           />
           <Select label="Intended outcome" value={outcome} onChange={setOutcome} options={meta.outcomes.map((o) => ({ value: o.id, label: o.intendedOutcome }))} />
-          <label className={fieldClass}>
-            Start date
-            <input type="date" value={startDate} max={addDays(meta.currentDate, MAX_FUTURE_START_DAYS)} onChange={(e) => setStartDate(e.target.value)} className={inputClass} />
-          </label>
+          {/* Each field and its message share a grid cell. */}
+          <div>
+            <label className={fieldClass}>
+              Start date
+              {/* The Log form's limits, the earliest as of the day this entry was logged; the server enforces both (B05). */}
+              <input
+                ref={dateField}
+                type="date"
+                value={startDate}
+                min={addDays(iv.loggedDate, -MAX_PAST_START_DAYS)}
+                max={addDays(meta.currentDate, MAX_FUTURE_START_DAYS)}
+                onChange={(e) => setStartDate(e.target.value)}
+                className={inputClass}
+                {...invalidProps(id, 'start', shown.start)}
+              />
+            </label>
+            <FieldError prefix={id} field="start" message={shown.start} alert />
+          </div>
           <Select label="Owner" value={owner} onChange={setOwner} options={OWNERS.map((o) => ({ value: o, label: o }))} />
           <Select label="Check-in interval" value={weeks} onChange={setWeeks} options={[2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: `Every ${n} weeks` }))} />
           {isOther && (
-            <label className={fieldClass}>
-              Name
-              <input type="text" value={otherName} maxLength={60} onChange={(e) => setOtherName(e.target.value)} className={inputClass} />
-            </label>
+            <div>
+              <label className={fieldClass}>
+                Name
+                <input
+                  ref={nameField}
+                  type="text"
+                  value={otherName}
+                  maxLength={60}
+                  onChange={(e) => setOtherName(e.target.value)}
+                  // The entry's own name: nothing for the browser to offer from earlier forms or mark as misspelled, as on
+                  // the Log form (UX-19, K5).
+                  autoComplete="off"
+                  spellCheck={false}
+                  className={inputClass}
+                  {...invalidProps(id, 'name', shown.name)}
+                />
+              </label>
+              <FieldError prefix={id} field="name" message={shown.name} alert />
+            </div>
           )}
         </div>
         {locked && (
-          <p className="mt-4 max-w-3xl text-[13px] leading-relaxed text-ink-soft">
+          <p className="mt-4 max-w-3xl text-sm leading-relaxed text-ink-soft">
             Logged more than {LOCK_DAYS} days ago: a new start date, focus item or outcome is recorded, but the assessment keeps the original and shows new measures as exploratory.
           </p>
         )}
-        <FormError message={error} />
+        <FormError ref={errorRef} message={formMessage} className="mt-4" />
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={!dirty || busy}>
+          <Button type="submit" disabled={busy}>
             {busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}
             Save correction
           </Button>
@@ -471,13 +615,26 @@ function StopForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: () 
   const { meta } = useAuth()
   const toast = useToast()
   const [date, setDate] = useState(meta.currentDate)
+  // A stop date changed from today asks before the page changes, until the stop is confirmed (UX-03).
+  useUnsavedChanges(date !== meta.currentDate)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // A problem with the date (none chosen, or one the server refuses as outside the start date and today) is the date
+  // field's: the field points at the message and takes focus. Any other failure takes focus itself (A11Y-07).
+  const [error, setError] = useState<{ message: string; onDate: boolean } | null>(null)
+  const id = useId()
+  const errorId = `${id}-error`
+  const dateField = useRef<HTMLInputElement>(null)
+  const errorRef = useRef<HTMLParagraphElement>(null)
+  const focusAfterRender = useFocusAfterRender()
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
-    if (!isIsoDate(date)) return setError('Choose a stop date.')
+    if (!isIsoDate(date)) {
+      setError({ message: 'Choose a stop date.', onDate: true })
+      focusAfterRender(() => dateField.current)
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -485,23 +642,35 @@ function StopForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: () 
       toast(r.message)
       onDone()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'The intervention could not be stopped. Try again.')
+      const onDate = err instanceof ApiError && err.status === 400
+      setError({ message: err instanceof ApiError ? err.message : 'The intervention could not be stopped. Try again.', onDate })
       setBusy(false)
+      focusAfterRender(() => (onDate ? dateField : errorRef).current)
     }
   }
 
   return (
     <Card className="mb-8 p-5 sm:p-6">
       <form onSubmit={submit} noValidate>
-        <Eyebrow tone="brand">Stop this intervention</Eyebrow>
+        <h2 className="font-serif text-xl font-semibold leading-tight text-ink">Stop this intervention</h2>
         <p className="mt-1 max-w-2xl text-sm text-ink-soft">
           Check-ins end on the stop date, and the result becomes Stopped with the next step &ldquo;Discontinue, as the team chose&rdquo;. A stop cannot be undone.
         </p>
         <label className={cx(fieldClass, 'mt-4 w-full sm:w-56')}>
           Stop date
-          <input type="date" value={date} min={iv.startDate} max={meta.currentDate} onChange={(e) => setDate(e.target.value)} className={inputClass} />
+          <input
+            ref={dateField}
+            type="date"
+            value={date}
+            min={iv.startDate}
+            max={meta.currentDate}
+            onChange={(e) => setDate(e.target.value)}
+            className={inputClass}
+            aria-invalid={error?.onDate || undefined}
+            aria-describedby={error?.onDate ? errorId : undefined}
+          />
         </label>
-        <FormError message={error} />
+        <FormError id={errorId} ref={errorRef} message={error?.message} className="mt-4" />
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={busy}>
             {busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}

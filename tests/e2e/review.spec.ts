@@ -1,12 +1,34 @@
 // The reviewer loop (FR-22 to FR-24, R-16): a flag reaches reviewers as a notice that opens the review queue,
 // reviewer modes apply only after the reviewer confirms, and "page not found" leads to the reader's own home.
-import { allowed, expect, signIn, signOut, test } from './fixtures'
-import { askQuestion } from './helpers'
+// The loop flags a stored answer, so it asks no model; flagging a new live answer is checked in the full check (@live).
+import type { Route } from '@playwright/test'
+import { allowed, BELL, expect, noticeLinks, signIn, signOut, test } from './fixtures'
+import { askQuestion, storeAnswer } from './helpers'
+
+const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+
+test.describe('live model', { tag: '@live' }, () => {
+  // One retry, for an AI service failure (a withheld answer is not stored, so the retry asks again). Running first keeps
+  // the question on the stored answer the planted Ask test just got, when nothing has changed the data since.
+  test.describe.configure({ retries: 1 })
+
+  test('a live answer can be flagged for review', async ({ page }) => {
+    await signIn(page, 'jordan')
+    const { answer } = await askQuestion(page, QUESTION)
+    await answer.getByRole('button', { name: 'Flag with a reason' }).click()
+    await answer.getByLabel('Reason for the flag').fill('Checking that a live answer can be flagged.')
+    await answer.getByRole('button', { name: 'Send flag' }).click()
+    await expect(answer.getByText('Flagged for review')).toBeVisible()
+  })
+})
 
 test('a flag reaches the reviewer as a notice that opens the review queue', async ({ page }) => {
-  const question = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+  // The demo account's answer to the question, as the live model gave it, in a conversation of its own.
+  const conversationId = await storeAnswer('jordan', QUESTION)
   await signIn(page, 'jordan')
-  const { answer } = await askQuestion(page, question)
+  await page.goto(`/ask?c=${conversationId}`)
+  const answer = page.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
+  await expect(answer.getByText(QUESTION, { exact: true })).toBeVisible()
   await answer.getByRole('button', { name: 'Flag with a reason' }).click()
   await answer.getByLabel('Reason for the flag').fill('Checking that reviewers hear about flags.')
   await answer.getByRole('button', { name: 'Send flag' }).click()
@@ -18,7 +40,7 @@ test('a flag reaches the reviewer as a notice that opens the review queue', asyn
   await listed
   const { notifications } = await (await page.request.get('/api/notifications')).json()
   expect(notifications.filter((n: { kind: string }) => n.kind === 'flag')).toEqual([])
-  await page.getByRole('button', { name: /notices/i }).click()
+  await page.getByRole('button', { name: BELL }).click()
   await expect(page.getByText('Notices', { exact: true })).toBeVisible()
   await expect(page.getByText(/flagged for review, due/)).toHaveCount(0)
   await page.keyboard.press('Escape')
@@ -29,10 +51,84 @@ test('a flag reaches the reviewer as a notice that opens the review queue', asyn
   // Reviewers sign in to the review queue, so start from another screen: the notice itself must open the queue.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Library', exact: true }).click()
   await expect(page).toHaveURL(/\/library$/)
-  await page.getByRole('button', { name: /unread notice/ }).click()
-  await page.getByRole('button').filter({ hasText: 'An answer was flagged for review' }).filter({ hasText: question }).first().click()
+  // The bell counts the flag among the unread notices, in the singular when it is the only one (A11Y-12).
+  const bell = page.getByRole('button', { name: BELL })
+  await expect(bell).toHaveAccessibleName(/^(1 unread notice|([2-9]|\d{2,}) unread notices)$/)
+  await bell.click()
+  // The notice is a link to the queue (A11Y-10).
+  const notice = noticeLinks(page).filter({ hasText: 'An answer was flagged for review' }).filter({ hasText: QUESTION }).first()
+  await expect(notice).toHaveAttribute('href', '/review')
+  await notice.click()
+  await expect(bell).toHaveAttribute('aria-expanded', 'false')
   await expect(page).toHaveURL(/\/review$/)
-  await expect(page.getByText(`“${question}”`).first()).toBeVisible()
+  await expect(page.getByText(`“${QUESTION}”`).first()).toBeVisible()
+})
+
+test('a double click sends one rating and one flag, and the pressed thumb keeps focus (UX-12)', async ({ page }) => {
+  const conversationId = await storeAnswer('jordan', QUESTION)
+  await signIn(page, 'jordan')
+  // Requests, not toasts, are counted: one toast shows at a time, whatever was sent.
+  const sent = { rate: 0, flag: 0 }
+  page.on('request', (r) => {
+    const kind = /^\/api\/answers\/\d+\/(rate|flag)$/.exec(new URL(r.url()).pathname)?.[1]
+    if (r.method() === 'POST' && (kind === 'rate' || kind === 'flag')) sent[kind]++
+  })
+  // Answered here after a pause, as over a network, so the second click lands while the first is still sending; nothing
+  // reaches the database.
+  const slowly = (json: (body: { helpful?: boolean }) => unknown) => async (route: Route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await route.fulfill({ json: json(route.request().postDataJSON()) })
+  }
+  await page.route('**/api/answers/*/rate', slowly((b) => ({ rating: b.helpful ? 'helpful' : 'not-helpful' })))
+  await page.route('**/api/answers/*/flag', slowly(() => ({ flagged: true, message: 'Thanks. A reviewer will look at this answer within three working days, and you will see the outcome in your notices.' })))
+  await page.goto(`/ask?c=${conversationId}`)
+  const answer = page.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
+  await expect(answer.getByText(QUESTION, { exact: true })).toBeVisible()
+
+  const helpful = answer.getByRole('button', { name: 'Helpful', exact: true })
+  await helpful.dblclick()
+  await expect(helpful).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('status').filter({ hasText: 'Thanks for the rating.' })).toBeVisible()
+  // The thumb is not disabled while it sends, so keyboard focus stays on it.
+  await expect(helpful).toBeFocused()
+  expect(sent.rate).toBe(1)
+
+  await answer.getByRole('button', { name: 'Flag with a reason' }).click()
+  await answer.getByLabel('Reason for the flag').fill('Checking that a double click flags once.')
+  await answer.getByRole('button', { name: 'Send flag' }).dblclick()
+  await expect(answer.getByText('Flagged for review')).toBeVisible()
+  expect(sent.flag).toBe(1)
+})
+
+test('the flagger sees the review’s outcome and note on the answer itself, where the notice leads (FR-22, B16)', async ({ page }) => {
+  const question = 'Is the recognition routine on Team F working?'
+  const conversationId = await storeAnswer('jordan', question)
+  await signIn(page, 'jordan')
+  await page.goto(`/ask?c=${conversationId}`)
+  const answer = page.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
+  await expect(answer.getByText(question, { exact: true })).toBeVisible()
+  await answer.getByRole('button', { name: 'Flag with a reason' }).click()
+  await answer.getByLabel('Reason for the flag').fill('Is this really no meaningful change?')
+  await answer.getByRole('button', { name: 'Send flag' }).click()
+  await expect(answer.getByText('Flagged for review')).toBeVisible()
+
+  // A reviewer confirms it with a note: the demo account holds the Reviewer role too (D35).
+  const { turns } = await (await page.request.get(`/api/ask/history?conversationId=${conversationId}`)).json()
+  const note = 'Checked against the rule-based result: no meaningful change.'
+  expect((await page.request.post('/api/auth/role', { data: { role: 'reviewer' } })).status()).toBe(200)
+  try {
+    const { items } = await (await page.request.get('/api/review')).json()
+    const item = items.find((i: { query: { id: number } }) => i.query.id === turns[0].id)
+    expect(item).toMatchObject({ reason: 'Flagged', status: 'Open' })
+    expect((await page.request.post(`/api/review/${item.id}`, { data: { action: 'confirm', note } })).status()).toBe(200)
+  } finally {
+    expect((await page.request.post('/api/auth/role', { data: { role: 'hrbp' } })).status()).toBe(200)
+  }
+
+  await page.goto(`/ask?c=${conversationId}`)
+  await expect(answer.getByText('A reviewer confirmed this answer', { exact: true })).toBeVisible()
+  await expect(answer.getByText(`Reviewer’s note: ${note}`)).toBeVisible()
+  await expect(answer.getByText('Flagged for review')).toHaveCount(0)
 })
 
 test('reviewer modes change nothing until the reviewer confirms', async ({ page }) => {
@@ -68,6 +164,6 @@ test('a page that does not exist leads to the reader’s own home', async ({ pag
   allowed.statuses.add('404 /no-such-page')
   await signIn(page, 'morgan')
   await page.goto('/no-such-page')
-  await page.getByRole('link', { name: 'Go to my home screen' }).click()
+  await page.getByRole('link', { name: 'Go to your home screen' }).click()
   await expect(page).toHaveURL(/\/review$/)
 })

@@ -1,0 +1,578 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Corvane Bank · Contact Centers Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner" [selected]
+  - option "People manager"
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+  - link "Leadership summary":
+    - /url: /summary
+- button "Notices"
+- link "Log intervention":
+  - /url: /log
+- button "JE, Jordan Ellery, HR business partner": JE
+- main:
+  - paragraph: Team results
+  - heading "Teams at a glance" [level=1]
+  - paragraph: Latest results for Q3 2026, listed alphabetically and never ranked. Open a team for its items, trends and verdicts.
+  - text: Team
+  - searchbox "Team"
+  - text: Unit
+  - combobox "Unit":
+    - option "All units" [selected]
+    - option "Ashford Center"
+    - option "Carrow Center"
+    - option "Bellmont Center"
+    - option "Dunmore Center"
+  - text: Function
+  - combobox "Function":
+    - option "All functions" [selected]
+    - option "Customer service"
+    - option "Card disputes and fraud"
+  - 'link "Customer service Team A 15 members Engagement score 4.36 Response rate 80% 2 interventions · latest Descriptive only: dates unreliable"':
+    - /url: /teams/A
+    - paragraph: Customer service
+    - heading "Team A" [level=2]
+    - paragraph: 15 members
+    - term: Engagement score
+    - definition: "4.36"
+    - term: Response rate
+    - definition: 80%
+    - paragraph: 2 interventions · latest
+    - text: "Descriptive only: dates unreliable"
+  - link "Customer service Team AA 13 members Engagement score 4.70 Response rate 69% 2 interventions · latest Meaningful improvement":
+    - /url: /teams/AA
+    - paragraph: Customer service
+    - heading "Team AA" [level=2]
+    - paragraph: 13 members
+    - term: Engagement score
+    - definition: "4.70"
+    - term: Response rate
+    - definition: 69%
+    - paragraph: 2 interventions · latest
+    - text: Meaningful improvement
+  - link "Customer service Team B 12 members Engagement score 4.42 Response rate 67% 1 intervention Stopped":
+    - /url: /teams/B
+    - paragraph: Customer service
+    - heading "Team B" [level=2]
+    - paragraph: 12 members
+    - term: Engagement score
+    - definition: "4.42"
+    - term: Response rate
+    - definition: 67%
+    - paragraph: 1 intervention
+    - text: Stopped
+  - link "Customer service Team BB 11 members Engagement score 4.45 Response rate 73% 3 interventions · latest No meaningful change":
+    - /url: /teams/BB
+    - paragraph: Customer service
+    - heading "Team BB" [level=2]
+    - paragraph: 11 members
+    - term: Engagement score
+    - definition: "4.45"
+    - term: Response rate
+    - definition: 73%
+    - paragraph: 3 interventions · latest
+    - text: No meaningful change
+  - link "Customer service Team C 17 members Engagement score 4.60 Response rate 89% 1 intervention Meaningful improvement":
+    - /url: /teams/C
+    - paragraph: Customer service
+    - heading "Team C" [level=2]
+    - paragraph: 17 members
+    - term: Engagement score
+    - definition: "4.60"
+    - term: Response rate
+    - definition: 89%
+    - paragraph: 1 intervention
+    - text: Meaningful improvement
+  - link "Customer service Team CC 16 members Engagement score 4.54 Response rate 69% 1 intervention No meaningful change":
+    - /url: /teams/CC
+    - paragraph: Customer service
+    - heading "Team CC" [level=2]
+    - paragraph: 16 members
+    - term: Engagement score
+    - definition: "4.54"
+    - term: Response rate
+    - definition: 69%
+    - paragraph: 1 intervention
+    - text: No meaningful change
+  - link "Card disputes and fraud Team D 11 members Engagement score 4.58 Response rate 73% 1 intervention Decline":
+    - /url: /teams/D
+    - paragraph: Card disputes and fraud
+    - heading "Team D" [level=2]
+    - paragraph: 11 members
+    - term: Engagement score
+    - definition: "4.58"
+    - term: Response rate
+    - definition: 73%
+    - paragraph: 1 intervention
+    - text: Decline
+  - link "Customer service Team DD 12 members Engagement score 4.43 Response rate 73% 4 interventions · latest Below the evidence minimum":
+    - /url: /teams/DD
+    - paragraph: Customer service
+    - heading "Team DD" [level=2]
+    - paragraph: 12 members
+    - term: Engagement score
+    - definition: "4.43"
+    - term: Response rate
+    - definition: 73%
+    - paragraph: 4 interventions · latest
+    - text: Below the evidence minimum
+  - link "Customer service Team E 12 members Engagement score 4.47 Response rate 82% 1 intervention Below the evidence minimum":
+    - /url: /teams/E
+    - paragraph: Customer service
+    - heading "Team E" [level=2]
+    - paragraph: 12 members
+    - term: Engagement score
+    - definition: "4.47"
+    - term: Response rate
+    - definition: 82%
+    - paragraph: 1 intervention
+    - text: Below the evidence minimum
+  - link "Customer service Team EE 9 members Engagement score 4.46 Response rate 78% 2 interventions · latest Not carried out":
+    - /url: /teams/EE
+    - paragraph: Customer service
+    - heading "Team EE" [level=2]
+    - paragraph: 9 members
+    - term: Engagement score
+    - definition: "4.46"
+    - term: Response rate
+    - definition: 78%
+    - paragraph: 2 interventions · latest
+    - text: Not carried out
+  - link "Customer service Team F 14 members Engagement score 4.45 Response rate 64% 1 intervention No meaningful change":
+    - /url: /teams/F
+    - paragraph: Customer service
+    - heading "Team F" [level=2]
+    - paragraph: 14 members
+    - term: Engagement score
+    - definition: "4.45"
+    - term: Response rate
+    - definition: 64%
+    - paragraph: 1 intervention
+    - text: No meaningful change
+  - link "Customer service Team FF 13 members Engagement score 4.55 Response rate 67% 1 intervention No meaningful change":
+    - /url: /teams/FF
+    - paragraph: Customer service
+    - heading "Team FF" [level=2]
+    - paragraph: 13 members
+    - term: Engagement score
+    - definition: "4.55"
+    - term: Response rate
+    - definition: 67%
+    - paragraph: 1 intervention
+    - text: No meaningful change
+  - link "Customer service Team G 10 members Engagement score 4.44 Response rate 80% 2 interventions · latest Completion unknown":
+    - /url: /teams/G
+    - paragraph: Customer service
+    - heading "Team G" [level=2]
+    - paragraph: 10 members
+    - term: Engagement score
+    - definition: "4.44"
+    - term: Response rate
+    - definition: 80%
+    - paragraph: 2 interventions · latest
+    - text: Completion unknown
+  - link "Customer service Team GG 16 members Engagement score 4.42 Response rate 76% 3 interventions · latest Below the evidence minimum":
+    - /url: /teams/GG
+    - paragraph: Customer service
+    - heading "Team GG" [level=2]
+    - paragraph: 16 members
+    - term: Engagement score
+    - definition: "4.42"
+    - term: Response rate
+    - definition: 76%
+    - paragraph: 3 interventions · latest
+    - text: Below the evidence minimum
+  - link "Customer service Team H 14 members Engagement score 4.58 Response rate 85% 1 intervention No meaningful change":
+    - /url: /teams/H
+    - paragraph: Customer service
+    - heading "Team H" [level=2]
+    - paragraph: 14 members
+    - term: Engagement score
+    - definition: "4.58"
+    - term: Response rate
+    - definition: 85%
+    - paragraph: 1 intervention
+    - text: No meaningful change
+  - link "Customer service Team HH 12 members Engagement score 4.57 Response rate 73% 2 interventions · latest Meaningful improvement":
+    - /url: /teams/HH
+    - paragraph: Customer service
+    - heading "Team HH" [level=2]
+    - paragraph: 12 members
+    - term: Engagement score
+    - definition: "4.57"
+    - term: Response rate
+    - definition: 73%
+    - paragraph: 2 interventions · latest
+    - text: Meaningful improvement
+  - link "Customer service Team J 12 members Engagement score 4.43 Response rate 73% 2 interventions · latest No meaningful change":
+    - /url: /teams/J
+    - paragraph: Customer service
+    - heading "Team J" [level=2]
+    - paragraph: 12 members
+    - term: Engagement score
+    - definition: "4.43"
+    - term: Response rate
+    - definition: 73%
+    - paragraph: 2 interventions · latest
+    - text: No meaningful change
+  - link "Customer service Team JJ 10 members Engagement score 4.31 Response rate 67% 2 interventions · latest Below the evidence minimum":
+    - /url: /teams/JJ
+    - paragraph: Customer service
+    - heading "Team JJ" [level=2]
+    - paragraph: 10 members
+    - term: Engagement score
+    - definition: "4.31"
+    - term: Response rate
+    - definition: 67%
+    - paragraph: 2 interventions · latest
+    - text: Below the evidence minimum
+  - 'link "Card disputes and fraud Team K Not reportable: below the privacy minimum Fewer than 4 members, so no results are shown or used in any total."':
+    - /url: /teams/K
+    - paragraph: Card disputes and fraud
+    - heading "Team K" [level=2]
+    - paragraph: "Not reportable: below the privacy minimum"
+    - paragraph: Fewer than 4 members, so no results are shown or used in any total.
+  - link "Card disputes and fraud Team KK 12 members Engagement score 4.41 Response rate 58% 3 interventions · latest Below the evidence minimum":
+    - /url: /teams/KK
+    - paragraph: Card disputes and fraud
+    - heading "Team KK" [level=2]
+    - paragraph: 12 members
+    - term: Engagement score
+    - definition: "4.41"
+    - term: Response rate
+    - definition: 58%
+    - paragraph: 3 interventions · latest
+    - text: Below the evidence minimum
+  - link "Customer service Team L 5 members Engagement score 4.71 Response rate 80% 1 intervention Not reportable":
+    - /url: /teams/L
+    - paragraph: Customer service
+    - heading "Team L" [level=2]
+    - paragraph: 5 members
+    - term: Engagement score
+    - definition: "4.71"
+    - term: Response rate
+    - definition: 80%
+    - paragraph: 1 intervention
+    - text: Not reportable
+  - link "Card disputes and fraud Team LL 4 members Engagement score Not reportable this quarter Response rate 75% No interventions logged":
+    - /url: /teams/LL
+    - paragraph: Card disputes and fraud
+    - heading "Team LL" [level=2]
+    - paragraph: 4 members
+    - term: Engagement score
+    - definition: Not reportable this quarter
+    - term: Response rate
+    - definition: 75%
+    - paragraph: No interventions logged
+  - link "Customer service Team M 9 members Engagement score 4.34 Response rate 78% 1 intervention Below the evidence minimum":
+    - /url: /teams/M
+    - paragraph: Customer service
+    - heading "Team M" [level=2]
+    - paragraph: 9 members
+    - term: Engagement score
+    - definition: "4.34"
+    - term: Response rate
+    - definition: 78%
+    - paragraph: 1 intervention
+    - text: Below the evidence minimum
+  - link "Card disputes and fraud Team MM 10 members Engagement score 4.50 Response rate 70% 3 interventions · latest Below the evidence minimum":
+    - /url: /teams/MM
+    - paragraph: Card disputes and fraud
+    - heading "Team MM" [level=2]
+    - paragraph: 10 members
+    - term: Engagement score
+    - definition: "4.50"
+    - term: Response rate
+    - definition: 70%
+    - paragraph: 3 interventions · latest
+    - text: Below the evidence minimum
+  - link "Card disputes and fraud Team N 11 members Engagement score 4.30 Response rate 73% 3 interventions · latest No meaningful change":
+    - /url: /teams/N
+    - paragraph: Card disputes and fraud
+    - heading "Team N" [level=2]
+    - paragraph: 11 members
+    - term: Engagement score
+    - definition: "4.30"
+    - term: Response rate
+    - definition: 73%
+    - paragraph: 3 interventions · latest
+    - text: No meaningful change
+  - link "Customer service Team NN 13 members Engagement score 4.33 Response rate 67% 2 interventions · latest No meaningful change":
+    - /url: /teams/NN
+    - paragraph: Customer service
+    - heading "Team NN" [level=2]
+    - paragraph: 13 members
+    - term: Engagement score
+    - definition: "4.33"
+    - term: Response rate
+    - definition: 67%
+    - paragraph: 2 interventions · latest
+    - text: No meaningful change
+  - link "Customer service Team P 13 members Engagement score 4.65 Response rate 69% 2 interventions · latest Meaningful improvement":
+    - /url: /teams/P
+    - paragraph: Customer service
+    - heading "Team P" [level=2]
+    - paragraph: 13 members
+    - term: Engagement score
+    - definition: "4.65"
+    - term: Response rate
+    - definition: 69%
+    - paragraph: 2 interventions · latest
+    - text: Meaningful improvement
+  - link "Customer service Team PP 12 members Engagement score 4.65 Response rate 92% 2 interventions · latest Below the evidence minimum":
+    - /url: /teams/PP
+    - paragraph: Customer service
+    - heading "Team PP" [level=2]
+    - paragraph: 12 members
+    - term: Engagement score
+    - definition: "4.65"
+    - term: Response rate
+    - definition: 92%
+    - paragraph: 2 interventions · latest
+    - text: Below the evidence minimum
+  - link "Customer service Team Q 15 members Engagement score 4.59 Response rate 75% 1 intervention Below the evidence minimum":
+    - /url: /teams/Q
+    - paragraph: Customer service
+    - heading "Team Q" [level=2]
+    - paragraph: 15 members
+    - term: Engagement score
+    - definition: "4.59"
+    - term: Response rate
+    - definition: 75%
+    - paragraph: 1 intervention
+    - text: Below the evidence minimum
+  - link "Customer service Team QQ 20 members Engagement score 4.49 Response rate 85% 1 intervention No meaningful change":
+    - /url: /teams/QQ
+    - paragraph: Customer service
+    - heading "Team QQ" [level=2]
+    - paragraph: 20 members
+    - term: Engagement score
+    - definition: "4.49"
+    - term: Response rate
+    - definition: 85%
+    - paragraph: 1 intervention
+    - text: No meaningful change
+  - link "Customer service Team R 12 members Engagement score 4.69 Response rate 75% 1 intervention Not carried out":
+    - /url: /teams/R
+    - paragraph: Customer service
+    - heading "Team R" [level=2]
+    - paragraph: 12 members
+    - term: Engagement score
+    - definition: "4.69"
+    - term: Response rate
+    - definition: 75%
+    - paragraph: 1 intervention
+    - text: Not carried out
+  - link "Customer service Team RR 11 members Engagement score 4.57 Response rate 73% 3 interventions · latest Below the evidence minimum":
+    - /url: /teams/RR
+    - paragraph: Customer service
+    - heading "Team RR" [level=2]
+    - paragraph: 11 members
+    - term: Engagement score
+    - definition: "4.57"
+    - term: Response rate
+    - definition: 73%
+    - paragraph: 3 interventions · latest
+    - text: Below the evidence minimum
+  - link "Customer service Team S 14 members Engagement score 4.58 Response rate 79% 1 intervention Mixed result":
+    - /url: /teams/S
+    - paragraph: Customer service
+    - heading "Team S" [level=2]
+    - paragraph: 14 members
+    - term: Engagement score
+    - definition: "4.58"
+    - term: Response rate
+    - definition: 79%
+    - paragraph: 1 intervention
+    - text: Mixed result
+  - link "Customer service Team SS 15 members Engagement score 4.42 Response rate 71% 2 interventions · latest No meaningful change":
+    - /url: /teams/SS
+    - paragraph: Customer service
+    - heading "Team SS" [level=2]
+    - paragraph: 15 members
+    - term: Engagement score
+    - definition: "4.42"
+    - term: Response rate
+    - definition: 71%
+    - paragraph: 2 interventions · latest
+    - text: No meaningful change
+  - link "Customer service Team T 14 members Engagement score 4.58 Response rate 62% 2 interventions · latest No meaningful change":
+    - /url: /teams/T
+    - paragraph: Customer service
+    - heading "Team T" [level=2]
+    - paragraph: 14 members
+    - term: Engagement score
+    - definition: "4.58"
+    - term: Response rate
+    - definition: 62%
+    - paragraph: 2 interventions · latest
+    - text: No meaningful change
+  - link "Customer service Team TT 8 members Engagement score 4.45 Response rate 88% 3 interventions · latest Below the evidence minimum":
+    - /url: /teams/TT
+    - paragraph: Customer service
+    - heading "Team TT" [level=2]
+    - paragraph: 8 members
+    - term: Engagement score
+    - definition: "4.45"
+    - term: Response rate
+    - definition: 88%
+    - paragraph: 3 interventions · latest
+    - text: Below the evidence minimum
+  - link "Card disputes and fraud Team U 5 members Engagement score 4.53 Response rate 80% 2 interventions · latest Not reportable":
+    - /url: /teams/U
+    - paragraph: Card disputes and fraud
+    - heading "Team U" [level=2]
+    - paragraph: 5 members
+    - term: Engagement score
+    - definition: "4.53"
+    - term: Response rate
+    - definition: 80%
+    - paragraph: 2 interventions · latest
+    - text: Not reportable
+  - link "Customer service Team UU 13 members Engagement score 4.55 Response rate 85% 2 interventions · latest Not carried out":
+    - /url: /teams/UU
+    - paragraph: Customer service
+    - heading "Team UU" [level=2]
+    - paragraph: 13 members
+    - term: Engagement score
+    - definition: "4.55"
+    - term: Response rate
+    - definition: 85%
+    - paragraph: 2 interventions · latest
+    - text: Not carried out
+  - link "Customer service Team V 12 members Engagement score 4.58 Response rate 75% 1 intervention Meaningful improvement":
+    - /url: /teams/V
+    - paragraph: Customer service
+    - heading "Team V" [level=2]
+    - paragraph: 12 members
+    - term: Engagement score
+    - definition: "4.58"
+    - term: Response rate
+    - definition: 75%
+    - paragraph: 1 intervention
+    - text: Meaningful improvement
+  - link "Customer service Team VV 12 members Engagement score 4.41 Response rate 83% 2 interventions · latest Below the evidence minimum":
+    - /url: /teams/VV
+    - paragraph: Customer service
+    - heading "Team VV" [level=2]
+    - paragraph: 12 members
+    - term: Engagement score
+    - definition: "4.41"
+    - term: Response rate
+    - definition: 83%
+    - paragraph: 2 interventions · latest
+    - text: Below the evidence minimum
+  - 'link "Customer service Team W 13 members Engagement score 4.58 Response rate 77% 1 intervention Descriptive only: dates unreliable"':
+    - /url: /teams/W
+    - paragraph: Customer service
+    - heading "Team W" [level=2]
+    - paragraph: 13 members
+    - term: Engagement score
+    - definition: "4.58"
+    - term: Response rate
+    - definition: 77%
+    - paragraph: 1 intervention
+    - text: "Descriptive only: dates unreliable"
+  - link "Customer service Team WW 14 members Engagement score 4.47 Response rate 79% 1 intervention Completion unknown":
+    - /url: /teams/WW
+    - paragraph: Customer service
+    - heading "Team WW" [level=2]
+    - paragraph: 14 members
+    - term: Engagement score
+    - definition: "4.47"
+    - term: Response rate
+    - definition: 79%
+    - paragraph: 1 intervention
+    - text: Completion unknown
+  - link "Customer service Team X 10 members Engagement score 4.40 Response rate 60% 3 interventions · latest No meaningful change":
+    - /url: /teams/X
+    - paragraph: Customer service
+    - heading "Team X" [level=2]
+    - paragraph: 10 members
+    - term: Engagement score
+    - definition: "4.40"
+    - term: Response rate
+    - definition: 60%
+    - paragraph: 3 interventions · latest
+    - text: No meaningful change
+  - link "Card disputes and fraud Team XX 10 members Engagement score 4.46 Response rate 70% 3 interventions · latest Below the evidence minimum":
+    - /url: /teams/XX
+    - paragraph: Card disputes and fraud
+    - heading "Team XX" [level=2]
+    - paragraph: 10 members
+    - term: Engagement score
+    - definition: "4.46"
+    - term: Response rate
+    - definition: 70%
+    - paragraph: 3 interventions · latest
+    - text: Below the evidence minimum
+  - link "Card disputes and fraud Team Y 11 members Engagement score 4.41 Response rate 73% 1 intervention Meaningful improvement":
+    - /url: /teams/Y
+    - paragraph: Card disputes and fraud
+    - heading "Team Y" [level=2]
+    - paragraph: 11 members
+    - term: Engagement score
+    - definition: "4.41"
+    - term: Response rate
+    - definition: 73%
+    - paragraph: 1 intervention
+    - text: Meaningful improvement
+  - 'link "Card disputes and fraud Team YY 13 members Engagement score 4.60 Response rate 85% 1 intervention Descriptive only: dates unreliable"':
+    - /url: /teams/YY
+    - paragraph: Card disputes and fraud
+    - heading "Team YY" [level=2]
+    - paragraph: 13 members
+    - term: Engagement score
+    - definition: "4.60"
+    - term: Response rate
+    - definition: 85%
+    - paragraph: 1 intervention
+    - text: "Descriptive only: dates unreliable"
+  - link "Card disputes and fraud Team Z 9 members Engagement score 4.58 Response rate 78% 2 interventions · latest No meaningful change":
+    - /url: /teams/Z
+    - paragraph: Card disputes and fraud
+    - heading "Team Z" [level=2]
+    - paragraph: 9 members
+    - term: Engagement score
+    - definition: "4.58"
+    - term: Response rate
+    - definition: 78%
+    - paragraph: 2 interventions · latest
+    - text: No meaningful change
+  - link "Card disputes and fraud Team ZZ 9 members Engagement score 4.35 Response rate 67% 2 interventions · latest Below the evidence minimum":
+    - /url: /teams/ZZ
+    - paragraph: Card disputes and fraud
+    - heading "Team ZZ" [level=2]
+    - paragraph: 9 members
+    - term: Engagement score
+    - definition: "4.35"
+    - term: Response rate
+    - definition: 67%
+    - paragraph: 2 interventions · latest
+    - text: Below the evidence minimum
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

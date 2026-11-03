@@ -1,88 +1,71 @@
-import { useState, type ReactNode } from 'react'
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, CircleHelp, CircleSlash, Flag, Hourglass, Minus, PauseCircle, ShieldOff, ThumbsDown, ThumbsUp } from 'lucide-react'
-import type { AnswerDto, Confidence, DiscussionDto, ResultLine, ShownAssessment } from '../../types'
+import { useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
+import { AlertTriangle, Flag, ThumbsDown, ThumbsUp } from 'lucide-react'
+import type { AnswerDto, Confidence, DiscussionDto, ResultLine, ReviewOutcome, ShownAssessment } from '../../types'
 import { api, ApiError } from '../../lib/api'
 import { formatChange, formatDate, formatRange, quarterLabel } from '../../lib/format'
-import { Button, Chip, cx, Eyebrow } from './primitives'
+import { useUnsavedChanges } from '../../lib/unsaved'
+import { wholeDates } from '../../lib/wholeDates'
+import { FieldError, invalidProps, useFocusAfterRender } from './fields'
+import { Button, Chip, cx, Eyebrow, useFocusHandoff } from './primitives'
 import { useToast } from './Toast'
 
-export function VerdictBadge({ a, size = 'md' }: { a: ShownAssessment; size?: 'sm' | 'md' }) {
-  const s = size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4'
+/** A verdict or state as Gallup labels it: the words on a flat tint, no icon. Callers may still pass a size. */
+export function VerdictBadge({ a }: { a: ShownAssessment; size?: 'sm' | 'md' }) {
   if (a.state === 'verdict' && a.label) {
-    const map = {
-      'Meaningful improvement': { tone: 'brand' as const, icon: <ArrowUpRight className={s} aria-hidden /> },
-      'No meaningful change': { tone: 'neutral' as const, icon: <Minus className={s} aria-hidden /> },
-      'Mixed result': { tone: 'caution' as const, icon: <AlertTriangle className={s} aria-hidden /> },
-      Decline: { tone: 'danger' as const, icon: <ArrowDownRight className={s} aria-hidden /> },
-    }[a.label]
-    return (
-      <Chip tone={map.tone} icon={map.icon}>
-        {a.label}
-      </Chip>
-    )
+    const tone = ({ 'Meaningful improvement': 'brand', 'No meaningful change': 'neutral', 'Mixed result': 'caution', Decline: 'danger' } as const)[a.label]
+    return <Chip tone={tone}>{a.label}</Chip>
   }
-  const other = {
-    verdict: { tone: 'outline' as const, icon: <PauseCircle className={s} aria-hidden /> },
-    descriptive: { tone: 'outline' as const, icon: <Hourglass className={s} aria-hidden /> },
-    'not-reportable': { tone: 'outline' as const, icon: <ShieldOff className={s} aria-hidden /> },
-    unreliable: { tone: 'outline' as const, icon: <CircleSlash className={s} aria-hidden /> },
-    'not-carried-out': { tone: 'caution' as const, icon: <Ban className={s} aria-hidden /> },
-    'completion-unknown': { tone: 'caution' as const, icon: <CircleHelp className={s} aria-hidden /> },
-    stopped: { tone: 'outline' as const, icon: <PauseCircle className={s} aria-hidden /> },
-  }[a.state]
-  return (
-    <Chip tone={other.tone} icon={other.icon}>
-      {a.stateLabel}
-    </Chip>
-  )
+  const tone = ({ verdict: 'outline', descriptive: 'outline', 'not-reportable': 'outline', unreliable: 'outline', 'not-carried-out': 'caution', 'completion-unknown': 'caution', stopped: 'outline' } as const)[a.state]
+  return <Chip tone={tone}>{a.stateLabel}</Chip>
 }
 
 export function TierBadge({ a }: { a: ShownAssessment }) {
   return (
-    <span className="whitespace-nowrap text-[12px] font-semibold text-ink-soft">
+    <span className="whitespace-nowrap text-xs font-semibold text-ink-soft">
       Tier {a.tier} <span className="font-normal text-muted">· {a.tierName}</span>
     </span>
   )
 }
 
 const LEVELS: Confidence[] = ['Low', 'Moderate', 'High']
-export function ConfidenceMeter({ confidence, showLabel = true }: { confidence?: Confidence; showLabel?: boolean }) {
-  if (!confidence) return <span className="text-[12px] text-muted">No confidence level: no verdict</span>
+/** The meter's three bars, rising 4 px a step from 10 px. */
+const BAR_HEIGHTS = ['h-2.5', 'h-3.5', 'h-4.5']
+/** `sm` keeps the label below the verdict's weight in result rows. */
+export function ConfidenceMeter({ confidence, showLabel = true, size = 'md' }: { confidence?: Confidence; showLabel?: boolean; size?: 'sm' | 'md' }) {
+  if (!confidence) return <span className="text-xs text-muted">No confidence level: no verdict</span>
   const n = LEVELS.indexOf(confidence) + 1
   return (
     <span className="inline-flex items-center gap-2" aria-label={`${confidence} confidence`}>
-      <span className="flex items-end gap-[3px]" aria-hidden>
+      <span className="flex items-end gap-0.75" aria-hidden>
         {[1, 2, 3].map((i) => (
-          <span key={i} className={cx('w-[5px] rounded-[1px]', i <= n ? 'bg-ink' : 'bg-line-strong')} style={{ height: 6 + i * 4 }} />
+          <span key={i} className={cx('w-1.25', BAR_HEIGHTS[i - 1], i <= n ? 'bg-ink' : 'bg-line-strong')} />
         ))}
       </span>
-      {showLabel && <span className="whitespace-nowrap text-[13px] font-semibold text-ink">{confidence} confidence</span>}
+      {showLabel && <span className={cx('whitespace-nowrap font-semibold', size === 'sm' ? 'text-xs text-ink-soft' : 'text-sm text-ink')}>{confidence} confidence</span>}
     </span>
   )
 }
 
 export function ResultLineRow({ line, tier, descriptive }: { line: ResultLine; tier: number; descriptive: boolean }) {
-  const icon =
-    line.direction === 'improved' ? <ArrowUpRight className="h-4 w-4 text-brand-strong" aria-hidden /> : line.direction === 'declined' ? <ArrowDownRight className="h-4 w-4 text-danger" aria-hidden /> : <Minus className="h-4 w-4 text-muted" aria-hidden />
   return (
-    <div className="grid grid-cols-[1fr_auto] items-start gap-x-6 gap-y-1 py-3">
+    // On phones the figure sits under its description instead of squeezing it into a narrow column.
+    <div className="grid grid-cols-1 items-start gap-x-6 gap-y-1 py-3 sm:grid-cols-[1fr_auto]">
       <div>
         <Eyebrow>{line.role}</Eyebrow>
-        <p className="mt-0.5 text-[15px] font-semibold text-ink">{line.measureName}</p>
-        <p className="mt-0.5 text-[13px] text-ink-soft">
+        <p className="mt-0.5 text-base font-semibold text-ink">{line.measureName}</p>
+        <p className="mt-0.5 text-sm text-ink-soft">
           {descriptive ? 'Change since the baseline' : tier === 3 ? 'Change relative to similar teams' : 'Change against the baseline'} · likely range <span className="tabular">{formatRange(line.low, line.high, line.decimals)}</span>
         </p>
         {(line.matchedSimilarTeams || line.matchedBroaderTrend) && (
-          <p className="mt-1 text-[13px] text-caution">
+          <p className="mt-1 text-sm text-caution">
             Before/after alone: <span className="tabular">{formatChange(line.beforeAfter, line.decimals, line.unit)}</span>. {line.matchedSimilarTeams ? 'The change matched similar teams.' : 'Other teams moved the same way.'}
           </p>
         )}
       </div>
-      <div className="text-right">
-        <p className="tabular font-serif text-[26px] leading-none text-ink">{formatChange(line.estimate, line.decimals, line.unit)}</p>
+      <div className="sm:text-right">
+        <p className="tabular font-serif text-2xl font-semibold leading-none text-ink">{formatChange(line.estimate, line.decimals, line.unit)}</p>
         {!descriptive && (
-          <p className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-ink-soft">
-            {icon}
+          <p className="mt-1 text-xs font-semibold text-ink-soft">
             {line.direction === 'no meaningful change' ? 'No meaningful change' : line.direction === 'improved' ? 'Meaningful improvement' : 'Meaningful decline'}
           </p>
         )}
@@ -98,34 +81,34 @@ export function explanationSourceLabel(source: AnswerDto['explanationSource']) {
   return 'Rule-based explanation of fixed results'
 }
 
-export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; source?: AnswerDto['explanationSource'] }) {
+export function VerdictCard({ a, source = 'rule-based', ref }: { a: ShownAssessment; source?: AnswerDto['explanationSource']; ref?: Ref<HTMLDivElement> }) {
   const descriptive = a.state !== 'verdict' || !!a.paused
   return (
-    <div className="rounded-sm border border-line bg-canvas">
-      <div className="border-b border-line px-6 py-5">
+    <div ref={ref} className="border border-line bg-canvas">
+      <div className="px-6 py-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Eyebrow tone="brand">{a.state === 'verdict' && !a.paused ? 'Verdict' : 'Result'}</Eyebrow>
+          <p className="text-xs font-semibold text-muted">{a.state === 'verdict' && !a.paused ? 'Verdict' : 'Result'}</p>
           <TierBadge a={a} />
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="font-serif text-[30px] leading-tight">{a.stateLabel}</h2>
+          <h2 className="font-serif text-3xl leading-tight">{a.stateLabel}</h2>
           {a.confidence && <ConfidenceMeter confidence={a.confidence} />}
         </div>
         {a.matchedSimilarTeams && <p className="mt-2 text-sm font-semibold text-caution">Change matched similar teams.</p>}
         {a.matchedBroaderTrend && <p className="mt-2 text-sm font-semibold text-caution">Change matched the broader trend.</p>}
-        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink-soft">{a.explanation}</p>
-        <p className="mt-2 text-[12px] text-muted">{explanationSourceLabel(source)}</p>
+        <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink">{wholeDates(a.explanation)}</p>
+        <p className="mt-2 text-xs text-muted">{explanationSourceLabel(source)}</p>
       </div>
       {a.lines.length > 0 && (
-        <div className="divide-y divide-line px-6">
+        <div className="divide-y divide-line border-t border-line px-6">
           {a.lines.map((l) => (
             <ResultLineRow key={l.measure} line={l} tier={a.tier} descriptive={descriptive} />
           ))}
         </div>
       )}
       {a.confidenceReasons.length > 0 && (
-        <div className="border-t border-line bg-surface-raised px-6 py-4">
-          <Eyebrow className="mb-2">Why confidence was lowered</Eyebrow>
+        <div className="border-t border-line bg-surface px-6 py-4">
+          <p className="mb-2 text-xs font-semibold text-muted">Why confidence was lowered</p>
           <ul className="space-y-1 text-sm text-ink-soft">
             {a.confidenceReasons.map((r) => (
               <li key={r}>{r}</li>
@@ -134,14 +117,18 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
         </div>
       )}
       {a.missing.length > 0 && (
-        <div className="border-t border-line bg-surface-raised px-6 py-4">
-          <Eyebrow className="mb-2">What is missing</Eyebrow>
+        <div className="border-t border-line bg-surface px-6 py-4">
+          <p className="mb-2 text-xs font-semibold text-muted">What is missing</p>
           <ul className="space-y-1 text-sm text-ink-soft">
             {a.missing.map((m) => (
-              <li key={m}>{m}</li>
+              <li key={m}>{wholeDates(m)}</li>
             ))}
           </ul>
-          {a.earliestVerdictDate && <p className="mt-2 text-sm font-semibold text-ink">Earliest verdict date: {formatDate(a.earliestVerdictDate)}</p>}
+          {a.earliestVerdictDate && (
+            <p className="mt-2 text-sm font-semibold text-ink">
+              Earliest verdict date: <span className="whitespace-nowrap">{formatDate(a.earliestVerdictDate)}</span>
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -151,10 +138,10 @@ export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; 
 /** FR-08: the rules' next step, with an optional way to act on it (the intervention page offers to log for more teams, R-12). */
 export function NextStepCard({ a, action }: { a: ShownAssessment; action?: ReactNode }) {
   return (
-    <div className="rounded-sm border-l-[3px] border-brand bg-brand-tint px-5 py-4">
-      <Eyebrow tone="brand">Recommended next step</Eyebrow>
-      <p className="mt-1 font-serif text-[20px] leading-snug text-ink">{a.nextStep}</p>
-      <p className="mt-1 text-sm text-ink-soft">{a.nextStepReason} The manager and team decide.</p>
+    <div className="border-l-3 border-brand bg-brand-tint px-5 py-4">
+      <p className="text-xs font-semibold text-muted">Recommended next step</p>
+      <p className="mt-1 text-balance font-serif text-xl font-semibold leading-snug text-ink">{a.nextStep}</p>
+      <p className="mt-1 text-sm text-ink-soft">{wholeDates(a.nextStepReason)} The manager and team decide.</p>
       {action && <div className="no-print mt-3">{action}</div>}
     </div>
   )
@@ -178,83 +165,155 @@ export function DiscussionQuestions({ discussion, reviewQuestions, notice }: { d
   return (
     <div>
       <p className="text-sm leading-relaxed text-ink-soft">
-        For the team review on {discussion.item.id} {discussion.item.name}, start with the two review questions:
+        For the team review on <span translate="no">{discussion.item.id}</span> {discussion.item.name}, start with the two review questions:
       </p>
       <ol className="mt-3 space-y-2">
         {reviewQuestions.map((q, i) => (
-          <li key={q} className="flex gap-3 text-[15px] text-ink">
-            <span className="font-serif text-[18px] leading-6 text-brand-strong">{i + 1}</span>
+          <li key={q} className="flex gap-3 text-base text-ink">
+            <span className="font-serif text-lg font-semibold leading-6 text-ink-soft">{i + 1}</span>
             <span className="font-serif italic">&ldquo;{q}&rdquo;</span>
           </li>
         ))}
       </ol>
-      <p className="mt-4 text-[13px] font-semibold text-ink">Then discuss {discussion.item.id}:</p>
+      <p className="mt-4 text-sm font-semibold text-ink">
+        Then discuss <span translate="no">{discussion.item.id}</span>:
+      </p>
       <ul className="mt-2 space-y-2 text-sm leading-relaxed text-ink-soft">
         {discussion.paragraphs.map((p) => (
           <li key={p}>{p}</li>
         ))}
       </ul>
-      <p className="mt-3 text-[12px] leading-relaxed text-muted">{notice}</p>
+      <p className="mt-3 text-xs leading-relaxed text-muted">{notice}</p>
     </div>
   )
 }
 
-/** Rate or flag an answer (FR-22). A reopened answer starts from the asker's earlier rating and flag. */
-export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false }: { answerId: number; rating?: 'helpful' | 'not-helpful' | null; flagged?: boolean }) {
+/** The shortest flag reason the server takes. */
+const FLAG_REASON_MIN = 3
+
+/** A flag's outcome once a reviewer has looked at the answer, in the words of the notice that leads here. */
+const REVIEWED: Record<ReviewOutcome, string> = { Confirmed: 'A reviewer confirmed this answer', Corrected: 'A reviewer corrected its explanation', Retracted: 'A reviewer retracted this answer' }
+
+/**
+ * Rate or flag an answer (FR-22). A reopened answer starts from the asker's earlier rating and flag, and a flagged one
+ * shows the review's outcome and the reviewer's note once the review is made, so the flagger sees it on the answer too.
+ */
+export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false, review = null }: { answerId: number; rating?: 'helpful' | 'not-helpful' | null; flagged?: boolean; review?: AnswerDto['review'] }) {
   const toast = useToast()
   const [rated, setRated] = useState<'up' | 'down' | null>(rating === 'helpful' ? 'up' : rating === 'not-helpful' ? 'down' : null)
   const [flagging, setFlagging] = useState(false)
   const [reason, setReason] = useState('')
+  // A reason typed into the open flag form asks before the page changes, until the flag is sent (UX-03).
+  useUnsavedChanges(flagging && reason.trim() !== '')
   const [flagged, setFlagged] = useState(wasFlagged)
+  // Set while a rating or flag request runs, so a second tap or click is ignored instead of sent again (UX-12). The
+  // pressed button stays enabled, so keyboard focus stays on it.
+  const sending = useRef(false)
+  const [sendingFlag, setSendingFlag] = useState(false)
+  // Send flag is disabled only while the reason is empty; a shorter reason than the server takes is explained under the
+  // box until it is long enough (UX-06).
+  const [reasonChecked, setReasonChecked] = useState(false)
+  const reasonField = useRef<HTMLInputElement>(null)
+  const focusAfterRender = useFocusAfterRender()
+  const fieldId = `flag-${answerId}`
+  const reasonProblem = reasonChecked && reason.trim().length < FLAG_REASON_MIN ? `Give a reason of at least ${FLAG_REASON_MIN} characters.` : null
+  const flagButton = useRef<HTMLButtonElement>(null)
+  const flaggedNote = useRef<HTMLSpanElement>(null)
+  // A sent flag replaces Flag with a reason and its form with "Flagged for review", which takes focus (A11Y-01).
+  useFocusHandoff(flagging, { onClose: () => flaggedNote.current ?? flagButton.current })
+  // The form opens afresh each time, as the library editor does: no reason, and no message until Send flag (K3).
+  const toggleFlagging = () => {
+    if (!flagging) {
+      setReason('')
+      setReasonChecked(false)
+    }
+    setFlagging(!flagging)
+  }
+
   const rate = async (helpful: boolean) => {
+    if (sending.current) return
+    sending.current = true
     try {
       await api(`/answers/${answerId}/rate`, { body: { helpful } })
       setRated(helpful ? 'up' : 'down')
       toast('Thanks for the rating.')
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'The rating could not be saved.', 'error')
+      toast(e instanceof ApiError ? e.message : 'The rating could not be saved. Try again.', 'error')
+    } finally {
+      sending.current = false
     }
   }
-  const flag = async () => {
+  const flag = async (e: FormEvent) => {
+    e.preventDefault()
+    if (sending.current || !reason.trim()) return
+    if (reason.trim().length < FLAG_REASON_MIN) {
+      setReasonChecked(true)
+      focusAfterRender(() => reasonField.current)
+      return
+    }
+    sending.current = true
+    setSendingFlag(true)
     try {
       const r = await api<{ message: string }>(`/answers/${answerId}/flag`, { body: { reason } })
       setFlagged(true)
       setFlagging(false)
       toast(r.message)
-    } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'The flag could not be saved.', 'error')
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : 'The flag could not be saved. Try again.', 'error')
+    } finally {
+      sending.current = false
+      setSendingFlag(false)
     }
   }
   return (
-    <div className="no-print text-[13px] text-ink-soft">
+    <div className="no-print text-sm text-ink-soft">
       <div className="flex flex-wrap items-center gap-2">
         <span>Was this answer helpful?</span>
-        <button onClick={() => rate(true)} aria-pressed={rated === 'up'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border', rated === 'up' ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line hover:border-line-strong')} aria-label="Helpful">
+        <button onClick={() => rate(true)} aria-pressed={rated === 'up'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border transition-colors', rated === 'up' ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong hover:border-ink-soft active:border-ink-soft active:bg-surface')} aria-label="Helpful">
           <ThumbsUp className="h-4 w-4" />
         </button>
-        <button onClick={() => rate(false)} aria-pressed={rated === 'down'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border', rated === 'down' ? 'border-ink bg-surface text-ink' : 'border-line hover:border-line-strong')} aria-label="Not helpful">
+        <button onClick={() => rate(false)} aria-pressed={rated === 'down'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border transition-colors', rated === 'down' ? 'border-ink bg-surface text-ink' : 'border-line-strong hover:border-ink-soft active:border-ink-soft active:bg-surface')} aria-label="Not helpful">
           <ThumbsDown className="h-4 w-4" />
         </button>
         {flagged ? (
-          <span className="ml-1 inline-flex items-center gap-1.5 font-semibold text-ink">
-            <Flag className="h-3.5 w-3.5" /> Flagged for review
+          <span ref={flaggedNote} className="ml-1 inline-flex items-center gap-1.5 font-semibold text-ink">
+            <Flag className="h-3.5 w-3.5" /> {review ? REVIEWED[review.status] : 'Flagged for review'}
           </span>
         ) : (
-          <button onClick={() => setFlagging((f) => !f)} className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-sm border border-line px-2.5 hover:border-line-strong" aria-expanded={flagging}>
+          <button ref={flagButton} onClick={toggleFlagging} className="inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-2xs font-medium uppercase tracking-kicker text-brand-strong transition-colors hover:bg-brand-tint active:bg-brand-tint sm:ml-1" aria-expanded={flagging}>
             <Flag className="h-3.5 w-3.5" /> Flag with a reason
           </button>
         )}
       </div>
+      {flagged && review?.note && (
+        <p className="mt-2 break-words leading-relaxed">
+          <span className="font-semibold text-ink">Reviewer’s note:</span> {review.note}
+        </p>
+      )}
       {flagging && (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <label className="sr-only" htmlFor={`flag-${answerId}`}>
-            Reason for the flag
-          </label>
-          <input id={`flag-${answerId}`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="What looks wrong?" className="h-8 min-w-[240px] flex-1 rounded-sm border border-line-strong px-2 text-[13px] text-ink" />
-          <Button size="sm" onClick={flag} disabled={reason.trim().length < 3}>
-            Send flag
-          </Button>
-        </div>
+        // A form, so Enter in the reason sends the flag.
+        <form onSubmit={flag} noValidate className="mt-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="sr-only" htmlFor={fieldId}>
+              Reason for the flag
+            </label>
+            <input
+              ref={reasonField}
+              id={fieldId}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              maxLength={300}
+              autoComplete="off"
+              placeholder="What looks wrong?"
+              className="h-8 min-w-60 flex-1 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-2 text-base text-ink transition-colors placeholder:text-muted focus:border-brand aria-[invalid=true]:border-danger sm:text-sm"
+              {...invalidProps(fieldId, 'reason', reasonProblem)}
+            />
+            <Button type="submit" size="sm" disabled={!reason.trim()}>
+              {sendingFlag ? 'Sending…' : 'Send flag'}
+            </Button>
+          </div>
+          <FieldError prefix={fieldId} field="reason" message={reasonProblem} alert />
+        </form>
       )}
     </div>
   )
@@ -281,7 +340,7 @@ export function ShowYourWork({ a }: { a: ShownAssessment }) {
       {rows.map(([k, v]) => (
         <div key={k} className="grid gap-1 py-2.5 sm:grid-cols-[200px_1fr] sm:gap-4">
           <dt className="font-semibold text-ink">{k}</dt>
-          <dd className="text-ink-soft">{v}</dd>
+          <dd className="text-ink-soft">{wholeDates(v)}</dd>
         </div>
       ))}
     </dl>

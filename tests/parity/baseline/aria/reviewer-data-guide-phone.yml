@@ -1,0 +1,167 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner"
+  - option "People manager"
+  - option "Leader"
+  - option "Reviewer" [selected]
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /review
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Playbook":
+    - /url: /playbook
+  - link "Review queue":
+    - /url: /review
+  - link "Data guide":
+    - /url: /data-guide
+  - link "Library":
+    - /url: /library
+- button "Notices"
+- button "JE, Jordan Ellery, Reviewer": JE
+- main:
+  - paragraph: Data guide
+  - heading "What was simulated, and why" [level=1]
+  - paragraph: All data is synthetic and team-level. Synthetic data keeps real employee information out and lets known effects be planted, so verdicts can be checked against the truth.
+  - tablist "Data guide sections":
+    - tab "Overview" [selected]
+    - tab "Planted stories"
+    - tab "Data contract"
+    - tab "Test reports"
+  - tabpanel "Overview":
+    - heading "The synthetic organization" [level=2]
+    - list:
+      - listitem: "Corvane Bank (synthetic): 48 teams in 4 sites, 36 in customer service and 12 in card disputes and fraud."
+      - listitem: History from Q4 2023 to Q3 2026. The current date is October 26, 2026; 4 more prepared quarters can be added.
+      - listitem: "Survey calendar: a December annual survey and March, June and September pulses."
+      - listitem: "Starting levels: engagement score 4.43 on the 1 to 5 scale, Q00 overall satisfaction 4.55, absenteeism 9.1% before 2026 and 6.8% from 2026, productivity 104 (index, first year = 100), customer satisfaction 78 out of 100 and voluntary turnover 34% a year."
+      - listitem: Company-wide scheduling change on January 5, 2026. Absenteeism falls about 2.3 points on every team and Q02 rises about 0.35 on customer service teams; it confounds schedule-related interventions started around January 2026.
+      - listitem: Effects are planted, so verdicts can be checked against the truth; real interventions are noisier. Interventions logged during use show no planted effect and affect no playbook, summary, or comparison group. Turnover is counted in whole leavers, so small teams have very wide turnover ranges.
+    - paragraph: Reviewers only
+    - heading "Planted stories and their results in the original data" [level=2]
+    - table:
+      - rowgroup:
+        - row "Team B Coaching Stopped Tier 1 Discontinue, as the team chose":
+          - cell "Team B"
+          - cell "Coaching"
+          - cell "Stopped"
+          - cell "Tier 1"
+          - cell "Discontinue, as the team chose"
+        - row "Team C Weekly one-on-ones Meaningful improvement Tier 3 · Moderate Expand to similar teams, or continue":
+          - cell "Team C"
+          - cell "Weekly one-on-ones"
+          - cell "Meaningful improvement"
+          - cell "Tier 3 · Moderate"
+          - cell "Expand to similar teams, or continue"
+        - 'row "Team CC Other: No-meeting Wednesdays No meaningful change Tier 3 · High Adjust how it is done, or discontinue"':
+          - cell "Team CC"
+          - 'cell "Other: No-meeting Wednesdays"'
+          - cell "No meaningful change"
+          - cell "Tier 3 · High"
+          - cell "Adjust how it is done, or discontinue"
+        - row "Team D Workload rebalancing Decline Tier 3 · Moderate Adjust or discontinue, and discuss with the team":
+          - cell "Team D"
+          - cell "Workload rebalancing"
+          - cell "Decline"
+          - cell "Tier 3 · Moderate"
+          - cell "Adjust or discontinue, and discuss with the team"
+        - 'row "Team E Other: Peer buddy program Below the evidence minimum Tier 1 Continue until a verdict is possible"':
+          - cell "Team E"
+          - 'cell "Other: Peer buddy program"'
+          - cell "Below the evidence minimum"
+          - cell "Tier 1"
+          - cell "Continue until a verdict is possible"
+        - row "Team F Recognition routine No meaningful change Tier 3 · Moderate Adjust how it is done, or discontinue":
+          - cell "Team F"
+          - cell "Recognition routine"
+          - cell "No meaningful change"
+          - cell "Tier 3 · Moderate"
+          - cell "Adjust how it is done, or discontinue"
+        - row "Team G Recognition routine Completion unknown Tier 1 Record the missing check-in":
+          - cell "Team G"
+          - cell "Recognition routine"
+          - cell "Completion unknown"
+          - cell "Tier 1"
+          - cell "Record the missing check-in"
+        - row "Team H Work-schedule redesign No meaningful change Tier 3 · Moderate Adjust how it is done, or discontinue":
+          - cell "Team H"
+          - cell "Work-schedule redesign"
+          - cell "No meaningful change"
+          - cell "Tier 3 · Moderate"
+          - cell "Adjust how it is done, or discontinue"
+        - row "Team K Weekly one-on-ones Not reportable Tier 1 No verdict possible; discuss in team reviews":
+          - cell "Team K"
+          - cell "Weekly one-on-ones"
+          - cell "Not reportable"
+          - cell "Tier 1"
+          - cell "No verdict possible; discuss in team reviews"
+        - row "Team L Work-schedule redesign Not reportable Tier 1 No verdict possible; discuss in team reviews":
+          - cell "Team L"
+          - cell "Work-schedule redesign"
+          - cell "Not reportable"
+          - cell "Tier 1"
+          - cell "No verdict possible; discuss in team reviews"
+        - row "Team M Coaching Below the evidence minimum Tier 1 Continue until a verdict is possible":
+          - cell "Team M"
+          - cell "Coaching"
+          - cell "Below the evidence minimum"
+          - cell "Tier 1"
+          - cell "Continue until a verdict is possible"
+        - row "Team P Recognition routine Meaningful improvement Tier 3 · Low Continue and re-check at the next team review":
+          - cell "Team P"
+          - cell "Recognition routine"
+          - cell "Meaningful improvement"
+          - cell "Tier 3 · Low"
+          - cell "Continue and re-check at the next team review"
+        - row "Team P Coaching Meaningful improvement Tier 3 · Low Continue and re-check at the next team review":
+          - cell "Team P"
+          - cell "Coaching"
+          - cell "Meaningful improvement"
+          - cell "Tier 3 · Low"
+          - cell "Continue and re-check at the next team review"
+        - 'row "Team QQ Other: Flexible hours pilot No meaningful change Tier 3 · Moderate Adjust how it is done, or discontinue"':
+          - cell "Team QQ"
+          - 'cell "Other: Flexible hours pilot"'
+          - cell "No meaningful change"
+          - cell "Tier 3 · Moderate"
+          - cell "Adjust how it is done, or discontinue"
+        - 'row "Team R Workload rebalancing Not carried out Tier 1 Adjust: complete or re-plan before assessing"':
+          - cell "Team R"
+          - cell "Workload rebalancing"
+          - cell "Not carried out"
+          - cell "Tier 1"
+          - 'cell "Adjust: complete or re-plan before assessing"'
+        - row "Team S Coaching Mixed result Tier 3 · Moderate Adjust how it is done, and discuss with the team":
+          - cell "Team S"
+          - cell "Coaching"
+          - cell "Mixed result"
+          - cell "Tier 3 · Moderate"
+          - cell "Adjust how it is done, and discuss with the team"
+        - row "Team V Work-schedule redesign Meaningful improvement Tier 3 · High Expand to similar teams, or continue":
+          - cell "Team V"
+          - cell "Work-schedule redesign"
+          - cell "Meaningful improvement"
+          - cell "Tier 3 · High"
+          - cell "Expand to similar teams, or continue"
+        - 'row "Team W Work-schedule redesign Descriptive only: dates unreliable Tier 1 No verdict possible; discuss in team reviews"':
+          - cell "Team W"
+          - cell "Work-schedule redesign"
+          - 'cell "Descriptive only: dates unreliable"'
+          - cell "Tier 1"
+          - cell "No verdict possible; discuss in team reviews"
+        - row "Team Y Recognition routine Meaningful improvement Tier 2 · Low Continue and re-check at the next team review":
+          - cell "Team Y"
+          - cell "Recognition routine"
+          - cell "Meaningful improvement"
+          - cell "Tier 2 · Low"
+          - cell "Continue and re-check at the next team review"
+    - paragraph: Intended results under rules v1.0. Planted sizes and the results after each added quarter are in the Planted stories tab.
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

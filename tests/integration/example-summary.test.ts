@@ -59,7 +59,7 @@ describe('R-08 example leadership summary', () => {
   it('shows leaders the facts recorded for acceptance scenario 5, naming no team', async () => {
     const list = (await leader.get('/api/summaries')).json.summaries
     expect(list).toHaveLength(1)
-    const facts = JSON.parse((await example()).facts)
+    const facts = list[0].facts
     expect(normalized(facts)).toEqual(normalized(JSON.parse(readFileSync('data/ground_truth.json', 'utf8')).acceptance_scenario_5_summary.facts))
     expect(JSON.stringify(facts)).not.toMatch(/Team [A-Z]{1,2}\b/)
   })

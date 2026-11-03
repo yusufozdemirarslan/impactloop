@@ -1,0 +1,120 @@
+---
+name: gallup-design-system
+description: ImpactLoop's Gallup design language. Final tokens, component recipes, chart rules, and the looks-only rules with how to check them. Use before any visual or UI change, new screen or component, chart, or restyle in src/, and when reviewing UI changes.
+---
+
+# Gallup design system for ImpactLoop
+
+ImpactLoop must read as a Gallup product. `DESIGN.md` has the sources and rationale, and `src/styles/theme.css` holds every token. This skill is the working checklist.
+
+## 1. Looks only
+
+- **Never change behavior or content:**
+  - text, features, routes, API calls, auth, form fields, validation or defaults;
+  - control order, keyboard behavior, IDs, `data-*` attributes, or ARIA attributes;
+  - which sections or controls exist.
+- **Restyle, never hide or reword.** Typo and capitalization fixes are the only wording changes allowed; list each one in the change's report.
+- **Decorative, `aria-hidden` glyphs** (icons, index numbers) may be restyled or replaced.
+- **Approved changes are the one exception:** a behavior, ARIA or copy change the owner approved item by item (D62) may change the items above, and re-records the parity records of only the screens it touches (D63). PRD wording changes only as CNT-03's approved list allows.
+- **Verify every change:**
+
+  ```bash
+  npm run build && npm run lint:content && npm run typecheck
+  npm run test:parity                                  # ARIA snapshots, control inventories, axe: a looks-only change keeps them identical
+  npm test                                             # the project's check; it resets db/verify-scratch.db, never db/impactloop.db
+  npm run design:shoot -- after [filter]               # screenshots at 1440 and 390 into design-review/after/
+  npm run parity:rerecord -- <screen keys>             # approved changes only: re-records those screens, then prints what changed
+  ```
+
+  A looks-only change never updates `tests/parity/baseline`: a difference there means usage changed, so revert it. An approved change re-records only its own screens (a key is a screen at both sizes, or one record such as `hrbp-menu-phone`), in its own commit after the code commit: `test(parity): re-record <screens> for <ID>`, listing every changed record. `npm run test:parity` must pass on the result. Axe counts may only go down, and the check fails when a screen has fewer failing elements than its record as well as more, so a fix lowers its records in the same change; a re-record that would raise a count keeps the record and fails. Look at the screenshots; don't judge a screen from code alone.
+
+## 2. Tokens (use these only)
+
+- **Fonts:**
+  - `font-sans` is Archivo (Gallup's Aktiv Grotesk stand-in).
+  - `font-serif` is Source Serif 4 at weight 600 for headings and display numbers.
+- **Type scale:**
+
+  | Class | Size | Use |
+  |---|---|---|
+  | `text-2xs` | 11 | Kicker |
+  | `text-xs` | 12 | Caption, chip, tick |
+  | `text-sm` | 14 | UI |
+  | `text-base` | 16 | Body |
+  | `text-lg` | 18 | Lede, light |
+  | `text-xl` | 20 | Card title, serif |
+  | `text-2xl` | 24 | Section title, serif |
+  | `text-3xl` | 31 | Phone page title |
+  | `text-4xl` | 39 | Page title |
+  | `text-5xl` | 52 | Display number |
+
+  Never write `text-[13px]`, other arbitrary sizes, or new hex values.
+- **Color:**
+  - Text: `ink` `#000`, `ink-soft` `#404040`, `muted` `#666`, `subtle` `#929292`.
+  - Lines and surfaces: `line` `#e0e0e0`, `line-strong` `#bbb`, `surface` `#f1f1f1`, `canvas` white.
+  - Green: `brand` `#009d4e` (fills, rules, focus), `brand-strong` `#00754a` (green text), `brand-tint` `#f0f8f0`, `brand-tint-strong` `#e6f5ed`, `brand-deep` `#004623`.
+  - Status: `success`, `danger`, `caution`, `info`, each with a `-tint`.
+- **Charts:** `chart-team` and `chart-improve` `#008657`; `chart-comparison` `#404040` (dashed); `chart-baseline` and `chart-neutral` `#929292`; `chart-mixed` `#d96931`; `chart-decline` `#c61717`; then `chart-navy`, `chart-teal` and `chart-gray`.
+- **Shape and depth:** `rounded-sm` (2 px) for controls and chips. Cards are square. `shadow-pop` only on the sticky nav, menus and popovers. `shadow-edge-l` and `shadow-edge-r` are the hairline edges of table columns pinned on phones (a sticky cell's own border does not move with it).
+- **Tracking:** `tracking-kicker` (0.1em), for capitals only.
+- **Leading and rules:** `leading-display` (1.1) for page titles and display figures; Gallup's 3 px rules are `border-l-3`, `border-t-3` and `border-b-3`; `highlight` is the pale green band under key figures. Never write `[3px]`-style arbitrary values for these.
+- **Layout:** `max-w-page` 1232 px; 52 px nav; 4 px spacing grid.
+
+## 3. Component recipes
+
+| Element | Classes or rule |
+|---|---|
+| Page kicker (one per page) | `<Eyebrow tone="brand">`: 11 px, 600, tracked capitals, green |
+| List-item category line | `<Eyebrow>` (ink-soft); the only other place for capitals |
+| Pre-title label in a card or section | `text-xs font-semibold text-muted`, sentence case, never a kicker |
+| Page title | `font-serif text-3xl sm:text-4xl leading-display`, weight 600 |
+| Lede | `text-lg font-light text-ink` |
+| Section title | `font-serif text-2xl`; card title `font-serif text-xl` |
+| Primary button | `<Button>`: `bg-brand text-ink border-brand`, capitals `tracking-kicker font-medium`, `hover:bg-canvas` |
+| Secondary button | `variant="secondary"`: white with a 1 px `brand` border and black text |
+| Inverse button | `variant="inverse"`, on a dark band: white with the `brand` border, so the screen keeps one solid green button |
+| Link drawn as a button | `<ButtonLink>`, or `linkButtonClass(variant, size)` on a plain `<a>` such as a download |
+| Text link | `<TextLink>`: `text-brand-strong` 14 px semibold, then a chevron |
+| Field | Label in tracked capitals; the control is `bg-surface border-0 border-b-2 border-ink-soft rounded-t-sm focus:border-brand normal-case tracking-normal`, with `text-base sm:text-sm` (no iOS zoom), `placeholder:text-muted` and `aria-[invalid=true]:border-danger` |
+| Card | `<Card>`: `border border-line bg-canvas`, square, no shadow; only where content really is a card |
+| Callout | `border-l-3 border-brand bg-brand-tint` |
+| Quiet note, empty or loading state | `flex items-start gap-3 bg-surface p-4` with one `text-muted` icon; no rule (a filled panel never also gets a rule) |
+| Error | `flex items-start gap-2 border-l-3 border-danger text-danger` with an `AlertCircle` icon, on white: no `bg-danger-tint` |
+| Table | Header `text-xs font-semibold text-ink` in sentence case over `border-b border-ink`; rows `border-b border-line`; numbers `tabular` in the sans |
+| Key number | `<StatTile>`: serif `text-5xl` 600 with `highlight` (the pale green band) under a 3 px ink rule |
+| Chip | `<Chip>`: square, 12 px semibold, a tinted fill with the tone's text color; words only, no icon (verdict chips use `VerdictBadge`'s tones) |
+| Pinned column (phone tables) | `max-sm:sticky max-sm:left-0` or `max-sm:right-0`, `bg-canvas`, and `max-sm:shadow-edge-r` or `max-sm:shadow-edge-l` |
+| Icons | Only where they mean something or mark a control (chevrons, bell, search, alerts, empty states, one leading icon on main actions); never repeated down a list or table |
+
+## 4. Charts (Gallup News)
+
+- **Series:** the focus series is `chart-team` green; comparisons are grays, keeping the dash patterns their keys describe.
+- **Gridlines:** light horizontal gridlines only, with no vertical gridlines and no extra axis lines.
+- **Labels:** values go directly in or beside bars, in white on green and red and black on orange and gray. A count shows wherever its digits fit (7 px a digit plus 4 px); narrower means no label. Verdict bars narrower than 360 px give category names a 120 px column instead of 160 (`src/lib/chartLabels.ts`).
+- **Legends:** square swatches above the chart.
+- **Type:** the title is `text-base font-bold`; ticks are 12 px `muted`; category labels are 12 px `ink`; the drawing's wrapper is `tabular`.
+- **Wrapped labels:** render them as HTML in a `foreignObject` (see `CategoryTick`), never with Recharts `<Text width>`: its word measuring can read a stale 16 px style in Chrome and caches it.
+- **Layers:** use only Recharts' `DefaultZIndexes`. Any other z-index adds an SVG group with `tabindex="-1"`, which changes the parity inventory.
+- **Print and upgrades:** a print rule in `src/styles/global.css` shrinks a chart to its printed column. Recharts is pinned to 3.10.1: an upgrade needs a parity run and a fresh WebKit and print look (`DESIGN.md`, Charts).
+- **Accessibility:** keep every chart's screen-reader table and caption. The drawing stays `aria-hidden`.
+
+## 5. Avoid (AI tells)
+
+- Gradients and glows, frosted glass, and decorative shadows.
+- Hover lifts and entrance animations.
+- Icons in tinted circles, sparkle or "magic" icons, and decorative glyphs beside labels, chips or list items.
+- Capitals above every heading.
+- Two-color headlines.
+- 01/02/03 badges on things that aren't a sequence.
+- Emoji.
+- Identical boxed cards for everything: prefer rules, white space and Gallup's `surface` bands.
+
+## 6. Accessibility floor
+
+- **Contrast:** text at least 4.5:1, or 3:1 for large text and UI parts.
+- **Focus:** a visible focus ring everywhere (`:focus-visible`, 2 px `brand`).
+- **Targets:** at least 24×24 px.
+- **Press:** every `hover:` style has an `active:` twin, since touch screens never hover.
+- **Motion:** `prefers-reduced-motion` turns motion off.
+- **Layout:** no horizontal page scroll at 390 px.
+- **axe:** no new violations, and a fix lowers its screen's record (the parity suite checks both).

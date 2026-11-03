@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
-import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Loader2, Search, Sparkles } from 'lucide-react'
-import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OWNERS, type MetaDto } from '../types'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
+import { useLocation, useSearchParams } from 'react-router'
+import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Loader2, PauseCircle, Search } from 'lucide-react'
+import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OWNERS, type MetaDto } from '../types'
 import { api, ApiError } from '../lib/api'
 import { formatDate } from '../lib/format'
 import { logPrefill } from '../lib/logLink'
 import { deviceKind, useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
+import { useUnsavedChanges } from '../lib/unsaved'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, Container, cx, Eyebrow, PageHeader, TextLink } from '../components/ui/primitives'
+import { describedByProps, FieldError, goToField, invalidProps, useFocusAfterRender } from '../components/ui/fields'
+import { Button, Card, Container, cx, PageHeader, TextLink, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -40,27 +42,33 @@ interface ParseDto {
 }
 interface CreatedDto {
   created: { id: string; teamId: string; earliestVerdictDate: string | null }[]
+  /** Why no entry gets a verdict date, when none does and the rules say why (the preview's reason). */
+  reason?: string | null
 }
 type Logged = CreatedDto & { typeLabel: string }
 type PreviewState = { data?: PreviewDto; loading: boolean; error?: string }
 
 const OTHER = 'Other'
 const WEEKS = [2, 3, 4, 5, 6, 7, 8]
-const labelCls = 'block text-[13px] font-semibold text-ink-soft'
-const hintCls = 'mt-1 block text-[12px] text-muted'
-const control = 'mt-1 h-11 w-full rounded-sm border bg-canvas px-3 text-base text-ink sm:h-10 sm:text-sm'
-/** A control's classes; while its field has a problem it keeps a danger border, focused or not (R-05). */
-const controlCls = (invalid: boolean) => cx(control, invalid ? 'border-danger' : 'border-line-strong focus:border-brand-strong')
+const DEFAULT_WEEKS = 4
+const DEFAULT_OWNER: Owner = 'Manager'
+// Gallup's field: the label in tracked capitals over a gray field with a 2 px rule (red while it has a problem).
+const labelCls = 'block text-2xs font-semibold uppercase tracking-kicker text-ink-soft'
+const hintCls = 'mt-1 block text-xs text-muted'
+const control = 'mt-1 h-11 w-full rounded-t-sm border-0 border-b-2 bg-surface px-3 text-base text-ink placeholder:text-muted transition-colors sm:h-10 sm:text-sm'
+/** A control's classes; while its field has a problem it keeps a danger rule, focused or not (R-05). */
+const controlCls = (invalid: boolean) => cx(control, invalid ? 'border-danger' : 'border-ink-soft focus:border-brand')
 const summaryCls = 'cursor-pointer list-none [&::-webkit-details-marker]:hidden'
-const legendCls = 'font-serif text-[22px] text-ink'
+const legendCls = 'font-serif text-2xl font-semibold text-ink'
 
 const byName = (a: Team, b: Team) => a.name.localeCompare(b.name, 'en', { numeric: true })
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 const joinWords = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 
-function Alert({ children }: { children: ReactNode }) {
+/** The summary by Save. One that holds the server's answer can take focus (`focusable`), as after a refused save. */
+function Alert({ children, focusable = false, ref }: { children: ReactNode; focusable?: boolean; ref?: Ref<HTMLParagraphElement> }) {
   return (
-    <p role="alert" className="flex items-start gap-2 rounded-sm bg-danger-tint px-3 py-2.5 text-sm text-danger">
+    <p ref={ref} role="alert" tabIndex={focusable ? -1 : undefined} className="flex items-start gap-2 border-l-3 border-danger px-4 py-3 text-sm text-danger">
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       {children}
     </p>
@@ -72,35 +80,13 @@ const FIELDS = ['type', 'other', 'teams', 'start', 'focus', 'outcome'] as const
 type Field = (typeof FIELDS)[number]
 type Problems = Partial<Record<Field, string>>
 
-/** Marks a field that has a problem and points it at the message under it. */
-const invalidProps = (field: Field, message?: string) => (message ? { 'aria-invalid': true, 'aria-describedby': `log-error-${field}` } : {})
-
-/** Points each control of a grouped field (an option, a team, the team search) at the field's message, so the control
- * that Save focuses reads it too; a radio or button cannot carry aria-invalid, which stays on the group. */
-const describedBy = (field: Field, message?: string) => (message ? { 'aria-describedby': `log-error-${field}` } : {})
+/** Each message's id is `log-error-<field>` (fields.tsx). */
+const LOG = 'log'
+/** The rule "Fill the form" checks before it sends a description (UX-06). */
+const DESCRIBE_MIN = 10
 
 /** The control a problem moves focus to: the first option, the team search (or else the first team), or the field itself. */
 const FOCUS: Record<Field, string> = { type: 'input[type="radio"]', other: 'input', teams: 'input[type="search"], [role="group"] button', start: 'input', focus: 'select', outcome: 'select' }
-
-/** Brings a field into view below the sticky header and moves focus to it. */
-function goToField(field: Field) {
-  const group = document.getElementById(`log-field-${field}`)
-  if (!group) return
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  group.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
-  ;(group.querySelector<HTMLElement>(FOCUS[field]) ?? group.querySelector<HTMLElement>('input, select, button'))?.focus({ preventScroll: true })
-}
-
-/** A field's problem, under the field. Not a live region: the summary by Save announces the problems. */
-function FieldError({ field, message }: { field: Field; message?: string }) {
-  if (!message) return null
-  return (
-    <p id={`log-error-${field}`} className="mt-1.5 flex items-start gap-1.5 text-[13px] font-semibold text-danger">
-      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-      {message}
-    </p>
-  )
-}
 
 export default function LogInterventionPage() {
   const { user, meta } = useAuth()
@@ -110,6 +96,11 @@ export default function LogInterventionPage() {
     setLogged(next)
     window.scrollTo(0, 0)
   }
+  const form = useRef<HTMLFormElement>(null)
+  const loggedTitle = useRef<HTMLHeadingElement>(null)
+  // A save replaces the form with what was logged, whose title takes focus; Log another intervention brings the form back,
+  // and its first control takes focus (A11Y-01).
+  useFocusHandoff(logged !== null, { onOpen: loggedTitle, onClose: () => form.current?.querySelector<HTMLElement>('summary, input, select, textarea, button') })
 
   return (
     <Container>
@@ -120,31 +111,33 @@ export default function LogInterventionPage() {
           text="Your account has no teams assigned yet, so there is nothing to log against. Ask your ImpactLoop administrator to add your teams."
         />
       ) : logged ? (
-        <LoggedPanel logged={logged} teams={teams} onAnother={() => show(null)} />
+        <LoggedPanel logged={logged} teams={teams} onAnother={() => show(null)} titleRef={loggedTitle} />
       ) : (
-        <LogForm teams={teams} multi={user.role === 'hrbp'} onLogged={show} />
+        <LogForm ref={form} teams={teams} multi={user.role === 'hrbp'} onLogged={show} />
       )}
     </Container>
   )
 }
 
-function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; onLogged: (logged: Logged) => void }) {
-  const { meta } = useAuth()
+function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolean; onLogged: (logged: Logged) => void; ref?: Ref<HTMLFormElement> }) {
+  const { meta, user, reloadMeta } = useAuth()
   const toast = useToast()
   const [params] = useSearchParams()
+  const { state: linkState } = useLocation()
   const menu = useMemo(() => meta.menu.filter((m) => m.status === 'Active'), [meta.menu])
   const items = useMemo(() => meta.items.filter((i) => i.id !== 'Q00'), [meta.items])
   const today = meta.currentDate
   const maxStart = addDays(today, MAX_FUTURE_START_DAYS)
-  const minStart = addDays(today, -365)
+  const minStart = addDays(today, -MAX_PAST_START_DAYS)
 
   // R-11: the form opened; the server times the save from here (log_saved). The device is read once, so a rotated phone does not restart the clock.
   const [device] = useState(deviceKind)
   useTrack({ event: 'log_form_opened', device })
 
   // A link from Team results, a verdict or the playbook fills some fields (R-12). Read once, when the form opens,
-  // so a later change of address never overwrites what the user chose.
-  const [prefill] = useState(() => logPrefill(params, { teams, menu, items, outcomes: meta.outcomes, multi }))
+  // so a later change of address never overwrites what the user chose. logPrefill gets the whole menu and keeps only
+  // active options itself; an "Other" name comes in the link's router state (UX-23).
+  const [prefill] = useState(() => logPrefill(params, { teams, menu: meta.menu, items, outcomes: meta.outcomes, multi }, linkState))
   const [type, setType] = useState(prefill.type)
   const [otherName, setOtherName] = useState(prefill.otherName)
   const [teamIds, setTeamIds] = useState<string[]>(prefill.teamIds)
@@ -152,19 +145,48 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const [start, setStart] = useState(today)
   const [focus, setFocus] = useState(prefill.focus)
   const [outcome, setOutcome] = useState(prefill.outcome)
-  const [owner, setOwner] = useState<Owner>('Manager')
-  const [weeks, setWeeks] = useState(4)
+  const [owner, setOwner] = useState<Owner>(DEFAULT_OWNER)
+  const [weeks, setWeeks] = useState(DEFAULT_WEEKS)
   const [description, setDescription] = useState('')
   const [filling, setFilling] = useState(false)
   const [fillNote, setFillNote] = useState<string | null>(null)
+  // Why the AI fill is paused (the AI service is unavailable, rejects our credentials or is at the spending limit).
+  const [fillPaused, setFillPaused] = useState<string | null>(null)
+  // After "Fill the form" finds the description too short, its message stays until the description is long enough.
+  const [describeChecked, setDescribeChecked] = useState(false)
+  const describeRef = useRef<HTMLTextAreaElement>(null)
+  const focusAfterRender = useFocusAfterRender()
+  const fillButton = useRef<HTMLButtonElement>(null)
+  const fillNoteRef = useRef<HTMLParagraphElement>(null)
+  const fillPausedRef = useRef<HTMLParagraphElement>(null)
+  // Fill the form is disabled while it works, and stays so once a fill empties the description: focus goes to what it
+  // says, the fields it filled or why the AI fill is paused, or back to Fill the form after a passing error (A11Y-01).
+  useFocusHandoff(true, { busy: filling, onFail: () => fillNoteRef.current ?? fillPausedRef.current ?? fillButton.current })
   // After a Save finds a problem, every change re-checks the form, so a message clears as soon as its field is fixed (R-05).
   const [showProblems, setShowProblems] = useState(false)
-  // What the server said about the last Save (for example a duplicate). Only another Save can re-check it.
-  const [saveError, setSaveError] = useState<string | null>(null)
+  // What the server said about the last Save, and for a duplicate the entry it duplicates (B22). Only another Save can
+  // re-check it.
+  const [saveError, setSaveError] = useState<{ message: string; duplicateOf: string | null } | null>(null)
+  const alertRef = useRef<HTMLParagraphElement>(null)
   const [saving, setSaving] = useState(false)
   const [preview, setPreview] = useState<PreviewState>({ loading: false })
   const otherRef = useRef<HTMLInputElement>(null)
   const focusOther = useRef(false)
+  const linkedRef = useRef<HTMLLabelElement>(null)
+
+  // Until it is saved, a field changed from what the form opened with (a link's values or the defaults) asks before the
+  // page changes (UX-03). The team search only narrows the list.
+  useUnsavedChanges(
+    type !== prefill.type ||
+      otherName.trim() !== prefill.otherName ||
+      [...teamIds].sort().join() !== [...prefill.teamIds].sort().join() ||
+      start !== today ||
+      focus !== prefill.focus ||
+      outcome !== prefill.outcome ||
+      owner !== DEFAULT_OWNER ||
+      weeks !== DEFAULT_WEEKS ||
+      description.trim() !== '',
+  )
 
   const option = menu.find((m) => m.type === type)
   // Chosen teams stay in view whatever is typed, so a selection never seems to disappear.
@@ -173,14 +195,15 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const loggedLate = validStart && daysBetween(start, today) > LOG_LIMIT_DAYS
   const canPreview = focus !== '' && validStart
 
-  // Live preview of when a verdict could arrive, computed on the server from the start date and focus item.
+  // Live preview of when a verdict could arrive, computed on the server from the start date, focus item, outcome and
+  // teams, by the rule the saved entries get theirs (B03).
   useEffect(() => {
     if (!canPreview) return
     let live = true
     setPreview((p) => ({ data: p.data, loading: true }))
     const timer = window.setTimeout(() => {
       // The server previews at most MAX_LOG_TEAMS teams; more is a problem Save reports at the team field.
-      api<PreviewDto>('/interventions/preview', { body: { startDate: start, focusItem: focus, teamIds: teamIds.slice(0, MAX_LOG_TEAMS) } })
+      api<PreviewDto>('/interventions/preview', { body: { startDate: start, focusItem: focus, ...(outcome ? { outcome } : {}), teamIds: teamIds.slice(0, MAX_LOG_TEAMS) } })
         .then((data) => {
           if (live) setPreview({ data, loading: false })
         })
@@ -192,13 +215,28 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
       live = false
       window.clearTimeout(timer)
     }
-  }, [canPreview, start, focus, teamIds])
+  }, [canPreview, start, focus, outcome, teamIds])
 
   // Typing a name is the next step after tapping "Other", so move the cursor there.
   useEffect(() => {
     if (type === OTHER && focusOther.current) otherRef.current?.focus()
     focusOther.current = false
   }, [type])
+
+  // A link that chose a type brings that option into view when it opens below the fold, as on a phone, where the options
+  // stack (UX-23). On the next frame, so after the shell has taken a newly opened page to its top.
+  useEffect(() => {
+    if (!prefill.type) return
+    const frame = window.requestAnimationFrame(() => {
+      const option = linkedRef.current
+      if (!option) return
+      const box = option.getBoundingClientRect()
+      if (box.top >= 0 && box.bottom <= window.innerHeight) return
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      option.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [prefill.type])
 
   const chooseType = (t: string) => {
     setType(t)
@@ -211,11 +249,20 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
 
   const toggleTeam = (id: string) => setTeamIds((ids) => (multi ? (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]) : [id]))
 
+  const describeProblem = describeChecked && description.trim().length < DESCRIBE_MIN ? `Describe it in at least ${DESCRIBE_MIN} characters.` : null
+
   const fill = async () => {
     const text = description.trim()
-    if (text.length < 10) return toast('Describe the intervention in a sentence or two.', 'error')
+    // The button is disabled while the box is empty; a description that is too short is explained at the box (UX-06).
+    if (text.length < DESCRIBE_MIN) {
+      setDescribeChecked(true)
+      focusAfterRender(() => describeRef.current)
+      return
+    }
+    setDescribeChecked(false)
     setFilling(true)
     setFillNote(null)
+    setFillPaused(null)
     try {
       const { fields: f, note } = await api<ParseDto>('/interventions/parse', { body: { description: text } })
       const done: string[] = []
@@ -256,7 +303,9 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
       setDescription('')
       setFillNote(done.length ? `Filled ${joinWords(done)}. ${note}` : 'Nothing could be filled from that description. Fill in the form below instead.')
     } catch (e) {
-      toast(errorText(e, 'The form could not be filled. Fill it in below instead.'), 'error')
+      // A paused AI fill stays said beside the box, as Ask's pause does (AI_UNAVAILABLE); anything else is a passing error.
+      if (e instanceof ApiError && e.body.code === 'AI_UNAVAILABLE') setFillPaused(e.message)
+      else toast(errorText(e, 'The form could not be filled. Fill it in below instead.'), 'error')
     } finally {
       setFilling(false)
     }
@@ -267,6 +316,8 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
     const p: Problems = {}
     const name = otherName.trim()
     if (!type) p.type = 'Choose an intervention.'
+    // An option retired since the form opened, which the menu loaded again after the server refused it no longer offers (B12).
+    else if (type !== OTHER && !menu.some((m) => m.type === type)) p.type = `${type} can no longer be logged. Choose another option or Other.`
     else if (type === OTHER && (name.length < 2 || name.length > 60)) p.other = 'Give the “Other” entry a short name of 2 to 60 characters.'
     else if (type === OTHER && !OTHER_NAME_PATTERN.test(name)) p.other = 'Use letters, numbers and simple punctuation only.'
     if (!teamIds.length) p.teams = multi ? 'Choose at least one team.' : 'Choose a team.'
@@ -281,7 +332,8 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const errors: Problems = showProblems ? problems() : {}
   const messages = FIELDS.flatMap((f) => errors[f] ?? [])
   // The summary by Save lists what is left to fix, in form order, or else what the server said.
-  const summary = messages.length > 1 ? `Check the form: ${messages.join(' ')}` : (messages[0] ?? saveError)
+  const summary = messages.length > 1 ? `Check the form: ${messages.join(' ')}` : (messages[0] ?? saveError?.message ?? null)
+  const duplicateOf = messages.length ? null : (saveError?.duplicateOf ?? null)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -290,7 +342,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
     const first = FIELDS.find((f) => issues[f])
     if (first) {
       setShowProblems(true)
-      goToField(first)
+      goToField(document.getElementById(`log-field-${first}`), FOCUS[first])
       return
     }
     setSaving(true)
@@ -300,64 +352,93 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
       const res = await api<CreatedDto>('/interventions', {
         body: { teamIds: ids, type, ...(type === OTHER ? { otherName: name } : {}), focusItem: focus, outcome, startDate: start, owner, checkInWeeks: weeks },
       })
-      onLogged({ created: res.created, typeLabel: type === OTHER ? `Other: ${name}` : type })
+      onLogged({ created: res.created, reason: res.reason ?? null, typeLabel: type === OTHER ? `Other: ${name}` : type })
     } catch (err) {
-      setSaveError(errorText(err, 'The server could not be reached. Check your connection and try again.'))
+      const body: Record<string, unknown> = err instanceof ApiError ? err.body : {}
+      setSaveError({
+        message: errorText(err, 'The server could not be reached. Check your connection and try again.'),
+        duplicateOf: body.code === 'DUPLICATE' && typeof body.interventionId === 'string' ? body.interventionId : null,
+      })
+      // The option was retired meanwhile: the menu is loaded again, so the form stops offering it and keeps the rest (B12).
+      if (body.code === 'OPTION_INACTIVE') reloadMeta()
       setSaving(false)
+      // Save was busy, so focus fell to the page: the server's message takes it, with a duplicate's link next (A11Y-07, B22).
+      focusAfterRender(() => alertRef.current)
     }
   }
 
   const copy = previewCopy(preview, canPreview, type, focus)
 
   return (
-    <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <form ref={ref} onSubmit={submit} noValidate className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0 space-y-10">
-        <details className="group rounded-sm border border-line bg-canvas">
-          <summary className={cx(summaryCls, 'flex items-center gap-3 px-5 py-4')}>
-            <Sparkles className="h-5 w-5 shrink-0 text-brand-strong" aria-hidden />
+        <details className="group border border-line bg-canvas">
+          <summary className={cx(summaryCls, 'flex items-center gap-3 px-5 py-4 transition-colors hover:bg-surface active:bg-surface')}>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold text-ink">Prefer to describe it?</span>
-              <span className="block text-[13px] text-ink-soft">Write a sentence and ImpactLoop fills the form for you to check.</span>
+              <span className="block text-sm text-ink-soft">Write a sentence and ImpactLoop fills the form for you to check.</span>
             </span>
             <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
           </summary>
           <div className="space-y-3 border-t border-line px-5 py-4">
-            <label className="block">
-              <span className={labelCls}>Describe it in a sentence</span>
-              <textarea
-                rows={2}
-                maxLength={600}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="For example: starting weekly one-on-ones next Monday to help with turnover"
-                className="mt-1 w-full rounded-sm border border-line-strong bg-canvas px-3 py-2 text-base text-ink focus:border-brand-strong sm:text-sm"
-              />
-            </label>
+            <div>
+              <label className="block">
+                <span className={labelCls}>Describe it in a sentence</span>
+                <textarea
+                  ref={describeRef}
+                  rows={2}
+                  maxLength={600}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="For example: starting weekly one-on-ones next Monday to help with turnover"
+                  className={cx('mt-1 w-full rounded-t-sm border-0 border-b-2 bg-surface px-3 py-2 text-base text-ink placeholder:text-muted transition-colors sm:text-sm', describeProblem ? 'border-danger' : 'border-ink-soft focus:border-brand')}
+                  {...invalidProps(LOG, 'describe', describeProblem)}
+                />
+              </label>
+              <FieldError prefix={LOG} field="describe" message={describeProblem} alert />
+            </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Button variant="secondary" onClick={fill} disabled={filling || !description.trim()}>
+              <Button ref={fillButton} variant="secondary" onClick={fill} disabled={filling || !description.trim()}>
                 {filling && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
                 Fill the form
               </Button>
-              <span className="text-[12px] text-muted">Leave out names. The text is used once and never stored.</span>
+              <span className="text-xs text-muted">Leave out names. The text is used once and never stored.</span>
             </div>
             {fillNote && (
-              <p role="status" className="flex items-start gap-2 text-[13px] text-ink-soft">
+              <p ref={fillNoteRef} role="status" className="flex items-start gap-2 text-sm text-ink-soft">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-strong" aria-hidden />
                 {fillNote}
+              </p>
+            )}
+            {fillPaused && (
+              <p ref={fillPausedRef} role="status" className="flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
+                <PauseCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
+                {fillPaused}
               </p>
             )}
           </div>
         </details>
 
-        <fieldset id="log-field-type" className="min-w-0 scroll-mt-28" {...invalidProps('type', errors.type)}>
+        <fieldset id="log-field-type" className="min-w-0" {...invalidProps(LOG, 'type', errors.type)}>
           <legend className={legendCls}>1. Intervention</legend>
+          {/* With every menu option retired, only Other is left: say so, and who can restore one (UX-14). */}
+          {menu.length === 0 && (
+            <EmptyState
+              className="mt-4"
+              title="No menu options are active right now"
+              text={user.screens.includes('menu') ? 'Choose Other, or restore an option on Menu.' : 'Choose Other, or ask an HR business partner to restore an option on Menu.'}
+              action={user.screens.includes('menu') ? <TextLink to="/menu">Open Menu</TextLink> : undefined}
+            />
+          )}
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {[...menu.map((m) => ({ type: m.type, text: m.description })), { type: OTHER, text: 'Something not on the menu. Give it a short name.' }].map((o) => {
               const active = type === o.type
               return (
                 <label
                   key={o.type}
-                  className={cx('flex cursor-pointer items-start gap-3 rounded-sm border px-4 py-3 transition-colors', active ? 'border-brand-strong bg-brand-tint' : 'border-line hover:border-line-strong')}
+                  ref={o.type === prefill.type ? linkedRef : undefined}
+                  // The focus ring goes around the whole option, not only its small radio.
+                  className={cx('flex cursor-pointer items-start gap-3 rounded-sm border px-4 py-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand', active ? 'border-brand-strong bg-brand-tint' : 'border-line hover:border-line-strong active:border-line-strong active:bg-surface')}
                 >
                   <input
                     type="radio"
@@ -368,20 +449,20 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                       focusOther.current = o.type === OTHER
                       chooseType(o.type)
                     }}
-                    className="mt-1 h-4 w-4 shrink-0 accent-brand-strong"
-                    {...describedBy('type', errors.type)}
+                    className="mt-1 h-4 w-4 shrink-0 accent-brand-strong focus-visible:outline-none"
+                    {...describedByProps(LOG, 'type', errors.type)}
                   />
                   <span className="min-w-0">
-                    <span className="block text-[15px] font-semibold text-ink">{o.type}</span>
-                    <span className="mt-0.5 block text-[13px] leading-snug text-ink-soft">{o.text}</span>
+                    <span className="block text-base font-semibold text-ink">{o.type}</span>
+                    <span className="mt-0.5 block text-sm leading-snug text-ink-soft">{o.text}</span>
                   </span>
                 </label>
               )
             })}
           </div>
-          <FieldError field="type" message={errors.type} />
+          <FieldError prefix={LOG} field="type" message={errors.type} />
           {type === OTHER && (
-            <div id="log-field-other" className="mt-4 scroll-mt-28">
+            <div id="log-field-other" className="mt-4">
               <label className="block">
                 <span className={labelCls}>Short name</span>
                 <input
@@ -389,23 +470,26 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                   value={otherName}
                   onChange={(e) => setOtherName(e.target.value)}
                   maxLength={60}
+                  // A name for this entry, not one the browser should offer from earlier forms or mark as misspelled (UX-19).
+                  autoComplete="off"
+                  spellCheck={false}
                   placeholder="For example: Peer buddy program"
                   className={controlCls(!!errors.other)}
-                  {...invalidProps('other', errors.other)}
+                  {...invalidProps(LOG, 'other', errors.other)}
                 />
                 <span className={hintCls}>2 to 60 characters. An HR business partner categorizes it before it joins the playbook.</span>
               </label>
-              <FieldError field="other" message={errors.other} />
+              <FieldError prefix={LOG} field="other" message={errors.other} />
             </div>
           )}
           {option && (
             <details className="group mt-3">
-              <summary className={cx(summaryCls, 'inline-flex items-center gap-1.5 text-[13px] font-semibold text-brand-strong')}>
+              <summary className={cx(summaryCls, 'inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover hover:underline active:text-brand-hover active:underline')}>
                 <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
                 Definition of done
                 <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden />
               </summary>
-              <p className="mt-1.5 pl-[22px] text-[13px] leading-relaxed text-ink-soft">{option.definitionOfDone}</p>
+              <p className="mt-1.5 pl-5.5 text-sm leading-relaxed text-ink-soft">{option.definitionOfDone}</p>
             </details>
           )}
         </fieldset>
@@ -413,13 +497,14 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
         <fieldset className="min-w-0">
           <legend className={legendCls}>2. Team and timing</legend>
           <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <div id="log-field-teams" className="scroll-mt-28">
+            {/* A long team list spans both columns instead of leaving a hole beside it. */}
+            <div id="log-field-teams" className={cx(teams.length > TEAM_SEARCH_ABOVE && 'sm:col-span-2')}>
               <p id="log-teams" className={labelCls}>
                 {multi ? 'Teams (each becomes a separate entry)' : 'Team'}
               </p>
               {/* Under the label, not the picker: an HR business partner's picker is taller than a phone screen. */}
-              <FieldError field="teams" message={errors.teams} />
-              <div className={cx('mt-1 rounded-sm border p-2', errors.teams ? 'border-danger' : 'border-line-strong')}>
+              <FieldError prefix={LOG} field="teams" message={errors.teams} />
+              <div className={cx('mt-1', errors.teams && 'border-l-3 border-danger pl-3')}>
                 {teams.length > TEAM_SEARCH_ABOVE && (
                   <span className="relative mb-2 block">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -430,13 +515,15 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                       onChange={(e) => setTeamQuery(e.target.value)}
                       // Enter here only searches; it must not submit the whole form.
                       onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                      autoComplete="off"
+                      spellCheck={false}
                       placeholder="Find a team, for example Team C"
-                      className="h-11 w-full rounded-sm border border-line bg-canvas pl-9 pr-3 text-base text-ink placeholder:text-muted focus:border-brand-strong sm:h-9 sm:text-sm"
-                      {...describedBy('teams', errors.teams)}
+                      className="h-11 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface pl-9 pr-3 text-base text-ink placeholder:text-muted transition-colors focus:border-brand sm:h-10 sm:text-sm"
+                      {...describedByProps(LOG, 'teams', errors.teams)}
                     />
                   </span>
                 )}
-                <div role="group" aria-labelledby="log-teams" {...invalidProps('teams', errors.teams)} className="flex flex-wrap gap-2">
+                <div role="group" aria-labelledby="log-teams" {...invalidProps(LOG, 'teams', errors.teams)} className="flex flex-wrap gap-2">
                   {shownTeams.map((t) => {
                     const on = teamIds.includes(t.id)
                     return (
@@ -445,39 +532,39 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                         type="button"
                         aria-pressed={on}
                         onClick={() => toggleTeam(t.id)}
-                        {...describedBy('teams', errors.teams)}
-                        className={cx('h-9 rounded-sm border px-3 text-[13px] font-semibold', on ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line text-ink-soft hover:border-line-strong')}
+                        {...describedByProps(LOG, 'teams', errors.teams)}
+                        className={cx('h-9 rounded-sm border px-3 text-sm font-semibold transition-colors sm:h-10', on ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong text-ink hover:border-ink-soft active:border-ink-soft active:bg-surface')}
                       >
                         {t.name}
                       </button>
                     )
                   })}
-                  {shownTeams.length === 0 && <p className="px-1 py-2 text-[13px] text-muted">No team matches &ldquo;{teamQuery.trim()}&rdquo;.</p>}
+                  {shownTeams.length === 0 && <p className="px-1 py-2 text-sm text-muted">No team matches &ldquo;{teamQuery.trim()}&rdquo;.</p>}
                 </div>
               </div>
               {multi && teamIds.length > 0 && <span className={hintCls}>{teamIds.length} selected</span>}
             </div>
-            <div id="log-field-start" className="scroll-mt-28">
+            <div id="log-field-start">
               <label className="block">
                 <span className={labelCls}>Start date</span>
-                <input type="date" value={start} min={minStart} max={maxStart} onChange={(e) => setStart(e.target.value)} className={controlCls(!!errors.start)} {...invalidProps('start', errors.start)} />
+                <input type="date" value={start} min={minStart} max={maxStart} onChange={(e) => setStart(e.target.value)} className={controlCls(!!errors.start)} {...invalidProps(LOG, 'start', errors.start)} />
                 <span className={hintCls}>
                   Up to {MAX_FUTURE_START_DAYS} days ahead ({formatDate(maxStart)}).
                 </span>
                 {loggedLate && (
-                  <span className="mt-1 block text-[12px] font-semibold text-caution">
+                  <span className="mt-1 block text-xs font-semibold text-caution">
                     More than {LOG_LIMIT_DAYS} days ago. Logged this late, it can get a descriptive result but no verdict.
                   </span>
                 )}
               </label>
-              <FieldError field="start" message={errors.start} />
+              <FieldError prefix={LOG} field="start" message={errors.start} />
             </div>
             <label className="block">
               <span className={labelCls}>Check-in interval</span>
               <select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))} className={controlCls(false)}>
                 {WEEKS.map((w) => (
                   <option key={w} value={w}>
-                    Every {w} weeks{w === 4 ? ' (default)' : ''}
+                    Every {w} weeks{w === DEFAULT_WEEKS ? ' (default)' : ''}
                   </option>
                 ))}
               </select>
@@ -493,7 +580,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                     type="button"
                     aria-pressed={owner === o}
                     onClick={() => setOwner(o)}
-                    className={cx('h-11 flex-1 rounded-sm border text-sm font-semibold sm:h-10', owner === o ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong text-ink-soft hover:border-ink-soft')}
+                    className={cx('h-11 flex-1 rounded-sm border text-sm font-semibold transition-colors sm:h-10', owner === o ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong text-ink hover:border-ink-soft active:border-ink-soft active:bg-surface')}
                   >
                     {o}
                   </button>
@@ -506,14 +593,14 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
 
         <fieldset className="min-w-0">
           <legend className={legendCls}>3. Focus item and intended outcome</legend>
-          <p className="mt-1 text-[13px] text-ink-soft">
+          <p className="mt-1 text-sm text-ink-soft">
             {type === OTHER ? 'Choose what the team is working on.' : 'Pre-filled from the menu. Edit them to match the team’s State of the Team conversation.'}
           </p>
           <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <div id="log-field-focus" className="scroll-mt-28">
+            <div id="log-field-focus">
               <label className="block">
                 <span className={labelCls}>Focus item</span>
-                <select value={focus} onChange={(e) => setFocus(e.target.value)} className={controlCls(!!errors.focus)} {...invalidProps('focus', errors.focus)}>
+                <select value={focus} onChange={(e) => setFocus(e.target.value)} className={controlCls(!!errors.focus)} {...invalidProps(LOG, 'focus', errors.focus)}>
                   {!focus && (
                     <option value="" disabled>
                       Choose a focus item
@@ -526,12 +613,12 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                   ))}
                 </select>
               </label>
-              <FieldError field="focus" message={errors.focus} />
+              <FieldError prefix={LOG} field="focus" message={errors.focus} />
             </div>
-            <div id="log-field-outcome" className="scroll-mt-28">
+            <div id="log-field-outcome">
               <label className="block">
                 <span className={labelCls}>Intended outcome</span>
-                <select value={outcome} onChange={(e) => setOutcome(e.target.value)} className={controlCls(!!errors.outcome)} {...invalidProps('outcome', errors.outcome)}>
+                <select value={outcome} onChange={(e) => setOutcome(e.target.value)} className={controlCls(!!errors.outcome)} {...invalidProps(LOG, 'outcome', errors.outcome)}>
                   {!outcome && (
                     <option value="" disabled>
                       Choose an outcome
@@ -544,14 +631,13 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
                   ))}
                 </select>
               </label>
-              <FieldError field="outcome" message={errors.outcome} />
+              <FieldError prefix={LOG} field="outcome" message={errors.outcome} />
             </div>
           </div>
         </fieldset>
 
         <div className="space-y-4 border-t border-line pt-6">
-          <div aria-live="polite" className={cx('flex items-start gap-3 rounded-sm bg-brand-tint px-4 py-3 transition-opacity lg:hidden', copy.loading && 'opacity-60')}>
-            <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-brand-strong" aria-hidden />
+          <div aria-live="polite" className={cx('flex items-start gap-3 border-l-3 border-brand bg-brand-tint px-4 py-3 transition-opacity lg:hidden', copy.loading && 'opacity-60')}>
             <p className="text-sm text-ink-soft">
               {copy.date ? (
                 <>
@@ -564,27 +650,37 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
               )}
             </p>
           </div>
-          {summary && <Alert>{summary}</Alert>}
+          {summary && (
+            <Alert ref={alertRef} focusable={!!saveError}>
+              {duplicateOf ? (
+                // The entry it duplicates, to open and correct instead (B22).
+                <span>
+                  {summary} <TextLink to={`/interventions/${duplicateOf}`}>Open {duplicateOf}</TextLink>
+                </span>
+              ) : (
+                summary
+              )}
+            </Alert>
+          )}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
             <Button type="submit" size="lg" disabled={saving} className="w-full sm:w-auto">
               {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
               {teamIds.length > 1 ? `Save ${teamIds.length} interventions` : 'Save intervention'}
             </Button>
-            <span className="text-[13px] text-muted">After {LOCK_DAYS} days, changes to the start date, focus item, or outcome no longer alter what is assessed.</span>
+            <span className="text-sm text-muted">After {LOCK_DAYS} days, changes to the start date, focus item, or outcome no longer alter what is assessed.</span>
           </div>
         </div>
       </div>
 
       <aside className="hidden lg:block">
-        <div className="sticky top-[92px]">
+        <div className="sticky top-19">
           <Card as="div" className="p-6">
-            <Eyebrow tone="brand">When you&rsquo;ll get a verdict</Eyebrow>
+            <p className="text-xs font-semibold text-muted">When you&rsquo;ll get a verdict</p>
             <div aria-live="polite" className={cx('mt-3 flex items-start gap-3 transition-opacity', copy.loading && 'opacity-60')}>
-              <CalendarClock className="mt-1 h-6 w-6 shrink-0 text-brand-strong" aria-hidden />
               {copy.date ? (
                 <div>
-                  <p className="font-serif text-[26px] leading-tight text-ink">{copy.date}</p>
-                  <p className="text-[13px] text-ink-soft">
+                  <p className="font-serif text-2xl font-semibold leading-tight text-ink">{copy.date}</p>
+                  <p className="text-sm text-ink-soft">
                     Earliest verdict date{copy.note && ` · ${copy.note}`}
                   </p>
                 </div>
@@ -593,7 +689,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
               )}
             </div>
             {copy.date && (
-              <dl className="mt-5 flex justify-between gap-4 border-t border-line pt-4 text-[13px]">
+              <dl className="mt-5 flex justify-between gap-4 border-t border-line pt-4 text-sm">
                 <dt className="text-muted">First after quarter</dt>
                 <dd className="text-right text-ink">{copy.firstAfter ?? 'Not yet known'}</dd>
               </dl>
@@ -612,16 +708,20 @@ function previewCopy(p: PreviewState, canPreview: boolean, type: string, focus: 
   if (p.error && !p.loading) return { date: null, note: p.error, loading: false }
   if (!p.data) return { date: null, note: 'Working out the dates…', loading: true }
   return {
-    date: p.data.earliestVerdictDate ? formatDate(p.data.earliestVerdictDate) : 'Not yet known',
+    date: verdictDateText(p.data.earliestVerdictDate, p.data.reason),
     firstAfter: p.data.firstAfter,
     note: p.data.reason ?? (focus === 'Q12' ? 'Q12 needs four after quarters' : null),
     loading: p.loading,
   }
 }
 
-function LoggedPanel({ logged, teams, onAnother }: { logged: Logged; teams: Team[]; onAnother: () => void }) {
+/** The earliest verdict date, "None" when the rules give a reason none applies, or "Not yet known". */
+const verdictDateText = (date: string | null, reason: string | null | undefined) => (date ? formatDate(date) : reason ? 'None' : 'Not yet known')
+
+function LoggedPanel({ logged, teams, onAnother, titleRef }: { logged: Logged; teams: Team[]; onAnother: () => void; titleRef?: Ref<HTMLHeadingElement> }) {
   const { created, typeLabel } = logged
   const date = created.find((c) => c.earliestVerdictDate)?.earliestVerdictDate ?? null
+  const reason = date ? null : (logged.reason ?? null)
   const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? id
   const rows = [...created].sort((a, b) => teamName(a.teamId).localeCompare(teamName(b.teamId), 'en', { numeric: true }))
   return (
@@ -629,24 +729,28 @@ function LoggedPanel({ logged, teams, onAnother }: { logged: Logged; teams: Team
       <div role="status" className="flex items-start gap-3">
         <CheckCircle2 className="mt-1.5 h-6 w-6 shrink-0 text-brand-strong" aria-hidden />
         <div className="min-w-0">
-          <h2 className="font-serif text-[28px] leading-tight">{created.length === 1 ? 'Intervention logged' : `${created.length} interventions logged`}</h2>
-          <p className="mt-1 text-[15px] text-ink-soft">
+          <h2 ref={titleRef} className="font-serif text-3xl leading-tight">
+            {created.length === 1 ? 'Intervention logged' : `${created.length} interventions logged`}
+          </h2>
+          <p className="mt-1 break-words text-base text-ink-soft">
             {typeLabel}
             {created.length > 1 ? ', one separate entry per team' : ''}.
           </p>
         </div>
       </div>
-      <div className="mt-6 flex items-start gap-3 rounded-sm bg-brand-tint px-5 py-4">
+      <div className="mt-6 flex items-start gap-3 border-l-3 border-brand bg-brand-tint px-5 py-4">
         <CalendarClock className="mt-1 h-6 w-6 shrink-0 text-brand-strong" aria-hidden />
         <div>
-          <p className="font-serif text-[26px] leading-tight text-ink">{date ? formatDate(date) : 'Not yet known'}</p>
-          <p className="text-[13px] text-ink-soft">Earliest verdict date</p>
+          <p className="font-serif text-2xl font-semibold leading-tight text-ink">{verdictDateText(date, reason)}</p>
+          <p className="text-sm text-ink-soft">
+            Earliest verdict date{reason && ` · ${reason}`}
+          </p>
         </div>
       </div>
       <ul className="mt-6 divide-y divide-line border-y border-line">
         {rows.map((c) => (
           <li key={c.id} className="py-3">
-            <TextLink to={`/interventions/${c.id}`}>
+            <TextLink to={`/interventions/${c.id}`} className="break-words">
               {teamName(c.teamId)} · {typeLabel}
             </TextLink>
           </li>

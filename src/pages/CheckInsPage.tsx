@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { CheckCircle2, ChevronDown, Clock, Loader2 } from 'lucide-react'
+import { CheckCircle2, Loader2 } from 'lucide-react'
 import { daysBetween } from '../../shared/dates'
 import { CHECK_IN_RESPONSES, LATE_DAYS, type CheckInResponse, type CheckInRowDto, type CheckInsDto } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, formatShortDate, plural } from '../lib/format'
 import { deviceKind } from '../lib/metrics'
-import { Button, ButtonLink, Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, CardHeader, Chip, Container, cx, PageHeader } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -142,10 +142,10 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
 
   return (
     <Container>
-      <section aria-label="Review questions" className="grid grid-cols-1 gap-5 rounded-sm bg-surface px-5 py-5 sm:px-8 sm:py-6 md:grid-cols-3 md:gap-6">
+      <section aria-label="Review questions" className="grid grid-cols-1 gap-5 bg-surface px-5 py-5 sm:px-8 sm:py-6 md:grid-cols-3 md:gap-6">
         <div className="md:col-span-2">
-          <Eyebrow className="mb-2">The two review questions</Eyebrow>
-          <ol className="space-y-1 font-serif text-[18px] italic leading-snug text-ink sm:text-[20px]">
+          <p className="mb-2 text-xs font-semibold text-muted">The two review questions</p>
+          <ol className="space-y-1 font-serif text-lg italic leading-snug text-ink sm:text-xl">
             {data.reviewQuestions.map((q, i) => (
               <li key={q}>
                 {i + 1}. &ldquo;{q}&rdquo;
@@ -153,7 +153,7 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
             ))}
           </ol>
         </div>
-        <dl className="space-y-2 text-[13px] text-ink-soft">
+        <dl className="space-y-2 text-sm text-ink-soft">
           {CHECK_IN_RESPONSES.map((r) => (
             <div key={r}>
               <dt className="inline font-semibold text-ink">{r}</dt> <dd className="inline">{MEANING[r]}</dd>
@@ -178,17 +178,16 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
           {/* Overdue work leads: while any is left, the upcoming list waits under its count (R-02). The heading sits outside
               the summary, whose content is read as one button, so heading navigation still finds the list. */}
           <h2 className="sr-only">Next check-ins</h2>
-          <details open={overdueLeft === 0 || upcoming.some(isMarked)} className="group rounded-sm border border-line bg-canvas">
-            <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
+          <details open={overdueLeft === 0 || upcoming.some(isMarked)} className="group border border-line bg-canvas">
+            <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">
-                <span className="eyebrow mb-1 block">Upcoming</span>
-                <span className="block font-serif text-[20px] leading-tight text-ink">Next check-ins</span>
-                <span className="mt-1 block text-[13px] text-muted">{upcoming.length ? `${plural(upcoming.length, 'check-in')} due in the next two weeks` : 'None due in the next two weeks'}</span>
+                <span className="mb-1 block text-xs font-semibold text-muted">Upcoming</span>
+                <span className="block font-serif text-xl font-semibold leading-tight text-ink">Next check-ins</span>
+                <span className="mt-1 block text-sm text-muted">{upcoming.length ? `${plural(upcoming.length, 'check-in')} due in the next two weeks` : 'None due in the next two weeks'}</span>
               </span>
-              <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-strong">
+              <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-2xs font-medium uppercase tracking-kicker text-brand-strong">
                 <span className="group-open:hidden">Show</span>
                 <span className="hidden group-open:inline">Hide</span>
-                <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
               </span>
             </summary>
             <div className="border-t border-line">
@@ -261,17 +260,23 @@ function DueRow({
       data-highlight={highlighted || undefined}
       aria-current={highlighted || undefined}
       // A marked row gets the brand bar used for next steps; the tint alone is too faint to find.
-      className={cx('flex flex-col gap-4 py-5 md:flex-row md:items-center md:justify-between md:gap-6', highlighted ? 'border-l-[3px] border-l-brand bg-brand-tint pl-[21px] pr-6' : 'px-6')}
+      className={cx('flex flex-col gap-4 py-5 md:flex-row md:items-center md:justify-between md:gap-6', highlighted ? 'border-l-3 border-l-brand bg-brand-tint pl-5.25 pr-6' : 'px-6')}
     >
       <div className="min-w-0">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Link to={`/interventions/${iv.id}`} className="text-[15px] font-semibold">
+        {/* The overdue count always takes its own line, so every row has the same shape. */}
+        <p className="grid grid-cols-[auto_1fr] items-baseline gap-x-1 gap-y-1">
+          <Link to={`/interventions/${iv.id}`} className="min-w-0 break-words text-base font-semibold">
             {iv.typeLabel}
           </Link>
-          <span className="text-sm text-ink-soft">· {iv.teamName}</span>
-          {row.overdue && !recorded && <Chip tone="caution">{plural(daysBetween(row.dueDate, currentDate), 'day')} overdue</Chip>}
+          {/* On one line: where the name wraps on a narrow phone, the team keeps its own width beside it (E2E-10). */}
+          <span className="whitespace-nowrap text-sm text-ink-soft">· {iv.teamName}</span>
+          {row.overdue && !recorded && (
+            <Chip tone="caution" className="col-span-2 justify-self-start">
+              {plural(daysBetween(row.dueDate, currentDate), 'day')} overdue
+            </Chip>
+          )}
         </p>
-        <p className="mt-1 text-[13px] text-ink-soft">Due {formatDate(row.dueDate)}</p>
+        <p className="mt-1 text-sm text-ink-soft">Due {formatDate(row.dueDate)}</p>
       </div>
       {recorded ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 md:shrink-0 md:justify-end">
@@ -280,7 +285,7 @@ function DueRow({
             Recorded: <span className="font-semibold">{recorded.response}</span>
           </p>
           {recorded.late && (
-            <Chip tone="caution" icon={<Clock className="h-3 w-3" aria-hidden />}>
+            <Chip tone="caution">
               Late
             </Chip>
           )}
@@ -306,7 +311,7 @@ function DueRow({
               variant="secondary"
               disabled={busy}
               onClick={() => onRecord(r)}
-              className="max-md:h-auto max-md:min-h-11 max-md:whitespace-normal max-md:px-2 max-md:leading-tight md:h-8 md:px-3 md:text-[13px]"
+              className="max-md:h-auto max-md:min-h-11 max-md:whitespace-normal max-md:px-2 max-md:leading-tight md:h-8 md:px-3"
             >
               {sending === r && <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />}
               {r}
@@ -327,20 +332,20 @@ function History({ rows }: { rows: CheckInRowDto[] }) {
           <ul className="divide-y divide-line">
             {rows.slice(0, HISTORY_ROWS).map((h) => (
               <li key={h.id}>
-                <Link to={`/interventions/${h.intervention.id}`} className="flex items-center justify-between gap-3 px-6 py-3 text-[13px] text-ink no-underline hover:bg-surface-raised hover:no-underline">
+                <Link to={`/interventions/${h.intervention.id}`} className="flex items-center justify-between gap-3 px-6 py-3 text-sm text-ink no-underline hover:bg-surface hover:no-underline active:bg-surface max-sm:flex-col max-sm:items-start max-sm:gap-1">
                   <span className="min-w-0">
-                    <span className="block font-semibold text-ink">
+                    <span className="block text-balance font-semibold text-ink">
                       {h.intervention.teamName} · {h.intervention.typeLabel}
                     </span>
-                    <span className="text-muted">
+                    <span className="block text-balance text-xs text-muted">
                       Due {formatShortDate(h.dueDate)}
                       {h.recordedDate && ` · recorded ${formatShortDate(h.recordedDate)}`}
                     </span>
                   </span>
-                  <span className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="flex shrink-0 flex-col items-end gap-1 max-sm:flex-row max-sm:items-center max-sm:gap-2">
                     <span className="text-ink">{h.response}</span>
                     {h.late && (
-                      <Chip tone="caution" icon={<Clock className="h-3 w-3" aria-hidden />}>
+                      <Chip tone="caution">
                         Late
                       </Chip>
                     )}
@@ -350,8 +355,8 @@ function History({ rows }: { rows: CheckInRowDto[] }) {
             ))}
           </ul>
           {rows.length > HISTORY_ROWS && (
-            <p className="border-t border-line px-6 py-3 text-[12px] text-muted">
-              The {HISTORY_ROWS} most recent of {rows.length}. Each intervention's page lists all of its check-ins.
+            <p className="border-t border-line px-6 py-3 text-xs text-muted">
+              The {HISTORY_ROWS} most recent of {rows.length}. Each intervention’s page lists all of its check-ins.
             </p>
           )}
         </>

@@ -1,0 +1,154 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner" [selected]
+  - option "People manager"
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+  - link "Leadership summary":
+    - /url: /summary
+- button "Notices" [expanded]
+- paragraph: Notices
+- paragraph: No notices yet. Quarterly results, reviews and new logs appear here, never by email or text.
+- link "Log intervention":
+  - /url: /log
+- button "JE, Jordan Ellery, HR business partner": JE
+- main:
+  - paragraph: Home
+  - heading "Interventions across your units" [level=1]
+  - paragraph: Verdicts and follow-through as of the Q3 2026 results. Ashford Center, Bellmont Center, Carrow Center and Dunmore Center · 48 teams
+  - region "Start here":
+    - paragraph: Start here
+    - heading "Follow one example through ImpactLoop" [level=2]
+    - button "Dismiss"
+    - list:
+      - listitem:
+        - text: See a verdict
+        - link "Weekly one-on-ones on Team C":
+          - /url: /interventions/IL-1042
+      - listitem:
+        - text: Ask about it in your own words
+        - link "“Did adding weekly one-on-ones reduce turnover on Team C?”":
+          - /url: /ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Team%20C%3F
+      - listitem:
+        - text: Record what a team commits to
+        - link "Log intervention":
+          - /url: /log
+  - paragraph: Verdicts available
+  - paragraph: "53"
+  - paragraph: 18 with a meaningful improvement, from 85 interventions logged
+  - link "View the 18 improvements":
+    - /url: /interventions?result=Meaningful%20improvement
+  - paragraph: Check-ins on time
+  - paragraph: 94%
+  - paragraph: 8 check-ins overdue
+  - link "Record check-ins":
+    - /url: /check-ins
+  - paragraph: Logged since annual survey
+  - paragraph: 36 / 48
+  - paragraph: Teams with an intervention logged since the Q4 2025 survey
+  - link "See logging by team":
+    - /url: /#intervention-dashboard
+  - region "Ask ImpactLoop":
+    - heading "Did your last intervention make a difference?" [level=2]
+    - link "Ask a question":
+      - /url: /ask
+  - paragraph: Latest results
+  - heading "Recent interventions" [level=2]
+  - link "All interventions":
+    - /url: /interventions
+  - list:
+    - listitem:
+      - 'link "Work-schedule redesign · Team BB No meaningful change Tier 3 · Compared with similar teams Next step: Adjust how it is done, or discontinue Moderate confidence Started Apr 20, 2026"':
+        - /url: /interventions/IL-1002
+        - paragraph: Work-schedule redesign · Team BB
+        - text: No meaningful change Tier 3 · Compared with similar teams
+        - paragraph: "Next step: Adjust how it is done, or discontinue"
+        - text: Moderate confidence
+        - paragraph: Started Apr 20, 2026
+    - listitem:
+      - 'link "Workload rebalancing · Team N No meaningful change Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence Started Apr 13, 2026"':
+        - /url: /interventions/IL-1000
+        - paragraph: Workload rebalancing · Team N
+        - text: No meaningful change Tier 2 · Before/after
+        - paragraph: "Next step: Continue and re-check at the next team review"
+        - text: Low confidence
+        - paragraph: Started Apr 13, 2026
+    - listitem:
+      - 'link "Weekly one-on-ones · Team X No meaningful change Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence Started Apr 6, 2026"':
+        - /url: /interventions/IL-0996
+        - paragraph: Weekly one-on-ones · Team X
+        - text: No meaningful change Tier 3 · Compared with similar teams
+        - paragraph: "Next step: Continue and re-check at the next team review"
+        - text: Low confidence
+        - paragraph: Started Apr 6, 2026
+    - listitem:
+      - 'link "Coaching · Team N No meaningful change Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence Started Mar 23, 2026"':
+        - /url: /interventions/IL-0993
+        - paragraph: Coaching · Team N
+        - text: No meaningful change Tier 2 · Before/after
+        - paragraph: "Next step: Continue and re-check at the next team review"
+        - text: Low confidence
+        - paragraph: Started Mar 23, 2026
+    - listitem:
+      - 'link "Workload rebalancing · Team FF No meaningful change Tier 3 · Compared with similar teams Next step: Adjust how it is done, or discontinue Moderate confidence Started Mar 16, 2026"':
+        - /url: /interventions/IL-0991
+        - paragraph: Workload rebalancing · Team FF
+        - text: No meaningful change Tier 3 · Compared with similar teams
+        - paragraph: "Next step: Adjust how it is done, or discontinue"
+        - text: Moderate confidence
+        - paragraph: Started Mar 16, 2026
+    - listitem:
+      - 'link "Other: Peer case reviews · Team Z No meaningful change Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence Started Feb 9, 2026"':
+        - /url: /interventions/IL-0989
+        - paragraph: "Other: Peer case reviews · Team Z"
+        - text: No meaningful change Tier 2 · Before/after
+        - paragraph: "Next step: Continue and re-check at the next team review"
+        - text: Low confidence
+        - paragraph: Started Feb 9, 2026
+  - paragraph: 13 items
+  - heading "Needs attention" [level=2]
+  - list:
+    - listitem:
+      - link "1 overdue check-in Work-schedule redesign on Team DD, started Feb 2, 2026.":
+        - /url: /check-ins?intervention=IL-0985
+    - listitem:
+      - link "4 overdue check-ins Recognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.":
+        - /url: /check-ins?intervention=IL-1050
+    - listitem:
+      - link "1 overdue check-in Recognition routine on Team MM, started Jan 26, 2026.":
+        - /url: /check-ins?intervention=IL-0982
+    - listitem:
+      - link "1 overdue check-in Workload rebalancing on Team N, started Apr 13, 2026.":
+        - /url: /check-ins?intervention=IL-1000
+    - listitem:
+      - link "1 overdue check-in Coaching on Team YY, started Jul 13, 2026. Completion stays unknown until it is recorded.":
+        - /url: /check-ins?intervention=IL-1019
+  - button "Show 8 more"
+  - heading "Intervention dashboard" [level=2]
+  - group: Intervention dashboard Every team in your units 48 teams · Listed alphabetically. Teams cannot be sorted, ranked, or scored. Show
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

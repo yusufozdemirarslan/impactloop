@@ -1,10 +1,11 @@
-import { Fragment, useId, useState, type ReactNode } from 'react'
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, CircleSlash, EyeOff, Hourglass, Minus, PauseCircle, ShieldOff, XCircle } from 'lucide-react'
-import { measureMeta, type DataGuideDto, type FirstRunStep, type MetaDto, type SuccessMetricsDto } from '../types'
+import { Fragment, useId, type ReactNode } from 'react'
+import { ChevronDown, ChevronRight, EyeOff } from 'lucide-react'
+import { measureMeta, WORK_ROLES, type DataGuideDto, type FirstRunStep, type MetaDto, type SuccessMetricsDto, type WorkRole } from '../types'
 import { useApi } from '../lib/api'
 import { andList, formatChange, formatDate, formatRange, midSentence, plural, quarterLabel } from '../lib/format'
+import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
-import { Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader, tabPanelProps, Tabs } from '../components/ui/primitives'
+import { Card, CardHeader, Chip, Container, cx, PageHeader, ScrollRegion, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 
 type Section = 'overview' | 'stories' | 'contract' | 'reports'
@@ -40,7 +41,8 @@ const SECTIONS: { value: Section; label: string }[] = [
 export default function DataGuidePage() {
   const guide = useApi<DataGuideDto>('/data-guide')
   const { meta } = useAuth()
-  const [section, setSection] = useState<Section>('overview')
+  // The section lives in the address (UX-07), so a reload, Back and a shared link keep it.
+  const [section, setSection] = useUrlChoice<Section>('section', 'overview', SECTIONS.map((s) => s.value))
   const panelId = useId()
   return (
     <>
@@ -73,52 +75,44 @@ export default function DataGuidePage() {
 function Disclosure({ summary, children, open = false, className }: { summary: ReactNode; children: ReactNode; open?: boolean; className?: string }) {
   return (
     <details className={cx('group border-t border-line first:border-t-0', className)} {...(open ? { open: true } : {})}>
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-3 py-4 [&::-webkit-details-marker]:hidden">
+      <summary className="-mx-6 flex cursor-pointer list-none items-start justify-between gap-3 px-6 py-4 transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
         <span className="block min-w-0 flex-1">{summary}</span>
-        <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+        {/* A left chevron that turns down when open, as on the story rows. */}
+        <ChevronDown className="order-first mt-1 h-4 w-4 shrink-0 -rotate-90 text-muted transition-transform group-open:rotate-0" aria-hidden />
       </summary>
       <div className="pb-6">{children}</div>
     </details>
   )
 }
 
-const icon = 'h-3.5 w-3.5'
-const RESULT_STYLES: [RegExp, 'brand' | 'neutral' | 'caution' | 'danger' | 'outline', ReactNode][] = [
-  [/^Meaningful improvement/, 'brand', <ArrowUpRight className={icon} aria-hidden />],
-  [/^No meaningful change/, 'neutral', <Minus className={icon} aria-hidden />],
-  [/^Mixed result/, 'caution', <AlertTriangle className={icon} aria-hidden />],
-  [/^Decline/, 'danger', <ArrowDownRight className={icon} aria-hidden />],
-  [/^Not reportable/, 'outline', <ShieldOff className={icon} aria-hidden />],
-  [/^Below the evidence minimum/, 'outline', <Hourglass className={icon} aria-hidden />],
-  [/^Descriptive only/, 'outline', <CircleSlash className={icon} aria-hidden />],
-  [/^Not carried out/, 'caution', <Ban className={icon} aria-hidden />],
-  [/^Completion unknown/, 'caution', <CircleHelp className={icon} aria-hidden />],
-  [/^Stopped/, 'outline', <PauseCircle className={icon} aria-hidden />],
+const RESULT_TONES: [RegExp, 'brand' | 'neutral' | 'caution' | 'danger' | 'outline'][] = [
+  [/^Meaningful improvement/, 'brand'],
+  [/^No meaningful change/, 'neutral'],
+  [/^Mixed result/, 'caution'],
+  [/^Decline/, 'danger'],
+  [/^Not reportable/, 'outline'],
+  [/^Below the evidence minimum/, 'outline'],
+  [/^Descriptive only/, 'outline'],
+  [/^Not carried out/, 'caution'],
+  [/^Completion unknown/, 'caution'],
+  [/^Stopped/, 'outline'],
 ]
 
-/** Expected result as the same chip the app shows for live results. */
+/** Expected result as the same chip the app shows for live results: the words on a flat tint, no icon. */
 function ResultChip({ label }: { label: string }) {
-  const style = RESULT_STYLES.find(([re]) => re.test(label))
+  const tone = RESULT_TONES.find(([re]) => re.test(label))?.[1]
   return (
-    <Chip tone={style?.[1] ?? 'outline'} icon={style?.[2]} className="whitespace-normal!">
+    <Chip tone={tone ?? 'outline'} className="whitespace-normal!">
       {label}
     </Chip>
   )
 }
 
 function PassChip({ passed }: { passed: boolean }) {
-  return passed ? (
-    <Chip tone="brand" icon={<CheckCircle2 className={icon} aria-hidden />}>
-      Passed
-    </Chip>
-  ) : (
-    <Chip tone="danger" icon={<XCircle className={icon} aria-hidden />}>
-      Failed
-    </Chip>
-  )
+  return passed ? <Chip tone="brand">Passed</Chip> : <Chip tone="danger">Failed</Chip>
 }
 
-const th = 'py-2.5 pr-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted'
+const th = 'py-2.5 pr-4 text-xs font-semibold text-ink'
 const td = 'py-2.5 pr-4 align-top'
 
 // ---------------------------------------------------------------- overview
@@ -223,8 +217,8 @@ function Organization({ truth, contract, meta }: { truth: Truth; contract: Contr
 
   return (
     <Card className="p-6">
-      <h2 className="font-serif text-[22px]">The synthetic organization</h2>
-      <ul className="mt-3 text-sm leading-relaxed text-ink-soft lg:columns-2 lg:gap-x-12">
+      <h2 className="font-serif text-xl leading-tight">The synthetic organization</h2>
+      <ul className="mt-3 text-sm leading-relaxed text-ink lg:columns-2 lg:gap-x-12">
         {lines.map((l) => (
           <li key={l.key} className="break-inside-avoid pb-2 last:pb-0">
             {l.text}
@@ -239,10 +233,10 @@ function PlantedResults({ truth }: { truth: Truth }) {
   const decisions = [...truth.decisions].sort(byTeam)
   return (
     <Card>
-      <CardHeader eyebrow="Reviewers only" title="Planted stories and their results in the original data" />
+      <CardHeader eyebrow="Reviewers only" title="Planted stories and their results in the original data" className="border-b-0" />
       {decisions.length ? (
         <table className="block w-full text-left text-sm lg:table">
-          <thead className="hidden border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted lg:table-header-group">
+          <thead className="hidden border-b border-ink text-xs text-ink lg:table-header-group">
             <tr>
               <th scope="col" className="px-6 py-3 font-semibold">
                 Team
@@ -263,9 +257,9 @@ function PlantedResults({ truth }: { truth: Truth }) {
           </thead>
           <tbody className="block divide-y divide-line lg:table-row-group">
             {decisions.map((d) => (
-              <tr key={d.decision} className="block space-y-1.5 px-6 py-4 lg:table-row lg:space-y-0 lg:p-0">
-                <td className="block font-semibold lg:table-cell lg:px-6 lg:py-3">{d.team}</td>
-                <td className="block text-ink-soft lg:table-cell lg:px-3 lg:py-3">{d.intervention}</td>
+              <tr key={d.decision} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-6 py-4 lg:table-row lg:p-0">
+                <td className="block basis-full font-semibold lg:table-cell lg:px-6 lg:py-3">{d.team}</td>
+                <td className="block basis-full text-ink-soft lg:table-cell lg:px-3 lg:py-3">{d.intervention}</td>
                 <td className="block lg:table-cell lg:px-3 lg:py-3">
                   <ResultChip label={d.expected_verdict} />
                 </td>
@@ -273,7 +267,7 @@ function PlantedResults({ truth }: { truth: Truth }) {
                   Tier {d.expected_tier}
                   {d.expected_confidence ? ` · ${d.expected_confidence}` : ''}
                 </td>
-                <td className="block text-ink-soft lg:table-cell lg:px-6 lg:py-3">{d.expected_next_step}</td>
+                <td className="block basis-full text-ink-soft lg:table-cell lg:px-6 lg:py-3">{d.expected_next_step}</td>
               </tr>
             ))}
           </tbody>
@@ -283,7 +277,7 @@ function PlantedResults({ truth }: { truth: Truth }) {
           <EmptyState title="No planted stories" text="The ground truth has no planted decisions. Regenerate the synthetic data to restore them." />
         </div>
       )}
-      <p className="border-t border-line px-6 py-3 text-[12px] text-muted">
+      <p className="border-t border-line px-6 py-3 text-xs text-muted">
         Intended results under {truth.generated_with.rules.toLowerCase()}. Planted sizes and the results after each added quarter are in the Planted stories tab.
       </p>
     </Card>
@@ -295,7 +289,7 @@ function PlantedResults({ truth }: { truth: Truth }) {
 function PlantedStories({ truth }: { truth: Truth }) {
   const decisions = [...truth.decisions].sort(byTeam)
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       <Card>
         <CardHeader eyebrow="Reviewers only" title="Planted stories and their sizes" />
         {decisions.length ? (
@@ -311,7 +305,7 @@ function PlantedStories({ truth }: { truth: Truth }) {
             <EmptyState title="No planted stories" text="The ground truth has no planted decisions. Regenerate the synthetic data to restore them." />
           </div>
         )}
-        <p className="border-t border-line px-6 py-3 text-[12px] text-muted">Open a story for the sizes the rules measure in the original data.</p>
+        <p className="border-t border-line px-6 py-3 text-xs text-muted">Open a story for the sizes the rules measure in the original data.</p>
       </Card>
 
       <Card>
@@ -331,16 +325,16 @@ function PlantedStories({ truth }: { truth: Truth }) {
 function StoryValues({ d }: { d: Decision }) {
   return (
     <details className="group">
-      <summary className="flex cursor-pointer list-none items-start gap-3 px-6 py-4 hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-start gap-3 px-6 py-4 hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
         <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-90" aria-hidden />
         <span className="block min-w-0 flex-1">
           <span className="block text-sm text-ink">
-            <span className="font-semibold">{d.team}</span> · {d.intervention} <span className="ml-1 text-[12px] text-muted">{d.decision}</span>
+            <span className="font-semibold">{d.team}</span> · {d.intervention} <span className="ml-1 text-xs text-muted">{d.decision}</span>
           </span>
           <span className="mt-1 block max-w-3xl text-sm leading-relaxed text-ink-soft">{d.story}</span>
         </span>
       </summary>
-      <div className="border-t border-line bg-surface-raised px-6 py-5 sm:pl-[52px]">
+      <div className="border-t border-line bg-surface px-6 py-5 sm:pl-13">
         <StoryMetrics d={d} />
       </div>
     </details>
@@ -350,7 +344,7 @@ function StoryValues({ d }: { d: Decision }) {
 function StoryMetrics({ d }: { d: Decision }) {
   if (d.kind === 'privacy' || /^Not reportable/.test(d.expected_verdict))
     return (
-      <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-canvas p-4">
+      <div className="flex items-start gap-3 bg-canvas p-4">
         <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
         <div>
           <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
@@ -359,10 +353,12 @@ function StoryMetrics({ d }: { d: Decision }) {
       </div>
     )
   if (!d.metrics.some((m) => m.approximate_size !== null)) return <p className="text-sm text-ink-soft">No sizes are recorded for this story in the original data.</p>
+  // Each wide table here scrolls in a ScrollRegion, named for the story, quarter, file or test it belongs to, so a keyboard
+  // reaches its columns on a phone (K11, A11Y-04).
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[540px] text-left text-sm">
-        <thead className="border-b border-line">
+    <ScrollRegion label={`Sizes for ${d.team} · ${d.intervention}`}>
+      <table className="w-full min-w-135 text-left text-sm">
+        <thead className="border-b border-ink">
           <tr>
             <th className={th}>Metric</th>
             <th className={th}>Approximate size</th>
@@ -384,7 +380,7 @@ function StoryMetrics({ d }: { d: Decision }) {
           })}
         </tbody>
       </table>
-    </div>
+    </ScrollRegion>
   )
 }
 
@@ -394,12 +390,12 @@ function AddedQuarterResults({ q }: { q: AddedQuarter }) {
     <Disclosure
       summary={
         <>
-          <span className="block text-[15px] font-semibold text-ink">{quarterLabel(q.quarter_added)} added</span>
-          <span className="block text-[13px] text-muted">Current date becomes {formatDate(q.current_date)}</span>
+          <span className="block text-base font-semibold text-ink">{quarterLabel(q.quarter_added)} added</span>
+          <span className="block text-sm text-muted">Current date becomes {formatDate(q.current_date)}</span>
         </>
       }
     >
-      <Eyebrow className="mb-1">All interventions by result</Eyebrow>
+      <p className="mb-1 text-xs font-semibold text-muted">All interventions by result</p>
       <dl className="grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
         {Object.entries(q.verdict_counts).map(([label, n]) => (
           <div key={label} className="flex items-baseline justify-between gap-4 border-b border-line py-2 text-sm">
@@ -408,10 +404,10 @@ function AddedQuarterResults({ q }: { q: AddedQuarter }) {
           </div>
         ))}
       </dl>
-      <Eyebrow className="mb-1 mt-6">Planted stories</Eyebrow>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="border-b border-line">
+      <p className="mb-1 mt-6 text-xs font-semibold text-muted">Planted stories</p>
+      <ScrollRegion label={`Planted stories, ${quarterLabel(q.quarter_added)} added`}>
+        <table className="w-full min-w-160 text-left text-sm">
+          <thead className="border-b border-ink">
             <tr>
               <th className={th}>Team</th>
               <th className={th}>Result</th>
@@ -424,12 +420,12 @@ function AddedQuarterResults({ q }: { q: AddedQuarter }) {
               return (
                 <tr key={p.decision}>
                   <td className={cx(td, 'whitespace-nowrap')}>
-                    <span className="font-semibold text-ink">{p.team}</span> <span className="text-[12px] text-muted">{p.decision}</span>
+                    <span className="font-semibold text-ink">{p.team}</span> <span className="text-xs text-muted">{p.decision}</span>
                   </td>
                   <td className={td}>
                     <ResultChip label={label} />
                     {rest.length > 0 && (
-                      <span className="ml-2 text-[13px] text-ink-soft">{rest.map((r) => (/^(High|Moderate|Low)$/.test(r) ? `${r} confidence` : r)).join(' · ')}</span>
+                      <span className="ml-2 text-sm text-ink-soft">{rest.map((r) => (/^(High|Moderate|Low)$/.test(r) ? `${r} confidence` : r)).join(' · ')}</span>
                     )}
                   </td>
                   <td className={cx(td, 'text-ink-soft')}>{p.next_step}</td>
@@ -438,7 +434,7 @@ function AddedQuarterResults({ q }: { q: AddedQuarter }) {
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </Disclosure>
   )
 }
@@ -465,7 +461,7 @@ function Contract({ contract }: { contract: DataGuideDto['contract'] }) {
           <ContractTableRow key={name} t={t} />
         ))}
       </div>
-      <p className="border-t border-line px-6 py-3 text-[12px] text-muted">No person-level fields and no free text beyond &ldquo;Other&rdquo; names. Loads that break the contract are rejected.</p>
+      <p className="border-t border-line px-6 py-3 text-xs text-muted">No person-level fields and no free text beyond &ldquo;Other&rdquo; names. Loads that break the contract are rejected.</p>
     </Card>
   )
 }
@@ -476,16 +472,16 @@ function ContractTableRow({ t }: { t: ContractTable }) {
       summary={
         <>
           <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <span className="break-all font-mono text-[13px] font-semibold text-ink">{t.file}</span>
-            <span className="text-[12px] text-muted">{t.columns.length} columns</span>
+            <span className="break-all font-mono text-sm font-semibold text-ink">{t.file}</span>
+            <span className="text-xs text-muted">{t.columns.length} columns</span>
           </span>
           <span className="mt-1 block text-sm leading-relaxed text-ink-soft">{t.description}</span>
         </>
       }
     >
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-left text-[13px]">
-          <thead className="border-b border-line">
+      <ScrollRegion label={`Columns of ${t.file}`}>
+        <table className="w-full min-w-190 text-left text-sm">
+          <thead className="border-b border-ink">
             <tr>
               <th className={th}>Column</th>
               <th className={th}>Type</th>
@@ -502,13 +498,13 @@ function ContractTableRow({ t }: { t: ContractTable }) {
                 <td className={cx(td, 'text-ink-soft')}>{c.type}</td>
                 <td className={cx(td, c.required ? 'text-ink' : 'text-muted')}>{c.required ? 'Required' : 'Optional'}</td>
                 <td className={cx(td, 'text-ink-soft')}>{c.unit ?? '—'}</td>
-                <td className={cx(td, 'max-w-[220px] text-ink-soft')}>{allowedValues(c) ?? '—'}</td>
+                <td className={cx(td, 'max-w-55 text-ink-soft')}>{allowedValues(c) ?? '—'}</td>
                 <td className={cx(td, 'text-ink-soft')}>{c.description}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </Disclosure>
   )
 }
@@ -553,7 +549,7 @@ function Reports({ reports, falseStart }: { reports: Report[]; falseStart: Truth
   return (
     <div className="space-y-10">
       <section aria-label="Evaluation reports">
-        <h2 className="font-serif text-[22px] leading-tight">Latest evaluation reports</h2>
+        <h2 className="font-serif text-2xl leading-tight">Latest evaluation reports</h2>
         {reports.length ? (
           <Card className="mt-4 px-6">
             {reports.map((r, i) => (
@@ -571,37 +567,39 @@ function Reports({ reports, falseStart }: { reports: Report[]; falseStart: Truth
 
       <section aria-label="False-start test">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-serif text-[22px] leading-tight">False-start test</h2>
+          <h2 className="font-serif text-2xl leading-tight">False-start test</h2>
           <PassChip passed={falseStart.passed} />
         </div>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-soft">
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink">
           The rules run on made-up start dates where nothing happened; false meaningful improvements are counted by team size.
         </p>
-        <Card className="mt-4 overflow-x-auto px-6">
-          <table className="w-full min-w-[520px] text-left text-sm">
-            <thead className="border-b border-line">
-              <tr>
-                <th className={th}>Team size</th>
-                <th className={th}>Assessed</th>
-                <th className={th}>False improvements</th>
-                <th className={th}>Rate</th>
-                <th className={th}>Result</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {falseStart.groups.map((grp) => (
-                <tr key={grp.group}>
-                  <td className={cx(td, 'font-semibold text-ink')}>{grp.group}</td>
-                  <td className={cx(td, 'tabular text-ink-soft')}>{grp.assessed}</td>
-                  <td className={cx(td, 'tabular text-ink-soft')}>{grp.improvements}</td>
-                  <td className={cx(td, 'tabular text-ink')}>{(grp.rate * 100).toFixed(1)}%</td>
-                  <td className={td}>
-                    <PassChip passed={grp.passed} />
-                  </td>
+        <Card className="mt-4">
+          <ScrollRegion label="False-start test by team size" className="px-6">
+            <table className="w-full min-w-130 text-left text-sm">
+              <thead className="border-b border-ink">
+                <tr>
+                  <th className={th}>Team size</th>
+                  <th className={th}>Assessed</th>
+                  <th className={th}>False improvements</th>
+                  <th className={th}>Rate</th>
+                  <th className={th}>Result</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {falseStart.groups.map((grp) => (
+                  <tr key={grp.group}>
+                    <td className={cx(td, 'font-semibold text-ink')}>{grp.group}</td>
+                    <td className={cx(td, 'tabular text-ink-soft')}>{grp.assessed}</td>
+                    <td className={cx(td, 'tabular text-ink-soft')}>{grp.improvements}</td>
+                    <td className={cx(td, 'tabular text-ink')}>{(grp.rate * 100).toFixed(1)}%</td>
+                    <td className={td}>
+                      <PassChip passed={grp.passed} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollRegion>
         </Card>
       </section>
 
@@ -619,8 +617,8 @@ function ReportRow({ r, open }: { r: Report; open: boolean }) {
         <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <span>
             {/* The title leaves out the requirement id (for example "(FR-25)"), an internal term. */}
-            <span className="block text-[15px] font-semibold text-ink">{humanize(r.kind.replace(/\s*\(FR-\d+\)/g, ''))}</span>
-            <span className="block text-[13px] text-muted">{formatDate(r.createdAt.slice(0, 10))}</span>
+            <span className="block text-base font-semibold text-ink">{humanize(r.kind.replace(/\s*\(FR-\d+\)/g, ''))}</span>
+            <span className="block text-sm text-muted">{formatDate(r.createdAt.slice(0, 10))}</span>
           </span>
           <PassChip passed={r.passed} />
         </span>
@@ -639,7 +637,7 @@ function ReportRow({ r, open }: { r: Report; open: boolean }) {
       ) : (
         !facts.headline && <p className="text-sm text-ink-soft">This report has no summary figures.</p>
       )}
-      {facts.more > 0 && <p className="mt-2 text-[12px] text-muted">{facts.more} more figures are in the full report.</p>}
+      {facts.more > 0 && <p className="mt-2 text-xs text-muted">{facts.more} more figures are in the full report.</p>}
     </Disclosure>
   )
 }
@@ -650,6 +648,16 @@ function ReportRow({ r, open }: { r: Report; open: boolean }) {
 const duration = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`)
 /** Counts, never percentages: "3 of 5", or "None yet" before there is anything to count. */
 const outOf = (n: number, total: number) => (total ? `${n} of ${total}` : 'None yet')
+/** "12 · 5", two counts kept on one line: a phone's narrow value column would otherwise break after the dot. */
+const pair = (a: number, b: number) => `${a}\u00a0·\u00a0${b}`
+/** A count as an HR business partner, then as a manager (UX-21). */
+const asRoles = <T extends { role: WorkRole }>(rows: T[], count: (r: T) => number) => {
+  const [hrbp, manager] = WORK_ROLES.map((role) => {
+    const r = rows.find((x) => x.role === role)
+    return r ? count(r) : 0
+  })
+  return pair(hrbp, manager)
+}
 
 type MetricRow = [label: string, value: string]
 
@@ -659,10 +667,12 @@ function SuccessMetrics() {
   const m = state.data
   return (
     <section aria-label="Success metrics from use">
-      <h2 className="font-serif text-[22px] leading-tight">Success metrics from use</h2>
-      <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-soft">
-        ImpactLoop records a few actions with no names, ids or free text, so the success metrics in the product requirements can be followed in use. One account holds every
-        role, so the figures count sign-ins and actions, not people. Restating a verdict is still checked with testers.
+      <h2 className="font-serif text-2xl leading-tight">Success metrics from use</h2>
+      <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink">
+        ImpactLoop records a few actions with no names, ids or free text, each with the role it was taken in, so the success metrics in the product requirements can be
+        followed in use. One account holds every role, so the figures count sign-ins and actions, not people, and they include the team’s own demo and test use. Actions
+        recorded before roles were kept count only in the totals, and actions from a session already open when measuring began are not linked to a sign-in. Restating a
+        verdict is still checked with testers.
       </p>
       {state.error ? (
         <ErrorState className="mt-4" error={state.error} onRetry={state.reload} />
@@ -677,7 +687,7 @@ function SuccessMetrics() {
               <MetricGroup key={g.title} title={g.title} note={g.note} rows={g.rows} />
             ))}
           </Card>
-          {m.activation.signIns < 10 && <p className="mt-2 text-[12px] text-muted">Fewer than 10 sign-ins so far, so read these as early counts, not rates.</p>}
+          {m.activation.signIns < 10 && <p className="mt-2 text-xs text-muted">Fewer than 10 sign-ins so far, so read these as early counts, not rates.</p>}
         </>
       )}
     </section>
@@ -696,7 +706,8 @@ function metricGroups({ activation: a, logging: l, checkIns: c, filters: f, firs
         ['Sign-ins', String(a.signIns)],
         ['Opened a verdict in the same session', outOf(a.openedVerdict, a.signIns)],
         ['Within 10 minutes of signing in', outOf(a.within10Minutes, a.signIns)],
-        ['Verdicts opened (intervention page · Ask)', `${a.fromDetail} · ${a.fromAsk}`],
+        ['Verdicts opened (intervention page · Ask)', pair(a.fromDetail, a.fromAsk)],
+        ['Verdicts opened (HR business partner · manager)', asRoles(a.byRole, (r) => r.verdictsOpened)],
         ['Showing a meaningful improvement', outOf(a.improvements, a.verdictsOpened)],
       ],
     },
@@ -729,17 +740,19 @@ function metricGroups({ activation: a, logging: l, checkIns: c, filters: f, firs
     },
     {
       title: 'Narrowing the interventions list',
-      note: 'Counted when the list opens and each time a view or filter changes. Typed team names are never recorded, only that a search was used.',
+      note: 'Counted when the list opens and each time its view or filters change, once they have held for a moment, so arrowing through the tabs counts only the tab it stops on. Typed team names are never recorded, only that a search was used.',
       rows: [
         ['List views', String(f.listViews)],
         ['With a result chosen', outOf(f.withResult, f.listViews)],
         ['Meaningful improvement chosen', outOf(f.improvements, f.listViews)],
         ['With a team search', outOf(f.searched, f.listViews)],
+        ['List views (HR business partner · manager)', asRoles(f.byRole, (r) => r.listViews)],
+        ['Meaningful improvement chosen (HR business partner · manager)', asRoles(f.byRole, (r) => r.improvements)],
       ],
     },
     {
       title: 'First-run path',
-      note: 'Sign-ins that reached each step of the Start here card on Home.',
+      note: 'Sign-ins that reached each step of the Start here card on Home, counted only in sign-ins where the card was shown.',
       rows: [
         ['Card shown', String(shown)],
         ['Opened the example verdict', outOf(reached('verdict'), shown)],
@@ -755,8 +768,8 @@ function metricGroups({ activation: a, logging: l, checkIns: c, filters: f, firs
 function MetricGroup({ title, note, rows }: { title: string; note: string; rows: MetricRow[] }) {
   return (
     <div className="border-t border-line py-5 first:border-t-0">
-      <h3 className="font-sans text-[15px] font-semibold text-ink">{title}</h3>
-      <p className="mt-0.5 max-w-3xl text-[13px] text-muted">{note}</p>
+      <h3 className="text-base font-semibold text-ink">{title}</h3>
+      <p className="mt-0.5 max-w-3xl text-sm text-muted">{note}</p>
       <dl className="mt-2 grid grid-cols-1 gap-x-8 sm:grid-cols-2">
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-baseline justify-between gap-4 border-b border-line py-2 text-sm">

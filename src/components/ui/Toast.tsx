@@ -20,8 +20,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toast && (
           <div role="status" className="pointer-events-auto flex max-w-lg items-start gap-3 rounded-md bg-utility px-4 py-3 text-sm text-on-dark shadow-pop">
             {toast.tone === 'error' ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-tint" aria-hidden /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden />}
-            <p>{toast.message}</p>
-            <button onClick={() => setToast(null)} className="ml-2 text-on-dark-muted hover:text-on-dark" aria-label="Dismiss">
+            <p className="min-w-0 break-words">{toast.message}</p>
+            <button onClick={() => setToast(null)} className="-m-1 ml-1 rounded-sm p-1 text-on-dark-muted hover:text-on-dark active:text-on-dark" aria-label="Dismiss">
               <X className="h-4 w-4" />
             </button>
           </div>

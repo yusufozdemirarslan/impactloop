@@ -164,6 +164,33 @@ test.describe('links into Log carry their context', () => {
     await expect(teams.locator('button[aria-pressed="true"]')).toHaveCount(0)
   })
 
+  test('an "Other" entry’s short name travels to Log in router state, never in the address', async ({ page }) => {
+    await signIn(page, 'jordan')
+    // No "Other" entry in the seeded data qualifies for expansion, so IL-1042 is shown as one.
+    await page.route('**/api/interventions/IL-1042', async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      json.intervention = { ...json.intervention, type: 'Other', otherName: 'Peer buddy program', typeLabel: 'Other: Peer buddy program' }
+      await route.fulfill({ response, json })
+    })
+    await page.goto('/interventions/IL-1042')
+    await page.getByRole('link', { name: 'Log the same intervention for more teams', exact: true }).click()
+    await expect(page).toHaveURL(/\/log\?type=Other&focus=Q05&outcome=turnover$/)
+    await expect(page.getByRole('radio', { name: /^Other/ })).toBeChecked()
+    await expect(page.getByRole('textbox', { name: /^Short name/ })).toHaveValue('Peer buddy program')
+  })
+
+  test('a manager with two teams is offered the same intervention for the other team', async ({ page }) => {
+    await signIn(page, 'sam')
+    await page.goto('/interventions/IL-1042')
+    await expect(page.getByText('Expand to similar teams, or continue', { exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Log the same intervention for more teams', exact: true })).toHaveCount(0)
+    await page.getByRole('link', { name: 'Log the same intervention for another team', exact: true }).click()
+    await expect(page).toHaveURL(/\/log\?type=Weekly\+one-on-ones&focus=Q05&outcome=turnover$/)
+    await expect(page.getByRole('radio', { name: /^Weekly one-on-ones/ })).toBeChecked()
+    await expect(page.getByRole('group', { name: 'Team', exact: true }).locator('button[aria-pressed="true"]')).toHaveCount(0)
+  })
+
   test('a playbook type opens Log with that type and its menu focus item and outcome', async ({ page }) => {
     await signIn(page, 'jordan')
     await page.goto('/playbook')
@@ -191,6 +218,31 @@ test.describe('links into Log carry their context', () => {
     await expect(page.getByRole('heading', { level: 3 }).first()).toBeVisible()
     await expect(page.getByRole('link', { name: /^Log this intervention/ })).toHaveCount(0)
     await expect(page.getByRole('link', { name: /^View interventions/ })).toHaveCount(0)
+  })
+})
+
+// A link that chose a type opens Log with that option in view (UX-23): on a phone the options stack, so a later one
+// starts below the fold; where it is already in view, the page stays at its top.
+test.describe('a linked type is in view', () => {
+  test.use({ reducedMotion: 'reduce' })
+
+  test('on a phone, an option below the fold is brought into view', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await signIn(page, 'sam')
+    await page.goto('/log?type=Other')
+    const other = page.getByRole('radio', { name: /^Other/ })
+    await expect(other).toBeChecked()
+    await expect(other).toBeInViewport()
+  })
+
+  test('on a computer, an option already in view leaves the page at its top', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await signIn(page, 'sam')
+    await page.goto('/log?type=Weekly+one-on-ones')
+    await expect(page.getByRole('radio', { name: /^Weekly one-on-ones/ })).toBeChecked()
+    // The check runs a frame after the form opens; wait two.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
   })
 })
 

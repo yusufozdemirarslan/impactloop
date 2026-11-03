@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { parseCsv, toCsv, type CsvRow } from '../../server/data/csv'
-import { addNextQuarter, checkBundle } from '../../server/services/quarters'
+import { addNextQuarter, checkBundle, RESET_REMOVES } from '../../server/services/quarters'
 import { EMAIL, addAccount, startApp, type Client } from '../helpers/app'
 
 type Who = keyof typeof EMAIL
@@ -256,6 +256,14 @@ describe('FR-16 reset', () => {
     expect(risk.status).toBe(200)
     const report = await app.db.testReport.create({ data: { kind: 'Integration suite (FR-25)', passed: true, summary: JSON.stringify({ note: 'Kept across a reset.' }) } })
     const added = await addAccount(app.db, { name: 'Casey Newhire', email: 'casey.newhire@example.com', role: 'manager', teamIds: ['A'] })
+    // Notices about what a reset removes (an added quarter, an entry logged since, an approved summary) and one it keeps:
+    // a flag on an Ask answer, which a reset keeps too.
+    const summary = await c.hrbp.post('/api/summaries', { quarterId: '2027Q1' })
+    expect((await c.hrbp.post(`/api/summaries/${summary.json.id}/approve`)).status).toBe(200)
+    const reviewerId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.reviewer } })).id
+    const flag = await app.db.notification.create({ data: { userId: reviewerId, kind: 'flag', text: 'An answer was flagged for review.', link: '/review' } })
+    const kinds = async () => new Set((await app.db.notification.findMany({ select: { kind: true } })).map((n) => n.kind))
+    expect([...(await kinds())]).toEqual(expect.arrayContaining([...RESET_REMOVES, 'flag']))
     const auditBefore = await app.db.auditLog.findMany({ orderBy: { id: 'asc' } })
     expect(auditBefore.map((x) => x.action)).toEqual(expect.arrayContaining(['log intervention', 'record check-in', 'add quarter', 'update risk']))
     const revBefore = (await c.admin.get('/api/meta')).json.dataRevision
@@ -297,6 +305,16 @@ describe('FR-16 reset', () => {
     expect(await resetLink('reviewer')).toBe('/review')
     expect(await resetLink('admin')).toBe('/admin')
     expect(await resetLink('manager')).toBe('/')
+
+    // The notices about what the reset removed went with it, so no bell keeps a quarter's arrival dated after the restored
+    // current date (B19); the flag stays, as its answer does.
+    const after = await kinds()
+    for (const kind of RESET_REMOVES) expect(after.has(kind), kind).toBe(false)
+    expect(await app.db.notification.findUnique({ where: { id: flag.id } })).toMatchObject({ kind: 'flag' })
+    for (const k of Object.keys(EMAIL) as Who[]) {
+      const dates = ((await c[k].get('/api/notifications')).json.notifications as { kind: string; createdAt: string }[]).filter((n) => n.kind !== 'flag').map((n) => n.createdAt.slice(0, 10))
+      expect(dates.every((d) => d <= '2026-10-26'), `${k}: ${dates.join(', ')}`).toBe(true)
+    }
   })
 
   it('can add the prepared quarters again after a reset, with the same recorded results', async () => {

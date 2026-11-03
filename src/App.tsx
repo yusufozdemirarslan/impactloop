@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import { Route, Routes } from 'react-router'
+import { Route, Routes, ScrollRestoration } from 'react-router'
 import { AuthProvider } from './components/layout/AuthContext'
 import { AppShell } from './components/layout/AppShell'
 import { RoleGate } from './components/layout/RoleGate'
 import { ToastProvider } from './components/ui/Toast'
+import { UnsavedChangesProvider } from './lib/unsaved'
 import HomePage from './pages/HomePage'
 import AskPage from './pages/AskPage'
 import InterventionsPage from './pages/InterventionsPage'
@@ -55,11 +56,17 @@ function SignedIn() {
 export default function App() {
   return (
     <ToastProvider>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/welcome" element={<WelcomePage />} />
-        <Route path="*" element={<SignedIn />} />
-      </Routes>
+      {/* Asks before a page change drops an editor's unsaved input (UX-03). */}
+      <UnsavedChangesProvider>
+        {/* A link opens a page at its top; Back and Forward return to where the reader was on it (UX-07). A page's own
+            address updates (a filter, a tab, Ask's conversation) keep the scroll position. */}
+        <ScrollRestoration />
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/welcome" element={<WelcomePage />} />
+          <Route path="*" element={<SignedIn />} />
+        </Routes>
+      </UnsavedChangesProvider>
     </ToastProvider>
   )
 }

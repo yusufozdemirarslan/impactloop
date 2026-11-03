@@ -16,6 +16,8 @@ export const LATE_DAYS = 7
 export const LOG_LIMIT_DAYS = 30
 export const LOCK_DAYS = 14
 export const MAX_FUTURE_START_DAYS = 90
+/** How long before the day it is logged an intervention may start: the Log form's limit, which a correction keeps (B05). */
+export const MAX_PAST_START_DAYS = 365
 export const MIN_WEEKS_PER_QUARTER = 7
 /** Most teams one save can log, one entry each (FR-02). */
 export const MAX_LOG_TEAMS = 30

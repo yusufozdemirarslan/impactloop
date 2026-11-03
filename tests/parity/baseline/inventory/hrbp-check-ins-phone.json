@@ -1,0 +1,611 @@
+[
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Skip to content",
+  "attributes": {
+   "href": "#main"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Help",
+  "attributes": {
+   "href": "/library",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Demo role",
+  "attributes": {},
+  "value": "hrbp",
+  "options": [
+   "hrbp = HR business partner",
+   "manager = People manager",
+   "leader = Leader",
+   "reviewer = Reviewer",
+   "admin = Administrator"
+  ]
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "ImpactLoop home",
+  "attributes": {
+   "aria-label": "ImpactLoop home",
+   "href": "/",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Home",
+  "attributes": {
+   "href": "/",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Ask",
+  "attributes": {
+   "href": "/ask",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Interventions",
+  "attributes": {
+   "href": "/interventions",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Check-ins",
+  "attributes": {
+   "aria-current": "page",
+   "href": "/check-ins",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team results",
+  "attributes": {
+   "href": "/teams",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Playbook",
+  "attributes": {
+   "href": "/playbook",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Leadership summary",
+  "attributes": {
+   "href": "/summary",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Notices",
+  "attributes": {
+   "aria-label": "Notices",
+   "aria-expanded": "false"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Log intervention",
+  "attributes": {
+   "title": "Log intervention",
+   "href": "/log",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "JE, Jordan Ellery, HR business partner",
+  "attributes": {
+   "aria-expanded": "false",
+   "aria-label": "JE, Jordan Ellery, HR business partner"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Work-schedule redesign",
+  "attributes": {
+   "href": "/interventions/IL-0985",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "div",
+  "role": "group",
+  "name": "Record the check-in due April 27, 2026 for Work-schedule redesign, Team DD",
+  "attributes": {
+   "tabindex": "-1",
+   "role": "group",
+   "aria-label": "Record the check-in due April 27, 2026 for Work-schedule redesign, Team DD"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Done as planned",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Partly done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Not done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-0982",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "div",
+  "role": "group",
+  "name": "Record the check-in due June 15, 2026 for Recognition routine, Team MM",
+  "attributes": {
+   "tabindex": "-1",
+   "role": "group",
+   "aria-label": "Record the check-in due June 15, 2026 for Recognition routine, Team MM"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Done as planned",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Partly done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Not done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Workload rebalancing",
+  "attributes": {
+   "href": "/interventions/IL-1000",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "div",
+  "role": "group",
+  "name": "Record the check-in due June 22, 2026 for Workload rebalancing, Team N",
+  "attributes": {
+   "tabindex": "-1",
+   "role": "group",
+   "aria-label": "Record the check-in due June 22, 2026 for Workload rebalancing, Team N"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Done as planned",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Partly done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Not done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "div",
+  "role": "group",
+  "name": "Record the check-in due July 6, 2026 for Recognition routine, Team G",
+  "attributes": {
+   "tabindex": "-1",
+   "role": "group",
+   "aria-label": "Record the check-in due July 6, 2026 for Recognition routine, Team G"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Done as planned",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Partly done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Not done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "div",
+  "role": "group",
+  "name": "Record the check-in due August 3, 2026 for Recognition routine, Team G",
+  "attributes": {
+   "tabindex": "-1",
+   "role": "group",
+   "aria-label": "Record the check-in due August 3, 2026 for Recognition routine, Team G"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Done as planned",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Partly done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Not done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "div",
+  "role": "group",
+  "name": "Record the check-in due August 31, 2026 for Recognition routine, Team G",
+  "attributes": {
+   "tabindex": "-1",
+   "role": "group",
+   "aria-label": "Record the check-in due August 31, 2026 for Recognition routine, Team G"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Done as planned",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Partly done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Not done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Coaching",
+  "attributes": {
+   "href": "/interventions/IL-1019",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "div",
+  "role": "group",
+  "name": "Record the check-in due September 7, 2026 for Coaching, Team YY",
+  "attributes": {
+   "tabindex": "-1",
+   "role": "group",
+   "aria-label": "Record the check-in due September 7, 2026 for Coaching, Team YY"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Done as planned",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Partly done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Not done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "div",
+  "role": "group",
+  "name": "Record the check-in due September 28, 2026 for Recognition routine, Team G",
+  "attributes": {
+   "tabindex": "-1",
+   "role": "group",
+   "aria-label": "Record the check-in due September 28, 2026 for Recognition routine, Team G"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Done as planned",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Partly done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Not done",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "UpcomingNext check-ins34 check-ins due in the next two weeksShow",
+  "attributes": {}
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team XX · Work-schedule redesignDue Oct 12, 2026 · recorded Oct 22, 2026Done as plannedLate",
+  "attributes": {
+   "href": "/interventions/IL-1006",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team MM · Recognition routineDue Oct 19, 2026 · recorded Oct 22, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-0982",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team R · Workload rebalancingDue Oct 19, 2026 · recorded Oct 22, 2026Not done",
+  "attributes": {
+   "href": "/interventions/IL-1049",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team Y · Recognition routineDue Oct 21, 2026 · recorded Oct 22, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1047",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team X · Weekly one-on-onesDue Oct 19, 2026 · recorded Oct 21, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-0996",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team ZZ · CoachingDue Oct 19, 2026 · recorded Oct 21, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1014",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team Q · CoachingDue Oct 19, 2026 · recorded Oct 21, 2026Partly done",
+  "attributes": {
+   "href": "/interventions/IL-1033",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team RR · CoachingDue Oct 19, 2026 · recorded Oct 20, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1012",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team PP · Recognition routineDue Oct 5, 2026 · recorded Oct 19, 2026Done as plannedLate",
+  "attributes": {
+   "href": "/interventions/IL-1017",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team JJ · Recognition routineDue Oct 19, 2026 · recorded Oct 19, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1023",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team P · CoachingDue Oct 19, 2026 · recorded Oct 19, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1046",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team P · Recognition routineDue Oct 15, 2026 · recorded Oct 17, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-1045",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team T · Work-schedule redesignDue Oct 12, 2026 · recorded Oct 15, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-0970",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team JJ · Weekly one-on-onesDue Oct 12, 2026 · recorded Oct 15, 2026Done as planned",
+  "attributes": {
+   "href": "/interventions/IL-0974",
+   "data-discover": "true"
+  }
+ }
+]

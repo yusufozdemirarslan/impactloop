@@ -1,10 +1,14 @@
 // Success-metric events (PRD Section 10, R-11): first-party, kept in the audit log with no names, ids or free text,
-// only these names, enums, numbers and a random per-visit key.
-import type { VerdictLabel } from './domain'
+// only these names, enums, numbers, the role the event was sent in and a random per-visit key.
+import type { Role, VerdictLabel } from './domain'
 
 /** Event names, as written to the audit log's action column. */
 export const METRIC_EVENTS = ['verdict_viewed', 'log_form_opened', 'log_saved', 'checkin_recorded', 'checkin_undone', 'interventions_filtered', 'first_run_step'] as const
 export type MetricEvent = (typeof METRIC_EVENTS)[number]
+
+/** The roles that open verdicts and narrow the interventions list, whose use the success metrics show apart (UX-21). */
+export const WORK_ROLES = ['hrbp', 'manager'] as const satisfies readonly Role[]
+export type WorkRole = (typeof WORK_ROLES)[number]
 
 /** A phone is a screen below the 640 px layout breakpoint; anything wider is a desktop. */
 export const DEVICES = ['phone', 'desktop'] as const

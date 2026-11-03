@@ -1,6 +1,7 @@
 // Ask conversations (R-13): the asker's earlier conversations from the query log (FR-19), each stored turn checked again
 // on every read against the active role's current scope (PRD Section 4, D35), with reviewer outcomes (FR-22, FR-23)
-// and the reviewer modes in force (FR-24); the AI's follow-up context holds only what the role may see.
+// and the reviewer modes in force (FR-24); the AI's follow-up context holds only what the role may see. Reading Ask is
+// limited per session (UX-22).
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { EMAIL, addAccount, startApp, type Client } from '../helpers/app'
 import { FakeLlm, defaultScript, final, reply, toolCall, type Script } from '../helpers/fake-llm'
@@ -166,11 +167,53 @@ describe('R-13 Ask conversations', () => {
     expect((await jordan.post(`/api/answers/${again.id}/rate`, { helpful: true })).status).toBe(200)
     expect((await history(jordan, again.conversationId)).turns[0]).toMatchObject({ explanation: fixed, explanationSource: 'reviewer', rating: 'helpful', flagged: false })
 
-    const r = await ask(jordan, 'Did workload rebalancing on Team R reduce turnover?')
+    const R = 'Did workload rebalancing on Team R reduce turnover?'
+    const r = await ask(jordan, R)
+    expect(r.explanation).toMatch(/Team R/)
     const retract = await flag(jordan, r.id)
     expect((await reviewer.post(`/api/review/${retract.id}`, { action: 'retract' })).status).toBe(200)
-    expect((await history(jordan, r.conversationId)).turns[0].retracted).toBe(true)
+    // A retracted turn reopens with its question and none of its answer (UX-01): Ask shows the retraction notice there.
+    const withdrawn = (await history(jordan, r.conversationId)).turns[0]
+    expect(withdrawn).toMatchObject({ id: r.id, question: R, answerType: r.answerType, retracted: true, restatement: '', explanation: null, verdicts: [], trend: null, playbook: null, summary: null, library: [], notes: [], flagged: true })
+    expect(JSON.stringify(withdrawn)).not.toContain(r.explanation)
     expect((await list(jordan)).find((x) => x.id === r.conversationId)).toMatchObject({ questions: 1 })
+
+    // A follow-up in the same conversation gives the AI nothing of the retracted turn, not even its question.
+    const from = llm.calls.length
+    await ask(jordan, 'And how complete was it?', r.conversationId)
+    const sent = llm.calls
+      .slice(from)
+      .flatMap((c) => c.messages.filter((m) => m.role !== 'system').map((m) => m.content ?? ''))
+      .join('\n')
+    expect(sent).toContain('And how complete was it?')
+    expect(sent).not.toContain(R)
+    expect(sent).not.toContain(r.explanation)
+  })
+
+  it('never carries a retracted answer’s correction to a fresh answer to the same question, on screen or for the AI (UX-01)', async () => {
+    const q = 'Did workload rebalancing on Team E work?'
+    const a = await ask(jordan, q)
+    const item = await flag(jordan, a.id)
+    const fixed = 'This result is learning about the intervention, not about the manager, and the team decides what to do next.'
+    expect((await reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation: fixed })).status).toBe(200)
+    // Flagged again, then retracted: the corrected answer is withdrawn as a whole.
+    await flag(jordan, a.id)
+    expect((await reviewer.post(`/api/review/${item.id}`, { action: 'retract' })).status).toBe(200)
+
+    // The same question again: storage holds only the withdrawn answer, so the AI answers afresh (FR-19).
+    const again = await ask(jordan, q)
+    expect(again).toMatchObject({ fromCache: false, explanationSource: 'ai' })
+    expect(again.explanation).not.toBe(fixed)
+    const turn = (await history(jordan, again.conversationId)).turns[0]
+    expect(turn).toMatchObject({ id: again.id, retracted: false, explanation: again.explanation, explanationSource: 'ai' })
+    expect(JSON.stringify(await history(jordan, again.conversationId))).not.toContain(fixed)
+
+    // Its follow-up gives the AI the fresh answer, never the withdrawn correction.
+    const from = llm.calls.length
+    await ask(jordan, 'And how complete was it?', again.conversationId)
+    const sent = JSON.stringify(llm.calls.slice(from).map((r) => r.messages.filter((m) => m.role !== 'system')))
+    expect(sent).toContain(q)
+    expect(sent).not.toContain(fixed)
   })
 
   it('follows the reviewer modes in force now: a reopened verdict shows no label while verdicts are paused (FR-24)', async () => {
@@ -194,5 +237,22 @@ describe('R-13 Ask conversations', () => {
       expect((await reviewer.patch('/api/reviewer-modes', { pauseVerdicts: false })).status).toBe(200)
     }
     expect((await history(jordan, a.conversationId)).turns[0].verdicts[0].assessment).toMatchObject({ label: 'Meaningful improvement', tier: 3 })
+  })
+})
+
+describe('UX-22 reading Ask', () => {
+  it('takes at most 120 reads a minute from one session, across suggestions, the list and a conversation; other sessions still read', async () => {
+    const flood = await app.as(EMAIL.hrbp)
+    const reads = ['/api/ask/suggestions', '/api/ask/conversations', `/api/ask/history?conversationId=${c}`]
+    const statuses: number[] = []
+    for (let i = 0; i < 120; i++) statuses.push((await flood.get(reads[i % 3])).status)
+    expect(statuses).toEqual(Array(120).fill(200))
+    const over = await flood.get(`/api/ask/history?conversationId=${c}`)
+    expect(over.status).toBe(429)
+    expect(over.json).toEqual({ error: 'Too many requests in a minute. Wait a moment and try again.', code: 'RATE_LIMITED' })
+    expect((await flood.get('/api/ask/suggestions')).status).toBe(429)
+    // Every demo viewer shares the one account (D35), so the limit is each session's, never the account's.
+    expect((await jordan.get(`/api/ask/history?conversationId=${c}`)).status).toBe(200)
+    expect((await (await app.as(EMAIL.hrbp)).get('/api/ask/conversations')).status).toBe(200)
   })
 })

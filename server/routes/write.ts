@@ -4,12 +4,14 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { quarterById } from '../../shared/calendar'
 import { addDays, daysBetween, formatDate, isIsoDate } from '../../shared/dates'
-import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, measureName } from '../../shared/domain'
+import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, measureName, type ItemId } from '../../shared/domain'
 import { requireRole, type AuthUser } from '../auth'
 import { isLate } from '../analysis/checkins'
-import { planQuarters, requiredAfter, typeLabel } from '../analysis/engine'
+import { combineVerdictDates, NO_VERDICT_DATE, planQuarters, requiredAfter, typeLabel } from '../analysis/engine'
+import type { RawIntervention } from '../analysis/types'
 import type { Services } from '../services'
 import { userOf } from '../services'
+import { onAppDate } from '../services/clock'
 import { changeSession, deviceOf, recordMetric } from '../services/metrics'
 import { plainError } from '../validation'
 import { scopedIntervention, teamInScope } from './read'
@@ -52,6 +54,29 @@ export function earliestVerdictDate(startDate: string, focus: string, loaded: Se
   return q ? quarterById(q)!.arrives : null
 }
 
+/** The entry a save would create for one team, logged today, as the preview assesses it. */
+function previewIntervention(teamId: string, focus: string, outcome: string, startDate: string, today: string): RawIntervention {
+  const item = focus as ItemId
+  return {
+    id: 'IL-preview',
+    teamId,
+    type: 'Preview',
+    otherName: null,
+    playbookCategory: null,
+    focusItem: item,
+    outcome,
+    startDate,
+    loggedDate: today,
+    owner: 'Manager',
+    checkInWeeks: 4,
+    stoppedDate: null,
+    assessedFocusItem: item,
+    assessedOutcome: outcome,
+    assessedStartDate: startDate,
+    loggedDuringUse: true,
+  }
+}
+
 /** Check-in schedule from the start, every interval, until the final verdict date. */
 export function checkInSchedule(startDate: string, loggedDate: string, weeks: number, loaded: Set<string>) {
   const plan = planQuarters(startDate, loaded)
@@ -79,27 +104,36 @@ export function writeRoutes(s: Services) {
   const work = requireRole('hrbp', 'manager')
 
   r.post('/interventions/preview', work, async (req, res) => {
-    const parsed = z.object({ startDate: z.string().refine(isIsoDate), focusItem, teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).max(MAX_LOG_TEAMS).optional() }).safeParse(req.body)
+    const parsed = z
+      .object({ startDate: z.string().refine(isIsoDate), focusItem, outcome: outcome.optional(), teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).max(MAX_LOG_TEAMS).optional() })
+      .safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: 'Choose a start date and a focus item.' })
+    const { startDate, focusItem: focus } = parsed.data
     const st = await s.data.state()
     const loaded = new Set((await s.db.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
-    const plan = planQuarters(parsed.data.startDate, loaded)
-    // No verdict date applies when no verdict is possible: logged too late, or every chosen team below the privacy minimum.
+    const plan = planQuarters(startDate, loaded)
     const engine = await s.data.engine()
     const scope = await s.scope(userOf(req))
     const chosen = (parsed.data.teamIds ?? []).filter((t) => scope.teamIds.has(t) && engine.teams.has(t))
-    const reason =
-      daysBetween(parsed.data.startDate, st.currentDate) > LOG_LIMIT_DAYS
-        ? `Logged more than ${LOG_LIMIT_DAYS} days after the start, so the result stays descriptive and no verdict date applies.`
-        : chosen.length && chosen.every((t) => engine.panel.belowMinimum(t))
-          ? 'Below the privacy minimum, so results are not reportable and no verdict date applies.'
-          : null
+    // With teams chosen, each is assessed as its saved entry will be, logged today (Engine.verdictDate), so the preview
+    // promises only a date the entries get, and says why when none does (B03). Until the outcome is chosen, the focus
+    // item stands in for it. With no team, the calendar gives the date, unless the start is too long ago.
+    const { date, reason } = chosen.length
+      ? combineVerdictDates(
+          chosen.map((teamId) => {
+            const iv = previewIntervention(teamId, focus, parsed.data.outcome ?? focus, startDate, st.currentDate)
+            return engine.verdictDate(iv, engine.assessHypothetical(iv, []))
+          }),
+        )
+      : daysBetween(startDate, st.currentDate) > LOG_LIMIT_DAYS
+        ? { date: null, reason: NO_VERDICT_DATE.late }
+        : { date: earliestVerdictDate(startDate, focus, loaded), reason: null }
     res.json({
       reason,
       baseline: plan.baseline.map((q) => quarterById(q)!.label),
       skipped: plan.skipped.map((q) => quarterById(q)!.label),
       firstAfter: plan.allAfter[0] ? quarterById(plan.allAfter[0])!.label : null,
-      earliestVerdictDate: reason ? null : earliestVerdictDate(parsed.data.startDate, parsed.data.focusItem, loaded),
+      earliestVerdictDate: date,
       finalVerdictDate: plan.allAfter[3] ? quarterById(plan.allAfter[3])!.arrives : null,
       currentDate: st.currentDate,
     })
@@ -115,10 +149,13 @@ export function writeRoutes(s: Services) {
     const scope = await s.scope(user)
     for (const t of b.teamIds) if (!scope.teamIds.has(t)) return void res.status(403).json({ error: `Team ${t} is outside your scope.` })
     const menu = await s.db.menuOption.findUnique({ where: { type: b.type } })
-    if (b.type !== 'Other' && (!menu || menu.status !== 'Active')) return void res.status(400).json({ error: 'Choose an active menu option or Other.' })
+    // An option retired since the form opened is named, and the code tells the form to load the menu again, so it stops
+    // offering the option and keeps everything else (B12).
+    if (b.type !== 'Other' && (!menu || menu.status !== 'Active'))
+      return void res.status(400).json({ error: menu ? `${menu.type} was retired, so teams can no longer log it. Choose another option or Other.` : 'Choose an active menu option or Other.', code: 'OPTION_INACTIVE' })
     if (b.type === 'Other' && !b.otherName) return void res.status(400).json({ error: 'Give the "Other" entry a short name.' })
     if (daysBetween(st.currentDate, b.startDate) > MAX_FUTURE_START_DAYS) return void res.status(400).json({ error: 'The start date can be at most 90 days ahead.' })
-    if (daysBetween(b.startDate, st.currentDate) > 365) return void res.status(400).json({ error: 'The start date can be at most a year in the past.' })
+    if (daysBetween(b.startDate, st.currentDate) > MAX_PAST_START_DAYS) return void res.status(400).json({ error: 'The start date can be at most a year in the past.' })
     const loaded = new Set((await s.db.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
     let created: { id: string; teamId: string; earliestVerdictDate: string | null }[] = []
     for (let attempt = 1; ; attempt++) {
@@ -160,15 +197,18 @@ export function writeRoutes(s: Services) {
         })
         break
       } catch (e) {
-        if (e instanceof Duplicate) return void res.status(409).json({ error: `Team ${e.teamId} already has this intervention starting ${formatDate(b.startDate)} (${e.id}). Open it to correct it instead.` })
+        // The entry's id comes apart from the sentence too, so the form can link to it (B22).
+        if (e instanceof Duplicate) return void res.status(409).json({ error: `Team ${e.teamId} already has this intervention starting ${formatDate(b.startDate)} (${e.id}). Open it to correct it instead.`, code: 'DUPLICATE', interventionId: e.id })
         // Two saves at the same moment can pick the same next id: try again, and the check above then sees the other save.
         if (attempt < 4 && (e as { code?: string }).code === 'P2002') continue
         throw e
       }
     }
-    // The earliest verdict date comes from the assessment, so it is null when no verdict is possible (FR-02).
+    // The earliest verdict date comes from the assessment, by the preview's rule, so it is null when no verdict is
+    // possible, and the reply says why (FR-02, B03).
     const engine = await s.data.engine()
-    for (const c of created) c.earliestVerdictDate = engine.assess(c.id).earliestVerdictDate ?? null
+    const dates = created.map((c) => engine.verdictDate(engine.interventions.get(c.id)!, engine.assess(c.id)))
+    created.forEach((c, i) => (c.earliestVerdictDate = dates[i].date))
     for (const c of created) {
       await s.audit(user.id, 'log intervention', c.id, { teamId: c.teamId, type: b.type })
       const audience = (await s.teamAudience(c.teamId)).filter((id) => id !== user.id)
@@ -181,7 +221,7 @@ export function writeRoutes(s: Services) {
     await changeSession(req, () => {
       delete req.session.logForm
     })
-    res.status(201).json({ created })
+    res.status(201).json({ created, reason: combineVerdictDates(dates).reason })
   })
 
   r.patch('/interventions/:id', work, async (req, res) => {
@@ -194,6 +234,9 @@ export function writeRoutes(s: Services) {
     const st = await s.data.state()
     const b = parsed.data
     if (b.startDate && daysBetween(st.currentDate, b.startDate) > MAX_FUTURE_START_DAYS) return void res.status(400).json({ error: 'The start date can be at most 90 days ahead.' })
+    // The Log form's limit as of the day the entry was logged, so a correction never gives it a start the form would have
+    // refused, such as one years before the data (B05).
+    if (b.startDate && daysBetween(b.startDate, iv.loggedDate) > MAX_PAST_START_DAYS) return void res.status(400).json({ error: `The start date can be at most a year before this intervention was logged (${formatDate(iv.loggedDate)}).` })
     if (b.otherName && iv.type !== 'Other') return void res.status(400).json({ error: 'Only "Other" entries have a name.' })
     // Changes more than 14 days after logging never alter what is assessed (FR-03).
     const locked = daysBetween(iv.loggedDate, st.currentDate) > LOCK_DAYS
@@ -209,9 +252,11 @@ export function writeRoutes(s: Services) {
       changes.push({ field, oldValue: String(iv[field as keyof typeof iv]), newValue: String(next), affectsAssessment: affects })
     }
     if (!changes.length) return void res.json({ changed: 0 })
+    // The change history shows its dates beside the app's date, so each step is stamped on the app's clock (UX-04).
+    const changedAt = onAppDate(st.currentDate)
     await s.db.$transaction(async (tx) => {
       await tx.intervention.update({ where: { id: iv.id }, data })
-      await tx.interventionChange.createMany({ data: changes.map((c) => ({ interventionId: iv.id, changedById: user.id, kind: 'correct', ...c })) })
+      await tx.interventionChange.createMany({ data: changes.map((c) => ({ interventionId: iv.id, changedById: user.id, kind: 'correct', changedAt, ...c })) })
       // The schedule follows the start date that is assessed, so a correction after the lock never moves it (FR-03).
       if (b.checkInWeeks !== undefined || (b.startDate !== undefined && !locked)) {
         const loaded = new Set((await tx.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
@@ -245,7 +290,7 @@ export function writeRoutes(s: Services) {
     await s.db.$transaction(async (tx) => {
       await tx.intervention.update({ where: { id: iv.id }, data: { stoppedDate: date } })
       await tx.checkIn.deleteMany({ where: { interventionId: iv.id, recordedDate: null, dueDate: { gt: date } } })
-      await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'stop', field: 'stoppedDate', oldValue: null, newValue: date, affectsAssessment: true } })
+      await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'stop', field: 'stoppedDate', oldValue: null, newValue: date, affectsAssessment: true, changedAt: onAppDate(st.currentDate) } })
       await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
     })
     await s.audit(user.id, 'stop intervention', iv.id, { date })
@@ -259,11 +304,26 @@ export function writeRoutes(s: Services) {
     if (iv.type !== 'Other') return void res.status(400).json({ error: 'Only "Other" entries are categorized.' })
     const menu = await s.db.menuOption.findUnique({ where: { type: String(req.body?.category ?? '') } })
     if (!menu) return void res.status(400).json({ error: 'Choose a menu type.' })
-    await s.db.intervention.update({ where: { id: iv.id }, data: { playbookCategory: menu.type } })
-    await s.db.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'categorize', field: 'playbookCategory', oldValue: iv.playbookCategory, newValue: menu.type, affectsAssessment: false } })
-    await s.data.bump()
+    // The category the screen showed when this one was chosen, null while the entry waited (UX-11). A screen from before
+    // sends none, and expects the category read here.
+    const sent = req.body?.from
+    if (sent !== undefined && sent !== null && typeof sent !== 'string') return void res.status(400).json({ error: 'Choose a menu type.' })
+    const from: string | null = sent === undefined ? iv.playbookCategory : sent
+    if (from === menu.type) return void res.status(400).json({ error: `This entry is already categorized as ${menu.type}.` })
+    const st = await s.data.state()
+    // Only while the entry still has that category, so two categorizations sent at once, or one from a stale tab, never
+    // stack: the later one is refused, and Undo always has its own step to take back. The change is saved in the same
+    // transaction, and its id is what Undo names (UX-11).
+    const changeId = await s.db.$transaction(async (tx) => {
+      const { count } = await tx.intervention.updateMany({ where: { id: iv.id, playbookCategory: from }, data: { playbookCategory: menu.type } })
+      if (!count) return null
+      const change = await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'categorize', field: 'playbookCategory', oldValue: from, newValue: menu.type, affectsAssessment: false, changedAt: onAppDate(st.currentDate) } })
+      await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
+      return change.id
+    })
+    if (changeId === null) return void res.status(409).json({ error: 'The category of this entry changed meanwhile. Reload the page to see it as it is now.' })
     await s.audit(user.id, 'categorize other entry', iv.id, { category: menu.type })
-    res.json({ category: menu.type })
+    res.json({ category: menu.type, changeId })
   })
 
   // A category set by mistake can be undone (R-15): the entry gets back the category it had before, which for a
@@ -274,18 +334,24 @@ export function writeRoutes(s: Services) {
     const iv = await scopedIntervention(s, user, String(req.params.id), res)
     if (!iv) return
     if (iv.type !== 'Other') return void res.status(400).json({ error: 'Only "Other" entries are categorized.' })
+    // The change a screen made, as categorizing returned it (UX-11): Undo takes back only that change, never a later one
+    // made elsewhere. A screen from before names none, and takes back the latest change, as before.
+    const changeId = req.body?.changeId ?? null
+    if (changeId !== null && !(Number.isInteger(changeId) && changeId > 0)) return void res.status(400).json({ error: 'Name the category change to undo.' })
     const current = iv.playbookCategory
     if (!current) return void res.status(409).json({ error: 'This entry is not categorized, so there is nothing to undo.' })
     const last = await s.db.interventionChange.findFirst({ where: { interventionId: iv.id, field: 'playbookCategory' }, orderBy: { id: 'desc' } })
     if (!last) return void res.status(409).json({ error: 'This category came with the original data, so it cannot be undone here.' })
     const undone = { error: 'The latest category change was already undone.' }
-    if (last.kind !== 'categorize' || last.newValue !== current) return void res.status(409).json(undone)
+    if ((changeId !== null && last.id !== changeId) || last.kind !== 'categorize' || last.newValue !== current) return void res.status(409).json(undone)
     const previous = last.oldValue
+    const st = await s.data.state()
     const changed = await s.db.$transaction(async (tx) => {
-      // Only while the entry still has the category being undone, so two undos sent at once take back one step.
-      const { count } = await tx.intervention.updateMany({ where: { id: iv.id, playbookCategory: current }, data: { playbookCategory: previous } })
+      // Only while the entry still has the category being undone and that change is still the latest, so two undos sent
+      // at once take back one step, and a change undone and made again since it was read is never taken back (UX-11).
+      const { count } = await tx.intervention.updateMany({ where: { id: iv.id, playbookCategory: current, changes: { none: { field: 'playbookCategory', id: { gt: last.id } } } }, data: { playbookCategory: previous } })
       if (!count) return false
-      await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'uncategorize', field: 'playbookCategory', oldValue: current, newValue: previous, affectsAssessment: false } })
+      await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'uncategorize', field: 'playbookCategory', oldValue: current, newValue: previous, affectsAssessment: false, changedAt: onAppDate(st.currentDate) } })
       await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
       return true
     })
@@ -349,7 +415,7 @@ export function writeRoutes(s: Services) {
       // and a late one never clears an answer recorded since.
       const { count } = await tx.checkIn.updateMany({ where: { id, recordedDate: st.currentDate, response: c.response, recordedById: { not: null } }, data: { recordedDate: null, response: null, recordedById: null } })
       if (!count) return false
-      await tx.interventionChange.create({ data: { interventionId: c.interventionId, changedById: user.id, kind: 'check-in', field: `Check-in ${c.number}`, oldValue: c.response, newValue: null, affectsAssessment: true } })
+      await tx.interventionChange.create({ data: { interventionId: c.interventionId, changedById: user.id, kind: 'check-in', field: `Check-in ${c.number}`, oldValue: c.response, newValue: null, affectsAssessment: true, changedAt: onAppDate(st.currentDate) } })
       await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
       return true
     })
@@ -383,13 +449,20 @@ export function writeRoutes(s: Services) {
     const id = Number(req.params.id)
     const existing = Number.isInteger(id) ? await s.db.menuOption.findUnique({ where: { id } }) : null
     if (!existing) return void res.status(404).json({ error: 'No menu option with that id.' })
-    const parsed = menuBody.partial().extend({ status: z.enum(['Active', 'Retired']).optional() }).safeParse(req.body)
+    // `from`: the fields a change edits as the screen showed them. A screen from before sends none, and its change is saved
+    // over whatever the option holds.
+    const shown = z.object({ description: z.string(), definitionOfDone: z.string(), focusItem: z.string(), outcome: z.string() }).partial()
+    const parsed = menuBody.partial().extend({ status: z.enum(['Active', 'Retired']).optional(), from: shown.optional() }).safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: plainError(parsed.error, 'Check the menu option.', MENU_FIELDS) })
-    const { type, ...rest } = parsed.data
+    const { type, from, ...rest } = parsed.data
     if (type !== undefined && type !== existing.type) return void res.status(400).json({ error: 'An option keeps its name, so past entries stay attached to it. Retire it and add a new option instead.' })
     if (!Object.keys(rest).length) return void res.status(400).json({ error: 'Change at least one field.' })
-    // Past entries keep their own focus item and outcome, so editing the menu never alters them.
-    const m = await s.db.menuOption.update({ where: { id }, data: { ...rest, updatedById: userOf(req).id } })
+    // Past entries keep their own focus item and outcome, so editing the menu never alters them. The change is saved only
+    // while each field still holds what the screen showed, so an edit from a stale tab never overwrites one saved
+    // meanwhile, in another tab or by someone else (B08, as categorizing does, UX-11).
+    const { count } = await s.db.menuOption.updateMany({ where: { id, ...from }, data: { ...rest, updatedById: userOf(req).id } })
+    if (!count) return void res.status(409).json({ error: `${existing.type} changed meanwhile, in another tab or by someone else. Reload the page to see it as it is now.` })
+    const m = await s.db.menuOption.findUniqueOrThrow({ where: { id } })
     await s.audit(userOf(req).id, parsed.data.status === 'Retired' ? 'retire menu option' : 'edit menu option', m.type)
     res.json(m)
   })

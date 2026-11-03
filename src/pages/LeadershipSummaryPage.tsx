@@ -1,14 +1,15 @@
 // Leadership summary (FR-12). Every figure comes from the fixed rules on the server. HR business
 // partners request a draft, edit only its connecting wording (rechecked on save) and approve it,
 // which freezes it for leaders. Leaders read approved summaries only.
-import { useState, type ReactNode } from 'react'
-import { AlertCircle, CheckCircle2, Download, FilePlus2, Lock, PenLine, Printer } from 'lucide-react'
+import { Fragment, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { AlertCircle, CheckCircle2, Download, FilePlus2, PenLine, Printer } from 'lucide-react'
 import type { Confidence, SummariesDto, SummaryDto, VerdictLabel, Wording } from '../types'
 import { outcomeDef, VERDICT_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { andList, formatChange, formatDate, pct, shortDay } from '../lib/format'
+import { useUnsavedChanges } from '../lib/unsaved'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Chip, Container, cx, Eyebrow, PageHeader, Select } from '../components/ui/primitives'
+import { Button, ButtonLink, Chip, Container, cx, Eyebrow, linkButtonClass, PageHeader, ScrollRegion, Select, useFocusHandoff, type ChipTone } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 import { TrendChart, VerdictBars } from '../components/charts/charts'
@@ -29,16 +30,16 @@ const COUNT_LABEL: Record<VerdictLabel, string> = {
   Decline: 'teams with a decline',
 }
 
-const RECOMMENDATION_STYLE: Record<string, string> = {
-  'Consider expanding': 'bg-brand-tint text-brand-strong',
-  'Keep testing': 'bg-surface text-ink-soft',
-  'Review or retire': 'bg-caution-tint text-caution',
+const RECOMMENDATION_TONE: Record<string, ChipTone> = {
+  'Consider expanding': 'brand',
+  'Keep testing': 'neutral',
+  'Review or retire': 'caution',
 }
 
 const CONFIDENCE_ORDER: Confidence[] = ['High', 'Moderate', 'Low']
 
-const LINK_BUTTON =
-  'inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-line-strong bg-canvas px-4 text-sm font-semibold text-ink no-underline transition-colors hover:border-ink-soft hover:no-underline'
+/** The secondary Button's look, for the download link beside Print. */
+const LINK_BUTTON = linkButtonClass('secondary', 'md')
 
 const day = (iso: string | null) => (iso ? formatDate(iso.slice(0, 10)) : '')
 const countWords = (t: string) => t.split(/\s+/).filter(Boolean).length
@@ -59,8 +60,20 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
   const { user } = useAuth()
   const isHrbp = user.role === 'hrbp'
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  // The summary last chosen with the Summary select. Each summary draws its own view, the select with it, so the select of
+  // the summary just chosen takes focus as it appears (A11Y-01).
+  const [chosenId, setChosenId] = useState<number | null>(null)
   const [requesting, setRequesting] = useState(false)
+  // The request form's Quarter takes focus when New summary opens the form, not when choosing another summary draws the
+  // open form afresh with that summary's view: the Summary select keeps focus then (D131).
+  const [quarterFocus, setQuarterFocus] = useState(false)
   const current = data.summaries.find((x) => x.id === selectedId) ?? data.summaries[0]
+  const newSummary = useRef<HTMLButtonElement>(null)
+  // A requested summary shows once the list reloads, so its request counts as open until then.
+  const pending = selectedId !== null && !data.summaries.some((x) => x.id === selectedId)
+  // New summary gives way to the request form, whose Quarter takes focus; New summary gets it back on Cancel, or once the
+  // requested summary shows.
+  useFocusHandoff(requesting || pending, { onClose: newSummary })
 
   const onCreated = (x: SummaryDto) => {
     setSelectedId(x.id)
@@ -89,7 +102,7 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
         ) : (
           <EmptyState
             title="No approved summary yet"
-            text="An HR business partner requests each quarter's summary and approves it for leaders. A notice appears in ImpactLoop when one is ready."
+            text="An HR business partner requests each quarter’s summary and approves it for leaders. A notice appears in ImpactLoop when one is ready."
             action={
               <ButtonLink to={user.home} variant="secondary" size="sm">
                 Open the unit dashboard
@@ -102,10 +115,16 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
   }
 
   const sameUnits = data.summaries.every((x) => x.units.join() === data.summaries[0].units.join())
-  const optionLabel = (x: SummaryDto) =>
+  const plainLabel = (x: SummaryDto) =>
     [x.quarterLabel, sameUnits ? null : andList(x.units), x.status === 'Approved' ? `approved ${shortDay(x.approvedAt)}` : `draft, ${shortDay(x.createdAt)}`]
       .filter(Boolean)
       .join(' · ')
+  // Summaries that would read alike (one quarter and units, approved or requested on the same day) are versions of one
+  // summary, numbered in the order they were requested, so each option says which one it is (B10).
+  const optionLabel = (x: SummaryDto) => {
+    const alike = data.summaries.filter((y) => plainLabel(y) === plainLabel(x)).sort((a, b) => a.id - b.id)
+    return alike.length > 1 ? `${plainLabel(x)} · version ${alike.indexOf(x) + 1} of ${alike.length}` : plainLabel(x)
+  }
 
   const left = (
     <>
@@ -113,13 +132,25 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
         <Select
           label="Summary"
           value={String(current.id)}
-          onChange={(v) => setSelectedId(Number(v))}
+          onChange={(v) => {
+            setChosenId(Number(v))
+            setSelectedId(Number(v))
+            setQuarterFocus(false)
+          }}
           options={data.summaries.map((x) => ({ value: String(x.id), label: optionLabel(x) }))}
+          autoFocus={chosenId === current.id}
           className="w-full max-w-full sm:w-auto"
         />
       )}
       {isHrbp && !requesting && (
-        <Button variant="ghost" onClick={() => setRequesting(true)}>
+        <Button
+          ref={newSummary}
+          variant="secondary"
+          onClick={() => {
+            setRequesting(true)
+            setQuarterFocus(true)
+          }}
+        >
           <FilePlus2 className="h-4 w-4" aria-hidden /> New summary
         </Button>
       )}
@@ -127,27 +158,32 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
   )
 
   const extra = requesting ? (
-    <div className="no-print mb-6 rounded-sm border border-line bg-surface-raised p-5">
+    <div className="no-print mx-auto mb-6 max-w-240 bg-surface p-5">
       <p className="text-sm font-semibold text-ink">Request a summary</p>
-      <p className="mt-1 text-[13px] text-ink-soft">Figures come from the fixed rules as of the quarter you choose. The connecting wording is drafted for you to check.</p>
+      <p className="mt-1 text-sm text-ink-soft">Figures come from the fixed rules as of the quarter you choose. The connecting wording is drafted for you to check.</p>
       <div className="mt-4">
-        <RequestForm quarters={data.quarters} onCreated={onCreated} onCancel={() => setRequesting(false)} />
+        <RequestForm quarters={data.quarters} onCreated={onCreated} onCancel={() => setRequesting(false)} autoFocus={quarterFocus} />
       </div>
     </div>
   ) : null
 
   return (
-    <Container className="pt-10">
+    // The printed page's own margins (global.css) replace the screen's.
+    <Container className="pt-10 print:p-0">
       <SummaryView key={current.id} summary={current} canManage={isHrbp} left={left} extra={extra} onChanged={reload} />
     </Container>
   )
 }
 
-function RequestForm({ quarters, onCreated, onCancel }: { quarters: SummariesDto['quarters']; onCreated: (s: SummaryDto) => void; onCancel?: () => void }) {
+/** autoFocus: the form has just opened from New summary, so its Quarter takes focus. */
+function RequestForm({ quarters, onCreated, onCancel, autoFocus = false }: { quarters: SummariesDto['quarters']; onCreated: (s: SummaryDto) => void; onCancel?: () => void; autoFocus?: boolean }) {
   const toast = useToast()
   const [quarterId, setQuarterId] = useState(quarters[0]?.id ?? '')
   const [busy, setBusy] = useState(false)
-  if (!quarters.length) return <p className="text-sm text-ink-soft">No quarter's data has arrived yet, so there is nothing to summarize.</p>
+  const request = useRef<HTMLButtonElement>(null)
+  // A request that fails keeps the form, and focus that fell to the page while it was busy goes back to Request summary.
+  useFocusHandoff(true, { busy, onFail: request })
+  if (!quarters.length) return <p className="text-sm text-ink-soft">No quarter’s data has arrived yet, so there is nothing to summarize.</p>
   const submit = async () => {
     setBusy(true)
     try {
@@ -162,8 +198,8 @@ function RequestForm({ quarters, onCreated, onCancel }: { quarters: SummariesDto
   }
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <Select label="Quarter" value={quarterId} onChange={setQuarterId} options={quarters.map((q) => ({ value: q.id, label: q.label }))} className="w-40" />
-      <Button onClick={submit} disabled={busy || !quarterId}>
+      <Select label="Quarter" value={quarterId} onChange={setQuarterId} options={quarters.map((q) => ({ value: q.id, label: q.label }))} className="w-40" autoFocus={autoFocus} />
+      <Button ref={request} onClick={submit} disabled={busy || !quarterId}>
         {busy ? 'Drafting…' : 'Request summary'}
       </Button>
       {onCancel && (
@@ -185,11 +221,32 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
     setS(summary)
   }
   const [draft, setDraft] = useState<Wording | null>(null)
+  // Wording edited and not yet saved asks before the page changes (UX-03).
+  useUnsavedChanges(draft !== null && PARTS.some((p) => draft[p] !== s.wording[p]))
   const [problems, setProblems] = useState<string[]>([])
   const [failure, setFailure] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState<'save' | 'approve' | null>(null)
   const editable = canManage && s.status === 'Draft'
+  const id = useId()
+  const editButton = useRef<HTMLButtonElement>(null)
+  const saveButton = useRef<HTMLButtonElement>(null)
+  const approveButton = useRef<HTMLButtonElement>(null)
+  const freezeButton = useRef<HTMLButtonElement>(null)
+  const download = useRef<HTMLAnchorElement>(null)
+  const failureRef = useRef<HTMLDivElement>(null)
+  // After a save the check refused, the first part it marked takes focus and reads its problems; problems it could not
+  // place are read from the message above the sheet, which takes focus instead (A11Y-07).
+  const firstProblem = () => {
+    const part = PARTS.find((k) => problems.some((p) => p.startsWith(`${partName(k)}:`)))
+    return (part ? document.getElementById(`wording-${part}`) : null) ?? failureRef.current
+  }
+  // Edit wording gives way to Cancel and Save wording: the Intro wording takes focus, Edit wording gets it back when the
+  // editor closes, and a save that fails goes to its first problem, or back to Save wording when the check found none.
+  useFocusHandoff(draft !== null, { onOpen: () => document.getElementById('wording-intro'), onClose: editButton, busy: busy === 'save', onFail: () => firstProblem() ?? saveButton.current })
+  // Approve for leaders waits while its confirmation shows: Approve and freeze takes focus, and Approve for leaders gets it
+  // back on Cancel or a failed approval, or Download once the approved summary no longer offers approval.
+  useFocusHandoff(confirming, { onOpen: freezeButton, onClose: approveButton, fallback: download })
 
   const fail = (e: unknown, fallback: string) => {
     const list = problemsOf(e)
@@ -250,39 +307,40 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
 
   return (
     <>
-      <div className="no-print mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="no-print mx-auto mb-6 flex max-w-240 flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-wrap items-end gap-3">
-          {draft ? <p className="max-w-xl text-[13px] text-ink-soft">Only the connecting wording can change. Figures stay fixed, and your edits are rechecked when you save.</p> : left}
+          {draft ? <p className="max-w-xl text-sm text-ink-soft">Only the connecting wording can change. Figures stay fixed, and your edits are rechecked when you save.</p> : left}
         </div>
         <div className="flex flex-wrap gap-3">
+          {/* Keyed, so the swap replaces the buttons: a reused one would keep focus under another name (Edit wording as Cancel). */}
           {draft ? (
-            <>
+            <Fragment key="editing">
               <Button variant="secondary" onClick={cancelEdit} disabled={busy !== null}>
                 Cancel
               </Button>
-              <Button onClick={save} disabled={busy !== null}>
+              <Button ref={saveButton} onClick={save} disabled={busy !== null}>
                 <CheckCircle2 className="h-4 w-4" aria-hidden /> {busy === 'save' ? 'Checking…' : 'Save wording'}
               </Button>
-            </>
+            </Fragment>
           ) : (
-            <>
+            <Fragment key="reading">
               {editable && (
-                <Button variant="secondary" onClick={startEdit} disabled={busy !== null}>
+                <Button ref={editButton} variant="secondary" onClick={startEdit} disabled={busy !== null}>
                   <PenLine className="h-4 w-4" aria-hidden /> Edit wording
                 </Button>
               )}
               {editable && (
-                <Button onClick={() => setConfirming(true)} disabled={confirming || busy !== null}>
+                <Button ref={approveButton} onClick={() => setConfirming(true)} disabled={confirming || busy !== null}>
                   <CheckCircle2 className="h-4 w-4" aria-hidden /> Approve for leaders
                 </Button>
               )}
-              <a href={`/api/summaries/${s.id}/download`} download className={LINK_BUTTON}>
+              <a ref={download} href={`/api/summaries/${s.id}/download`} download className={LINK_BUTTON}>
                 <Download className="h-4 w-4" aria-hidden /> Download
               </a>
               <Button variant="secondary" onClick={() => window.print()}>
                 <Printer className="h-4 w-4" aria-hidden /> Print
               </Button>
-            </>
+            </Fragment>
           )}
         </div>
       </div>
@@ -290,13 +348,16 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
       {extra}
 
       {confirming && (
-        <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-4 rounded-sm border-l-[3px] border-brand bg-brand-tint px-5 py-4">
-          <p className="max-w-2xl text-sm leading-relaxed text-ink">Approving freezes this summary with your name and today&rsquo;s date and notifies leaders. It cannot be edited afterwards.</p>
+        // The confirmation's sentence names the group and describes Approve and freeze, as on "Other" entries.
+        <div role="group" aria-labelledby={`${id}-approval`} className="no-print mx-auto mb-6 flex max-w-240 flex-wrap items-center justify-between gap-4 border-l-3 border-brand bg-brand-tint px-5 py-4">
+          <p id={`${id}-approval`} className="max-w-2xl text-sm leading-relaxed text-ink">
+            Approving freezes this summary with your name and today&rsquo;s date and notifies leaders. It cannot be edited afterwards.
+          </p>
           <div className="flex flex-wrap gap-3">
             <Button variant="secondary" onClick={() => setConfirming(false)} disabled={busy !== null}>
               Cancel
             </Button>
-            <Button onClick={approve} disabled={busy !== null}>
+            <Button ref={freezeButton} onClick={approve} disabled={busy !== null} aria-describedby={`${id}-approval`}>
               {busy === 'approve' ? 'Approving…' : 'Approve and freeze'}
             </Button>
           </div>
@@ -304,7 +365,7 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
       )}
 
       {failure && (
-        <div role="alert" className="no-print mb-6 flex items-start gap-3 rounded-sm border border-danger-tint bg-canvas p-5">
+        <div ref={failureRef} role="alert" tabIndex={-1} className="no-print mx-auto mb-6 flex max-w-240 items-start gap-3 border-l-3 border-danger bg-canvas p-5">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden />
           <div>
             <p className="text-sm font-semibold text-ink">{failure}</p>
@@ -337,29 +398,34 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
     f.started !== null && f.startedTeams !== null
       ? `${f.started} interventions started on ${f.startedTeams} teams by the end of ${s.quarterLabel}`
       : `Fewer than 4 teams started an intervention by the end of ${s.quarterLabel}`
-  const bars = f.byType.flatMap((t) => (t.counts ? [{ name: t.type, ...t.counts }] : []))
-  const turnover = f.turnoverByQuarter.map((q) => ({ label: q.label, value: q.value }))
-  const reported = f.turnoverByQuarter.flatMap((q) => (q.value === null ? [] : [{ label: q.label, value: q.value }]))
+  // Kept while the wording is edited, so the memoized charts are not drawn again on each keystroke (UX-16).
+  const bars = useMemo(() => f.byType.flatMap((t) => (t.counts ? [{ name: t.type, ...t.counts }] : [])), [f])
+  const turnover = useMemo(() => f.turnoverByQuarter.map((q) => ({ label: q.label, value: q.value })), [f])
+  const reported = useMemo(() => f.turnoverByQuarter.flatMap((q) => (q.value === null ? [] : [{ label: q.label, value: q.value }])), [f])
   const shownCompletion = f.completion.filter((c) => c.teams !== null).map((c) => `${c.teams} ${c.label.toLowerCase()}`)
   const hiddenCompletion = f.completion.filter((c) => c.teams === null).map((c) => c.label.toLowerCase())
 
   return (
-    <article className="print-page mx-auto max-w-[960px] rounded-sm border border-line bg-canvas px-4 py-8 shadow-card sm:px-10 sm:py-12 lg:px-14">
-      <header className="border-b-[3px] border-ink pb-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    // An open sheet on the toolbar's column, like a Gallup report page: its black and gray rules give the structure. In
+    // print it takes two pages and no section splits across them (UX-05): sections keep half their padding, the paired
+    // sections stay side by side (each chart shrinks to its column, global.css) and table rows close up.
+    <article className="print-page mx-auto max-w-240 break-words bg-canvas py-8">
+      <header className="border-b-3 border-ink pb-6 print:pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <Eyebrow tone="brand">Leadership summary · {s.quarterLabel}</Eyebrow>
-          <span className="rounded-sm border border-line-strong px-1.5 py-px text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Synthetic data</span>
+          {/* On screen the utility bar labels the data synthetic (FR-26); the sheet's own tag shows when it is printed, as the
+              download keeps its tag (CNT-04). */}
+          <span className="hidden rounded-sm border border-line-strong px-1.5 py-px text-2xs font-semibold uppercase tracking-kicker text-muted print:inline-block">Synthetic data</span>
         </div>
-        <h1 className="mt-2 font-serif text-[30px] font-normal leading-[1.1] sm:text-[38px]">Engagement interventions: what was tried and what followed</h1>
-        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+        <h1 className="mt-2 font-serif text-3xl leading-display sm:text-4xl">Engagement interventions: what was tried and what followed</h1>
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-soft">
           {andList(s.units)} · {f.teamsCovered} teams · {started}, with verdicts as of that quarter
         </p>
-        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-ink-soft">
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-soft">
           {s.status === 'Approved' ? (
             <>
-              <Chip tone="brand" icon={<Lock className="h-3 w-3" aria-hidden />}>
-                Approved · frozen
-              </Chip>
+              {/* The line beside it says who approved it and when (FR-12). */}
+              <Chip tone="brand">Frozen</Chip>
               <span>
                 Approved {day(s.approvedAt)}
                 {s.approvedBy ? ` by ${s.approvedBy}` : ''}
@@ -374,100 +440,104 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         </div>
       </header>
 
-      <section aria-label="Verdict counts" className="grid grid-cols-2 gap-6 border-b border-line py-8 md:grid-cols-4">
+      <section aria-label="Verdict counts" className="grid grid-cols-2 gap-6 border-b border-line py-8 md:grid-cols-4 print:break-inside-avoid print:grid-cols-4 print:py-5">
         {f.verdictCounts.map((v) => (
           <div key={v.label}>
             {v.teams === null ? (
-              <p className="flex h-[44px] items-end font-serif text-[19px] leading-tight text-muted">Fewer than 4</p>
+              <p className="flex h-13 items-end font-serif text-xl leading-tight text-muted">Fewer than 4</p>
             ) : (
-              <p className="tabular font-serif text-[44px] font-light leading-none text-ink">{v.teams}</p>
+              <p className="tabular w-fit highlight font-serif text-5xl font-semibold leading-none text-ink">{v.teams}</p>
             )}
-            <p className="mt-2 text-[13px] leading-snug text-ink-soft">{COUNT_LABEL[v.label]}</p>
+            <p className="mt-2 text-sm leading-snug text-ink-soft">{COUNT_LABEL[v.label]}</p>
           </div>
         ))}
       </section>
 
-      <section className="py-8">{words('intro')}</section>
+      <section className="py-8 print:break-inside-avoid print:py-4">{words('intro')}</section>
 
-      <section className="grid grid-cols-1 gap-10 border-t border-line py-8 md:grid-cols-2">
+      <section className="grid grid-cols-1 gap-10 border-t border-line py-8 md:grid-cols-2 print:break-inside-avoid print:grid-cols-2 print:py-4">
         <div className="min-w-0">
-          <h2 className="font-serif text-[22px]">What was tried and completed</h2>
-          <table className="mt-4 w-full text-left text-[13px]">
-            <thead className="border-b border-line text-[11px] uppercase tracking-[0.06em] text-muted">
+          <h2 className="font-serif text-2xl">What was tried and completed</h2>
+          <table className="mt-4 w-full text-left text-sm">
+            <thead className="border-b border-ink text-xs text-ink">
               <tr>
                 <th className="py-2 pr-3 font-semibold">Intervention type</th>
                 <th className="py-2 text-right font-semibold">Teams started</th>
                 <th className="py-2 pl-3 text-right font-semibold">Carried out</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-line print:[&_td]:py-1.5">
               {f.byType.map((t) => (
                 <tr key={t.type}>
-                  <td className="py-2 pr-3 text-ink">{t.type}</td>
-                  <td className="tabular py-2 text-right text-ink-soft">
+                  <td className="py-2.5 pr-3 text-ink">{t.type}</td>
+                  <td className="tabular py-2.5 text-right text-ink">
                     <TeamCount n={t.started} />
                   </td>
-                  <td className="tabular py-2 pl-3 text-right text-ink-soft">
+                  <td className="tabular py-2.5 pl-3 text-right text-ink">
                     <TeamCount n={t.completedTeams} />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">
+          <p className="mt-3 text-sm leading-relaxed text-ink-soft">
             {shownCompletion.length > 0 && <>Teams by completion, all types: {shownCompletion.join('; ')}. </>}
             {hiddenCompletion.length > 0 && <>Fewer than 4 teams each, so not shown: {andList(hiddenCompletion)}.</>}
           </p>
         </div>
         <div className="min-w-0">
-          <h2 className="font-serif text-[22px]">Verdicts by intervention type</h2>
+          <h2 className="font-serif text-2xl">Verdicts by intervention type</h2>
           {bars.length > 0 ? (
             <div className="mt-4">
               <VerdictBars data={bars} height={bars.length * 40 + 40} label="Verdicts by intervention type" />
             </div>
           ) : (
-            <p className="mt-4 text-[13px] text-ink-soft">No intervention type has verdicts from at least 4 teams yet.</p>
+            <p className="mt-4 text-sm text-ink-soft">No intervention type has verdict counts of at least 4 teams each yet.</p>
           )}
-          <p className="mt-2 text-[12px] text-muted">Verdicts per type, for types with verdicts from at least 4 teams.</p>
+          {/* A type's counts show only when each covers at least 4 teams and hides no smaller group (B04). */}
+          <p className="mt-2 text-xs text-muted">Verdicts per type, where each count covers at least 4 teams and no smaller group can be worked out.</p>
         </div>
       </section>
 
-      <section className="border-t border-line py-8">
-        <h2 className="font-serif text-[22px]">What improved, what did not, and what to do next</h2>
+      <section className="border-t border-line py-8 print:break-inside-avoid print:py-4">
+        <h2 className="font-serif text-2xl">What improved, what did not, and what to do next</h2>
         <div className="mt-3">{words('results')}</div>
-        <div className="mt-5 overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-[13px]">
-            <thead className="border-b border-line text-[11px] uppercase tracking-[0.06em] text-muted">
+        {/* On phones the table scrolls edge to edge, so the cut falls at the screen edge, and Recommendation stays pinned to
+            that edge (UX-02): its own right padding takes the place of the box's, so nothing shows beside it, and the
+            column before it keeps a gap from its rule. A wider Verdicts column keeps its counts to three lines. */}
+        <ScrollRegion label="Results by intervention type" className="-mx-6 mt-5 pl-6 sm:mx-0 sm:pl-0">
+          <table className="w-full min-w-160 text-left text-sm">
+            <thead className="border-b border-ink align-bottom text-xs text-ink">
               <tr>
                 <th className="py-2 pr-4 font-semibold">Intervention type</th>
                 <th className="py-2 pr-4 font-semibold">Verdicts</th>
                 <th className="py-2 pr-4 font-semibold">Tiers · confidence</th>
-                <th className="py-2 text-right font-semibold">Outcome change vs similar teams</th>
-                <th className="py-2 pl-6 font-semibold">Recommendation</th>
+                <th className="py-2 text-right font-semibold max-sm:pr-4">Outcome change vs similar teams</th>
+                <th className="py-2 pl-6 font-semibold max-sm:sticky max-sm:right-0 max-sm:bg-canvas max-sm:pr-6 max-sm:shadow-edge-l">Recommendation</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-line print:[&_td]:py-1.5">
               {f.byType.map((t) => (
                 <ResultRow key={t.type} t={t} />
               ))}
             </tbody>
           </table>
-        </div>
-        <p className="mt-3 text-[12px] leading-relaxed text-muted">
+        </ScrollRegion>
+        <p className="mt-3 max-w-3xl text-xs leading-relaxed text-muted">
           Tier 2 Before/after uses the team&rsquo;s own baseline; Tier 3 Compared with similar teams. Outcome change is the average intended-outcome result of Tier 3 verdicts.
         </p>
       </section>
 
-      <section className="grid grid-cols-1 gap-10 border-t border-line py-8 md:grid-cols-2">
+      <section className="grid grid-cols-1 gap-10 border-t border-line py-8 md:grid-cols-2 print:break-inside-avoid print:grid-cols-2 print:py-4">
         <div className="min-w-0">
-          <h2 className="font-serif text-[22px]">Voluntary turnover by quarter</h2>
-          <p className="mt-1 text-[12px] text-muted">Average across reportable teams in these units, annualized.</p>
+          <h2 className="font-serif text-2xl">Voluntary turnover by quarter</h2>
+          <p className="mt-1 text-xs text-muted">Average across reportable teams in these units, annualized.</p>
           {reported.length > 0 ? (
             <>
               <div className="mt-3">
                 <TrendChart data={turnover} height={170} decimals={1} suffix="%" label="Voluntary turnover by quarter" seriesLabel="Average across reportable teams" />
               </div>
-              <p className="tabular mt-1 flex justify-between gap-4 text-[12px] text-muted">
+              <p className="tabular mt-1 flex justify-between gap-4 text-xs text-muted">
                 <span>
                   {reported[0].label}: {reported[0].value.toFixed(1)}%
                 </span>
@@ -479,13 +549,13 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
               </p>
             </>
           ) : (
-            <p className="mt-3 text-[13px] text-ink-soft">Not shown: fewer than 4 teams reported turnover in each quarter.</p>
+            <p className="mt-3 text-sm text-ink-soft">Not shown: fewer than 4 teams reported turnover in each quarter.</p>
           )}
         </div>
         <div className="min-w-0">
-          <h2 className="font-serif text-[22px]">Follow-through by unit</h2>
-          <table className="mt-4 w-full text-left text-[13px]">
-            <thead className="border-b border-line text-[11px] uppercase tracking-[0.06em] text-muted">
+          <h2 className="font-serif text-2xl">Follow-through by unit</h2>
+          <table className="mt-4 w-full text-left text-sm">
+            <thead className="border-b border-ink text-xs text-ink">
               <tr>
                 <th className="py-2 pr-3 font-semibold">Unit</th>
                 <th className="py-2 text-right font-semibold">Teams</th>
@@ -493,7 +563,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
                 <th className="py-2 pl-3 text-right font-semibold">Carried out</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-line print:[&_td]:py-1.5">
               {f.followThrough.map((u) => (
                 <tr key={u.unit}>
                   <td className="py-2.5 pr-3 text-ink">{u.unit}</td>
@@ -503,9 +573,9 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
                     </td>
                   ) : (
                     <>
-                      <td className="tabular py-2.5 text-right text-ink-soft">{u.teams}</td>
-                      <td className="tabular py-2.5 pl-3 text-right text-ink-soft">{u.onTimeShare === null ? <span className="text-muted">None yet</span> : pct(u.onTimeShare)}</td>
-                      <td className="tabular py-2.5 pl-3 text-right text-ink-soft">{u.carriedOutShare === null ? <span className="text-muted">None yet</span> : pct(u.carriedOutShare)}</td>
+                      <td className="tabular py-2.5 text-right text-ink">{u.teams}</td>
+                      <td className="tabular py-2.5 pl-3 text-right text-ink">{u.onTimeShare === null ? <span className="text-muted">None yet</span> : pct(u.onTimeShare)}</td>
+                      <td className="tabular py-2.5 pl-3 text-right text-ink">{u.carriedOutShare === null ? <span className="text-muted">None yet</span> : pct(u.carriedOutShare)}</td>
                     </>
                   )}
                 </tr>
@@ -515,19 +585,19 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         </div>
       </section>
 
-      <section className="border-t border-line py-8">
-        <h2 className="font-serif text-[22px]">Main caveats</h2>
+      <section className="border-t border-line py-8 print:break-inside-avoid print:py-4">
+        <h2 className="font-serif text-2xl">Main caveats</h2>
         <div className="mt-3">{words('caveats', true)}</div>
-        <ul className="mt-4 grid grid-cols-1 gap-x-10 gap-y-2 text-[13px] leading-relaxed text-ink-soft md:grid-cols-2">
+        <ul className="mt-4 grid list-disc grid-cols-1 gap-x-10 gap-y-2 pl-5 text-sm leading-relaxed text-ink-soft marker:text-subtle md:grid-cols-2 print:grid-cols-2">
           {f.caveats.map((c) => (
             <li key={c}>{c}</li>
           ))}
         </ul>
       </section>
 
-      <section className="border-t border-line pt-8">
+      <section className="border-t border-line pt-8 print:break-inside-avoid print:pt-4">
         {words('closing')}
-        <p className="mt-6 text-[11px] leading-relaxed text-muted">
+        <p className="mt-6 text-xs leading-relaxed text-muted">
           ImpactLoop · Figures come from fixed rules, each covers at least 4 teams, and no team is named. Only the connecting wording is written or edited.
         </p>
       </section>
@@ -541,18 +611,19 @@ function TeamCount({ n }: { n: number | null }) {
 
 function ResultRow({ t }: { t: TypeFacts }) {
   const recommendation = t.recommendation ? (
-    <span className={cx('inline-block rounded-sm px-2 py-0.5 text-[12px] font-semibold', RECOMMENDATION_STYLE[t.recommendation])}>{t.recommendation}</span>
+    <Chip tone={RECOMMENDATION_TONE[t.recommendation]}>{t.recommendation}</Chip>
   ) : (
-    <span className="text-[12px] text-muted">None yet</span>
+    <span className="text-xs text-muted">None yet</span>
   )
-  if (!t.counts)
+  // Only a type with verdicts from at least 4 teams gets a recommendation (Section 7); any other shows only that.
+  if (!t.recommendation)
     return (
       <tr className="align-top">
-        <td className="py-3 pr-4 font-semibold text-ink">{t.type}</td>
+        <td className="whitespace-nowrap py-3 pr-4 font-semibold text-ink">{t.type}</td>
         <td colSpan={3} className="py-3 pr-4 text-muted">
-          {t.verdictTeams === null ? 'Fewer than 4 teams with a verdict' : 'Not shown, so smaller groups cannot be worked out'}
+          Fewer than 4 teams with a verdict
         </td>
-        <td className="py-3 pl-6">{recommendation}</td>
+        <td className="py-3 pl-6 max-sm:sticky max-sm:right-0 max-sm:bg-canvas max-sm:pr-6 max-sm:shadow-edge-l">{recommendation}</td>
       </tr>
     )
   const counts = t.counts
@@ -560,35 +631,43 @@ function ResultRow({ t }: { t: TypeFacts }) {
   const oc = t.outcomeChange
   return (
     <tr className="align-top">
-      <td className="py-3 pr-4 font-semibold text-ink">{t.type}</td>
-      <td className="py-3 pr-4 text-ink-soft">
-        {VERDICT_LABELS.filter((l) => counts[l] > 0)
-          .map((l) => `${counts[l]} ${l.toLowerCase()}`)
-          .join(', ')}
-        {t.verdictTeams !== null && <span className="block text-[11px] text-muted">from {t.verdictTeams} teams</span>}
+      <td className="whitespace-nowrap py-3 pr-4 font-semibold text-ink">{t.type}</td>
+      {/* The counts show only when each covers at least 4 teams (B04); the tiers, outcome change and recommendation
+          show either way. */}
+      <td className="py-3 pr-4 text-ink-soft max-sm:min-w-48">
+        {counts ? (
+          <>
+            {VERDICT_LABELS.filter((l) => counts[l] > 0)
+              .map((l) => `${counts[l]} ${l.toLowerCase()}`)
+              .join(', ')}
+            {t.verdictTeams !== null && <span className="block text-xs text-muted">from {t.verdictTeams} teams</span>}
+          </>
+        ) : (
+          <span className="text-muted">Not shown, so smaller groups cannot be worked out</span>
+        )}
       </td>
       <td className="py-3 pr-4 text-ink-soft">
-        {t.tiers.length === 1 ? `Tier ${t.tiers[0]}` : `Tiers ${andList(t.tiers.map(String))}`}
-        {confidences.length > 0 && <span className="block text-[11px] text-muted">{andList(confidences)} confidence</span>}
+        {t.tiers.length > 0 && (t.tiers.length === 1 ? `Tier ${t.tiers[0]}` : `Tiers ${andList(t.tiers.map(String))}`)}
+        {confidences.length > 0 && <span className="block text-xs text-muted">{andList(confidences)} confidence</span>}
       </td>
-      <td className="tabular py-3 text-right text-ink">
+      <td className="tabular py-3 text-right text-ink max-sm:pr-4">
         {oc ? (
           <>
             {formatChange(oc.value, outcomeDef(oc.measure)?.decimals ?? 1, oc.unit)}
-            <span className="block text-[11px] text-muted">{oc.name.toLowerCase()}</span>
+            <span className="block text-xs text-muted">{oc.name.toLowerCase()}</span>
           </>
         ) : (
-          <span className="text-[12px] text-muted">Fewer than 4 Tier 3 teams</span>
+          <span className="text-xs text-muted">Fewer than 4 Tier 3 teams</span>
         )}
       </td>
-      <td className="py-3 pl-6">{recommendation}</td>
+      <td className="py-3 pl-6 max-sm:sticky max-sm:right-0 max-sm:bg-canvas max-sm:pr-6 max-sm:shadow-edge-l">{recommendation}</td>
     </tr>
   )
 }
 
 /** One part of the connecting wording: a paragraph, or a rechecked text box while editing. */
 function Words({ part, text, draft, onChange, problems, quiet }: { part: Part; text: string; draft: Wording | null; onChange: (part: Part, value: string) => void; problems: string[]; quiet: boolean }) {
-  if (!draft) return text ? <p className={quiet ? 'text-[14px] leading-relaxed text-ink-soft' : 'text-[16px] leading-relaxed text-ink'}>{text}</p> : null
+  if (!draft) return text ? <p className={quiet ? 'max-w-2xl text-sm leading-relaxed text-ink-soft' : 'max-w-2xl text-base leading-relaxed text-ink'}>{text}</p> : null
   const prefix = `${partName(part)}:`
   const own = problems.filter((p) => p.startsWith(prefix)).map((p) => capitalize(p.slice(prefix.length).trim()))
   const count = countWords(draft[part])
@@ -596,10 +675,10 @@ function Words({ part, text, draft, onChange, problems, quiet }: { part: Part; t
   return (
     <div>
       <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
-        <label htmlFor={id} className="eyebrow !text-brand-strong">
+        <label htmlFor={id} className="eyebrow">
           {partName(part)} wording
         </label>
-        <span className={cx('text-[12px]', count > MAX_WORDS ? 'font-semibold text-danger' : 'text-muted')}>
+        <span className={cx('tabular text-xs', count > MAX_WORDS ? 'font-semibold text-danger' : 'text-muted')}>
           {count} of {MAX_WORDS} words
         </span>
       </div>
@@ -611,10 +690,10 @@ function Words({ part, text, draft, onChange, problems, quiet }: { part: Part; t
         maxLength={900}
         aria-invalid={own.length > 0}
         aria-describedby={own.length > 0 ? `${id}-problems` : undefined}
-        className={cx('w-full rounded-sm border bg-brand-tint p-3 text-[15px] leading-relaxed text-ink', own.length > 0 ? 'border-danger' : 'border-brand-strong')}
+        className={cx('w-full rounded-t-sm border-0 border-b-2 bg-surface p-3 text-base leading-relaxed text-ink transition-colors', own.length > 0 ? 'border-danger' : 'border-ink-soft focus:border-brand')}
       />
       {own.length > 0 && (
-        <ul id={`${id}-problems`} className="mt-1.5 space-y-1 text-[13px] text-danger">
+        <ul id={`${id}-problems`} className="mt-1.5 space-y-1 text-sm text-danger">
           {own.map((p) => (
             <li key={p}>{p}</li>
           ))}

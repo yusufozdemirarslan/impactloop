@@ -1,7 +1,7 @@
 // Response shapes of the JSON API, shared by the server and the front end.
 import type { dashboard, leaderDashboard, PlaybookCell, SummaryFacts, teamResults } from '../server/analysis/reports'
 import type { CheckInResponse, FunctionName, ItemId, OutcomeDef, Role } from './domain'
-import type { Device, FirstRunStep } from './metrics'
+import type { Device, FirstRunStep, WorkRole } from './metrics'
 import type { Assessment, CheckInDto, InterventionChart, InterventionSummary, SessionUser, TeamSummary, TrendPoint } from './types'
 
 export type { PlaybookCell, SummaryFacts }
@@ -173,7 +173,12 @@ export interface AnswerDto {
   /** The asker's own rating and flag, on an answer reopened from the conversation history (FR-22). */
   rating?: 'helpful' | 'not-helpful' | null
   flagged?: boolean
+  /** A flagged answer's review, once a reviewer has made it: the outcome and the reviewer's note to the asker (FR-22). */
+  review?: { status: ReviewOutcome; note: string | null } | null
 }
+
+/** What a reviewer decided about an answer (FR-23). */
+export type ReviewOutcome = 'Confirmed' | 'Corrected' | 'Retracted'
 
 /** A conversation reopened in Ask: the turns the asker's active role may see, oldest first (FR-19, PRD Section 4). */
 export interface AskHistoryDto {
@@ -287,9 +292,12 @@ export interface DataGuideDto {
 export interface SuccessMetricsDto {
   /** Measured rows: sign-ins with a visit key, plus events. 0 until anything is measured. */
   events: number
-  activation: { signIns: number; openedVerdict: number; within10Minutes: number; verdictsOpened: number; fromDetail: number; fromAsk: number; improvements: number }
+  /** byRole: verdicts opened as an HR business partner and as a manager (events from before roles were recorded count only in the totals). */
+  activation: { signIns: number; openedVerdict: number; within10Minutes: number; verdictsOpened: number; fromDetail: number; fromAsk: number; improvements: number; byRole: { role: WorkRole; verdictsOpened: number }[] }
   logging: { saves: number; withAiFill: number; byDevice: { device: Device; timed: number; medianSeconds: number | null; underTwoMinutes: number }[] }
   checkIns: { recorded: number; responses: { response: CheckInResponse; count: number }[]; late: number; onPhone: number; undone: number }
-  filters: { listViews: number; withResult: number; improvements: number; searched: number }
+  /** byRole: list views, and those with Meaningful improvement chosen, as an HR business partner and as a manager. */
+  filters: { listViews: number; withResult: number; improvements: number; searched: number; byRole: { role: WorkRole; listViews: number; improvements: number }[] }
+  /** Visits that reached each step, counted only in visits whose card was shown. */
   firstRun: { step: FirstRunStep; signIns: number }[]
 }

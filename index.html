@@ -4,7 +4,12 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="ImpactLoop: learn whether your team's engagement interventions made a difference. All data shown is synthetic: a fictional bank's contact centers with no real employees." />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="description" content="ImpactLoop: learn whether your team’s engagement interventions made a difference. All data shown is synthetic: a fictional bank’s contact centers with no real employees." />
+    <!-- The two fonts every screen uses (Archivo, and Source Serif 4 for headings) start loading with the page instead of
+         after the script renders text. The build gives these the same hashed URLs as the stylesheet's url() values. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2" />
     <title>ImpactLoop</title>
   </head>
   <body>

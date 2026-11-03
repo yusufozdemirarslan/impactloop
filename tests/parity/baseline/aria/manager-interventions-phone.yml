@@ -1,0 +1,96 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner"
+  - option "People manager" [selected]
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+- button "Notices"
+- link "Log intervention":
+  - /url: /log
+- button "JE, Jordan Ellery, People manager": JE
+- main:
+  - paragraph: Interventions
+  - heading "Logged interventions" [level=1]
+  - paragraph: Every intervention you can see, listed by team, then start date.
+  - tablist "Result filter":
+    - tab "All 3" [selected]
+    - tab "With a verdict 2"
+    - tab "No verdict yet 0"
+    - tab "Needs attention 2"
+    - tab "Stopped or final 1"
+  - text: Result
+  - combobox "Result":
+    - option "All results" [selected]
+    - option "Meaningful improvement"
+    - option "No meaningful change"
+    - option "Mixed result"
+    - option "Decline"
+  - text: Intervention type
+  - combobox "Intervention type":
+    - option "All types" [selected]
+    - option "Weekly one-on-ones"
+    - option "Recognition routine"
+    - option "Other"
+  - tabpanel "All 3":
+    - table:
+      - rowgroup:
+        - row "Team Intervention Focus item · intended outcome Started Carried out?":
+          - columnheader "Team"
+          - columnheader "Intervention"
+          - columnheader "Focus item · intended outcome"
+          - columnheader "Started"
+          - columnheader "Carried out?"
+      - rowgroup:
+        - 'row "Team C Ashford Center Weekly one-on-ones IL-1042 · Active Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue Moderate confidence Q05 Someone Cares About Me Voluntary turnover Jan 8, 2026 Carried out"':
+          - rowheader "Team C Ashford Center"
+          - 'cell "Weekly one-on-ones IL-1042 · Active Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue Moderate confidence"':
+            - link "Weekly one-on-ones":
+              - /url: /interventions/IL-1042
+            - text: "IL-1042 · Active Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue Moderate confidence"
+          - cell "Q05 Someone Cares About Me Voluntary turnover"
+          - cell "Jan 8, 2026"
+          - cell "Carried out"
+        - 'row "Team G Ashford Center Other: Weekly team huddle IL-0995 · Final verdict No meaningful change Tier 3 · Compared with similar teams Next step: Adjust how it is done, or discontinue High confidence Q07 Opinions Count Customer satisfaction Mar 3, 2025 Logged Mar 4, 2025 Carried out"':
+          - rowheader "Team G Ashford Center"
+          - 'cell "Other: Weekly team huddle IL-0995 · Final verdict No meaningful change Tier 3 · Compared with similar teams Next step: Adjust how it is done, or discontinue High confidence"':
+            - 'link "Other: Weekly team huddle"':
+              - /url: /interventions/IL-0995
+            - text: "IL-0995 · Final verdict No meaningful change Tier 3 · Compared with similar teams Next step: Adjust how it is done, or discontinue High confidence"
+          - cell "Q07 Opinions Count Customer satisfaction"
+          - cell "Mar 3, 2025 Logged Mar 4, 2025"
+          - cell "Carried out"
+        - row "Team G Ashford Center Recognition routine IL-1050 · Active Completion unknown Tier 1 · Descriptive Q04 Recognition or Praise Productivity Feb 16, 2026 Logged Feb 17, 2026 Completion unknown 4 check-ins overdue":
+          - rowheader "Team G Ashford Center"
+          - cell "Recognition routine IL-1050 · Active Completion unknown Tier 1 · Descriptive":
+            - link "Recognition routine":
+              - /url: /interventions/IL-1050
+            - text: IL-1050 · Active Completion unknown Tier 1 · Descriptive
+          - cell "Q04 Recognition or Praise Productivity"
+          - cell "Feb 16, 2026 Logged Feb 17, 2026"
+          - cell "Completion unknown 4 check-ins overdue"
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

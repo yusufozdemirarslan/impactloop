@@ -16,9 +16,29 @@ export const ROLE_HOME: Record<Role, string> = { hrbp: '/', manager: '/', leader
 
 export const CAN_ASK: Record<Role, boolean> = { hrbp: true, manager: true, leader: false, reviewer: false, admin: false }
 
+/** Each screen's name, as the main navigation and the page titles show it. */
+export const SCREEN_NAMES: Record<Screen, string> = {
+  home: 'Home',
+  ask: 'Ask',
+  interventions: 'Interventions',
+  log: 'Log intervention',
+  checkins: 'Check-ins',
+  teams: 'Team results',
+  playbook: 'Playbook',
+  summary: 'Leadership summary',
+  review: 'Review queue',
+  dataguide: 'Data guide',
+  library: 'Library',
+  menu: 'Menu',
+  admin: 'Administration',
+}
+
+/** A path without its query string, hash or trailing slashes. */
+const bare = (path: string) => path.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
+
 /** The screen a page path belongs to, or null for unknown paths. A query string (such as a filter) is ignored. */
 export function screenForPath(path: string): Screen | null {
-  const p = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
+  const p = bare(path)
   if (p === '/') return 'home'
   if (p === '/ask') return 'ask'
   if (p === '/interventions' || /^\/interventions\/IL-\d{4,}$/.test(p)) return 'interventions'
@@ -36,6 +56,27 @@ export function screenForPath(path: string): Screen | null {
 }
 
 export const canOpen = (role: Role, screen: Screen) => ROLE_SCREENS[role].includes(screen)
+
+/** The titles of the pages shown in place of a screen: an unknown path or record, and one the role or its scope may not open. */
+export const NOT_FOUND_TITLE = 'Page not found · ImpactLoop'
+export const NOT_AVAILABLE_TITLE = 'Not available · ImpactLoop'
+
+/**
+ * The browser title for a page path (WCAG 2.4.2): '<screen> · ImpactLoop', with the id first on a detail page
+ * ('IL-1042 · Interventions · ImpactLoop', 'Team C · Team results · ImpactLoop'). `screens` are the ones the signed-in
+ * role may open; any other screen is titled as the page it shows instead, as is an unknown path. A detail page whose
+ * record does not exist or is outside the scope takes the same titles once the server says so (E2E-04).
+ */
+export function pageTitle(path: string, screens: readonly string[]): string {
+  const screen = screenForPath(path)
+  if (!screen) return NOT_FOUND_TITLE
+  if (!screens.includes(screen)) return NOT_AVAILABLE_TITLE
+  const p = bare(path)
+  const team = /^\/teams\/([A-Z]{1,2})$/.exec(p)?.[1]
+  // Team names are "Team <id>" (server/data/org.ts).
+  const detail = /^\/interventions\/(IL-\d{4,})$/.exec(p)?.[1] ?? (team ? `Team ${team}` : null)
+  return [detail, SCREEN_NAMES[screen], 'ImpactLoop'].filter(Boolean).join(' · ')
+}
 
 /** Where a notice opens for a role (R-16): its own link when the role may open that screen, the role's own home for a Home link, otherwise nowhere. */
 export function noticeTarget(link: string | null, role: Role): string | null {

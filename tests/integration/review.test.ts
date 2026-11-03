@@ -2,8 +2,10 @@
 // confirm, correct and retract, and the random 1-in-10 spot-check (FR-23); the risk register, reviewer modes and
 // playbook withdrawal (FR-24).
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { Db } from '../../server/db'
 import { ROLE_LABELS } from '../../shared/domain'
 import { EMAIL, addAccount, startApp, type Client } from '../helpers/app'
+import { twoArrivals } from '../helpers/barrier'
 import { FakeLlm } from '../helpers/fake-llm'
 
 type Who = 'hrbp' | 'hrbp2' | 'manager' | 'leader' | 'reviewer' | 'admin'
@@ -18,6 +20,9 @@ let hrbpC: Client
 /** The organization's current date is Monday 2026-10-26; three working days later (FR-23). */
 const DUE = '2026-10-29'
 
+/** Armed only inside the flag race test: each flag's first review-item query waits here until the other flag's arrives. */
+let reviewItemQuery: ReturnType<typeof twoArrivals> | null = null
+
 /** Adds a one-role HR business partner to the test database and signs it in. */
 async function addHrbp(name: string, email: string) {
   const a = await addAccount(app.db, { name, email, role: 'hrbp', unitIds: ['ashford', 'bellmont'] })
@@ -27,7 +32,20 @@ async function addHrbp(name: string, email: string) {
 }
 
 beforeAll(async () => {
-  app = await startApp({ llm: new FakeLlm() })
+  app = await startApp({
+    llm: new FakeLlm(),
+    wrapDb: (db) =>
+      db.$extends({
+        query: {
+          reviewItem: {
+            async $allOperations({ args, query }) {
+              await reviewItemQuery?.arrive()
+              return query(args)
+            },
+          },
+        },
+      }) as unknown as Db,
+  })
   for (const k of ['hrbp', 'hrbp2', 'manager', 'leader', 'reviewer', 'admin'] as const) {
     c[k] = await app.as(EMAIL[k])
     userId[k] = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL[k] } })).id
@@ -160,6 +178,36 @@ describe('FR-22 rate or flag answers', () => {
     // partner here, sees them only as Reviewer: single-account.test.ts).
     for (const who of [hrbpB, c.hrbp, c.hrbp2, c.manager, c.leader, c.admin]) expect(await notices(who, 'flag')).toEqual([])
   })
+
+  it('notifies reviewers once when two flags on one answer arrive together, and again once a review closes it (UX-12)', async () => {
+    const q = 'Did weekly one-on-ones on Team C help, as far as the data shows?'
+    const a = await ask(hrbpC, q)
+    // Each account holding the reviewer role gets one notice per flag that puts the answer in the queue.
+    const reviewers = (await app.services.roleHolders('reviewer')).length
+    expect(reviewers).toBeGreaterThan(0)
+    const flagNotices = () => app.db.notification.count({ where: { kind: 'flag', text: { contains: q } } })
+    // Both flags wait at their first review-item query until the other has arrived, so they run side by side from there:
+    // a check that reads the item and then writes it lets both find it unflagged.
+    const barrier = twoArrivals()
+    reviewItemQuery = barrier
+    let both
+    try {
+      both = await Promise.all([hrbpC.post(`/api/answers/${a.id}/flag`, { reason: 'The comparison group looks too small.' }), hrbpC.post(`/api/answers/${a.id}/flag`, { reason: 'And the range is wide.' })])
+    } finally {
+      reviewItemQuery = null
+    }
+    expect(barrier.met).toBe(true)
+    expect(both.map((r) => r.status)).toEqual([200, 200])
+    expect(await app.db.reviewItem.count({ where: { queryId: a.id } })).toBe(1)
+    const item = (await reviewItem(a.id))!
+    expect(item).toMatchObject({ reason: 'Flagged', status: 'Open', dueBy: DUE })
+    expect(await flagNotices()).toBe(reviewers)
+
+    // Once a reviewer has confirmed the answer, a new flag puts it back in the queue, and that is news again.
+    expect((await c.reviewer.post(`/api/review/${item.id}`, { action: 'confirm' })).status).toBe(200)
+    expect(await flag(hrbpC, a.id, 'Still overstated after the review.')).toMatchObject({ id: item.id, reason: 'Flagged', status: 'Open', dueBy: DUE })
+    expect(await flagNotices()).toBe(2 * reviewers)
+  })
 })
 
 describe('FR-23 human review and spot-checks', () => {
@@ -214,6 +262,9 @@ describe('FR-23 human review and spot-checks', () => {
     const a = await ask(c.hrbp, 'Did the recognition routine on Team P improve productivity?')
     const item = await flag(c.hrbp, a.id)
     const before = (await notices(c.hrbp, 'review')).length
+    // The flagged answer as Ask reopens it, where the review notice leads (FR-22): flagged, with no outcome yet.
+    const turn = async () => (await c.hrbp.get(`/api/ask/history?conversationId=${a.conversationId}`)).json.turns[0]
+    expect(await turn()).toMatchObject({ id: a.id, flagged: true, review: null })
 
     expect((await c.reviewer.post(`/api/review/${item.id}`, { action: 'approve' })).status).toBe(400)
     expect((await c.reviewer.post('/api/review/999999', { action: 'confirm' })).status).toBe(404)
@@ -238,6 +289,8 @@ describe('FR-23 human review and spot-checks', () => {
     const log = await audits('review confirm', String(a.id))
     expect(log).toHaveLength(1)
     expect(log[0].userId).toBe(userId.reviewer)
+    // The answer itself now shows the outcome and the note the notice gave (B16).
+    expect(await turn()).toMatchObject({ id: a.id, flagged: true, review: { status: 'Confirmed', note: 'Matches the rule-based result.' } })
   })
 
   it('stamps each review after those already made that app day, so the reviewed list keeps its order', async () => {
@@ -290,7 +343,7 @@ describe('FR-23 human review and spot-checks', () => {
     const history = await hrbpB.get(`/api/ask/history?conversationId=${a.conversationId}`)
     expect(history.json.turns).toHaveLength(1)
     expect(history.json.turns[0].explanation).toBe(fixed)
-    expect(history.json.turns[0]).toMatchObject({ explanationSource: 'reviewer', flagged: true })
+    expect(history.json.turns[0]).toMatchObject({ explanationSource: 'reviewer', flagged: true, review: { status: 'Corrected', note: null } })
     const again = await ask(hrbpB, q)
     expect(again.fromCache).toBe(true)
     expect(again.explanation).toBe(fixed)
@@ -299,6 +352,26 @@ describe('FR-23 human review and spot-checks', () => {
     expect((await hrbpB.get(`/api/ask/history?conversationId=${again.conversationId}`)).json.turns[0].explanation).toBe(fixed)
     expect(again.verdicts).toEqual(a.verdicts)
     expect(await queued(item.id)).toMatchObject({ status: 'Corrected', query: { explanation: fixed } })
+  })
+
+  it('rejects a correction that contradicts the result: a team said to improve, or a change said to go the other way (B07)', async () => {
+    const a = await ask(hrbpB, 'Is the recognition routine on Team F making a difference?')
+    expect(a.verdicts[0].assessment).toMatchObject({ interventionId: 'IL-1043', label: 'No meaningful change', tier: 3, confidence: 'Moderate' })
+    const item = await flag(hrbpB, a.id)
+    const correct = (explanation: string) => c.reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation })
+    for (const [bad, problem] of [
+      ['Team F improved.', 'Says Team F improved, but its result is No meaningful change.'],
+      ["Team F's productivity fell 0.6 pts compared with similar teams.", 'Says productivity fell, but the analysis shows it rose (+0.6 pts).'],
+    ]) {
+      const r = await correct(bad)
+      expect(r.status, bad).toBe(400)
+      expect(r.json.error).toBe(`The correction did not pass the answer check: ${problem}`)
+    }
+    expect(await reviewItem(a.id)).toMatchObject({ status: 'Open' })
+    expect((await storedQuery(a.id)).correctedExplanation).toBeNull()
+    const fixed = "Team F's Q04 Recognition or Praise and productivity moved no more than at similar teams. Confidence is Moderate."
+    expect((await correct(fixed)).status).toBe(200)
+    expect((await storedQuery(a.id)).correctedExplanation).toBe(fixed)
   })
 
   it('rejects a correction that states a label or confidence the analysis does not give', async () => {
@@ -321,7 +394,12 @@ describe('FR-23 human review and spot-checks', () => {
     expect(r.status).toBe(200)
     expect(r.json).toEqual({ status: 'Retracted' })
     expect((await storedQuery(a.id)).retracted).toBe(true)
-    expect(await queued(item.id)).toMatchObject({ status: 'Retracted', query: { retracted: true } })
+    // The queue keeps the question and the review, never the withdrawn answer (UX-01, K1): the account that asked may
+    // hold the Reviewer role too (D35).
+    const listed = await queued(item.id)
+    expect(listed).toMatchObject({ status: 'Retracted', reviewNote: 'The wording was misleading.', query: { question: q, retracted: true, explanation: null, restatement: null, verdicts: [], checkNotes: [] } })
+    expect(JSON.stringify(listed)).not.toContain(a.explanation)
+    expect(JSON.stringify(listed)).not.toContain(a.restatement)
     expect((await hrbpB.get(`/api/ask/history?conversationId=${a.conversationId}`)).json.turns[0].retracted).toBe(true)
     expect(await notices(hrbpB, 'review')).toHaveLength(before + 1)
     expect(await audits('review retract', String(a.id))).toHaveLength(1)
@@ -413,6 +491,30 @@ describe('FR-24 risk register', () => {
       expect((await role.patch('/api/risks/R-01', { likelihood: 'Low' })).status).toBe(403)
     }
     expect((await c.reviewer.get('/api/risks')).json.risks[0]).toMatchObject({ id: 'R-01', likelihood: 'Medium', status: 'Monitored' })
+  })
+
+  it('refuses a correction test after the current date, a review before the last test and dates that do not exist (B11)', async () => {
+    const risk = async () => (await c.reviewer.get('/api/risks')).json.risks.find((x: { id: string }) => x.id === 'R-02')
+    const before = await risk()
+    expect(before).toMatchObject({ lastTest: '2026-10-20', reviewDate: '2026-12-15' })
+    const cases: [Record<string, string>, string][] = [
+      [{ lastTest: '2027-05-01', reviewDate: '2027-06-30' }, 'The last correction test cannot be after the current date (October 26, 2026).'],
+      [{ lastTest: '2026-10-27' }, 'The last correction test cannot be after the current date (October 26, 2026).'],
+      [{ lastTest: '2026-10-20', reviewDate: '2026-01-01' }, 'The review date cannot be before the last correction test.'],
+      [{ reviewDate: '2026-10-19' }, 'The review date cannot be before the last correction test.'],
+      [{ lastTest: '2026-12-16' }, 'The last correction test cannot be after the current date (October 26, 2026).'],
+    ]
+    for (const [body, error] of cases) {
+      const r = await c.reviewer.patch('/api/risks/R-02', body)
+      expect(r.status, JSON.stringify(body)).toBe(400)
+      expect(r.json.error, JSON.stringify(body)).toBe(error)
+    }
+    for (const body of [{ lastTest: '2026-02-31' }, { reviewDate: '2026-13-01' }]) expect((await c.reviewer.patch('/api/risks/R-02', body)).status, JSON.stringify(body)).toBe(400)
+    expect(await risk()).toEqual(before)
+    // A test on the current date, reviewed the same day, is fine.
+    const ok = await c.reviewer.patch('/api/risks/R-02', { lastTest: '2026-10-26', reviewDate: '2026-10-26' })
+    expect(ok.status).toBe(200)
+    expect(ok.json).toMatchObject({ lastTest: '2026-10-26', reviewDate: '2026-10-26' })
   })
 })
 

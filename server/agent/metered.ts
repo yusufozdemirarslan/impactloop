@@ -1,24 +1,103 @@
 // AI spending limit (PRD Section 11). Every call's estimated cost, from its token counts, is added to
 // this calendar month's total. Administrators get an in-app alert at 50% and 80% of the limit; at the
 // limit AI calls stop, so Ask pauses and every other screen shows rule-based results only.
+import { appendFileSync, mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
 import type { Db } from '../db'
 import type { Config } from '../env'
-import { LlmError, type LlmClient, type LlmRequest, type LlmResponse } from './llm'
+import type { NoticeKind } from '../services'
+import { appNow } from '../services/clock'
+import { AzureLlm, LlmError, type LlmClient, type LlmRequest, type LlmResponse } from './llm'
 
 /** Spending is real money, so it follows the real calendar month, not the synthetic organization's date. */
 export const spendMonth = (d = new Date()) => d.toISOString().slice(0, 7)
 
 const ALERTS = [50, 80, 100] as const
 
+/**
+ * Each database meters only its own calls, and most test databases are thrown away, so real calls are also logged to one
+ * local ledger (gitignored), whichever database metered them: npm run ai:spend totals it by month.
+ */
+export const SPEND_LEDGER = 'reports/ai-spend.jsonl'
+
+/** One real call in the ledger: estimated cost, model and the database and environment that metered it. */
+export interface SpendEntry {
+  /** When the call finished, on the real clock. */
+  date: string
+  usd: number
+  model: string
+  database: string
+  /** End-to-end and live tests run as 'test' and use the real model too. */
+  env: Config['appEnv']
+}
+
+/**
+ * The database a ledger entry names: a SQLite file's path, or a database server's address and database name alone, since
+ * a server's URL can carry its password and options (CLAUDE.md rule 1). A URL the parser cannot read is 'unknown'.
+ */
+export function ledgerDatabase(url: string) {
+  if (url.startsWith('file:')) return url.slice('file:'.length)
+  try {
+    const u = new URL(url)
+    return `${u.protocol}//${u.host}${u.pathname}`
+  } catch {
+    return 'unknown'
+  }
+}
+
+/** Adds one call to the ledger. A failed write never fails the call: the database meter still enforces the limit. */
+export function appendSpend(entry: SpendEntry, file = SPEND_LEDGER) {
+  try {
+    mkdirSync(dirname(file), { recursive: true })
+    appendFileSync(file, `${JSON.stringify(entry)}\n`)
+  } catch {
+    // A locked or read-only folder: the ledger misses this call, and the database meter keeps it.
+  }
+}
+
+export interface MonthSpend {
+  month: string
+  calls: number
+  usd: number
+  /** Spending by environment (development, test, production). */
+  byEnv: Record<string, number>
+}
+
+/** Ledger lines totaled by calendar month, newest first. Blank or unreadable lines are skipped. */
+export function spendByMonth(lines: string[]): MonthSpend[] {
+  const months = new Map<string, MonthSpend>()
+  for (const line of lines) {
+    let e: Partial<SpendEntry>
+    try {
+      e = JSON.parse(line)
+    } catch {
+      continue
+    }
+    if (typeof e?.date !== 'string' || typeof e.usd !== 'number') continue
+    const month = e.date.slice(0, 7)
+    const m = months.get(month) ?? { month, calls: 0, usd: 0, byEnv: {} }
+    m.calls += 1
+    m.usd += e.usd
+    m.byEnv[e.env ?? 'unknown'] = (m.byEnv[e.env ?? 'unknown'] ?? 0) + e.usd
+    months.set(month, m)
+  }
+  return [...months.values()].sort((a, b) => b.month.localeCompare(a.month))
+}
+
 export class MeteredLlm implements LlmClient {
   /** Estimated cost of the calls made through this client, for capped test runs. */
   spentUsd = 0
+  /** Where real calls are also logged: only the real Azure client spends money, so a scripted model is never logged. */
+  private readonly ledger: string | null
 
   constructor(
     private readonly inner: LlmClient,
     private readonly db: Db,
     private readonly cfg: Config,
-  ) {}
+    ledger = SPEND_LEDGER,
+  ) {
+    this.ledger = inner instanceof AzureLlm ? ledger : null
+  }
 
   get primary() {
     return this.inner.primary
@@ -48,11 +127,12 @@ export class MeteredLlm implements LlmClient {
     const res = await this.inner.chat(req)
     const cost = this.costOf(res.usage)
     this.spentUsd += cost
-    if (cost > 0) await this.record(cost)
+    if (cost > 0) await this.record(cost, res.model)
     return res
   }
 
-  private async record(cost: number) {
+  private async record(cost: number, model: string) {
+    if (this.ledger) appendSpend({ date: new Date().toISOString(), usd: cost, model, database: ledgerDatabase(this.cfg.databaseUrl), env: this.cfg.appEnv }, this.ledger)
     const month = spendMonth()
     const row = await this.db.aiSpend.upsert({ where: { month }, update: { usd: { increment: cost }, calls: { increment: 1 } }, create: { month, usd: cost, calls: 1 } })
     const share = (row.usd / this.cfg.aiMonthlyLimitUsd) * 100
@@ -66,9 +146,13 @@ export class MeteredLlm implements LlmClient {
       level === 100
         ? `AI spending reached this month's ${limit} limit. Ask is paused until next month; every other screen still shows rule-based results.`
         : `AI spending reached ${level}% of this month's ${limit} limit.`
-    // Every account holding the administrator role, the all-roles demo account too (D35).
+    // Every account holding the administrator role, the all-roles demo account too (D35). The month is the real one, but
+    // the notice is dated on the app's clock, like every notice in the bell (UX-04).
     const admins = await this.db.user.findMany({ where: { active: true, OR: [{ role: 'admin' }, { allRoles: true }] }, select: { id: true } })
-    if (admins.length) await this.db.notification.createMany({ data: admins.map((a) => ({ userId: a.id, kind: 'ai-spend', text, link: '/admin' })) })
+    if (admins.length) {
+      const createdAt = await appNow(this.db)
+      await this.db.notification.createMany({ data: admins.map((a) => ({ userId: a.id, kind: 'ai-spend' satisfies NoticeKind, text, link: '/admin', createdAt })) })
+    }
     await this.db.auditLog.create({ data: { userId: null, action: 'ai spending alert', target: month, detail: JSON.stringify({ level, usd: Math.round(row.usd * 100) / 100 }) } })
   }
 }

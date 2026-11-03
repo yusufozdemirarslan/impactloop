@@ -13,12 +13,18 @@ import { FakeLlm } from './fake-llm'
 
 export const TEMPLATE_DB = 'db/test-template.db'
 
-export async function startApp(opts: { llm?: LlmClient } = {}) {
+/**
+ * `wrapDb` lets a test wrap the database client the app uses, for example with a query hook that holds two requests at
+ * a barrier so they overlap (tests/integration/menu.test.ts).
+ */
+export async function startApp(opts: { llm?: LlmClient; wrapDb?: (db: Db) => Db } = {}) {
   if (!existsSync(TEMPLATE_DB)) throw new Error('Missing db/test-template.db: the integration global setup creates it.')
   const file = `db/test-${randomUUID().slice(0, 8)}.db`
   copyFileSync(TEMPLATE_DB, file)
-  const db = createDb(`file:./${file}`)
-  const cfg = { ...config(), appEnv: 'test' as const, sessionSecret: 'integration-test-secret-0123456789' }
+  const raw = createDb(`file:./${file}`)
+  const db = opts.wrapDb ? opts.wrapDb(raw) : raw
+  // The copy is the app's database, so a live test's spending is logged against it (server/agent/metered.ts).
+  const cfg = { ...config(), appEnv: 'test' as const, databaseUrl: `file:./${file}`, sessionSecret: 'integration-test-secret-0123456789' }
   const { app, services } = await createApp({ db, cfg, mode: 'test', llm: opts.llm ?? new FakeLlm() })
   const server = app.listen(0)
   await new Promise((r) => server.once('listening', r))

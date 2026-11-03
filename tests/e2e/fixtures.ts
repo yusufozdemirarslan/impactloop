@@ -8,6 +8,12 @@ export const ACCOUNT = Object.fromEntries([...DEMO_ACCOUNTS, ...TEST_ACCOUNTS].m
 /** Responses a test expects (for example a deliberate wrong password or a 403 probe). */
 export const allowed = { statuses: new Set<string>() }
 
+/** The bell's name: "Notices", or how many notices are unread, "1 unread notice" or "3 unread notices" (A11Y-12). */
+export const BELL = /^(notices|\d+ unread notices?)$/i
+
+/** The notices in the open bell panel that open a screen: links in the list under its "Notices" title (A11Y-10). */
+export const noticeLinks = (page: Page) => page.getByText('Notices', { exact: true }).locator('xpath=following-sibling::ul[1]').getByRole('link')
+
 export const test = base.extend<{ guard: void }>({
   guard: [
     async ({ page }, use, info) => {

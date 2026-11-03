@@ -1,0 +1,142 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Corvane Bank · Contact Centers Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner"
+  - option "People manager" [selected]
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+- button "Notices"
+- link "Log intervention":
+  - /url: /log
+- button "JE, Jordan Ellery, People manager": JE
+- main:
+  - paragraph: Check-ins
+  - heading "Did we do what we said we would?" [level=1]
+  - paragraph: One tap per check-in. Up to 7 days late still counts as on time; later check-ins count but are marked late.
+  - region "Review questions":
+    - paragraph: The two review questions
+    - list:
+      - listitem: 1. “Did we complete the actions we said we would?”
+      - listitem: 2. “Did completing them make a difference?”
+    - term: Done as planned
+    - definition: 80% or more of the plan
+    - term: Partly done
+    - definition: 50% to 79%
+    - term: Not done
+    - definition: under 50%
+  - paragraph: Overdue
+  - heading "4 check-ins to catch up on" [level=2]
+  - list:
+    - listitem:
+      - paragraph:
+        - link "Recognition routine":
+          - /url: /interventions/IL-1050
+        - text: · Team G 112 days overdue
+      - paragraph: Due July 6, 2026
+      - group "Record the check-in due July 6, 2026 for Recognition routine, Team G":
+        - button "Done as planned"
+        - button "Partly done"
+        - button "Not done"
+    - listitem:
+      - paragraph:
+        - link "Recognition routine":
+          - /url: /interventions/IL-1050
+        - text: · Team G 84 days overdue
+      - paragraph: Due August 3, 2026
+      - group "Record the check-in due August 3, 2026 for Recognition routine, Team G":
+        - button "Done as planned"
+        - button "Partly done"
+        - button "Not done"
+    - listitem:
+      - paragraph:
+        - link "Recognition routine":
+          - /url: /interventions/IL-1050
+        - text: · Team G 56 days overdue
+      - paragraph: Due August 31, 2026
+      - group "Record the check-in due August 31, 2026 for Recognition routine, Team G":
+        - button "Done as planned"
+        - button "Partly done"
+        - button "Not done"
+    - listitem:
+      - paragraph:
+        - link "Recognition routine":
+          - /url: /interventions/IL-1050
+        - text: · Team G 28 days overdue
+      - paragraph: Due September 28, 2026
+      - group "Record the check-in due September 28, 2026 for Recognition routine, Team G":
+        - button "Done as planned"
+        - button "Partly done"
+        - button "Not done"
+  - heading "Next check-ins" [level=2]
+  - group: Upcoming Next check-ins 1 check-in due in the next two weeks Show
+  - paragraph: History
+  - heading "Recently recorded" [level=2]
+  - list:
+    - listitem:
+      - link "Team C · Weekly one-on-ones Due Oct 15, 2026 · recorded Oct 15, 2026 Done as planned":
+        - /url: /interventions/IL-1042
+    - listitem:
+      - link "Team C · Weekly one-on-ones Due Sep 17, 2026 · recorded Sep 17, 2026 Done as planned":
+        - /url: /interventions/IL-1042
+    - listitem:
+      - link "Team C · Weekly one-on-ones Due Aug 20, 2026 · recorded Aug 20, 2026 Done as planned":
+        - /url: /interventions/IL-1042
+    - listitem:
+      - link "Team C · Weekly one-on-ones Due Jul 23, 2026 · recorded Jul 23, 2026 Done as planned":
+        - /url: /interventions/IL-1042
+    - listitem:
+      - link "Team C · Weekly one-on-ones Due Jun 25, 2026 · recorded Jun 25, 2026 Done as planned":
+        - /url: /interventions/IL-1042
+    - listitem:
+      - link "Team G · Recognition routine Due Jun 8, 2026 · recorded Jun 8, 2026 Done as planned":
+        - /url: /interventions/IL-1050
+    - listitem:
+      - link "Team C · Weekly one-on-ones Due May 28, 2026 · recorded May 28, 2026 Done as planned":
+        - /url: /interventions/IL-1042
+    - listitem:
+      - link "Team G · Recognition routine Due May 11, 2026 · recorded May 11, 2026 Done as planned":
+        - /url: /interventions/IL-1050
+    - listitem:
+      - link "Team C · Weekly one-on-ones Due Apr 30, 2026 · recorded Apr 30, 2026 Done as planned":
+        - /url: /interventions/IL-1042
+    - listitem:
+      - link "Team G · Recognition routine Due Apr 13, 2026 · recorded Apr 15, 2026 Done as planned":
+        - /url: /interventions/IL-1050
+    - listitem:
+      - link "Team C · Weekly one-on-ones Due Apr 2, 2026 · recorded Apr 2, 2026 Done as planned":
+        - /url: /interventions/IL-1042
+    - listitem:
+      - 'link "Team G · Other: Weekly team huddle Due Mar 30, 2026 · recorded Apr 1, 2026 Done as planned"':
+        - /url: /interventions/IL-0995
+    - listitem:
+      - link "Team G · Recognition routine Due Mar 16, 2026 · recorded Mar 16, 2026 Done as planned":
+        - /url: /interventions/IL-1050
+    - listitem:
+      - link "Team C · Weekly one-on-ones Due Mar 5, 2026 · recorded Mar 5, 2026 Done as planned":
+        - /url: /interventions/IL-1042
+  - paragraph: The 14 most recent of 28. Each intervention’s page lists all of its check-ins.
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

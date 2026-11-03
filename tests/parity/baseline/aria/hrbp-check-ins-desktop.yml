@@ -1,0 +1,184 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Corvane Bank · Contact Centers Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner" [selected]
+  - option "People manager"
+  - option "Leader"
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Ask":
+    - /url: /ask
+  - link "Interventions":
+    - /url: /interventions
+  - link "Check-ins":
+    - /url: /check-ins
+  - link "Team results":
+    - /url: /teams
+  - link "Playbook":
+    - /url: /playbook
+  - link "Leadership summary":
+    - /url: /summary
+- button "Notices"
+- link "Log intervention":
+  - /url: /log
+- button "JE, Jordan Ellery, HR business partner": JE
+- main:
+  - paragraph: Check-ins
+  - heading "Did we do what we said we would?" [level=1]
+  - paragraph: One tap per check-in. Up to 7 days late still counts as on time; later check-ins count but are marked late.
+  - region "Review questions":
+    - paragraph: The two review questions
+    - list:
+      - listitem: 1. “Did we complete the actions we said we would?”
+      - listitem: 2. “Did completing them make a difference?”
+    - term: Done as planned
+    - definition: 80% or more of the plan
+    - term: Partly done
+    - definition: 50% to 79%
+    - term: Not done
+    - definition: under 50%
+  - paragraph: Overdue
+  - heading "8 check-ins to catch up on" [level=2]
+  - list:
+    - listitem:
+      - paragraph:
+        - link "Work-schedule redesign":
+          - /url: /interventions/IL-0985
+        - text: · Team DD 182 days overdue
+      - paragraph: Due April 27, 2026
+      - group "Record the check-in due April 27, 2026 for Work-schedule redesign, Team DD":
+        - button "Done as planned"
+        - button "Partly done"
+        - button "Not done"
+    - listitem:
+      - paragraph:
+        - link "Recognition routine":
+          - /url: /interventions/IL-0982
+        - text: · Team MM 133 days overdue
+      - paragraph: Due June 15, 2026
+      - group "Record the check-in due June 15, 2026 for Recognition routine, Team MM":
+        - button "Done as planned"
+        - button "Partly done"
+        - button "Not done"
+    - listitem:
+      - paragraph:
+        - link "Workload rebalancing":
+          - /url: /interventions/IL-1000
+        - text: · Team N 126 days overdue
+      - paragraph: Due June 22, 2026
+      - group "Record the check-in due June 22, 2026 for Workload rebalancing, Team N":
+        - button "Done as planned"
+        - button "Partly done"
+        - button "Not done"
+    - listitem:
+      - paragraph:
+        - link "Recognition routine":
+          - /url: /interventions/IL-1050
+        - text: · Team G 112 days overdue
+      - paragraph: Due July 6, 2026
+      - group "Record the check-in due July 6, 2026 for Recognition routine, Team G":
+        - button "Done as planned"
+        - button "Partly done"
+        - button "Not done"
+    - listitem:
+      - paragraph:
+        - link "Recognition routine":
+          - /url: /interventions/IL-1050
+        - text: · Team G 84 days overdue
+      - paragraph: Due August 3, 2026
+      - group "Record the check-in due August 3, 2026 for Recognition routine, Team G":
+        - button "Done as planned"
+        - button "Partly done"
+        - button "Not done"
+    - listitem:
+      - paragraph:
+        - link "Recognition routine":
+          - /url: /interventions/IL-1050
+        - text: · Team G 56 days overdue
+      - paragraph: Due August 31, 2026
+      - group "Record the check-in due August 31, 2026 for Recognition routine, Team G":
+        - button "Done as planned"
+        - button "Partly done"
+        - button "Not done"
+    - listitem:
+      - paragraph:
+        - link "Coaching":
+          - /url: /interventions/IL-1019
+        - text: · Team YY 49 days overdue
+      - paragraph: Due September 7, 2026
+      - group "Record the check-in due September 7, 2026 for Coaching, Team YY":
+        - button "Done as planned"
+        - button "Partly done"
+        - button "Not done"
+    - listitem:
+      - paragraph:
+        - link "Recognition routine":
+          - /url: /interventions/IL-1050
+        - text: · Team G 28 days overdue
+      - paragraph: Due September 28, 2026
+      - group "Record the check-in due September 28, 2026 for Recognition routine, Team G":
+        - button "Done as planned"
+        - button "Partly done"
+        - button "Not done"
+  - heading "Next check-ins" [level=2]
+  - group: Upcoming Next check-ins 34 check-ins due in the next two weeks Show
+  - paragraph: History
+  - heading "Recently recorded" [level=2]
+  - list:
+    - listitem:
+      - link "Team XX · Work-schedule redesign Due Oct 12, 2026 · recorded Oct 22, 2026 Done as planned Late":
+        - /url: /interventions/IL-1006
+    - listitem:
+      - link "Team MM · Recognition routine Due Oct 19, 2026 · recorded Oct 22, 2026 Done as planned":
+        - /url: /interventions/IL-0982
+    - listitem:
+      - link "Team R · Workload rebalancing Due Oct 19, 2026 · recorded Oct 22, 2026 Not done":
+        - /url: /interventions/IL-1049
+    - listitem:
+      - link "Team Y · Recognition routine Due Oct 21, 2026 · recorded Oct 22, 2026 Done as planned":
+        - /url: /interventions/IL-1047
+    - listitem:
+      - link "Team X · Weekly one-on-ones Due Oct 19, 2026 · recorded Oct 21, 2026 Done as planned":
+        - /url: /interventions/IL-0996
+    - listitem:
+      - link "Team ZZ · Coaching Due Oct 19, 2026 · recorded Oct 21, 2026 Done as planned":
+        - /url: /interventions/IL-1014
+    - listitem:
+      - link "Team Q · Coaching Due Oct 19, 2026 · recorded Oct 21, 2026 Partly done":
+        - /url: /interventions/IL-1033
+    - listitem:
+      - link "Team RR · Coaching Due Oct 19, 2026 · recorded Oct 20, 2026 Done as planned":
+        - /url: /interventions/IL-1012
+    - listitem:
+      - link "Team PP · Recognition routine Due Oct 5, 2026 · recorded Oct 19, 2026 Done as planned Late":
+        - /url: /interventions/IL-1017
+    - listitem:
+      - link "Team JJ · Recognition routine Due Oct 19, 2026 · recorded Oct 19, 2026 Done as planned":
+        - /url: /interventions/IL-1023
+    - listitem:
+      - link "Team P · Coaching Due Oct 19, 2026 · recorded Oct 19, 2026 Done as planned":
+        - /url: /interventions/IL-1046
+    - listitem:
+      - link "Team P · Recognition routine Due Oct 15, 2026 · recorded Oct 17, 2026 Done as planned":
+        - /url: /interventions/IL-1045
+    - listitem:
+      - link "Team T · Work-schedule redesign Due Oct 12, 2026 · recorded Oct 15, 2026 Done as planned":
+        - /url: /interventions/IL-0970
+    - listitem:
+      - link "Team JJ · Weekly one-on-ones Due Oct 12, 2026 · recorded Oct 15, 2026 Done as planned":
+        - /url: /interventions/IL-0974
+  - paragraph: The 14 most recent of 40. Each intervention’s page lists all of its check-ins.
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

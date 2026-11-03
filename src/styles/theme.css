@@ -1,18 +1,48 @@
 /*
- * ImpactLoop design tokens.
- * Every color, font, radius and shadow used in the app is defined here once.
- * Components reference these through Tailwind utilities (bg-brand, text-ink, ...)
- * or through var(--color-*) in chart code. See docs/design-system.md.
+ * ImpactLoop design tokens, in Gallup's design language (see DESIGN.md and the gallup-design-system skill).
+ * Every color, font, size, radius, shadow and motion value used in the app is defined here once.
+ * Components reference these through Tailwind utilities (bg-brand, text-ink, text-sm, ...)
+ * or through var(--color-*) in chart code. Values were measured on gallup.com, Gallup News and
+ * Gallup Access on October 31, 2026 (design-review/gallup-reference.ts) unless marked otherwise.
  */
 @import 'tailwindcss';
 
 @theme {
-  /* Typography */
-  --font-sans: 'Inter Variable', Arial, Helvetica, system-ui, sans-serif;
+  /* Typography. Gallup's faces (Aktiv Grotesk, Sherborne) are licensed, so free stand-ins are used:
+     Archivo, the closest grotesk by width and shapes, and Source Serif 4 for the headline serif. */
+  --font-sans: 'Archivo Variable', 'Segoe UI', Arial, Helvetica, sans-serif;
   --font-serif: 'Source Serif 4 Variable', Charter, 'Bitstream Charter', Cambria, serif;
 
+  /* Type scale (gallup.com sizes): labels 11, captions 12, small 14, body 16, reading 18, lede 20,
+     section titles 24, large titles 31, page titles 39, display numbers 52. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1.5;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.6;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.5;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.2;
+  --text-3xl: 1.9375rem;
+  --text-3xl--line-height: 1.2;
+  --text-4xl: 2.4375rem;
+  --text-4xl--line-height: 1.05;
+  --text-5xl: 3.25rem;
+  --text-5xl--line-height: 1.1;
+
+  /* Gallup's small uppercase labels and kickers: 1.1 px at 11 px. */
+  --tracking-kicker: 0.1em;
+  /* Page titles and display figures: Gallup's 39 px headlines set at about 1.05 to 1.1. */
+  --leading-display: 1.1;
+
   /* Neutrals (text) */
-  --color-ink: #2b2b2b;
+  --color-ink: #000000;
   --color-ink-soft: #404040;
   --color-muted: #666666;
 
@@ -22,7 +52,6 @@
   --color-line-strong: #bbbbbb;
   --color-canvas: #ffffff;
   --color-surface: #f1f1f1;
-  --color-surface-raised: #f7f7f7;
   --color-utility: #1a1a1a;
   --color-on-dark: #ffffff;
   --color-on-dark-muted: #c9c9c9;
@@ -32,10 +61,12 @@
   --color-brand-strong: #00754a;
   --color-brand-hover: #006030;
   --color-brand-deep: #004623;
-  --color-brand-night: #001e0f;
   --color-brand-tint: #f0f8f0;
+  --color-brand-tint-strong: #e6f5ed;
 
-  /* Status */
+  /* Status: each passes AA as text on white and on its tint */
+  --color-success: #00754a;
+  --color-success-tint: #e6f5ed;
   --color-danger: #c61717;
   --color-danger-tint: #f4e2e2;
   --color-caution: #8a4b00;
@@ -43,21 +74,31 @@
   --color-info: #652292;
   --color-info-tint: #ebdcec;
 
-  /* Charts */
-  --color-chart-team: #00754a;
+  /* Charts (Gallup News): green for the focus series, grays for comparison and context, then categories.
+     Every mark color has at least 3:1 contrast on white. */
+  --color-chart-team: #008657;
   --color-chart-comparison: #404040;
   --color-chart-baseline: #929292;
   --color-chart-grid: #e0e0e0;
-  --color-chart-improve: #009d4e;
-  --color-chart-neutral: #bbbbbb;
-  --color-chart-mixed: #d98a2b;
+  --color-chart-improve: #008657;
+  --color-chart-neutral: #929292;
+  --color-chart-mixed: #d96931;
   --color-chart-decline: #c61717;
+  --color-chart-navy: #002169;
+  --color-chart-teal: #6a8c89;
+  --color-chart-gray: #797b79;
 
-  /* Shape and depth */
+  /* Shape and depth: Gallup's 2 px corners, and the shadow of its sticky nav and menus. */
   --radius-sm: 2px;
   --radius-md: 4px;
-  --shadow-card: 0 0 10px rgba(0, 0, 0, 0.1);
-  --shadow-pop: 0 0 10px 0 rgba(0, 0, 0, 0.2);
+  --shadow-pop: 0 3px 6px 0 rgba(0, 0, 0, 0.16);
+  /* Hairline edges for table columns pinned on phones: a sticky cell's own borders stay where the cell started. */
+  --shadow-edge-l: inset 1px 0 0 0 var(--color-line);
+  --shadow-edge-r: inset -1px 0 0 0 var(--color-line);
+
+  /* Motion: short, and only to show a change (reduced motion turns it off, global.css). */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --default-transition-timing-function: var(--ease-standard);
 
   /* Layout */
   --container-page: 1232px;

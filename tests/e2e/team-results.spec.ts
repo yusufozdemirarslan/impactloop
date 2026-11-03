@@ -1,6 +1,25 @@
 // Team results (FR-15) beside the verdict: the change column names last quarter, a line under the items says
-// how verdicts compare (PRD Section 7), and the current focus item links to its intervention's result.
+// how verdicts compare (PRD Section 7), and the current focus item links to its intervention's result. The team
+// list reads out how many teams its filters leave (WCAG 4.1.3).
 import { expect, signIn, test } from './fixtures'
+
+test('the team list reads out how many teams a filter or search leaves, or that none match', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await page.goto('/teams')
+  const cards = page.locator('main a[href^="/teams/"]')
+  await expect(cards.first()).toBeVisible()
+  // The list's status line, in main: the toast's polite live region is not this list's.
+  const status = page.locator('main div[aria-live="polite"][aria-atomic="true"]')
+  await expect(status).toHaveText('')
+  const search = page.getByLabel('Team', { exact: true })
+  await search.fill('Team C')
+  await expect(status).toHaveText(/^\d+ teams? shown$/)
+  await expect(cards).toHaveCount(Number(/^\d+/.exec((await status.textContent())!)![0]))
+  await search.fill('Team XYZ')
+  await expect(status).toHaveText('No teams match these filters')
+  await page.getByRole('button', { name: 'Show all teams' }).click()
+  await expect(status).toHaveText(/^\d+ teams shown$/)
+})
 
 test('Team C names the change column, says how verdicts compare, and links its focus item to the verdict', async ({ page }) => {
   await signIn(page, 'jordan')

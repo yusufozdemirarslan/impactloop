@@ -1,0 +1,293 @@
+[
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Skip to content",
+  "attributes": {
+   "href": "#main"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Help",
+  "attributes": {
+   "href": "/library",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Demo role",
+  "attributes": {},
+  "value": "manager",
+  "options": [
+   "hrbp = HR business partner",
+   "manager = People manager",
+   "leader = Leader",
+   "reviewer = Reviewer",
+   "admin = Administrator"
+  ]
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "ImpactLoop home",
+  "attributes": {
+   "aria-label": "ImpactLoop home",
+   "href": "/",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Home",
+  "attributes": {
+   "aria-current": "page",
+   "href": "/",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Ask",
+  "attributes": {
+   "href": "/ask",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Interventions",
+  "attributes": {
+   "href": "/interventions",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Check-ins",
+  "attributes": {
+   "href": "/check-ins",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team results",
+  "attributes": {
+   "href": "/teams",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Playbook",
+  "attributes": {
+   "href": "/playbook",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Notices",
+  "attributes": {
+   "aria-label": "Notices",
+   "aria-expanded": "false"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Log intervention",
+  "attributes": {
+   "title": "Log intervention",
+   "href": "/log",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "JE, Jordan Ellery, People manager",
+  "attributes": {
+   "aria-expanded": "false",
+   "aria-label": "JE, Jordan Ellery, People manager"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Dismiss",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones on Team C",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "“Did adding weekly one-on-ones reduce turnover on Team C?”",
+  "attributes": {
+   "href": "/ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Team%20C%3F",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Log intervention",
+  "attributes": {
+   "href": "/log",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "View the 1 improvement",
+  "attributes": {
+   "href": "/interventions?result=Meaningful%20improvement",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Record check-ins",
+  "attributes": {
+   "href": "/check-ins",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "See logging by team",
+  "attributes": {
+   "href": "/#intervention-dashboard",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Ask a question",
+  "attributes": {
+   "href": "/ask",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "All interventions",
+  "attributes": {
+   "href": "/interventions",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones · Team C Meaningful improvementTier 3 · Compared with similar teams Next step: Expand to similar teams, or continue Moderate confidence Started Jan 8, 2026",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: Weekly team huddle · Team G No meaningful changeTier 3 · Compared with similar teams Next step: Adjust how it is done, or discontinue High confidence Started Mar 3, 2025",
+  "attributes": {
+   "href": "/interventions/IL-0995",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "4 overdue check-insRecognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Uncategorized \"Other\" entryOther: Weekly team huddle on Team G can join the playbook once an HR business partner categorizes it.",
+  "attributes": {
+   "href": "/interventions/IL-0995",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "Intervention dashboardYour teams2 teams · Listed alphabetically. Teams cannot be sorted, ranked, or scored.Hide",
+  "attributes": {}
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team C",
+  "attributes": {
+   "href": "/teams/C",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Team G",
+  "attributes": {
+   "href": "/teams/G",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: Weekly team huddle",
+  "attributes": {
+   "href": "/interventions/IL-0995",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ }
+]

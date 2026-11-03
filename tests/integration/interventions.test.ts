@@ -340,7 +340,12 @@ describe('FR-02 quick logging', () => {
     expect(added.status).toBe(201)
     expect((await manager.post('/api/interventions', form({ type: 'Daily stand-up', focusItem: 'Q01', outcome: 'productivity' }))).status).toBe(201)
     expect((await hrbp.patch(`/api/menu/${added.json.id}`, { status: 'Retired' })).status).toBe(200)
-    expect((await manager.post('/api/interventions', form({ type: 'Daily stand-up', focusItem: 'Q01', outcome: 'productivity' }))).status).toBe(400)
+    const retired = await manager.post('/api/interventions', form({ type: 'Daily stand-up', focusItem: 'Q01', outcome: 'productivity' }))
+    expect(retired.status).toBe(400)
+    // A form opened before the option was retired hears which option and why, and the code that has it load the menu
+    // again; a type that was never on the menu is refused as before, with the same code (B12).
+    expect(retired.json).toEqual({ error: 'Daily stand-up was retired, so teams can no longer log it. Choose another option or Other.', code: 'OPTION_INACTIVE' })
+    expect((await manager.post('/api/interventions', form({ type: 'Team offsite' }))).json).toEqual({ error: 'Choose an active menu option or Other.', code: 'OPTION_INACTIVE' })
     // Only the one accepted entry was created.
     expect(await app.db.intervention.count()).toBe(count + 1)
   })
@@ -377,6 +382,43 @@ describe('FR-02 quick logging', () => {
     // FR-02 "Saving shows the earliest verdict date, if any": neither entry has one, as its own page says.
     expect.soft(k.earliestVerdictDate, 'Team K (privacy minimum)').toBeNull()
     expect.soft(late.earliestVerdictDate, 'logged 45 days after the start').toBeNull()
+  })
+
+  it('previews only the verdict date the saved entries get, and says why when none applies (B03)', async () => {
+    const plan = { focusItem: 'Q06', outcome: 'csat' }
+    const preview = async (teamIds: string[], startDate = TODAY) => (await hrbp.post('/api/interventions/preview', { startDate, ...plan, teamIds })).json
+    const save = async (teamIds: string[], startDate = TODAY) => {
+      const r = await hrbp.post('/api/interventions', form({ teamIds, type: 'Coaching', ...plan, startDate }))
+      expect(r.status).toBe(201)
+      return r.json as { created: { teamId: string; earliestVerdictDate: string | null }[]; reason: string | null }
+    }
+    const notReportable = 'Results are not reportable under the privacy minimum, so no verdict date applies.'
+
+    // Team L: too few of its baseline quarters meet the privacy minimum, so its entry can never get a verdict, while the
+    // calendar alone gives July 1, 2027.
+    const l = await preview(['L'])
+    expect(l).toMatchObject({ earliestVerdictDate: null, reason: 'Too few baseline quarters meet the privacy minimum, so results are not reportable and no verdict date applies.', firstAfter: 'Q1 2027' })
+    expect((await preview([])).earliestVerdictDate).toBe('2027-07-01')
+    // Teams K and L: neither entry can, and saving says the same as the preview.
+    const kl = await preview(['K', 'L'])
+    expect(kl).toMatchObject({ earliestVerdictDate: null, reason: notReportable })
+    const saved = await save(['K', 'L'])
+    expect(saved.created.map((c) => [c.teamId, c.earliestVerdictDate])).toEqual([
+      ['K', null],
+      ['L', null],
+    ])
+    expect(saved.reason).toBe(notReportable)
+    // With Team C as well, C's entry gets the date the preview promises, and nothing needs explaining.
+    expect(await preview(['C', 'K', 'L'])).toMatchObject({ earliestVerdictDate: '2027-07-01', reason: null })
+    // A start 55 days ago: logged too late, so neither the preview nor the save gives a date, and both say why.
+    const start = addDays(TODAY, -55)
+    const late = await preview(['C'], start)
+    expect(late).toMatchObject({ earliestVerdictDate: null, reason: 'Logged more than 30 days after the start, so the result stays descriptive and no verdict date applies.' })
+    const lateSaved = await save(['C'], start)
+    expect(lateSaved.created[0].earliestVerdictDate).toBeNull()
+    expect(lateSaved.reason).toBe(late.reason)
+    // A save that gets a date has nothing to explain.
+    expect((await save(['E'])).reason).toBeNull()
   })
 
   it('fills the form from a plain-language description for confirmation and keeps no copy of the description', async () => {
@@ -476,6 +518,26 @@ describe('FR-03 corrections, history and stops', () => {
     expect(a.lines).toEqual(before.lines)
     expect(await app.db.intervention.findUniqueOrThrow({ where: { id: 'IL-1044' } })).toMatchObject({ startDate: '2026-02-02', assessedStartDate: '2026-01-08' })
     expect(d.history).toEqual([expect.objectContaining({ kind: 'correct', field: 'startDate', from: '2026-01-08', to: '2026-02-02', affectsAssessment: false })])
+  })
+
+  it('keeps a corrected start date within the Log form’s year before the entry was logged, so the result says the dates are unreliable (B05)', async () => {
+    const c = await logOne(manager, { teamIds: ['G'], startDate: TODAY })
+    // The Log form refuses a start years before the data, and so does a correction.
+    expect((await manager.post('/api/interventions', form({ teamIds: ['G'], startDate: '2020-01-06' }))).json.error).toBe('The start date can be at most a year in the past.')
+    for (const startDate of ['2020-01-06', addDays(TODAY, -366)]) {
+      const r = await manager.patch(`/api/interventions/${c.id}`, { startDate })
+      expect(r.status, startDate).toBe(400)
+      expect(r.json.error).toBe('The start date can be at most a year before this intervention was logged (October 26, 2026).')
+    }
+    expect((await detail(c.id, manager)).history).toEqual([])
+    // A year before, to the day, is the limit: logged so late, the result is unreliable, not below the privacy minimum.
+    expect((await manager.patch(`/api/interventions/${c.id}`, { startDate: addDays(TODAY, -365) })).status).toBe(200)
+    expect((await detail(c.id, manager)).intervention.assessment).toMatchObject({ state: 'unreliable', stateLabel: 'Descriptive only: dates unreliable' })
+    // An entry logged long ago keeps its own year: IL-0987, logged on February 5, 2026, may start up to a year before then.
+    const old = (await detail('IL-0987')).intervention
+    expect(old.loggedDate).toBe('2026-02-05')
+    expect((await hrbp.patch('/api/interventions/IL-0987', { startDate: '2025-02-04' })).json.error).toBe('The start date can be at most a year before this intervention was logged (February 5, 2026).')
+    expect((await hrbp.patch('/api/interventions/IL-0987', { startDate: '2025-02-05' })).status).toBe(200)
   })
 
   it('rejects empty, unchanged or invalid corrections', async () => {

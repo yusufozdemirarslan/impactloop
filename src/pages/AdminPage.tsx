@@ -1,13 +1,14 @@
 // Administration (PRD Section 4, FR-16): the accounts list (one account holds every role, D35), and the
 // quarterly data loads and reset. Administrators see no results data.
-import { Fragment, useState, type ReactNode } from 'react'
-import { CalendarPlus, ChevronRight, RotateCcw } from 'lucide-react'
+import { Fragment, useId, useRef, useState, type ReactNode } from 'react'
+import { ChevronRight } from 'lucide-react'
 import type { AdminDataDto, AdminUsersDto, LoadCheck, Role } from '../types'
 import { LOAD_CHECKS, ROLE_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { andList, formatDate, plural, quarterLabel, shortDay } from '../lib/format'
+import { useUnsavedChanges } from '../lib/unsaved'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, ScrollRegion, useFocusHandoff } from '../components/ui/primitives'
 import { ErrorState, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -29,6 +30,26 @@ const CHECK_LABELS: Record<(typeof LOAD_CHECKS)[number], string> = {
 const CHECKS = LOAD_CHECKS.map((check) => [check, CHECK_LABELS[check]] as const)
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 const day = (iso: string) => iso.slice(0, 10)
+/** Names joined as andList joins them, each kept on one line; `tail` stays on the last name's line, so no line starts with it. */
+const namesOnOneLine = (names: string[], tail = ''): ReactNode =>
+  names.map((n, i) => (
+    <Fragment key={n}>
+      {i > 0 && (i === names.length - 1 ? ' and ' : ', ')}
+      <span className="whitespace-nowrap">
+        {n}
+        {i === names.length - 1 && tail}
+      </span>
+    </Fragment>
+  ))
+/** "Team C" or "Teams C and G", with the word kept on the first id's line. */
+const teamIds = (ids: string[]): ReactNode => (
+  <>
+    <span className="whitespace-nowrap">
+      {ids.length === 1 ? 'Team' : 'Teams'} {ids[0]}
+    </span>
+    {andList(ids).slice(ids[0].length)}
+  </>
+)
 
 export default function AdminPage() {
   const data = useApi<AdminDataDto>('/admin/data')
@@ -51,7 +72,7 @@ export default function AdminPage() {
             )}
           </Pane>
         </div>
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-8">
           <Pane state={data} label="Loading the data status">
             {(d) => <QuarterlyData d={d} reload={data.reload} />}
           </Pane>
@@ -89,12 +110,18 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
     if (x.role === 'hrbp') {
       const names = u.units.filter((n) => x.unitIds.includes(n.id)).map((n) => n.name)
       const teams = u.teams.filter((t) => x.unitIds.includes(t.unitId)).length
-      const managed = x.allRoles && x.teamIds.length ? `; as manager, ${x.teamIds.length === 1 ? 'Team' : 'Teams'} ${andList(x.teamIds)}` : ''
-      return names.length ? `${andList(names)} · ${plural(teams, 'team')}${managed}` : <span className="text-caution">No units linked</span>
+      return names.length ? (
+        <>
+          {namesOnOneLine(names, ` · ${plural(teams, 'team')}`)}
+          {x.allRoles && x.teamIds.length > 0 && <>; as manager, {teamIds(x.teamIds)}</>}
+        </>
+      ) : (
+        <span className="text-caution">No units linked</span>
+      )
     }
     if (x.role === 'manager') {
       const ids = u.teams.filter((t) => x.teamIds.includes(t.id)).map((t) => t.id)
-      return ids.length ? `${ids.length === 1 ? 'Team' : 'Teams'} ${andList(ids)}` : <span className="text-caution">No teams linked</span>
+      return ids.length ? teamIds(ids) : <span className="text-caution">No teams linked</span>
     }
     if (x.role === 'leader') return 'Steering committee · all units, unit level only'
     if (x.role === 'reviewer') return 'People analytics · all units'
@@ -118,15 +145,18 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
   return (
     <Card>
       <CardHeader eyebrow="Accounts" title={plural(u.users.length, 'account')} />
-      {/* Relative, so the screen-reader-only header stays inside the scroll area on a phone. */}
-      <div className="relative overflow-x-auto">
-        <table className="w-full min-w-[560px] text-left text-sm">
-          <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
+      {/* Relative, so the screen-reader-only header stays inside the scroll area on a phone. Phones show what an account
+          is linked to under its name instead of in a column, and the table takes only the width it needs, so the actions
+          stay in view on a 390 px screen (UX-02). There the columns sit 16 px apart, and the actions column keeps only the
+          card's 24 px edge while no account has an action, so the demo's one account also fits a 360 px screen (K14). */}
+      <ScrollRegion label="Accounts" className="relative">
+        <table className="w-full min-w-140 text-left text-sm max-sm:min-w-0">
+          <thead className="border-b border-ink text-xs text-ink">
             <tr>
-              <th className="px-6 py-3 font-semibold">Name</th>
-              <th className="px-3 py-3 font-semibold">Role</th>
-              <th className="px-3 py-3 font-semibold">Linked to</th>
-              <th className="py-3 pl-3 pr-6 text-right font-semibold">
+              <th className="px-6 py-3 font-semibold max-sm:pr-2">Name</th>
+              <th className="px-3 py-3 font-semibold max-sm:pl-2">Role</th>
+              <th className="px-3 py-3 font-semibold max-sm:hidden">Linked to</th>
+              <th className="py-3 pl-3 pr-6 text-right font-semibold max-sm:pl-0 max-sm:pr-3">
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
@@ -134,20 +164,22 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
           <tbody className="divide-y divide-line">
             {accounts.map((x) => (
               <Fragment key={x.id}>
-                <tr className={cx('align-top', !x.active && 'bg-surface-raised')}>
-                  <td className="px-6 py-3">
+                <tr className={cx('align-top', !x.active && 'bg-surface')}>
+                  <td className="px-6 py-3 max-sm:pr-2">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className={cx('font-semibold', x.active ? 'text-ink' : 'text-muted')}>{x.name}</span>
-                      {x.id === me.id && <span className="text-[12px] text-muted">(you)</span>}
+                      {x.id === me.id && <span className="text-xs text-muted">(you)</span>}
                       {!x.active && <Chip>Deactivated</Chip>}
                     </span>
-                    <span className="block text-[13px] text-ink-soft">{x.email}</span>
-                    <span className="block text-[12px] text-muted">{x.lastLoginAt ? `Last sign-in ${shortDay(x.lastLoginAt)}` : 'Never signed in'}</span>
+                    <span className="block text-sm text-ink-soft">{x.email}</span>
+                    <span className="block text-xs text-muted">{x.lastLoginAt ? `Last sign-in ${shortDay(x.lastLoginAt)}` : 'Never signed in'}</span>
+                    <span className="mt-1.5 block text-sm text-ink-soft sm:hidden">{linkedTo(x)}</span>
                   </td>
-                  <td className="px-3 py-3 text-ink-soft">{x.roleLabel}</td>
-                  <td className="px-3 py-3 text-ink-soft">{linkedTo(x)}</td>
-                  <td className="py-3 pl-3 pr-6">
-                    <div className="flex flex-col items-end gap-1">
+                  <td className="whitespace-nowrap px-3 py-3 text-ink-soft max-sm:pl-2">{x.roleLabel}</td>
+                  <td className="px-3 py-3 text-ink-soft max-sm:hidden">{linkedTo(x)}</td>
+                  {/* On a phone the actions' own box holds the rest of the column's padding, and leaves with them. */}
+                  <td className="py-3 pl-3 pr-6 max-sm:py-0 max-sm:pl-0 max-sm:pr-3">
+                    <div className="flex flex-col items-end gap-1 max-sm:py-3 max-sm:pl-3 max-sm:pr-3 max-sm:empty:hidden">
                       {x.active && !x.allRoles && (x.role === 'hrbp' || x.role === 'manager') && (
                         <Button size="sm" variant="secondary" onClick={() => setLinking(linking === x.id ? null : x.id)} aria-expanded={linking === x.id}>
                           {x.role === 'hrbp' ? 'Edit units' : 'Edit teams'}
@@ -163,7 +195,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
                 </tr>
                 {linking === x.id && (
                   <tr>
-                    <td colSpan={4} className="bg-surface-raised">
+                    <td colSpan={4} className="bg-surface">
                       <LinkEditor
                         account={x}
                         u={u}
@@ -180,7 +212,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </Card>
   )
 }
@@ -195,14 +227,24 @@ function SitesAndTeams({ u }: { u: AdminUsersDto }) {
             const teams = u.teams.filter((t) => t.unitId === n.id).map((t) => t.name)
             return (
               <div key={n.id}>
-                <h3 className="font-sans text-sm font-semibold text-ink">{n.name}</h3>
-                <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">{teams.length ? teams.join(', ') : 'No teams yet'}</p>
+                <h3 className="text-base font-semibold text-ink">{n.name}</h3>
+                {/* Each team name stays on one line ("Team G" never splits); lines break after a comma. */}
+                <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+                  {teams.length
+                    ? teams.map((t, i) => (
+                        <Fragment key={t}>
+                          {i > 0 && ', '}
+                          <span className="whitespace-nowrap">{t}</span>
+                        </Fragment>
+                      ))
+                    : 'No teams yet'}
+                </p>
               </div>
             )
           })}
         </div>
       ) : (
-        <p className="px-6 py-5 text-[13px] text-ink-soft">No units are set up yet. They arrive with the original data.</p>
+        <p className="px-6 py-5 text-sm text-ink-soft">No units are set up yet. They arrive with the original data.</p>
       )}
     </Card>
   )
@@ -211,13 +253,16 @@ function SitesAndTeams({ u }: { u: AdminUsersDto }) {
 function LinkEditor({ account, u, onCancel, onSaved }: { account: Account; u: AdminUsersDto; onCancel: () => void; onSaved: () => void }) {
   const toast = useToast()
   const isHrbp = account.role === 'hrbp'
-  const [picked, setPicked] = useState(() => new Set(isHrbp ? account.unitIds : account.teamIds))
+  const linked = isHrbp ? account.unitIds : account.teamIds
+  const [picked, setPicked] = useState(() => new Set(linked))
+  // Units or teams picked differently from the account's own ask before the page changes, until the links are saved (UX-03).
+  useUnsavedChanges(picked.size !== linked.length || linked.some((id) => !picked.has(id)))
   const [busy, setBusy] = useState(false)
   const save = async () => {
     setBusy(true)
     try {
       await api(`/admin/users/${account.id}`, { method: 'PATCH', body: isHrbp ? { unitIds: [...picked] } : { teamIds: [...picked] } })
-      toast(`${account.name}'s ${isHrbp ? 'units were' : 'teams were'} updated.`)
+      toast(`${account.name}’s ${isHrbp ? 'units were' : 'teams were'} updated.`)
       onSaved()
     } catch (e) {
       toast(errorText(e, 'The links could not be saved. Try again.'), 'error')
@@ -227,9 +272,9 @@ function LinkEditor({ account, u, onCancel, onSaved }: { account: Account; u: Ad
   }
   return (
     // Pinned to the left edge and no wider than the screen, so it stays in view when the table scrolls sideways on a phone.
-    <div className="sticky left-0 max-w-[calc(100vw-5rem)] px-6 py-5">
+    <div className="sticky left-0 max-w-[calc(100vw-3rem)] px-6 py-5">
       <p className="text-sm font-semibold text-ink">{isHrbp ? `Units ${account.name} supports` : `Teams ${account.name} manages`}</p>
-      <p className="mt-0.5 text-[13px] text-ink-soft">{isHrbp ? 'HR business partners see every team in their units.' : 'Managers see only their own teams.'}</p>
+      <p className="mt-0.5 text-sm text-ink-soft">{isHrbp ? 'HR business partners see every team in their units.' : 'Managers see only their own teams.'}</p>
       <div className="mt-4">
         <ScopePicker role={account.role} u={u} picked={picked} onChange={setPicked} />
       </div>
@@ -256,7 +301,7 @@ function ScopePicker({ role, u, picked, onChange }: { role: Role; u: AdminUsersD
   if (role === 'hrbp')
     return (
       <fieldset>
-        <legend className="text-[13px] font-semibold text-ink-soft">Units</legend>
+        <legend className="text-sm font-semibold text-ink-soft">Units</legend>
         <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
           {u.units.map((n) => (
             <CheckOption key={n.id} label={n.name} checked={picked.has(n.id)} onChange={() => toggle(n.id)} />
@@ -267,7 +312,7 @@ function ScopePicker({ role, u, picked, onChange }: { role: Role; u: AdminUsersD
   if (role === 'manager')
     return (
       <fieldset>
-        <legend className="text-[13px] font-semibold text-ink-soft">Teams</legend>
+        <legend className="text-sm font-semibold text-ink-soft">Teams</legend>
         <div className="mt-2 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
           {u.units.map((n) => (
             <div key={n.id}>
@@ -289,7 +334,7 @@ function ScopePicker({ role, u, picked, onChange }: { role: Role; u: AdminUsersD
 
 function CheckOption({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
   return (
-    <label className="inline-flex items-center gap-2 text-sm text-ink">
+    <label className="inline-flex min-h-6 items-center gap-2 text-sm text-ink">
       <input type="checkbox" checked={checked} onChange={onChange} className="h-4 w-4 accent-brand-strong" />
       {label}
     </label>
@@ -305,7 +350,8 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
   const [confirmReset, setConfirmReset] = useState(false)
   // Adding a quarter moves the date for everyone and only Reset undoes it, so it is confirmed like Reset.
   const [confirmAdd, setConfirmAdd] = useState(false)
-  // Checks from the last attempt show at once; the reloaded load history then replaces them.
+  // Checks from the last attempt show at once; the reloaded load history then replaces them. Like the history, an attempt
+  // is dated on the app's clock (UX-04): an added quarter on the date it moves to, a rejected one on the current date.
   const [attempt, setAttempt] = useState<Load | null>(null)
   const [seen, setSeen] = useState(d)
   if (d !== seen) {
@@ -315,18 +361,29 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
   const latest = attempt ?? d.loads[0]
   const loadedLabel = d.quarters.find((q) => q.id === d.loadedThrough)?.label ?? quarterLabel(d.loadedThrough)
   const canAdd = !!d.next?.prepared
+  const id = useId()
+  const addButton = useRef<HTMLButtonElement>(null)
+  const addConfirm = useRef<HTMLButtonElement>(null)
+  const resetButton = useRef<HTMLButtonElement>(null)
+  const resetConfirm = useRef<HTMLButtonElement>(null)
+  // Each confirmation takes focus to its confirm button, and the button that opened it gets focus back on Cancel or once
+  // the change is made. An attempt to add a quarter shows until the status reloads, which takes Add next quarter away once
+  // no prepared quarter is left, so that confirmation counts as open until then, with Reset data in its place.
+  useFocusHandoff(confirmAdd || attempt !== null, { onOpen: addConfirm, onClose: addButton, fallback: resetButton })
+  // A reset that fails keeps its confirmation open, and focus goes back to its confirm button.
+  useFocusHandoff(confirmReset, { onOpen: resetConfirm, onClose: resetButton, busy: busy === 'reset' })
 
   const addQuarter = async () => {
     setBusy('add')
     try {
       const r = await api<{ ok: true; quarter: string; label: string; currentDate: string; checks: LoadCheck[] }>('/admin/quarters/next', { method: 'POST' })
-      setAttempt({ id: 0, quarterId: r.quarter, action: 'add', status: 'loaded', checks: r.checks, errors: null, createdAt: new Date().toISOString() })
+      setAttempt({ id: 0, quarterId: r.quarter, action: 'add', status: 'loaded', checks: r.checks, errors: null, createdAt: r.currentDate })
       toast(`${r.label} added. The current date is now ${formatDate(r.currentDate)}, and every intervention was reassessed.`)
       reloadMeta()
     } catch (e) {
       // A rejected bundle (422) returns the seven checks with plain errors.
       const checks = e instanceof ApiError && Array.isArray(e.body.checks) ? (e.body.checks as LoadCheck[]) : null
-      if (checks) setAttempt({ id: 0, quarterId: d.next?.id ?? null, action: 'add', status: 'rejected', checks, errors: null, createdAt: new Date().toISOString() })
+      if (checks) setAttempt({ id: 0, quarterId: d.next?.id ?? null, action: 'add', status: 'rejected', checks, errors: null, createdAt: d.currentDate })
       toast(errorText(e, 'The quarter could not be added. Try again.'), 'error')
     } finally {
       setBusy(null)
@@ -357,30 +414,34 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
   return (
     <>
       <Card>
-        <div className="p-6">
-          <Eyebrow tone="brand">Quarterly data</Eyebrow>
-          <p className="mt-2 font-serif text-[24px] leading-tight">Current date: {formatDate(d.currentDate)}</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
+        <div className="px-6 pb-6 pt-4">
+          <p className="text-xs font-semibold text-muted">Quarterly data</p>
+          <h2 className="mt-1 text-balance font-serif text-2xl font-semibold leading-tight text-ink">Current date: {formatDate(d.currentDate)}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink-soft">
             Data loaded through {loadedLabel}. {nextText}
           </p>
-          <div className="mt-5 flex flex-wrap gap-3">
+          {/* A wrapped button fills its row, so the pair reads as a deliberate stack. */}
+          <div className="mt-5 flex flex-wrap gap-3 *:grow">
             {canAdd && (
-              <Button onClick={() => setConfirmAdd(true)} disabled={busy !== null || confirmAdd || confirmReset}>
-                <CalendarPlus className="h-4 w-4" aria-hidden /> Add next quarter
+              <Button ref={addButton} onClick={() => setConfirmAdd(true)} disabled={busy !== null || confirmAdd || confirmReset}>
+                Add next quarter
               </Button>
             )}
-            <Button variant="secondary" onClick={() => setConfirmReset(true)} disabled={busy !== null || confirmReset || confirmAdd}>
-              <RotateCcw className="h-4 w-4" aria-hidden /> Reset data
+            <Button ref={resetButton} variant="secondary" onClick={() => setConfirmReset(true)} disabled={busy !== null || confirmReset || confirmAdd}>
+              Reset data
             </Button>
           </div>
+          {/* The question names each confirmation, and the sentence describes its confirm button, as on "Other" entries. */}
           {confirmAdd && d.next && (
-            <div className="mt-5 rounded-sm border-l-[3px] border-caution bg-caution-tint px-5 py-4">
-              <p className="text-sm font-semibold text-ink">Add {d.next.label}?</p>
-              <p className="mt-1 text-[13px] leading-relaxed text-ink">
+            <div role="group" aria-labelledby={`${id}-add`} className="mt-5 border-l-3 border-caution bg-caution-tint px-5 py-4">
+              <p id={`${id}-add`} className="text-sm font-semibold text-ink">
+                Add {d.next.label}?
+              </p>
+              <p id={`${id}-add-means`} className="mt-1 text-sm leading-relaxed text-ink">
                 The current date moves to {formatDate(d.next.arrives)} for everyone, every intervention is reassessed, and every user gets a notice. Only Reset undoes it.
               </p>
               <div className="mt-3 flex flex-wrap gap-3">
-                <Button onClick={addQuarter} disabled={busy !== null}>
+                <Button ref={addConfirm} onClick={addQuarter} disabled={busy !== null} aria-describedby={`${id}-add-means`}>
                   {busy === 'add' ? 'Adding and checking…' : `Add ${d.next.label}`}
                 </Button>
                 <Button variant="secondary" onClick={() => setConfirmAdd(false)} disabled={busy !== null}>
@@ -390,14 +451,16 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
             </div>
           )}
           {confirmReset && (
-            <div className="mt-5 rounded-sm border-l-[3px] border-caution bg-caution-tint px-5 py-4">
-              <p className="text-sm font-semibold text-ink">Reset to the original data?</p>
-              <p className="mt-1 text-[13px] leading-relaxed text-ink">
+            <div role="group" aria-labelledby={`${id}-reset`} className="mt-5 border-l-3 border-caution bg-caution-tint px-5 py-4">
+              <p id={`${id}-reset`} className="text-sm font-semibold text-ink">
+                Reset to the original data?
+              </p>
+              <p id={`${id}-reset-means`} className="mt-1 text-sm leading-relaxed text-ink">
                 This restores the original synthetic data and current date, and removes added quarters, leadership summaries, and any interventions, check-ins or menu changes made since.
                 Accounts, the risk register, test reports and audit logs are kept.
               </p>
               <div className="mt-3 flex flex-wrap gap-3">
-                <Button onClick={reset} disabled={busy !== null}>
+                <Button ref={resetConfirm} onClick={reset} disabled={busy !== null} aria-describedby={`${id}-reset-means`}>
                   {busy === 'reset' ? 'Resetting…' : 'Reset data'}
                 </Button>
                 <Button variant="secondary" onClick={() => setConfirmReset(false)} disabled={busy !== null}>
@@ -408,7 +471,7 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
           )}
         </div>
         {d.ai && (
-          <p className={cx('border-t border-line px-6 py-3 text-[12px] leading-relaxed', d.ai.paused ? 'font-semibold text-danger' : 'text-muted')}>
+          <p className={cx('border-t border-line px-6 py-3 text-xs leading-relaxed', d.ai.paused ? 'font-semibold text-danger' : 'text-muted')}>
             AI spending this month: about US${d.ai.spentUsd.toFixed(2)} of the US${d.ai.limitUsd} limit, estimated from token counts.{' '}
             {d.ai.paused ? 'The limit is reached, so Ask is paused until next month.' : 'You get a notice at 50% and 80%.'}
           </p>
@@ -435,7 +498,7 @@ function LoadChecks({ d, load }: { d: AdminDataDto; load: Load | undefined }) {
       <CardHeader eyebrow="Load checks" title="Every load is validated" />
       <ul className="divide-y divide-line">
         {rows.map(({ label, result }) => (
-          <li key={label} className="px-6 py-2.5 text-[13px]">
+          <li key={label} className="px-6 py-2.5 text-sm">
             <div className="flex min-h-6 items-center justify-between gap-3">
               <span className={result && !result.passed ? 'font-semibold text-ink' : 'text-ink-soft'}>{label}</span>
               {result && <Chip tone={result.passed ? 'brand' : 'danger'}>{result.passed ? 'Passed' : 'Failed'}</Chip>}
@@ -450,7 +513,7 @@ function LoadChecks({ d, load }: { d: AdminDataDto; load: Load | undefined }) {
           </li>
         ))}
       </ul>
-      <p className="border-t border-line px-6 py-3 text-[12px] leading-relaxed text-muted">
+      <p className="border-t border-line px-6 py-3 text-xs leading-relaxed text-muted">
         {!run && (load ? `No quarter added since the reset on ${when}. ${ahead}` : `No quarter added since the original data. ${ahead}`)}
         {run?.status === 'loaded' && `Last load: ${quarter} bundle, ${when}. Failures are rejected with plain errors.`}
         {run && run.status !== 'loaded' && (
@@ -467,7 +530,7 @@ function LoadChecks({ d, load }: { d: AdminDataDto; load: Load | undefined }) {
 function LoadHistory({ d }: { d: AdminDataDto }) {
   return (
     <details className="group border-t border-line">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-6 py-3.5 text-sm font-semibold text-ink hover:text-brand-strong [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-6 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
         <ChevronRight className="h-4 w-4 text-muted transition-transform group-open:rotate-90" aria-hidden />
         Load history <span className="font-normal text-muted">{d.loads.length}</span>
       </summary>
@@ -475,7 +538,7 @@ function LoadHistory({ d }: { d: AdminDataDto }) {
         {d.loads.length > 0 ? (
           <ul className="divide-y divide-line">
             {d.loads.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-6 py-3 text-[13px]">
+              <li key={l.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-6 py-3 text-sm">
                 <span className="text-ink">{l.action === 'reset' ? 'Reset to the original data' : `Add ${l.quarterId ? quarterLabel(l.quarterId) : 'a quarter'}`}</span>
                 <span className="flex items-center gap-3">
                   <span className="text-muted">{shortDay(l.createdAt)}</span>
@@ -485,10 +548,10 @@ function LoadHistory({ d }: { d: AdminDataDto }) {
             ))}
           </ul>
         ) : (
-          <p className="px-6 py-4 text-[13px] text-ink-soft">No quarter has been added and no reset has run yet. Each one is listed here.</p>
+          <p className="px-6 py-4 text-sm text-ink-soft">No quarter has been added and no reset has run yet. Each one is listed here.</p>
         )}
-        <p className="border-t border-line px-6 py-3 text-[12px] leading-relaxed text-muted">
-          In the database: {d.counts.teams} teams · {d.counts.weeks.toLocaleString('en-US')} team-weeks · {d.counts.interventions} interventions · {d.counts.users} accounts
+        <p className="border-t border-line px-6 py-3 text-xs leading-relaxed text-muted">
+          In the database: {d.counts.teams} teams · {d.counts.weeks.toLocaleString('en-US')} team-weeks · {d.counts.interventions} interventions · {plural(d.counts.users, 'account')}
         </p>
       </div>
     </details>

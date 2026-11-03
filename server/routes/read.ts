@@ -1,4 +1,6 @@
 // Read-only routes behind each screen. Role and data scope are enforced here, on the server.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { Router, type Response } from 'express'
 import { quarterById } from '../../shared/calendar'
 import { addDays } from '../../shared/dates'
@@ -6,7 +8,7 @@ import { OUTCOMES, REVIEW_QUESTIONS, SYNTHETIC_NOTICE, isItem, type MeasureId } 
 import type { Assessment, InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
 import { requireRole } from '../auth'
-import { askerView, correctionsFor, currentAnswer, visibleTurn } from '../agent/history'
+import { askerView, correctionsFor, currentAnswer, earlierQuestions, visibleTurn } from '../agent/history'
 import { isLate } from '../analysis/checkins'
 import { typeLabel, type Engine } from '../analysis/engine'
 import { dashboard, interventionList, interventionSummary, leaderDashboard, playbook, quarterTrend, teamResults, weekTrend } from '../analysis/reports'
@@ -56,10 +58,11 @@ export async function scopedIntervention(s: Services, user: AuthUser, id: string
  * The notices a user sees in the role they act in (R-16): kinds meant for that role, an intervention's notice only
  * when the role's scope holds its team, so no notice leads to a screen the role cannot open, and, for the all-roles
  * account, a review outcome only when the role may reopen the turn it quotes. Newest first, at most 30, counted after
- * these checks, so notices hidden in this role never push visible ones out.
+ * these checks, so notices hidden in this role never push visible ones out. Newest by id: notices are dated on the app's
+ * clock (UX-04), which a reset moves back, so their dates alone could put a notice from before the reset first.
  */
 async function visibleNotices(s: Services, user: AuthUser) {
-  const all = await s.db.notification.findMany({ where: { userId: user.id, kind: { notIn: hiddenNoticeKinds(user.role) } }, orderBy: { createdAt: 'desc' }, take: 300 })
+  const all = await s.db.notification.findMany({ where: { userId: user.id, kind: { notIn: hiddenNoticeKinds(user.role) } }, orderBy: { id: 'desc' }, take: 300 })
   const ivOf = (link: string | null) => /^\/interventions\/(IL-\d+)$/.exec(link ?? '')?.[1]
   // A review outcome links to the asker's conversation and, since R-16, names the reviewed turn. An account with one role
   // reads every outcome of its own questions (FR-22, FR-23); only the all-roles account (D35) acts in roles other than
@@ -77,10 +80,11 @@ async function visibleNotices(s: Services, user: AuthUser) {
   // A review outcome quotes the question and the reviewer's note, so it follows Ask's own check (R-13): it shows only
   // while the active role may reopen the turn, or, for a notice from before notices named their turn, every turn of
   // its conversation. A turn that no longer exists hides its notice.
-  const turns = conversations.length ? await s.db.agentQuery.findMany({ where: { userId: user.id, conversationId: { in: conversations } }, select: { id: true, conversationId: true, question: true, answer: true, cacheKey: true, correctedExplanation: true } }) : []
+  const turns = conversations.length ? await s.db.agentQuery.findMany({ where: { userId: user.id, conversationId: { in: conversations } }, select: { id: true, conversationId: true, question: true, answer: true, cacheKey: true, correctedExplanation: true, createdAt: true } }) : []
   const view = turns.length ? askerView(await s.data.engine(), user, scope) : null
   const corrections = await correctionsFor(s, turns)
-  const visible = new Map(turns.map((q) => [q.id, !!view && visibleTurn(q.question, currentAnswer(q, corrections), view)]))
+  const earlier = earlierQuestions(turns)
+  const visible = new Map(turns.map((q) => [q.id, !!view && visibleTurn(q.question, currentAnswer(q, corrections), view, earlier.get(q.id))]))
   return all
     .filter((n) => {
       const id = ivOf(n.link)
@@ -305,8 +309,10 @@ export function readRoutes(s: Services) {
     res.status(204).end()
   })
 
+  // The ground truth is read as shipped, never from a copy a database kept: an older copy, as a database seeded before
+  // D86 and D87 holds, can name a headcount or a count below the privacy minimum, and none may leave the server (D26, D128).
   r.get('/data-guide', requireRole('reviewer'), async (_req, res) => {
-    const truth = JSON.parse((await s.db.referenceDoc.findUniqueOrThrow({ where: { key: 'ground_truth' } })).content)
+    const truth = JSON.parse(readFileSync(join('data', 'ground_truth.json'), 'utf8'))
     const contract = JSON.parse((await s.db.referenceDoc.findUniqueOrThrow({ where: { key: 'data_contract' } })).content)
     const reports = await s.db.testReport.findMany({ orderBy: { createdAt: 'desc' }, take: 10 })
     res.json({ truth, contract, reports: reports.map((t) => ({ ...t, summary: JSON.parse(t.summary) })) })
@@ -324,8 +330,9 @@ export async function interventionDetail(s: Services, engine: Engine, id: string
   const assessment = applyModes(summary.assessment, modes)
   const item = await s.db.gallupItem.findUnique({ where: { id: iv.assessedFocusItem } })
   const gallup = JSON.parse((await s.db.referenceDoc.findUniqueOrThrow({ where: { key: 'gallup' } })).content)
-  // In the order made, also for changes saved within the same millisecond (a category and its undo, R-15).
-  const changes = await s.db.interventionChange.findMany({ where: { interventionId: id }, orderBy: [{ changedAt: 'asc' }, { id: 'asc' }] })
+  // In the order made, by id: also for changes saved within the same millisecond (a category and its undo, R-15), and
+  // whatever their dates, which follow the app's clock (UX-04).
+  const changes = await s.db.interventionChange.findMany({ where: { interventionId: id }, orderBy: { id: 'asc' } })
   const checkIns = await s.db.checkIn.findMany({ where: { interventionId: id }, orderBy: { number: 'asc' } })
   return {
     intervention: { ...summary, assessment },

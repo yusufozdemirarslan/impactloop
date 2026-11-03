@@ -38,9 +38,10 @@ export function verdictView(req: Request, source: 'detail' | 'ask', a: Pick<Asse
   return { source, state: a.state, label: a.label ?? null, tier: a.tier, secondsSinceSignIn: typeof at === 'number' ? Math.round((Date.now() - at) / 1000) : null }
 }
 
+/** Records an event with the role it was sent in (the active role, an enum: one account holds every role, D35) and the visit key. */
 export async function recordMetric(s: Services, req: Request, event: MetricEvent, detail: MetricDetail) {
   try {
-    await s.audit(userOf(req).id, event, undefined, { ...detail, visit: req.session?.visit ?? null })
+    await s.audit(userOf(req).id, event, undefined, { ...detail, role: userOf(req).role, visit: req.session?.visit ?? null })
   } catch (e) {
     console.error(`[${new Date().toISOString()}] metric ${event} not recorded: ${(e as Error).message}`)
   }

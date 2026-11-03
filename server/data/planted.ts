@@ -145,7 +145,7 @@ export const PLANTED: InterventionSpec[] = [
   },
   {
     id: 'IL-1051', teamId: 'K', type: 'Weekly one-on-ones', category: 'Weekly one-on-ones', focus: 'Q05', outcome: 'turnover', start: '2026-02-02', loggedAfter: 1, owner: 'Manager', interval: 4,
-    effect: { focus: 0, outcome: 0 }, planted: true, kind: 'privacy', story: 'Three-member team: below the privacy minimum everywhere.',
+    effect: { focus: 0, outcome: 0 }, planted: true, kind: 'privacy', story: 'Fewer than 4 members: below the privacy minimum everywhere.',
     expect: { state: 'not-reportable', tier: 1, direction: 'no verdict', nextStep: 'No verdict possible; discuss in team reviews' },
   },
   {

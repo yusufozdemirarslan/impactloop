@@ -7,7 +7,8 @@ import { quarterById } from '../../shared/calendar'
 import { parseCsv } from '../data/csv'
 import { LOAD_CHECKS, checkTable, type BundleManifest, type CheckResult } from '../data/contract'
 import { CURRENT_DATE } from '../data/generator'
-import type { Services } from '.'
+import type { NoticeKind, Services } from '.'
+import { appNow, onAppDate } from './clock'
 import { seedExampleSummary, seedMenu, seedOriginalData, surveyRecord, weekRecord } from './seed'
 
 export const BUNDLE_DIR = join('data', 'quarters')
@@ -77,11 +78,14 @@ export async function addNextQuarter(s: Services, userId: number, dirOverride?: 
   const dir = dirOverride ?? join(BUNDLE_DIR, next.id)
   const { results, tables } = await checkBundle(s, dir, next.id)
   const failed = results.filter((r) => !r.passed)
+  // Administration's load history shows each load on the app's clock (UX-04): a rejected load leaves the date where it
+  // is, an added quarter is stamped on the date it moves to.
   if (failed.length || !tables) {
-    await s.db.dataLoad.create({ data: { quarterId: next.id, action: 'add', status: 'rejected', checks: JSON.stringify(results), errors: failed.flatMap((f) => f.errors).join('\n'), userId } })
+    await s.db.dataLoad.create({ data: { quarterId: next.id, action: 'add', status: 'rejected', checks: JSON.stringify(results), errors: failed.flatMap((f) => f.errors).join('\n'), userId, createdAt: await appNow(s.db) } })
     return { ok: false as const, status: 422, error: `${next.label} was not loaded. Fix the problems below and try again.`, checks: results }
   }
   const q = quarterById(next.id)!
+  const loadedAt = onAppDate(q.arrives)
   await s.db.$transaction(async (tx) => {
     await tx.teamWeek.createMany({ data: tables.team_weeks.rows.map(weekRecord) })
     await tx.teamQuarter.createMany({ data: tables.team_quarter_surveys.rows.map(surveyRecord) as never })
@@ -89,14 +93,21 @@ export async function addNextQuarter(s: Services, userId: number, dirOverride?: 
       if (!r.recorded_date) continue
       await tx.checkIn.updateMany({ where: { interventionId: r.intervention_id, dueDate: r.due_date, recordedDate: null }, data: { recordedDate: r.recorded_date, response: r.response || null } })
     }
-    await tx.quarter.update({ where: { id: next.id }, data: { loaded: true, loadedAt: new Date() } })
+    await tx.quarter.update({ where: { id: next.id }, data: { loaded: true, loadedAt } })
     await tx.appState.update({ where: { id: 1 }, data: { loadedThrough: next.id, currentDate: q.arrives, dataRevision: { increment: 1 } } })
-    await tx.dataLoad.create({ data: { quarterId: next.id, action: 'add', status: 'loaded', checks: JSON.stringify(results), userId } })
+    await tx.dataLoad.create({ data: { quarterId: next.id, action: 'add', status: 'loaded', checks: JSON.stringify(results), userId, createdAt: loadedAt } })
   })
   await s.notifyEveryone('quarter', `${q.label} results arrived. Every intervention was reassessed; check-ins due now count as on time if recorded before the next quarter is added.`)
   await s.audit(userId, 'add quarter', next.id)
   return { ok: true as const, quarter: next.id, label: q.label, currentDate: q.arrives, checks: results }
 }
+
+/**
+ * The notices about what a reset removes: added quarters, interventions logged since and approved leadership summaries.
+ * They go with it, so no bell keeps a quarter's arrival dated after the restored current date, or a logged entry whose id
+ * a new entry takes again (B19). Notices about Ask answers and their reviews, which a reset keeps, stay.
+ */
+export const RESET_REMOVES = ['quarter', 'logged', 'summary'] as const satisfies readonly NoticeKind[]
 
 /** Restores the original data, with the example leadership summary outside tests (R-08). Keeps accounts, the risk register, test reports and audit logs. */
 export async function resetData(s: Services, userId: number) {
@@ -108,6 +119,7 @@ export async function resetData(s: Services, userId: number) {
     await tx.teamQuarter.deleteMany()
     await tx.leadershipSummary.deleteMany()
     await tx.menuOption.deleteMany()
+    await tx.notification.deleteMany({ where: { kind: { in: [...RESET_REMOVES] } } })
     await tx.quarter.updateMany({ data: { loaded: false, loadedAt: null } })
     await tx.quarter.updateMany({ where: { id: { lte: '2026Q3' } }, data: { loaded: true } })
     await tx.appState.update({ where: { id: 1 }, data: { currentDate: CURRENT_DATE, loadedThrough: '2026Q3', dataRevision: { increment: 1 } } })
@@ -115,7 +127,7 @@ export async function resetData(s: Services, userId: number) {
   await seedMenu(s.db)
   await seedOriginalData(s.db)
   await seedExampleSummary(s.db, s.cfg.appEnv)
-  await s.db.dataLoad.create({ data: { action: 'reset', status: 'loaded', checks: '[]', userId } })
+  await s.db.dataLoad.create({ data: { action: 'reset', status: 'loaded', checks: '[]', userId, createdAt: onAppDate(CURRENT_DATE) } })
   await s.audit(userId, 'reset data')
   await s.notifyEveryone('reset', 'The data was reset to the original synthetic data.')
 }

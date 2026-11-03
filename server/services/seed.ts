@@ -8,7 +8,7 @@ import type { Db } from '../db'
 import { parseCsv, type CsvRow } from '../data/csv'
 import { TABLES, checkTable, type TableName } from '../data/contract'
 import { CURRENT_DATE } from '../data/generator'
-import { summaryFacts } from '../analysis/reports'
+import { storeSummaryFacts, summaryFacts } from '../analysis/reports'
 import { checkWording, templateWording } from '../routes/summaries'
 import { DEMO_ACCOUNTS } from './accounts'
 import { DataService } from './data'
@@ -112,7 +112,6 @@ export async function seedReference(db: Db) {
   })
   await db.referenceDoc.create({ data: { key: 'gallup', content: JSON.stringify({ notice: gallup.notice, source: gallup.source, reviewQuestions: gallup.reviewQuestions }) } })
   await db.referenceDoc.create({ data: { key: 'data_contract', content: JSON.stringify(TABLES) } })
-  await db.referenceDoc.create({ data: { key: 'ground_truth', content: read('ground_truth.json') } })
   const library = JSON.parse(read('reference/library.json')) as { id: string; category: string; title: string; body: string; source: string }[]
   await db.libraryEntry.createMany({ data: library.map((l, i) => ({ ...l, sortOrder: i })) })
   await seedMenu(db)
@@ -187,7 +186,7 @@ export async function seedExampleSummary(db: Db, appEnv = process.env.APP_ENV) {
   if (problems.length) throw new Error(`The example leadership summary failed the FR-12 wording check:\n${problems.join('\n')}`)
   const at = new Date(`${st.currentDate}T12:00:00.000Z`)
   await db.leadershipSummary.create({
-    data: { quarterId: st.loadedThrough, unitIds: JSON.stringify(facts.units), status: 'Approved', facts: JSON.stringify(facts), wording: JSON.stringify(wording), requestedById: demo.id, approvedById: demo.id, approvedAt: at, createdAt: at },
+    data: { quarterId: st.loadedThrough, unitIds: JSON.stringify(facts.units), status: 'Approved', facts: storeSummaryFacts(facts), wording: JSON.stringify(wording), requestedById: demo.id, approvedById: demo.id, approvedAt: at, createdAt: at },
   })
   return 1
 }

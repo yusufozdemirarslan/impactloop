@@ -1,5 +1,7 @@
 # ImpactLoop UX Audit: Suggested Changes
 
+The PDF (`ux-audit-2026-10-27-one-pager.pdf`) is the October 27 deliverable. What was built afterwards is logged in the full report's implementation log (`ux-audit-2026-10-27.md`, Implementation log; D36).
+
 One-page summary for discussion · 27 October 2026 · Full report: ux-audit-2026-10-27.pdf (35 pages)
 
 **Scope.** An expert review by an AI agent, not user research. Six journeys (one also on a phone) for four assumed personas (HR business partner, manager, leader, first-time user), plus a heuristic review of 19 screens, gave 29 findings and 17 recommendations. Confidence is medium: leader, reviewer and admin screens, Ask answers and the result of each save were read from code.
@@ -28,10 +30,10 @@ These eight take about 9 developer-days. **How we'd know they worked:** a higher
 
 ## For discussion: where we need your advice
 
-1. **What ships before the competition?** The top three take about 5 developer-days. If evaluators come to the demo cold, should the first-run path (R-08) and the Team C explanation (R-07) go first?
-2. **Should a recorded check-in be editable (R-02)?** Same-day corrections with a visible history trade some finality for cleaner completion data.
-3. **Can you help us reach real users?** Our personas are assumptions. A first test could check the requirements' target: at least 8 of 10 testers restate a verdict, its confidence and next step after about 30 seconds.
+1. **What ships before the competition?** The top three take about 5 developer-days. If evaluators come to the demo cold, should the first-run path (R-08) and the Team C explanation (R-07) go first? *Answered by the implementation: all 17 recommendations were built after the audit (D36); the full report's implementation log lists each one's commits.*
+2. **Should a recorded check-in be editable (R-02)?** Same-day corrections with a visible history trade some finality for cleaner completion data. *Decided November 1, 2026 (`EXECUTION_PLAN.md` D38, D66): yes, on the same synthetic day. Anyone with the team in scope can undo an answer recorded in the app, then record it again; the earlier answer stays in the change history.*
+3. **Can you help us reach real users?** Our personas are assumptions. A first test could check the requirements' target: at least 8 of 10 testers restate a verdict, its confidence and next step after about 30 seconds. *Still open (November 2, 2026): the chosen route is moderated sessions with about 10 volunteers, with the same request to the Gallup sponsors in parallel (UX-10, D61); no session is recorded yet.*
 
 ---
 
-RICE = Reach × Impact × Confidence ÷ Effort. All four are our estimates, not usage data: Reach is the assumed share of monthly users affected, from the personas; Impact runs from 0.25 to 3; Confidence from 0.5 to 1.0; Effort is in developer-days. Ties go to more severe findings, then higher confidence. Audit of commit 40fad9e on synthetic data; nothing in the app was changed.
+RICE = Reach × Impact × Confidence ÷ Effort. All four are our estimates, not usage data: Reach is the assumed share of monthly users affected, from the personas; Impact runs from 0.25 to 3; Confidence from 0.5 to 1.0; Effort is in developer-days. Ties go to more severe findings, then higher confidence. Audit of commit 40fad9e on synthetic data; nothing in the app was changed (at audit time; implemented later, D36).

@@ -6,21 +6,58 @@
     background: var(--color-canvas);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    /* Light only: the palette is Gallup's, so browsers must not force-darken it. */
+    color-scheme: only light;
+    -webkit-tap-highlight-color: transparent;
+    /* Keyboard focus and in-page jumps stop 12 px below the sticky header and above the toast fixed 24 px from the
+       bottom, so neither covers the control that takes focus, such as Check-ins' Undo (WCAG 2.4.11). The phone header is
+       about 100 px tall, and taller where its actions take a row of their own (141 px on a 320 px phone with Log, E2E-13),
+       so the app measures it into --header-height (AppShell.tsx). A late check-in's confirmation takes five 21 px lines on
+       a 320 px phone: 24 + 24 + 105 = 153 px. */
+    scroll-padding-top: calc(var(--header-height, calc(var(--spacing) * 25)) + var(--spacing) * 3);
+    scroll-padding-bottom: calc(var(--spacing) * 40);
+  }
+  /* From 640 px the toast is 512 px wide: that confirmation takes two lines, and 120 px leaves room for three (111 px). */
+  @media (width >= 40rem) {
+    html {
+      scroll-padding-bottom: calc(var(--spacing) * 30);
+    }
+  }
+  /* On a computer the header is the 52 px nav alone; focus stops 24 px below it. */
+  @media (width >= 64rem) {
+    html {
+      scroll-padding-top: calc(var(--spacing) * 19);
+    }
   }
   body {
     margin: 0;
     background: var(--color-canvas);
-    font-size: 16px;
-    line-height: 1.5;
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
   }
+  /* Gallup's headline serif: semibold, at its natural spacing. */
   h1,
   h2,
   h3 {
     font-family: var(--font-serif);
+    font-weight: 600;
     color: var(--color-ink);
+    text-wrap: balance;
   }
   a {
     color: var(--color-brand-strong);
+  }
+  /* A quick second tap acts as a tap, never as double-tap zoom. */
+  a,
+  button,
+  select,
+  input,
+  label,
+  summary,
+  [role='tab'],
+  [role='switch'] {
+    touch-action: manipulation;
   }
   a:hover {
     text-decoration-line: underline;
@@ -32,34 +69,89 @@
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--color-brand-tint);
+    background: var(--color-brand-tint-strong);
+  }
+  /* Motion only ever explains a change; with reduced motion it stops altogether. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer components {
+  /* Gallup's kicker: 11 px tracked capitals above a title. */
   .eyebrow {
-    font-size: 11px;
+    font-size: var(--text-2xs);
+    line-height: var(--text-2xs--line-height);
     font-weight: 600;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--tracking-kicker);
     text-transform: uppercase;
-    color: var(--color-muted);
+    color: var(--color-ink-soft);
   }
   .tabular {
     font-variant-numeric: tabular-nums;
   }
+  /* Gallup's key-number treatment: a pale green band under the lower half of a display figure. It is one solid color
+     sized to the bottom 45 %, not a gradient from transparent: printed to PDF, that gradient's transparency is drawn
+     black by MuPDF-based viewers such as SumatraPDF (K9). */
+  .highlight {
+    background: linear-gradient(var(--color-brand-tint-strong), var(--color-brand-tint-strong)) left bottom / 100% 45% no-repeat;
+  }
+}
+
+/* Printed pages keep 12 mm margins on whatever paper the printer holds, Letter or A4. */
+@page {
+  margin: 12mm;
 }
 
 @media print {
+  /* Every text size and space in the app is in rem, so a smaller root scales them together: body text prints at 9 pt and
+     the smallest captions at 6.75 pt. The leadership summary takes two pages at this size; type small enough to fit it on
+     one would be too small to read (UX-05, D74 in EXECUTION_PLAN.md). */
+  html {
+    font-size: 12px;
+  }
   .no-print {
     display: none !important;
   }
-  body {
-    font-size: 12px;
+  /* The leadership summary prints as its own document: its sheet carries the synthetic-data label and closes with its
+     own note, so the app's footer stays off it. Other screens keep the footer, their only printed synthetic-data label. */
+  body:has(.print-page) footer {
+    display: none;
   }
   .print-page {
     box-shadow: none !important;
     border: none !important;
     max-width: none !important;
     padding: 0 !important;
+    /* Its chart key, tinted chips and highlighted figures are drawn with backgrounds, which browsers leave out of print. */
+    print-color-adjust: exact;
+  }
+  /* Recharts sizes a chart once, on screen, and print layout runs no script, so a chart drawn wider than its printed
+     column would run past it. It shrinks to fit instead (never grows), and its SVG keeps its proportions through its
+     viewBox, labels included. The chart sits in a zero-width box inside ResponsiveContainer, which takes the column's
+     width here so the chart has something to fit. */
+  .recharts-responsive-container > div {
+    width: 100% !important;
+    height: auto !important;
+  }
+  .recharts-wrapper {
+    max-width: 100%;
+    height: auto !important;
+  }
+  .recharts-wrapper > .recharts-surface {
+    height: auto !important;
+  }
+  /* The chart's box keeps its on-screen height, which would leave a gap under a chart that shrank; it takes the
+     drawing's height instead. The chart's own height is fixed (charts.tsx), so a resize under print media, which does
+     run script, redraws it at that height and never measures this box (B18). */
+  .recharts-responsive-container {
+    height: auto !important;
   }
 }

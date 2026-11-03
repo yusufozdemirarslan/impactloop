@@ -1,16 +1,19 @@
 // Leadership summaries (FR-12): facts from the rules, connecting wording drafted by the AI (or a
 // rule-based template), editable and rechecked, frozen on approval, viewable and downloadable.
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { Router } from 'express'
 import { z } from 'zod'
 import { quarterById } from '../../shared/calendar'
 import { formatDate } from '../../shared/dates'
-import { BANNED_PHRASES, outcomeDef, SYNTHETIC_NOTICE, VERDICT_LABELS, type Confidence, type VerdictLabel } from '../../shared/domain'
+import { BANNED_PHRASES, outcomeDef, PLAYBOOK_MIN, SYNTHETIC_NOTICE, VERDICT_LABELS, type Confidence, type VerdictLabel } from '../../shared/domain'
 import { andList, formatChange } from '../../shared/format'
 import { requireRole } from '../auth'
-import { summaryFacts, type SummaryFacts } from '../analysis/reports'
-import { collectNumbers, overstates, teamsNamed } from '../agent/check'
+import { readSummaryFacts, storeSummaryFacts, summaryFacts, type SummaryFacts } from '../analysis/reports'
+import { overstates, teamsNamed } from '../agent/check'
 import type { Services } from '../services'
 import { userOf } from '../services'
+import { appNow, onAppDate } from '../services/clock'
 
 export const WORDING_KEYS = ['intro', 'results', 'caveats', 'closing'] as const
 export type Wording = Record<(typeof WORDING_KEYS)[number], string>
@@ -30,7 +33,6 @@ export function templateWording(f: SummaryFacts): Wording {
 /** Rechecks connecting wording (FR-12): no team or person names, no money, no numbers outside the facts, no causal words. */
 export async function checkWording(s: Pick<Services, 'db'>, w: Wording, facts: SummaryFacts): Promise<string[]> {
   const problems: string[] = []
-  const numbers = [...collectNumbers(facts)]
   const people = (await s.db.user.findMany({ select: { name: true } })).flatMap((u) => u.name.split(/\s+/)).filter((n) => n.length > 2)
   for (const key of WORDING_KEYS) {
     const text = typeof w[key] === 'string' ? w[key] : ''
@@ -42,12 +44,81 @@ export async function checkWording(s: Pick<Services, 'db'>, w: Wording, facts: S
     if (/[$€£]|\b(dollars?|usd|eur|cost|budget|roi|return on investment|savings?)\b/i.test(text)) problems.push(`${where}: summaries show no money figures.`)
     for (const b of BANNED_PHRASES) if (new RegExp(`\\b${b}\\b`, 'i').test(text)) problems.push(`${where}: avoid causal wording ("${b}").`)
     if (overstates(text)) problems.push(`${where}: results are not proof.`)
-    for (const m of text.replace(/\bQ[1-4]\s+\d{4}\b/g, ' ').replace(/\b(19|20)\d{2}\b/g, ' ').matchAll(/\d+(?:\.\d+)?/g)) {
-      const n = Number(m[0])
-      if (n > 12 && !numbers.some((a) => Math.abs(a - n) < 0.051 || Math.abs(a * 100 - n) < 0.6)) problems.push(`${where}: ${m[0]} is not one of the summary's figures.`)
-    }
+    problems.push(...figureProblems(where, text, facts))
   }
   return [...new Set(problems)]
+}
+
+// ---------------------------------------------------------------- numbers in the wording (FR-12, D126)
+const UNIT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen']
+const TEN_WORDS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
+/** A number written as words, "three" or "twenty-four". */
+const NUMBER_WORD = new RegExp(`\\b(?:(${TEN_WORDS.join('|')})(?:[-\\s](${UNIT_WORDS.slice(1, 10).join('|')}))?|(${UNIT_WORDS.join('|')}))\\b`, 'gi')
+/** A number written in digits, with its sign, decimals and a following percent or point unit, which make it a value. */
+const DIGITS = /(?<!\w)([+−-])?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(\s*(?:%|percent\b|pp\b|percentage points?\b|points?\b))?/gi
+/** A range of values with the unit written once ("89–97%"), so its first end reads as a value too. */
+const RANGE = /(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)(\s*(?:%|percent\b|pp\b))/gi
+/** Nouns that make "one" a count ("one team", "one of the teams", "one mixed result"), not "each one" or "one-page". */
+const COUNTED = /^(?:teams?|types?|interventions?|units?|sites?|cent(?:er|re)s?|departments?|functions?|verdicts?|results?|improvements?|declines?|members?|employees?|people|persons?|managers?|check-ins?|groups?)$/i
+const MONTH_DAY = /\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+\d{1,2}(?:,\s*\d{4})?/g
+const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Numbers that are no counts or figures: quarters, Q12 items, tiers, dates, years, entry ids and the privacy minimum. */
+const withoutLabels = (text: string) =>
+  text
+    .replace(RANGE, '$1$3 to $2$3')
+    .replace(/\bQ[1-4](?:\s+'?\d{2,4})?\b/g, ' ')
+    .replace(/\b\d{4}\s*Q[1-4]\b/g, ' ')
+    .replace(/\bQ(?:0\d|1[0-2])\b/g, ' ')
+    .replace(/\bTiers?\s+[1-3](?:\s*(?:,|and|or|to)\s*[1-3])*\b/gi, ' ')
+    .replace(MONTH_DAY, ' ')
+    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
+    .replace(/\b(?:19|20)\d{2}\b/g, ' ')
+    .replace(/\bIL-\d+\b/g, ' ')
+    .replace(/\b(?:at least|fewer than|less than|under|below|minimum of)\s+(?:4|four)\b/gi, ' ')
+
+/** The numbers a sentence states: a count (a whole number written plainly, or in words) or a value (a share, a change). */
+function statedNumbers(text: string) {
+  const out: { raw: string; n: number; count: boolean }[] = []
+  for (const m of text.matchAll(DIGITS)) out.push({ raw: m[0].trim(), n: Number(`${m[2].replace(/,/g, '')}${m[3] ?? ''}`), count: !m[1] && !m[3] && !m[4] })
+  for (const m of text.matchAll(NUMBER_WORD)) {
+    const word = (m[1] ?? m[3]).toLowerCase()
+    const n = m[3] ? UNIT_WORDS.indexOf(word) : (TEN_WORDS.indexOf(word) + 2) * 10 + (m[2] ? UNIT_WORDS.indexOf(m[2].toLowerCase()) : 0)
+    // "One" counts only before what it counts, within three words.
+    if (n === 1 && !(text.slice(m.index! + m[0].length).match(/[A-Za-z][A-Za-z-]*/g) ?? []).slice(0, 3).some((w) => COUNTED.test(w))) continue
+    out.push({ raw: m[0], n, count: true })
+  }
+  return out
+}
+
+/**
+ * Numbers in connecting wording (FR-12) must be the summary's own figures as it shows them, so no edit or drafted
+ * sentence states what the facts hide. A count below 4 is never a figure (D26), in digits or words. A count in a sentence
+ * that names intervention types must be one of the counts shown for those types: a type whose verdict counts are hidden
+ * (B04) shows only its teams started and carried out. Shares, changes and turnover must match a figure as shown (D126).
+ */
+function figureProblems(where: string, text: string, f: SummaryFacts) {
+  const present = (ns: (number | null | undefined)[]) => ns.filter((n): n is number => typeof n === 'number')
+  const typeCounts = (t: SummaryFacts['byType'][number]) => present([t.started, t.completedTeams, t.verdictTeams, ...(t.counts ? Object.values(t.counts) : []), t.outcomeChange?.teams])
+  const counts = present([f.teamsCovered, f.started, f.startedTeams, ...f.verdictCounts.map((v) => v.teams), ...f.completion.map((c) => c.teams), ...f.followThrough.map((u) => u.teams), ...f.byType.flatMap(typeCounts)])
+  const values = present([...f.turnoverByQuarter.map((p) => p.value), ...f.byType.map((t) => (t.outcomeChange ? Math.abs(t.outcomeChange.value) : null))])
+  const shares = present(f.followThrough.flatMap((u) => [u.onTimeShare, u.carriedOutShare]))
+  const isFigure = (n: number) => [...counts, ...values].some((a) => Math.abs(a - n) < 0.051) || shares.some((a) => Math.abs(a * 100 - n) < 0.6)
+  // The summary's own units and types, counted as such ("the four sites", "five intervention types"), are no figures.
+  const asWritten = (n: number) => `${n}${n < UNIT_WORDS.length ? `|${UNIT_WORDS[n]}` : ''}`
+  const ownCounts = [new RegExp(`\\b(?:${asWritten(f.units.length)})\\s+(?:sites?|cent(?:er|re)s?|units?)\\b`, 'gi'), new RegExp(`\\b(?:${asWritten(f.byType.length)})\\s+(?:intervention\\s+)?types?\\b`, 'gi')]
+  const problems: string[] = []
+  for (const sentence of text.split(/(?<=[.!?;])\s+/)) {
+    const named = f.byType.filter((t) => new RegExp(`\\b${escapeRe(t.type)}\\b`, 'i').test(sentence))
+    const rest = withoutLabels(ownCounts.reduce((s, re) => s.replace(re, ' '), named.reduce((s, t) => s.replace(new RegExp(`\\b${escapeRe(t.type)}\\b`, 'gi'), ' '), sentence)))
+    for (const { raw, n, count } of statedNumbers(rest)) {
+      if (count && n > 0 && n < PLAYBOOK_MIN) problems.push(`${where}: ${raw} is a count below 4, and summaries show no count that small.`)
+      else if (count && named.length) {
+        if (!named.some((t) => typeCounts(t).includes(n))) problems.push(`${where}: ${raw} is not one of the figures shown for ${andList(named.map((t) => t.type))}.`)
+      } else if (count ? !counts.includes(n) : !isFigure(n)) problems.push(`${where}: ${raw} is not one of the summary's figures.`)
+    }
+  }
+  return problems
 }
 
 async function draftWording(s: Services, facts: SummaryFacts): Promise<Wording> {
@@ -84,7 +155,8 @@ export function summaryRoutes(s: Services) {
     quarterLabel: quarterById(x.quarterId)!.label,
     units: JSON.parse(x.unitIds),
     status: x.status,
-    facts: JSON.parse(x.facts) as SummaryFacts,
+    // Facts stored before B04 leave the server, on screen and in the download, only as far as its rule allows.
+    facts: readSummaryFacts(x.facts),
     wording: JSON.parse(x.wording) as Wording,
     approvedAt: x.approvedAt,
     approvedBy: approver ?? null,
@@ -101,9 +173,11 @@ export function summaryRoutes(s: Services) {
     return { status: 200 as const, x, approver }
   }
 
+  // Newest request first, by id: requests are dated on the app's clock (UX-04), where a request made today can carry an
+  // earlier time of day than the example summary's noon stamp (R-08).
   r.get('/summaries', requireRole('hrbp', 'leader'), async (req, res) => {
     const user = userOf(req)
-    const list = await s.db.leadershipSummary.findMany({ where: user.role === 'hrbp' ? { requestedById: user.id } : { status: 'Approved' }, orderBy: { createdAt: 'desc' } })
+    const list = await s.db.leadershipSummary.findMany({ where: user.role === 'hrbp' ? { requestedById: user.id } : { status: 'Approved' }, orderBy: { id: 'desc' } })
     const loaded = await s.db.quarter.findMany({ where: { loaded: true }, orderBy: { id: 'desc' } })
     const names = new Map((await s.db.user.findMany({ select: { id: true, name: true } })).map((u) => [u.id, u.name]))
     res.json({ summaries: list.map((x) => view(x, x.approvedById ? names.get(x.approvedById) : null)), quarters: loaded.map((q) => ({ id: q.id, label: q.label })) })
@@ -120,7 +194,8 @@ export function summaryRoutes(s: Services) {
     const engine = await s.data.engineAsOf(quarterId)
     const facts = summaryFacts(engine, scope.unitIds, quarterId, await s.menuTypes())
     const wording = await draftWording(s, facts)
-    const x = await s.db.leadershipSummary.create({ data: { quarterId, unitIds: JSON.stringify(facts.units), status: 'Draft', facts: JSON.stringify(facts), wording: JSON.stringify(wording), requestedById: user.id } })
+    // Requested and approved on the app's clock, as the sheet shows both dates beside the app's date (UX-04).
+    const x = await s.db.leadershipSummary.create({ data: { quarterId, unitIds: JSON.stringify(facts.units), status: 'Draft', facts: storeSummaryFacts(facts), wording: JSON.stringify(wording), requestedById: user.id, createdAt: onAppDate(st.currentDate) } })
     await s.audit(user.id, 'request leadership summary', String(x.id), { quarterId })
     res.status(201).json(view(x))
   })
@@ -137,7 +212,7 @@ export function summaryRoutes(s: Services) {
     if (v.x.status === 'Approved') return void res.status(409).json({ error: 'Approved summaries are frozen.' })
     const parsed = z.object({ wording: z.object(Object.fromEntries(WORDING_KEYS.map((k) => [k, z.string().max(900)])) as Record<(typeof WORDING_KEYS)[number], z.ZodString>) }).safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: 'Only the connecting wording can be edited.' })
-    const problems = await checkWording(s, parsed.data.wording, JSON.parse(v.x.facts))
+    const problems = await checkWording(s, parsed.data.wording, readSummaryFacts(v.x.facts))
     if (problems.length) return void res.status(422).json({ error: 'The wording did not pass the check.', problems })
     const x = await s.db.leadershipSummary.update({ where: { id: v.x.id }, data: { wording: JSON.stringify(parsed.data.wording) } })
     await s.audit(userOf(req).id, 'edit leadership summary', String(x.id))
@@ -149,9 +224,9 @@ export function summaryRoutes(s: Services) {
     const v = await loadVisible(Number(req.params.id), user)
     if (v.status !== 200) return void res.status(v.status).json({ error: v.status === 404 ? 'No summary with that id.' : 'You cannot approve this summary.' })
     if (v.x.status === 'Approved') return void res.status(409).json({ error: 'Already approved.' })
-    const problems = await checkWording(s, JSON.parse(v.x.wording), JSON.parse(v.x.facts))
+    const problems = await checkWording(s, JSON.parse(v.x.wording), readSummaryFacts(v.x.facts))
     if (problems.length) return void res.status(422).json({ error: 'Fix the wording before approving.', problems })
-    const x = await s.db.leadershipSummary.update({ where: { id: v.x.id }, data: { status: 'Approved', approvedById: user.id, approvedAt: new Date() } })
+    const x = await s.db.leadershipSummary.update({ where: { id: v.x.id }, data: { status: 'Approved', approvedById: user.id, approvedAt: await appNow(s.db) } })
     // Every account holding the leader role, the all-roles demo account too (D35), so "Leaders have a notice" holds.
     await s.notify(await s.roleHolders('leader'), 'summary', `The ${quarterById(x.quarterId)!.label} leadership summary is approved and ready to read.`, '/summary')
     await s.audit(user.id, 'approve leadership summary', String(x.id))
@@ -175,7 +250,7 @@ export function summaryRoutes(s: Services) {
 // both charts as inline SVG and no script or outside file. A downloaded file cannot load the app's stylesheet, so it
 // carries the theme's token values; tests/unit/summary.test.ts keeps them equal to src/styles/theme.css.
 export const SUMMARY_COLORS = {
-  ink: '#2b2b2b',
+  ink: '#000000',
   'ink-soft': '#404040',
   muted: '#666666',
   line: '#e0e0e0',
@@ -186,14 +261,28 @@ export const SUMMARY_COLORS = {
   'brand-tint': '#f0f8f0',
   caution: '#8a4b00',
   'caution-tint': '#fcead9',
-  'chart-team': '#00754a',
+  'chart-team': '#008657',
   'chart-grid': '#e0e0e0',
-  'chart-improve': '#009d4e',
-  'chart-neutral': '#bbbbbb',
-  'chart-mixed': '#d98a2b',
+  'chart-improve': '#008657',
+  'chart-neutral': '#929292',
+  'chart-mixed': '#d96931',
   'chart-decline': '#c61717',
 } as const
-export const SUMMARY_FONTS = { sans: "'Inter Variable', Arial, Helvetica, system-ui, sans-serif", serif: "'Source Serif 4 Variable', Charter, 'Bitstream Charter', Cambria, serif" } as const
+export const SUMMARY_FONTS = { sans: "'Archivo Variable', 'Segoe UI', Arial, Helvetica, sans-serif", serif: "'Source Serif 4 Variable', Charter, 'Bitstream Charter', Cambria, serif" } as const
+/**
+ * The two latin font files the screen loads (src/main.tsx; index.html preloads them): Archivo's weight axis and Source
+ * Serif 4's optical-size cut. The download embeds them as base64, so it keeps the theme's fonts offline and on machines
+ * without them, with the stacks' system fonts after them (CNT-11). Both are OFL, which allows embedding the unmodified
+ * files. Read once, when the server starts: about 157 KB of fonts, 210 KB as base64.
+ */
+export const SUMMARY_FONT_FILES = {
+  'Archivo Variable': { file: '@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2', weights: '100 900' },
+  'Source Serif 4 Variable': { file: '@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2', weights: '200 900' },
+} as const
+const fromPackages = createRequire(import.meta.url)
+const FONT_FACES = Object.entries(SUMMARY_FONT_FILES)
+  .map(([family, f]) => `@font-face{font-family:'${family}';font-style:normal;font-weight:${f.weights};font-display:swap;src:url(data:font/woff2;base64,${readFileSync(fromPackages.resolve(f.file)).toString('base64')}) format('woff2-variations')}`)
+  .join('')
 const C = SUMMARY_COLORS
 /** The screen's wording for the four figures (COUNT_LABEL in LeadershipSummaryPage.tsx). */
 const COUNT_LABEL: Record<VerdictLabel, string> = { 'Meaningful improvement': 'teams with a meaningful improvement', 'No meaningful change': 'teams with no meaningful change', 'Mixed result': 'teams with a mixed result', Decline: 'teams with a decline' }
@@ -208,39 +297,49 @@ const teamFigure = (n: number | null) => (n === null ? '<span class="muted">Fewe
 const share = (v: number | null) => (v === null ? '<span class="muted">None yet</span>' : `${Math.round(v * 100)}%`)
 const words = (text: string, quiet = false) => (text ? `<p class="${quiet ? 'quiet' : 'words'}">${esc(text)}</p>` : '')
 
-const CSS = `body{margin:24px auto;max-width:960px;padding:0 16px;background:${C.canvas};color:${C.ink};font-family:${SUMMARY_FONTS.sans};font-size:14px;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-h1,h2{margin:0;font-family:${SUMMARY_FONTS.serif};font-weight:400;color:${C.ink}}h1{margin-top:8px;font-size:34px;line-height:1.1}h2{font-size:22px;line-height:1.2}p{margin:0}
-header{padding-bottom:24px;border-bottom:3px solid ${C.ink}}section{padding:32px 0;break-inside:avoid}.rule{border-top:1px solid ${C.line}}
-.counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;border-bottom:1px solid ${C.line}}
-.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
-.eyebrow{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${C['brand-strong']}}
-.tag{padding:1px 6px;border:1px solid ${C['line-strong']};border-radius:2px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${C.muted}}
-.lede{margin-top:8px;color:${C['ink-soft']}}.status{margin-top:16px;font-size:13px;color:${C['ink-soft']}}
-.chip{display:inline-block;margin-right:12px;padding:2px 8px;border-radius:2px;font-size:12px;font-weight:600}.brand{background:${C['brand-tint']};color:${C['brand-strong']}}.neutral{background:${C.surface};color:${C['ink-soft']}}.caution{background:${C['caution-tint']};color:${C.caution}}
-.big{font-family:${SUMMARY_FONTS.serif};font-size:44px;font-weight:300;line-height:1;font-variant-numeric:tabular-nums}.few{display:flex;align-items:flex-end;height:44px;font-family:${SUMMARY_FONTS.serif};font-size:19px;line-height:1.2;color:${C.muted}}.label{margin-top:8px;font-size:13px;color:${C['ink-soft']}}
-.words{font-size:16px}.quiet{color:${C['ink-soft']}}h2+.words,h2+.quiet{margin-top:12px}.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}.cols>div{min-width:0}
-table{width:100%;margin-top:16px;border-collapse:collapse;font-size:13px}.scroll{overflow-x:auto;margin-top:20px}.scroll table{min-width:640px;margin-top:0}
-th{padding:8px 12px 8px 0;border-bottom:1px solid ${C.line};text-align:left;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:${C.muted}}td{padding:8px 12px 8px 0;border-bottom:1px solid ${C.line};vertical-align:top}
-.num{text-align:right;font-variant-numeric:tabular-nums}.soft{color:${C['ink-soft']}}.muted{color:${C.muted}}.ink{color:${C.ink}}.sub{display:block;font-size:11px;color:${C.muted}}.note{margin-top:12px;font-size:12px;color:${C.muted}}.empty{margin-top:16px;font-size:13px;color:${C['ink-soft']}}
-.key{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:16px;font-size:12px;color:${C['ink-soft']}}.key i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:1px;vertical-align:-1px}
-.chart{display:block;width:100%;height:auto;margin-top:8px}.ends{display:flex;justify-content:space-between;gap:16px;margin-top:4px;font-size:12px;color:${C.muted};font-variant-numeric:tabular-nums}
-ul{margin:16px 0 0;padding-left:20px;font-size:13px;color:${C['ink-soft']}}li+li{margin-top:8px}footer p{margin-top:16px;font-size:11px;color:${C.muted}}
-@media (max-width:767px){.counts{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}}@media print{body{margin:0;max-width:none;font-size:12px}section{padding:16px 0}}`
+// Sizes are in rem, so one root size scales the printed page, as on the screen's print (src/styles/global.css): on screen
+// the root is the browser's 16 px and the sizes match the screen's. Rules and borders stay in px. Printed, it takes two
+// pages with no section split across them (UX-05): Letter or A4, 12 mm margins, a 12 px root, half the section padding,
+// both paired sections side by side, and table rows closed up.
+const CSS = `${FONT_FACES}
+body{margin:1.5rem auto;max-width:60rem;padding:0 1rem;background:${C.canvas};color:${C.ink};font-family:${SUMMARY_FONTS.sans};font-size:.875rem;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2{margin:0;font-family:${SUMMARY_FONTS.serif};font-weight:600;color:${C.ink}}h1{margin-top:.5rem;font-size:2.4375rem;line-height:1.1}h2{font-size:1.5rem;line-height:1.2}p{margin:0}
+header{padding-bottom:1.5rem;border-bottom:3px solid ${C.ink}}section{padding:2rem 0;break-inside:avoid}.rule{border-top:1px solid ${C.line}}
+.counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.5rem;border-bottom:1px solid ${C.line}}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem}
+.eyebrow{font-size:.6875rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:${C['brand-strong']}}
+.tag{padding:1px .375rem;border:1px solid ${C['line-strong']};border-radius:2px;font-size:.6875rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:${C.muted}}
+.lede{margin-top:.5rem;color:${C['ink-soft']}}.status{margin-top:1rem;font-size:.875rem;color:${C['ink-soft']}}
+.chip{display:inline-block;margin-right:.75rem;padding:.125rem .5rem;border-radius:2px;font-size:.75rem;font-weight:600}.brand{background:${C['brand-tint']};color:${C['brand-strong']}}.neutral{background:${C.surface};color:${C['ink-soft']}}.caution{background:${C['caution-tint']};color:${C.caution}}
+.big{font-family:${SUMMARY_FONTS.serif};font-size:3.25rem;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}.few{display:flex;align-items:flex-end;height:3.25rem;font-family:${SUMMARY_FONTS.serif};font-size:1.25rem;line-height:1.2;color:${C.muted}}.label{margin-top:.5rem;font-size:.875rem;color:${C['ink-soft']}}
+.words{font-size:1rem}.quiet{color:${C['ink-soft']}}h2+.words,h2+.quiet{margin-top:.75rem}.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2.5rem}.cols>div{min-width:0}
+table{width:100%;margin-top:1rem;border-collapse:collapse;font-size:.875rem}.scroll{overflow-x:auto;margin-top:1.25rem}.scroll table{min-width:40rem;margin-top:0}
+th{padding:.5rem .75rem .5rem 0;border-bottom:1px solid ${C.ink};text-align:left;font-size:.75rem;font-weight:600;color:${C.ink}}td{padding:.5rem .75rem .5rem 0;border-bottom:1px solid ${C.line};vertical-align:top}
+.num{text-align:right;font-variant-numeric:tabular-nums}.soft{color:${C['ink-soft']}}.muted{color:${C.muted}}.ink{color:${C.ink}}.sub{display:block;font-size:.6875rem;color:${C.muted}}.note{margin-top:.75rem;font-size:.75rem;color:${C.muted}}.empty{margin-top:1rem;font-size:.875rem;color:${C['ink-soft']}}
+.key{display:flex;flex-wrap:wrap;gap:.25rem 1rem;margin-top:1rem;font-size:.75rem;color:${C['ink-soft']}}.key i{display:inline-block;width:.625rem;height:.625rem;margin-right:.375rem;border-radius:1px;vertical-align:-1px}
+.chart{display:block;width:100%;height:auto;margin-top:.5rem}.ends{display:flex;justify-content:space-between;gap:1rem;margin-top:.25rem;font-size:.75rem;color:${C.muted};font-variant-numeric:tabular-nums}
+ul{margin:1rem 0 0;padding-left:1.25rem;font-size:.875rem;color:${C['ink-soft']}}li+li{margin-top:.5rem}footer p{margin-top:1rem;font-size:.6875rem;color:${C.muted}}
+@media (max-width:767px){.counts{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}}
+@page{margin:12mm}@media print{html{font-size:12px}body{margin:0;max-width:none;padding:0}header{padding-bottom:1rem}section{padding:1rem 0}.counts{grid-template-columns:repeat(4,minmax(0,1fr))}.cols{grid-template-columns:repeat(2,minmax(0,1fr))}td{padding-top:.375rem;padding-bottom:.375rem}}`
 
 /** One row of the results table, as on the screen (ResultRow). */
 function resultRow(t: SummaryFacts['byType'][number]) {
   const recommendation = t.recommendation ? `<span class="chip ${RECOMMENDATION_TONE[t.recommendation]}">${esc(t.recommendation)}</span>` : '<span class="muted">None yet</span>'
   const name = `<td><strong>${esc(t.type)}</strong></td>`
-  if (!t.counts) return `<tr>${name}<td colspan="3" class="muted">${t.verdictTeams === null ? 'Fewer than 4 teams with a verdict' : 'Not shown, so smaller groups cannot be worked out'}</td><td>${recommendation}</td></tr>`
+  // Only a type with verdicts from at least 4 teams gets a recommendation; its counts show only when each covers at
+  // least 4 teams (B04), its tiers, outcome change and recommendation either way.
+  if (!t.recommendation) return `<tr>${name}<td colspan="3" class="muted">Fewer than 4 teams with a verdict</td><td>${recommendation}</td></tr>`
   const counts = t.counts
-  const verdicts = VERDICT_LABELS.filter((l) => counts[l] > 0)
-    .map((l) => `${counts[l]} ${l.toLowerCase()}`)
-    .join(', ')
+  const verdicts = counts
+    ? `${VERDICT_LABELS.filter((l) => counts[l] > 0)
+        .map((l) => `${counts[l]} ${l.toLowerCase()}`)
+        .join(', ')}${t.verdictTeams !== null ? `<span class="sub">from ${t.verdictTeams} teams</span>` : ''}`
+    : '<span class="muted">Not shown, so smaller groups cannot be worked out</span>'
   const confidences = [...t.confidences].sort((a, b) => CONFIDENCE_ORDER.indexOf(a) - CONFIDENCE_ORDER.indexOf(b))
-  const tiers = t.tiers.length === 1 ? `Tier ${t.tiers[0]}` : `Tiers ${andList(t.tiers.map(String))}`
+  const tiers = t.tiers.length === 0 ? '' : t.tiers.length === 1 ? `Tier ${t.tiers[0]}` : `Tiers ${andList(t.tiers.map(String))}`
   const oc = t.outcomeChange
   const change = oc ? `${esc(formatChange(oc.value, outcomeDef(oc.measure)?.decimals ?? 1, oc.unit))}<span class="sub">${esc(oc.name.toLowerCase())}</span>` : '<span class="muted">Fewer than 4 Tier 3 teams</span>'
-  return `<tr>${name}<td class="soft">${verdicts}${t.verdictTeams !== null ? `<span class="sub">from ${t.verdictTeams} teams</span>` : ''}</td><td class="soft">${tiers}${confidences.length ? `<span class="sub">${andList(confidences)} confidence</span>` : ''}</td><td class="num">${change}</td><td>${recommendation}</td></tr>`
+  return `<tr>${name}<td class="soft">${verdicts}</td><td class="soft">${tiers}${confidences.length ? `<span class="sub">${andList(confidences)} confidence</span>` : ''}</td><td class="num">${change}</td><td>${recommendation}</td></tr>`
 }
 
 /** Verdicts per type as stacked bars, like the screen's VerdictBars: verdict colors and a whole-number axis. */
@@ -335,7 +434,7 @@ export function renderSummaryHtml(doc: { quarterLabel: string; units: string[]; 
       : `Fewer than 4 teams started an intervention by the end of ${doc.quarterLabel}`
   const status =
     doc.status === 'Approved'
-      ? `<span class="chip brand">Approved · frozen</span>Approved ${esc(day(doc.approvedAt))}${doc.approvedBy ? ` by ${esc(doc.approvedBy)}` : ''}`
+      ? `<span class="chip brand">Frozen</span>Approved ${esc(day(doc.approvedAt))}${doc.approvedBy ? ` by ${esc(doc.approvedBy)}` : ''}`
       : `<span class="chip caution">Draft · ready for approval</span>Requested ${esc(day(doc.createdAt))}`
   const counts = f.verdictCounts.map((v) => `<div>${v.teams === null ? '<p class="few">Fewer than 4</p>' : `<p class="big">${v.teams}</p>`}<p class="label">${COUNT_LABEL[v.label]}</p></div>`).join('')
   const shownCompletion = f.completion.filter((c) => c.teams !== null).map((c) => `${c.teams} ${c.label.toLowerCase()}`)
@@ -347,7 +446,7 @@ export function renderSummaryHtml(doc: { quarterLabel: string; units: string[]; 
   const bars = f.byType.flatMap((t) => (t.counts ? [{ name: t.type, counts: t.counts }] : []))
   const verdictChart = bars.length
     ? `<div class="key">${VERDICT_LABELS.map((l) => `<span><i style="background:${VERDICT_FILL[l]}"></i>${l}</span>`).join('')}</div>${verdictBarsSvg(bars)}`
-    : '<p class="empty">No intervention type has verdicts from at least 4 teams yet.</p>'
+    : '<p class="empty">No intervention type has verdict counts of at least 4 teams each yet.</p>'
   const reported = f.turnoverByQuarter.flatMap((p) => (p.value === null ? [] : [{ label: p.label, value: p.value }]))
   const last = reported[reported.length - 1]
   const turnover = reported.length
@@ -363,7 +462,7 @@ export function renderSummaryHtml(doc: { quarterLabel: string; units: string[]; 
 <p class="status">${status}</p></header>
 <section aria-label="Verdict counts" class="counts">${counts}</section>
 <section>${words(doc.wording.intro)}</section>
-<section class="rule cols"><div><h2>What was tried and completed</h2><table><thead><tr><th>Intervention type</th><th class="num">Teams started</th><th class="num">Carried out</th></tr></thead><tbody>${tried}</tbody></table>${completion ? `<p class="note">${esc(completion)}</p>` : ''}</div><div><h2>Verdicts by intervention type</h2>${verdictChart}<p class="note">Verdicts per type, for types with verdicts from at least 4 teams.</p></div></section>
+<section class="rule cols"><div><h2>What was tried and completed</h2><table><thead><tr><th>Intervention type</th><th class="num">Teams started</th><th class="num">Carried out</th></tr></thead><tbody>${tried}</tbody></table>${completion ? `<p class="note">${esc(completion)}</p>` : ''}</div><div><h2>Verdicts by intervention type</h2>${verdictChart}<p class="note">Verdicts per type, where each count covers at least 4 teams and no smaller group can be worked out.</p></div></section>
 <section class="rule"><h2>What improved, what did not, and what to do next</h2>${words(doc.wording.results)}<div class="scroll"><table><thead><tr><th>Intervention type</th><th>Verdicts</th><th>Tiers · confidence</th><th class="num">Outcome change vs similar teams</th><th>Recommendation</th></tr></thead><tbody>${f.byType.map(resultRow).join('')}</tbody></table></div><p class="note">Tier 2 Before/after uses the team’s own baseline; Tier 3 Compared with similar teams. Outcome change is the average intended-outcome result of Tier 3 verdicts.</p></section>
 <section class="rule cols"><div><h2>Voluntary turnover by quarter</h2><p class="note">Average across reportable teams in these units, annualized.</p>${turnover}</div><div><h2>Follow-through by unit</h2><table><thead><tr><th>Unit</th><th class="num">Teams</th><th class="num">On-time check-ins</th><th class="num">Carried out</th></tr></thead><tbody>${follow}</tbody></table></div></section>
 <section class="rule"><h2>Main caveats</h2>${words(doc.wording.caveats, true)}<ul>${f.caveats.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></section>

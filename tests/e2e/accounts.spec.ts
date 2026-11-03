@@ -1,12 +1,23 @@
-// The one account in ACCOUNTS.md (D35): it signs in as the HR business partner of all four sites, asks a
-// question (verdict and chart), then opens every other role through "Demo role" and "Switch" in the top bar, each
-// with that role's home screen and limits, and signs out. Choosing a role alone changes nothing (F-14), a failed
-// switch keeps the current role and says why, and the header menus close on Escape (F-15).
+// The one account in ACCOUNTS.md (D35): it signs in as the HR business partner of all four sites, then opens every
+// other role through "Demo role" and "Switch" in the top bar, each with that role's home screen and limits, and signs
+// out; the account button names each role after the initials it shows (A11Y-03). Choosing a role alone changes nothing
+// (F-14), a failed switch keeps the current role and says why, and the header menus close on Escape (F-15). Its question
+// to Ask (verdict and chart) goes to the live model, in the full check only.
 import type { Page } from '@playwright/test'
-import { ACCOUNT, allowed, expect, signIn, signOut, test } from './fixtures'
+import { ACCOUNT, allowed, BELL, expect, signIn, signOut, test } from './fixtures'
 import { askQuestion, homeTeams } from './helpers'
 
 const VALUE: Record<string, string> = { 'HR business partner': 'hrbp', 'People manager': 'manager', Leader: 'leader', Reviewer: 'reviewer', Administrator: 'admin' }
+
+/**
+ * The account button's name starts with the initials it shows, then the account's name and the active role, so voice
+ * control finds it by what is on screen (WCAG 2.5.3, A11Y-03).
+ */
+async function expectAccountButton(page: Page, role: string) {
+  const button = page.getByRole('button', { name: /,\s/ }).first()
+  await expect(button).toHaveText('JE')
+  await expect(button).toHaveAccessibleName(`JE, ${ACCOUNT.jordan.name}, ${role}`)
+}
 
 /** Picks a role under "Demo role", applies it with "Switch" and waits for that role's home screen to load, with the role shown as chosen. */
 async function switchRole(page: Page, label: string, home: RegExp) {
@@ -16,6 +27,7 @@ async function switchRole(page: Page, label: string, home: RegExp) {
   await loaded
   await expect(page).toHaveURL(home)
   await expect(page.getByLabel('Demo role')).toHaveValue(VALUE[label])
+  await expectAccountButton(page, label)
 }
 
 const noAsk = async (page: Page) => expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Ask', exact: true })).toHaveCount(0)
@@ -23,20 +35,14 @@ const noAsk = async (page: Page) => expect(page.getByRole('navigation', { name: 
 test(`${ACCOUNT.jordan.name} holds every role: all 48 teams as HR business partner, then each other role`, async ({ page }) => {
   await signIn(page, 'jordan')
   await expect(page).toHaveURL(/\/$/)
+  await expectAccountButton(page, 'HR business partner')
   const demoRole = page.getByLabel('Demo role')
   await expect(demoRole.locator('option')).toHaveText(['HR business partner', 'People manager', 'Leader', 'Reviewer', 'Administrator'])
 
-  // HR business partner: every team, and Ask answers with a verdict and its chart.
+  // HR business partner: every team (Ask's answer is checked with the live model, below).
   const teams = await homeTeams(page)
   expect(teams).toHaveLength(48)
   for (const t of teams) expect(t).toMatch(/^Team [A-Z]{1,2}$/)
-  const { answer, json } = await askQuestion(page, 'Did the flexible hours pilot reduce absenteeism on Team QQ?')
-  expect(json.answerType).toBe('verdict')
-  await expect(answer.getByRole('heading', { name: 'No meaningful change', exact: true })).toBeVisible()
-  const chart = answer.getByRole('figure').first()
-  await expect(chart).toBeVisible()
-  await expect(chart.getByText('Start', { exact: true })).toBeVisible()
-  await expect(answer.getByText('Recommended next step')).toBeVisible()
 
   // People manager: Teams C and G only; the server refuses other teams whatever the screen shows.
   await switchRole(page, 'People manager', /\/$/)
@@ -103,8 +109,11 @@ test('a demo role applies only on "Switch", and header menus close on Escape', a
   const apply = page.getByRole('button', { name: 'Switch', exact: true })
   await expect(apply).toHaveCount(0)
   await demoRole.focus()
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('ArrowDown')
+  // On Windows and Linux, ArrowDown on a closed select changes its value; on macOS it opens the list instead.
+  if (process.platform !== 'darwin') {
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+  }
   await demoRole.selectOption({ label: 'Leader' })
   await expect(apply).toBeVisible()
   // Escape keeps the current role.
@@ -130,7 +139,7 @@ test('a demo role applies only on "Switch", and header menus close on Escape', a
   expect(switches).toEqual([])
 
   // Header menus: Escape closes and puts focus back on the button, Shift+Tab out closes, and a click outside still closes.
-  for (const menu of [page.getByRole('button', { name: /,\s/ }).first(), page.getByRole('button', { name: /notices$/i })]) {
+  for (const menu of [page.getByRole('button', { name: /,\s/ }).first(), page.getByRole('button', { name: BELL })]) {
     await menu.focus()
     await page.keyboard.press('Enter')
     await expect(menu).toHaveAttribute('aria-expanded', 'true')
@@ -181,4 +190,21 @@ test('a failed role switch keeps the current role and says why', async ({ page }
   // "Switch" is gone, so focus goes back to the select instead of falling to the page.
   await expect(demoRole).toBeFocused()
   await expect(page).toHaveURL(/\/$/)
+})
+
+test.describe('live model', { tag: '@live' }, () => {
+  // One retry, for an AI service failure. Any answer but a withheld one comes back from the cache on the retry (FR-19),
+  // so a wrong answer still fails; a withheld answer is not stored, so the retry asks again (the eval counts those).
+  test.describe.configure({ retries: 1 })
+
+  test('as HR business partner, Ask answers with a verdict and its chart', async ({ page }) => {
+    await signIn(page, 'jordan')
+    const { answer, json } = await askQuestion(page, 'Did the flexible hours pilot reduce absenteeism on Team QQ?')
+    expect(json.answerType).toBe('verdict')
+    await expect(answer.getByRole('heading', { name: 'No meaningful change', exact: true })).toBeVisible()
+    const chart = answer.getByRole('figure').first()
+    await expect(chart).toBeVisible()
+    await expect(chart.getByText('Start', { exact: true })).toBeVisible()
+    await expect(answer.getByText('Recommended next step')).toBeVisible()
+  })
 })

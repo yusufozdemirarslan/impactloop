@@ -1,10 +1,11 @@
 // Success metrics (PRD Section 10, R-11): a sign-in starts a measured visit; pages report verdict views, Log form
 // opens, list filters and first-run steps (POST /api/events), and the server records saves, check-ins, undos and Ask
-// verdict views itself. Every event is an audit-log row with no names, ids or free text, accepted only from HR
-// business partners and managers, and reviewers read the counts, never shares (GET /api/success-metrics).
+// verdict views itself. Every event is an audit-log row with no names, ids or free text, only the role it was sent in
+// (UX-21), accepted only from HR business partners and managers, and reviewers read the counts, never shares
+// (GET /api/success-metrics).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { CHECK_IN_RESPONSES, VERDICT_LABELS } from '../../shared/domain'
-import { FIRST_RUN_STEPS, INTERVENTION_VIEWS, METRIC_EVENTS } from '../../shared/metrics'
+import { FIRST_RUN_STEPS, INTERVENTION_VIEWS, METRIC_EVENTS, WORK_ROLES } from '../../shared/metrics'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 import { defaultScript, FakeLlm, final, reply, toolCall, type Script } from '../helpers/fake-llm'
 
@@ -87,7 +88,7 @@ describe('R-11 verdict views', () => {
     const row = await latest('verdict_viewed')
     expect(row.target).toBeNull()
     const { secondsSinceSignIn, ...rest } = detail(row)
-    expect(rest).toEqual({ source: 'detail', state: 'verdict', label: 'Meaningful improvement', tier: 3, visit: visit.hrbp })
+    expect(rest).toEqual({ source: 'detail', state: 'verdict', label: 'Meaningful improvement', tier: 3, role: 'hrbp', visit: visit.hrbp })
     expect(Number.isInteger(secondsSinceSignIn)).toBe(true)
     expect(secondsSinceSignIn).toBeGreaterThanOrEqual(0)
     expect(secondsSinceSignIn).toBeLessThanOrEqual(600)
@@ -97,7 +98,7 @@ describe('R-11 verdict views', () => {
     expect((await c.reviewer.patch('/api/reviewer-modes', { pauseVerdicts: true })).status).toBe(200)
     try {
       expect((await c.hrbp.post('/api/events', DETAIL_VIEW)).status).toBe(204)
-      expect(detail(await latest('verdict_viewed'))).toMatchObject({ source: 'detail', state: 'verdict', label: null, tier: 1, visit: visit.hrbp })
+      expect(detail(await latest('verdict_viewed'))).toMatchObject({ source: 'detail', state: 'verdict', label: null, tier: 1, role: 'hrbp', visit: visit.hrbp })
     } finally {
       expect((await c.reviewer.patch('/api/reviewer-modes', { pauseVerdicts: false })).status).toBe(200)
     }
@@ -119,7 +120,7 @@ describe('R-11 verdict views', () => {
     expect(card.assessment.label).toBe('Meaningful improvement')
     const row = await latest('verdict_viewed')
     expect(row.target).toBeNull()
-    expect(detail(row)).toMatchObject({ source: 'ask', state: card.assessment.state, label: card.assessment.label, tier: card.assessment.tier, visit: visit.manager })
+    expect(detail(row)).toMatchObject({ source: 'ask', state: card.assessment.state, label: card.assessment.label, tier: card.assessment.tier, role: 'manager', visit: visit.manager })
 
     // Reopening the conversation shows the same answer again: not a new view.
     const views = await count('verdict_viewed')
@@ -136,7 +137,7 @@ describe('R-11 verdict views', () => {
 describe('R-11 time to log', () => {
   it('times a save from the Log form opening in the same visit, with its device and whether the AI fill was used', async () => {
     expect((await c.manager.post('/api/events', { event: 'log_form_opened', device: 'phone' })).status).toBe(204)
-    expect(detail(await latest('log_form_opened'))).toEqual({ device: 'phone', visit: visit.manager })
+    expect(detail(await latest('log_form_opened'))).toEqual({ device: 'phone', role: 'manager', visit: visit.manager })
     expect((await c.manager.post('/api/interventions/parse', { description: 'Coaching on Team G from last Monday, checking in every four weeks.' })).status).toBe(200)
     // A refused save records nothing, and the corrected one is still timed from the opening.
     const saves = await count('log_saved')
@@ -146,19 +147,19 @@ describe('R-11 time to log', () => {
     const saved = await latest('log_saved')
     expect(saved.target).toBeNull()
     const { durationSeconds, ...rest } = detail(saved)
-    expect(rest).toEqual({ teamCount: 1, device: 'phone', aiFillUsed: true, visit: visit.manager })
+    expect(rest).toEqual({ teamCount: 1, device: 'phone', aiFillUsed: true, role: 'manager', visit: visit.manager })
     expect(Number.isInteger(durationSeconds)).toBe(true)
     expect(durationSeconds).toBeGreaterThanOrEqual(0)
     expect(durationSeconds).toBeLessThanOrEqual(60)
 
     // A second save with no new opening is counted but not timed.
     expect((await c.manager.post('/api/interventions', { ...COACHING_G, startDate: '2026-10-12' })).status).toBe(201)
-    expect(detail(await latest('log_saved'))).toEqual({ durationSeconds: null, teamCount: 1, device: null, aiFillUsed: false, visit: visit.manager })
+    expect(detail(await latest('log_saved'))).toEqual({ durationSeconds: null, teamCount: 1, device: null, aiFillUsed: false, role: 'manager', visit: visit.manager })
 
     // An HR business partner logging for two teams in one save, on a computer.
     expect((await c.hrbp.post('/api/events', { event: 'log_form_opened', device: 'desktop' })).status).toBe(204)
     expect((await c.hrbp.post('/api/interventions', { ...COACHING_G, teamIds: ['A', 'B'], type: 'Recognition routine', focusItem: 'Q04', outcome: 'productivity' })).status).toBe(201)
-    expect(detail(await latest('log_saved'))).toMatchObject({ teamCount: 2, device: 'desktop', aiFillUsed: false, visit: visit.hrbp })
+    expect(detail(await latest('log_saved'))).toMatchObject({ teamCount: 2, device: 'desktop', aiFillUsed: false, role: 'hrbp', visit: visit.hrbp })
   })
 
   it('never undoes a role switch or sign-out made while the AI fill waits on the model', async () => {
@@ -208,12 +209,12 @@ describe('R-11 check-ins', () => {
     expect(r.status).toBe(200)
     const recorded = await latest('checkin_recorded')
     expect(recorded.target).toBeNull()
-    expect(detail(recorded)).toEqual({ response: 'Partly done', late: r.json.late, device: 'phone', visit: visit.manager })
+    expect(detail(recorded)).toEqual({ response: 'Partly done', late: r.json.late, device: 'phone', role: 'manager', visit: visit.manager })
     const undone = await c.manager.post(`/api/check-ins/${id}/undo`, { device: 'desktop' })
     expect(undone.status).toBe(200)
     const row = await latest('checkin_undone')
     expect(row.target).toBeNull()
-    expect(detail(row)).toEqual({ response: 'Partly done', device: 'desktop', visit: visit.manager })
+    expect(detail(row)).toEqual({ response: 'Partly done', device: 'desktop', role: 'manager', visit: visit.manager })
 
     // An unknown or missing device is stored as null, never refused.
     expect((await c.manager.post(`/api/check-ins/${id}`, { response: 'Done as planned', device: 'tablet' })).status).toBe(200)
@@ -229,16 +230,33 @@ describe('R-11 list filters and first-run steps', () => {
       const r = await c.hrbp.post('/api/events', { event: 'interventions_filtered', view: 'verdicts', result: 'Meaningful improvement', type, searched: true })
       expect(r.status, type).toBe(204)
       const d = detail(await latest('interventions_filtered'))
-      expect(Object.keys(d).sort()).toEqual(['result', 'searched', 'type', 'view', 'visit'])
-      expect(d).toEqual({ view: 'verdicts', result: 'Meaningful improvement', type, searched: true, visit: visit.hrbp })
+      expect(Object.keys(d).sort()).toEqual(['result', 'role', 'searched', 'type', 'view', 'visit'])
+      expect(d).toEqual({ view: 'verdicts', result: 'Meaningful improvement', type, searched: true, role: 'hrbp', visit: visit.hrbp })
     }
   })
 
   it('records each first-run step', async () => {
     for (const step of FIRST_RUN_STEPS) {
       expect((await c.manager.post('/api/events', { event: 'first_run_step', step })).status, step).toBe(204)
-      expect(detail(await latest('first_run_step'))).toEqual({ step, visit: visit.manager })
+      expect(detail(await latest('first_run_step'))).toEqual({ step, role: 'manager', visit: visit.manager })
     }
+  })
+
+  it('records the role each event was sent in: the active one, after a switch too, and never who sent it', async () => {
+    const jordan = await app.as(EMAIL.hrbp)
+    const key = detail(await latest('sign-in')).visit
+    expect((await jordan.post('/api/events', SHOWN)).status).toBe(204)
+    expect(detail(await latest('first_run_step'))).toEqual({ step: 'shown', role: 'hrbp', visit: key })
+    // The same visit continues in the manager role (D35): its events say so, the ones the server records too.
+    expect((await jordan.post('/api/auth/role', { role: 'manager' })).status).toBe(200)
+    expect((await jordan.post('/api/events', DETAIL_VIEW)).status).toBe(204)
+    expect(detail(await latest('verdict_viewed'))).toMatchObject({ source: 'detail', role: 'manager', visit: key })
+    expect((await jordan.post('/api/events', { event: 'log_form_opened', device: 'desktop' })).status).toBe(204)
+    expect((await jordan.post('/api/interventions', { ...COACHING_G, startDate: '2026-10-05' })).status).toBe(201)
+    expect(detail(await latest('log_saved'))).toMatchObject({ teamCount: 1, device: 'desktop', role: 'manager', visit: key })
+    expect((await jordan.post('/api/auth/role', { role: 'hrbp' })).status).toBe(200)
+    expect((await jordan.post('/api/events', { event: 'interventions_filtered', view: 'all', result: 'all', type: 'all', searched: false })).status).toBe(204)
+    expect(detail(await latest('interventions_filtered'))).toEqual({ view: 'all', result: 'all', type: 'all', searched: false, role: 'hrbp', visit: key })
   })
 })
 
@@ -289,17 +307,20 @@ describe('R-11 what a page may send', () => {
     expect((await c.hrbp2.post('/api/events', SHOWN)).status).toBe(204)
   })
 
-  it('stores no names, ids or free text: only closed sets, numbers, booleans and visit keys', async () => {
+  it('stores no names, ids or free text: only closed sets, numbers, booleans, the sending role and visit keys', async () => {
     const menuTypes = (await app.db.menuOption.findMany({ select: { type: true } })).map((m) => m.type)
     const allowed = new Set<unknown>(['detail', 'ask', 'phone', 'desktop', 'all', 'Other', ...menuTypes, ...STATES, ...VERDICT_LABELS, ...CHECK_IN_RESPONSES, ...INTERVENTION_VIEWS, ...FIRST_RUN_STEPS])
+    const roles = new Set<unknown>(WORK_ROLES)
     const names = (await app.db.user.findMany({ select: { name: true } })).flatMap((u) => u.name.split(/\s+/))
     const rows = await app.db.auditLog.findMany({ where: { action: { in: [...METRIC_EVENTS] } } })
     // The tests above sent every kind of event.
     expect(new Set(rows.map((r) => r.action))).toEqual(new Set(METRIC_EVENTS))
     for (const row of rows) {
       expect(row.target, row.action).toBeNull()
+      // Every event names which of the two roles that send events it was sent in, and only that key holds a role.
+      expect(WORK_ROLES, row.action).toContain(detail(row).role)
       for (const [key, value] of Object.entries(detail(row))) {
-        const ok = value === null || typeof value === 'number' || typeof value === 'boolean' || (key === 'visit' ? UUID.test(String(value)) : allowed.has(value))
+        const ok = value === null || typeof value === 'number' || typeof value === 'boolean' || (key === 'visit' ? UUID.test(String(value)) : key === 'role' ? roles.has(value) : allowed.has(value))
         expect(ok, `${row.action} ${key}: ${JSON.stringify(value)}`).toBe(true)
       }
       expect(row.detail).not.toMatch(/IL-\d+|Team [A-Z]{1,2}\b/)
@@ -329,8 +350,29 @@ describe('R-11 reviewer figures', () => {
     const r = await reviewer.get('/api/success-metrics')
     expect(r.status).toBe(200)
     // Two work sign-ins: the reviewer's own sign-in and the one with no visit key are left out.
-    expect(r.json.activation).toEqual({ signIns: 2, openedVerdict: 1, within10Minutes: 1, verdictsOpened: 1, fromDetail: 1, fromAsk: 0, improvements: 1 })
-    expect(r.json.filters).toEqual({ listViews: 1, withResult: 1, improvements: 1, searched: 1 })
+    expect(r.json.activation).toEqual({
+      signIns: 2,
+      openedVerdict: 1,
+      within10Minutes: 1,
+      verdictsOpened: 1,
+      fromDetail: 1,
+      fromAsk: 0,
+      improvements: 1,
+      byRole: [
+        { role: 'hrbp', verdictsOpened: 1 },
+        { role: 'manager', verdictsOpened: 0 },
+      ],
+    })
+    expect(r.json.filters).toEqual({
+      listViews: 1,
+      withResult: 1,
+      improvements: 1,
+      searched: 1,
+      byRole: [
+        { role: 'hrbp', listViews: 1, improvements: 1 },
+        { role: 'manager', listViews: 0, improvements: 0 },
+      ],
+    })
     expect(r.json.firstRun).toEqual(FIRST_RUN_STEPS.map((step) => ({ step, signIns: step === 'shown' ? 1 : 0 })))
     expect(r.json.logging).toEqual({
       saves: 0,

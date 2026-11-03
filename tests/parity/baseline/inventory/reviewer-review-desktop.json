@@ -1,0 +1,162 @@
+[
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Skip to content",
+  "attributes": {
+   "href": "#main"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Help",
+  "attributes": {
+   "href": "/library",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Demo role",
+  "attributes": {},
+  "value": "reviewer",
+  "options": [
+   "hrbp = HR business partner",
+   "manager = People manager",
+   "leader = Leader",
+   "reviewer = Reviewer",
+   "admin = Administrator"
+  ]
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "ImpactLoop home",
+  "attributes": {
+   "aria-label": "ImpactLoop home",
+   "href": "/review",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Playbook",
+  "attributes": {
+   "href": "/playbook",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Review queue",
+  "attributes": {
+   "aria-current": "page",
+   "href": "/review",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Data guide",
+  "attributes": {
+   "href": "/data-guide",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Library",
+  "attributes": {
+   "href": "/library",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Notices",
+  "attributes": {
+   "aria-label": "Notices",
+   "aria-expanded": "false"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "JE, Jordan Ellery, Reviewer",
+  "attributes": {
+   "aria-expanded": "false",
+   "aria-label": "JE, Jordan Ellery, Reviewer"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "tab",
+  "name": "Answers to review 0",
+  "attributes": {
+   "type": "button",
+   "role": "tab",
+   "id": "_r_0_-tab-queue",
+   "aria-selected": "true",
+   "aria-controls": "_r_0_",
+   "tabindex": "0"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "tab",
+  "name": "Risk register 11",
+  "attributes": {
+   "type": "button",
+   "role": "tab",
+   "id": "_r_0_-tab-risks",
+   "aria-selected": "false",
+   "aria-controls": "_r_0_",
+   "tabindex": "-1"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Check the risk register",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "switch",
+  "name": "Limit answers to descriptions",
+  "attributes": {
+   "type": "button",
+   "role": "switch",
+   "aria-checked": "false",
+   "aria-label": "Limit answers to descriptions"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "switch",
+  "name": "Pause verdicts",
+  "attributes": {
+   "type": "button",
+   "role": "switch",
+   "aria-checked": "false",
+   "aria-label": "Pause verdicts"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Withdraw an entry",
+  "attributes": {
+   "type": "button"
+  }
+ }
+]

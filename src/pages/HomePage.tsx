@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { AlertCircle, ArrowRight, Ban, ChevronDown, CircleHelp, ClipboardCheck, EyeOff, Tag, X } from 'lucide-react'
+import { AlertCircle, Ban, ChevronDown, ChevronRight, CircleHelp, ClipboardCheck, EyeOff, Tag, X } from 'lucide-react'
 import { screenForPath } from '../../shared/access'
+import { ATTENTION_KINDS } from '../../shared/attention'
 import type { DashboardDto, FirstRunStep, ShownAssessment, ShownIntervention, StartHereDto, TeamDashboardDto, UnitDashboardDto } from '../types'
 import { useApi } from '../lib/api'
 import { formatShortDate, pct, plural } from '../lib/format'
 import { track, useTrack } from '../lib/metrics'
+import { wholeDates } from '../lib/wholeDates'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, ButtonLink, Card, CardHeader, Chip, Container, Eyebrow, PageHeader, StatTile, TextLink } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
@@ -31,9 +33,9 @@ function Band({ label, title, to, cta }: { label: string; title: string; to: str
   return (
     <section aria-label={label} className="mt-14 bg-brand-deep text-on-dark">
       <Container className="grid grid-cols-1 items-center gap-x-10 gap-y-4 py-7 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <h2 className="max-w-3xl font-serif text-[24px] font-light leading-snug !text-on-dark sm:text-[28px]">{title}</h2>
+        <h2 className="max-w-3xl text-balance font-serif text-2xl font-semibold leading-snug !text-on-dark sm:text-3xl">{title}</h2>
         <ButtonLink to={to} variant="inverse" className="justify-self-start">
-          {cta} <ArrowRight className="h-4 w-4" aria-hidden />
+          {cta} <ChevronRight className="h-4 w-4" aria-hidden />
         </ButtonLink>
       </Container>
     </section>
@@ -49,16 +51,22 @@ function WorkHome({ d }: { d: TeamDashboardDto }) {
   return (
     <>
       <Container>
+        {/* A one-word kicker, as Gallup's are; the scope, which can name four units, is a quiet line under the lede (CNT-05). */}
         <PageHeader
-          eyebrow={`Home · ${user.scope}`}
+          eyebrow="Home"
           title={isHrbp ? 'Interventions across your units' : 'Your teams’ interventions'}
-          description={`Verdicts and follow-through as of the ${d.latestQuarter} results.`}
+          description={
+            <>
+              Verdicts and follow-through as of the {d.latestQuarter} results.
+              <span className="mt-1 block text-sm font-normal text-muted">{user.scope}</span>
+            </>
+          }
         />
         {d.startHere && <StartHere example={d.startHere} />}
         <KpiTiles d={d} paused={paused} />
       </Container>
       {user.canAsk && <Band label="Ask ImpactLoop" title="Did your last intervention make a difference?" to="/ask" cta="Ask a question" />}
-      <Container className="grid grid-cols-1 gap-8 pt-14 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <Container className="grid grid-cols-1 gap-8 pt-14 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
         <LatestResults recent={d.recent} />
         <NeedsAttention notices={d.notices} />
       </Container>
@@ -110,11 +118,11 @@ function StartHere({ example }: { example: StartHereDto }) {
     }
   }
   return (
-    <section ref={ref} aria-label="Start here" className="mb-10 rounded-sm border-l-[3px] border-l-brand bg-brand-tint px-5 py-5 sm:px-6">
+    <section ref={ref} aria-label="Start here" className="mb-10 border-l-3 border-l-brand bg-brand-tint px-5 py-5 sm:px-6">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <Eyebrow tone="brand">Start here</Eyebrow>
-          <h2 className="mt-1 font-serif text-[20px] leading-tight text-ink">Follow one example through ImpactLoop</h2>
+          <p className="text-xs font-semibold text-muted">Start here</p>
+          <h2 className="mt-1 font-serif text-xl leading-tight text-ink">Follow one example through ImpactLoop</h2>
         </div>
         <Button variant="ghost" size="sm" onClick={dismiss} className="shrink-0">
           <X className="h-4 w-4" aria-hidden /> <span className="sr-only sm:not-sr-only">Dismiss</span>
@@ -123,11 +131,11 @@ function StartHere({ example }: { example: StartHereDto }) {
       <ol className="mt-4 grid grid-cols-1 gap-x-8 gap-y-4 lg:grid-cols-3">
         {steps.map((s, i) => (
           <li key={s.to} className="flex gap-3">
-            <span className="font-serif text-[15px] leading-5 text-brand-strong" aria-hidden>
-              {String(i + 1).padStart(2, '0')}
+            <span className="font-serif text-lg font-semibold leading-5 text-ink-soft" aria-hidden>
+              {i + 1}
             </span>
             <span className="min-w-0">
-              <span className="block text-[13px] leading-5 text-ink-soft">{s.label}</span>
+              <span className="block text-sm leading-5 text-ink-soft">{s.label}</span>
               <TextLink to={s.to} className="mt-0.5" onClick={() => track({ event: 'first_run_step', step: s.step })}>
                 {s.link}
               </TextLink>
@@ -139,7 +147,8 @@ function StartHere({ example }: { example: StartHereDto }) {
   )
 }
 
-const NOTICE_ORDER = ['overdue', 'not-carried-out', 'completion-unknown', 'uncategorized']
+// Items list in the order of their reasons, overdue check-ins first, as the shared rule names them (UX-13).
+const NOTICE_ORDER: readonly string[] = ATTENTION_KINDS
 const NOTICE_LIMIT = 5
 const noticeRank = (kind: string) => {
   const i = NOTICE_ORDER.indexOf(kind)
@@ -150,7 +159,7 @@ function NoticeIcon({ kind }: { kind: string }) {
   if (kind === 'overdue') return <ClipboardCheck className="h-4 w-4 text-caution" aria-hidden />
   if (kind === 'not-carried-out') return <Ban className="h-4 w-4 text-caution" aria-hidden />
   if (kind === 'completion-unknown') return <CircleHelp className="h-4 w-4 text-caution" aria-hidden />
-  if (kind === 'uncategorized') return <Tag className="h-4 w-4 text-info" aria-hidden />
+  if (kind === 'uncategorized') return <Tag className="h-4 w-4 text-muted" aria-hidden />
   return <AlertCircle className="h-4 w-4 text-caution" aria-hidden />
 }
 
@@ -179,13 +188,13 @@ function NeedsAttention({ notices }: { notices: Notice[] }) {
         <ul className="divide-y divide-line">
           {shown.map((n) => (
             <li key={`${n.kind}-${n.interventionId}`}>
-              <Link to={href(n)} className="flex gap-3 px-6 py-4 text-ink no-underline hover:bg-surface-raised hover:no-underline">
+              <Link to={href(n)} className="flex gap-3 px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline active:bg-surface">
                 <span className="mt-0.5 shrink-0">
                   <NoticeIcon kind={n.kind} />
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{n.title}</span>
-                  <span className="mt-0.5 block text-[13px] leading-snug text-ink-soft">{n.text}</span>
+                  <span className="mt-0.5 block text-sm leading-snug text-ink-soft">{wholeDates(n.text)}</span>
                 </span>
               </Link>
             </li>
@@ -214,7 +223,8 @@ function LatestResults({ recent }: { recent: ShownIntervention[] }) {
           className="m-6"
           title="No results yet"
           text="Verdicts and early results appear here once an intervention has survey data from after its start."
-          action={user.screens.includes('log') ? <ButtonLink to="/log" size="sm">Log intervention</ButtonLink> : undefined}
+          // Secondary, as the header's Log intervention is the screen's one primary action (UX-25).
+          action={user.screens.includes('log') ? <ButtonLink to="/log" variant="secondary" size="sm">Log intervention</ButtonLink> : undefined}
         />
       ) : (
         <ul className="divide-y divide-line">
@@ -233,25 +243,25 @@ function ResultRow({ iv }: { iv: ShownIntervention }) {
     <li>
       <Link
         to={`/interventions/${iv.id}`}
-        className="grid gap-2 px-6 py-4 text-ink no-underline hover:bg-surface-raised hover:no-underline sm:grid-cols-[1fr_auto] sm:items-center sm:gap-4"
+        className="grid gap-2 px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline active:bg-surface sm:grid-cols-[1fr_auto] sm:items-center sm:gap-4"
       >
         <div className="min-w-0">
-          <Eyebrow>
+          <Eyebrow className="break-words">
             {iv.typeLabel} · {iv.teamName}
           </Eyebrow>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <VerdictBadge a={a} />
             <TierBadge a={a} />
           </div>
-          <p className="mt-1.5 text-[13px] text-ink-soft">Next step: {a.nextStep}</p>
+          <p className="mt-1.5 text-sm text-ink-soft">Next step: {a.nextStep}</p>
         </div>
         <div className="sm:text-right">
           {a.confidence ? (
-            <ConfidenceMeter confidence={a.confidence} />
+            <ConfidenceMeter confidence={a.confidence} size="sm" />
           ) : (
-            a.earliestVerdictDate && <p className="text-[12px] text-muted">Earliest verdict {formatShortDate(a.earliestVerdictDate)}</p>
+            a.earliestVerdictDate && <p className="tabular text-xs text-muted">Earliest verdict {formatShortDate(a.earliestVerdictDate)}</p>
           )}
-          <p className="mt-1 text-[12px] text-muted">Started {formatShortDate(iv.startDate)}</p>
+          <p className="tabular mt-1 text-xs text-muted">Started {formatShortDate(iv.startDate)}</p>
         </div>
       </Link>
     </li>
@@ -276,7 +286,7 @@ function KpiTiles({ d, paused }: { d: TeamDashboardDto; paused: boolean }) {
       )}
       <StatTile
         label="Check-ins on time"
-        value={k.onTimeShare === null ? <span className="text-[28px] text-muted">None yet</span> : pct(k.onTimeShare)}
+        value={k.onTimeShare === null ? <span className="text-3xl text-muted">None yet</span> : pct(k.onTimeShare)}
         sub={k.overdue > 0 ? `${plural(k.overdue, 'check-in')} overdue` : 'No check-ins overdue'}
         link="/check-ins"
         linkText="Record check-ins"
@@ -286,7 +296,7 @@ function KpiTiles({ d, paused }: { d: TeamDashboardDto; paused: boolean }) {
         value={
           <>
             {k.loggedSinceAnnual}
-            <span className="text-[28px] text-muted"> / {k.teams}</span>
+            <span className="text-3xl text-muted"> / {k.teams}</span>
           </>
         }
         sub={`Teams with an intervention logged since the ${d.latestAnnualSurvey} survey`}
@@ -314,73 +324,77 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
     table.querySelector('summary')?.focus({ preventScroll: true })
   }, [hash, key])
   return (
-    <details ref={ref} id={DASHBOARD_ID} open={rows.length <= 6} className="group mt-14 scroll-mt-28 rounded-sm border border-line bg-canvas">
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0">
-          <span className="eyebrow mb-1 block">Intervention dashboard</span>
-          <span className="block font-serif text-[20px] leading-tight text-ink">{title}</span>
-          <span className="mt-1 block text-[13px] text-muted">
-            {plural(rows.length, 'team')} · Listed alphabetically. Teams cannot be sorted, ranked, or scored.
+    <>
+      {/* The dashboard's heading sits outside the summary, whose content is read as one button, so heading navigation
+          still finds the table (A11Y-05). */}
+      <h2 className="sr-only">Intervention dashboard</h2>
+      <details ref={ref} id={DASHBOARD_ID} open={rows.length <= 6} className="group mt-14 border border-line bg-canvas">
+        <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <span className="mb-1 block text-xs font-semibold text-muted">Intervention dashboard</span>
+            <span className="block font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
+            <span className="mt-1 block text-sm text-muted">
+              {plural(rows.length, 'team')} · Listed alphabetically. Teams cannot be sorted, ranked, or scored.
+            </span>
           </span>
-        </span>
-        <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-strong">
-          <span className="group-open:hidden">Show</span>
-          <span className="hidden group-open:inline">Hide</span>
-          <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
-        </span>
-      </summary>
-      {rows.length === 0 ? (
-        <EmptyState className="m-6" title="No teams in your scope" text="Your account has no teams assigned yet. Ask an administrator to assign your teams." />
-      ) : (
-        <div className="overflow-x-auto border-t border-line">
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
-              <tr>
-                <th scope="col" className="px-6 py-3 font-semibold">
-                  Team
-                </th>
-                <th scope="col" className="px-3 py-3 font-semibold">
-                  Interventions
-                </th>
-                <th scope="col" className="px-3 py-3 font-semibold">
-                  Completion
-                </th>
-                <th scope="col" className="px-3 py-3 font-semibold">
-                  Latest verdict
-                </th>
-                <th scope="col" className="px-3 py-3 font-semibold">
-                  Logging
-                </th>
-                <th scope="col" className="px-6 py-3 font-semibold">
-                  Overdue
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {rows.map((row) => (
-                <TeamRowView key={row.team.id} row={row} annual={d.latestAnnualSurvey} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </details>
+          <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-2xs font-medium uppercase tracking-kicker text-brand-strong">
+            <span className="group-open:hidden">Show</span>
+            <span className="hidden group-open:inline">Hide</span>
+          </span>
+        </summary>
+        {rows.length === 0 ? (
+          <EmptyState className="m-6" title="No teams in your scope" text="Your account has no teams assigned yet. Ask an administrator to assign your teams." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-4xl text-left text-sm">
+              <thead className="border-b border-ink text-xs text-ink">
+                <tr>
+                  <th scope="col" className="px-6 py-3 font-semibold">
+                    Team
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Interventions
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Completion
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Latest verdict
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Logging
+                  </th>
+                  <th scope="col" className="px-6 py-3 text-right font-semibold">
+                    Overdue
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((row) => (
+                  <TeamRowView key={row.team.id} row={row} annual={d.latestAnnualSurvey} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </details>
+    </>
   )
 }
 
 function TeamRowView({ row, annual }: { row: TeamRow; annual: string }) {
   const { team, latest } = row
   return (
-    <tr className="hover:bg-surface-raised">
+    <tr className="align-top hover:bg-surface active:bg-surface">
       <th scope="row" className="px-6 py-3 text-left font-normal">
         <Link to={`/teams/${team.id}`} className="font-semibold">
           {team.name}
         </Link>
-        <span className="block text-[12px] text-muted">
+        <span className="block text-xs text-muted">
           {team.unitName} · {team.function}
         </span>
         {team.suppressed && (
-          <span className="mt-0.5 flex items-center gap-1 text-[12px] text-muted">
+          <span className="mt-0.5 flex items-center gap-1 text-xs text-muted">
             <EyeOff className="h-3 w-3 shrink-0" aria-hidden /> Below the privacy minimum
           </span>
         )}
@@ -389,26 +403,26 @@ function TeamRowView({ row, annual }: { row: TeamRow; annual: string }) {
         <>
           <td className="px-3 py-3">
             {row.interventions.map((iv) => (
-              <Link key={iv.id} to={`/interventions/${iv.id}`} className="block text-[13px]">
+              <Link key={iv.id} to={`/interventions/${iv.id}`} className="block py-0.5 text-sm">
                 {iv.typeLabel}
               </Link>
             ))}
           </td>
-          <td className="px-3 py-3 text-ink-soft">{latest.status === 'Stopped' ? 'Stopped' : latest.completion}</td>
+          <td className="px-3 py-3 text-ink">{latest.status === 'Stopped' ? 'Stopped' : latest.completion}</td>
           <td className="px-3 py-3">
             <LatestBadge latest={latest} />
           </td>
         </>
       ) : (
-        <td colSpan={3} className="px-3 py-3 text-ink-soft">
+        <td colSpan={3} className="px-3 py-3 text-ink">
           No interventions logged
         </td>
       )}
       <td className="px-3 py-3">
-        <span className="block text-ink-soft">{row.loggedSinceAnnual ? `Logged since ${annual} survey` : `None since ${annual} survey`}</span>
-        <span className="block text-[12px] text-muted">{row.onTimeShare === null ? 'No check-ins recorded yet' : `${pct(row.onTimeShare)} of check-ins on time`}</span>
+        <span className="block text-ink">{row.loggedSinceAnnual ? `Logged since ${annual} survey` : `None since ${annual} survey`}</span>
+        <span className="block text-xs text-muted">{row.onTimeShare === null ? 'No check-ins recorded yet' : `${pct(row.onTimeShare)} of check-ins on time`}</span>
       </td>
-      <td className="tabular px-6 py-3">{row.overdue > 0 ? <Chip tone="caution">{row.overdue}</Chip> : <span className="text-muted">0</span>}</td>
+      <td className="tabular px-6 py-3 text-right">{row.overdue > 0 ? <Chip tone="caution">{row.overdue}</Chip> : <span className="text-muted">0</span>}</td>
     </tr>
   )
 }
@@ -434,7 +448,7 @@ function LeaderHome({ d }: { d: UnitDashboardDto }) {
         {d.units.length === 0 ? (
           <EmptyState title="No units to show" text="No units are assigned to your account yet. Ask an administrator to add them." />
         ) : (
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
             {d.units.map((u) => (
               <UnitCard key={u.unitId} u={u} />
             ))}
@@ -447,13 +461,14 @@ function LeaderHome({ d }: { d: UnitDashboardDto }) {
 }
 
 function UnitCard({ u }: { u: Unit }) {
-  const noneYet = <span className="text-[28px] text-muted">None yet</span>
+  const noneYet = <span className="text-3xl text-muted">None yet</span>
   return (
-    <Card className="p-6 sm:p-8">
-      <Eyebrow tone="brand">Unit</Eyebrow>
-      <h2 className="mt-1 font-serif text-[28px] leading-tight">{u.unitName}</h2>
+    // An open section under a thin rule, as Gallup Access sets its key numbers: no box around ruled numbers.
+    <section>
+      <p className="text-xs font-semibold text-muted">Unit</p>
+      <h2 className="mt-1 font-serif text-2xl leading-tight">{u.unitName}</h2>
       {u.teamsWithInterventions === null ? (
-        <div className="mt-6 flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised p-4">
+        <div className="mt-6 flex items-start gap-3 bg-surface p-4">
           <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
           <p className="text-sm text-ink-soft">
             <span className="font-semibold text-ink">Not shown: fewer than 4 teams.</span> Unit figures appear once at least 4 of its {u.teams} teams have an intervention
@@ -471,6 +486,6 @@ function UnitCard({ u }: { u: Unit }) {
           />
         </div>
       )}
-    </Card>
+    </section>
   )
 }

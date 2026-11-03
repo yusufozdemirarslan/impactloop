@@ -3,6 +3,7 @@
 // minimum stays "Not reportable", as the gap in the chart does.
 import { VERDICT_LABELS, type VerdictLabel } from '../../shared/domain'
 import type { ChartPoint, InterventionChart } from '../../shared/types'
+import { formatNumber } from './format'
 
 export interface ChartTableData {
   caption: string
@@ -11,8 +12,8 @@ export interface ChartTableData {
   rows: { header: string; cells: string[] }[]
 }
 
-/** A plotted value as the chart's tooltip shows it. */
-export const chartValue = (v: unknown, decimals: number, suffix = '') => (typeof v === 'number' ? `${v.toFixed(decimals)}${suffix}` : 'Not reportable')
+/** A plotted value as the chart's tooltip shows it, with thousands separators ("4,405"). */
+export const chartValue = (v: unknown, decimals: number, suffix = '') => (typeof v === 'number' ? `${formatNumber(v, decimals)}${suffix}` : 'Not reportable')
 
 /** How each quarter on a before/after chart is used (the drawing's shading and start line). */
 const PERIOD: Record<ChartPoint['phase'], string> = { Before: 'Before', Baseline: 'Baseline', Skipped: 'Skipped', After: 'After quarter', Later: 'Later, not used' }

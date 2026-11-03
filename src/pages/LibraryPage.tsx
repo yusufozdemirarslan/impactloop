@@ -1,13 +1,16 @@
 // Reference library (FR-20), open to every role. Gallup wording, discussion questions and review
 // questions appear unaltered and attributed; administrators may edit only ImpactLoop's own entries.
-import { useId, useState, type ReactNode } from 'react'
-import { ChevronRight, PenLine } from 'lucide-react'
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { ChevronRight } from 'lucide-react'
 import type { LibraryDto } from '../types'
 import { measureName, outcomeDef } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { plural } from '../lib/format'
+import { useUnsavedChanges } from '../lib/unsaved'
+import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Card, CardHeader, Chip, Container, cx, Eyebrow, KeyValue, PageHeader, tabPanelProps, Tabs } from '../components/ui/primitives'
+import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
+import { Button, ButtonLink, Card, CardHeader, Container, cx, Eyebrow, KeyValue, PageHeader, tabPanelProps, Tabs, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -20,10 +23,15 @@ const TABS: { value: Tab; label: string }[] = [
   { value: 'menu', label: 'Menu descriptions' },
 ]
 
-const INPUT = 'w-full rounded-sm border border-line-strong bg-canvas px-3 text-sm font-normal text-ink focus:border-brand-strong'
+// Gallup's field: a gray fill with a 2 px rule that turns green on focus (red while it has a problem).
+const INPUT = 'w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-brand aria-[invalid=true]:border-danger sm:text-sm'
+/** The server's shortest title and text for an entry. */
+const TITLE_MIN = 3
+const TEXT_MIN = 10
 
 export default function LibraryPage() {
-  const [tab, setTab] = useState<Tab>('items')
+  // The tab lives in the address (UX-07), so a reload, Back and a shared link keep it.
+  const [tab, setTab] = useUrlChoice<Tab>('tab', 'items', TABS.map((t) => t.value))
   const panelId = useId()
   const lib = useApi<LibraryDto>('/library')
   return (
@@ -34,7 +42,8 @@ export default function LibraryPage() {
         description="Everything ImpactLoop cites in its answers. Gallup content appears unaltered and attributed."
       />
       <Tabs label="Library sections" value={tab} onChange={setTab} options={TABS} panelId={panelId} />
-      <div {...tabPanelProps(panelId, tab)} className="mt-8">
+      {/* Loading and error states keep the tabs' left edge (their own Container's padding is dropped here). */}
+      <div {...tabPanelProps(panelId, tab)} className="mt-8 [&>.max-w-page]:px-0">
         <Loadable state={lib} label="Loading the library">
           {(d) => (
             <>
@@ -58,17 +67,17 @@ export default function LibraryPage() {
 function Items({ d }: { d: LibraryDto }) {
   if (!d.items.length) return <EmptyState title="No survey items loaded" text="The Q12 wording loads with the reference data at setup. Ask an administrator to run the setup again." />
   return (
-    <Card>
+    <Card className="max-sm:border-x-0 max-sm:border-t-0">
       <ul className="divide-y divide-line">
         {d.items.map((i) => {
           const detail = [i.level !== i.name ? i.level : null, i.foundation ? 'foundation item' : null, i.id === 'Q00' ? 'December annual survey only' : null].filter(Boolean).join(' · ')
           return (
-            <li key={i.id} className="grid grid-cols-[48px_minmax(0,1fr)] gap-4 px-6 py-5 sm:grid-cols-[64px_minmax(0,1fr)]">
-              <span className="font-serif text-[22px] leading-7 text-brand-strong">{i.id}</span>
+            <li key={i.id} className="grid grid-cols-[40px_minmax(0,1fr)] gap-3 px-0 py-5 sm:grid-cols-[48px_minmax(0,1fr)] sm:gap-4 sm:px-6">
+              <span translate="no" className="tabular text-base font-normal leading-6 text-ink-soft">{i.id}</span>
               <div>
-                <p className="text-[15px] font-semibold text-ink">{i.name}</p>
-                {detail && <p className="text-[12px] text-muted">{detail}</p>}
-                {i.wording && <p className="mt-2 font-serif text-[17px] italic leading-snug text-ink-soft">&ldquo;{i.wording}&rdquo;</p>}
+                <p className="text-base font-semibold text-ink">{i.name}</p>
+                {detail && <p className="text-xs text-muted">{detail}</p>}
+                {i.wording && <p className="mt-2 font-serif text-lg italic leading-snug text-ink">&ldquo;{i.wording}&rdquo;</p>}
                 {i.discussion.length > 0 && (
                   <details className="group mt-3">
                     <InlineSummary>
@@ -86,7 +95,7 @@ function Items({ d }: { d: LibraryDto }) {
           )
         })}
       </ul>
-      <div className="space-y-1 border-t border-line px-6 py-4 text-[12px] leading-relaxed text-muted">
+      <div className="space-y-1 border-t border-line px-0 py-4 text-xs leading-relaxed text-muted sm:px-6">
         <p>Q01 to Q12 are rated from 1 (strongly disagree) to 5 (strongly agree); Q00 from 1 (extremely dissatisfied) to 5 (extremely satisfied).</p>
         <p>
           {d.gallupSource} {d.gallupNotice}
@@ -99,22 +108,23 @@ function Items({ d }: { d: LibraryDto }) {
 function ReviewQuestions({ d }: { d: LibraryDto }) {
   if (!d.reviewQuestions.length) return <EmptyState title="No review questions loaded" text="They load with the reference data at setup. Ask an administrator to run the setup again." />
   return (
-    <aside aria-labelledby="library-review-questions">
-      <Card as="div" className="p-6">
-        <h2 id="library-review-questions" className="eyebrow mb-2 font-sans">
+    // Stays in view beside the long item list on wide screens.
+    <aside aria-labelledby="library-review-questions" className="lg:sticky lg:top-19">
+      <Card as="div" className="p-6 max-sm:border-x-0 max-sm:border-t-0 max-sm:px-0 max-sm:pt-0">
+        <h2 id="library-review-questions" className="mb-4 font-serif text-xl leading-tight text-ink">
           Review questions
         </h2>
-        <ol className="space-y-2 font-serif text-[17px] italic text-ink">
+        <ol className="space-y-2 font-serif text-lg italic text-ink">
           {d.reviewQuestions.map((q) => (
             <li key={q}>&ldquo;{q}&rdquo;</li>
           ))}
         </ol>
-        <p className="mt-4 text-[13px] leading-relaxed text-ink-soft">
+        <p className="mt-4 text-sm leading-relaxed text-ink-soft">
           Teams ask these in later reviews. Each item&rsquo;s discussion questions, as shown on verdicts and team results, are listed with that item.
         </p>
         {/* The items card carries the Gallup notice; without it, attribute the questions here. */}
         {!d.items.length && (
-          <p className="mt-3 text-[12px] leading-relaxed text-muted">
+          <p className="mt-3 text-xs leading-relaxed text-muted">
             {d.gallupSource} {d.gallupNotice}
           </p>
         )}
@@ -125,9 +135,9 @@ function ReviewQuestions({ d }: { d: LibraryDto }) {
 
 function Entries({ d, reload }: { d: LibraryDto; reload: () => void }) {
   const { user } = useAuth()
-  if (!d.entries.length) return <EmptyState title="No measures or method notes yet" text="ImpactLoop's explanations load with the reference data at setup. Ask an administrator to run the setup again." />
+  if (!d.entries.length) return <EmptyState title="No measures or method notes yet" text="ImpactLoop’s explanations load with the reference data at setup. Ask an administrator to run the setup again." />
   return (
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
       {d.entries.map((e) => (
         // Only ImpactLoop's own entries are editable; Gallup wording never is.
         <EntryCard key={e.id} entry={e} editable={user.role === 'admin' && e.source.startsWith('ImpactLoop')} onSaved={reload} />
@@ -149,15 +159,44 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
   const [title, setTitle] = useState(entry.title)
   const [body, setBody] = useState(entry.body)
   const [busy, setBusy] = useState(false)
-  const valid = title.trim().length >= 3 && body.trim().length >= 10
+  // Once Save entry has been pressed, the editor is checked again as it changes, so a message goes once it is dealt with.
+  const [checked, setChecked] = useState(false)
   const changed = title.trim() !== e.title || body.trim() !== e.body
+  // An open editor with a change not yet saved asks before the page changes (UX-03).
+  useUnsavedChanges(editing && changed)
+  const problems = {
+    title: title.trim().length < TITLE_MIN ? `Give the entry a title of at least ${TITLE_MIN} characters.` : null,
+    text: body.trim().length < TEXT_MIN ? `Write at least ${TEXT_MIN} characters of text.` : null,
+  }
+  const messages = checked ? problems : { title: null, text: null }
+  // Save entry stays enabled unless it is busy or a field is empty: an entry that changes nothing says so (UX-06).
+  const nothing = checked && !problems.title && !problems.text && !changed ? 'Nothing to save yet: change the title or text.' : null
+  const id = useId()
+  const editButton = useRef<HTMLButtonElement>(null)
+  const titleField = useRef<HTMLInputElement>(null)
+  const textField = useRef<HTMLTextAreaElement>(null)
+  const saveButton = useRef<HTMLButtonElement>(null)
+  const focusAfterRender = useFocusAfterRender()
+  // Edit hides while the editor is open: Title takes focus, Edit gets it back on Cancel or once the entry is saved, and a
+  // save that fails returns it to Save entry.
+  useFocusHandoff(editing, { onOpen: titleField, onClose: editButton, busy, onFail: saveButton })
 
   const start = () => {
     setTitle(e.title)
     setBody(e.body)
+    setChecked(false)
     setEditing(true)
   }
-  const save = async () => {
+  const save = async (ev: FormEvent) => {
+    ev.preventDefault()
+    if (busy) return
+    setChecked(true)
+    const first = problems.title ? titleField : problems.text ? textField : null
+    if (first) {
+      focusAfterRender(() => first.current)
+      return
+    }
+    if (!changed) return
     setBusy(true)
     try {
       const next = await api<Entry>(`/library/${e.id}`, { method: 'PATCH', body: { title: title.trim(), body: body.trim() } })
@@ -173,42 +212,61 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
   }
 
   return (
-    <Card as="article" className="p-6">
+    // Open entries under a thin rule, as Gallup lists its teasers, instead of a grid of identical boxes.
+    <Card as="article" className="flex flex-col break-words border-x-0 border-b-0 pt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Eyebrow>{e.category}</Eyebrow>
-        <Chip tone="outline">{e.source}</Chip>
+        <span className="whitespace-nowrap text-xs font-semibold text-muted">{e.source}</span>
       </div>
       {editing ? (
-        <div className="mt-3 space-y-3">
-          <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink-soft">
-            Title
-            <input value={title} onChange={(ev) => setTitle(ev.target.value)} maxLength={80} className={cx(INPUT, 'h-10')} />
-          </label>
-          <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink-soft">
-            Text
-            <textarea value={body} onChange={(ev) => setBody(ev.target.value)} rows={6} maxLength={800} className={cx(INPUT, 'py-2 leading-relaxed')} />
-          </label>
-          <p className="text-[12px] text-muted">{800 - body.length} characters left.</p>
+        // A form, so Enter in the title saves the entry.
+        <form onSubmit={save} noValidate className="mt-3 space-y-3">
+          <div>
+            <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
+              Title
+              <input
+                ref={titleField}
+                value={title}
+                onChange={(ev) => setTitle(ev.target.value)}
+                maxLength={80}
+                autoComplete="off"
+                className={cx(INPUT, 'h-11 sm:h-10')}
+                {...invalidProps(id, 'title', messages.title)}
+              />
+            </label>
+            <FieldError prefix={id} field="title" message={messages.title} alert />
+          </div>
+          <div>
+            <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
+              Text
+              <textarea ref={textField} value={body} onChange={(ev) => setBody(ev.target.value)} rows={6} maxLength={800} className={cx(INPUT, 'py-2 leading-relaxed')} {...invalidProps(id, 'text', messages.text)} />
+            </label>
+            <FieldError prefix={id} field="text" message={messages.text} alert />
+          </div>
+          <p className="tabular text-xs text-muted">{800 - body.length} characters left.</p>
+          <FormError message={nothing} />
           <div className="flex flex-wrap gap-3">
-            <Button size="sm" onClick={save} disabled={busy || !valid || !changed}>
+            <Button ref={saveButton} type="submit" size="sm" disabled={busy || !title.trim() || !body.trim()}>
               {busy ? 'Saving…' : 'Save entry'}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={busy}>
               Cancel
             </Button>
           </div>
-        </div>
+        </form>
       ) : (
         <>
-          <h2 className="mt-2 font-serif text-[20px] leading-snug">{e.title}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink-soft">{e.body}</p>
+          <h2 className="mt-2 font-serif text-xl leading-snug">{e.title}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink">{e.body}</p>
         </>
       )}
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <p className="text-[11px] text-muted">Entry {e.id}</p>
+      <div className="mt-auto flex items-center justify-between gap-3 pt-3">
+        <p className="text-xs text-muted">
+          Entry <span translate="no">{e.id}</span>
+        </p>
         {editable && !editing && (
-          <Button size="sm" variant="ghost" className="-my-1.5 -mr-3" onClick={start} aria-label={`Edit ${e.id}, ${e.title}`}>
-            <PenLine className="h-3.5 w-3.5" aria-hidden /> Edit
+          <Button ref={editButton} size="sm" variant="ghost" className="-my-1.5 -mr-3" onClick={start} aria-label={`Edit ${e.id}, ${e.title}`}>
+            Edit
           </Button>
         )}
       </div>
@@ -234,12 +292,12 @@ function Menu({ d }: { d: LibraryDto }) {
       />
     )
   return (
-    <Card>
-      <CardHeader eyebrow="Intervention menu" title={`${plural(d.menu.length, 'option')} plus Other`} />
+    <Card className="max-sm:border-x-0">
+      <CardHeader eyebrow="Intervention menu" title={`${plural(d.menu.length, 'option')} plus Other`} className="max-sm:px-0" />
       <ul className="divide-y divide-line">
         {d.menu.map((m) => (
-          <li key={m.id} className="px-6 py-5">
-            <p className="text-[15px] font-semibold text-ink">{m.type}</p>
+          <li key={m.id} className="px-0 py-5 sm:px-6">
+            <p className="text-base font-semibold text-ink">{m.type}</p>
             <p className="mt-0.5 text-sm text-ink-soft">{m.description}</p>
             <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-6">
               <KeyValue label="Definition of done">{m.definitionOfDone}</KeyValue>
@@ -256,8 +314,8 @@ function Menu({ d }: { d: LibraryDto }) {
 /** A styled disclosure summary for secondary details inside a list item. */
 function InlineSummary({ children }: { children: ReactNode }) {
   return (
-    <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold text-brand-strong hover:text-brand-hover [&::-webkit-details-marker]:hidden">
-      <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
+    <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover active:text-brand-hover [&::-webkit-details-marker]:hidden">
+      <ChevronRight className="-ml-1.5 h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
       {children}
     </summary>
   )

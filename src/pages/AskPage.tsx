@@ -1,10 +1,14 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
-import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, MessageSquareText, PauseCircle, Plus, Send, ShieldAlert, Sparkles, Undo2 } from 'lucide-react'
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams, type Location } from 'react-router'
+import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, ShieldAlert, Undo2 } from 'lucide-react'
 import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type ConversationsDto, type InterventionChart, type ShownAssessment } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, plural } from '../lib/format'
+import { useAddressShows } from '../lib/unsaved'
+import { wholeDates } from '../lib/wholeDates'
 import { useAuth } from '../components/layout/AuthContext'
+import { LoopMark } from '../components/layout/Logo'
+import { FieldError, fieldErrorId, useFocusAfterRender } from '../components/ui/fields'
 import { Button, Card, Chip, Container, cx, Eyebrow, SuppressedPanel, tabPanelProps, Tabs, TextLink } from '../components/ui/primitives'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
@@ -18,10 +22,26 @@ const storageKey = (userId: number, role: string) => `impactloop.ask.conversatio
 const CONVERSATION_ID = /^[a-f0-9-]{36}$/
 /** Conversations listed before "Show more", as on Home's "Needs attention". */
 const CONVERSATION_LIMIT = 5
+/** The shortest question the server answers. */
+const QUESTION_MIN = 3
+/** The question box's message, under it, while a question is too short (UX-06). */
+const SHORT_ID = fieldErrorId('ask', 'question')
+/** New conversation's history entry carries this, so Back, Forward and a reload show it empty again (UX-07). */
+const NEW_CONVERSATION = { newConversation: true }
+
+/** The conversation an address names (?c=), when it is one the server could hold. */
+function conversationIn(search: string) {
+  const id = new URLSearchParams(search).get('c')
+  return id && CONVERSATION_ID.test(id) ? id : null
+}
+
+/** Whether a history entry is New conversation's: Ask with no conversation named, which starts empty. */
+const startsEmpty = (state: unknown) => typeof state === 'object' && state !== null && (state as Record<string, unknown>).newConversation === true
 
 function readConversation(key: string): string | null {
   try {
-    return window.localStorage.getItem(key)
+    const id = window.localStorage.getItem(key)
+    return id && CONVERSATION_ID.test(id) ? id : null
   } catch {
     return null
   }
@@ -48,11 +68,17 @@ export default function AskPage() {
   const { user } = useAuth()
   const toast = useToast()
   const key = storageKey(user.id, user.role)
-  const [params, setParams] = useSearchParams()
-  // A review notice links to "?c=<conversation>"; otherwise Ask reopens the conversation last open here in this role.
-  const linked = params.get('c')
-  const [initialId] = useState(() => (linked && CONVERSATION_ID.test(linked) ? linked : readConversation(key)))
+  const [, setParams] = useSearchParams()
+  const location = useLocation()
+  const navigation = useNavigationType()
+  const navigate = useNavigate()
+  // The address names the open conversation (?c=, UX-07), so Back and Forward step between conversations, and a new tab,
+  // another browser or a shared link opens the same one; a review notice links to one too. A plain /ask reopens the
+  // conversation last open here in this role and names it, and New conversation's own address starts empty.
+  const [initialId] = useState(() => conversationIn(location.search) ?? (startsEmpty(location.state) ? null : readConversation(key)))
   const [conversationId, setConversationId] = useState<string | null>(initialId)
+  // The conversation on screen, which the address and the unsaved-changes guard read between renders.
+  const current = useRef<string | null>(initialId)
   // The conversation whose stored turns are shown: one reopened from storage, a link or the list (a new one has none yet).
   const [opened, setOpened] = useState<string | null>(initialId)
   const history = useApi<AskHistoryDto>(opened ? `/ask/history?conversationId=${encodeURIComponent(opened)}` : null)
@@ -64,19 +90,36 @@ export default function AskPage() {
 
   const [turns, setTurns] = useState<AnswerDto[]>([])
   // A question handed over in the link (?q=, from Home's Start here card) is typed in for the asker, never sent.
-  const [draft, setDraft] = useState(() => (params.get('q') ?? '').trim().slice(0, 500))
+  const [draft, setDraft] = useState(() => (new URLSearchParams(location.search).get('q') ?? '').trim().slice(0, 500))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paused, setPaused] = useState<string | null>(null)
+  // A question too short to send keeps its message under the box until it is long enough, or until a question is sent.
+  const [shortChecked, setShortChecked] = useState(false)
+  const tooShort = shortChecked && draft.trim().length < QUESTION_MIN
+  const focusAfterRender = useFocusAfterRender()
   const [latestId, setLatestId] = useState<number | null>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
   const boxRef = useRef<HTMLTextAreaElement>(null)
   const latestRef = useRef<HTMLElement>(null)
-  // Counts switches to another conversation, so an answer still pending for the earlier one never lands in this thread.
+  // Counts switches to another conversation, so an answer still pending for an earlier conversation never lands in this
+  // thread or in the address.
   const switches = useRef(0)
+  // Ask has closed (another page is open): an answer still pending then never touches the open page's address, and its
+  // conversation becomes the one Ask reopens next, as the conversation last open here.
+  const closed = useRef(false)
+  useEffect(() => {
+    closed.current = false
+    return () => {
+      closed.current = true
+    }
+  }, [])
 
   // Only the opened conversation's own turns count, loaded since it was opened.
   const loaded = history.data && history.data !== superseded && history.data.conversationId === opened ? history.data : undefined
-  const thread = mergeTurns(loaded?.turns ?? [], turns)
+  // Merged again only when the stored or new turns change, never on a keystroke in the question box, so each answer keeps
+  // the object it was drawn from and is not drawn again (UX-16).
+  const thread = useMemo(() => mergeTurns(loaded?.turns ?? [], turns), [loaded, turns])
   const loadingHistory = !!opened && !loaded && !history.error
   const newest = thread[thread.length - 1]
   const awaitingClarification = newest?.answerType === 'clarify' && !newest.retracted
@@ -84,25 +127,19 @@ export default function AskPage() {
   // A conversation is under way (or reopened with hidden turns), so it can be set aside for a new one.
   const started = thread.length > 0 || !!loaded?.hidden
 
-  // A reopened conversation opens at its newest turn, next to the question box at the bottom.
+  // A conversation reopened on a full page load, or opened on Ask itself (from Your conversations, a notice, Back or
+  // Forward), opens at its newest turn, next to the question box at the bottom. After a page change the page's title
+  // holds focus (A11Y-01), so the view stays at the title and the reader moves down from there; the check waits a frame
+  // for that focus, which the shell gives after this page's own effects.
   const scrollFor = useRef<string | null>(initialId)
   useEffect(() => {
     if (!loaded || scrollFor.current !== loaded.conversationId) return
-    scrollFor.current = null
-    if (loaded.turns.length || loaded.hidden) boxRef.current?.scrollIntoView({ block: 'end' })
+    const frame = requestAnimationFrame(() => {
+      scrollFor.current = null
+      if ((loaded.turns.length || loaded.hidden) && document.activeElement !== titleRef.current) boxRef.current?.scrollIntoView({ block: 'end' })
+    })
+    return () => cancelAnimationFrame(frame)
   }, [loaded])
-
-  // Once read, ?q= leaves the address, so a reload or a later visit starts with an empty box.
-  useEffect(() => {
-    if (!params.has('q')) return
-    setParams(
-      (p) => {
-        p.delete('q')
-        return p
-      },
-      { replace: true },
-    )
-  }, [params, setParams])
 
   // Bring a new answer into view only when it landed off screen (for example after "Ask again" further up).
   useEffect(() => {
@@ -117,12 +154,16 @@ export default function AskPage() {
 
   const ask = async (text: string) => {
     const question = text.trim()
-    if (busy || question.length < 3) return
+    if (busy || question.length < QUESTION_MIN) return
+    setShortChecked(false)
     setDraft(question)
     setBusy(true)
     setError(null)
     setPaused(null)
     const sent = switches.current
+    // The conversation this browser remembered as the question went, so an answer that arrives once Ask has closed
+    // replaces only that, never a conversation opened since on Ask again.
+    const remembered = readConversation(key)
     try {
       const answer = await api<AnswerDto>('/ask', { body: conversationId ? { question, conversationId } : { question } })
       setDraft('')
@@ -130,10 +171,22 @@ export default function AskPage() {
       conversations.reload()
       // A review notice opened another conversation meanwhile: the answer stays in its own conversation, in the list.
       if (switches.current !== sent) return
+      // Ask has closed meanwhile: the open page keeps its address, and Ask reopens this conversation next time.
+      if (closed.current) {
+        if (readConversation(key) === remembered) saveConversation(key, answer.conversationId)
+        return
+      }
       setTurns((t) => [...t.filter((x) => x.id !== answer.id), answer])
+      current.current = answer.conversationId
       setConversationId(answer.conversationId)
       saveConversation(key, answer.conversationId)
       setLatestId(answer.id)
+      // An answer that starts a conversation names it in the address, in place of New conversation's or a plain /ask.
+      if (conversationIn(window.location.search) !== answer.conversationId) {
+        const next = new URLSearchParams(window.location.search)
+        next.set('c', answer.conversationId)
+        setParams(next, { replace: true, preventScrollReset: true })
+      }
     } catch (e) {
       if (switches.current !== sent) return
       if (e instanceof ApiError && e.body.code === 'AI_UNAVAILABLE') setPaused(e.message)
@@ -143,13 +196,14 @@ export default function AskPage() {
     }
   }
 
-  /** Reopens an earlier conversation (the list or a link); its stored turns load from the server. */
-  const openConversation = (id: string) => {
+  /** Opens the conversation the address names; its stored turns load from the server. */
+  const openConversation = (id: string, bringIntoView: boolean) => {
     saveConversation(key, id)
-    if (id === conversationId) return
+    if (id === current.current) return
     switches.current += 1
-    scrollFor.current = id
+    scrollFor.current = bringIntoView ? id : null
     setSuperseded(history.data)
+    current.current = id
     setTurns([])
     setConversationId(id)
     setOpened(id)
@@ -158,40 +212,79 @@ export default function AskPage() {
     setPaused(null)
   }
 
-  // "?c=" is used once: the conversation opens and the parameter leaves the address (other parameters stay).
-  useEffect(() => {
-    if (!linked) return
-    if (CONVERSATION_ID.test(linked)) openConversation(linked)
-    const next = new URLSearchParams(window.location.search)
-    next.delete('c')
-    next.delete('turn')
-    setParams(next, { replace: true })
-  }, [linked])
-
-  // Nothing is lost: the earlier conversation stays under "Your conversations", so a new one needs no confirmation.
-  const startOver = () => {
+  /**
+   * New conversation's address: an empty conversation. Nothing is lost, since the server keeps every conversation. From
+   * New conversation itself it says so, pointing to "Your conversations" only when that lists the earlier one (a
+   * conversation whose turns this role cannot see is not listed, UX-22), and the question box takes focus; Back or
+   * Forward to it starts it quietly.
+   */
+  const startEmpty = (byNewConversation: boolean) => {
+    const earlier = current.current
+    const listed = !!earlier && !!conversations.data?.conversations.some((c) => c.id === earlier)
     switches.current += 1
     scrollFor.current = null
+    current.current = null
     setTurns([])
     setConversationId(null)
     setOpened(null)
     setLatestId(null)
     setError(null)
     setPaused(null)
-    setDraft('')
     saveConversation(key, null)
-    toast('New conversation started. Reopen the earlier one from Your conversations.')
+    if (!byNewConversation) return
+    setDraft('')
+    setShortChecked(false)
+    toast(listed ? 'New conversation started. Reopen the earlier one from Your conversations.' : 'New conversation started.')
     boxRef.current?.focus()
   }
 
+  // Follows the address: a conversation it names opens, at its newest turn when a link, Back or Forward opened it here,
+  // and New conversation's address starts an empty one. The address keeps only the open conversation: a plain /ask gets
+  // the one open here (replacing the entry), ?q= is in the question box by now, and a review notice's &turn= is spent once
+  // its conversation is open.
+  useEffect(() => {
+    const named = conversationIn(location.search)
+    const empty = !named && startsEmpty(location.state)
+    if (named) openConversation(named, navigation !== 'REPLACE')
+    else if (empty) startEmpty(navigation === 'PUSH')
+    const here = new URLSearchParams(location.search)
+    const next = new URLSearchParams(here)
+    for (const param of ['q', 'turn', 'c']) next.delete(param)
+    const open = named ?? (empty ? null : current.current)
+    if (open) next.set('c', open)
+    if (next.toString() !== here.toString()) setParams(next, { replace: true, preventScrollReset: true })
+  }, [location.key])
+
+  // New conversation is an address of its own, so Back returns to the conversation before it. Another conversation, or
+  // New conversation's empty one, drops a flag's unsaved reason as leaving the page does, so the unsaved-changes guard
+  // asks first (UX-03); a plain /ask keeps the open conversation and never asks.
+  const startOver = () => navigate('/ask', { state: NEW_CONVERSATION, preventScrollReset: true })
+  const showsOther = useCallback((_: Location, next: Location) => {
+    const named = conversationIn(next.search)
+    return named ? named !== current.current : startsEmpty(next.state)
+  }, [])
+  useAddressShows(showsOther)
+
+  // Ask is disabled only while the box is empty; a question of one or two characters is explained under the box, which
+  // keeps focus (UX-06).
+  const askDraft = () => {
+    const length = draft.trim().length
+    if (busy || !length) return
+    if (length < QUESTION_MIN) {
+      setShortChecked(true)
+      focusAfterRender(() => boxRef.current)
+      return
+    }
+    void ask(draft)
+  }
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    void ask(draft)
+    askDraft()
   }
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()
-      void ask(draft)
+      askDraft()
     }
   }
 
@@ -202,8 +295,10 @@ export default function AskPage() {
     <Container className="grid grid-cols-1 gap-10 pt-10 lg:grid-cols-[300px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-y-8">
       <div className="min-w-0 lg:col-start-1 lg:row-start-1">
         <Eyebrow tone="brand">Ask ImpactLoop</Eyebrow>
-        <h1 className="mt-2 font-serif text-[32px] leading-tight">Ask about your interventions</h1>
-        <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+        <h1 ref={titleRef} className="mt-2 font-serif text-3xl leading-display sm:text-4xl">
+          Ask about your interventions
+        </h1>
+        <p className="mt-3 text-lg font-light text-ink">
           Answers cover {user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Please don&rsquo;t type names.
         </p>
         {/* On a computer the button sits above the suggestions instead, which stay in view while the conversation scrolls. */}
@@ -218,7 +313,7 @@ export default function AskPage() {
       <section aria-label="Conversation" className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <div className="space-y-8 pb-6">
           <AgentBubble>
-            <p className="text-[15px] leading-relaxed text-ink">
+            <p className="max-w-2xl text-base leading-relaxed text-ink">
               Hello {user.name.split(' ')[0]}. I can tell you whether a meaningful improvement followed an intervention, how complete it was,{' '}
               {user.screens.includes('summary') ? 'what has worked for similar teams, and summarize results for leaders' : 'and what has worked for similar teams'}. Fixed, tested
               rules produce every number and verdict; I explain them.
@@ -227,13 +322,13 @@ export default function AskPage() {
           {loadingHistory && <LoadingState label="Loading the conversation" />}
           {!!opened && history.error && <ErrorState error={history.error} onRetry={history.reload} />}
           {!!loaded?.hidden && (
-            <p className="flex items-start gap-2 rounded-sm bg-surface-raised px-3 py-2 text-[13px] leading-snug text-ink-soft">
+            <p className="flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
               Answers your current role cannot see are not shown here.
             </p>
           )}
           {thread.map((t) => (
-            <article key={t.id} ref={t.id === latestId ? latestRef : undefined} className="scroll-mt-28 space-y-4">
+            <article key={t.id} ref={t.id === latestId ? latestRef : undefined} className="space-y-4">
               <UserBubble text={t.question} />
               <AgentBubble>{t.retracted ? <RetractedNotice onAskAgain={() => void ask(t.question)} busy={busy} /> : <AnswerView answer={t} />}</AgentBubble>
             </article>
@@ -242,12 +337,14 @@ export default function AskPage() {
           {error && <AskError message={error} />}
         </div>
 
-        <form onSubmit={submit} className="border-t border-line bg-canvas py-4">
+        {/* Indented by the marker gutter, so the field lines up with the conversation above it. */}
+        <form onSubmit={submit} className="bg-canvas py-4 sm:ml-11">
           <label htmlFor="ask-question" className="sr-only">
             Your question
           </label>
-          <div className="flex items-end gap-3 rounded-sm border border-line-strong px-4 transition-colors focus-within:border-brand-strong">
-            <MessageSquareText className="mt-3.5 hidden h-5 w-5 shrink-0 self-start text-muted sm:block" aria-hidden />
+          {/* Gallup's field, with the focus ring drawn around the whole field instead of the bare textarea; its rule is red
+              while the question is too short. */}
+          <div className="flex items-end gap-3 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-4 transition-colors focus-within:border-brand has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-brand has-[textarea[aria-invalid=true]]:border-danger">
             <textarea
               id="ask-question"
               ref={boxRef}
@@ -259,29 +356,31 @@ export default function AskPage() {
               maxLength={500}
               enterKeyHint="send"
               placeholder={awaitingClarification ? 'Answer the question above' : 'Ask about an intervention, a team, or the playbook'}
-              aria-describedby="ask-hint"
-              className="field-sizing-content max-h-48 min-h-12 min-w-0 flex-1 resize-none bg-transparent py-3 text-base leading-6 text-ink outline-none placeholder:text-muted sm:text-[15px]"
+              aria-invalid={tooShort || undefined}
+              aria-describedby={tooShort ? `${SHORT_ID} ask-hint` : 'ask-hint'}
+              className="field-sizing-content max-h-48 min-h-12 min-w-0 flex-1 resize-none bg-transparent py-3 text-base leading-6 text-ink outline-none placeholder:text-muted sm:text-base"
             />
             <button
               type="submit"
-              disabled={busy || draft.trim().length < 3}
+              disabled={busy || !draft.trim()}
               className={cx(
-                'mb-1.5 flex h-9 shrink-0 items-center gap-1.5 rounded-sm bg-brand-strong px-3 text-[13px] font-semibold text-on-dark hover:bg-brand-hover',
+                'mb-1.5 flex h-9 shrink-0 items-center gap-1.5 rounded-sm border border-brand bg-brand px-3 text-xs font-medium uppercase tracking-kicker text-ink transition-colors not-disabled:hover:bg-canvas active:bg-surface',
                 busy ? 'cursor-wait' : 'disabled:cursor-not-allowed disabled:opacity-50',
               )}
             >
               {busy ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Checking the data...
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Checking the data…
                 </>
               ) : (
                 <>
-                  <Send className="h-4 w-4" aria-hidden /> Ask
+                  Ask
                 </>
               )}
             </button>
           </div>
-          <p id="ask-hint" className="mt-2 hidden text-[12px] text-muted sm:block">
+          <FieldError prefix="ask" field="question" message={tooShort ? `Ask a question of at least ${QUESTION_MIN} characters.` : null} alert />
+          <p id="ask-hint" className="mt-2 hidden text-xs text-muted sm:block">
             Enter to ask · Shift+Enter for a new line
           </p>
         </form>
@@ -290,14 +389,14 @@ export default function AskPage() {
         </p>
       </section>
 
-      <div className="min-w-0 lg:sticky lg:top-[92px] lg:col-start-1 lg:row-start-2 lg:self-start">
+      <div className="min-w-0 lg:sticky lg:top-19 lg:col-start-1 lg:row-start-2 lg:self-start">
         {started && (
           <div className="mb-8 hidden lg:block">
             <NewConversation onClick={startOver} busy={busy} />
           </div>
         )}
         <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} />
-        <Conversations state={conversations} openId={conversationId} onOpen={openConversation} busy={busy} />
+        <Conversations state={conversations} openId={conversationId} busy={busy} />
       </div>
     </Container>
   )
@@ -326,7 +425,7 @@ function Suggestions({
 }) {
   return (
     <section aria-label="Suggested questions">
-      <Eyebrow className="mb-2">Suggested questions</Eyebrow>
+      <h2 className="mb-3 font-serif text-xl font-semibold leading-tight text-ink">Suggested questions</h2>
       {state.error ? (
         <ErrorState error={state.error} onRetry={state.reload} />
       ) : state.loading && !state.data ? (
@@ -334,8 +433,8 @@ function Suggestions({
       ) : !state.data?.suggestions.length ? (
         <EmptyState title="No suggestions yet" text="Suggestions come from your teams’ logged interventions. Type your own question in the question box, or log an intervention first." />
       ) : (
-        <ol className="space-y-1">
-          {state.data.suggestions.map((q, i) => {
+        <ol className="divide-y divide-line">
+          {state.data.suggestions.map((q) => {
             // Questions already asked in this conversation stay marked, as in a chat history.
             const done = asked.has(q)
             return (
@@ -344,15 +443,11 @@ function Suggestions({
                   type="button"
                   onClick={() => onAsk(q)}
                   disabled={busy}
-                  className={cx(
-                    'flex w-full gap-3 rounded-sm px-3 py-2.5 text-left text-[13px] leading-snug transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-                    done ? 'bg-brand-tint text-ink' : 'text-ink-soft hover:bg-surface hover:text-ink',
-                  )}
+                  className="flex w-full gap-3 pr-3 text-left text-sm leading-snug text-ink transition-colors not-disabled:hover:bg-surface active:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <span className={cx('font-serif text-[15px] leading-5', done ? 'text-brand-strong' : 'text-muted')} aria-hidden>
-                    {String(i + 1).padStart(2, '0')}
-                  </span>
-                  <span>{q}</span>
+                  {/* Gallup's list rule instead of number badges: green once asked in this conversation. */}
+                  <span aria-hidden className={cx('shrink-0 border-l-3', done ? 'border-brand' : 'border-line-strong')} />
+                  <span className="py-3">{q}</span>
                 </button>
               </li>
             )
@@ -363,8 +458,12 @@ function Suggestions({
   )
 }
 
-/** Earlier conversations, newest first, to reopen an answer later; the server lists only what the active role may see. */
-function Conversations({ state, openId, onOpen, busy }: { state: ReturnType<typeof useApi<ConversationsDto>>; openId: string | null; onOpen: (id: string) => void; busy: boolean }) {
+/**
+ * Earlier conversations, newest first, to reopen an answer later; the server lists only what the active role may see.
+ * Each is a link to its address (UX-07), so Back returns to the conversation open before it, and it opens in a new tab
+ * or another browser too. While a question is being answered they wait, dimmed, as the buttons they replace did.
+ */
+function Conversations({ state, openId, busy }: { state: ReturnType<typeof useApi<ConversationsDto>>; openId: string | null; busy: boolean }) {
   const [showAll, setShowAll] = useState(false)
   const all = state.data?.conversations ?? []
   // Until there is one to reopen (or while the first list loads), the section stays out of the way.
@@ -372,26 +471,33 @@ function Conversations({ state, openId, onOpen, busy }: { state: ReturnType<type
   const shown = showAll ? all : all.slice(0, CONVERSATION_LIMIT)
   return (
     <section aria-label="Your conversations" className="mt-8">
-      <Eyebrow className="mb-2">Your conversations</Eyebrow>
+      <h2 className="mb-3 font-serif text-xl font-semibold leading-tight text-ink">Your conversations</h2>
       {state.error ? (
         <ErrorState error={state.error} onRetry={state.reload} />
       ) : (
         <>
-          <ul className="space-y-1">
+          <ul className="divide-y divide-line">
             {shown.map((c) => {
               const current = c.id === openId
               return (
                 <li key={c.id}>
-                  <button
-                    type="button"
-                    onClick={() => onOpen(c.id)}
-                    disabled={busy}
-                    aria-current={current ? 'true' : undefined}
-                    className={cx('block w-full rounded-sm px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50', current ? 'bg-brand-tint' : 'hover:bg-surface')}
+                  <Link
+                    to={`?c=${c.id}`}
+                    preventScrollReset
+                    aria-current={current ? 'page' : undefined}
+                    aria-disabled={busy || undefined}
+                    onClick={(e) => {
+                      if (busy) e.preventDefault()
+                    }}
+                    className={cx(
+                      'block w-full border-l-3 p-3 text-left no-underline transition-colors hover:no-underline',
+                      busy ? 'cursor-not-allowed opacity-50' : 'hover:bg-surface active:bg-surface',
+                      current ? 'border-brand' : 'border-line-strong',
+                    )}
                   >
-                    <span className={cx('line-clamp-2 break-words text-[13px] leading-snug', current ? 'text-ink' : 'text-ink-soft')}>{c.title}</span>
-                    <span className="mt-0.5 block text-[12px] text-muted">{plural(c.questions, 'question')}</span>
-                  </button>
+                    <span className={cx('line-clamp-2 break-words text-sm leading-snug text-ink', current && 'font-semibold')}>{c.title}</span>
+                    <span className="mt-0.5 block text-xs text-muted">{plural(c.questions, 'question')}</span>
+                  </Link>
                 </li>
               )
             })}
@@ -413,7 +519,7 @@ function PausedPanel({ message }: { message: string }) {
   const rest = message.replace(/^Ask is paused(?::|\s+because)?\s*/i, '')
   const detail = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : 'The AI service is unavailable right now.'
   return (
-    <div role="status" className="flex items-start gap-3 rounded-sm border border-line bg-surface-raised p-4 sm:p-5">
+    <div role="status" className="flex items-start gap-3 bg-surface p-4 sm:p-5">
       <PauseCircle className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Ask is paused</p>
@@ -432,7 +538,7 @@ function PausedPanel({ message }: { message: string }) {
 
 function AskError({ message }: { message: string }) {
   return (
-    <div role="alert" className="flex items-start gap-3 rounded-sm border border-danger-tint bg-canvas p-4">
+    <div role="alert" className="flex items-start gap-3 border-l-3 border-danger bg-canvas p-4">
       <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">The question could not be answered</p>
@@ -447,7 +553,7 @@ function AskError({ message }: { message: string }) {
 function UserBubble({ text }: { text: string }) {
   return (
     <div className="flex justify-end">
-      <p className="max-w-[85%] whitespace-pre-line break-words rounded-sm bg-ink px-4 py-3 text-[15px] leading-relaxed text-on-dark sm:max-w-[75%]">{text}</p>
+      <p className="max-w-[85%] whitespace-pre-line break-words bg-surface px-4 py-3 text-base leading-relaxed text-ink sm:max-w-[75%]">{text}</p>
     </div>
   )
 }
@@ -455,8 +561,9 @@ function UserBubble({ text }: { text: string }) {
 function AgentBubble({ children }: { children: ReactNode }) {
   return (
     <div className="flex gap-3">
-      <span className="mt-1 hidden h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-tint text-brand-strong sm:flex" aria-hidden>
-        <Sparkles className="h-4 w-4" />
+      {/* ImpactLoop's own loop mark, not a sparkle in a tinted circle. */}
+      <span className="hidden w-8 shrink-0 justify-center pt-0.5 sm:flex" aria-hidden>
+        <LoopMark />
       </span>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
@@ -466,7 +573,7 @@ function AgentBubble({ children }: { children: ReactNode }) {
 function Collapsible({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <details className="group border-t border-line first:border-t-0">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold text-ink hover:text-brand-strong [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold text-ink hover:text-brand-strong active:text-brand-strong [&::-webkit-details-marker]:hidden">
         <span>{title}</span>
         <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
       </summary>
@@ -477,7 +584,7 @@ function Collapsible({ title, children }: { title: ReactNode; children: ReactNod
 
 function RetractedNotice({ onAskAgain, busy }: { onAskAgain: () => void; busy: boolean }) {
   return (
-    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised p-4">
+    <div className="flex items-start gap-3 bg-surface p-4">
       <Undo2 className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Retracted by a reviewer</p>
@@ -490,12 +597,13 @@ function RetractedNotice({ onAskAgain, busy }: { onAskAgain: () => void; busy: b
   )
 }
 
-function AnswerView({ answer }: { answer: AnswerDto }) {
+/** One answer, drawn again only when it changes: typing the next question leaves the answers and charts above alone. */
+const AnswerView = memo(function AnswerView({ answer }: { answer: AnswerDto }) {
   const notes = answer.notes ?? []
   const withheld = answer.checkStatus === 'withheld'
   return (
     <div className="space-y-4">
-      {answer.restatement && <p className="break-words text-[13px] leading-snug text-muted">{answer.restatement}</p>}
+      {answer.restatement && <p className="break-words text-sm leading-snug text-muted">{answer.restatement}</p>}
       {withheld ? (
         <WithheldNotice notes={notes} />
       ) : (
@@ -503,7 +611,7 @@ function AnswerView({ answer }: { answer: AnswerDto }) {
           {notes.length > 0 && (
             <ul className="space-y-2">
               {notes.map((n) => (
-                <li key={n} className="flex items-start gap-2 rounded-sm bg-surface-raised px-3 py-2 text-[13px] leading-snug text-ink-soft">
+                <li key={n} className="flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
                   {n}
                 </li>
@@ -514,19 +622,19 @@ function AnswerView({ answer }: { answer: AnswerDto }) {
         </>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-        <div className="min-w-0 flex-1">
-          <RateFlag answerId={answer.id} rating={answer.rating} flagged={answer.flagged} />
+        <div className="min-w-0 flex-1 max-sm:basis-full">
+          <RateFlag answerId={answer.id} rating={answer.rating} flagged={answer.flagged} review={answer.review} />
         </div>
         <Chip tone="neutral">Synthetic data</Chip>
       </div>
     </div>
   )
-}
+})
 
 function WithheldNotice({ notes }: { notes: string[] }) {
   const lines = notes.length ? notes : ['It may have shown information outside your scope or below the privacy minimum. A reviewer will check it.']
   return (
-    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised p-4">
+    <div className="flex items-start gap-3 bg-surface p-4">
       <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Answer withheld</p>
@@ -552,14 +660,14 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
     <>
       {showExplanation && (
         <div>
-          <p className="max-w-2xl break-words text-[15px] leading-relaxed text-ink">{answer.explanation}</p>
-          {several && <p className="mt-1 text-[12px] text-muted">{explanationSourceLabel(answer.explanationSource)}</p>}
+          <p className="max-w-2xl break-words text-base leading-relaxed text-ink">{wholeDates(answer.explanation ?? '')}</p>
+          {several && <p className="mt-1 text-xs text-muted">{explanationSourceLabel(answer.explanationSource)}</p>}
         </div>
       )}
       {answer.clarifyingQuestion && (
-        <div className="rounded-sm border-l-[3px] border-brand bg-brand-tint px-5 py-4">
-          <Eyebrow tone="brand">One question first</Eyebrow>
-          <p className="mt-1 font-serif text-[20px] leading-snug text-ink">{answer.clarifyingQuestion}</p>
+        <div className="border-l-3 border-brand bg-brand-tint px-5 py-4">
+          <p className="text-xs font-semibold text-muted">One question first</p>
+          <p className="mt-1 font-serif text-xl font-semibold leading-snug text-ink">{answer.clarifyingQuestion}</p>
           <p className="mt-1 text-sm text-ink-soft">Type your answer in the question box below.</p>
         </div>
       )}
@@ -577,11 +685,12 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
       {answer.summary && <SummaryBlock summary={answer.summary} />}
       {library.length > 0 && <LibraryBlock entries={library} />}
       {answer.decline && (
-        <div className="rounded-sm border border-line bg-surface-raised p-4 sm:p-5">
-          <p className="text-sm font-semibold text-ink">Why ImpactLoop does not answer this</p>
-          <p className="mt-1 text-sm leading-relaxed text-ink-soft">{answer.decline.reason}</p>
-          <p className="mt-3 text-sm font-semibold text-ink">What you can ask instead</p>
-          <p className="mt-1 text-sm leading-relaxed text-ink-soft">{answer.decline.alternative}</p>
+        // A rule-only note, so ImpactLoop's reply does not read like the asker's gray question.
+        <div className="border-l-3 border-subtle py-1 pl-4 sm:pl-5">
+          <p className="text-base font-semibold text-ink">Why ImpactLoop does not answer this</p>
+          <p className="mt-1 max-w-2xl text-base leading-relaxed text-ink">{answer.decline.reason}</p>
+          <p className="mt-3 text-base font-semibold text-ink">What you can ask instead</p>
+          <p className="mt-1 max-w-2xl text-base leading-relaxed text-ink">{answer.decline.alternative}</p>
         </div>
       )}
     </>
@@ -610,22 +719,22 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
   if (v.discussion) details.push({ key: 'discussion', title: 'Discussion questions', body: <DiscussionQuestions discussion={v.discussion} reviewQuestions={meta.reviewQuestions} notice={meta.gallupNotice} /> })
 
   return (
-    // On phones, result lines stack (estimate under its description) so the description keeps a readable width.
-    <section aria-label={`${v.typeLabel} on ${v.teamName}`} className="space-y-4 max-sm:[&_.divide-y>.grid]:grid-cols-1 max-sm:[&_.divide-y>.grid>.text-right]:text-left">
+    <section aria-label={`${v.typeLabel} on ${v.teamName}`} className="space-y-4">
       {single ? (
         <>
-          <Eyebrow>
+          <p className="text-xs font-semibold text-muted">
             {v.teamName} · {v.typeLabel}
-          </Eyebrow>
+          </p>
           {/* Not reportable: the privacy panel below states the reason, so the card does not repeat it. */}
           <VerdictCard a={hidden ? { ...a, missing: [] } : a} source={answer.explanationSource} />
         </>
       ) : (
         <Card className="px-4 py-4 sm:px-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <p className="font-semibold text-ink">
+            {/* A heading, as a single answer's verdict is, so heading navigation moves from one team's result to the next. */}
+            <h2 className="font-serif text-xl font-semibold leading-snug text-ink">
               {v.teamName} · {v.typeLabel}
-            </p>
+            </h2>
             {/* Long state labels (for example under reviewer modes) wrap instead of overflowing a phone screen. */}
             <span className="max-w-full [&>span]:whitespace-normal!">
               <VerdictBadge a={a} size="sm" />
@@ -645,13 +754,17 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
                 </div>
               )}
               {a.missing.length > 0 && (
-                <ul className="mt-2 space-y-1 text-[13px] leading-snug text-ink-soft">
+                <ul className="mt-2 space-y-1 text-sm leading-snug text-ink-soft">
                   {a.missing.map((m) => (
-                    <li key={m}>{m}</li>
+                    <li key={m}>{wholeDates(m)}</li>
                   ))}
                 </ul>
               )}
-              {a.earliestVerdictDate && <p className="mt-2 text-[13px] font-semibold text-ink">Earliest verdict date: {formatDate(a.earliestVerdictDate)}</p>}
+              {a.earliestVerdictDate && (
+                <p className="mt-2 text-sm font-semibold text-ink">
+                  Earliest verdict date: <span className="whitespace-nowrap">{formatDate(a.earliestVerdictDate)}</span>
+                </p>
+              )}
             </>
           )}
         </Card>
@@ -661,14 +774,15 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
         <PrivacyPanel teamName={v.teamName} reason={v.assessment.missing[0]} />
       ) : (
         v.charts.length > 0 && (
-          <Card className="p-4 sm:p-5">
+          // Charts sit on open white, as on Gallup News, not in another box.
+          <section>
             <ChartSwitcher charts={v.charts} teamName={v.teamName} />
-          </Card>
+          </section>
         )
       )}
       <NextStepCard a={a} />
       {details.length > 0 && (
-        <div className="rounded-sm border border-line px-4 sm:px-5">
+        <div className="border-y border-line">
           {details.map((d) => (
             <Collapsible key={d.key} title={d.title}>
               {d.body}
@@ -691,7 +805,7 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
 function PrivacyPanel({ teamName, reason }: { teamName: string; reason?: string }) {
   if (!reason || /members/i.test(reason)) return <SuppressedPanel teamName={teamName} compact />
   return (
-    <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface-raised p-4">
+    <div className="flex items-start gap-3 bg-surface p-4">
       <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
         <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
@@ -749,10 +863,10 @@ function TrendBlock({ trend }: { trend: NonNullable<AnswerDto['trend']> }) {
   return (
     <Card className="p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="text-sm font-semibold text-ink">
+        <p className="text-base font-bold text-ink">
           {trend.teamName} · {title}
         </p>
-        <p className="tabular text-[13px] text-ink-soft">
+        <p className="tabular text-sm text-ink-soft">
           Latest ({latest.label}): {latest.value.toFixed(decimals)}
           {suffix}
         </p>
@@ -772,7 +886,7 @@ function PlaybookBlock({ pb, focusChoice }: { pb: NonNullable<AnswerDto['playboo
   const bars = pb.cells.filter((c) => !c.suppressed).map((c) => ({ name: `${c.type} · ${c.function}`, ...c.counts }))
   return (
     <Card className="p-4 sm:p-5">
-      <p className="text-sm font-semibold text-ink">Playbook verdict counts by type · {outcome}</p>
+      <p className="text-base font-bold text-ink">Playbook verdict counts by type · {outcome}</p>
       {bars.length ? (
         <div className="mt-3">
           <VerdictBars data={bars} height={Math.max(140, bars.length * 52)} label={`Playbook verdict counts by type · ${outcome}`} />
@@ -780,7 +894,7 @@ function PlaybookBlock({ pb, focusChoice }: { pb: NonNullable<AnswerDto['playboo
       ) : (
         <p className="mt-2 text-sm text-ink-soft">No intervention type has verdicts from at least {pb.minimumTeams} teams for this outcome yet.</p>
       )}
-      <p className="mt-3 text-[12px] leading-relaxed text-muted">Cells with fewer than {pb.minimumTeams} teams are hidden. Unsuccessful results are included.</p>
+      <p className="mt-3 text-xs leading-relaxed text-muted">Cells with fewer than {pb.minimumTeams} teams are hidden. Unsuccessful results are included.</p>
       <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
         <TextLink to="/playbook">Open the playbook</TextLink>
         {focusChoice && <TextLink to="/teams">Open team results</TextLink>}
@@ -796,10 +910,10 @@ function SummaryBlock({ summary }: { summary: NonNullable<AnswerDto['summary']> 
   const units = f.units.length ? new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(f.units) : null
   return (
     <Card className="p-4 sm:p-5">
-      <Eyebrow>
+      <p className="text-xs font-semibold text-muted">
         {f.quarterLabel}
         {units ? ` · ${units}` : ''}
-      </Eyebrow>
+      </p>
       <div className="mt-3 grid gap-x-8 gap-y-5 sm:grid-cols-2">
         <div>
           <p className="text-sm font-semibold text-ink">Verdicts</p>
@@ -837,10 +951,10 @@ function LibraryBlock({ entries }: { entries: AnswerDto['library'] }) {
   return (
     <div className="space-y-3">
       {entries.map((e) => (
-        <div key={e.id} className="border-l-[3px] border-line pl-4">
+        <div key={e.id} className="border-l-3 border-line pl-4">
           <p className="text-sm font-semibold text-ink">{e.title}</p>
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">{e.body}</p>
-          <p className="mt-1 text-[12px] text-muted">{e.source}</p>
+          <p className="mt-1 text-xs text-muted">{e.source}</p>
         </div>
       ))}
       <TextLink to="/library">Open the library</TextLink>

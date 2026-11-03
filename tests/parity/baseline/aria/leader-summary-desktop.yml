@@ -1,0 +1,220 @@
+- link "Skip to content":
+  - /url: "#main"
+- text: "Corvane Bank · Contact Centers Synthetic data Current date: October 26, 2026"
+- link "Help":
+  - /url: /library
+- text: Demo role
+- combobox "Demo role":
+  - option "HR business partner"
+  - option "People manager"
+  - option "Leader" [selected]
+  - option "Reviewer"
+  - option "Administrator"
+- link "ImpactLoop home":
+  - /url: /
+  - text: ImpactLoop
+- navigation "Main":
+  - link "Home":
+    - /url: /
+  - link "Leadership summary":
+    - /url: /summary
+  - link "Library":
+    - /url: /library
+- button "Notices"
+- button "JE, Jordan Ellery, Leader": JE
+- main:
+  - link "Download":
+    - /url: /api/summaries/1/download
+  - button "Print"
+  - article:
+    - paragraph: Leadership summary · Q3 2026
+    - 'heading "Engagement interventions: what was tried and what followed" [level=1]'
+    - paragraph: Ashford Center, Bellmont Center, Carrow Center and Dunmore Center · 48 teams · 85 interventions started on 47 teams by the end of Q3 2026, with verdicts as of that quarter
+    - text: Frozen Approved October 26, 2026 by Jordan Ellery
+    - region "Verdict counts":
+      - paragraph: "15"
+      - paragraph: teams with a meaningful improvement
+      - paragraph: "24"
+      - paragraph: teams with no meaningful change
+      - paragraph: Fewer than 4
+      - paragraph: teams with a mixed result
+      - paragraph: Fewer than 4
+      - paragraph: teams with a decline
+    - paragraph: This summary covers interventions started by the end of Q3 2026 in Ashford Center, Bellmont Center, Carrow Center and Dunmore Center. Each figure covers at least 4 teams and names no team or person.
+    - heading "What was tried and completed" [level=2]
+    - table:
+      - rowgroup:
+        - row "Intervention type Teams started Carried out":
+          - columnheader "Intervention type"
+          - columnheader "Teams started"
+          - columnheader "Carried out"
+      - rowgroup:
+        - row "Weekly one-on-ones 15 9":
+          - cell "Weekly one-on-ones"
+          - cell "15"
+          - cell "9"
+        - row "Recognition routine 15 10":
+          - cell "Recognition routine"
+          - cell "15"
+          - cell "10"
+        - row "Coaching 17 11":
+          - cell "Coaching"
+          - cell "17"
+          - cell "11"
+        - row "Workload rebalancing 17 7":
+          - cell "Workload rebalancing"
+          - cell "17"
+          - cell "7"
+        - row "Work-schedule redesign 16 16":
+          - cell "Work-schedule redesign"
+          - cell "16"
+          - cell "16"
+    - paragraph: "Teams by completion, all types: 39 carried out; 7 partly carried out; 4 not carried out; 6 completion unknown; 8 not yet assessed."
+    - heading "Verdicts by intervention type" [level=2]
+    - table "Verdicts by intervention type":
+      - caption: Verdicts by intervention type
+      - rowgroup:
+        - row "Intervention type Meaningful improvement No meaningful change Mixed result Decline":
+          - columnheader "Intervention type"
+          - columnheader "Meaningful improvement"
+          - columnheader "No meaningful change"
+          - columnheader "Mixed result"
+          - columnheader "Decline"
+      - rowgroup:
+        - row "Recognition routine 5 5 0 0":
+          - rowheader "Recognition routine"
+          - cell "5"
+          - cell "5"
+          - cell "0"
+          - cell "0"
+    - paragraph: Verdicts per type, where each count covers at least 4 teams and no smaller group can be worked out.
+    - heading "What improved, what did not, and what to do next" [level=2]
+    - paragraph: Meaningful improvements coincided with interventions on 15 teams, alongside results that showed no meaningful change.
+    - table:
+      - rowgroup:
+        - row "Intervention type Verdicts Tiers · confidence Outcome change vs similar teams Recommendation":
+          - columnheader "Intervention type"
+          - columnheader "Verdicts"
+          - columnheader "Tiers · confidence"
+          - columnheader "Outcome change vs similar teams"
+          - columnheader "Recommendation"
+      - rowgroup:
+        - row "Weekly one-on-ones Not shown, so smaller groups cannot be worked out Tiers 2 and 3 Moderate and Low confidence −23.4 pp voluntary turnover Keep testing":
+          - cell "Weekly one-on-ones"
+          - cell "Not shown, so smaller groups cannot be worked out"
+          - cell "Tiers 2 and 3 Moderate and Low confidence"
+          - cell "−23.4 pp voluntary turnover"
+          - cell "Keep testing"
+        - row "Recognition routine 5 meaningful improvement, 5 no meaningful change from 10 teams Tiers 2 and 3 High, Moderate and Low confidence +1.5 pts productivity Keep testing":
+          - cell "Recognition routine"
+          - cell "5 meaningful improvement, 5 no meaningful change from 10 teams"
+          - cell "Tiers 2 and 3 High, Moderate and Low confidence"
+          - cell "+1.5 pts productivity"
+          - cell "Keep testing"
+        - row "Coaching Not shown, so smaller groups cannot be worked out Tiers 2 and 3 High, Moderate and Low confidence Fewer than 4 Tier 3 teams Keep testing":
+          - cell "Coaching"
+          - cell "Not shown, so smaller groups cannot be worked out"
+          - cell "Tiers 2 and 3 High, Moderate and Low confidence"
+          - cell "Fewer than 4 Tier 3 teams"
+          - cell "Keep testing"
+        - row "Workload rebalancing Not shown, so smaller groups cannot be worked out Tiers 2 and 3 High, Moderate and Low confidence −11.5 pp voluntary turnover Keep testing":
+          - cell "Workload rebalancing"
+          - cell "Not shown, so smaller groups cannot be worked out"
+          - cell "Tiers 2 and 3 High, Moderate and Low confidence"
+          - cell "−11.5 pp voluntary turnover"
+          - cell "Keep testing"
+        - row "Work-schedule redesign Not shown, so smaller groups cannot be worked out Tiers 2 and 3 High, Moderate and Low confidence −0.3 pp absenteeism Keep testing":
+          - cell "Work-schedule redesign"
+          - cell "Not shown, so smaller groups cannot be worked out"
+          - cell "Tiers 2 and 3 High, Moderate and Low confidence"
+          - cell "−0.3 pp absenteeism"
+          - cell "Keep testing"
+    - paragraph: Tier 2 Before/after uses the team’s own baseline; Tier 3 Compared with similar teams. Outcome change is the average intended-outcome result of Tier 3 verdicts.
+    - heading "Voluntary turnover by quarter" [level=2]
+    - paragraph: Average across reportable teams in these units, annualized.
+    - table "Voluntary turnover by quarter":
+      - caption: Voluntary turnover by quarter
+      - rowgroup:
+        - row "Period Average across reportable teams":
+          - columnheader "Period"
+          - columnheader "Average across reportable teams"
+      - rowgroup:
+        - row "Q4 '23 26.8%":
+          - rowheader "Q4 '23"
+          - cell "26.8%"
+        - row "Q1 '24 34.0%":
+          - rowheader "Q1 '24"
+          - cell "34.0%"
+        - row "Q2 '24 37.1%":
+          - rowheader "Q2 '24"
+          - cell "37.1%"
+        - row "Q3 '24 34.6%":
+          - rowheader "Q3 '24"
+          - cell "34.6%"
+        - row "Q4 '24 28.8%":
+          - rowheader "Q4 '24"
+          - cell "28.8%"
+        - row "Q1 '25 32.2%":
+          - rowheader "Q1 '25"
+          - cell "32.2%"
+        - row "Q2 '25 37.1%":
+          - rowheader "Q2 '25"
+          - cell "37.1%"
+        - row "Q3 '25 41.7%":
+          - rowheader "Q3 '25"
+          - cell "41.7%"
+        - row "Q4 '25 39.2%":
+          - rowheader "Q4 '25"
+          - cell "39.2%"
+        - row "Q1 '26 36.8%":
+          - rowheader "Q1 '26"
+          - cell "36.8%"
+        - row "Q2 '26 38.6%":
+          - rowheader "Q2 '26"
+          - cell "38.6%"
+        - row "Q3 '26 37.8%":
+          - rowheader "Q3 '26"
+          - cell "37.8%"
+    - paragraph: "Q4 '23: 26.8% Q3 '26: 37.8%"
+    - heading "Follow-through by unit" [level=2]
+    - table:
+      - rowgroup:
+        - row "Unit Teams On-time check-ins Carried out":
+          - columnheader "Unit"
+          - columnheader "Teams"
+          - columnheader "On-time check-ins"
+          - columnheader "Carried out"
+      - rowgroup:
+        - row "Ashford Center 12 96% 85%":
+          - cell "Ashford Center"
+          - cell "12"
+          - cell "96%"
+          - cell "85%"
+        - row "Bellmont Center 12 89% 94%":
+          - cell "Bellmont Center"
+          - cell "12"
+          - cell "89%"
+          - cell "94%"
+        - row "Carrow Center 11 97% 68%":
+          - cell "Carrow Center"
+          - cell "11"
+          - cell "97%"
+          - cell "68%"
+        - row "Dunmore Center 12 95% 64%":
+          - cell "Dunmore Center"
+          - cell "12"
+          - cell "95%"
+          - cell "64%"
+    - heading "Main caveats" [level=2]
+    - paragraph: These results describe what coincided with each intervention. They are not proof, and teams that chose an intervention may differ from teams that did not.
+    - list:
+      - listitem: All figures come from synthetic data for a fictional organization.
+      - listitem: Results show what coincided with interventions; they are not proof that an intervention made the difference.
+      - listitem: Teams that chose an intervention may differ from teams that did not, and planning alone can bring a lift.
+      - listitem: Each figure covers at least 4 teams; smaller groups are not shown.
+    - paragraph: Teams and managers decide what to do next, using these results in their team reviews.
+    - paragraph: ImpactLoop · Figures come from fixed rules, each covers at least 4 teams, and no team is named. Only the connecting wording is written or edited.
+- contentinfo:
+  - text: ImpactLoop
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
+  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.

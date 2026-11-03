@@ -5,6 +5,7 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
 import { ROLE_LABELS } from '../../shared/domain'
 import { loadAuthUser, sessionUser, type AppPassport, type AuthUser } from '../auth'
 import type { Services } from '../services'
+import { appNow } from '../services/clock'
 import { startVisit } from '../services/metrics'
 
 export function authRoutes(s: Services, passport: AppPassport) {
@@ -25,7 +26,8 @@ export function authRoutes(s: Services, passport: AppPassport) {
       if (!user) return void res.status(401).json({ error: 'The email or password is incorrect.' })
       req.login(user, async (e) => {
         if (e) return next(e)
-        await s.db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
+        // Administration shows it beside the app's date, so it is stamped on the app's clock (UX-04).
+        await s.db.user.update({ where: { id: user.id }, data: { lastLoginAt: await appNow(s.db) } })
         // R-11: a random key groups this visit's success-metric events; the session id itself is never stored.
         await s.audit(user.id, 'sign-in', undefined, { visit: startVisit(req), role: user.role })
         res.json({ user: sessionUser(user, (await s.scope(user)).label) })

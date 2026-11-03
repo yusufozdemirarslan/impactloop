@@ -1,0 +1,287 @@
+{
+  "quarterId": "2026Q3",
+  "quarterLabel": "Q3 2026",
+  "units": [
+    "Ashford Center",
+    "Bellmont Center",
+    "Carrow Center",
+    "Dunmore Center"
+  ],
+  "teamsCovered": 48,
+  "started": 85,
+  "startedTeams": 47,
+  "verdictCounts": [
+    {
+      "label": "Meaningful improvement",
+      "teams": 15
+    },
+    {
+      "label": "No meaningful change",
+      "teams": 24
+    },
+    {
+      "label": "Mixed result",
+      "teams": null
+    },
+    {
+      "label": "Decline",
+      "teams": null
+    }
+  ],
+  "completion": [
+    {
+      "label": "Carried out",
+      "teams": 39
+    },
+    {
+      "label": "Partly carried out",
+      "teams": 7
+    },
+    {
+      "label": "Not carried out",
+      "teams": 4
+    },
+    {
+      "label": "Completion unknown",
+      "teams": 6
+    },
+    {
+      "label": "Not yet assessed",
+      "teams": 8
+    }
+  ],
+  "byType": [
+    {
+      "type": "Weekly one-on-ones",
+      "started": 15,
+      "completedTeams": 9,
+      "verdictTeams": 8,
+      "counts": {
+        "Meaningful improvement": 2,
+        "No meaningful change": 5,
+        "Mixed result": 0,
+        "Decline": 1
+      },
+      "tiers": [
+        2,
+        3
+      ],
+      "confidences": [
+        "Moderate",
+        "Low"
+      ],
+      "recommendation": "Keep testing",
+      "outcomeChange": {
+        "measure": "turnover",
+        "name": "Voluntary turnover",
+        "value": -23.411575604731876,
+        "unit": "pp",
+        "teams": 5
+      }
+    },
+    {
+      "type": "Recognition routine",
+      "started": 15,
+      "completedTeams": 10,
+      "verdictTeams": 10,
+      "counts": {
+        "Meaningful improvement": 5,
+        "No meaningful change": 5,
+        "Mixed result": 0,
+        "Decline": 0
+      },
+      "tiers": [
+        2,
+        3
+      ],
+      "confidences": [
+        "Moderate",
+        "Low",
+        "High"
+      ],
+      "recommendation": "Keep testing",
+      "outcomeChange": {
+        "measure": "productivity",
+        "name": "Productivity",
+        "value": 1.5482700668678546,
+        "unit": "pts",
+        "teams": 7
+      }
+    },
+    {
+      "type": "Coaching",
+      "started": 17,
+      "completedTeams": 11,
+      "verdictTeams": 10,
+      "counts": {
+        "Meaningful improvement": 4,
+        "No meaningful change": 5,
+        "Mixed result": 1,
+        "Decline": 0
+      },
+      "tiers": [
+        2,
+        3
+      ],
+      "confidences": [
+        "Moderate",
+        "Low",
+        "High"
+      ],
+      "recommendation": "Keep testing",
+      "outcomeChange": null
+    },
+    {
+      "type": "Workload rebalancing",
+      "started": 17,
+      "completedTeams": 7,
+      "verdictTeams": 9,
+      "counts": {
+        "Meaningful improvement": 3,
+        "No meaningful change": 5,
+        "Mixed result": 0,
+        "Decline": 1
+      },
+      "tiers": [
+        2,
+        3
+      ],
+      "confidences": [
+        "Moderate",
+        "Low",
+        "High"
+      ],
+      "recommendation": "Keep testing",
+      "outcomeChange": {
+        "measure": "turnover",
+        "name": "Voluntary turnover",
+        "value": -11.544093816241622,
+        "unit": "pp",
+        "teams": 6
+      }
+    },
+    {
+      "type": "Work-schedule redesign",
+      "started": 16,
+      "completedTeams": 16,
+      "verdictTeams": 13,
+      "counts": {
+        "Meaningful improvement": 4,
+        "No meaningful change": 8,
+        "Mixed result": 0,
+        "Decline": 1
+      },
+      "tiers": [
+        2,
+        3
+      ],
+      "confidences": [
+        "High",
+        "Moderate",
+        "Low"
+      ],
+      "recommendation": "Keep testing",
+      "outcomeChange": {
+        "measure": "absenteeism",
+        "name": "Absenteeism",
+        "value": -0.2507981743711275,
+        "unit": "pp",
+        "teams": 12
+      }
+    }
+  ],
+  "followThrough": [
+    {
+      "unit": "Ashford Center",
+      "teams": 12,
+      "onTimeShare": 0.963963963963964,
+      "carriedOutShare": 0.8461538461538461
+    },
+    {
+      "unit": "Bellmont Center",
+      "teams": 12,
+      "onTimeShare": 0.8938547486033519,
+      "carriedOutShare": 0.9444444444444444
+    },
+    {
+      "unit": "Carrow Center",
+      "teams": 11,
+      "onTimeShare": 0.9713114754098361,
+      "carriedOutShare": 0.6818181818181818
+    },
+    {
+      "unit": "Dunmore Center",
+      "teams": 12,
+      "onTimeShare": 0.9504132231404959,
+      "carriedOutShare": 0.6363636363636364
+    }
+  ],
+  "turnoverByQuarter": [
+    {
+      "quarter": "2023Q4",
+      "label": "Q4 '23",
+      "value": 26.763356785700008
+    },
+    {
+      "quarter": "2024Q1",
+      "label": "Q1 '24",
+      "value": 33.95923931965962
+    },
+    {
+      "quarter": "2024Q2",
+      "label": "Q2 '24",
+      "value": 37.11900574013972
+    },
+    {
+      "quarter": "2024Q3",
+      "label": "Q3 '24",
+      "value": 34.558747673978
+    },
+    {
+      "quarter": "2024Q4",
+      "label": "Q4 '24",
+      "value": 28.79988163772465
+    },
+    {
+      "quarter": "2025Q1",
+      "label": "Q1 '25",
+      "value": 32.15209777289103
+    },
+    {
+      "quarter": "2025Q2",
+      "label": "Q2 '25",
+      "value": 37.10380941722947
+    },
+    {
+      "quarter": "2025Q3",
+      "label": "Q3 '25",
+      "value": 41.714358605583854
+    },
+    {
+      "quarter": "2025Q4",
+      "label": "Q4 '25",
+      "value": 39.23529850535127
+    },
+    {
+      "quarter": "2026Q1",
+      "label": "Q1 '26",
+      "value": 36.833927515212345
+    },
+    {
+      "quarter": "2026Q2",
+      "label": "Q2 '26",
+      "value": 38.64762200067901
+    },
+    {
+      "quarter": "2026Q3",
+      "label": "Q3 '26",
+      "value": 37.77956933456631
+    }
+  ],
+  "caveats": [
+    "All figures come from synthetic data for a fictional organization.",
+    "Results show what coincided with interventions; they are not proof that an intervention made the difference.",
+    "Teams that chose an intervention may differ from teams that did not, and planning alone can bring a lift.",
+    "Each figure covers at least 4 teams; smaller groups are not shown."
+  ]
+}

@@ -62,7 +62,8 @@ export function adminRoutes(s: Services) {
 
   r.get('/admin/data', admin, async (_req, res) => {
     const st = await s.data.state()
-    const loads = await s.db.dataLoad.findMany({ orderBy: { createdAt: 'desc' }, take: 10 })
+    // Newest first by id: loads are dated on the app's clock (UX-04), and a reset dates its own load back to the original date.
+    const loads = await s.db.dataLoad.findMany({ orderBy: { id: 'desc' }, take: 10 })
     const loaded = await s.db.quarter.findMany({ where: { loaded: true }, orderBy: { id: 'asc' } })
     res.json({
       currentDate: st.currentDate,

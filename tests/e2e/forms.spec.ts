@@ -127,6 +127,42 @@ test('a short flag reason is explained under its box, and Enter sends the flag (
   expect(flags).toEqual([{ reason: 'The comparison group looks too small.' }])
 })
 
+test('a flag form closed after a short reason opens again empty, with no message (K3)', async ({ page }) => {
+  const conversationId = await storeAnswer('jordan', QUESTION)
+  await signIn(page, 'jordan')
+  await page.goto(`/ask?c=${conversationId}`)
+  const answer = page.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
+  await expect(answer.getByText(QUESTION, { exact: true })).toBeVisible()
+  const flag = answer.getByRole('button', { name: 'Flag with a reason' })
+  const reason = answer.getByLabel('Reason for the flag')
+  await flag.click()
+  await reason.fill('no')
+  await reason.press('Enter')
+  await expect(reason).toHaveAttribute('aria-invalid', 'true')
+  // Flag with a reason closes the form, and opens it again as new.
+  await flag.click()
+  await expect(reason).toHaveCount(0)
+  await flag.click()
+  await expect(reason).toHaveValue('')
+  await expect(reason).not.toHaveAttribute('aria-invalid')
+  await expect(answer.getByRole('alert')).toHaveCount(0)
+})
+
+test('a withdrawal form cancelled after a short reason opens again empty, with no message (K3)', async ({ page }) => {
+  await signIn(page, 'morgan')
+  const withdraw = page.getByRole('button', { name: 'Withdraw an entry' })
+  const reason = page.getByLabel('Reason', { exact: true })
+  await withdraw.click()
+  await reason.fill('no')
+  await reason.press('Enter')
+  await expect(reason).toHaveAttribute('aria-invalid', 'true')
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await withdraw.click()
+  await expect(reason).toHaveValue('')
+  await expect(reason).not.toHaveAttribute('aria-invalid')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
 test('Fill the form explains a description that is too short at its box, and sends nothing (UX-06)', async ({ page }) => {
   await signIn(page, 'sam')
   let parses = 0

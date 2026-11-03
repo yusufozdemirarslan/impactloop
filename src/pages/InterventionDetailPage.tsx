@@ -12,7 +12,7 @@ import { useUrlChoice } from '../lib/urlState'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
-import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, Select, SuppressedPanel, Tabs, TextLink, cx, tabPanelProps } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, Select, SuppressedPanel, Tabs, TextLink, cx, tabPanelProps, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { NotAvailable } from '../components/layout/RoleGate'
 import NotFoundPage from './NotFoundPage'
@@ -60,7 +60,19 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
   const expand = a.expansionQualifies && loggable && user.screens.includes('log') && meta.teams.length > 1
   const [panel, setPanel] = useState<'correct' | 'stop' | null>(null)
   const active = iv.status === 'Active'
-  const toggle = (p: 'correct' | 'stop') => setPanel((current) => (current === p ? null : p))
+  // The panels act on an active intervention: a confirmed stop closes its panel once the page shows the stopped result.
+  const shown = active ? panel : null
+  // Correct's and Stop intervention's buttons, the panel last opened, and the result.
+  const panelButtons = { correct: useRef<HTMLButtonElement>(null), stop: useRef<HTMLButtonElement>(null) }
+  const opened = useRef<'correct' | 'stop'>('correct')
+  const result = useRef<HTMLDivElement>(null)
+  // Cancel, Keep it running and a saved correction close the panel: focus goes back to the button that opened it. A
+  // confirmed stop removes both buttons, and focus goes to the result's title, which now reads Stopped (A11Y-01).
+  useFocusHandoff(shown !== null, { onClose: () => panelButtons[opened.current].current, fallback: () => result.current?.querySelector('h2') })
+  const toggle = (p: 'correct' | 'stop') => {
+    opened.current = p
+    setPanel((current) => (current === p ? null : p))
+  }
   const finish = () => {
     setPanel(null)
     reload()
@@ -70,7 +82,7 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
   // turns, draws the parts afresh, with their sections closed.
   const wide = useWide()
   // Not reportable: the privacy panel states the reason, so the card does not repeat it (as on Ask).
-  const verdict = <VerdictCard a={a.state === 'not-reportable' ? { ...a, missing: [] } : a} source="rule-based" />
+  const verdict = <VerdictCard ref={result} a={a.state === 'not-reportable' ? { ...a, missing: [] } : a} source="rule-based" />
   const chart = <HeadlineChart d={d} />
   const nextStep = (
     <NextStepCard
@@ -140,18 +152,19 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
         </div>
         {active && (
           <div className="no-print flex flex-wrap items-center gap-3">
-            <Button variant="secondary" onClick={() => toggle('correct')} aria-expanded={panel === 'correct'} className="aria-expanded:bg-surface">
+            <Button ref={panelButtons.correct} variant="secondary" onClick={() => toggle('correct')} aria-expanded={shown === 'correct'} className="aria-expanded:bg-surface">
               Correct
             </Button>
-            <Button variant="secondary" onClick={() => toggle('stop')} aria-expanded={panel === 'stop'} className="aria-expanded:bg-surface">
+            <Button ref={panelButtons.stop} variant="secondary" onClick={() => toggle('stop')} aria-expanded={shown === 'stop'} className="aria-expanded:bg-surface">
               Stop intervention
             </Button>
           </div>
         )}
       </header>
 
-      {panel === 'correct' && <CorrectForm iv={iv} onDone={finish} onCancel={() => setPanel(null)} />}
-      {panel === 'stop' && <StopForm iv={iv} onDone={finish} onCancel={() => setPanel(null)} />}
+      {shown === 'correct' && <CorrectForm iv={iv} onDone={finish} onCancel={() => setPanel(null)} />}
+      {/* A confirmed stop keeps its panel, busy, until the page shows the stopped result. */}
+      {shown === 'stop' && <StopForm iv={iv} onDone={reload} onCancel={() => setPanel(null)} />}
 
       {wide ? (
         // Wider screens keep the approved two columns.

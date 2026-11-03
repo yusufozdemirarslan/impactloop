@@ -1,12 +1,12 @@
 import { Link } from 'react-router'
 import { EyeOff } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { FUNCTIONS, VERDICT_LABELS, type ResultState, type ShownAssessment, type TeamsDto } from '../types'
 import { useApi } from '../lib/api'
 import { plural } from '../lib/format'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { useUrlChoice, useUrlSearch, useWriteParams } from '../lib/urlState'
-import { Button, Chip, Container, Eyebrow, FilterStatus, PageHeader, SearchField, Select } from '../components/ui/primitives'
+import { Button, Chip, Container, Eyebrow, FilterStatus, PageHeader, SearchField, Select, useFocusHandoff } from '../components/ui/primitives'
 import { useAuth } from '../components/layout/AuthContext'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { VerdictBadge } from '../components/ui/verdict'
@@ -42,6 +42,9 @@ function TeamsView({ d }: { d: TeamsDto }) {
     setEdits((n) => n + 1)
   }
   const shown = d.teams.filter((t) => (unit === 'all' || t.team.unitId === unit) && (fn === 'all' || t.team.function === fn) && teamMatches(t.team.name, search.text))
+  // Show all teams leaves with the empty state it sits in: focus goes to the first team now listed in its place (A11Y-01).
+  const grid = useRef<HTMLDivElement>(null)
+  useFocusHandoff(d.teams.length > 0 && shown.length === 0, { onClose: () => grid.current?.querySelector<HTMLElement>('a') })
   return (
     <Container>
       <PageHeader
@@ -83,7 +86,7 @@ function TeamsView({ d }: { d: TeamsDto }) {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div ref={grid} className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {shown.map((t) => (
             <TeamCard key={t.team.id} t={t} />
           ))}

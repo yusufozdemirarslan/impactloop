@@ -173,6 +173,14 @@ function OpenItem({ item, onSaved }: { item: ReviewItemDto; onSaved: () => void 
   const [action, setAction] = useState<Action | null>(null)
   const q = item.query
   const overdue = item.dueBy < meta.currentDate
+  // Each action's button, and the action last chosen: Cancel closes its form, and focus goes back to that button (A11Y-01).
+  const actionButtons = useRef(new Map<Action, HTMLButtonElement>())
+  const chosen = useRef<Action>('confirm')
+  useFocusHandoff(action !== null, { onClose: () => actionButtons.current.get(chosen.current) })
+  const choose = (a: Action) => {
+    chosen.current = a
+    setAction(a)
+  }
   return (
     <li className="break-words px-6 py-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -188,7 +196,18 @@ function OpenItem({ item, onSaved }: { item: ReviewItemDto; onSaved: () => void 
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Review this answer">
           {(['confirm', 'correct', 'retract'] as const).map((a) => (
-            <Button key={a} size="sm" variant="secondary" aria-pressed={action === a} onClick={() => setAction(a)} className={cx(action === a && '!border-ink !bg-surface')}>
+            <Button
+              key={a}
+              ref={(el) => {
+                if (el) actionButtons.current.set(a, el)
+                else actionButtons.current.delete(a)
+              }}
+              size="sm"
+              variant="secondary"
+              aria-pressed={action === a}
+              onClick={() => choose(a)}
+              className={cx(action === a && '!border-ink !bg-surface')}
+            >
               {a === 'confirm' ? 'Confirm' : a === 'correct' ? 'Correct' : 'Retract'}
             </Button>
           ))}
@@ -553,6 +572,9 @@ function Withdrawals() {
   useUnsavedChanges(adding && (reason.trim() !== '' || pickedType !== opened.type || pickedFn !== opened.fn))
   const open = () => {
     setOpened({ type: pickedType, fn: pickedFn })
+    // The form opens afresh, as the library editor does: no reason, and no message until Withdraw entry (K3).
+    setReason('')
+    setChecked(false)
     setAdding(true)
   }
 

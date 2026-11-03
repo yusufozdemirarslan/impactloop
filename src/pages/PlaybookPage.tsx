@@ -1,11 +1,11 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode } from 'react'
 import { EyeOff, PauseCircle } from 'lucide-react'
 import { FUNCTIONS, PLAYBOOK_MIN, VERDICT_LABELS, measureName, type FunctionName, type PlaybookCell, type PlaybookDto } from '../types'
 import { useApi } from '../lib/api'
 import { logLink } from '../lib/logLink'
 import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Container, Eyebrow, PageHeader, Select, Tabs, TextLink, tabPanelProps } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Container, Eyebrow, PageHeader, Select, Tabs, TextLink, tabPanelProps, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { VerdictBars } from '../components/charts/charts'
 
@@ -70,9 +70,6 @@ function PlaybookResults({ outcome, fn, panelId, onShowAll }: { outcome: string;
 
 function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onShowAll: () => void }) {
   const { user, meta } = useAuth()
-  if (!p.cells.length)
-    return <EmptyState title="No playbook results yet" text="Results appear once intervention types have verdicts. Log interventions and record check-ins so verdicts can follow." />
-
   const filtered = p.outcome !== 'all'
   const outcomeLabel = meta.outcomes.find((o) => o.id === p.outcome)?.intendedOutcome ?? p.outcome
   // Types keep the server's menu order everywhere on this page: nothing is ranked or sorted by results.
@@ -83,6 +80,13 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
   // One bar per shown type in this function; hidden cells stay out of the chart.
   const bars = shown.map((c) => ({ name: c.type, ...c.counts }))
   const tooFew = !p.paused && rows.some(({ cell }) => !cell || (cell.suppressed && !cell.withdrawn))
+  // Show all intended outcomes leaves with the note it sits in once every outcome's results show: focus goes to the note
+  // when it still says none shows in this function, or else to the first type now in its place (A11Y-01).
+  const noneShown = useRef<HTMLParagraphElement>(null)
+  const typeList = useRef<HTMLOListElement>(null)
+  useFocusHandoff(!p.paused && filtered && rows.length > 0 && !shown.length, { onClose: () => noneShown.current ?? typeList.current?.querySelector<HTMLElement>('h3') })
+  if (!p.cells.length)
+    return <EmptyState title="No playbook results yet" text="Results appear once intervention types have verdicts. Log interventions and record check-ins so verdicts can follow." />
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_420px]">
@@ -99,7 +103,7 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
         ) : (
           !shown.length && (
             <div className="border-b border-line px-6 py-5">
-              <p className="text-sm text-ink-soft">
+              <p ref={noneShown} className="text-sm text-ink-soft">
                 {filtered
                   ? `No intervention type aimed at ${outcomeLabel.toLowerCase()} has verdicts from at least ${PLAYBOOK_MIN} teams in this function yet. Try another function or outcome.`
                   : `No intervention type has verdicts from at least ${PLAYBOOK_MIN} teams in this function yet. Try another function.`}
@@ -112,7 +116,7 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
             </div>
           )
         )}
-        <ol className="divide-y divide-line">
+        <ol ref={typeList} className="divide-y divide-line">
           {rows.map(({ type, cell }) => (
             <TypeRow
               key={type}

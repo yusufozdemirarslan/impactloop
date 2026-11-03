@@ -234,13 +234,28 @@ export type FocusTarget = RefObject<HTMLElement | null> | (() => HTMLElement | n
 const targetOf = (target?: FocusTarget) => (typeof target === 'function' ? target() : target?.current) ?? null
 
 /**
+ * Moves focus to a control, or to the heading or message that takes the place of one. A heading or message, which
+ * cannot take focus itself, holds a tabindex of -1 only until it loses focus, so Tab never stops on it, as a page title
+ * does after a page change.
+ */
+export function moveFocus(el: HTMLElement | null | undefined) {
+  if (!el) return
+  if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) {
+    el.setAttribute('tabindex', '-1')
+    el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true })
+  }
+  el.focus()
+}
+
+/**
  * Keeps keyboard focus with a panel that a control opens, so it never falls to the page when that control hides or
  * disables itself (A11Y-01), as the reviewer modes and "Other" entries do. When `open` turns true, focus moves to `onOpen`
  * (the panel's confirm button or first field; a form that mounts with the panel may focus its own first field instead).
  * When it turns false, focus goes back to `onClose`, the control that opened the panel, or to `fallback` once that control
  * is gone, as after a success that removes it. When `busy` ends with the panel still open (a failed save), it goes back to
  * `onFail`, by default `onOpen`. Only focus that fell to the page, or that still sits on the control that opened the
- * panel (a disabled button keeps it until the next frame), moves: focus the reader has put elsewhere stays there.
+ * panel (a disabled button keeps it until the next frame), moves: focus the reader has put elsewhere stays there. A
+ * target can be a heading or message that replaces the control, such as what a save says (moveFocus).
  */
 export function useFocusHandoff(
   open: boolean,
@@ -253,10 +268,10 @@ export function useFocusHandoff(
     const active = document.activeElement
     const fell = !active || active === document.body
     if (open && !was.open) {
-      if (fell || active === targetOf(onClose)) targetOf(onOpen)?.focus()
+      if (fell || active === targetOf(onClose)) moveFocus(targetOf(onOpen))
     } else if (!open && was.open) {
-      if (fell) (targetOf(onClose) ?? targetOf(fallback))?.focus()
-    } else if (open && was.busy && !busy && fell) targetOf(onFail)?.focus()
+      if (fell) moveFocus(targetOf(onClose) ?? targetOf(fallback))
+    } else if (open && was.busy && !busy && fell) moveFocus(targetOf(onFail))
     // The targets are refs or finders, read when focus moves.
   }, [open, busy])
 }

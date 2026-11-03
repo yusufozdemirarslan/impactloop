@@ -55,6 +55,9 @@ test('typing a summary’s wording leaves its charts as they were drawn', async 
 
 test('the team search writes the address once typing pauses, and never after a link has moved the list on', async ({ page }) => {
   await signIn(page, 'jordan')
+  // The page's own clock, which the test stops while the search is typed: on a busy machine the keys can arrive more than
+  // the 300 ms pause apart in real time, but typing pauses only when the test moves the clock on (K4).
+  await page.clock.install()
   await page.goto('/interventions')
   const search = page.getByLabel('Team', { exact: true })
   await expect(search).toBeVisible()
@@ -68,9 +71,14 @@ test('the team search writes the address once typing pauses, and never after a l
       replace(...args)
     }
   })
+  await page.clock.pauseAt(Date.now() + 5_000)
   await search.pressSequentially('Team C')
+  await page.waitForTimeout(400)
+  expect(await page.evaluate(() => (window as unknown as { writes: number }).writes)).toBe(0)
+  await page.clock.runFor(300)
   await expect(page).toHaveURL(/\/interventions\?team=Team(%20|\+)C$/)
   expect(await page.evaluate(() => (window as unknown as { writes: number }).writes)).toBe(1)
+  await page.clock.resume()
 
   // A search typed, then the main navigation's link within the pause: the list opens without a search, and the write
   // that was waiting never brings it back.

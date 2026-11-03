@@ -60,6 +60,9 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
   const { user } = useAuth()
   const isHrbp = user.role === 'hrbp'
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  // The summary last chosen with the Summary select. Each summary draws its own view, the select with it, so the select of
+  // the summary just chosen takes focus as it appears (A11Y-01).
+  const [chosenId, setChosenId] = useState<number | null>(null)
   const [requesting, setRequesting] = useState(false)
   const current = data.summaries.find((x) => x.id === selectedId) ?? data.summaries[0]
   const newSummary = useRef<HTMLButtonElement>(null)
@@ -126,8 +129,12 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
         <Select
           label="Summary"
           value={String(current.id)}
-          onChange={(v) => setSelectedId(Number(v))}
+          onChange={(v) => {
+            setChosenId(Number(v))
+            setSelectedId(Number(v))
+          }}
           options={data.summaries.map((x) => ({ value: String(x.id), label: optionLabel(x) }))}
+          autoFocus={chosenId === current.id}
           className="w-full max-w-full sm:w-auto"
         />
       )}

@@ -11,7 +11,7 @@ import { useUnsavedChanges } from '../lib/unsaved'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { describedByProps, FieldError, goToField, invalidProps, useFocusAfterRender } from '../components/ui/fields'
-import { Button, Card, Container, cx, PageHeader, TextLink } from '../components/ui/primitives'
+import { Button, Card, Container, cx, PageHeader, TextLink, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -96,6 +96,11 @@ export default function LogInterventionPage() {
     setLogged(next)
     window.scrollTo(0, 0)
   }
+  const form = useRef<HTMLFormElement>(null)
+  const loggedTitle = useRef<HTMLHeadingElement>(null)
+  // A save replaces the form with what was logged, whose title takes focus; Log another intervention brings the form back,
+  // and its first control takes focus (A11Y-01).
+  useFocusHandoff(logged !== null, { onOpen: loggedTitle, onClose: () => form.current?.querySelector<HTMLElement>('summary, input, select, textarea, button') })
 
   return (
     <Container>
@@ -106,15 +111,15 @@ export default function LogInterventionPage() {
           text="Your account has no teams assigned yet, so there is nothing to log against. Ask your ImpactLoop administrator to add your teams."
         />
       ) : logged ? (
-        <LoggedPanel logged={logged} teams={teams} onAnother={() => show(null)} />
+        <LoggedPanel logged={logged} teams={teams} onAnother={() => show(null)} titleRef={loggedTitle} />
       ) : (
-        <LogForm teams={teams} multi={user.role === 'hrbp'} onLogged={show} />
+        <LogForm ref={form} teams={teams} multi={user.role === 'hrbp'} onLogged={show} />
       )}
     </Container>
   )
 }
 
-function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; onLogged: (logged: Logged) => void }) {
+function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolean; onLogged: (logged: Logged) => void; ref?: Ref<HTMLFormElement> }) {
   const { meta, user, reloadMeta } = useAuth()
   const toast = useToast()
   const [params] = useSearchParams()
@@ -151,6 +156,12 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const [describeChecked, setDescribeChecked] = useState(false)
   const describeRef = useRef<HTMLTextAreaElement>(null)
   const focusAfterRender = useFocusAfterRender()
+  const fillButton = useRef<HTMLButtonElement>(null)
+  const fillNoteRef = useRef<HTMLParagraphElement>(null)
+  const fillPausedRef = useRef<HTMLParagraphElement>(null)
+  // Fill the form is disabled while it works, and stays so once a fill empties the description: focus goes to what it
+  // says, the fields it filled or why the AI fill is paused, or back to Fill the form after a passing error (A11Y-01).
+  useFocusHandoff(true, { busy: filling, onFail: () => fillNoteRef.current ?? fillPausedRef.current ?? fillButton.current })
   // After a Save finds a problem, every change re-checks the form, so a message clears as soon as its field is fixed (R-05).
   const [showProblems, setShowProblems] = useState(false)
   // What the server said about the last Save, and for a duplicate the entry it duplicates (B22). Only another Save can
@@ -359,7 +370,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const copy = previewCopy(preview, canPreview, type, focus)
 
   return (
-    <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <form ref={ref} onSubmit={submit} noValidate className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0 space-y-10">
         <details className="group border border-line bg-canvas">
           <summary className={cx(summaryCls, 'flex items-center gap-3 px-5 py-4 transition-colors hover:bg-surface active:bg-surface')}>
@@ -387,20 +398,20 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
               <FieldError prefix={LOG} field="describe" message={describeProblem} alert />
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Button variant="secondary" onClick={fill} disabled={filling || !description.trim()}>
+              <Button ref={fillButton} variant="secondary" onClick={fill} disabled={filling || !description.trim()}>
                 {filling && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
                 Fill the form
               </Button>
               <span className="text-xs text-muted">Leave out names. The text is used once and never stored.</span>
             </div>
             {fillNote && (
-              <p role="status" className="flex items-start gap-2 text-sm text-ink-soft">
+              <p ref={fillNoteRef} role="status" className="flex items-start gap-2 text-sm text-ink-soft">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-strong" aria-hidden />
                 {fillNote}
               </p>
             )}
             {fillPaused && (
-              <p role="status" className="flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
+              <p ref={fillPausedRef} role="status" className="flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
                 <PauseCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
                 {fillPaused}
               </p>
@@ -707,7 +718,7 @@ function previewCopy(p: PreviewState, canPreview: boolean, type: string, focus: 
 /** The earliest verdict date, "None" when the rules give a reason none applies, or "Not yet known". */
 const verdictDateText = (date: string | null, reason: string | null | undefined) => (date ? formatDate(date) : reason ? 'None' : 'Not yet known')
 
-function LoggedPanel({ logged, teams, onAnother }: { logged: Logged; teams: Team[]; onAnother: () => void }) {
+function LoggedPanel({ logged, teams, onAnother, titleRef }: { logged: Logged; teams: Team[]; onAnother: () => void; titleRef?: Ref<HTMLHeadingElement> }) {
   const { created, typeLabel } = logged
   const date = created.find((c) => c.earliestVerdictDate)?.earliestVerdictDate ?? null
   const reason = date ? null : (logged.reason ?? null)
@@ -718,7 +729,9 @@ function LoggedPanel({ logged, teams, onAnother }: { logged: Logged; teams: Team
       <div role="status" className="flex items-start gap-3">
         <CheckCircle2 className="mt-1.5 h-6 w-6 shrink-0 text-brand-strong" aria-hidden />
         <div className="min-w-0">
-          <h2 className="font-serif text-3xl leading-tight">{created.length === 1 ? 'Intervention logged' : `${created.length} interventions logged`}</h2>
+          <h2 ref={titleRef} className="font-serif text-3xl leading-tight">
+            {created.length === 1 ? 'Intervention logged' : `${created.length} interventions logged`}
+          </h2>
           <p className="mt-1 break-words text-base text-ink-soft">
             {typeLabel}
             {created.length > 1 ? ', one separate entry per team' : ''}.

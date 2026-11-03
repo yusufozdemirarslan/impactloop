@@ -143,9 +143,15 @@ function Options({ menu, canEdit, onChanged, onStale, onAdd }: { menu: Option[];
   // A row's Edit gives way to its edit row, whose first field takes focus; that row's Edit gets it back on Cancel or once
   // the change is saved.
   useFocusHandoff(editing !== null, { onClose: () => (edited.current === null ? null : editButtons.current.get(edited.current)) })
+  // Each row's Retire or Restore by option id, and the option last retired or restored: its button is disabled while the
+  // change is saved, and focus that fell to the page meanwhile goes back to it, now offering the other change (A11Y-01).
+  const statusButtons = useRef(new Map<number, HTMLButtonElement>())
+  const statusChanged = useRef<number | null>(null)
+  useFocusHandoff(true, { busy: busy !== null, onFail: () => (statusChanged.current === null ? null : statusButtons.current.get(statusChanged.current)) })
 
   const setStatus = async (m: Option) => {
     const status = m.status === 'Retired' ? 'Active' : 'Retired'
+    statusChanged.current = m.id
     setBusy(m.id)
     try {
       await api(`/menu/${m.id}`, { method: 'PATCH', body: { status } })
@@ -241,6 +247,10 @@ function Options({ menu, canEdit, onChanged, onStale, onAdd }: { menu: Option[];
                           Edit
                         </button>
                         <button
+                          ref={(el) => {
+                            if (el) statusButtons.current.set(m.id, el)
+                            else statusButtons.current.delete(m.id)
+                          }}
                           type="button"
                           onClick={() => setStatus(m)}
                           disabled={busy === m.id}
@@ -518,6 +528,15 @@ function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[];
     first.scrollIntoView({ block: 'center' })
     // Only on arrival: reloads after categorizing keep focus where the user is.
   }, [marked])
+  // An entry whose category changed meanwhile, and its place in the list: once the list reloads it can be gone, its
+  // controls with it, and focus goes to the first control of the entry now in its place (or the last one), or to the
+  // note that none is waiting (A11Y-01).
+  const [stale, setStale] = useState<{ id: string; at: number } | null>(null)
+  const noneWaiting = useRef<HTMLParagraphElement>(null)
+  useFocusHandoff(stale !== null && rows.some((e) => e.id === stale.id), {
+    onClose: () => (stale ? list.current?.querySelectorAll(':scope > li')[Math.min(stale.at, rows.length - 1)]?.querySelector<HTMLElement>('select, button') : null),
+    fallback: noneWaiting,
+  })
   return (
     <Card className="min-w-0">
       <CardHeader eyebrow="“Other” entries" title="Waiting to be categorized" />
@@ -547,6 +566,7 @@ function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[];
               onStale={() => {
                 // Refused because the category changed meanwhile, in another tab or by someone else (UX-11): the entry
                 // shows as the server has it.
+                setStale({ id: e.id, at: rows.indexOf(e) })
                 setCategorized((c) => without(c, e.id))
                 setTouched((t) => without(t, e.id))
                 onChanged()
@@ -555,7 +575,9 @@ function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[];
           ))}
         </ul>
       ) : (
-        <p className="px-6 py-4 text-sm text-ink-soft">None are waiting in your units. New ones appear here when teams log them.</p>
+        <p ref={noneWaiting} className="px-6 py-4 text-sm text-ink-soft">
+          None are waiting in your units. New ones appear here when teams log them.
+        </p>
       )}
       <p className="border-t border-line px-6 py-3 text-xs text-muted">&ldquo;Other&rdquo; entries can receive verdicts but join the playbook only after they are categorized.</p>
     </Card>

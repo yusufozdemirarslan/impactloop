@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import { measureName, VERDICT_LABELS, type InterventionsDto, type InterventionView, type ShownAssessment, type ShownIntervention } from '../types'
@@ -9,7 +9,7 @@ import { useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { useDefaultsLeftOut, useUrlSearch, useWriteParams } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Card, Container, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, Container, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { ConfidenceMeter, TierBadge, VerdictBadge } from '../components/ui/verdict'
 
@@ -96,6 +96,10 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   const emptyText = filtering ? 'Change or clear the filters above, or show every intervention.' : view.empty.text
   // What the status line reads once the reader's changes settle: how many interventions show, or the empty state's title.
   const status = shown.length ? `${plural(shown.length, 'intervention')} shown` : view.empty.title
+  // Show all interventions leaves with the empty state it sits in: focus goes to the first intervention now listed in its
+  // place (A11Y-01).
+  const results = useRef<HTMLDivElement>(null)
+  useFocusHandoff(shown.length === 0, { onClose: () => results.current?.querySelector<HTMLElement>('tbody a') })
 
   return (
     <Container>
@@ -164,7 +168,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
           </div>
           {/* Outside the panel, so it stays put while the table and the empty state swap. */}
           <FilterStatus text={status} edits={edits} />
-          <div {...tabPanelProps(panelId, view.value)}>
+          <div ref={results} {...tabPanelProps(panelId, view.value)}>
             {shown.length === 0 ? (
               <EmptyState
                 className="mt-6"

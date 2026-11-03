@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import { AlertTriangle, Flag, ThumbsDown, ThumbsUp } from 'lucide-react'
 import type { AnswerDto, Confidence, DiscussionDto, ResultLine, ReviewOutcome, ShownAssessment } from '../../types'
 import { api, ApiError } from '../../lib/api'
@@ -6,7 +6,7 @@ import { formatChange, formatDate, formatRange, quarterLabel } from '../../lib/f
 import { useUnsavedChanges } from '../../lib/unsaved'
 import { wholeDates } from '../../lib/wholeDates'
 import { FieldError, invalidProps, useFocusAfterRender } from './fields'
-import { Button, Chip, cx, Eyebrow } from './primitives'
+import { Button, Chip, cx, Eyebrow, useFocusHandoff } from './primitives'
 import { useToast } from './Toast'
 
 /** A verdict or state as Gallup labels it: the words on a flat tint, no icon. Callers may still pass a size. */
@@ -81,10 +81,10 @@ export function explanationSourceLabel(source: AnswerDto['explanationSource']) {
   return 'Rule-based explanation of fixed results'
 }
 
-export function VerdictCard({ a, source = 'rule-based' }: { a: ShownAssessment; source?: AnswerDto['explanationSource'] }) {
+export function VerdictCard({ a, source = 'rule-based', ref }: { a: ShownAssessment; source?: AnswerDto['explanationSource']; ref?: Ref<HTMLDivElement> }) {
   const descriptive = a.state !== 'verdict' || !!a.paused
   return (
-    <div className="border border-line bg-canvas">
+    <div ref={ref} className="border border-line bg-canvas">
       <div className="px-6 py-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="text-xs font-semibold text-muted">{a.state === 'verdict' && !a.paused ? 'Verdict' : 'Result'}</p>
@@ -217,6 +217,18 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false,
   const focusAfterRender = useFocusAfterRender()
   const fieldId = `flag-${answerId}`
   const reasonProblem = reasonChecked && reason.trim().length < FLAG_REASON_MIN ? `Give a reason of at least ${FLAG_REASON_MIN} characters.` : null
+  const flagButton = useRef<HTMLButtonElement>(null)
+  const flaggedNote = useRef<HTMLSpanElement>(null)
+  // A sent flag replaces Flag with a reason and its form with "Flagged for review", which takes focus (A11Y-01).
+  useFocusHandoff(flagging, { onClose: () => flaggedNote.current ?? flagButton.current })
+  // The form opens afresh each time, as the library editor does: no reason, and no message until Send flag (K3).
+  const toggleFlagging = () => {
+    if (!flagging) {
+      setReason('')
+      setReasonChecked(false)
+    }
+    setFlagging(!flagging)
+  }
 
   const rate = async (helpful: boolean) => {
     if (sending.current) return
@@ -264,11 +276,11 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false,
           <ThumbsDown className="h-4 w-4" />
         </button>
         {flagged ? (
-          <span className="ml-1 inline-flex items-center gap-1.5 font-semibold text-ink">
+          <span ref={flaggedNote} className="ml-1 inline-flex items-center gap-1.5 font-semibold text-ink">
             <Flag className="h-3.5 w-3.5" /> {review ? REVIEWED[review.status] : 'Flagged for review'}
           </span>
         ) : (
-          <button onClick={() => setFlagging((f) => !f)} className="inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-2xs font-medium uppercase tracking-kicker text-brand-strong transition-colors hover:bg-brand-tint active:bg-brand-tint sm:ml-1" aria-expanded={flagging}>
+          <button ref={flagButton} onClick={toggleFlagging} className="inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-2xs font-medium uppercase tracking-kicker text-brand-strong transition-colors hover:bg-brand-tint active:bg-brand-tint sm:ml-1" aria-expanded={flagging}>
             <Flag className="h-3.5 w-3.5" /> Flag with a reason
           </button>
         )}

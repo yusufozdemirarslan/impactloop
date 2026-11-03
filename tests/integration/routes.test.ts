@@ -57,7 +57,11 @@ const ROUTES: RouteCase[] = [
   { method: 'PATCH', route: '/api/interventions/:id', path: '/api/interventions/IL-1042', roles: WORK, body: {}, admit: 400 },
   { method: 'POST', route: '/api/interventions/:id/stop', path: '/api/interventions/IL-1042/stop', roles: WORK, body: { stoppedDate: '2020-01-06' }, admit: 400 },
   { method: 'POST', route: '/api/interventions/:id/categorize', path: '/api/interventions/IL-0995/categorize', roles: ['hrbp'], body: { category: 'Not a menu type' }, admit: 400 },
+  // IL-0995 is not categorized, so there is nothing to undo.
+  { method: 'POST', route: '/api/interventions/:id/categorize/undo', path: '/api/interventions/IL-0995/categorize/undo', roles: ['hrbp'], admit: 409 },
   { method: 'POST', route: '/api/check-ins/:id', path: '/api/check-ins/{checkIn}', roles: WORK, body: { response: 'Maybe' }, admit: 400 },
+  // {checkIn} is not recorded, so there is nothing to undo.
+  { method: 'POST', route: '/api/check-ins/:id/undo', path: '/api/check-ins/{checkIn}/undo', roles: WORK, admit: 409 },
   { method: 'POST', route: '/api/menu', path: '/api/menu', roles: ['hrbp'], body: {}, admit: 400 },
   { method: 'PATCH', route: '/api/menu/:id', path: '/api/menu/{menu}', roles: ['hrbp'], body: { description: 'x' }, admit: 400 },
   // review.ts (rating and flagging are for the asker only, so the other admitted role gets 404)
@@ -90,7 +94,11 @@ const ROUTES: RouteCase[] = [
   { method: 'POST', route: '/api/ask', path: '/api/ask', roles: WORK, body: { question: '' }, admit: 400 },
   { method: 'GET', route: '/api/ask/suggestions', path: '/api/ask/suggestions', roles: WORK, admit: 200 },
   { method: 'GET', route: '/api/ask/history', path: '/api/ask/history?conversationId={conversation}', roles: WORK, admit: 200 },
+  { method: 'GET', route: '/api/ask/conversations', path: '/api/ask/conversations', roles: WORK, admit: 200 },
   { method: 'POST', route: '/api/interventions/parse', path: '/api/interventions/parse', roles: WORK, body: { description: 'short' }, admit: 400 },
+  // metrics.ts
+  { method: 'POST', route: '/api/events', path: '/api/events', roles: WORK, body: {}, admit: 400 },
+  { method: 'GET', route: '/api/success-metrics', path: '/api/success-metrics', roles: ['reviewer'], admit: 200 },
 ]
 
 /** Open without a session by design: signing in, and signing out (idempotent). */
@@ -260,7 +268,10 @@ describe('Section 4 role limits: each API route admits only its roles and answer
     expect(roles('GET', '/api/data-guide')).toEqual(['reviewer'])
     expect(roles('POST', '/api/summaries')).toEqual(['hrbp'])
     expect(roles('POST', '/api/interventions/:id/categorize')).toEqual(['hrbp'])
+    expect(roles('POST', '/api/interventions/:id/categorize/undo')).toEqual(['hrbp'])
     expect(roles('POST', '/api/menu')).toEqual(['hrbp'])
+    expect(roles('GET', '/api/success-metrics')).toEqual(['reviewer'])
+    expect(roles('POST', '/api/events')).toEqual(['hrbp', 'manager'])
   })
 
   it('changed nothing for the roles it refused', async () => {
@@ -300,6 +311,15 @@ describe('Section 4 screens: every page path is guarded on the server', () => {
       const r = await as[role].get(p)
       expect(r.status, `${role} ${p}`).toBe(OPENS[role].includes(p) ? 200 : 403)
     }
+  })
+
+  it('guards Log links that carry context like the bare Log page, keeping the query through sign-in', async () => {
+    // R-12: Team results, verdicts and the playbook link to /log with a team, type, focus item or outcome.
+    const p = '/log?team=C&type=Coaching'
+    for (const role of ROLES) expect((await as[role].get(p)).status, role).toBe(OPENS[role].includes('/log') ? 200 : 403)
+    const r = await app.client().get(p)
+    expect(r.status).toBe(302)
+    expect(r.headers.get('location')).toBe(`/login?next=${encodeURIComponent(p)}`)
   })
 
   it('sends signed-in users from /login and /welcome to their home page, which they may open', async () => {

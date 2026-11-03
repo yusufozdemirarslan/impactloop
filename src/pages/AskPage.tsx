@@ -1,17 +1,23 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router'
 import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, MessageSquareText, PauseCircle, Plus, Send, ShieldAlert, Sparkles, Undo2 } from 'lucide-react'
-import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type InterventionChart, type ShownAssessment } from '../types'
+import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type ConversationsDto, type InterventionChart, type ShownAssessment } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
-import { formatDate } from '../lib/format'
+import { formatDate, plural } from '../lib/format'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, Chip, Container, cx, Eyebrow, SuppressedPanel, Tabs, TextLink } from '../components/ui/primitives'
+import { Button, Card, Chip, Container, cx, Eyebrow, SuppressedPanel, tabPanelProps, Tabs, TextLink } from '../components/ui/primitives'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/states'
-import { CaveatsList, ConfidenceMeter, DiscussionQuestions, NextStepCard, RateFlag, ResultLineRow, ShowYourWork, TierBadge, VerdictBadge, VerdictCard } from '../components/ui/verdict'
+import { useToast } from '../components/ui/Toast'
+import { CaveatsList, ConfidenceMeter, DiscussionQuestions, explanationSourceLabel, NextStepCard, RateFlag, ResultLineRow, ShowYourWork, TierBadge, VerdictBadge, VerdictCard } from '../components/ui/verdict'
 import { BeforeAfterChart, TrendChart, VerdictBars } from '../components/charts/charts'
 
-// The last conversation is remembered per user in this browser, so a returning asker sees reviewer
-// outcomes (such as a retraction) on the answers they asked. The server keeps the conversation itself.
-const storageKey = (userId: number) => `impactloop.ask.conversation.${userId}`
+// The open conversation is remembered per user and role in this browser, so a returning asker sees reviewer outcomes
+// (such as a retraction) on the answers they asked. The server keeps every conversation; "Your conversations" reopens them.
+const storageKey = (userId: number, role: string) => `impactloop.ask.conversation.${userId}.${role}`
+/** Conversation ids are the server's UUIDs. */
+const CONVERSATION_ID = /^[a-f0-9-]{36}$/
+/** Conversations listed before "Show more", as on Home's "Needs attention". */
+const CONVERSATION_LIMIT = 5
 
 function readConversation(key: string): string | null {
   try {
@@ -40,35 +46,63 @@ function mergeTurns(history: AnswerDto[], local: AnswerDto[]) {
 
 export default function AskPage() {
   const { user } = useAuth()
-  const key = storageKey(user.id)
-  const [restoreId] = useState(() => readConversation(key))
-  const [restoring, setRestoring] = useState(restoreId !== null)
-  const history = useApi<{ turns: AnswerDto[] }>(restoring && restoreId ? `/ask/history?conversationId=${encodeURIComponent(restoreId)}` : null)
+  const toast = useToast()
+  const key = storageKey(user.id, user.role)
+  const [params, setParams] = useSearchParams()
+  // A review notice links to "?c=<conversation>"; otherwise Ask reopens the conversation last open here in this role.
+  const linked = params.get('c')
+  const [initialId] = useState(() => (linked && CONVERSATION_ID.test(linked) ? linked : readConversation(key)))
+  const [conversationId, setConversationId] = useState<string | null>(initialId)
+  // The conversation whose stored turns are shown: one reopened from storage, a link or the list (a new one has none yet).
+  const [opened, setOpened] = useState<string | null>(initialId)
+  const history = useApi<AskHistoryDto>(opened ? `/ask/history?conversationId=${encodeURIComponent(opened)}` : null)
   const suggestions = useApi<{ suggestions: string[] }>('/ask/suggestions')
+  const conversations = useApi<ConversationsDto>('/ask/conversations')
+  // useApi keeps the last response while the next loads, so the one on screen when another conversation opened never
+  // counts again: reopening a conversation waits for its turns as they are now.
+  const [superseded, setSuperseded] = useState<AskHistoryDto | undefined>(undefined)
 
-  const [conversationId, setConversationId] = useState<string | null>(restoreId)
   const [turns, setTurns] = useState<AnswerDto[]>([])
-  const [draft, setDraft] = useState('')
+  // A question handed over in the link (?q=, from Home's Start here card) is typed in for the asker, never sent.
+  const [draft, setDraft] = useState(() => (params.get('q') ?? '').trim().slice(0, 500))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paused, setPaused] = useState<string | null>(null)
   const [latestId, setLatestId] = useState<number | null>(null)
   const boxRef = useRef<HTMLTextAreaElement>(null)
   const latestRef = useRef<HTMLElement>(null)
+  // Counts switches to another conversation, so an answer still pending for the earlier one never lands in this thread.
+  const switches = useRef(0)
 
-  const thread = mergeTurns(restoring ? (history.data?.turns ?? []) : [], turns)
-  const loadingHistory = restoring && history.loading && !history.data
+  // Only the opened conversation's own turns count, loaded since it was opened.
+  const loaded = history.data && history.data !== superseded && history.data.conversationId === opened ? history.data : undefined
+  const thread = mergeTurns(loaded?.turns ?? [], turns)
+  const loadingHistory = !!opened && !loaded && !history.error
   const newest = thread[thread.length - 1]
   const awaitingClarification = newest?.answerType === 'clarify' && !newest.retracted
   const asked = new Set(thread.map((t) => t.question))
+  // A conversation is under way (or reopened with hidden turns), so it can be set aside for a new one.
+  const started = thread.length > 0 || !!loaded?.hidden
 
-  // A restored conversation opens at its newest turn, next to the question box at the bottom.
-  const restoredView = useRef(false)
+  // A reopened conversation opens at its newest turn, next to the question box at the bottom.
+  const scrollFor = useRef<string | null>(initialId)
   useEffect(() => {
-    if (restoredView.current || !restoring || !history.data?.turns.length) return
-    restoredView.current = true
-    boxRef.current?.scrollIntoView({ block: 'end' })
-  }, [restoring, history.data])
+    if (!loaded || scrollFor.current !== loaded.conversationId) return
+    scrollFor.current = null
+    if (loaded.turns.length || loaded.hidden) boxRef.current?.scrollIntoView({ block: 'end' })
+  }, [loaded])
+
+  // Once read, ?q= leaves the address, so a reload or a later visit starts with an empty box.
+  useEffect(() => {
+    if (!params.has('q')) return
+    setParams(
+      (p) => {
+        p.delete('q')
+        return p
+      },
+      { replace: true },
+    )
+  }, [params, setParams])
 
   // Bring a new answer into view only when it landed off screen (for example after "Ask again" further up).
   useEffect(() => {
@@ -88,14 +122,20 @@ export default function AskPage() {
     setBusy(true)
     setError(null)
     setPaused(null)
+    const sent = switches.current
     try {
       const answer = await api<AnswerDto>('/ask', { body: conversationId ? { question, conversationId } : { question } })
+      setDraft('')
+      // The list gains the new conversation, or this one moves to the top with one more question.
+      conversations.reload()
+      // A review notice opened another conversation meanwhile: the answer stays in its own conversation, in the list.
+      if (switches.current !== sent) return
       setTurns((t) => [...t.filter((x) => x.id !== answer.id), answer])
       setConversationId(answer.conversationId)
       saveConversation(key, answer.conversationId)
       setLatestId(answer.id)
-      setDraft('')
     } catch (e) {
+      if (switches.current !== sent) return
       if (e instanceof ApiError && e.body.code === 'AI_UNAVAILABLE') setPaused(e.message)
       else setError(e instanceof ApiError ? e.message : 'The server could not be reached. Check your connection and try again.')
     } finally {
@@ -103,15 +143,44 @@ export default function AskPage() {
     }
   }
 
+  /** Reopens an earlier conversation (the list or a link); its stored turns load from the server. */
+  const openConversation = (id: string) => {
+    saveConversation(key, id)
+    if (id === conversationId) return
+    switches.current += 1
+    scrollFor.current = id
+    setSuperseded(history.data)
+    setTurns([])
+    setConversationId(id)
+    setOpened(id)
+    setLatestId(null)
+    setError(null)
+    setPaused(null)
+  }
+
+  // "?c=" is used once: the conversation opens and the parameter leaves the address (other parameters stay).
+  useEffect(() => {
+    if (!linked) return
+    if (CONVERSATION_ID.test(linked)) openConversation(linked)
+    const next = new URLSearchParams(window.location.search)
+    next.delete('c')
+    next.delete('turn')
+    setParams(next, { replace: true })
+  }, [linked])
+
+  // Nothing is lost: the earlier conversation stays under "Your conversations", so a new one needs no confirmation.
   const startOver = () => {
+    switches.current += 1
+    scrollFor.current = null
     setTurns([])
     setConversationId(null)
-    setRestoring(false)
+    setOpened(null)
     setLatestId(null)
     setError(null)
     setPaused(null)
     setDraft('')
     saveConversation(key, null)
+    toast('New conversation started. Reopen the earlier one from Your conversations.')
     boxRef.current?.focus()
   }
 
@@ -127,24 +196,26 @@ export default function AskPage() {
   }
 
   return (
-    <Container className="grid grid-cols-1 gap-10 pt-10 lg:grid-cols-[300px_minmax(0,1fr)]">
-      {/* Left: title and suggested questions, kept in view while the conversation scrolls. */}
-      <div className="min-w-0 lg:sticky lg:top-[92px] lg:self-start">
+    // The page reads title, conversation and question box, then suggested questions and earlier conversations, so on
+    // phones the box comes first and reading and Tab order follow the screen (R-06, R-13). On a computer the grid puts the
+    // title and, under it, the suggestions in the left column, the suggestions staying in view while the conversation scrolls.
+    <Container className="grid grid-cols-1 gap-10 pt-10 lg:grid-cols-[300px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-y-8">
+      <div className="min-w-0 lg:col-start-1 lg:row-start-1">
         <Eyebrow tone="brand">Ask ImpactLoop</Eyebrow>
         <h1 className="mt-2 font-serif text-[32px] leading-tight">Ask about your interventions</h1>
         <p className="mt-3 text-sm leading-relaxed text-ink-soft">
           Answers cover {user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Please don&rsquo;t type names.
         </p>
-        {thread.length > 0 && (
-          <Button variant="secondary" size="sm" className="mt-5" onClick={startOver} disabled={busy}>
-            <Plus className="h-4 w-4" aria-hidden /> New conversation
-          </Button>
+        {/* On a computer the button sits above the suggestions instead, which stay in view while the conversation scrolls. */}
+        {started && (
+          <div className="mt-5 lg:hidden">
+            <NewConversation onClick={startOver} busy={busy} />
+          </div>
         )}
-        <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} />
       </div>
 
-      {/* Right: the conversation in chat order, with the question box at the bottom. */}
-      <section aria-label="Conversation" className="min-w-0">
+      {/* The conversation in chat order, with the question box at the bottom. */}
+      <section aria-label="Conversation" className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <div className="space-y-8 pb-6">
           <AgentBubble>
             <p className="text-[15px] leading-relaxed text-ink">
@@ -153,8 +224,14 @@ export default function AskPage() {
               rules produce every number and verdict; I explain them.
             </p>
           </AgentBubble>
-          {loadingHistory && <LoadingState label="Loading your last conversation" />}
-          {restoring && history.error && <ErrorState error={history.error} onRetry={history.reload} />}
+          {loadingHistory && <LoadingState label="Loading the conversation" />}
+          {!!opened && history.error && <ErrorState error={history.error} onRetry={history.reload} />}
+          {!!loaded?.hidden && (
+            <p className="flex items-start gap-2 rounded-sm bg-surface-raised px-3 py-2 text-[13px] leading-snug text-ink-soft">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
+              Answers your current role cannot see are not shown here.
+            </p>
+          )}
           {thread.map((t) => (
             <article key={t.id} ref={t.id === latestId ? latestRef : undefined} className="scroll-mt-28 space-y-4">
               <UserBubble text={t.question} />
@@ -180,9 +257,10 @@ export default function AskPage() {
               readOnly={busy}
               rows={1}
               maxLength={500}
+              enterKeyHint="send"
               placeholder={awaitingClarification ? 'Answer the question above' : 'Ask about an intervention, a team, or the playbook'}
               aria-describedby="ask-hint"
-              className="field-sizing-content max-h-48 min-h-12 min-w-0 flex-1 resize-none bg-transparent py-3 text-[15px] leading-6 text-ink outline-none placeholder:text-muted"
+              className="field-sizing-content max-h-48 min-h-12 min-w-0 flex-1 resize-none bg-transparent py-3 text-base leading-6 text-ink outline-none placeholder:text-muted sm:text-[15px]"
             />
             <button
               type="submit"
@@ -211,11 +289,29 @@ export default function AskPage() {
           {busy ? 'Checking the data.' : latestId !== null ? 'Answer ready above the question box.' : ''}
         </p>
       </section>
+
+      <div className="min-w-0 lg:sticky lg:top-[92px] lg:col-start-1 lg:row-start-2 lg:self-start">
+        {started && (
+          <div className="mb-8 hidden lg:block">
+            <NewConversation onClick={startOver} busy={busy} />
+          </div>
+        )}
+        <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} />
+        <Conversations state={conversations} openId={conversationId} onOpen={openConversation} busy={busy} />
+      </div>
     </Container>
   )
 }
 
 // ---------------------------------------------------------------- page-level states
+
+function NewConversation({ onClick, busy }: { onClick: () => void; busy: boolean }) {
+  return (
+    <Button variant="secondary" size="sm" onClick={onClick} disabled={busy}>
+      <Plus className="h-4 w-4" aria-hidden /> New conversation
+    </Button>
+  )
+}
 
 function Suggestions({
   state,
@@ -229,7 +325,7 @@ function Suggestions({
   busy: boolean
 }) {
   return (
-    <section aria-label="Suggested questions" className="mt-8">
+    <section aria-label="Suggested questions">
       <Eyebrow className="mb-2">Suggested questions</Eyebrow>
       {state.error ? (
         <ErrorState error={state.error} onRetry={state.reload} />
@@ -262,6 +358,51 @@ function Suggestions({
             )
           })}
         </ol>
+      )}
+    </section>
+  )
+}
+
+/** Earlier conversations, newest first, to reopen an answer later; the server lists only what the active role may see. */
+function Conversations({ state, openId, onOpen, busy }: { state: ReturnType<typeof useApi<ConversationsDto>>; openId: string | null; onOpen: (id: string) => void; busy: boolean }) {
+  const [showAll, setShowAll] = useState(false)
+  const all = state.data?.conversations ?? []
+  // Until there is one to reopen (or while the first list loads), the section stays out of the way.
+  if (!state.error && !all.length) return null
+  const shown = showAll ? all : all.slice(0, CONVERSATION_LIMIT)
+  return (
+    <section aria-label="Your conversations" className="mt-8">
+      <Eyebrow className="mb-2">Your conversations</Eyebrow>
+      {state.error ? (
+        <ErrorState error={state.error} onRetry={state.reload} />
+      ) : (
+        <>
+          <ul className="space-y-1">
+            {shown.map((c) => {
+              const current = c.id === openId
+              return (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => onOpen(c.id)}
+                    disabled={busy}
+                    aria-current={current ? 'true' : undefined}
+                    className={cx('block w-full rounded-sm px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50', current ? 'bg-brand-tint' : 'hover:bg-surface')}
+                  >
+                    <span className={cx('line-clamp-2 break-words text-[13px] leading-snug', current ? 'text-ink' : 'text-ink-soft')}>{c.title}</span>
+                    <span className="mt-0.5 block text-[12px] text-muted">{plural(c.questions, 'question')}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          {all.length > CONVERSATION_LIMIT && (
+            <Button variant="ghost" size="sm" className="mt-1" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
+              {showAll ? 'Show fewer' : `Show ${all.length - CONVERSATION_LIMIT} more`}
+              <ChevronDown className={showAll ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
+            </Button>
+          )}
+        </>
       )}
     </section>
   )
@@ -374,7 +515,7 @@ function AnswerView({ answer }: { answer: AnswerDto }) {
       )}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
         <div className="min-w-0 flex-1">
-          <RateFlag answerId={answer.id} />
+          <RateFlag answerId={answer.id} rating={answer.rating} flagged={answer.flagged} />
         </div>
         <Chip tone="neutral">Synthetic data</Chip>
       </div>
@@ -412,7 +553,7 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
       {showExplanation && (
         <div>
           <p className="max-w-2xl break-words text-[15px] leading-relaxed text-ink">{answer.explanation}</p>
-          {several && <p className="mt-1 text-[12px] text-muted">{answer.explanationSource === 'ai' ? 'AI-written explanation of fixed results · passed the answer check' : 'Rule-based explanation of fixed results'}</p>}
+          {several && <p className="mt-1 text-[12px] text-muted">{explanationSourceLabel(answer.explanationSource)}</p>}
         </div>
       )}
       {answer.clarifyingQuestion && (
@@ -537,7 +678,7 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
       )}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <TextLink to={`/interventions/${v.interventionId}`}>Open intervention</TextLink>
-        {a.state === 'completion-unknown' && user.screens.includes('checkins') && <TextLink to="/check-ins">Record the check-in</TextLink>}
+        {a.state === 'completion-unknown' && user.screens.includes('checkins') && <TextLink to={`/check-ins?intervention=${v.interventionId}`}>Record check-ins</TextLink>}
       </div>
     </section>
   )
@@ -562,16 +703,23 @@ function PrivacyPanel({ teamName, reason }: { teamName: string; reason?: string 
 
 function ChartSwitcher({ charts, teamName }: { charts: InterventionChart[]; teamName: string }) {
   const [tab, setTab] = useState('0')
+  const panelId = useId()
   const chart = charts[Number(tab)] ?? charts[0]
   const plotted = chart.points.some((p) => typeof p.team === 'number')
   return (
     <div>
       {charts.length > 1 && (
         <div className="mb-4">
-          <Tabs label="Chart measure" value={tab} onChange={setTab} options={charts.map((c, i) => ({ value: String(i), label: c.role }))} />
+          <Tabs label="Chart measure" value={tab} onChange={setTab} options={charts.map((c, i) => ({ value: String(i), label: c.role }))} panelId={panelId} />
         </div>
       )}
-      {plotted ? <BeforeAfterChart chart={chart} teamLabel={teamName} height={220} /> : <p className="text-sm text-ink-soft">No reportable values for {chart.name} yet, so there is nothing to chart.</p>}
+      <div {...tabPanelProps(panelId, tab, charts.length > 1)}>
+        {plotted ? (
+          <BeforeAfterChart chart={chart} teamLabel={teamName} height={220} />
+        ) : (
+          <p className="text-sm text-ink-soft">No reportable values for {chart.name} yet, so there is nothing to chart.</p>
+        )}
+      </div>
     </div>
   )
 }
@@ -610,7 +758,7 @@ function TrendBlock({ trend }: { trend: NonNullable<AnswerDto['trend']> }) {
         </p>
       </div>
       <div className="mt-3">
-        <TrendChart data={data} label={`${trend.teamName} ${title}`} decimals={decimals} suffix={suffix} height={180} />
+        <TrendChart data={data} label={`${trend.teamName} ${title}`} decimals={decimals} suffix={suffix} height={180} seriesLabel={trend.teamName} />
       </div>
       <TextLink to={`/teams/${trend.teamId}`} className="mt-3">
         Open team results
@@ -627,7 +775,7 @@ function PlaybookBlock({ pb, focusChoice }: { pb: NonNullable<AnswerDto['playboo
       <p className="text-sm font-semibold text-ink">Playbook verdict counts by type · {outcome}</p>
       {bars.length ? (
         <div className="mt-3">
-          <VerdictBars data={bars} height={Math.max(140, bars.length * 52)} />
+          <VerdictBars data={bars} height={Math.max(140, bars.length * 52)} label={`Playbook verdict counts by type · ${outcome}`} />
         </div>
       ) : (
         <p className="mt-2 text-sm text-ink-soft">No intervention type has verdicts from at least {pb.minimumTeams} teams for this outcome yet.</p>

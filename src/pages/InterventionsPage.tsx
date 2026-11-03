@@ -1,14 +1,18 @@
-import { Link, useSearchParams } from 'react-router'
+import { useEffect, useId, useState } from 'react'
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
-import { measureName, type InterventionsDto, type ShownIntervention } from '../types'
+import { measureName, VERDICT_LABELS, type InterventionsDto, type InterventionView, type ShownIntervention } from '../types'
 import { useApi } from '../lib/api'
 import { formatShortDate, plural } from '../lib/format'
+import { useTrack } from '../lib/metrics'
+import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Card, Container, PageHeader, Select, Tabs } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, Container, PageHeader, SearchField, Select, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { ConfidenceMeter, TierBadge, VerdictBadge } from '../components/ui/verdict'
 
-type View = 'all' | 'verdicts' | 'waiting' | 'attention' | 'ended'
+/** The same views the success metrics accept (shared/metrics.ts), so the two cannot drift. */
+type View = InterventionView
 
 const VIEWS: { value: View; label: string; empty: { title: string; text: string } }[] = [
   { value: 'all', label: 'All', empty: { title: 'No interventions match these filters', text: 'Pick another intervention type.' } },
@@ -44,27 +48,60 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   const { user, meta } = useAuth()
   const isHrbp = user.role === 'hrbp'
   const [params, setParams] = useSearchParams()
+  const panelId = useId()
 
   // Filter options come from the list itself: units by name, types in menu order with "Other" last.
   const units = [...new Set(rows.map((iv) => iv.unitName))].sort((x, y) => x.localeCompare(y))
   const menuOrder = new Map(meta.menu.map((m, i) => [m.type, i]))
   const rank = (t: string) => (t === 'Other' ? Number.MAX_SAFE_INTEGER : (menuOrder.get(t) ?? menuOrder.size))
-  const types = [...new Set(rows.map((iv) => iv.type))].sort((x, y) => rank(x) - rank(y) || x.localeCompare(y))
+  // A playbook type opens this list filtered to it, even when no team in scope has logged that type yet.
+  const asked = params.get('type')
+  const listed = asked && meta.menu.some((m) => m.type === asked) ? [asked] : []
+  const types = [...new Set([...rows.map((iv) => iv.type), ...listed])].sort((x, y) => rank(x) - rank(y) || x.localeCompare(y))
 
   const view = VIEWS.find((v) => v.value === params.get('view')) ?? VIEWS[0]
   const unit = (isHrbp && units.find((u) => u === params.get('unit'))) || 'all'
   const type = types.find((t) => t === params.get('type')) ?? 'all'
-  const setParam = (key: 'view' | 'unit' | 'type', value: string) => {
+  // Result and team narrow the list to what is ready to decide on (R-03); teams keep their alphabetical order.
+  // While reviewers pause verdicts there are no labels, so there is no result filter either.
+  const paused = meta.modes.pauseVerdicts
+  const result = (!paused && VERDICT_LABELS.find((l) => l === params.get('result'))) || 'all'
+  const searchable = new Set(rows.map((iv) => iv.teamId)).size > TEAM_SEARCH_ABOVE
+  // The box keeps its own text and copies it to the URL: the router applies URL changes later, so a box
+  // bound straight to the URL could drop keystrokes.
+  const [team, setTeam] = useState(() => (searchable ? (params.get('team') ?? '') : ''))
+  // The box's own edits replace the history entry; a link (such as the main navigation) or Back and Forward can change
+  // ?team= while the list stays open, and the box follows those.
+  const location = useLocation()
+  const navigation = useNavigationType()
+  useEffect(() => {
+    if (navigation !== 'REPLACE') setTeam(searchable ? (new URLSearchParams(location.search).get('team') ?? '') : '')
+  }, [location.key, location.search, navigation, searchable])
+  // R-11: how the list is narrowed, once when it opens and on each change; never the typed team, only whether a search is in use.
+  useTrack({ event: 'interventions_filtered', view: view.value, result, type, searched: team.trim() !== '' })
+  const setParam = (key: 'view' | 'unit' | 'type' | 'result' | 'team', value: string) => {
     // Build on the live URL: the router's copy can lag a render behind a quick second change.
     const next = new URLSearchParams(window.location.search)
-    if (value === 'all') next.delete(key)
+    if (value === 'all' || value === '') next.delete(key)
     else next.set(key, value)
     setParams(next, { replace: true })
   }
+  const searchTeam = (v: string) => {
+    setTeam(v)
+    setParam('team', v.trim())
+  }
+  const showAll = () => {
+    setTeam('')
+    setParams({}, { replace: true })
+  }
 
-  const filtered = rows.filter((iv) => (unit === 'all' || iv.unitName === unit) && (type === 'all' || iv.type === type))
+  // A menu type also takes in the "Other" entries categorized as it, as the playbook groups them (FR-01); entries logged
+  // during use are listed too but stay out of the playbook (D27).
+  const ofType = (iv: ShownIntervention) => type === 'all' || iv.type === type || iv.playbookCategory === type
+  const filtered = rows.filter((iv) => (unit === 'all' || iv.unitName === unit) && ofType(iv) && (result === 'all' || iv.assessment.label === result) && teamMatches(iv.teamName, team))
   const shown = filtered.filter((iv) => inView(iv, view.value))
-  const emptyText = view.value === 'all' && isHrbp ? 'Pick another unit or intervention type.' : view.empty.text
+  const filtering = unit !== 'all' || type !== 'all' || result !== 'all' || team.trim() !== ''
+  const emptyText = filtering ? 'Change or clear the filters above, or show every intervention.' : view.empty.text
 
   return (
     <Container>
@@ -95,118 +132,143 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
       ) : (
         <>
           <div className="flex flex-wrap items-end justify-between gap-6">
-            <Tabs
-              label="Result filter"
-              value={view.value}
-              onChange={(v) => setParam('view', v)}
-              options={VIEWS.map((v) => ({ value: v.value, label: v.label, count: filtered.filter((iv) => inView(iv, v.value)).length }))}
-            />
-            <div className="flex flex-wrap gap-4 pb-2">
+            {/* The rule under the tabs runs on to the filters, or across the row when the filters wrap below it. Arrow keys
+                choose a view as a click does, replacing the URL, so stepping through views adds no history entries. */}
+            <div className="min-w-0 flex-auto">
+              <Tabs
+                label="Result filter"
+                value={view.value}
+                onChange={(v) => setParam('view', v)}
+                options={VIEWS.map((v) => ({ value: v.value, label: v.label, count: filtered.filter((iv) => inView(iv, v.value)).length }))}
+                panelId={panelId}
+              />
+            </div>
+            {/* On phones the filters stack at full width. */}
+            <div className="flex w-full flex-wrap gap-4 pb-2 sm:w-auto">
+              {searchable && <SearchField label="Team" value={team} onChange={searchTeam} placeholder="For example, Team C" className="w-full sm:w-52" />}
+              {!paused && (
+                <Select
+                  label="Result"
+                  value={result}
+                  onChange={(v) => setParam('result', v)}
+                  options={[{ value: 'all', label: 'All results' }, ...VERDICT_LABELS.map((l) => ({ value: l, label: l }))]}
+                  className="w-full sm:w-56"
+                />
+              )}
               {isHrbp && (
-                <Select label="Unit" value={unit} onChange={(v) => setParam('unit', v)} options={[{ value: 'all', label: 'All units' }, ...units.map((u) => ({ value: u, label: u }))]} className="w-48" />
+                <Select label="Unit" value={unit} onChange={(v) => setParam('unit', v)} options={[{ value: 'all', label: 'All units' }, ...units.map((u) => ({ value: u, label: u }))]} className="w-full sm:w-48" />
               )}
               <Select
                 label="Intervention type"
                 value={type}
                 onChange={(v) => setParam('type', v)}
                 options={[{ value: 'all', label: 'All types' }, ...types.map((t) => ({ value: t, label: t }))]}
-                className="w-56"
+                className="w-full sm:w-56"
               />
             </div>
           </div>
-          {shown.length === 0 ? (
-            <EmptyState
-              className="mt-6"
-              title={view.empty.title}
-              text={emptyText}
-              action={
-                <Button variant="secondary" size="sm" onClick={() => setParams({}, { replace: true })}>
-                  Show all interventions
-                </Button>
-              }
-            />
-          ) : (
-            <Card className="mt-6">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[960px] text-left text-sm">
-                  <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
-                    <tr>
-                      <th scope="col" className="px-6 py-3 font-semibold">
-                        Team
-                      </th>
-                      <th scope="col" className="px-3 py-3 font-semibold">
-                        Intervention
-                      </th>
-                      <th scope="col" className="px-3 py-3 font-semibold">
-                        Focus item · intended outcome
-                      </th>
-                      <th scope="col" className="px-3 py-3 font-semibold">
-                        Started
-                      </th>
-                      <th scope="col" className="px-3 py-3 font-semibold">
-                        Carried out?
-                      </th>
-                      <th scope="col" className="px-3 py-3 font-semibold">
-                        Current result
-                      </th>
-                      <th scope="col" className="hidden px-6 py-3 font-semibold xl:table-cell">
-                        Confidence
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {shown.map((iv) => (
-                      <tr key={iv.id} className="align-top hover:bg-surface-raised">
-                        <td className="px-6 py-4">
-                          <span className="whitespace-nowrap font-semibold text-ink">{iv.teamName}</span>
-                          <div className="text-[12px] text-muted">{iv.unitName}</div>
-                        </td>
-                        <td className="px-3 py-4">
-                          <Link to={`/interventions/${iv.id}`} className="font-semibold">
-                            {iv.typeLabel}
-                          </Link>
-                          <div className="text-[12px] text-muted">
-                            {iv.id} · {iv.status}
-                          </div>
-                        </td>
-                        <td className="px-3 py-4 text-ink-soft">
-                          {measureName(iv.focusItem)}
-                          <div className="text-[13px]">{measureName(iv.outcome)}</div>
-                        </td>
-                        <td className="tabular px-3 py-4 text-ink-soft">
-                          <span className="whitespace-nowrap">{formatShortDate(iv.startDate)}</span>
-                          {iv.loggedDate !== iv.startDate && <div className="text-[12px] text-muted">Logged {formatShortDate(iv.loggedDate)}</div>}
-                        </td>
-                        <td className="px-3 py-4 text-ink-soft">
-                          {iv.status === 'Stopped' ? 'Stopped by the team' : iv.assessment.completion}
-                          {iv.overdue > 0 && (
-                            <div className="text-[12px] font-semibold text-caution">
-                              {plural(iv.overdue, 'check-in')} overdue
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-3 py-4">
-                          <VerdictBadge a={iv.assessment} size="sm" />
-                          <div className="mt-1">
-                            <TierBadge a={iv.assessment} />
-                          </div>
-                          {/* Narrower screens fold the confidence column in here, so it always shows with the verdict. */}
-                          {iv.assessment.confidence && (
-                            <div className="mt-1.5 xl:hidden">
-                              <ConfidenceMeter confidence={iv.assessment.confidence} />
-                            </div>
-                          )}
-                        </td>
-                        <td className="hidden px-6 py-4 xl:table-cell">
-                          {iv.assessment.confidence ? <ConfidenceMeter confidence={iv.assessment.confidence} /> : <span className="text-[12px] text-muted">No verdict</span>}
-                        </td>
+          <div {...tabPanelProps(panelId, view.value)}>
+            {shown.length === 0 ? (
+              <EmptyState
+                className="mt-6"
+                title={view.empty.title}
+                text={emptyText}
+                action={
+                  <Button variant="secondary" size="sm" onClick={showAll}>
+                    Show all interventions
+                  </Button>
+                }
+              />
+            ) : (
+              <Card className="mt-6">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[960px] text-left text-sm">
+                    <thead className="border-b border-line text-[12px] uppercase tracking-[0.06em] text-muted">
+                      <tr>
+                        <th scope="col" className="px-6 py-3 font-semibold">
+                          Team
+                        </th>
+                        <th scope="col" className="px-3 py-3 font-semibold">
+                          Intervention
+                        </th>
+                        <th scope="col" className="px-3 py-3 font-semibold">
+                          Focus item · intended outcome
+                        </th>
+                        <th scope="col" className="px-3 py-3 font-semibold">
+                          Started
+                        </th>
+                        <th scope="col" className="px-3 py-3 font-semibold">
+                          Carried out?
+                        </th>
+                        <th scope="col" className="px-3 py-3 font-semibold">
+                          Current result
+                        </th>
+                        <th scope="col" className="hidden px-6 py-3 font-semibold xl:table-cell">
+                          Confidence
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          )}
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {shown.map((iv) => (
+                        <tr key={iv.id} className="align-top hover:bg-surface-raised">
+                          <td className="px-6 py-4">
+                            <span className="whitespace-nowrap font-semibold text-ink">{iv.teamName}</span>
+                            <div className="text-[12px] text-muted">{iv.unitName}</div>
+                          </td>
+                          <td className="px-3 py-4">
+                            <Link to={`/interventions/${iv.id}`} className="font-semibold">
+                              {iv.typeLabel}
+                            </Link>
+                            <div className="text-[12px] text-muted">
+                              {iv.id} · {iv.status}
+                            </div>
+                            {iv.playbookCategory && (
+                              <div className="text-[12px] text-muted">
+                                {iv.loggedDuringUse ? `Categorized as ${iv.playbookCategory}; logged during use, so not in the playbook` : `In the playbook as ${iv.playbookCategory}`}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-4 text-ink-soft">
+                            {measureName(iv.focusItem)}
+                            <div className="text-[13px]">{measureName(iv.outcome)}</div>
+                          </td>
+                          <td className="tabular px-3 py-4 text-ink-soft">
+                            <span className="whitespace-nowrap">{formatShortDate(iv.startDate)}</span>
+                            {iv.loggedDate !== iv.startDate && <div className="text-[12px] text-muted">Logged {formatShortDate(iv.loggedDate)}</div>}
+                          </td>
+                          <td className="px-3 py-4 text-ink-soft">
+                            {iv.status === 'Stopped' ? 'Stopped by the team' : iv.assessment.completion}
+                            {iv.overdue > 0 && (
+                              <div className="text-[12px] font-semibold text-caution">
+                                {plural(iv.overdue, 'check-in')} overdue
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-4">
+                            <VerdictBadge a={iv.assessment} size="sm" />
+                            <div className="mt-1">
+                              <TierBadge a={iv.assessment} />
+                            </div>
+                            {/* A verdict's next step, as on Home, so the list shows what to expand or stop without opening each row (F-05). */}
+                            {iv.assessment.state === 'verdict' && <div className="mt-1.5 max-w-56 text-[12px] leading-snug text-ink-soft">Next step: {iv.assessment.nextStep}</div>}
+                            {/* Narrower screens fold the confidence column in here, so it always shows with the verdict. */}
+                            {iv.assessment.confidence && (
+                              <div className="mt-1.5 xl:hidden">
+                                <ConfidenceMeter confidence={iv.assessment.confidence} />
+                              </div>
+                            )}
+                          </td>
+                          <td className="hidden px-6 py-4 xl:table-cell">
+                            {iv.assessment.confidence ? <ConfidenceMeter confidence={iv.assessment.confidence} /> : <span className="text-[12px] text-muted">No verdict</span>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            )}
+          </div>
         </>
       )}
     </Container>

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, type ReactNode } from 'react'
 import type { MeDto, MetaDto, Role, SessionUser } from '../../types'
 import { api, useApi } from '../../lib/api'
+import { pauseTracking } from '../../lib/metrics'
 import { Container } from '../ui/primitives'
 import { ErrorState, LoadingState } from '../ui/states'
 
@@ -20,13 +21,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const me = useApi<MeDto>('/auth/me')
   const meta = useApi<MetaDto>(me.data ? '/meta' : null)
   const signOut = useCallback(async () => {
+    // R-11: a screen still loading reports nothing once the visit has ended.
+    pauseTracking(true)
     await api('/auth/logout', { method: 'POST' }).catch(() => undefined)
     window.location.assign('/login')
   }, [])
   const switchRole = useCallback(async (role: Role) => {
-    const r = await api<MeDto>('/auth/role', { body: { role } })
-    // A full load, so every screen and the organization metadata come back for the new role.
-    window.location.assign(r.user.home)
+    // R-11: a screen still loading reports nothing in a role it was not opened in; a failed switch keeps the page and its events.
+    pauseTracking(true)
+    try {
+      const r = await api<MeDto>('/auth/role', { body: { role } })
+      // A full load, so every screen and the organization metadata come back for the new role.
+      window.location.assign(r.user.home)
+    } catch (e) {
+      pauseTracking(false)
+      throw e
+    }
   }, [])
   const error = me.error ?? meta.error
   if (error && error.status !== 401 && error.status !== 428)

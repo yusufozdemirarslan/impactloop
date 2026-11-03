@@ -1,7 +1,7 @@
 // Human review (FR-22, FR-23), the risk register and reviewer modes (FR-24), playbook withdrawals.
 import { Router } from 'express'
 import { z } from 'zod'
-import { addWorkingDays } from '../../shared/dates'
+import { addDays, addWorkingDays, formatDate } from '../../shared/dates'
 import { requireRole } from '../auth'
 import { checkExplanation } from '../agent/check'
 import type { Services } from '../services'
@@ -30,7 +30,11 @@ export function reviewRoutes(s: Services) {
     if (reason.length < 3) return void res.status(400).json({ error: 'Give a short reason for the flag.' })
     await s.db.answerFeedback.upsert({ where: { queryId_userId: { queryId: id, userId: q.userId } }, update: { flagReason: reason }, create: { queryId: id, userId: q.userId, flagReason: reason } })
     const st = await s.data.state()
-    await s.db.reviewItem.upsert({ where: { queryId: id }, update: { reason: 'Flagged', status: 'Open', dueBy: dueBy(st.currentDate) }, create: { queryId: id, reason: 'Flagged', dueBy: dueBy(st.currentDate) } })
+    const due = dueBy(st.currentDate)
+    const before = await s.db.reviewItem.findUnique({ where: { queryId: id } })
+    await s.db.reviewItem.upsert({ where: { queryId: id }, update: { reason: 'Flagged', status: 'Open', dueBy: due }, create: { queryId: id, reason: 'Flagged', dueBy: due, receivedAt: onAppDate(st.currentDate) } })
+    // Reviewers hear about a new flag in the app (R-16); flagging an answer that already waits as Flagged adds no second notice.
+    if (!(before?.status === 'Open' && before.reason === 'Flagged')) await s.notify(await s.roleHolders('reviewer'), 'flag', `An answer was flagged for review, due ${formatDate(due)}: "${q.question.slice(0, 80)}"`, '/review')
     await s.audit(q.userId, 'flag answer', String(id), { reason })
     res.json({ flagged: true, message: 'Thanks. A reviewer will look at this answer within three working days, and you will see the outcome in your notices.' })
   })
@@ -91,9 +95,12 @@ export function reviewRoutes(s: Services) {
     }
     if (action === 'retract') await s.db.agentQuery.updateMany({ where: sameAnswer, data: { retracted: true } })
     const status = action === 'confirm' ? 'Confirmed' : action === 'correct' ? 'Corrected' : 'Retracted'
-    await s.db.reviewItem.update({ where: { id }, data: { status, reviewerId: userOf(req).id, reviewNote: note ?? null, reviewedAt: new Date() } })
+    const st = await s.data.state()
+    await s.db.reviewItem.update({ where: { id }, data: { status, reviewerId: userOf(req).id, reviewNote: note ?? null, reviewedAt: await reviewStamp(s, st.currentDate, item.receivedAt) } })
     const outcome = action === 'confirm' ? 'confirmed it' : action === 'correct' ? 'corrected its explanation' : 'retracted it'
-    await s.notify([item.query.userId], 'review', `A reviewer ${outcome}: "${item.query.question.slice(0, 80)}"${note ? ` Note: ${note}` : ''}`, '/ask')
+    // The notice opens the asker's conversation, where the outcome shows (FR-22). It names the turn, so the bell lists it
+    // only in a role that may reopen that turn (R-16).
+    await s.notify([item.query.userId], 'review', `A reviewer ${outcome}: "${item.query.question.slice(0, 80)}"${note ? ` Note: ${note}` : ''}`, `/ask?c=${item.query.conversationId}&turn=${item.queryId}`)
     await s.audit(userOf(req).id, `review ${action}`, String(item.queryId), { note })
     res.json({ status })
   })
@@ -162,3 +169,20 @@ export function reviewRoutes(s: Services) {
 
 /** Three working days after a date (FR-23). */
 export const dueBy = (from: string) => addWorkingDays(from, 3)
+
+/** A review step's time on the app's clock (D23): the synthetic current date at the time of day now, so an item is never
+ * received after its due date. */
+export const onAppDate = (date: string) => new Date(`${date}T${new Date().toISOString().slice(11)}`)
+
+/**
+ * When a review is made, on the app's clock (D23): after the item's receipt and after every review already made on the
+ * same app day, whatever the real time of day, so "Reviewed answers" (newest first) keeps the order reviews were made
+ * in. It stays within the app day, so the date shown is the app date.
+ */
+async function reviewStamp(s: Services, date: string, receivedAt: Date) {
+  const start = new Date(`${date}T00:00:00.000Z`)
+  const end = new Date(`${addDays(date, 1)}T00:00:00.000Z`)
+  const last = await s.db.reviewItem.findFirst({ where: { reviewedAt: { gte: start, lt: end } }, orderBy: { reviewedAt: 'desc' }, select: { reviewedAt: true } })
+  const after = Math.max(last?.reviewedAt?.getTime() ?? 0, receivedAt >= start && receivedAt < end ? receivedAt.getTime() : 0) + 1
+  return new Date(Math.min(Math.max(onAppDate(date).getTime(), after), end.getTime() - 1))
+}

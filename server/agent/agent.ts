@@ -7,11 +7,12 @@ import type { InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
 import type { Engine } from '../analysis/engine'
 import { interventionSummary, playbook, quarterTrend, summaryFacts, weekTrend } from '../analysis/reports'
-import { applyModes, modesOf } from '../routes/read'
-import { dueBy } from '../routes/review'
+import { modesOf, startHere } from '../routes/read'
+import { dueBy, onAppDate } from '../routes/review'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
 import { checkExplanation, collectNumbers, isPrivacyProblem, teamsNamed } from './check'
+import { askerView, correctionsFor, currentAnswer, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, visibleTurn, withModes } from './history'
 import { MeteredLlm } from './metered'
 
 const LIMIT_MESSAGE = "Ask is paused: this month's AI spending limit is reached. Every other screen still shows rule-based results."
@@ -74,9 +75,13 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const engine = await s.data.engine()
   const convId = conversationId && /^[a-f0-9-]{36}$/.test(conversationId) ? conversationId : randomUUID()
 
-  // Earlier turns in this conversation give context for follow-ups.
-  const history = await s.db.agentQuery.findMany({ where: { conversationId: convId, userId: user.id }, orderBy: { createdAt: 'asc' }, take: 6 })
-  const historyKey = history.map((h) => `${normalizeQuestion(h.question)}>${(JSON.parse(h.answer).verdicts ?? []).map((v: { interventionId: string }) => v.interventionId).join(',')}`).join('|')
+  // Earlier turns give context for follow-ups: the latest six the asker may see in this role, as they read now, so a
+  // conversation reopened after a role switch (D35) gives the AI nothing outside the scope (PRD Section 4).
+  const latest = (await s.db.agentQuery.findMany({ where: { conversationId: convId, userId: user.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 6 })).reverse()
+  const corrections = await correctionsFor(s, latest)
+  const view = askerView(engine, user, scope)
+  const history = latest.map((h) => ({ question: h.question, answerType: h.answerType, answer: currentAnswer(h, corrections) })).filter((h) => visibleTurn(h.question, h.answer, view))
+  const historyKey = history.map((h) => `${normalizeQuestion(h.question)}>${(h.answer.verdicts ?? []).map((v) => v.interventionId).join(',')}`).join('|')
   const cacheKey = createHash('sha256')
     .update([normalizeQuestion(q), [...scope.teamIds].sort().join(','), user.role, st.dataRevision, PROMPT_VERSION, historyKey].join('#'))
     .digest('hex')
@@ -87,10 +92,10 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // FR-19: the same question, access and data return the stored answer.
   const stored = await s.db.agentQuery.findFirst({ where: { cacheKey, fromCache: false, retracted: false, checkStatus: { not: 'withheld' } }, orderBy: { createdAt: 'desc' } })
   if (stored) {
-    const answer = JSON.parse(stored.answer) as AnswerDto & { allowedNumbers?: number[]; allowedTeams?: string[] }
-    if (stored.correctedExplanation) answer.explanation = stored.correctedExplanation
+    // A reviewer's correction travels with every copy, so the copy also reopens corrected (FR-23).
+    const answer = currentAnswer(stored)
     const row = await s.db.agentQuery.create({
-      data: { userId: user.id, conversationId: convId, question: q, answerType: stored.answerType, answer: stored.answer, model: stored.model, toolsCalled: stored.toolsCalled, latencyMs: Date.now() - started, cacheKey, fromCache: true, checkStatus: stored.checkStatus, checkNotes: stored.checkNotes },
+      data: { userId: user.id, conversationId: convId, question: q, answerType: stored.answerType, answer: stored.answer, model: stored.model, toolsCalled: stored.toolsCalled, latencyMs: Date.now() - started, cacheKey, fromCache: true, checkStatus: stored.checkStatus, checkNotes: stored.checkNotes, correctedExplanation: stored.correctedExplanation },
     })
     return { ...publicAnswer(answer), id: row.id, conversationId: convId, question: q, fromCache: true, latencyMs: Date.now() - started }
   }
@@ -100,9 +105,10 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const ctx: ToolContext = { s, user, scope, engine, modes }
   const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt(user, scope, engine.currentDate, modes) }]
   for (const h of history.slice(-3)) {
-    const a = JSON.parse(h.answer)
+    // Under a reviewer mode, an explanation written before it (it may state a verdict) is left out, as on screen (FR-24).
+    const a = withModes(h.answer, modes)
     messages.push({ role: 'user', content: h.question })
-    messages.push({ role: 'assistant', content: `[${h.answerType}] ${a.restatement ?? ''} ${a.explanation ?? ''} (interventions: ${(a.verdicts ?? []).map((v: { interventionId: string; teamName: string }) => `${v.interventionId} on ${v.teamName}`).join(', ') || 'none'})` })
+    messages.push({ role: 'assistant', content: `[${h.answerType}] ${a.restatement ?? ''} ${a.explanation ?? ''} (interventions: ${(a.verdicts ?? []).map((v) => `${v.interventionId} on ${v.teamName}`).join(', ') || 'none'})` })
   }
   messages.push({ role: 'user', content: q })
 
@@ -215,7 +221,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   })
   // FR-23: flagged, withheld and rule-based-only answers go to review, plus a random 1 in 10 of the others.
   const reason = checkStatus === 'withheld' ? 'Withheld' : checkStatus === 'rule-based-only' ? 'Rule-based only' : Math.random() < 0.1 ? 'Random spot-check' : null
-  if (reason) await s.db.reviewItem.create({ data: { queryId: row.id, reason, dueBy: dueBy(engine.currentDate) } })
+  if (reason) await s.db.reviewItem.create({ data: { queryId: row.id, reason, dueBy: dueBy(engine.currentDate), receivedAt: onAppDate(engine.currentDate) } })
   return { ...publicAnswer(answer), id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }
 }
 
@@ -244,7 +250,7 @@ async function filteredDecline(s: Services, user: AuthUser, q: string, convId: s
     data: { userId: user.id, conversationId: convId, question: q, answerType: 'decline', answer: JSON.stringify(answer), model: 'safety filter', toolsCalled: '[]', latencyMs: Date.now() - started, cacheKey, checkStatus: 'passed', checkNotes: JSON.stringify(['Request blocked by the AI service content filter.']) },
   })
   // A request the safety filter blocked gets a rule-based answer, so a reviewer always sees it (FR-23).
-  await s.db.reviewItem.create({ data: { queryId: row.id, reason: 'Rule-based only', dueBy: dueBy(currentDate) } })
+  await s.db.reviewItem.create({ data: { queryId: row.id, reason: 'Rule-based only', dueBy: dueBy(currentDate), receivedAt: onAppDate(currentDate) } })
   return { ...publicAnswer(answer), id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }
 }
 
@@ -291,8 +297,7 @@ async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scop
         shownIds.slice(0, 4).map(async (id) => {
           const iv = engine.interventions.get(id)!
           const sum = interventionSummary(engine, iv)
-          let assessment = applyModes(sum.assessment, { pauseVerdicts: modes.pauseVerdicts || modes.limitToDescriptions })
-          if (modes.limitToDescriptions && sum.assessment.state === 'verdict') assessment = { ...assessment, stateLabel: 'Descriptive only: reviewers limited answers to descriptions' }
+          const assessment = moded(sum.assessment, modes)
           const item = await s.db.gallupItem.findUnique({ where: { id: iv.assessedFocusItem } })
           return {
             interventionId: id,
@@ -307,7 +312,7 @@ async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scop
         }),
       )
     : []
-  if (modes.limitToDescriptions && verdicts.length) notes.push('Reviewers have limited answers to descriptions: changes are shown with their ranges and no verdict.')
+  if (modes.limitToDescriptions && verdicts.length) notes.push(LIMITED_NOTE)
 
   let trend = null
   const trendTeam = f.team_ids.find((t) => scope.teamIds.has(t))
@@ -335,14 +340,14 @@ async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scop
     const outcome = f.playbook_outcome && f.playbook_outcome !== 'all' ? f.playbook_outcome : 'all'
     const cells = playbook(engine, outcome, withdrawn, await s.menuTypes())
     // While reviewers pause verdicts, no verdict counts are shown anywhere (FR-24).
-    pb = { outcome, cells: modes.pauseVerdicts ? cells.map((c) => ({ ...c, suppressed: true, teams: 0, counts: Object.fromEntries(Object.keys(c.counts).map((k) => [k, 0])) as typeof c.counts, tier3: 0, tier2: 0, overlaps: 0 })) : cells, minimumTeams: PLAYBOOK_MIN }
-    if (modes.pauseVerdicts) notes.push('Reviewers have paused verdicts, so the playbook shows no counts for now.')
+    pb = { outcome, cells: modes.pauseVerdicts ? pausedCells(cells) : cells, minimumTeams: PLAYBOOK_MIN }
+    if (modes.pauseVerdicts) notes.push(PAUSED_PLAYBOOK_NOTE)
   }
 
   let summary = null
   if (f.answer_type === 'summary') {
     if (user.role !== 'hrbp') notes.push('Leadership summaries are requested by HR business partners.')
-    else if (modes.pauseVerdicts) notes.push('Reviewers have paused verdicts, so leadership summaries wait until they resume.')
+    else if (modes.pauseVerdicts) notes.push(PAUSED_SUMMARY_NOTE)
     else {
       const latest = engine.panel.quarterIds[engine.panel.quarterIds.length - 1]
       const approved = await s.db.leadershipSummary.findFirst({ where: { status: 'Approved', quarterId: latest }, orderBy: { approvedAt: 'desc' } })
@@ -395,8 +400,11 @@ export async function suggestions(s: Services, user: AuthUser) {
   const rows = [...engine.interventions.values()].filter((iv) => scope.teamIds.has(iv.teamId)).map((iv) => interventionSummary(engine, iv))
   const out: string[] = []
   const verdict = rows.filter((r) => r.assessment.state === 'verdict').sort((a, b) => b.startDate.localeCompare(a.startDate))
-  const pick = verdict.find((r) => r.assessment.label === 'Meaningful improvement') ?? verdict[0]
-  if (pick) out.push(`Did ${pick.typeLabel.toLowerCase().replace(/^other: /, '')} on ${pick.teamName} make a difference to ${measureName(pick.assessment.lines.find((l) => l.role === 'Intended outcome')?.measure ?? pick.outcome).toLowerCase()}?`)
+  // The PRD's flagship question (acceptance scenario 1) leads whenever Team C is in scope, as on Home's Start here card (R-08).
+  const example = startHere(engine, scope.teamIds)
+  const pick = example ? rows.find((r) => r.id === example.interventionId) : (verdict.find((r) => r.assessment.label === 'Meaningful improvement') ?? verdict[0])
+  if (example) out.push(example.question)
+  else if (pick) out.push(`Did ${pick.typeLabel.toLowerCase().replace(/^other: /, '')} on ${pick.teamName} make a difference to ${measureName(pick.assessment.lines.find((l) => l.role === 'Intended outcome')?.measure ?? pick.outcome).toLowerCase()}?`)
   const confounded = verdict.find((r) => r.assessment.matchedSimilarTeams && r !== pick)
   if (confounded) out.push(`${measureName(confounded.outcome)} changed on ${confounded.teamName} after ${confounded.typeLabel.toLowerCase().replace(/^other: /, '')}. Did that make the difference?`)
   const pending = rows.find((r) => ['descriptive', 'completion-unknown', 'not-reportable'].includes(r.assessment.state) && r.status === 'Active')

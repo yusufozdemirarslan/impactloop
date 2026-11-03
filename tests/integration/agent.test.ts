@@ -419,6 +419,12 @@ describe('FR-04 and FR-17 suggested questions', () => {
     }
   })
 
+  it('leads with the PRD’s Team C question for askers whose scope includes Team C, and offers it to no one else', async () => {
+    const question = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+    for (const k of ['hrbp', 'manager'] as const) expect((await c[k].get('/api/ask/suggestions')).json.suggestions[0], k).toBe(question)
+    for (const k of ['hrbp2', 'managerD', 'managerQQ'] as const) expect((await c[k].get('/api/ask/suggestions')).json.suggestions, k).not.toContain(question)
+  })
+
   it('is closed to roles without Ask', async () => {
     for (const k of ['leader', 'reviewer', 'admin'] as const) {
       expect((await c[k].get('/api/ask/suggestions')).status).toBe(403)

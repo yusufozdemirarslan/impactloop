@@ -4,7 +4,8 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { quarterById } from '../../shared/calendar'
 import { formatDate } from '../../shared/dates'
-import { BANNED_PHRASES, SYNTHETIC_NOTICE } from '../../shared/domain'
+import { BANNED_PHRASES, outcomeDef, SYNTHETIC_NOTICE, VERDICT_LABELS, type Confidence, type VerdictLabel } from '../../shared/domain'
+import { andList, formatChange } from '../../shared/format'
 import { requireRole } from '../auth'
 import { summaryFacts, type SummaryFacts } from '../analysis/reports'
 import { collectNumbers, overstates, teamsNamed } from '../agent/check'
@@ -14,19 +15,20 @@ import { userOf } from '../services'
 export const WORDING_KEYS = ['intro', 'results', 'caveats', 'closing'] as const
 export type Wording = Record<(typeof WORDING_KEYS)[number], string>
 
-function templateWording(f: SummaryFacts): Wording {
+/** Rule-based connecting wording: the fallback when the AI is unavailable or fails the check, and the seeded example's wording (R-08). */
+export function templateWording(f: SummaryFacts): Wording {
   const improved = f.verdictCounts.find((v) => v.label === 'Meaningful improvement')?.teams
   const expand = f.byType.filter((t) => t.recommendation === 'Consider expanding').map((t) => t.type.toLowerCase())
   return {
-    intro: `This summary covers interventions started by the end of ${f.quarterLabel} in ${f.units.join(' and ')}. Each figure covers at least 4 teams and names no team or person.`,
+    intro: `This summary covers interventions started by the end of ${f.quarterLabel} in ${andList(f.units)}. Each figure covers at least 4 teams and names no team or person.`,
     results: improved ? `Meaningful improvements coincided with interventions on ${improved} teams, alongside results that showed no meaningful change.` : 'Verdicts so far are spread across too few teams per result to show each one.',
     caveats: 'These results describe what coincided with each intervention. They are not proof, and teams that chose an intervention may differ from teams that did not.',
-    closing: expand.length ? `The rules point to considering wider use of ${expand.join(' and ')}; teams and managers decide what to do next.` : 'Teams and managers decide what to do next, using these results in their team reviews.',
+    closing: expand.length ? `The rules point to considering wider use of ${andList(expand)}; teams and managers decide what to do next.` : 'Teams and managers decide what to do next, using these results in their team reviews.',
   }
 }
 
 /** Rechecks connecting wording (FR-12): no team or person names, no money, no numbers outside the facts, no causal words. */
-export async function checkWording(s: Services, w: Wording, facts: SummaryFacts): Promise<string[]> {
+export async function checkWording(s: Pick<Services, 'db'>, w: Wording, facts: SummaryFacts): Promise<string[]> {
   const problems: string[] = []
   const numbers = [...collectNumbers(facts)]
   const people = (await s.db.user.findMany({ select: { name: true } })).flatMap((u) => u.name.split(/\s+/)).filter((n) => n.length > 2)
@@ -150,8 +152,8 @@ export function summaryRoutes(s: Services) {
     const problems = await checkWording(s, JSON.parse(v.x.wording), JSON.parse(v.x.facts))
     if (problems.length) return void res.status(422).json({ error: 'Fix the wording before approving.', problems })
     const x = await s.db.leadershipSummary.update({ where: { id: v.x.id }, data: { status: 'Approved', approvedById: user.id, approvedAt: new Date() } })
-    const leaders = await s.db.user.findMany({ where: { role: 'leader', active: true }, select: { id: true } })
-    await s.notify(leaders.map((l) => l.id), 'summary', `The ${quarterById(x.quarterId)!.label} leadership summary is approved and ready to read.`, '/summary')
+    // Every account holding the leader role, the all-roles demo account too (D35), so "Leaders have a notice" holds.
+    await s.notify(await s.roleHolders('leader'), 'summary', `The ${quarterById(x.quarterId)!.label} leadership summary is approved and ready to read.`, '/summary')
     await s.audit(user.id, 'approve leadership summary', String(x.id))
     res.json(view(x, user.name))
   })
@@ -168,25 +170,203 @@ export function summaryRoutes(s: Services) {
   return r
 }
 
-const esc = (t: unknown) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
-const pct = (v: number | null) => (v === null ? 'Not shown (fewer than 4 teams)' : `${Math.round(v * 100)}%`)
+// ---------------------------------------------------------------- the downloaded copy (FR-12)
+// The same one page as the screen (src/pages/LeadershipSummaryPage.tsx, Sheet): its sections, order and wording, with
+// both charts as inline SVG and no script or outside file. A downloaded file cannot load the app's stylesheet, so it
+// carries the theme's token values; tests/unit/summary.test.ts keeps them equal to src/styles/theme.css.
+export const SUMMARY_COLORS = {
+  ink: '#2b2b2b',
+  'ink-soft': '#404040',
+  muted: '#666666',
+  line: '#e0e0e0',
+  'line-strong': '#bbbbbb',
+  canvas: '#ffffff',
+  surface: '#f1f1f1',
+  'brand-strong': '#00754a',
+  'brand-tint': '#f0f8f0',
+  caution: '#8a4b00',
+  'caution-tint': '#fcead9',
+  'chart-team': '#00754a',
+  'chart-grid': '#e0e0e0',
+  'chart-improve': '#009d4e',
+  'chart-neutral': '#bbbbbb',
+  'chart-mixed': '#d98a2b',
+  'chart-decline': '#c61717',
+} as const
+export const SUMMARY_FONTS = { sans: "'Inter Variable', Arial, Helvetica, system-ui, sans-serif", serif: "'Source Serif 4 Variable', Charter, 'Bitstream Charter', Cambria, serif" } as const
+const C = SUMMARY_COLORS
+/** The screen's wording for the four figures (COUNT_LABEL in LeadershipSummaryPage.tsx). */
+const COUNT_LABEL: Record<VerdictLabel, string> = { 'Meaningful improvement': 'teams with a meaningful improvement', 'No meaningful change': 'teams with no meaningful change', 'Mixed result': 'teams with a mixed result', Decline: 'teams with a decline' }
+const VERDICT_FILL: Record<VerdictLabel, string> = { 'Meaningful improvement': C['chart-improve'], 'No meaningful change': C['chart-neutral'], 'Mixed result': C['chart-mixed'], Decline: C['chart-decline'] }
+const RECOMMENDATION_TONE: Record<string, string> = { 'Consider expanding': 'brand', 'Keep testing': 'neutral', 'Review or retire': 'caution' }
+const CONFIDENCE_ORDER: Confidence[] = ['High', 'Moderate', 'Low']
 
-/** A self-contained, one-page HTML copy of a summary, labeled synthetic. */
-export function renderSummaryHtml(doc: { quarterLabel: string; units: string[]; status: string; facts: SummaryFacts; wording: Wording; approvedAt: Date | null; approvedBy: string | null }) {
+const esc = (t: unknown) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
+const r1 = (v: number) => Math.round(v * 10) / 10
+const day = (d: Date | string | null) => (d ? formatDate(new Date(d).toISOString().slice(0, 10)) : '')
+const teamFigure = (n: number | null) => (n === null ? '<span class="muted">Fewer than 4</span>' : String(n))
+const share = (v: number | null) => (v === null ? '<span class="muted">None yet</span>' : `${Math.round(v * 100)}%`)
+const words = (text: string, quiet = false) => (text ? `<p class="${quiet ? 'quiet' : 'words'}">${esc(text)}</p>` : '')
+
+const CSS = `body{margin:24px auto;max-width:960px;padding:0 16px;background:${C.canvas};color:${C.ink};font-family:${SUMMARY_FONTS.sans};font-size:14px;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2{margin:0;font-family:${SUMMARY_FONTS.serif};font-weight:400;color:${C.ink}}h1{margin-top:8px;font-size:34px;line-height:1.1}h2{font-size:22px;line-height:1.2}p{margin:0}
+header{padding-bottom:24px;border-bottom:3px solid ${C.ink}}section{padding:32px 0;break-inside:avoid}.rule{border-top:1px solid ${C.line}}
+.counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;border-bottom:1px solid ${C.line}}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${C['brand-strong']}}
+.tag{padding:1px 6px;border:1px solid ${C['line-strong']};border-radius:2px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${C.muted}}
+.lede{margin-top:8px;color:${C['ink-soft']}}.status{margin-top:16px;font-size:13px;color:${C['ink-soft']}}
+.chip{display:inline-block;margin-right:12px;padding:2px 8px;border-radius:2px;font-size:12px;font-weight:600}.brand{background:${C['brand-tint']};color:${C['brand-strong']}}.neutral{background:${C.surface};color:${C['ink-soft']}}.caution{background:${C['caution-tint']};color:${C.caution}}
+.big{font-family:${SUMMARY_FONTS.serif};font-size:44px;font-weight:300;line-height:1;font-variant-numeric:tabular-nums}.few{display:flex;align-items:flex-end;height:44px;font-family:${SUMMARY_FONTS.serif};font-size:19px;line-height:1.2;color:${C.muted}}.label{margin-top:8px;font-size:13px;color:${C['ink-soft']}}
+.words{font-size:16px}.quiet{color:${C['ink-soft']}}h2+.words,h2+.quiet{margin-top:12px}.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}.cols>div{min-width:0}
+table{width:100%;margin-top:16px;border-collapse:collapse;font-size:13px}.scroll{overflow-x:auto;margin-top:20px}.scroll table{min-width:640px;margin-top:0}
+th{padding:8px 12px 8px 0;border-bottom:1px solid ${C.line};text-align:left;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:${C.muted}}td{padding:8px 12px 8px 0;border-bottom:1px solid ${C.line};vertical-align:top}
+.num{text-align:right;font-variant-numeric:tabular-nums}.soft{color:${C['ink-soft']}}.muted{color:${C.muted}}.ink{color:${C.ink}}.sub{display:block;font-size:11px;color:${C.muted}}.note{margin-top:12px;font-size:12px;color:${C.muted}}.empty{margin-top:16px;font-size:13px;color:${C['ink-soft']}}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:16px;font-size:12px;color:${C['ink-soft']}}.key i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:1px;vertical-align:-1px}
+.chart{display:block;width:100%;height:auto;margin-top:8px}.ends{display:flex;justify-content:space-between;gap:16px;margin-top:4px;font-size:12px;color:${C.muted};font-variant-numeric:tabular-nums}
+ul{margin:16px 0 0;padding-left:20px;font-size:13px;color:${C['ink-soft']}}li+li{margin-top:8px}footer p{margin-top:16px;font-size:11px;color:${C.muted}}
+@media (max-width:767px){.counts{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}}@media print{body{margin:0;max-width:none;font-size:12px}section{padding:16px 0}}`
+
+/** One row of the results table, as on the screen (ResultRow). */
+function resultRow(t: SummaryFacts['byType'][number]) {
+  const recommendation = t.recommendation ? `<span class="chip ${RECOMMENDATION_TONE[t.recommendation]}">${esc(t.recommendation)}</span>` : '<span class="muted">None yet</span>'
+  const name = `<td><strong>${esc(t.type)}</strong></td>`
+  if (!t.counts) return `<tr>${name}<td colspan="3" class="muted">${t.verdictTeams === null ? 'Fewer than 4 teams with a verdict' : 'Not shown, so smaller groups cannot be worked out'}</td><td>${recommendation}</td></tr>`
+  const counts = t.counts
+  const verdicts = VERDICT_LABELS.filter((l) => counts[l] > 0)
+    .map((l) => `${counts[l]} ${l.toLowerCase()}`)
+    .join(', ')
+  const confidences = [...t.confidences].sort((a, b) => CONFIDENCE_ORDER.indexOf(a) - CONFIDENCE_ORDER.indexOf(b))
+  const tiers = t.tiers.length === 1 ? `Tier ${t.tiers[0]}` : `Tiers ${andList(t.tiers.map(String))}`
+  const oc = t.outcomeChange
+  const change = oc ? `${esc(formatChange(oc.value, outcomeDef(oc.measure)?.decimals ?? 1, oc.unit))}<span class="sub">${esc(oc.name.toLowerCase())}</span>` : '<span class="muted">Fewer than 4 Tier 3 teams</span>'
+  return `<tr>${name}<td class="soft">${verdicts}${t.verdictTeams !== null ? `<span class="sub">from ${t.verdictTeams} teams</span>` : ''}</td><td class="soft">${tiers}${confidences.length ? `<span class="sub">${andList(confidences)} confidence</span>` : ''}</td><td class="num">${change}</td><td>${recommendation}</td></tr>`
+}
+
+/** Verdicts per type as stacked bars, like the screen's VerdictBars: verdict colors and a whole-number axis. */
+function verdictBarsSvg(bars: { name: string; counts: Record<VerdictLabel, number> }[]) {
+  const W = 440
+  const LEFT = 150
+  const RIGHT = 12
+  const ROW = 26
+  const GAP = 12
+  const most = Math.max(1, ...bars.map((b) => VERDICT_LABELS.reduce((n, l) => n + b.counts[l], 0)))
+  const step = most <= 10 ? 1 : most <= 20 ? 2 : 5
+  const top = Math.ceil(most / step) * step
+  const x = (v: number) => r1(LEFT + (v / top) * (W - LEFT - RIGHT))
+  const plot = bars.length * (ROW + GAP)
+  const grid = Array.from({ length: top / step + 1 }, (_, i) => i * step)
+    .map((v) => `<line x1="${x(v)}" x2="${x(v)}" y1="0" y2="${plot}" stroke="${C['chart-grid']}"/><text x="${x(v)}" y="${plot + 16}" text-anchor="middle" font-size="11" fill="${C.muted}">${v}</text>`)
+    .join('')
+  const rows = bars.map((b, i) => {
+    const y = i * (ROW + GAP) + GAP / 2
+    let at = 0
+    const segments = VERDICT_LABELS.filter((l) => b.counts[l] > 0).map((l) => {
+      const rect = `<rect x="${x(at)}" y="${y}" width="${r1(x(at + b.counts[l]) - x(at))}" height="${ROW}" fill="${VERDICT_FILL[l]}" stroke="${C.canvas}"/>`
+      at += b.counts[l]
+      return rect
+    })
+    // Long menu names are cut in the chart only; the tables keep them whole.
+    const name = b.name.length > 24 ? `${b.name.slice(0, 23)}…` : b.name
+    return `<text x="${LEFT - 8}" y="${y + ROW / 2 + 4}" text-anchor="end" font-size="12" fill="${C.ink}">${esc(name)}</text>${segments.join('')}`
+  })
+  const label = `Verdicts by intervention type. ${bars
+    .map(
+      (b) =>
+        `${b.name}: ${VERDICT_LABELS.filter((l) => b.counts[l] > 0)
+          .map((l) => `${b.counts[l]} ${l.toLowerCase()}`)
+          .join(', ')}`,
+    )
+    .join('. ')}.`
+  return `<svg class="chart" viewBox="0 0 ${W} ${plot + 22}" role="img" aria-label="${esc(label)}">${grid}${rows.join('')}</svg>`
+}
+
+/** Turnover by quarter as a line, like the screen's TrendChart: no value axis, and a gap where fewer than 4 teams reported. Called only with at least one value. */
+function turnoverSvg(points: { label: string; value: number | null }[]) {
+  const W = 440
+  const H = 180
+  const LEFT = 8
+  const RIGHT = 432
+  const TOP = 10
+  const BOTTOM = 150
+  const values = points.flatMap((p) => (p.value === null ? [] : [p.value]))
+  const lo = Math.min(...values)
+  const hi = Math.max(...values)
+  const pad = (hi - lo) * 0.2 || 0.5
+  const y0 = Math.max(0, lo - pad)
+  const y1 = hi + pad
+  const gap = points.length > 1 ? (RIGHT - LEFT) / (points.length - 1) : 0
+  const x = (i: number) => r1(points.length > 1 ? LEFT + i * gap : (LEFT + RIGHT) / 2)
+  const y = (v: number) => r1(BOTTOM - ((v - y0) / (y1 - y0)) * (BOTTOM - TOP))
+  const grid = [0, 1, 2, 3]
+    .map((k) => r1(TOP + (k * (BOTTOM - TOP)) / 3))
+    .map((gy) => `<line x1="${LEFT}" x2="${RIGHT}" y1="${gy}" y2="${gy}" stroke="${C['chart-grid']}"/>`)
+    .join('')
+  let path = ''
+  let pen = false
+  points.forEach((p, i) => {
+    if (p.value === null) pen = false
+    else {
+      path += `${pen ? 'L' : 'M'}${x(i)} ${y(p.value)} `
+      pen = true
+    }
+  })
+  const dots = points.map((p, i) => (p.value === null ? '' : `<circle cx="${x(i)}" cy="${y(p.value)}" r="2.5" fill="${C['chart-team']}"/>`)).join('')
+  // Quarter labels need about 44 units each; when they would crowd, every few, counted back from the latest.
+  const every = points.length < 2 || gap >= 44 ? 1 : Math.ceil(44 / gap)
+  const labels = points
+    .map((p, i) =>
+      (points.length - 1 - i) % every ? '' : `<text x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle'}" font-size="11" fill="${C.muted}">${esc(p.label)}</text>`,
+    )
+    .join('')
+  const shown = points.flatMap((p) => (p.value === null ? [] : [{ label: p.label, value: p.value }]))
+  const end = shown[shown.length - 1]
+  const label = `Voluntary turnover by quarter: ${shown[0].label} ${shown[0].value.toFixed(1)}%${shown.length > 1 ? ` to ${end.label} ${end.value.toFixed(1)}%` : ''}.`
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${grid}<path d="${path.trim()}" fill="none" stroke="${C['chart-team']}" stroke-width="2.25" stroke-linejoin="round"/>${dots}${labels}</svg>`
+}
+
+/** A self-contained, one-page HTML copy of a summary: the screen's sections, labeled synthetic, with no script or outside file. */
+export function renderSummaryHtml(doc: { quarterLabel: string; units: string[]; status: string; facts: SummaryFacts; wording: Wording; approvedAt: Date | string | null; approvedBy: string | null; createdAt: Date | string }) {
   const f = doc.facts
-  const rows = (cells: string[][]) => cells.map((c) => `<tr>${c.map((x) => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ImpactLoop leadership summary, ${esc(doc.quarterLabel)}</title>
-<style>body{font-family:Arial,Helvetica,sans-serif;color:#2b2b2b;max-width:760px;margin:24px auto;padding:0 16px;line-height:1.5}h1{font-family:Georgia,serif;font-weight:400}table{border-collapse:collapse;width:100%;margin:8px 0 16px}td{border-bottom:1px solid #e0e0e0;padding:4px 6px;font-size:14px}.tag{display:inline-block;border:1px solid #bbb;padding:1px 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase}.muted{color:#666;font-size:13px}</style></head><body>
-<p class="tag">Synthetic data</p>
-<h1>Intervention results, ${esc(doc.quarterLabel)}</h1>
-<p class="muted">${esc(doc.units.join(' and '))} · ${doc.status === 'Approved' ? `Approved by ${esc(doc.approvedBy)} on ${doc.approvedAt ? esc(formatDate(new Date(doc.approvedAt).toISOString().slice(0, 10))) : ''}` : 'Draft, not approved'}</p>
-<p>${esc(doc.wording.intro)}</p>
-<h2>Verdicts</h2><table>${rows(f.verdictCounts.map((v) => [v.label, v.teams === null ? 'Fewer than 4 teams (not shown)' : `${v.teams} teams`]))}</table>
-<p>${esc(doc.wording.results)}</p>
-<h2>By intervention type</h2><table>${rows(f.byType.map((t) => [t.type, t.verdictTeams === null ? 'Fewer than 4 teams with a verdict' : `${t.verdictTeams} teams with a verdict`, t.recommendation ?? 'No recommendation yet']))}</table>
-<h2>Follow-through by unit</h2><table>${rows(f.followThrough.map((u) => [u.unit, `On-time check-ins: ${pct(u.onTimeShare)}`, `Carried out: ${pct(u.carriedOutShare)}`]))}</table>
-<h2>Caveats</h2><p>${esc(doc.wording.caveats)}</p><ul>${f.caveats.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
-<p>${esc(doc.wording.closing)}</p>
-<p class="muted">${esc(SYNTHETIC_NOTICE)} ImpactLoop never names teams or people in summaries, shows no money figures, and does not prove causation.</p>
+  const q = esc(doc.quarterLabel)
+  const started =
+    f.started !== null && f.startedTeams !== null
+      ? `${f.started} interventions started on ${f.startedTeams} teams by the end of ${doc.quarterLabel}`
+      : `Fewer than 4 teams started an intervention by the end of ${doc.quarterLabel}`
+  const status =
+    doc.status === 'Approved'
+      ? `<span class="chip brand">Approved · frozen</span>Approved ${esc(day(doc.approvedAt))}${doc.approvedBy ? ` by ${esc(doc.approvedBy)}` : ''}`
+      : `<span class="chip caution">Draft · ready for approval</span>Requested ${esc(day(doc.createdAt))}`
+  const counts = f.verdictCounts.map((v) => `<div>${v.teams === null ? '<p class="few">Fewer than 4</p>' : `<p class="big">${v.teams}</p>`}<p class="label">${COUNT_LABEL[v.label]}</p></div>`).join('')
+  const shownCompletion = f.completion.filter((c) => c.teams !== null).map((c) => `${c.teams} ${c.label.toLowerCase()}`)
+  const hiddenCompletion = f.completion.filter((c) => c.teams === null).map((c) => c.label.toLowerCase())
+  const completion = [shownCompletion.length ? `Teams by completion, all types: ${shownCompletion.join('; ')}.` : '', hiddenCompletion.length ? `Fewer than 4 teams each, so not shown: ${andList(hiddenCompletion)}.` : '']
+    .filter(Boolean)
+    .join(' ')
+  const tried = f.byType.map((t) => `<tr><td>${esc(t.type)}</td><td class="num soft">${teamFigure(t.started)}</td><td class="num soft">${teamFigure(t.completedTeams)}</td></tr>`).join('')
+  const bars = f.byType.flatMap((t) => (t.counts ? [{ name: t.type, counts: t.counts }] : []))
+  const verdictChart = bars.length
+    ? `<div class="key">${VERDICT_LABELS.map((l) => `<span><i style="background:${VERDICT_FILL[l]}"></i>${l}</span>`).join('')}</div>${verdictBarsSvg(bars)}`
+    : '<p class="empty">No intervention type has verdicts from at least 4 teams yet.</p>'
+  const reported = f.turnoverByQuarter.flatMap((p) => (p.value === null ? [] : [{ label: p.label, value: p.value }]))
+  const last = reported[reported.length - 1]
+  const turnover = reported.length
+    ? `${turnoverSvg(f.turnoverByQuarter)}<p class="ends"><span>${esc(reported[0].label)}: ${reported[0].value.toFixed(1)}%</span>${reported.length > 1 ? `<span>${esc(last.label)}: <span class="ink">${last.value.toFixed(1)}%</span></span>` : ''}</p>`
+    : '<p class="empty">Not shown: fewer than 4 teams reported turnover in each quarter.</p>'
+  const follow = f.followThrough
+    .map((u) => `<tr><td>${esc(u.unit)}</td>${u.teams === null ? '<td colspan="3" class="num muted">Fewer than 4 teams</td>' : `<td class="num soft">${u.teams}</td><td class="num soft">${share(u.onTimeShare)}</td><td class="num soft">${share(u.carriedOutShare)}</td>`}</tr>`)
+    .join('')
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ImpactLoop leadership summary, ${q}</title><style>${CSS}</style></head><body>
+<header><div class="top"><p class="eyebrow">Leadership summary · ${q}</p><span class="tag">Synthetic data</span></div>
+<h1>Engagement interventions: what was tried and what followed</h1>
+<p class="lede">${esc(andList(doc.units))} · ${f.teamsCovered} teams · ${esc(started)}, with verdicts as of that quarter</p>
+<p class="status">${status}</p></header>
+<section aria-label="Verdict counts" class="counts">${counts}</section>
+<section>${words(doc.wording.intro)}</section>
+<section class="rule cols"><div><h2>What was tried and completed</h2><table><thead><tr><th>Intervention type</th><th class="num">Teams started</th><th class="num">Carried out</th></tr></thead><tbody>${tried}</tbody></table>${completion ? `<p class="note">${esc(completion)}</p>` : ''}</div><div><h2>Verdicts by intervention type</h2>${verdictChart}<p class="note">Verdicts per type, for types with verdicts from at least 4 teams.</p></div></section>
+<section class="rule"><h2>What improved, what did not, and what to do next</h2>${words(doc.wording.results)}<div class="scroll"><table><thead><tr><th>Intervention type</th><th>Verdicts</th><th>Tiers · confidence</th><th class="num">Outcome change vs similar teams</th><th>Recommendation</th></tr></thead><tbody>${f.byType.map(resultRow).join('')}</tbody></table></div><p class="note">Tier 2 Before/after uses the team’s own baseline; Tier 3 Compared with similar teams. Outcome change is the average intended-outcome result of Tier 3 verdicts.</p></section>
+<section class="rule cols"><div><h2>Voluntary turnover by quarter</h2><p class="note">Average across reportable teams in these units, annualized.</p>${turnover}</div><div><h2>Follow-through by unit</h2><table><thead><tr><th>Unit</th><th class="num">Teams</th><th class="num">On-time check-ins</th><th class="num">Carried out</th></tr></thead><tbody>${follow}</tbody></table></div></section>
+<section class="rule"><h2>Main caveats</h2>${words(doc.wording.caveats, true)}<ul>${f.caveats.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></section>
+<section class="rule">${words(doc.wording.closing)}<footer><p>ImpactLoop · Figures come from fixed rules, each covers at least 4 teams, and no team is named. Only the connecting wording is written or edited.</p><p>${esc(SYNTHETIC_NOTICE)}</p></footer></section>
 </body></html>`
 }

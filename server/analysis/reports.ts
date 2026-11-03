@@ -45,6 +45,7 @@ export function interventionSummary(engine: Engine, iv: RawIntervention): Interv
     typeLabel: typeLabel(iv),
     otherName: iv.otherName,
     categorized: iv.type !== 'Other' || !!iv.playbookCategory,
+    playbookCategory: iv.type === 'Other' ? (iv.playbookCategory ?? null) : null,
     focusItem: iv.focusItem,
     outcome: iv.outcome as InterventionSummary['outcome'],
     startDate: iv.startDate,
@@ -94,11 +95,12 @@ export function dashboard(engine: Engine, teamIds: Set<string>, canCategorize = 
   })
   const notices = rows.flatMap((r) => {
     const out: { kind: string; title: string; text: string; link: string; interventionId: string }[] = []
-    if (r.overdue > 0) out.push({ kind: 'overdue', title: `${r.overdue} overdue check-in${r.overdue === 1 ? '' : 's'}`, text: `${r.typeLabel} on ${r.teamName}, started ${formatShortDate(r.startDate)}. Completion stays unknown until it is recorded.`, link: '/check-ins', interventionId: r.id })
+    // The link opens Check-ins at this intervention's rows, marked, instead of the whole list.
+    if (r.overdue > 0) out.push({ kind: 'overdue', title: `${r.overdue} overdue check-in${r.overdue === 1 ? '' : 's'}`, text: `${r.typeLabel} on ${r.teamName}, started ${formatShortDate(r.startDate)}. Completion stays unknown until it is recorded.`, link: `/check-ins?intervention=${r.id}`, interventionId: r.id })
     else if (r.assessment.state === 'not-carried-out') out.push({ kind: 'not-carried-out', title: 'Not carried out', text: `${r.typeLabel} on ${r.teamName} was mostly not done. Complete or re-plan it before assessing.`, link: `/interventions/${r.id}`, interventionId: r.id })
     // A missing check-in can be recorded only while check-ins are open (FR-03).
     else if (r.assessment.state === 'completion-unknown' && r.checkInsOpen) out.push({ kind: 'completion-unknown', title: 'Completion unknown', text: `${r.typeLabel} on ${r.teamName}. Record the missing check-in.`, link: `/interventions/${r.id}`, interventionId: r.id })
-    if (r.type === 'Other' && !r.categorized) out.push({ kind: 'uncategorized', title: 'Uncategorized "Other" entry', text: `${r.typeLabel} on ${r.teamName} can join the playbook once an HR business partner categorizes it.`, link: canCategorize ? '/menu' : `/interventions/${r.id}`, interventionId: r.id })
+    if (r.type === 'Other' && !r.categorized) out.push({ kind: 'uncategorized', title: 'Uncategorized "Other" entry', text: `${r.typeLabel} on ${r.teamName} can join the playbook once an HR business partner categorizes it.`, link: canCategorize ? `/menu?entry=${r.id}` : `/interventions/${r.id}`, interventionId: r.id })
     return out
   })
   const recent = rows

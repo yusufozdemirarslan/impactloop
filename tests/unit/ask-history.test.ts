@@ -1,0 +1,135 @@
+// Stored answers as they read now (R-13): which reopened turns the asker's current role may see (PRD Section 4, D35),
+// reviewers' corrections (FR-23) and the reviewer modes in force (FR-24). Pure checks, without a database.
+import { describe, expect, it } from 'vitest'
+import { currentAnswer, visibleTurn, withModes, type AskerView, type StoredAnswer } from '../../server/agent/history'
+import { Engine } from '../../server/analysis/engine'
+import { interventionSummary } from '../../server/analysis/reports'
+import { rawFromCsv } from '../../server/data/load'
+import type { AnswerVerdict, PlaybookCell, SummaryFacts } from '../../shared/api'
+
+const engine = new Engine(rawFromCsv())
+
+/** A result card as Ask shows it: IL-1042 is Team C's verdict, IL-1051 Team K's (below the privacy minimum). */
+function card(id: 'IL-1042' | 'IL-1051'): AnswerVerdict {
+  const s = interventionSummary(engine, engine.interventions.get(id)!)
+  return { interventionId: id, teamId: s.teamId, teamName: s.teamName, typeLabel: s.typeLabel, status: s.status, assessment: s.assessment, charts: [], discussion: null }
+}
+
+/** A stored answer with nothing to show beyond what a test sets. */
+const answer = (over: Partial<StoredAnswer> = {}): StoredAnswer => ({
+  answerType: 'general',
+  restatement: 'You asked a question.',
+  explanation: 'An AI-written explanation.',
+  explanationSource: 'ai',
+  verdicts: [],
+  trend: null,
+  playbook: null,
+  summary: null,
+  library: [],
+  decline: null,
+  clarifyingQuestion: null,
+  notes: [],
+  checkStatus: 'passed',
+  model: 'fake-model',
+  synthetic: true,
+  ...over,
+})
+
+/** A leadership summary covering the given units (only its unit names matter here). */
+const summaryFor = (...units: string[]) => ({ facts: { units } as SummaryFacts, approvedId: null })
+
+const C = 'Did weekly one-on-ones reduce turnover on Team C?'
+/** A manager of Teams C and G (Ashford Center): the active role's scope. */
+const VIEW: AskerView = { teamIds: new Set(['C', 'G']), unitNames: new Set(['Ashford Center']), summaries: false }
+const OFF = { pauseVerdicts: false, limitToDescriptions: false }
+
+describe('visibleTurn', () => {
+  it('shows a turn whose results are all for the active role’s teams', () => {
+    expect(visibleTurn(C, answer({ answerType: 'verdict', verdicts: [card('IL-1042')] }), VIEW)).toBe(true)
+  })
+
+  it('hides a turn with a result or a trend for a team outside them', () => {
+    // The questions name no team, so the result card or the trend alone decides.
+    expect(visibleTurn('How are the newest one-on-ones doing?', answer({ answerType: 'verdict', verdicts: [card('IL-1051')] }), VIEW)).toBe(false)
+    const trend = { teamId: 'K', teamName: 'Team K', measure: 'engagement', measureName: 'Engagement', granularity: 'quarter' as const, suppressed: true, points: [] }
+    expect(visibleTurn('How is engagement moving?', answer({ answerType: 'trend', trend }), VIEW)).toBe(false)
+    expect(visibleTurn('How is Team C doing?', answer({ answerType: 'trend', trend: { ...trend, teamId: 'C', teamName: 'Team C', suppressed: false } }), VIEW)).toBe(true)
+  })
+
+  it('treats a team named in a declined question as the asker’s own words, and hides a team the answer names unasked', () => {
+    const decline = answer({ answerType: 'decline', explanation: 'Team QQ is outside your teams.', decline: { reason: 'That team is outside your scope.', alternative: 'Ask about one of your own teams.' } })
+    expect(visibleTurn('How did the flexible hours pilot on Team QQ go?', decline, VIEW)).toBe(true)
+    expect(visibleTurn('How did the flexible hours pilot go?', answer({ restatement: 'You asked how the flexible hours pilot on Team QQ went.' }), VIEW)).toBe(false)
+    // A decline's result cards are still checked: Team K's not-reportable card hides the turn, its words alone do not.
+    const k = answer({ answerType: 'decline', explanation: 'Team K is below the privacy minimum, so its numbers are not shown.', decline: { reason: 'Team K has fewer than 4 members.', alternative: 'Ask how its one-on-ones are going.' } })
+    expect(visibleTurn('Show the turnover numbers for Team K.', k, VIEW)).toBe(true)
+    expect(visibleTurn('Show the turnover numbers for Team K.', { ...k, verdicts: [card('IL-1051')] }, VIEW)).toBe(false)
+  })
+
+  it('hides any other answer about a team the question named once that team is outside the scope, even with no result card', () => {
+    // Asked as an HR business partner, reopened as a manager of Teams C and G: the answer describes Team F without naming it.
+    const general = answer({ restatement: 'You asked what this team has logged.', explanation: 'It logged a recognition routine in March, and its check-ins show it was carried out.' })
+    expect(visibleTurn('What has Team F logged?', general, VIEW)).toBe(false)
+    expect(visibleTurn('What has Team F logged?', general, { ...VIEW, teamIds: new Set(['C', 'F', 'G']) })).toBe(true)
+  })
+
+  it('shows a leadership summary only to a role that requests them, for units still in its scope', () => {
+    const summary = answer({ answerType: 'summary', summary: summaryFor('Ashford Center') })
+    expect(visibleTurn('Summarize last quarter.', summary, VIEW)).toBe(false)
+    expect(visibleTurn('Summarize last quarter.', summary, { ...VIEW, summaries: true })).toBe(true)
+    expect(visibleTurn('Summarize last quarter.', summary, { ...VIEW, unitNames: new Set(['Bellmont Center']), summaries: true })).toBe(false)
+  })
+})
+
+describe('currentAnswer', () => {
+  const fixed = "Team C's Q05 and voluntary turnover improved more than at similar teams. Confidence is Moderate."
+  const row = { answer: JSON.stringify(answer()), cacheKey: 'key-1', correctedExplanation: null }
+
+  it('keeps the stored explanation when no reviewer corrected it', () => {
+    expect(currentAnswer(row, new Map([['key-2', fixed]]))).toMatchObject({ explanation: 'An AI-written explanation.', explanationSource: 'ai' })
+  })
+
+  it('shows a reviewer’s correction, made on this row or on another copy of the same stored answer', () => {
+    expect(currentAnswer({ ...row, correctedExplanation: fixed })).toMatchObject({ explanation: fixed, explanationSource: 'reviewer' })
+    expect(currentAnswer(row, new Map([['key-1', fixed]]))).toMatchObject({ explanation: fixed, explanationSource: 'reviewer' })
+  })
+})
+
+describe('withModes', () => {
+  const verdict = answer({ answerType: 'verdict', explanation: "Team C's result is Meaningful improvement.", verdicts: [card('IL-1042')] })
+
+  it('returns the stored answer unchanged when no reviewer mode is on', () => {
+    expect(withModes(verdict, OFF)).toBe(verdict)
+  })
+
+  it('pauses a stored verdict: no label, tier 1, and the rule-based wording instead of an explanation that states it', () => {
+    const paused = withModes(verdict, { ...OFF, pauseVerdicts: true })
+    expect(paused.verdicts[0].assessment).toMatchObject({ paused: true, tier: 1, stateLabel: 'Verdicts paused by reviewers' })
+    expect(paused.verdicts[0].assessment.label).toBeUndefined()
+    expect(paused.verdicts[0].assessment.confidence).toBeUndefined()
+    expect(paused).toMatchObject({ explanation: null, explanationSource: 'rule-based' })
+    expect(JSON.stringify(paused)).not.toMatch(/Meaningful improvement|Expand to similar teams/)
+    // The stored answer itself is untouched.
+    expect(verdict.verdicts[0].assessment.label).toBe('Meaningful improvement')
+  })
+
+  it('limits a stored verdict to a description, with the note new answers carry', () => {
+    const limited = withModes(verdict, { ...OFF, limitToDescriptions: true })
+    expect(limited.verdicts[0].assessment).toMatchObject({ paused: true, tier: 1, stateLabel: 'Descriptive only: reviewers limited answers to descriptions' })
+    expect(limited.verdicts[0].assessment.label).toBeUndefined()
+    expect(limited.notes).toContain('Reviewers have limited answers to descriptions: changes are shown with their ranges and no verdict.')
+  })
+
+  it('keeps an explanation with no verdict to restate, and hides playbook counts and summaries while verdicts are paused', () => {
+    const k = answer({ answerType: 'verdict', explanation: "Team K's results are not reportable.", verdicts: [card('IL-1051')] })
+    expect(withModes(k, { ...OFF, pauseVerdicts: true })).toMatchObject({ explanation: k.explanation, explanationSource: 'ai', verdicts: [{ assessment: { state: 'not-reportable' } }] })
+
+    const cell: PlaybookCell = { type: 'Coaching', function: 'Customer service', teams: 6, suppressed: false, withdrawn: false, counts: { 'Meaningful improvement': 3, 'No meaningful change': 2, 'Mixed result': 1, Decline: 0 }, tier3: 4, tier2: 2, overlaps: 0 }
+    const playbook = withModes(answer({ answerType: 'playbook', playbook: { outcome: 'csat', cells: [cell], minimumTeams: 4 } }), { ...OFF, pauseVerdicts: true })
+    expect(playbook.playbook!.cells).toEqual([{ ...cell, suppressed: true, teams: 0, counts: { 'Meaningful improvement': 0, 'No meaningful change': 0, 'Mixed result': 0, Decline: 0 }, tier3: 0, tier2: 0, overlaps: 0 }])
+    expect(playbook).toMatchObject({ explanation: null, notes: ['Reviewers have paused verdicts, so the playbook shows no counts for now.'] })
+
+    const summary = withModes(answer({ answerType: 'summary', summary: summaryFor('Ashford Center') }), { ...OFF, pauseVerdicts: true })
+    expect(summary).toMatchObject({ summary: null, explanation: null, notes: ['Reviewers have paused verdicts, so leadership summaries wait until they resume.'] })
+  })
+})

@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { EyeOff, PauseCircle } from 'lucide-react'
 import { FUNCTIONS, PLAYBOOK_MIN, VERDICT_LABELS, measureName, type FunctionName, type PlaybookCell, type PlaybookDto, type VerdictLabel } from '../types'
 import { useApi } from '../lib/api'
+import { logLink } from '../lib/logLink'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Container, Eyebrow, PageHeader, Select, Tabs, cx } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Container, Eyebrow, PageHeader, Select, Tabs, TextLink, cx, tabPanelProps } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { VerdictBars } from '../components/charts/charts'
 
@@ -27,6 +28,7 @@ export default function PlaybookPage() {
   const { meta } = useAuth()
   const [fn, setFn] = useState<FunctionName>('Customer service')
   const [outcome, setOutcome] = useState('all')
+  const panelId = useId()
   return (
     <>
       <Container>
@@ -44,10 +46,12 @@ export default function PlaybookPage() {
             />
           }
         />
-        <Tabs label="Function" value={fn} onChange={setFn} options={FUNCTIONS.map((f) => ({ value: f, label: f }))} />
+        <Tabs label="Function" value={fn} onChange={setFn} options={FUNCTIONS.map((f) => ({ value: f, label: f }))} panelId={panelId} />
       </Container>
-      {/* Keyed by outcome so a slower, older response can never replace the newer one. */}
-      <PlaybookResults key={outcome} outcome={outcome} fn={fn} onShowAll={() => setOutcome('all')} />
+      <div {...tabPanelProps(panelId, fn)}>
+        {/* Keyed by outcome so a slower, older response can never replace the newer one. */}
+        <PlaybookResults key={outcome} outcome={outcome} fn={fn} onShowAll={() => setOutcome('all')} />
+      </div>
     </>
   )
 }
@@ -66,7 +70,7 @@ function PlaybookResults({ outcome, fn, onShowAll }: { outcome: string; fn: Func
 }
 
 function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onShowAll: () => void }) {
-  const { meta } = useAuth()
+  const { user, meta } = useAuth()
   if (!p.cells.length)
     return <EmptyState title="No playbook results yet" text="Results appear once intervention types have verdicts. Log interventions and record check-ins so verdicts can follow." />
 
@@ -118,6 +122,8 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
               cell={cell}
               paused={p.paused}
               reason={p.withdrawals.find((w) => w.type === type && w.function === fn)?.reason}
+              canLog={user.screens.includes('log')}
+              canList={user.screens.includes('interventions')}
             />
           ))}
         </ol>
@@ -137,7 +143,7 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
           <h2 className="mb-3 font-sans text-sm font-semibold text-ink">Verdict counts by type · {fn}</h2>
           {bars.length ? (
             // Axis plus a fixed band per type, so one bar is as thick as five.
-            <VerdictBars data={bars} height={34 + bars.length * 37} />
+            <VerdictBars data={bars} height={34 + bars.length * 37} label={`Verdict counts by type · ${fn}`} />
           ) : (
             <p className="text-sm text-ink-soft">{p.paused ? 'No counts while verdicts are paused.' : `No type has verdicts from at least ${PLAYBOOK_MIN} teams in this function yet.`}</p>
           )}
@@ -149,8 +155,9 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
   )
 }
 
-function TypeRow({ n, type, menu, cell, paused, reason }: { n: number; type: string; menu?: MenuEntry; cell?: PlaybookCell; paused: boolean; reason?: string }) {
+function TypeRow({ n, type, menu, cell, paused, reason, canLog, canList }: { n: number; type: string; menu?: MenuEntry; cell?: PlaybookCell; paused: boolean; reason?: string; canLog: boolean; canList: boolean }) {
   const shown = !!cell && !cell.suppressed
+  const loggable = canLog && menu?.status === 'Active'
   return (
     <li className="grid grid-cols-[44px_minmax(0,1fr)] gap-3 px-6 py-5 sm:grid-cols-[56px_minmax(0,1fr)] sm:gap-4">
       <span aria-hidden className={cx('font-serif text-[30px] font-light leading-none sm:text-[36px]', shown ? 'text-brand-strong' : 'text-subtle')}>
@@ -172,6 +179,25 @@ function TypeRow({ n, type, menu, cell, paused, reason }: { n: number; type: str
           </>
         ) : paused ? null : (
           <Hidden>Too few teams</Hidden>
+        )}
+        {/* The type's interventions in the reader's teams, and, for every active option whatever its results, Log: links,
+            never a recommendation (R-12). Screen readers hear the type too, so each row's links differ: one whole hidden
+            name, as in the table below (a hidden ": type" alone is read with a space before the colon). */}
+        {(canList || loggable) && (
+          <div className="no-print mt-3 flex flex-wrap gap-x-5 gap-y-2">
+            {canList && (
+              <TextLink to={`/interventions?type=${encodeURIComponent(type)}`}>
+                <span aria-hidden>View interventions</span>
+                <span className="sr-only">View interventions: {type}</span>
+              </TextLink>
+            )}
+            {loggable && (
+              <TextLink to={logLink({ type })}>
+                <span aria-hidden>Log this intervention</span>
+                <span className="sr-only">Log this intervention: {type}</span>
+              </TextLink>
+            )}
+          </div>
         )}
       </div>
     </li>

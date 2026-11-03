@@ -1,6 +1,10 @@
 # Dependencies and build output
 node_modules/
 dist/
+build/
+.next/
+.venv/
+__pycache__/
 *.tsbuildinfo
 generated/
 
@@ -8,6 +12,15 @@ generated/
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+*.secret
+*.secrets
+secrets.json
+credentials.json
 
 # Local databases
 *.db

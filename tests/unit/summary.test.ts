@@ -1,11 +1,13 @@
 // Leadership summary facts (FR-12, PRD Sections 7 and 9): the requester's units and one quarter, no team
 // or person named, no money, every team figure covering at least 4 teams, Section 7 recommendations,
 // "not proof" caveats, and nothing from interventions logged during use (PRD Section 8).
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { Engine } from '../../server/analysis/engine'
 import { summaryFacts, type SummaryFacts } from '../../server/analysis/reports'
 import type { RawData, RawIntervention } from '../../server/analysis/types'
 import { rawFromCsv } from '../../server/data/load'
+import { renderSummaryHtml, SUMMARY_COLORS, SUMMARY_FONTS } from '../../server/routes/summaries'
 import { DEMO_ACCOUNTS, TEST_ACCOUNTS } from '../../server/services/accounts'
 import { quarterRange } from '../../shared/calendar'
 import { PLAYBOOK_MIN, VERDICT_LABELS } from '../../shared/domain'
@@ -237,5 +239,81 @@ describe('PRD Section 8: interventions logged during use affect no summary', () 
 
   it('would count the same intervention if it were part of the original data (control)', () => {
     expect(summaryFacts(new Engine(withLogged(false)), UNITS, '2026Q3').started).toBe(facts.started! + 1)
+  })
+})
+
+describe('FR-12 download: the same one page as the screen', () => {
+  const HEADINGS = ['What was tried and completed', 'Verdicts by intervention type', 'What improved, what did not, and what to do next', 'Voluntary turnover by quarter', 'Follow-through by unit', 'Main caveats']
+  const doc = (f: SummaryFacts, status = 'Approved') => ({
+    quarterLabel: f.quarterLabel,
+    units: f.units,
+    status,
+    facts: f,
+    wording: { intro: 'Intro words here.', results: 'Results words here.', caveats: 'Caveat words here.', closing: 'Closing words here.' },
+    approvedAt: status === 'Approved' ? new Date('2026-10-30T15:00:00Z') : null,
+    approvedBy: status === 'Approved' ? 'Avery Approver' : null,
+    createdAt: new Date('2026-10-29T15:00:00Z'),
+  })
+
+  it('uses the screen’s section headings, in the screen’s order', () => {
+    const screen = readFileSync('src/pages/LeadershipSummaryPage.tsx', 'utf8')
+    const html = renderSummaryHtml(doc(facts))
+    for (const h of HEADINGS) expect(screen, h).toContain(`>${h}</h2>`)
+    const at = HEADINGS.map((h) => html.indexOf(`>${h}</h2>`))
+    for (const [i, h] of HEADINGS.entries()) expect(at[i], h).toBeGreaterThan(0)
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+    expect(html.indexOf('aria-label="Verdict counts"')).toBeLessThan(html.indexOf('Intro words here.'))
+  })
+
+  it('shows hidden figures as "Fewer than 4", never as numbers', () => {
+    const hidden: SummaryFacts = {
+      ...facts,
+      verdictCounts: facts.verdictCounts.map((v) => ({ ...v, teams: null })),
+      byType: facts.byType.map((t) => ({ ...t, verdictTeams: null, counts: null, tiers: [], confidences: [], recommendation: null, outcomeChange: null })),
+    }
+    const html = renderSummaryHtml(doc(hidden))
+    expect(html).not.toContain('class="big"')
+    expect((html.match(/Fewer than 4/g) ?? []).length).toBeGreaterThanOrEqual(4)
+    expect((html.match(/Fewer than 4 teams with a verdict/g) ?? []).length).toBe(hidden.byType.length)
+    expect(html).toContain('No intervention type has verdicts from at least 4 teams yet.')
+    expect((html.match(/<svg\b/g) ?? []).length).toBe(1)
+  })
+
+  it('draws turnover with a gap where fewer than 4 teams reported, and says so when none did', () => {
+    const gap = { ...facts, turnoverByQuarter: facts.turnoverByQuarter.map((p, i) => (i === 3 ? { ...p, value: null } : p)) }
+    const runs = gap.turnoverByQuarter.reduce((n, p, i, a) => n + (p.value !== null && (i === 0 || a[i - 1].value === null) ? 1 : 0), 0)
+    expect(runs).toBeGreaterThan(1)
+    const path = /<path d="([^"]+)"/.exec(renderSummaryHtml(doc(gap)))![1]
+    expect(path.match(/M/g)!.length).toBe(runs)
+    const none = renderSummaryHtml(doc({ ...facts, turnoverByQuarter: facts.turnoverByQuarter.map((p) => ({ ...p, value: null })) }))
+    expect(none).toContain('Not shown: fewer than 4 teams reported turnover in each quarter.')
+    expect(none).not.toContain('Voluntary turnover by quarter:')
+  })
+
+  it('marks approvals and drafts like the screen', () => {
+    const approved = renderSummaryHtml(doc(facts))
+    expect(approved).toContain('Approved · frozen')
+    expect(approved).toContain('Approved October 30, 2026 by Avery Approver')
+    const draft = renderSummaryHtml(doc(facts, 'Draft'))
+    expect(draft).toContain('Draft · ready for approval')
+    expect(draft).toContain('Requested October 29, 2026')
+  })
+
+  it('uses only the theme’s colors and fonts', () => {
+    const theme = readFileSync('src/styles/theme.css', 'utf8')
+    for (const [name, hex] of Object.entries(SUMMARY_COLORS)) expect(theme, name).toContain(`--color-${name}: ${hex};`)
+    expect(theme).toContain(`--font-sans: ${SUMMARY_FONTS.sans};`)
+    expect(theme).toContain(`--font-serif: ${SUMMARY_FONTS.serif};`)
+    const html = renderSummaryHtml(doc(facts))
+    const allowed = new Set<string>(Object.values(SUMMARY_COLORS))
+    for (const c of new Set(html.match(/#[0-9a-f]{6}\b/gi) ?? [])) expect(allowed.has(c.toLowerCase()), c).toBe(true)
+    expect(html).not.toContain('Georgia')
+  })
+
+  it('escapes text, including inside the charts', () => {
+    const evil = '<img src=x onerror=alert(1)>'
+    const html = renderSummaryHtml(doc({ ...facts, byType: facts.byType.map((t, i) => (i === 0 ? { ...t, type: evil } : t)) }))
+    expect(html).not.toContain(evil)
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;')
   })
 })

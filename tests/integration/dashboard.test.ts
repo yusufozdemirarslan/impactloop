@@ -140,7 +140,8 @@ describe('FR-13 intervention dashboard', () => {
     expect(overdue.size).toBeGreaterThan(0)
     const overdueNotices = d.notices.filter((n: any) => n.kind === 'overdue')
     expect(overdueNotices.map((n: any) => n.interventionId).sort()).toEqual([...overdue.keys()].sort())
-    for (const n of overdueNotices) expect(n.link).toBe('/check-ins')
+    // Each opens Check-ins at its own intervention's rows.
+    for (const n of overdueNotices) expect(n.link).toBe(`/check-ins?intervention=${n.interventionId}`)
     for (const row of d.rows) {
       const n = mine.filter((iv) => iv.teamId === row.team.id).reduce((s, iv) => s + (overdue.get(iv.id) ?? 0), 0)
       expect(row.overdue, row.team.id).toBe(n)
@@ -157,7 +158,8 @@ describe('FR-13 intervention dashboard', () => {
     expect(others.map((o) => o.id).sort()).toEqual(['IL-0938', 'IL-0995', 'IL-1016', 'IL-1068'])
     const uncategorized = d.notices.filter((n: any) => n.kind === 'uncategorized')
     expect(uncategorized.map((n: any) => n.interventionId).sort()).toEqual(['IL-0938', 'IL-0995', 'IL-1016', 'IL-1068'])
-    for (const n of uncategorized) expect(n.link).toBe('/menu')
+    // Each opens Menu at its own entry, marked (R-03).
+    for (const n of uncategorized) expect(n.link).toBe(`/menu?entry=${n.interventionId}`)
   })
 
   it('shows a manager only their own teams', async () => {
@@ -251,5 +253,24 @@ describe('FR-13 intervention dashboard', () => {
     expect(rowA.interventions.map((x: any) => x.id)).toContain(id)
     expect(rowA.loggedSinceAnnual).toBe(true)
     expect(d.rows.map((r: any) => r.team.name)).toEqual(alphabetical(d.rows.map((r: any) => r.team.name)))
+  })
+
+  // Last: it logs an entry and switches a reviewer mode.
+  it('offers Home’s Start here example only where Team C is in scope, never a copy logged during use, and none while verdicts are paused', async () => {
+    const example = { interventionId: 'IL-1042', teamName: 'Team C', typeLabel: 'Weekly one-on-ones', question: 'Did adding weekly one-on-ones reduce turnover on Team C?' }
+    expect((await hrbp.get('/api/dashboard')).json.startHere).toEqual(example)
+    expect((await (await app.as(EMAIL.manager)).get('/api/dashboard')).json.startHere).toEqual(example)
+    for (const c of [hrbp2, await app.as(EMAIL.managerD), await app.as(EMAIL.managerQQ)]) expect((await c.get('/api/dashboard')).json.startHere).toBeNull()
+    expect((await leader.get('/api/dashboard')).json).not.toHaveProperty('startHere')
+    const copy = await hrbp.post('/api/interventions', { teamIds: ['C'], type: 'Weekly one-on-ones', focusItem: 'Q05', outcome: 'turnover', startDate: currentDate, owner: 'Manager', checkInWeeks: 4 })
+    expect(copy.status).toBe(201)
+    expect((await hrbp.get('/api/dashboard')).json.startHere).toEqual(example)
+    const reviewer = await app.as(EMAIL.reviewer)
+    expect((await reviewer.patch('/api/reviewer-modes', { pauseVerdicts: true })).status).toBe(200)
+    try {
+      expect((await hrbp.get('/api/dashboard')).json.startHere).toBeNull()
+    } finally {
+      expect((await reviewer.patch('/api/reviewer-modes', { pauseVerdicts: false })).status).toBe(200)
+    }
   })
 })

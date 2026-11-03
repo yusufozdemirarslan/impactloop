@@ -1,15 +1,16 @@
-// Routes that change data: logging (FR-02), corrections, stops and categorization (FR-01, FR-03),
+// Routes that change data: logging (FR-02), corrections, stops, categorization and its undo (FR-01, FR-03),
 // check-ins (FR-03) and menu upkeep (FR-01). Scope and roles are checked on the server.
 import { Router } from 'express'
 import { z } from 'zod'
 import { quarterById } from '../../shared/calendar'
 import { addDays, daysBetween, formatDate, isIsoDate } from '../../shared/dates'
-import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, OUTCOME_IDS, OWNERS, measureName } from '../../shared/domain'
+import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, measureName } from '../../shared/domain'
 import { requireRole, type AuthUser } from '../auth'
 import { isLate } from '../analysis/checkins'
-import { planQuarters, requiredAfter } from '../analysis/engine'
+import { planQuarters, requiredAfter, typeLabel } from '../analysis/engine'
 import type { Services } from '../services'
 import { userOf } from '../services'
+import { changeSession, deviceOf, recordMetric } from '../services/metrics'
 import { plainError } from '../validation'
 import { scopedIntervention, teamInScope } from './read'
 
@@ -20,10 +21,10 @@ const otherName = z
   .trim()
   .min(2, 'The "Other" name needs at least 2 characters.')
   .max(60, 'Keep the "Other" name under 60 characters.')
-  .regex(/^[\p{L}\p{N} '’&()/,.-]+$/u, 'Use letters, numbers and simple punctuation only.')
+  .regex(OTHER_NAME_PATTERN, 'Use letters, numbers and simple punctuation only.')
 
 const logSchema = z.object({
-  teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).min(1).max(30),
+  teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).min(1).max(MAX_LOG_TEAMS),
   type: z.string().min(1).max(60),
   otherName: otherName.optional(),
   focusItem,
@@ -78,7 +79,7 @@ export function writeRoutes(s: Services) {
   const work = requireRole('hrbp', 'manager')
 
   r.post('/interventions/preview', work, async (req, res) => {
-    const parsed = z.object({ startDate: z.string().refine(isIsoDate), focusItem, teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).max(30).optional() }).safeParse(req.body)
+    const parsed = z.object({ startDate: z.string().refine(isIsoDate), focusItem, teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).max(MAX_LOG_TEAMS).optional() }).safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: 'Choose a start date and a focus item.' })
     const st = await s.data.state()
     const loaded = new Set((await s.db.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
@@ -173,6 +174,13 @@ export function writeRoutes(s: Services) {
       const audience = (await s.teamAudience(c.teamId)).filter((id) => id !== user.id)
       await s.notify(audience, 'logged', `${b.type === 'Other' ? `Other: ${b.otherName}` : b.type} was logged for Team ${c.teamId}.`, `/interventions/${c.id}`)
     }
+    // R-11: time to log, measured from the form opening this session last reported (log_form_opened); one event per save.
+    // A refused save records nothing and keeps the opening, so a corrected save is timed from the first open.
+    const form = req.session.logForm
+    await recordMetric(s, req, 'log_saved', { durationSeconds: form ? Math.round((Date.now() - form.openedAt) / 1000) : null, teamCount: created.length, device: form?.device ?? null, aiFillUsed: form?.aiFill ?? false })
+    await changeSession(req, () => {
+      delete req.session.logForm
+    })
     res.status(201).json({ created })
   })
 
@@ -258,12 +266,45 @@ export function writeRoutes(s: Services) {
     res.json({ category: menu.type })
   })
 
+  // A category set by mistake can be undone (R-15): the entry gets back the category it had before, which for a
+  // first category means waiting again and leaving the playbook. Categories from the original data have no change
+  // to undo. Like the category itself, the step joins the change history; no verdict depends on it.
+  r.post('/interventions/:id/categorize/undo', requireRole('hrbp'), async (req, res) => {
+    const user = userOf(req)
+    const iv = await scopedIntervention(s, user, String(req.params.id), res)
+    if (!iv) return
+    if (iv.type !== 'Other') return void res.status(400).json({ error: 'Only "Other" entries are categorized.' })
+    const current = iv.playbookCategory
+    if (!current) return void res.status(409).json({ error: 'This entry is not categorized, so there is nothing to undo.' })
+    const last = await s.db.interventionChange.findFirst({ where: { interventionId: iv.id, field: 'playbookCategory' }, orderBy: { id: 'desc' } })
+    if (!last) return void res.status(409).json({ error: 'This category came with the original data, so it cannot be undone here.' })
+    const undone = { error: 'The latest category change was already undone.' }
+    if (last.kind !== 'categorize' || last.newValue !== current) return void res.status(409).json(undone)
+    const previous = last.oldValue
+    const changed = await s.db.$transaction(async (tx) => {
+      // Only while the entry still has the category being undone, so two undos sent at once take back one step.
+      const { count } = await tx.intervention.updateMany({ where: { id: iv.id, playbookCategory: current }, data: { playbookCategory: previous } })
+      if (!count) return false
+      await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'uncategorize', field: 'playbookCategory', oldValue: current, newValue: previous, affectsAssessment: false } })
+      await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
+      return true
+    })
+    if (!changed) return void res.status(409).json(undone)
+    await s.audit(user.id, 'undo categorize other entry', iv.id, { from: current, to: previous })
+    const team = (await s.db.team.findUnique({ where: { id: iv.teamId } }))?.name ?? `Team ${iv.teamId}`
+    const name = iv.otherName ?? 'This entry'
+    res.json({
+      category: previous,
+      message: previous ? `Undone: ${name} on ${team} is categorized as ${previous} again.` : `Undone: ${name} on ${team} is no longer categorized as ${current}. It is waiting to be categorized again.`,
+    })
+  })
+
   r.post('/check-ins/:id', work, async (req, res) => {
     const user = userOf(req)
     const id = Number(req.params.id)
     const response = req.body?.response
     if (!CHECK_IN_RESPONSES.includes(response)) return void res.status(400).json({ error: 'Choose Done as planned, Partly done or Not done.' })
-    const c = Number.isInteger(id) ? await s.db.checkIn.findUnique({ where: { id }, include: { intervention: true } }) : null
+    const c = Number.isInteger(id) ? await s.db.checkIn.findUnique({ where: { id }, include: { intervention: { include: { team: true } } } }) : null
     if (!c) return void res.status(404).json({ error: 'No check-in with that id.' })
     if (!(await teamInScope(s, user, c.intervention.teamId))) return void res.status(403).json({ error: 'This check-in is outside your teams.' })
     const st = await s.data.state()
@@ -273,11 +314,49 @@ export function writeRoutes(s: Services) {
     const raw = engine.interventions.get(c.interventionId)
     if (raw && engine.endDate(raw) <= st.currentDate) return void res.status(409).json({ error: 'Check-ins ended with the final verdict.' })
     if (c.dueDate > addDays(st.currentDate, 14)) return void res.status(400).json({ error: 'This check-in is not due yet.' })
-    await s.db.checkIn.update({ where: { id }, data: { recordedDate: st.currentDate, response, recordedById: user.id } })
+    // Only while the check-in is still open, so of two answers sent at once (two tabs, a resent request) one is recorded.
+    const open = { OR: [{ recordedDate: null }, { recordedDate: { gt: st.currentDate } }] }
+    const { count } = await s.db.checkIn.updateMany({ where: { id, ...open }, data: { recordedDate: st.currentDate, response, recordedById: user.id } })
+    if (!count) return void res.status(409).json({ error: 'This check-in is already recorded.' })
     await s.data.bump()
     await s.audit(user.id, 'record check-in', c.interventionId, { number: c.number, response })
     const late = isLate(c.dueDate, st.currentDate, true)
-    res.json({ recordedDate: st.currentDate, late, message: late ? 'Recorded. It counts, and is marked late because it is more than 7 days past due.' : 'Recorded on time.' })
+    // R-11: the answer mix, lateness and device; an unknown device is stored as null, never refused.
+    await recordMetric(s, req, 'checkin_recorded', { response, late, device: deviceOf(req.body?.device) })
+    // The confirmation names what was recorded, so a tap on the wrong row is noticed (R-02).
+    const what = `${response} for ${typeLabel(c.intervention)} on ${c.intervention.team.name}`
+    res.json({ recordedDate: st.currentDate, late, message: late ? `Recorded: ${what}. It counts, and is marked late because it is more than 7 days past due.` : `Recorded on time: ${what}.` })
+  })
+
+  // A check-in recorded by mistake can be undone until the next quarter's results move the current date on;
+  // the earlier answer stays in the intervention's change history (FR-03), and completion is reassessed.
+  r.post('/check-ins/:id/undo', work, async (req, res) => {
+    const user = userOf(req)
+    const id = Number(req.params.id)
+    const c = Number.isInteger(id) ? await s.db.checkIn.findUnique({ where: { id }, include: { intervention: { include: { team: true } } } }) : null
+    if (!c) return void res.status(404).json({ error: 'No check-in with that id.' })
+    if (!(await teamInScope(s, user, c.intervention.teamId))) return void res.status(403).json({ error: 'This check-in is outside your teams.' })
+    const st = await s.data.state()
+    if (!c.recordedDate || c.recordedDate > st.currentDate) return void res.status(409).json({ error: 'This check-in is not recorded.' })
+    // Only answers recorded in ImpactLoop on the current date; earlier ones may already stand behind a verdict.
+    if (c.recordedDate !== st.currentDate || c.recordedById === null) return void res.status(409).json({ error: `Only check-ins recorded on the current date (${formatDate(st.currentDate)}) can be undone.` })
+    if (c.intervention.stoppedDate) return void res.status(409).json({ error: 'Check-ins ended when the intervention stopped.' })
+    const engine = await s.data.engine()
+    const raw = engine.interventions.get(c.interventionId)
+    if (raw && engine.endDate(raw) <= st.currentDate) return void res.status(409).json({ error: 'Check-ins ended with the final verdict.' })
+    const undone = await s.db.$transaction(async (tx) => {
+      // Only while the check-in still holds the answer being undone, so two undos sent at once take back one answer,
+      // and a late one never clears an answer recorded since.
+      const { count } = await tx.checkIn.updateMany({ where: { id, recordedDate: st.currentDate, response: c.response, recordedById: { not: null } }, data: { recordedDate: null, response: null, recordedById: null } })
+      if (!count) return false
+      await tx.interventionChange.create({ data: { interventionId: c.interventionId, changedById: user.id, kind: 'check-in', field: `Check-in ${c.number}`, oldValue: c.response, newValue: null, affectsAssessment: true } })
+      await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
+      return true
+    })
+    if (!undone) return void res.status(409).json({ error: 'This answer was already undone or changed. Reload the page to see the check-in as it is now.' })
+    await s.audit(user.id, 'undo check-in', c.interventionId, { number: c.number, response: c.response })
+    await recordMetric(s, req, 'checkin_undone', { response: c.response, device: deviceOf(req.body?.device) })
+    res.json({ message: `Undone: ${c.response} for ${typeLabel(c.intervention)} on ${c.intervention.team.name} is no longer recorded.` })
   })
 
   const menuBody = z.object({

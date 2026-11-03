@@ -1,10 +1,11 @@
-import { useState } from 'react'
-import { Link } from 'react-router'
-import { AlertCircle, ArrowRight, Ban, ChevronDown, CircleHelp, ClipboardCheck, EyeOff, Tag } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router'
+import { AlertCircle, ArrowRight, Ban, ChevronDown, CircleHelp, ClipboardCheck, EyeOff, Tag, X } from 'lucide-react'
 import { screenForPath } from '../../shared/access'
-import type { DashboardDto, ShownAssessment, ShownIntervention, TeamDashboardDto, UnitDashboardDto } from '../types'
+import type { DashboardDto, FirstRunStep, ShownAssessment, ShownIntervention, StartHereDto, TeamDashboardDto, UnitDashboardDto } from '../types'
 import { useApi } from '../lib/api'
 import { formatShortDate, pct, plural } from '../lib/format'
+import { track, useTrack } from '../lib/metrics'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, ButtonLink, Card, CardHeader, Chip, Container, Eyebrow, PageHeader, StatTile, TextLink } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
@@ -53,6 +54,7 @@ function WorkHome({ d }: { d: TeamDashboardDto }) {
           title={isHrbp ? 'Interventions across your units' : 'Your teams’ interventions'}
           description={`Verdicts and follow-through as of the ${d.latestQuarter} results.`}
         />
+        {d.startHere && <StartHere example={d.startHere} />}
         <KpiTiles d={d} paused={paused} />
       </Container>
       {user.canAsk && <Band label="Ask ImpactLoop" title="Did your last intervention make a difference?" to="/ask" cta="Ask a question" />}
@@ -64,6 +66,76 @@ function WorkHome({ d }: { d: TeamDashboardDto }) {
         <TeamTable d={d} title={isHrbp ? 'Every team in your units' : 'Your teams'} />
       </Container>
     </>
+  )
+}
+
+// Remembered per person in this browser (not per role, unlike Ask's open conversation), so one dismissal holds in every
+// demo role (D35).
+const startHereKey = (userId: number) => `impactloop.home.start-here.${userId}`
+
+function startHereDismissed(key: string) {
+  try {
+    return window.localStorage.getItem(key) === 'dismissed'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * First-run path (R-08): the PRD's flagship example, from its verdict to Ask (question typed in, not sent) and Log.
+ * The server picks the example inside the user's scope; a step shows only when this role can open its screen.
+ */
+function StartHere({ example }: { example: StartHereDto }) {
+  const { user } = useAuth()
+  const key = startHereKey(user.id)
+  const [dismissed, setDismissed] = useState(() => startHereDismissed(key))
+  const ref = useRef<HTMLElement>(null)
+  const steps: { label: string; to: string; link: string; step: FirstRunStep }[] = []
+  if (user.screens.includes('interventions')) steps.push({ label: 'See a verdict', to: `/interventions/${example.interventionId}`, link: `${example.typeLabel} on ${example.teamName}`, step: 'verdict' })
+  if (user.canAsk) steps.push({ label: 'Ask about it in your own words', to: `/ask?q=${encodeURIComponent(example.question)}`, link: `“${example.question}”`, step: 'ask' })
+  if (user.screens.includes('log')) steps.push({ label: 'Record what a team commits to', to: '/log', link: 'Log intervention', step: 'log' })
+  const hidden = dismissed || steps.length === 0
+  // R-11: how far newcomers follow the card: once each time Home shows it, then its links and the dismissal.
+  useTrack(hidden ? null : { event: 'first_run_step', step: 'shown' })
+  if (hidden) return null
+  const dismiss = () => {
+    track({ event: 'first_run_step', step: 'dismissed' })
+    // Keyboard users keep their place: focus moves to the first link after the card.
+    ref.current?.nextElementSibling?.querySelector<HTMLElement>('a, button')?.focus()
+    setDismissed(true)
+    try {
+      window.localStorage.setItem(key, 'dismissed')
+    } catch {
+      // Storage blocked: the card stays hidden until the page loads again.
+    }
+  }
+  return (
+    <section ref={ref} aria-label="Start here" className="mb-10 rounded-sm border-l-[3px] border-l-brand bg-brand-tint px-5 py-5 sm:px-6">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <Eyebrow tone="brand">Start here</Eyebrow>
+          <h2 className="mt-1 font-serif text-[20px] leading-tight text-ink">Follow one example through ImpactLoop</h2>
+        </div>
+        <Button variant="ghost" size="sm" onClick={dismiss} className="shrink-0">
+          <X className="h-4 w-4" aria-hidden /> <span className="sr-only sm:not-sr-only">Dismiss</span>
+        </Button>
+      </div>
+      <ol className="mt-4 grid grid-cols-1 gap-x-8 gap-y-4 lg:grid-cols-3">
+        {steps.map((s, i) => (
+          <li key={s.to} className="flex gap-3">
+            <span className="font-serif text-[15px] leading-5 text-brand-strong" aria-hidden>
+              {String(i + 1).padStart(2, '0')}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[13px] leading-5 text-ink-soft">{s.label}</span>
+              <TextLink to={s.to} className="mt-0.5" onClick={() => track({ event: 'first_run_step', step: s.step })}>
+                {s.link}
+              </TextLink>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }
 
@@ -94,7 +166,8 @@ function NeedsAttention({ notices }: { notices: Notice[] }) {
   }
   return (
     <Card>
-      <CardHeader eyebrow={sorted.length ? plural(sorted.length, 'notice') : 'Notices'} title="Needs attention" />
+      {/* "Notices" belongs to the bell; these are items, as on the Interventions "Needs attention" tab (R-04). */}
+      <CardHeader eyebrow={plural(sorted.length, 'item')} title="Needs attention" />
       {sorted.length === 0 ? (
         <EmptyState
           className="m-6"
@@ -192,12 +265,13 @@ function KpiTiles({ d, paused }: { d: TeamDashboardDto; paused: boolean }) {
       {paused ? (
         <StatTile label="Interventions logged" value={k.interventions} sub={`${k.active} active; verdicts are paused by reviewers`} link="/interventions" linkText="View interventions" />
       ) : (
+        // The link opens exactly the improvements counted here, the candidates to expand (R-03).
         <StatTile
           label="Verdicts available"
           value={k.verdicts}
           sub={`${k.improvements} with a meaningful improvement, from ${plural(k.interventions, 'intervention')} logged`}
-          link="/interventions"
-          linkText="View interventions"
+          link={k.improvements > 0 ? `/interventions?result=${encodeURIComponent('Meaningful improvement')}` : '/interventions?view=verdicts'}
+          linkText={k.improvements > 0 ? `View the ${plural(k.improvements, 'improvement')}` : 'View interventions'}
         />
       )}
       <StatTile
@@ -216,18 +290,31 @@ function KpiTiles({ d, paused }: { d: TeamDashboardDto; paused: boolean }) {
           </>
         }
         sub={`Teams with an intervention logged since the ${d.latestAnnualSurvey} survey`}
-        link="/teams"
-        linkText="Team results"
+        // The dashboard below shows which teams these are, in its Logging column (R-03).
+        link={`#${DASHBOARD_ID}`}
+        linkText="See logging by team"
       />
     </div>
   )
 }
 
+const DASHBOARD_ID = 'intervention-dashboard'
+
 /** FR-13 team dashboard: alphabetical, never sortable, ranked or scored. Open by default for small scopes. */
 function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
   const rows = d.rows
+  // A link to #intervention-dashboard (the "Logged since annual survey" tile) opens the table and brings it into view.
+  const ref = useRef<HTMLDetailsElement>(null)
+  const { hash, key } = useLocation()
+  useEffect(() => {
+    const table = ref.current
+    if (hash !== `#${DASHBOARD_ID}` || !table) return
+    table.open = true
+    table.scrollIntoView({ block: 'start' })
+    table.querySelector('summary')?.focus({ preventScroll: true })
+  }, [hash, key])
   return (
-    <details open={rows.length <= 6} className="group mt-14 rounded-sm border border-line bg-canvas">
+    <details ref={ref} id={DASHBOARD_ID} open={rows.length <= 6} className="group mt-14 scroll-mt-28 rounded-sm border border-line bg-canvas">
       <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="eyebrow mb-1 block">Intervention dashboard</span>

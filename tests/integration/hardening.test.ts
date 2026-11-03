@@ -83,7 +83,7 @@ describe('accounts (D35)', () => {
 })
 
 describe('Ask responses', () => {
-  it('never include the answer check’s internal lists, fresh, stored or in history', async () => {
+  it('never include the answer check’s internal lists, fresh, stored, in history or in the conversation list', async () => {
     const fresh = await manager.post('/api/ask', { question: 'Did weekly one-on-ones on Team C reduce turnover?' })
     expect(fresh.status).toBe(200)
     const cached = await manager.post('/api/ask', { question: 'Did weekly one-on-ones on Team C reduce turnover?' })
@@ -93,6 +93,10 @@ describe('Ask responses', () => {
       expect(a).not.toHaveProperty('allowedNumbers')
       expect(a).not.toHaveProperty('allowedTeams')
     }
+    const listed = await manager.get('/api/ask/conversations')
+    expect(listed.status).toBe(200)
+    expect(listed.json.conversations.map((x: { id: string }) => x.id)).toContain(fresh.json.conversationId)
+    expect(JSON.stringify(listed.json)).not.toMatch(/allowedNumbers|allowedTeams/)
     // Reviewers still have them: the stored answer keeps them for the correction check.
     const stored = JSON.parse((await app.db.agentQuery.findUniqueOrThrow({ where: { id: fresh.json.id } })).answer)
     expect(Array.isArray(stored.allowedNumbers)).toBe(true)

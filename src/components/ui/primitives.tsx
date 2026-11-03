@@ -1,6 +1,6 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router'
-import { ArrowRight, EyeOff } from 'lucide-react'
+import { ArrowRight, EyeOff, Search } from 'lucide-react'
 
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 
@@ -49,7 +49,7 @@ export function Button({
   className,
   children,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: 'sm' | 'md' | 'lg' }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: 'sm' | 'md' | 'lg'; ref?: Ref<HTMLButtonElement> }) {
   return (
     <button
       type="button"
@@ -86,11 +86,16 @@ export function ButtonLink({ to, variant = 'primary', size = 'md', children, cla
   )
 }
 
-export function TextLink({ to, children, className }: { to: string; children: ReactNode; className?: string }) {
+export function TextLink({ to, children, className, onClick }: { to: string; children: ReactNode; className?: string; onClick?: () => void }) {
+  // Inline, not flex: when a label wraps, the arrow follows its last word at full size. A word joiner and nowrap keep it
+  // on that word's line (a line may otherwise break before an inline icon).
   return (
-    <Link to={to} className={cx('inline-flex items-center gap-1 text-sm font-semibold text-brand-strong', className)}>
+    <Link to={to} onClick={onClick} className={cx('inline-block text-sm font-semibold text-brand-strong', className)}>
       {children}
-      <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+      <span aria-hidden className="whitespace-nowrap">
+        {'\u2060'}
+        <ArrowRight className="ml-1 inline-block h-3.5 w-3.5 align-[-2px]" />
+      </span>
     </Link>
   )
 }
@@ -125,7 +130,7 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow: 
         <h1 className="font-serif text-[40px] font-normal leading-[1.1] tracking-[-0.01em]">{title}</h1>
         {description && <p className="mt-3 text-[17px] leading-relaxed text-ink-soft">{description}</p>}
       </div>
-      {actions && <div className="no-print flex flex-wrap items-center gap-3">{actions}</div>}
+      {actions && <div className="no-print flex flex-wrap items-center gap-3 max-sm:w-full">{actions}</div>}
     </header>
   )
 }
@@ -141,17 +146,104 @@ export function StatTile({ label, value, sub, link, linkText }: { label: string;
   )
 }
 
-export function Tabs<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[]; label: string }) {
+/** The id of the tab that shows a panel's content for one value (ids hold no spaces). */
+export const tabId = (panelId: string, value: string) => `${panelId}-tab-${value.replace(/\s+/g, '-')}`
+
+/** Makes an element the panel a Tabs list controls, named by the chosen tab (R-17); nothing while no tab list shows. */
+export const tabPanelProps = (panelId: string, value: string, shown = true): { role?: string; id?: string; 'aria-labelledby'?: string } =>
+  shown ? { role: 'tabpanel', id: panelId, 'aria-labelledby': tabId(panelId, value) } : {}
+
+/**
+ * Fades a sideways-scrolling row at each edge it can still scroll toward, so items out of view show they are there.
+ * The mask uses only transparency; returns the style and a function to re-check after the content changes.
+ */
+function useEdgeFade(ref: { current: HTMLElement | null }): [CSSProperties | undefined, () => void] {
+  const [edges, setEdges] = useState({ start: false, end: false })
+  const update = useRef(() => {
+    const el = ref.current
+    if (!el) return
+    const start = el.scrollLeft > 1
+    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+    setEdges((e) => (e.start === start && e.end === end ? e : { start, end }))
+  }).current
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    const resized = new ResizeObserver(update)
+    resized.observe(el)
+    return () => {
+      el.removeEventListener('scroll', update)
+      resized.disconnect()
+    }
+  }, [ref, update])
+  if (!edges.start && !edges.end) return [undefined, update]
+  // Wider than the 24 px gap between tabs, so the fade always reaches the edge of a tab, never only empty space.
+  const mask = `linear-gradient(to right, ${edges.start ? 'transparent, black 40px' : 'black'}, ${edges.end ? 'black calc(100% - 40px), transparent' : 'black'})`
+  return [{ maskImage: mask, WebkitMaskImage: mask }, update]
+}
+
+/** Where each key moves from a tab; the arrows wrap around. */
+const TAB_KEYS: Record<string, (from: number, last: number) => number> = {
+  ArrowRight: (from, last) => (from === last ? 0 : from + 1),
+  ArrowLeft: (from, last) => (from === 0 ? last : from - 1),
+  Home: () => 0,
+  End: (_, last) => last,
+}
+
+/**
+ * WAI-ARIA tabs (R-17): the chosen tab is the list's one tab stop; Left and Right (wrapping), Home and End move to
+ * another tab and choose it. With panelId, every tab controls the panel marked with tabPanelProps. The tabs stay on one
+ * line over the rule; where they do not fit (phones) the list scrolls sideways like the main navigation, keeping the
+ * chosen tab in view, and its 4 px inner margin keeps focus outlines whole.
+ */
+export function Tabs<T extends string>({ value, onChange, options, label, panelId }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[]; label: string; panelId?: string }) {
+  const listRef = useRef<HTMLDivElement>(null)
+  const chosen = Math.max(0, options.findIndex((o) => o.value === value))
+  const [fade, updateFade] = useEdgeFade(listRef)
+  const widths = options.map((o) => `${o.label}${o.count ?? ''}`).join('|')
+  // Only the list moves, never the page, and only when another tab is chosen: a count changing keeps the reader's scroll.
+  useEffect(() => {
+    const list = listRef.current
+    const tab = list?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (list && tab && list.scrollWidth > list.clientWidth) list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2
+    updateFade()
+  }, [value, updateFade])
+  useEffect(updateFade, [widths, updateFade])
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const move = TAB_KEYS[e.key]
+    // Keys pressed with Alt, Ctrl or Cmd stay with the browser, so Alt+Left still goes back.
+    if (!move || e.altKey || e.ctrlKey || e.metaKey) return
+    const tabs = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+    const from = tabs.indexOf(e.target as HTMLButtonElement)
+    if (from < 0) return
+    const to = move(from, tabs.length - 1)
+    e.preventDefault()
+    tabs[to].focus()
+    if (options[to].value !== value) onChange(options[to].value)
+  }
   return (
-    <div role="tablist" aria-label={label} className="flex flex-wrap gap-6 border-b border-line">
-      {options.map((o) => (
+    <div
+      ref={listRef}
+      role="tablist"
+      aria-label={label}
+      onKeyDown={onKeyDown}
+      style={fade}
+      className="relative -m-1 flex gap-6 overflow-x-auto bg-[image:linear-gradient(var(--color-line),var(--color-line))] bg-[length:100%_1px] bg-bottom bg-no-repeat bg-origin-content bg-clip-content p-1 [scrollbar-width:none]"
+    >
+      {options.map((o, i) => (
         <button
           key={o.value}
+          type="button"
           role="tab"
+          id={panelId ? tabId(panelId, o.value) : undefined}
           aria-selected={value === o.value}
+          aria-controls={panelId}
+          tabIndex={i === chosen ? 0 : -1}
           onClick={() => onChange(o.value)}
           className={cx(
-            '-mb-px border-b-[3px] pb-3 pt-1 text-sm font-semibold transition-colors',
+            'shrink-0 whitespace-nowrap border-b-[3px] pb-3 pt-1 text-sm font-semibold transition-colors',
             value === o.value ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink',
           )}
         >
@@ -178,6 +270,25 @@ export function Select({ label, value, onChange, options, className }: { label: 
           </option>
         ))}
       </select>
+    </label>
+  )
+}
+
+/** A labeled search box styled like Select; phones get 16 px text so the browser does not zoom in. */
+export function SearchField({ label, value, onChange, placeholder, className }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; className?: string }) {
+  return (
+    <label className={cx('flex flex-col gap-1 text-[13px] font-semibold text-ink-soft', className)}>
+      {label}
+      <span className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+        <input
+          type="search"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className="h-10 w-full rounded-sm border border-line-strong bg-canvas pl-9 pr-3 text-base font-normal text-ink placeholder:text-muted focus:border-brand-strong sm:text-sm"
+        />
+      </span>
     </label>
   )
 }

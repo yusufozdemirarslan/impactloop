@@ -79,6 +79,9 @@ export default function LoginPage() {
             </Button>
           </form>
           <p className="mt-6 text-[13px] leading-relaxed text-muted">ImpactLoop runs with one account that holds every role. No new accounts can be added.</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-muted">
+            The demo email and password are in <span className="font-semibold text-ink-soft">ACCOUNTS.md</span>, in the ImpactLoop project folder.
+          </p>
         </div>
       </main>
     </div>

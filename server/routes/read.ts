@@ -6,12 +6,13 @@ import { OUTCOMES, REVIEW_QUESTIONS, SYNTHETIC_NOTICE, isItem, type MeasureId } 
 import type { Assessment, InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
 import { requireRole } from '../auth'
+import { askerView, correctionsFor, currentAnswer, visibleTurn } from '../agent/history'
 import { isLate } from '../analysis/checkins'
-import type { Engine } from '../analysis/engine'
+import { typeLabel, type Engine } from '../analysis/engine'
 import { dashboard, interventionList, interventionSummary, leaderDashboard, playbook, quarterTrend, teamResults, weekTrend } from '../analysis/reports'
 import { WORKSPACE } from '../data/org'
 import type { Services } from '../services'
-import { userOf } from '../services'
+import { hiddenNoticeKinds, userOf } from '../services'
 
 /** Reviewer mode "pause verdicts" (FR-24): results stay descriptive, with no label, tier or confidence. */
 export function applyModes(a: Assessment, modes: { pauseVerdicts: boolean }): Assessment & { paused?: boolean } {
@@ -49,6 +50,60 @@ export async function scopedIntervention(s: Services, user: AuthUser, id: string
   if (!iv) return void res.status(404).json({ error: 'No intervention with that id.' })
   if (!(await teamInScope(s, user, iv.teamId))) return void res.status(403).json({ error: 'This intervention is outside your teams.' })
   return iv
+}
+
+/**
+ * The notices a user sees in the role they act in (R-16): kinds meant for that role, an intervention's notice only
+ * when the role's scope holds its team, so no notice leads to a screen the role cannot open, and, for the all-roles
+ * account, a review outcome only when the role may reopen the turn it quotes. Newest first, at most 30, counted after
+ * these checks, so notices hidden in this role never push visible ones out.
+ */
+async function visibleNotices(s: Services, user: AuthUser) {
+  const all = await s.db.notification.findMany({ where: { userId: user.id, kind: { notIn: hiddenNoticeKinds(user.role) } }, orderBy: { createdAt: 'desc' }, take: 300 })
+  const ivOf = (link: string | null) => /^\/interventions\/(IL-\d+)$/.exec(link ?? '')?.[1]
+  // A review outcome links to the asker's conversation and, since R-16, names the reviewed turn. An account with one role
+  // reads every outcome of its own questions (FR-22, FR-23); only the all-roles account (D35) acts in roles other than
+  // the one it asked in.
+  const askOf = (n: { kind: string; link: string | null }) => {
+    const m = n.kind === 'review' && user.roles.length > 1 ? /^\/ask\?c=([a-f0-9-]{36})(?:&turn=(\d+))?$/.exec(n.link ?? '') : null
+    return m ? { conversationId: m[1], turn: m[2] ? Number(m[2]) : null } : null
+  }
+  const ids = all.flatMap((n) => ivOf(n.link) ?? [])
+  const conversations = [...new Set(all.flatMap((n) => askOf(n)?.conversationId ?? []))]
+  if (!ids.length && !conversations.length) return all.slice(0, 30)
+  const scope = await s.scope(user)
+  // An intervention removed by a reset has no team, so its notice is not listed either.
+  const teamOf = new Map((ids.length ? await s.db.intervention.findMany({ where: { id: { in: ids } }, select: { id: true, teamId: true } }) : []).map((x) => [x.id, x.teamId]))
+  // A review outcome quotes the question and the reviewer's note, so it follows Ask's own check (R-13): it shows only
+  // while the active role may reopen the turn, or, for a notice from before notices named their turn, every turn of
+  // its conversation. A turn that no longer exists hides its notice.
+  const turns = conversations.length ? await s.db.agentQuery.findMany({ where: { userId: user.id, conversationId: { in: conversations } }, select: { id: true, conversationId: true, question: true, answer: true, cacheKey: true, correctedExplanation: true } }) : []
+  const view = turns.length ? askerView(await s.data.engine(), user, scope) : null
+  const corrections = await correctionsFor(s, turns)
+  const visible = new Map(turns.map((q) => [q.id, !!view && visibleTurn(q.question, currentAnswer(q, corrections), view)]))
+  return all
+    .filter((n) => {
+      const id = ivOf(n.link)
+      if (id) return scope.teamIds.has(teamOf.get(id) ?? '')
+      const ask = askOf(n)
+      if (!ask) return true
+      if (ask.turn !== null) return visible.get(ask.turn) === true
+      const own = turns.filter((q) => q.conversationId === ask.conversationId)
+      return own.length > 0 && own.every((q) => visible.get(q.id))
+    })
+    .slice(0, 30)
+}
+
+/** Home's "Start here" example (R-08): the PRD's flagship story, weekly one-on-ones on Team C (Section 5, acceptance scenario 1). */
+const START_HERE = { teamId: 'C', type: 'Weekly one-on-ones', question: 'Did adding weekly one-on-ones reduce turnover on Team C?' }
+
+/** The original intervention behind it (never one logged during use) and the question Ask opens with; null when Team C is outside the scope. */
+export function startHere(engine: Engine, teamIds: Set<string>) {
+  if (!teamIds.has(START_HERE.teamId)) return null
+  const iv = [...engine.interventions.values()]
+    .filter((x) => x.teamId === START_HERE.teamId && x.type === START_HERE.type && !x.loggedDuringUse)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate))[0]
+  return iv ? { interventionId: iv.id, teamName: engine.teams.get(iv.teamId)!.name, typeLabel: typeLabel(iv), question: START_HERE.question } : null
 }
 
 export function readRoutes(s: Services) {
@@ -94,10 +149,12 @@ export function readRoutes(s: Services) {
       return void res.json({ kind: 'units', ...l, units: modes.pauseVerdicts ? l.units.map((u) => ({ ...u, improvementTeams: null })) : l.units })
     }
     const d = dashboard(engine, scope.teamIds, user.role === 'hrbp')
-    if (!modes.pauseVerdicts) return void res.json({ kind: 'teams', ...d })
+    // Home's Start here card leads with a verdict, so it waits while reviewers pause verdicts (FR-24).
+    if (!modes.pauseVerdicts) return void res.json({ kind: 'teams', ...d, startHere: startHere(engine, scope.teamIds) })
     res.json({
       kind: 'teams',
       ...d,
+      startHere: null,
       kpis: { ...d.kpis, verdicts: null, improvements: null },
       recent: d.recent.map((x) => ({ ...x, assessment: applyModes(x.assessment, modes) })),
       rows: d.rows.map((row) => ({ ...row, latest: row.latest && { ...row.latest, label: null, tier: row.latest.state === 'verdict' ? 1 : row.latest.tier, stateLabel: row.latest.state === 'verdict' ? 'Verdicts paused by reviewers' : row.latest.stateLabel } })),
@@ -232,17 +289,19 @@ export function readRoutes(s: Services) {
     const scope = await s.scope(userOf(_req))
     const uncategorized = [...engine.interventions.values()]
       .filter((iv) => iv.type === 'Other' && !iv.playbookCategory && scope.teamIds.has(iv.teamId))
-      .map((iv) => ({ id: iv.id, otherName: iv.otherName, teamId: iv.teamId, teamName: engine.teams.get(iv.teamId)!.name, startDate: iv.startDate, focusItem: iv.focusItem, outcome: iv.outcome }))
+      .map((iv) => ({ id: iv.id, otherName: iv.otherName, teamId: iv.teamId, teamName: engine.teams.get(iv.teamId)!.name, startDate: iv.startDate, focusItem: iv.focusItem, outcome: iv.outcome, loggedDuringUse: iv.loggedDuringUse }))
     res.json({ menu, uncategorized })
   })
 
   r.get('/notifications', requireRole(), async (req, res) => {
-    const list = await s.db.notification.findMany({ where: { userId: userOf(req).id }, orderBy: { createdAt: 'desc' }, take: 30 })
+    const list = await visibleNotices(s, userOf(req))
     res.json({ notifications: list, unread: list.filter((n) => !n.readAt).length })
   })
 
+  // Opening the bell marks read only what this role sees: the all-roles account's other notices stay unread.
   r.post('/notifications/read', requireRole(), async (req, res) => {
-    await s.db.notification.updateMany({ where: { userId: userOf(req).id, readAt: null }, data: { readAt: new Date() } })
+    const ids = (await visibleNotices(s, userOf(req))).filter((n) => !n.readAt).map((n) => n.id)
+    if (ids.length) await s.db.notification.updateMany({ where: { id: { in: ids } }, data: { readAt: new Date() } })
     res.status(204).end()
   })
 
@@ -265,7 +324,8 @@ export async function interventionDetail(s: Services, engine: Engine, id: string
   const assessment = applyModes(summary.assessment, modes)
   const item = await s.db.gallupItem.findUnique({ where: { id: iv.assessedFocusItem } })
   const gallup = JSON.parse((await s.db.referenceDoc.findUniqueOrThrow({ where: { key: 'gallup' } })).content)
-  const changes = await s.db.interventionChange.findMany({ where: { interventionId: id }, orderBy: { changedAt: 'asc' } })
+  // In the order made, also for changes saved within the same millisecond (a category and its undo, R-15).
+  const changes = await s.db.interventionChange.findMany({ where: { interventionId: id }, orderBy: [{ changedAt: 'asc' }, { id: 'asc' }] })
   const checkIns = await s.db.checkIn.findMany({ where: { interventionId: id }, orderBy: { number: 'asc' } })
   return {
     intervention: { ...summary, assessment },

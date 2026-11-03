@@ -1,11 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronRight, Minus } from 'lucide-react'
 import { measureName, type LibraryDto, type ShownIntervention, type TeamResultsDto, type TrendPoint } from '../types'
 import { useApi } from '../lib/api'
 import { formatChange, formatShortDate } from '../lib/format'
+import { logLink } from '../lib/logLink'
 import { useAuth } from '../components/layout/AuthContext'
-import { ButtonLink, Card, CardHeader, Container, Eyebrow, SuppressedPanel, Tabs, TextLink, cx } from '../components/ui/primitives'
+import { ButtonLink, Card, CardHeader, Container, Eyebrow, SuppressedPanel, Tabs, TextLink, cx, tabPanelProps } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 import { DiscussionQuestions, TierBadge, VerdictBadge } from '../components/ui/verdict'
 import { TrendChart } from '../components/charts/charts'
@@ -70,7 +71,7 @@ function TeamResults({ r }: { r: TeamResultsDto }) {
         /* Phones read engagement and outcomes first, then the items; wider screens keep the two columns. */
         <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
           <div className="contents lg:block lg:space-y-8">
-            <ItemsCard r={r} focusItem={focusIv?.focusItem} className="order-2" />
+            <ItemsCard r={r} focusIv={focusIv} className="order-2" />
             <Trends r={r} className="order-5" />
           </div>
           <div className="contents lg:block lg:space-y-6">
@@ -97,14 +98,14 @@ function Disclosure({ eyebrow, title, children, className, onOpen, lazy = false,
         if (isOpen) onOpen?.()
       }}
     >
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-5 py-4 transition-colors hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="eyebrow block">{eyebrow}</span>
-          <span className="mt-1 block font-serif text-[18px] leading-snug text-ink">{title}</span>
+          <span className="mt-1 block font-serif text-[20px] leading-tight text-ink">{title}</span>
         </span>
         <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
       </summary>
-      <div className="border-t border-line px-5 py-4">{!lazy || open ? children : null}</div>
+      <div className="border-t border-line px-6 py-4">{!lazy || open ? children : null}</div>
     </details>
   )
 }
@@ -149,7 +150,7 @@ function Metric({ label, sub, value, company }: { label: string; sub?: string; v
 
 // ---------------------------------------------------------------- the 12 items
 
-function ItemsCard({ r, focusItem, className }: { r: TeamResultsDto; focusItem?: string; className?: string }) {
+function ItemsCard({ r, focusIv, className }: { r: TeamResultsDto; focusIv?: ShownIntervention; className?: string }) {
   const { meta } = useAuth()
   const levels = [...new Set(r.items.map((i) => i.level))]
   return (
@@ -177,7 +178,7 @@ function ItemsCard({ r, focusItem, className }: { r: TeamResultsDto; focusItem?:
                 Team average
               </th>
               <th scope="col" className="px-3 py-2.5 text-right font-semibold">
-                Since {r.previousQuarter}
+                Change since {r.previousQuarter} <span className="block">(last quarter)</span>
               </th>
               <th scope="col" className="px-4 py-2.5 text-right font-semibold sm:px-6">
                 Company average
@@ -194,7 +195,7 @@ function ItemsCard({ r, focusItem, className }: { r: TeamResultsDto; focusItem?:
               {r.items
                 .filter((i) => i.level === level)
                 .map((i) => {
-                  const focus = i.id === focusItem
+                  const focus = i.id === focusIv?.focusItem
                   const wording = focus ? meta.items.find((m) => m.id === i.id)?.wording : undefined
                   return (
                     <tr key={i.id} className="border-t border-line">
@@ -207,8 +208,15 @@ function ItemsCard({ r, focusItem, className }: { r: TeamResultsDto; focusItem?:
                             ●
                           </span>
                         )}
-                        {focus && <span className="ml-2 text-[12px] text-muted">Current focus item</span>}
+                        {/* On its own line, like the item's wording below, so it never splits the item name. */}
+                        {focus && <span className="block text-[12px] text-muted">Current focus item</span>}
                         {wording && <span className="block text-[12px] italic text-muted">&ldquo;{wording}&rdquo;</span>}
+                        {/* The focus item links to its intervention's result, so the change column and the verdict read side by side (R-07). */}
+                        {focus && focusIv && (
+                          <Link to={`/interventions/${focusIv.id}`} className="mt-1 block w-fit text-[12px] font-semibold">
+                            {focusIv.typeLabel} · {focusIv.assessment.stateLabel}
+                          </Link>
+                        )}
                       </th>
                       <td className="tabular px-3 py-2.5 text-right font-serif text-[17px] text-ink">
                         {i.latest === null ? <span className="font-sans text-[12px] text-muted">Not reportable</span> : i.latest.toFixed(2)}
@@ -224,7 +232,11 @@ function ItemsCard({ r, focusItem, className }: { r: TeamResultsDto; focusItem?:
           ))}
         </table>
       </div>
-      <p className="border-t border-line px-4 py-3 text-[12px] leading-relaxed text-muted sm:px-6">Item names abbreviate Gallup&rsquo;s Q12 items. {meta.gallupNotice}</p>
+      <div className="space-y-1 border-t border-line px-4 py-3 text-[12px] leading-relaxed text-muted sm:px-6">
+        {/* The change column compares with last quarter; verdicts pair seasons and, at Tier 3, compare with similar teams (PRD Section 7). */}
+        {r.interventions.length > 0 && <p>Verdicts compare each after quarter with the same season&rsquo;s baseline quarter, and at Tier 3 with similar teams.</p>}
+        <p>Item names abbreviate Gallup&rsquo;s Q12 items. {meta.gallupNotice}</p>
+      </div>
     </Card>
   )
 }
@@ -246,10 +258,13 @@ function ItemChange({ value }: { value: number | null }) {
 function InterventionList({ r, className }: { r: TeamResultsDto; className?: string }) {
   const { user } = useAuth()
   const canLog = user.screens.includes('log')
+  // Logging from a team's page starts with that team chosen (R-12).
+  const logTo = logLink({ team: r.team.id })
   const rows = [...r.interventions].reverse()
   return (
     <Card className={className}>
-      <CardHeader eyebrow="Results" title="Interventions on this team" action={canLog ? <TextLink to="/log">Log</TextLink> : undefined} />
+      {/* One "Log intervention" per card: with no interventions yet, the empty state carries it. */}
+      <CardHeader eyebrow="Results" title="Interventions on this team" action={canLog && rows.length > 0 ? <TextLink to={logTo}>Log intervention</TextLink> : undefined} />
       {rows.length ? (
         <ul className="divide-y divide-line">
           {rows.map((iv) => (
@@ -274,8 +289,8 @@ function InterventionList({ r, className }: { r: TeamResultsDto; className?: str
             text={`Interventions logged for ${r.team.name} appear here with their results.`}
             action={
               canLog ? (
-                <ButtonLink to="/log" variant="secondary" size="sm">
-                  Log an intervention
+                <ButtonLink to={logTo} variant="secondary" size="sm">
+                  Log intervention
                 </ButtonLink>
               ) : undefined
             }
@@ -329,6 +344,7 @@ const weekLabel = (iso: string) => formatShortDate(iso).replace(/, \d{4}$/, '')
 
 function Trends({ r, className }: { r: TeamResultsDto; className?: string }) {
   const [view, setView] = useState<'quarter' | 'week'>('quarter')
+  const panelId = useId()
   const quarterly = (key: string) => r.trends[key] ?? []
   const series: Series[] = [
     { key: 'engagement', label: 'Engagement score', note: 'Average of the 12 item averages', points: quarterly('engagement'), decimals: 2, suffix: '' },
@@ -361,9 +377,10 @@ function Trends({ r, className }: { r: TeamResultsDto; className?: string }) {
             { value: 'quarter', label: 'By quarter' },
             { value: 'week', label: 'Weekly operations' },
           ]}
+          panelId={panelId}
         />
       )}
-      <div className="mt-5 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
+      <div {...tabPanelProps(panelId, view, hasWeekly)} className="mt-5 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
         {(showWeekly ? weekly : series).map((s) => (
           <TrendTile key={s.key} s={s} team={r.team.name} period={showWeekly ? 'by week' : 'by quarter'} />
         ))}
@@ -386,7 +403,7 @@ function TrendTile({ s, team, period }: { s: Series; team: string; period: strin
         {s.note && <span className="block text-[12px] text-muted">{s.note}</span>}
       </figcaption>
       {hasValues ? (
-        <TrendChart data={data} decimals={s.decimals} suffix={s.suffix} label={`${team} ${s.label} ${period}`} />
+        <TrendChart data={data} decimals={s.decimals} suffix={s.suffix} label={`${team} ${s.label} ${period}`} seriesLabel={team} />
       ) : (
         <p className="py-6 text-[13px] text-muted">No reportable values in this period.</p>
       )}

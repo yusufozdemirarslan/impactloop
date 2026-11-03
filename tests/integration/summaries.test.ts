@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { quarterById } from '../../shared/calendar'
 import { addDays, daysBetween } from '../../shared/dates'
+import { SYNTHETIC_NOTICE } from '../../shared/domain'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 import { FakeLlm } from '../helpers/fake-llm'
 
@@ -89,6 +90,9 @@ const numberNotIn = (facts: unknown) => [913, 787, 659, 541, 433, 317].find((n) 
 const peopleIn = (text: string) => people.flatMap((p) => [p.name, ...p.name.split(/\s+/).filter((w) => w.length > 2)]).filter((n) => new RegExp(`\\b${n}\\b`).test(text))
 
 /** Connecting wording that should pass the recheck: plain, non-causal, and using only the facts' figures. */
+/** The download's section headings, in the screen's order (LeadershipSummaryPage, Sheet). */
+const SECTIONS = ['What was tried and completed', 'Verdicts by intervention type', 'What improved, what did not, and what to do next', 'Voluntary turnover by quarter', 'Follow-through by unit', 'Main caveats']
+
 function goodWording(f: any): Wording {
   const improved = f.verdictCounts.find((v: any) => v.label === 'Meaningful improvement')?.teams
   return {
@@ -377,6 +381,10 @@ describe('FR-12 leadership summary', () => {
     const at = Date.parse(a.json.approvedAt)
     expect(Number.isNaN(at)).toBe(false)
     expect(Math.abs(Date.now() - at)).toBeLessThan(10 * 60_000)
+    // Leaders hear it is ready: every account holding the leader role, the all-roles demo account too (D35).
+    const ready = await app.db.notification.findMany({ where: { kind: 'summary', createdAt: { gte: new Date(at - 1000) } }, select: { userId: true } })
+    const leaderIds = (await app.db.user.findMany({ where: { email: { in: [EMAIL.leader, EMAIL.hrbp] } }, select: { id: true } })).map((u) => u.id)
+    for (const id of leaderIds) expect(ready.map((n) => n.userId)).toContain(id)
 
     expect((await hrbp.patch(`/api/summaries/${s.id}`, { wording: { ...good, closing: 'Teams decide what to do next.' } })).status).toBe(409)
     expect((await hrbp.post(`/api/summaries/${s.id}/approve`)).status).toBe(409)
@@ -451,7 +459,34 @@ describe('FR-12 leadership summary', () => {
       expect(d.text, what).not.toMatch(TEAM_NAME)
       expect(d.text, what).not.toMatch(/[$€£¥]/)
       for (const m of managers) expect(d.text, what).not.toContain(m)
+      expect(d.text, what).toContain(SYNTHETIC_NOTICE)
+      // Self-contained: no script, no inline handlers, no outside file.
+      expect(d.text, what).not.toMatch(/<script\b|\son[a-z]+=|(?:src|href)=["']?(?:https?:)?\/\//i)
     }
+    // The same one page as the screen: its sections in its order, both charts, and every figure or its fallback.
+    const html = (await leader.get(`/api/summaries/${done.id}/download`)).text
+    const at = SECTIONS.map((h) => html.indexOf(`>${h}</h2>`))
+    for (const [i, h] of SECTIONS.entries()) expect(at[i], h).toBeGreaterThan(0)
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+    expect((html.match(/<svg\b[^>]*\brole="img"/g) ?? []).length).toBe(2)
+    expect(html).toContain('Engagement interventions: what was tried and what followed')
+    expect(html).toContain('Approved · frozen')
+    for (const t of done.facts.byType) expect(html).toContain(t.type)
+    for (const c of done.facts.caveats) expect(html).toContain(c)
+    const reported = done.facts.turnoverByQuarter.filter((q: { value: number | null }) => q.value !== null)
+    expect(html).toContain(`${reported[reported.length - 1].value.toFixed(1)}%`)
+    for (const v of done.facts.verdictCounts) expect(html.includes(`>${v.teams}</p>`) || html.includes('Fewer than 4'), v.label).toBe(true)
+    expect((await hrbp.get(`/api/summaries/${pending.id}/download`)).text).toContain('Draft · ready for approval')
+  })
+
+  it('escapes the connecting wording in the download, so markup typed into it stays text', async () => {
+    const s = await draft()
+    const closing = 'Managers decide next steps, and <script>alert(1)</script> & <b>bold</b> stay plain text.'
+    expect((await hrbp.patch(`/api/summaries/${s.id}`, { wording: { ...goodWording(s.facts), closing } })).status).toBe(200)
+    const html = (await hrbp.get(`/api/summaries/${s.id}/download`)).text
+    expect(html).not.toContain('<script>')
+    expect(html).not.toContain('<b>bold')
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;b&gt;bold&lt;/b&gt;')
   })
 
   it('is closed to managers, reviewers and administrators', async () => {

@@ -1,6 +1,7 @@
 // Response shapes of the JSON API, shared by the server and the front end.
 import type { dashboard, leaderDashboard, PlaybookCell, SummaryFacts, teamResults } from '../server/analysis/reports'
-import type { FunctionName, ItemId, OutcomeDef, Role } from './domain'
+import type { CheckInResponse, FunctionName, ItemId, OutcomeDef, Role } from './domain'
+import type { Device, FirstRunStep } from './metrics'
 import type { Assessment, CheckInDto, InterventionChart, InterventionSummary, SessionUser, TeamSummary, TrendPoint } from './types'
 
 export type { PlaybookCell, SummaryFacts }
@@ -31,7 +32,15 @@ export interface MeDto {
 export type ShownAssessment = Assessment & { paused?: boolean }
 export type ShownIntervention = Omit<InterventionSummary, 'assessment'> & { assessment: ShownAssessment }
 
-export type TeamDashboardDto = { kind: 'teams' } & Omit<ReturnType<typeof dashboard>, 'recent'> & { recent: ShownIntervention[] }
+/** Home's "Start here" example (R-08): an intervention in the user's scope and the question Ask opens with. */
+export interface StartHereDto {
+  interventionId: string
+  teamName: string
+  typeLabel: string
+  question: string
+}
+
+export type TeamDashboardDto = { kind: 'teams' } & Omit<ReturnType<typeof dashboard>, 'recent'> & { recent: ShownIntervention[]; startHere: StartHereDto | null }
 export type UnitDashboardDto = { kind: 'units' } & ReturnType<typeof leaderDashboard>
 export type DashboardDto = TeamDashboardDto | UnitDashboardDto
 
@@ -99,7 +108,7 @@ export interface LibraryDto {
 
 export interface MenuDto {
   menu: { id: number; type: string; description: string; definitionOfDone: string; focusItem: ItemId; outcome: string; status: string }[]
-  uncategorized: { id: string; otherName: string | null; teamId: string; teamName: string; startDate: string; focusItem: string; outcome: string }[]
+  uncategorized: { id: string; otherName: string | null; teamId: string; teamName: string; startDate: string; focusItem: string; outcome: string; loggedDuringUse: boolean }[]
 }
 
 export interface NotificationsDto {
@@ -146,7 +155,7 @@ export interface AnswerDto {
   answerType: 'verdict' | 'completion' | 'trend' | 'playbook' | 'summary' | 'general' | 'decline' | 'clarify'
   restatement: string
   explanation: string | null
-  explanationSource: 'ai' | 'rule-based'
+  explanationSource: 'ai' | 'rule-based' | 'reviewer'
   verdicts: AnswerVerdict[]
   trend: { teamId: string; teamName: string; measure: string; measureName: string; granularity: 'quarter' | 'week'; suppressed: boolean; points: TrendPoint[] } | null
   playbook: { outcome: string; cells: PlaybookCell[]; minimumTeams: number } | null
@@ -161,6 +170,22 @@ export interface AnswerDto {
   fromCache: boolean
   latencyMs: number
   retracted?: boolean
+  /** The asker's own rating and flag, on an answer reopened from the conversation history (FR-22). */
+  rating?: 'helpful' | 'not-helpful' | null
+  flagged?: boolean
+}
+
+/** A conversation reopened in Ask: the turns the asker's active role may see, oldest first (FR-19, PRD Section 4). */
+export interface AskHistoryDto {
+  conversationId: string
+  turns: AnswerDto[]
+  /** Turns left out because the active role, or its current teams and units, cannot see them. */
+  hidden: number
+}
+
+/** The asker's earlier conversations, newest first: up to 20, each titled by the first question the active role may see. */
+export interface ConversationsDto {
+  conversations: { id: string; title: string; questions: number }[]
 }
 
 export interface ReviewItemDto {
@@ -256,4 +281,15 @@ export interface DataGuideDto {
   }
   contract: Record<string, { file: string; description: string; columns: { name: string; type: string; required: boolean; description: string; unit?: string; allowed?: string[]; min?: number; max?: number }[] }>
   reports: { id: number; kind: string; passed: boolean; createdAt: string; summary: Record<string, unknown> }[]
+}
+
+/** GET /api/success-metrics (reviewers, R-11): counts only, never shares. */
+export interface SuccessMetricsDto {
+  /** Measured rows: sign-ins with a visit key, plus events. 0 until anything is measured. */
+  events: number
+  activation: { signIns: number; openedVerdict: number; within10Minutes: number; verdictsOpened: number; fromDetail: number; fromAsk: number; improvements: number }
+  logging: { saves: number; withAiFill: number; byDevice: { device: Device; timed: number; medianSeconds: number | null; underTwoMinutes: number }[] }
+  checkIns: { recorded: number; responses: { response: CheckInResponse; count: number }[]; late: number; onPhone: number; undone: number }
+  filters: { listViews: number; withResult: number; improvements: number; searched: number }
+  firstRun: { step: FirstRunStep; signIns: number }[]
 }

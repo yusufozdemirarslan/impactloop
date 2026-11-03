@@ -1,0 +1,101 @@
+// Charts and tab lists for keyboard and screen-reader users (R-17): a chart's numbers come as a table named like the
+// chart, holding no more than the chart shows, and a tab list moves with the arrow keys, Home and End.
+import { expect, signIn, test } from './fixtures'
+
+test('a tab list is one tab stop and moves with the arrow keys, Home and End', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await page.goto('/library')
+  const list = page.getByRole('tablist', { name: 'Library sections' })
+  const tab = (name: string) => list.getByRole('tab', { name, exact: true })
+  await expect(tab('Q12 items')).toHaveAttribute('tabindex', '0')
+  await expect(tab('Measures and methods')).toHaveAttribute('tabindex', '-1')
+  await tab('Q12 items').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(tab('Measures and methods')).toBeFocused()
+  await expect(tab('Measures and methods')).toHaveAttribute('aria-selected', 'true')
+  await expect(tab('Measures and methods')).toHaveAttribute('tabindex', '0')
+  await expect(page.getByRole('tabpanel', { name: 'Measures and methods' })).toBeVisible()
+  await page.keyboard.press('End')
+  await expect(tab('Menu descriptions')).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(tab('Q12 items')).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(tab('Menu descriptions')).toBeFocused()
+  await page.keyboard.press('Home')
+  await expect(tab('Q12 items')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tabpanel', { name: 'Q12 items' })).toBeVisible()
+})
+
+test('the interventions view tabs move with the arrow keys, keeping the view in the address without adding history', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await page.goto('/interventions')
+  const tabs = page.getByRole('tablist', { name: 'Result filter' }).getByRole('tab')
+  await expect(tabs).toHaveCount(5)
+  const entries = await page.evaluate(() => window.history.length)
+  await tabs.first().focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/\/interventions\?view=verdicts$/)
+  await expect(tabs.nth(1)).toBeFocused()
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
+  // The tab's name includes its count.
+  await expect(page.getByRole('tabpanel', { name: /^With a verdict/ })).toBeVisible()
+  await page.keyboard.press('End')
+  await expect(page).toHaveURL(/\/interventions\?view=ended$/)
+  await page.keyboard.press('Home')
+  await expect(page).toHaveURL(/\/interventions$/)
+  await expect(tabs.first()).toBeFocused()
+  expect(await page.evaluate(() => window.history.length)).toBe(entries)
+})
+
+test('an intervention chart is a named figure with its numbers as a table, and nothing in it takes focus', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await page.goto('/interventions/IL-1042')
+  const figure = page.getByRole('figure', { name: 'Voluntary turnover by quarter' })
+  const table = figure.getByRole('table')
+  await expect(table).toHaveAccessibleName(/^Voluntary turnover by quarter, Team C and similar teams/)
+  await expect(table.getByRole('columnheader')).toHaveText(['Quarter', 'Period', 'Team C', 'Similar teams'])
+  // Four baseline and three after quarters (FR-09 test in tests/integration/interventions.test.ts), plus the header.
+  await expect(table.getByRole('row')).toHaveCount(8)
+  await expect(figure.locator('svg[tabindex], [role="application"]')).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Voluntary turnover', exact: true }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('tabpanel', { name: 'Q05 Someone Cares About Me' })).toBeVisible()
+  await expect(page.getByRole('figure', { name: 'Q05 Someone Cares About Me by quarter' }).getByRole('table')).toHaveCount(1)
+})
+
+test('below the privacy minimum there is no chart or table, a gap reads "Not reportable", and the playbook table lists only the types it shows', async ({ page }) => {
+  await signIn(page, 'jordan')
+  // Team K has fewer than 4 members.
+  await page.goto('/interventions/IL-1051')
+  await expect(page.getByRole('heading', { level: 2, name: 'Not reportable', exact: true })).toBeVisible()
+  await expect(page.getByRole('figure')).toHaveCount(0)
+  await expect(page.getByRole('table')).toHaveCount(0)
+  await page.goto('/teams/K')
+  await expect(page.getByRole('heading', { level: 1, name: 'Team K', exact: true })).toBeVisible()
+  await expect(page.getByRole('figure')).toHaveCount(0)
+  await expect(page.getByRole('table')).toHaveCount(0)
+
+  // Team LL: one quarter of voluntary turnover is below the privacy minimum, a gap in the drawing.
+  await page.goto('/teams/LL')
+  const turnover = page.getByRole('figure', { name: 'Voluntary turnover', exact: true })
+  await expect(turnover.getByRole('cell', { name: 'Not reportable', exact: true })).toHaveCount(1)
+
+  // The playbook table has one row per type the chart draws. Customer service shows every type; in Card disputes and
+  // fraud most types have too few teams, and they stay out of the table as they stay out of the chart.
+  await page.goto('/playbook')
+  const types = page.locator('ol > li')
+  const shown = types.filter({ hasText: 'verdicts showed a meaningful improvement' })
+  const service = page.getByRole('table', { name: 'Verdict counts by type · Customer service' })
+  await expect(service).toBeAttached()
+  await expect(service.getByRole('row')).toHaveCount((await shown.count()) + 1)
+  await page.getByRole('tab', { name: 'Customer service', exact: true }).focus()
+  await page.keyboard.press('ArrowRight')
+  // Function names hold spaces; the tab ids do not, so the panel is still named by the chosen tab.
+  await expect(page.getByRole('tabpanel', { name: 'Card disputes and fraud' })).toBeVisible()
+  const disputes = page.getByRole('table', { name: 'Verdict counts by type · Card disputes and fraud' })
+  await expect(disputes).toBeAttached()
+  const hidden = await types.filter({ hasText: 'Too few teams' }).locator('h3').allInnerTexts()
+  expect(hidden.length, 'some types have too few teams').toBeGreaterThan(0)
+  for (const type of hidden) await expect(disputes.getByRole('rowheader', { name: type, exact: true })).toHaveCount(0)
+  await expect(disputes.getByRole('row')).toHaveCount((await shown.count()) + 1)
+})

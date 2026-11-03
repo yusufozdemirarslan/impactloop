@@ -56,4 +56,57 @@ test.describe('phone width', () => {
       expect(overflow, `${path} is ${overflow}px wider than the screen`).toBeLessThanOrEqual(1)
     })
   }
+
+  test('/ask puts the question box on the first screen, before the suggested questions', async ({ page }) => {
+    await signIn(page, 'sam')
+    await expectScreen(page, '/ask')
+    const box = (await page.getByLabel('Your question').boundingBox())!
+    expect(box.y + box.height, 'the question box ends below the first screen').toBeLessThanOrEqual(844)
+    const suggestions = (await page.getByRole('region', { name: 'Suggested questions' }).boundingBox())!
+    expect(suggestions.y, 'the suggested questions come after the question box').toBeGreaterThan(box.y + box.height)
+  })
+
+  test('the main navigation reaches every screen, and the synthetic label and date stay readable', async ({ page }) => {
+    // The HR business partner has the longest navigation (seven items).
+    await signIn(page, 'jordan')
+    await page.goto('/summary')
+    const nav = page.getByRole('navigation', { name: 'Main' })
+    // The navigation is a full-width row of its own, never squeezed beside the logo (F-01).
+    const row = (await nav.boundingBox())!
+    expect(row.width, 'the navigation spans the screen').toBeGreaterThanOrEqual(388)
+    expect(row.height, 'the navigation row has room for its links').toBeGreaterThanOrEqual(40)
+    // The current screen's item starts fully in view, even at the end of a row that scrolls sideways.
+    await expect(nav.getByRole('link', { name: 'Leadership summary', exact: true })).toBeInViewport({ ratio: 1 })
+    for (const name of ['Home', 'Ask', 'Interventions', 'Check-ins', 'Team results', 'Playbook']) await expect(nav.getByRole('link', { name, exact: true })).toBeAttached()
+    // A reader scrolls the row back to its first items with a swipe or the wheel, not from a script.
+    await nav.hover()
+    await page.mouse.wheel(-2000, 0)
+    await expect(nav.getByRole('link', { name: 'Home', exact: true })).toBeInViewport({ ratio: 1 })
+    const chip = (await page.getByText('Synthetic data', { exact: true }).boundingBox())!
+    const date = (await page.getByText(formatDate(CURRENT_DATE), { exact: true }).boundingBox())!
+    const apart = chip.x + chip.width <= date.x || date.x + date.width <= chip.x || chip.y + chip.height <= date.y || date.y + date.height <= chip.y
+    expect(apart, 'the synthetic label and the current date overlap').toBe(true)
+    const help = (await page.getByRole('link', { name: 'Help' }).boundingBox())!
+    expect(Math.min(help.width, help.height), 'Help is under 24 by 24 px').toBeGreaterThanOrEqual(24)
+  })
+})
+
+test('Ask keeps the suggested questions beside the conversation on a computer', async ({ page }) => {
+  await signIn(page, 'sam')
+  await expectScreen(page, '/ask')
+  const suggestions = (await page.getByRole('region', { name: 'Suggested questions' }).boundingBox())!
+  const conversation = (await page.getByRole('region', { name: 'Conversation', exact: true }).boundingBox())!
+  expect(suggestions.x + suggestions.width, 'the suggestions sit left of the conversation').toBeLessThanOrEqual(conversation.x)
+})
+
+test.describe('narrow phone width', () => {
+  test.use({ viewport: { width: 360, height: 800 } })
+  test('the logo and the header actions share the first row', async ({ page }) => {
+    await signIn(page, 'jordan')
+    const logo = (await page.getByRole('link', { name: 'ImpactLoop home' }).boundingBox())!
+    const bell = (await page.getByRole('button', { name: /notices/i }).boundingBox())!
+    expect(Math.abs(bell.y + bell.height / 2 - (logo.y + logo.height / 2)), 'the bell sits on the logo row').toBeLessThan(8)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(overflow, `the page is ${overflow}px wider than the screen`).toBeLessThanOrEqual(1)
+  })
 })

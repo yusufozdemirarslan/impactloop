@@ -17,6 +17,7 @@ All data is generated from seed `20261026` (`SEED` in `server/data/generator.ts`
 | Company-wide events | `companyShift` in `server/data/generator.ts` |
 | Live-test questions for planted decisions | `PLANTED_QUESTIONS` in `server/data/export.ts` |
 | Data contract (columns, allowed values) | `server/data/contract.ts` |
+| Example approved leadership summary in fresh development databases (R-08) | `seedExampleSummary` in `server/services/seed.ts` (wording from `templateWording` in `server/routes/summaries.ts`) |
 
 ## Adding a planted decision
 
@@ -35,3 +36,5 @@ npm run test:unit
 ```
 
 `data:verify` must print `deterministic: yes`, every planted story `ok`, and both false-start groups at or below 1 in 10. If a story fails, adjust its effect, `focusDip` or `protectPool` (not the rules). Commit `data/` and `server/data/` together.
+
+`npm run reset-db` also seeds one approved leadership summary for the latest loaded quarter from the regenerated data, requested and approved by the demo account (skipped when `APP_ENV` is `test` or `production`). It must pass the same FR-12 wording check as an approval or the reset stops; `tests/integration/example-summary.test.ts` checks it.

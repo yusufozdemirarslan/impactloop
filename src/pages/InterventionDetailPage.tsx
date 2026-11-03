@@ -1,12 +1,14 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleMinus, CircleX, Clock, EyeOff, LoaderCircle } from 'lucide-react'
 import { LOCK_DAYS, MAX_FUTURE_START_DAYS, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, formatShortDate, plural } from '../lib/format'
+import { logLink } from '../lib/logLink'
+import { useTrack } from '../lib/metrics'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, Select, SuppressedPanel, Tabs, TextLink, cx } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, Select, SuppressedPanel, Tabs, TextLink, cx, tabPanelProps } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 import { CaveatsList, DiscussionQuestions, NextStepCard, ShowYourWork, VerdictCard } from '../components/ui/verdict'
@@ -27,6 +29,8 @@ export default function InterventionDetailPage() {
 
 function InterventionLoader({ id }: { id: string }) {
   const state = useApi<InterventionDetailDto>(`/interventions/${encodeURIComponent(id)}`)
+  // R-11: one verdict view per opened page, once it has loaded; the server looks up what it showed and keeps no id.
+  useTrack(state.data ? { event: 'verdict_viewed', source: 'detail', interventionId: state.data.intervention.id } : null)
   if (state.error && (state.error.status === 403 || state.error.status === 404))
     return (
       <Container className="py-10">
@@ -44,9 +48,13 @@ function InterventionLoader({ id }: { id: string }) {
 }
 
 function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: () => void }) {
-  const { meta } = useAuth()
+  const { user, meta } = useAuth()
   const iv = d.intervention
   const a = iv.assessment
+  // The rules' "Expand to similar teams, or continue" can be acted on here (R-12): the same type, focus item and outcome,
+  // with no team chosen, since similar teams stay unnamed (FR-06). expansionQualifies is false while verdicts are paused.
+  const loggable = iv.type === 'Other' || meta.menu.some((m) => m.type === iv.type && m.status === 'Active')
+  const expand = a.expansionQualifies && loggable && user.screens.includes('log') && meta.teams.length > 1
   const [panel, setPanel] = useState<'correct' | 'stop' | null>(null)
   const active = iv.status === 'Active'
   const toggle = (p: 'correct' | 'stop') => setPanel((current) => (current === p ? null : p))
@@ -94,7 +102,8 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
       <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div className="contents lg:block lg:space-y-8">
           <div className="order-1">
-            <VerdictCard a={a} source="rule-based" />
+            {/* Not reportable: the privacy panel states the reason, so the card does not repeat it (as on Ask). */}
+            <VerdictCard a={a.state === 'not-reportable' ? { ...a, missing: [] } : a} source="rule-based" />
           </div>
           {(a.state === 'not-reportable' || d.charts.length > 0) && (
             <div className="order-3">
@@ -112,7 +121,10 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
         </div>
         <aside className="contents lg:block lg:space-y-6">
           <div className="order-2">
-            <NextStepCard a={a} />
+            <NextStepCard
+              a={a}
+              action={expand ? <TextLink to={logLink({ type: iv.type, focus: iv.focusItem, outcome: iv.outcome, name: iv.otherName })}>Log the same intervention for more teams</TextLink> : undefined}
+            />
           </div>
           <div className="order-4">
             <DetailsCard d={d} />
@@ -165,14 +177,14 @@ function DetailsCard({ d }: { d: InterventionDetailDto }) {
 function Disclosure({ eyebrow, title, children, flush = false }: { eyebrow: string; title: ReactNode; children: ReactNode; flush?: boolean }) {
   return (
     <details className="group rounded-sm border border-line bg-canvas">
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-5 py-4 transition-colors hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface-raised [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="eyebrow block">{eyebrow}</span>
-          <span className="mt-1 block font-serif text-[18px] leading-snug text-ink">{title}</span>
+          <span className="mt-1 block font-serif text-[20px] leading-tight text-ink">{title}</span>
         </span>
         <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
       </summary>
-      <div className={cx('border-t border-line', !flush && 'px-5 py-4')}>{children}</div>
+      <div className={cx('border-t border-line', !flush && 'px-6 py-4')}>{children}</div>
     </details>
   )
 }
@@ -182,6 +194,7 @@ function Disclosure({ eyebrow, title, children, flush = false }: { eyebrow: stri
 function HeadlineChart({ d }: { d: InterventionDetailDto }) {
   const a = d.intervention.assessment
   const [measure, setMeasure] = useState<string>(d.charts[0]?.measure ?? '')
+  const panelId = useId()
   if (a.state === 'not-reportable') return <NotReportable a={a} teamName={d.team.name} />
   const chart = d.charts.find((c) => c.measure === measure) ?? d.charts[0]
   if (!chart) return null
@@ -190,10 +203,16 @@ function HeadlineChart({ d }: { d: InterventionDetailDto }) {
       <CardHeader eyebrow={chart.hasComparison ? 'Team vs similar teams' : 'Team vs its own baseline'} title="Headline measures by quarter" />
       {d.charts.length > 1 && (
         <div className="px-4 pt-4 sm:px-6">
-          <Tabs label="Headline measure" value={chart.measure as string} onChange={setMeasure} options={d.charts.map((c) => ({ value: c.measure as string, label: c.name }))} />
+          <Tabs
+            label="Headline measure"
+            value={chart.measure as string}
+            onChange={setMeasure}
+            options={d.charts.map((c) => ({ value: c.measure as string, label: c.name }))}
+            panelId={panelId}
+          />
         </div>
       )}
-      <div className="px-4 py-5 sm:px-6">
+      <div {...tabPanelProps(panelId, chart.measure as string, d.charts.length > 1)} className="px-4 py-5 sm:px-6">
         <BeforeAfterChart chart={chart} teamLabel={d.team.name} />
         <p className="mt-3 text-[12px] leading-relaxed text-muted">{chartNote(a, chart.hasComparison)}</p>
       </div>
@@ -212,7 +231,7 @@ function chartNote(a: ShownAssessment, hasComparison: boolean) {
   return parts.join(' ')
 }
 
-/** Results below the privacy minimum show no numbers or charts. */
+/** Results below the privacy minimum show no numbers or charts. The panel states the privacy reason once; the verdict card leaves it out, as on Ask. */
 function NotReportable({ a, teamName }: { a: ShownAssessment; teamName: string }) {
   if (a.missing.some((m) => m.includes(`fewer than ${PRIVACY_MIN} members`))) return <SuppressedPanel teamName={teamName} />
   return (
@@ -221,7 +240,7 @@ function NotReportable({ a, teamName }: { a: ShownAssessment; teamName: string }
       <div>
         <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
         <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-          Too few survey quarters before the start meet the privacy minimum, so this result shows no numbers or charts. Check-ins can still be recorded.
+          {a.missing[0] ?? 'Too few survey quarters before the start meet the privacy minimum.'} This result shows no numbers or charts. Check-ins can still be recorded.
         </p>
       </div>
     </div>
@@ -244,7 +263,7 @@ function CheckInList({ d }: { d: InterventionDetailDto }) {
   const active = d.intervention.status === 'Active'
   if (!d.checkIns.length)
     return (
-      <div className="p-5">
+      <div className="p-6">
         <EmptyState title="No check-ins scheduled" text="Check-ins run from the start date until a stop or the final verdict, and none remain for this intervention." />
       </div>
     )
@@ -254,7 +273,7 @@ function CheckInList({ d }: { d: InterventionDetailDto }) {
   const recordable = active && user.screens.includes('checkins') && (rows.some((c) => c.overdue) || (!!next && daysBetween(meta.currentDate, next.dueDate) <= 14))
   if (!rows.length)
     return (
-      <div className="p-5">
+      <div className="p-6">
         <EmptyState title="No check-ins recorded" text="Check-ins ended before any was due, so there is nothing to record." />
       </div>
     )
@@ -262,7 +281,7 @@ function CheckInList({ d }: { d: InterventionDetailDto }) {
     <>
       <ul className="max-h-[320px] divide-y divide-line overflow-y-auto">
         {rows.map((c) => (
-          <li key={c.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-[13px]">
+          <li key={c.id} className="flex items-center justify-between gap-3 px-6 py-2.5 text-[13px]">
             <span className="flex items-center gap-2">
               <CheckInIcon c={c} />
               <span className="text-ink">{c.recordedDate ? c.response : c.overdue ? (active ? 'Overdue' : 'Not recorded') : 'Upcoming'}</span>
@@ -279,13 +298,13 @@ function CheckInList({ d }: { d: InterventionDetailDto }) {
         ))}
       </ul>
       {(later.length > 0 || recordable) && (
-        <div className="space-y-2 border-t border-line px-5 py-3 text-[12px] text-muted">
+        <div className="space-y-2 border-t border-line px-6 py-3 text-[12px] text-muted">
           {later.length > 0 && (
             <p>
               {later.length} more scheduled, through {formatShortDate(later[later.length - 1].dueDate)}.
             </p>
           )}
-          {recordable && <TextLink to="/check-ins">Record check-ins</TextLink>}
+          {recordable && <TextLink to={`/check-ins?intervention=${d.intervention.id}`}>Record check-ins</TextLink>}
         </div>
       )}
     </>
@@ -310,7 +329,7 @@ const FIELD_LABELS: Record<string, string> = {
   otherName: 'Name',
   playbookCategory: 'Playbook category',
 }
-const KIND_LABELS: Record<string, string> = { correct: 'Correction', stop: 'Stop', categorize: 'Categorized' }
+const KIND_LABELS: Record<string, string> = { correct: 'Correction', stop: 'Stop', categorize: 'Categorized', uncategorize: 'Category undone', 'check-in': 'Check-in undone' }
 
 const asDate = (v: string) => (isIsoDate(v.slice(0, 10)) ? formatShortDate(v.slice(0, 10)) : v)
 
@@ -324,10 +343,13 @@ function changeValue(field: string, v: string | null) {
 
 function describeChange(h: HistoryEntry) {
   if (h.kind === 'stop') return `Stopped as of ${h.to ? asDate(h.to) : 'the stop date'}`
+  // An undone check-in (R-02): the field is its name, such as "Check-in 3".
+  if (h.kind === 'check-in') return `${h.field}: ${h.from ?? 'not recorded'} → ${h.to ?? 'not recorded'}`
   return `${FIELD_LABELS[h.field] ?? h.field}: ${changeValue(h.field, h.from)} → ${changeValue(h.field, h.to)}`
 }
 
 function assessmentNote(h: HistoryEntry) {
+  if (h.kind === 'check-in') return 'Completion is reassessed'
   if (!['focusItem', 'outcome', 'startDate'].includes(h.field)) return null
   if (h.affectsAssessment) return 'The assessment uses the new value'
   return h.field === 'startDate' ? 'The assessment keeps the original start date' : 'The assessment keeps the original; the new measure is exploratory'
@@ -335,7 +357,7 @@ function assessmentNote(h: HistoryEntry) {
 
 function HistoryList({ history }: { history: HistoryEntry[] }) {
   if (!history.length)
-    return <EmptyState title="Nothing corrected or stopped" text="Corrections and stops appear here with the earlier value, the date, and whether the assessment uses the change." />
+    return <EmptyState title="Nothing corrected or stopped" text="Corrections, stops and undone check-ins appear here with the earlier value, the date, and whether the assessment uses the change." />
   return (
     <ol className="divide-y divide-line">
       {history.map((h, i) => (

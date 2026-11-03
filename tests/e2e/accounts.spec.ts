@@ -1,16 +1,18 @@
 // The one account in ACCOUNTS.md (D35): it signs in as the HR business partner of all four sites, asks a
-// question (verdict and chart), then opens every other role through "Demo role" in the top bar, each with that
-// role's home screen and limits, and signs out.
+// question (verdict and chart), then opens every other role through "Demo role" and "Switch" in the top bar, each
+// with that role's home screen and limits, and signs out. Choosing a role alone changes nothing (F-14), a failed
+// switch keeps the current role and says why, and the header menus close on Escape (F-15).
 import type { Page } from '@playwright/test'
 import { ACCOUNT, allowed, expect, signIn, signOut, test } from './fixtures'
 import { askQuestion, homeTeams } from './helpers'
 
 const VALUE: Record<string, string> = { 'HR business partner': 'hrbp', 'People manager': 'manager', Leader: 'leader', Reviewer: 'reviewer', Administrator: 'admin' }
 
-/** Picks a role under "Demo role" and waits for that role's home screen to load, with the role shown as chosen. */
+/** Picks a role under "Demo role", applies it with "Switch" and waits for that role's home screen to load, with the role shown as chosen. */
 async function switchRole(page: Page, label: string, home: RegExp) {
-  const loaded = page.waitForEvent('load')
   await page.getByLabel('Demo role').selectOption({ label })
+  const loaded = page.waitForEvent('load')
+  await page.getByRole('button', { name: 'Switch', exact: true }).click()
   await loaded
   await expect(page).toHaveURL(home)
   await expect(page.getByLabel('Demo role')).toHaveValue(VALUE[label])
@@ -74,10 +76,109 @@ test(`${ACCOUNT.jordan.name} holds every role: all 48 teams as HR business partn
   // Back to HR business partner: every team again.
   await switchRole(page, 'HR business partner', /\/$/)
   expect(await homeTeams(page)).toHaveLength(48)
+  // Another role's screen names the role as written (exact: the default match ignores case).
+  allowed.statuses.add('403 /review')
+  await page.goto('/review')
+  await expect(page.getByRole('heading', { name: 'Not available for the HR business partner role', exact: true })).toBeVisible()
   await signOut(page)
 
   // The next sign-in starts as HR business partner.
   await signIn(page, 'jordan')
   await expect(page.getByLabel('Demo role')).toHaveValue('hrbp')
   await signOut(page)
+})
+
+test('a demo role applies only on "Switch", and header menus close on Escape', async ({ page }) => {
+  await signIn(page, 'jordan')
+  const switches: string[] = []
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname === '/api/auth/role') switches.push(r.method())
+  })
+  // Arrow keys and a new choice send nothing: the page keeps an unsaved question and does not reload.
+  await page.goto('/ask')
+  const question = page.getByLabel('Your question')
+  await question.fill('UX TEST unsaved question')
+  await page.evaluate(() => ((window as unknown as { sameLoad?: boolean }).sameLoad = true))
+  const demoRole = page.getByLabel('Demo role')
+  const apply = page.getByRole('button', { name: 'Switch', exact: true })
+  await expect(apply).toHaveCount(0)
+  await demoRole.focus()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await demoRole.selectOption({ label: 'Leader' })
+  await expect(apply).toBeVisible()
+  // Escape keeps the current role.
+  await demoRole.press('Escape')
+  await expect(demoRole).toHaveValue('hrbp')
+  await expect(apply).toHaveCount(0)
+  await expect(question).toHaveValue('UX TEST unsaved question')
+  expect(await page.evaluate(() => (window as unknown as { sameLoad?: boolean }).sameLoad)).toBe(true)
+  // On a phone the chosen role and "Switch" sit side by side in the top bar, without sideways scrolling.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await demoRole.selectOption({ label: 'Administrator' })
+  await expect(apply).toBeInViewport()
+  const select = (await demoRole.boundingBox())!
+  const button = (await apply.boundingBox())!
+  expect(Math.abs(button.y + button.height / 2 - (select.y + select.height / 2)), '"Switch" sits beside the select').toBeLessThan(8)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
+  // Escape on "Switch" itself does the same, and focus goes back to the select.
+  await apply.press('Escape')
+  await expect(apply).toHaveCount(0)
+  await expect(demoRole).toHaveValue('hrbp')
+  await expect(demoRole).toBeFocused()
+  await page.setViewportSize({ width: 1280, height: 720 })
+  expect(switches).toEqual([])
+
+  // Header menus: Escape closes and puts focus back on the button, Shift+Tab out closes, and a click outside still closes.
+  for (const menu of [page.getByRole('button', { name: /,\s/ }).first(), page.getByRole('button', { name: /notices$/i })]) {
+    await menu.focus()
+    await page.keyboard.press('Enter')
+    await expect(menu).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveAttribute('aria-expanded', 'false')
+    await expect(menu).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(menu).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Shift+Tab')
+    await expect(menu).toHaveAttribute('aria-expanded', 'false')
+    await menu.click()
+    await expect(menu).toHaveAttribute('aria-expanded', 'true')
+    await page.getByRole('heading', { level: 1 }).first().click()
+    await expect(menu).toHaveAttribute('aria-expanded', 'false')
+  }
+  // A click on a menu's own text keeps it open, and Escape from there still closes it and puts focus back on its button.
+  const userMenu = page.getByRole('button', { name: /,\s/ }).first()
+  await userMenu.click()
+  await page.getByText('ImpactLoop information never feeds ratings, rankings, or pay.').click()
+  await expect(userMenu).toHaveAttribute('aria-expanded', 'true')
+  await page.keyboard.press('Escape')
+  await expect(userMenu).toHaveAttribute('aria-expanded', 'false')
+  await expect(userMenu).toBeFocused()
+
+  // A role chosen but not switched to is dropped when the page changes.
+  await demoRole.selectOption({ label: 'Reviewer' })
+  await expect(apply).toBeVisible()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home', exact: true }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(demoRole).toHaveValue('hrbp')
+  await expect(apply).toHaveCount(0)
+  expect(switches).toEqual([])
+})
+
+test('a failed role switch keeps the current role and says why', async ({ page }) => {
+  await signIn(page, 'jordan')
+  // The server refuses the switch, as it does for a role the account does not hold; nothing reaches the database.
+  allowed.statuses.add('403 /api/auth/role')
+  await page.route('**/api/auth/role', (r) => r.fulfill({ status: 403, json: { error: 'This account cannot switch to that role.' } }))
+  const demoRole = page.getByLabel('Demo role')
+  const apply = page.getByRole('button', { name: 'Switch', exact: true })
+  await demoRole.selectOption({ label: 'Reviewer' })
+  await apply.press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: 'This account cannot switch to that role.' })).toBeVisible()
+  await expect(demoRole).toHaveValue('hrbp')
+  await expect(demoRole).toBeEnabled()
+  await expect(apply).toHaveCount(0)
+  // "Switch" is gone, so focus goes back to the select instead of falling to the page.
+  await expect(demoRole).toBeFocused()
+  await expect(page).toHaveURL(/\/$/)
 })

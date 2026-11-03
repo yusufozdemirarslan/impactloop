@@ -103,7 +103,7 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
 
   const sameUnits = data.summaries.every((x) => x.units.join() === data.summaries[0].units.join())
   const optionLabel = (x: SummaryDto) =>
-    [x.quarterLabel, sameUnits ? null : x.units.join(' and '), x.status === 'Approved' ? `approved ${shortDay(x.approvedAt)}` : `draft, ${shortDay(x.createdAt)}`]
+    [x.quarterLabel, sameUnits ? null : andList(x.units), x.status === 'Approved' ? `approved ${shortDay(x.approvedAt)}` : `draft, ${shortDay(x.createdAt)}`]
       .filter(Boolean)
       .join(' · ')
 
@@ -352,7 +352,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         </div>
         <h1 className="mt-2 font-serif text-[30px] font-normal leading-[1.1] sm:text-[38px]">Engagement interventions: what was tried and what followed</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-          {s.units.join(' and ')} · {f.teamsCovered} teams · {started}, with verdicts as of that quarter
+          {andList(s.units)} · {f.teamsCovered} teams · {started}, with verdicts as of that quarter
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-ink-soft">
           {s.status === 'Approved' ? (
@@ -423,7 +423,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
           <h2 className="font-serif text-[22px]">Verdicts by intervention type</h2>
           {bars.length > 0 ? (
             <div className="mt-4">
-              <VerdictBars data={bars} height={bars.length * 40 + 40} />
+              <VerdictBars data={bars} height={bars.length * 40 + 40} label="Verdicts by intervention type" />
             </div>
           ) : (
             <p className="mt-4 text-[13px] text-ink-soft">No intervention type has verdicts from at least 4 teams yet.</p>
@@ -465,7 +465,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
           {reported.length > 0 ? (
             <>
               <div className="mt-3">
-                <TrendChart data={turnover} height={170} decimals={1} suffix="%" label="Voluntary turnover by quarter" />
+                <TrendChart data={turnover} height={170} decimals={1} suffix="%" label="Voluntary turnover by quarter" seriesLabel="Average across reportable teams" />
               </div>
               <p className="tabular mt-1 flex justify-between gap-4 text-[12px] text-muted">
                 <span>

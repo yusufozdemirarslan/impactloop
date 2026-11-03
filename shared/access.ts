@@ -16,9 +16,9 @@ export const ROLE_HOME: Record<Role, string> = { hrbp: '/', manager: '/', leader
 
 export const CAN_ASK: Record<Role, boolean> = { hrbp: true, manager: true, leader: false, reviewer: false, admin: false }
 
-/** The screen a page path belongs to, or null for unknown paths. */
+/** The screen a page path belongs to, or null for unknown paths. A query string (such as a filter) is ignored. */
 export function screenForPath(path: string): Screen | null {
-  const p = path.replace(/\/+$/, '') || '/'
+  const p = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
   if (p === '/') return 'home'
   if (p === '/ask') return 'ask'
   if (p === '/interventions' || /^\/interventions\/IL-\d{4,}$/.test(p)) return 'interventions'
@@ -36,3 +36,11 @@ export function screenForPath(path: string): Screen | null {
 }
 
 export const canOpen = (role: Role, screen: Screen) => ROLE_SCREENS[role].includes(screen)
+
+/** Where a notice opens for a role (R-16): its own link when the role may open that screen, the role's own home for a Home link, otherwise nowhere. */
+export function noticeTarget(link: string | null, role: Role): string | null {
+  if (!link) return null
+  const screen = screenForPath(link)
+  if (screen && canOpen(role, screen)) return link
+  return screen === 'home' ? ROLE_HOME[role] : null
+}

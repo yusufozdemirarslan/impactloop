@@ -3,7 +3,8 @@ import { ArrowRight, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { FUNCTIONS, VERDICT_LABELS, type ResultState, type ShownAssessment, type TeamsDto } from '../types'
 import { useApi } from '../lib/api'
-import { Button, Chip, Container, Eyebrow, PageHeader, Select } from '../components/ui/primitives'
+import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
+import { Button, Chip, Container, Eyebrow, PageHeader, SearchField, Select } from '../components/ui/primitives'
 import { useAuth } from '../components/layout/AuthContext'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { VerdictBadge } from '../components/ui/verdict'
@@ -16,11 +17,12 @@ export default function TeamsPage() {
   const { user } = useAuth()
   const [unit, setUnit] = useState('all')
   const [fn, setFn] = useState('all')
+  const [query, setQuery] = useState('')
   return (
     <Loadable state={state} label="Loading teams">
       {(d) => {
         const units = [...new Map(d.teams.map((t) => [t.team.unitId, t.team.unitName])).entries()]
-        const shown = d.teams.filter((t) => (unit === 'all' || t.team.unitId === unit) && (fn === 'all' || t.team.function === fn))
+        const shown = d.teams.filter((t) => (unit === 'all' || t.team.unitId === unit) && (fn === 'all' || t.team.function === fn) && teamMatches(t.team.name, query))
         return (
           <Container>
             <PageHeader
@@ -29,11 +31,13 @@ export default function TeamsPage() {
               description={`Latest results for ${d.latestQuarter}, listed alphabetically and never ranked. Open a team for its items, trends and verdicts.`}
               actions={
                 d.teams.length > 0 && (
-                  <div className="flex flex-wrap gap-4">
+                  // On phones the filters stack at full width.
+                  <div className="flex w-full flex-wrap gap-4 sm:w-auto">
+                    {d.teams.length > TEAM_SEARCH_ABOVE && <SearchField label="Team" value={query} onChange={setQuery} placeholder="For example, Team C" className="w-full sm:w-52" />}
                     {user.role === 'hrbp' && units.length > 1 && (
-                      <Select label="Unit" value={unit} onChange={setUnit} options={[{ value: 'all', label: 'All units' }, ...units.map(([id, name]) => ({ value: id, label: name }))]} className="w-44" />
+                      <Select label="Unit" value={unit} onChange={setUnit} options={[{ value: 'all', label: 'All units' }, ...units.map(([id, name]) => ({ value: id, label: name }))]} className="w-full sm:w-44" />
                     )}
-                    <Select label="Function" value={fn} onChange={setFn} options={[{ value: 'all', label: 'All functions' }, ...FUNCTIONS.map((f) => ({ value: f, label: f }))]} className="w-56" />
+                    <Select label="Function" value={fn} onChange={setFn} options={[{ value: 'all', label: 'All functions' }, ...FUNCTIONS.map((f) => ({ value: f, label: f }))]} className="w-full sm:w-56" />
                   </div>
                 )
               }
@@ -43,13 +47,14 @@ export default function TeamsPage() {
             ) : shown.length === 0 ? (
               <EmptyState
                 title="No teams match these filters"
-                text="Choose another unit or function to see its teams."
+                text="Choose another unit or function, or clear the team search, to see its teams."
                 action={
                   <Button
                     variant="secondary"
                     onClick={() => {
                       setUnit('all')
                       setFn('all')
+                      setQuery('')
                     }}
                   >
                     Show all teams
@@ -115,10 +120,11 @@ function TeamCard({ t }: { t: TeamCardData }) {
 }
 
 function Figure({ label, value }: { label: string; value: string | null }) {
+  // The two figures share a line even when one label wraps.
   return (
-    <div>
+    <div className="flex flex-col">
       <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{label}</dt>
-      <dd className="tabular mt-1">
+      <dd className="tabular mt-auto pt-1">
         {value === null ? <span className="text-[13px] leading-snug text-ink-soft">Not reportable this quarter</span> : <span className="font-serif text-[24px] leading-none">{value}</span>}
       </dd>
     </div>

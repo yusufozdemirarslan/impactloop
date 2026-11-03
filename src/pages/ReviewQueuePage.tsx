@@ -6,6 +6,7 @@ import type { MetaDto, PlaybookDto, ReviewItemDto, RiskDto } from '../types'
 import { ROLE_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate, shortDay } from '../lib/format'
+import { riskDateProblems } from '../../shared/risks'
 import { useUnsavedChanges } from '../lib/unsaved'
 import { useUrlChoice } from '../lib/urlState'
 import { wholeDates } from '../lib/wholeDates'
@@ -758,6 +759,7 @@ type RiskEdit = Pick<RiskDto, 'likelihood' | 'harm' | 'status' | 'lastTest' | 'r
 
 function RiskForm({ risk, onCancel, onSaved }: { risk: RiskDto; onCancel: () => void; onSaved: () => void }) {
   const toast = useToast()
+  const { meta } = useAuth()
   const [v, setV] = useState<RiskEdit>({ likelihood: risk.likelihood, harm: risk.harm, status: risk.status, lastTest: risk.lastTest, reviewDate: risk.reviewDate })
   const [busy, setBusy] = useState(false)
   const changes = Object.fromEntries((Object.keys(v) as (keyof RiskEdit)[]).filter((k) => v[k] !== risk[k]).map((k) => [k, v[k]]))
@@ -768,21 +770,23 @@ function RiskForm({ risk, onCancel, onSaved }: { risk: RiskDto; onCancel: () => 
   const saveButton = useRef<HTMLButtonElement>(null)
   // A save that fails keeps the edit row open, and focus that fell to the page while it was busy goes back to Save changes.
   useFocusHandoff(true, { busy, onFail: saveButton })
-  // Save changes stays enabled unless it is busy: once pressed, a missing date shows at its field and a form that changes
-  // nothing says so, each checked again as the form changes (UX-06).
+  // Save changes stays enabled unless it is busy: once pressed, a missing or impossible date shows at its field and a form
+  // that changes nothing says so, each checked again as the form changes (UX-06). A date is impossible by the server's
+  // own rule: a correction test after the current date, or a review before the last test (B11).
   const [checked, setChecked] = useState(false)
   const id = useId()
   const dateFields = { lastTest: useRef<HTMLInputElement>(null), reviewDate: useRef<HTMLInputElement>(null) }
   const focusAfterRender = useFocusAfterRender()
-  const missing = { lastTest: v.lastTest ? null : 'Choose a date.', reviewDate: v.reviewDate ? null : 'Choose a date.' }
-  const shown = checked ? missing : { lastTest: null, reviewDate: null }
-  const nothing = checked && !missing.lastTest && !missing.reviewDate && Object.keys(changes).length === 0 ? 'Nothing to save yet: change at least one field.' : null
+  const rule = v.lastTest && v.reviewDate ? riskDateProblems({ lastTest: v.lastTest, reviewDate: v.reviewDate }, risk, meta.currentDate) : { lastTest: null, reviewDate: null }
+  const problems = { lastTest: v.lastTest ? rule.lastTest : 'Choose a date.', reviewDate: v.reviewDate ? rule.reviewDate : 'Choose a date.' }
+  const shown = checked ? problems : { lastTest: null, reviewDate: null }
+  const nothing = checked && !problems.lastTest && !problems.reviewDate && Object.keys(changes).length === 0 ? 'Nothing to save yet: change at least one field.' : null
 
   const save = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
     setChecked(true)
-    const first = missing.lastTest ? 'lastTest' : missing.reviewDate ? 'reviewDate' : null
+    const first = problems.lastTest ? 'lastTest' : problems.reviewDate ? 'reviewDate' : null
     if (first) {
       focusAfterRender(() => dateFields[first].current)
       return
@@ -809,8 +813,8 @@ function RiskForm({ risk, onCancel, onSaved }: { risk: RiskDto; onCancel: () => 
         <Select label="Likelihood" value={v.likelihood} onChange={set('likelihood')} options={LEVELS.map((l) => ({ value: l, label: l }))} autoFocus />
         <Select label="Harm" value={v.harm} onChange={set('harm')} options={LEVELS.map((l) => ({ value: l, label: l }))} />
         <Select label="Status" value={v.status} onChange={set('status')} options={statuses.map((s) => ({ value: s, label: s }))} />
-        <DateField ref={dateFields.lastTest} label="Last correction test" value={v.lastTest} onChange={set('lastTest')} prefix={id} field="lastTest" message={shown.lastTest} />
-        <DateField ref={dateFields.reviewDate} label="Review date" value={v.reviewDate} onChange={set('reviewDate')} prefix={id} field="reviewDate" message={shown.reviewDate} />
+        <DateField ref={dateFields.lastTest} label="Last correction test" value={v.lastTest} max={meta.currentDate} onChange={set('lastTest')} prefix={id} field="lastTest" message={shown.lastTest} />
+        <DateField ref={dateFields.reviewDate} label="Review date" value={v.reviewDate} min={v.lastTest || undefined} onChange={set('reviewDate')} prefix={id} field="reviewDate" message={shown.reviewDate} />
       </div>
       <FormError message={nothing} className="mt-4" />
       <div className="mt-4 flex flex-wrap gap-2">
@@ -825,10 +829,12 @@ function RiskForm({ risk, onCancel, onSaved }: { risk: RiskDto; onCancel: () => 
   )
 }
 
-/** A required date in the risk editor, with its message under it while it is missing. */
+/** A required date in the risk editor, with its message under it while it is missing or impossible. */
 function DateField({
   label,
   value,
+  min,
+  max,
   onChange,
   prefix,
   field,
@@ -837,6 +843,8 @@ function DateField({
 }: {
   label: string
   value: string
+  min?: string
+  max?: string
   onChange: (v: string) => void
   prefix: string
   field: string
@@ -848,7 +856,7 @@ function DateField({
     <div>
       <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
         {label}
-        <input ref={ref} type="date" value={value} onChange={(e) => onChange(e.target.value)} required className={cx(INPUT, 'h-11 sm:h-10')} {...invalidProps(prefix, field, message)} />
+        <input ref={ref} type="date" value={value} min={min} max={max} onChange={(e) => onChange(e.target.value)} required className={cx(INPUT, 'h-11 sm:h-10')} {...invalidProps(prefix, field, message)} />
       </label>
       <FieldError prefix={prefix} field={field} message={message} alert />
     </div>

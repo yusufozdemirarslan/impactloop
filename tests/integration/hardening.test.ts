@@ -35,6 +35,8 @@ describe('logging the same intervention twice', () => {
     expect(again.status).toBe(409)
     expect(again.json.error).toMatch(/Team G already has this intervention starting October 19, 2026/)
     expect(again.json.error).toContain(first.json.created[0].id)
+    // The entry it duplicates comes apart from the sentence too, so the Log form can link to it (B22).
+    expect(again.json).toMatchObject({ code: 'DUPLICATE', interventionId: first.json.created[0].id })
     expect((await manager.post('/api/interventions', form({ startDate: '2026-10-12' }))).status).toBe(201)
   })
 

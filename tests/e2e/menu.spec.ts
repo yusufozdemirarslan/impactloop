@@ -86,6 +86,40 @@ test('a category chosen in a stale tab is refused, and that tab then shows the e
   await expect(page.getByRole('status').filter({ hasText: `Undone: ${name} on ${team} is no longer categorized as Coaching.` })).toBeVisible()
 })
 
+test('an option edit saved in a stale tab is refused, and that tab keeps what was typed and says why (B08)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  const stale = await page.context().newPage()
+  await page.goto('/menu')
+  await stale.goto('/menu')
+  // The other tab opens the editor first, while Coaching is as it was.
+  await stale.getByRole('button', { name: 'Edit Coaching' }).click()
+  const original = await stale.getByLabel('What the team does').inputValue()
+  const row = (p: Page) => p.getByRole('row').filter({ has: p.getByText('Coaching', { exact: true }) })
+  try {
+    // This tab saves a change meanwhile.
+    await page.getByRole('button', { name: 'Edit Coaching' }).click()
+    await page.getByLabel('What the team does').fill(`${original} Saved in this tab.`)
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Coaching updated.' })).toBeVisible()
+    // The stale tab's save is refused: its text stays in the editor, with the reason.
+    await stale.getByLabel('What the team does').fill(`${original} Saved in the stale tab.`)
+    await stale.getByRole('button', { name: 'Save changes' }).click()
+    await expect(stale.getByRole('alert')).toHaveText('Coaching changed meanwhile, in another tab or by someone else. Reload the page to see it as it is now.')
+    await expect(stale.getByLabel('What the team does')).toHaveValue(`${original} Saved in the stale tab.`)
+    // Its list loads again, so Cancel shows Coaching as it is now: the change saved first stands.
+    await stale.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(row(stale)).toContainText(`${original} Saved in this tab.`)
+    await page.reload()
+    await expect(row(page)).toContainText(`${original} Saved in this tab.`)
+  } finally {
+    await stale.close()
+    // Coaching as it was, for the tests that follow.
+    const { menu } = (await (await page.request.get('/api/menu')).json()) as { menu: { id: number; type: string }[] }
+    const coaching = menu.find((m) => m.type === 'Coaching')!
+    expect((await page.request.patch(`/api/menu/${coaching.id}`, { data: { description: original } })).status()).toBe(200)
+  }
+})
+
 test('Add option shows one problem at a time, under its field, which takes focus and reads it (A11Y-07)', async ({ page }) => {
   await signIn(page, 'jordan')
   await page.goto('/menu')

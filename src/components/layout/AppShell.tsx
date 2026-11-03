@@ -160,10 +160,12 @@ function useMenu() {
 }
 
 function Notices() {
-  const { user } = useAuth()
+  const { user, meta } = useAuth()
   const { open, setOpen, ref, button, onBlur } = useMenu()
   const { pathname } = useLocation()
-  const { data, error, loading, reload } = useApi<NotificationsDto>(`/notifications?at=${encodeURIComponent(pathname)}`)
+  // Loaded again on every page and whenever the data's revision moves on, as when Administration adds a quarter or resets
+  // the data and reloads the metadata, so the list holds the notice that step sends without a page change (B19).
+  const { data, error, loading, reload } = useApi<NotificationsDto>(`/notifications?at=${encodeURIComponent(pathname)}&rev=${meta.dataRevision}`)
   const unread = data?.unread ?? 0
   // Try again gives way to the loading list, so focus that fell to the page goes back to the bell once the list has
   // loaded, or failed again (UX-14).

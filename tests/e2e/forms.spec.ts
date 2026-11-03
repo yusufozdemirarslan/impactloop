@@ -4,6 +4,7 @@
 // offer no earlier entries and mark no spelling (UX-19). Saves are answered by the test itself and questions are never
 // sent, so nothing reaches the database or the model.
 import type { Page } from '@playwright/test'
+import type { MetaDto } from '../../shared/api'
 import { allowed, expect, signIn, test } from './fixtures'
 import { serveDraftSummary, storeAnswer } from './helpers'
 
@@ -54,6 +55,13 @@ test('fields for names and addresses offer no earlier entries, mark no spelling 
   await expect(search).toHaveAttribute('autocomplete', 'off')
   await expect(search).toHaveAttribute('spellcheck', 'false')
   await expect(search).not.toHaveAttribute('name')
+  // Correct on an "Other" entry: its name, as the Log form's short name (K5).
+  await page.goto('/interventions/IL-1068')
+  await page.getByRole('button', { name: 'Correct', exact: true }).click()
+  const otherName = page.getByRole('textbox', { name: 'Name', exact: true })
+  await expect(otherName).toHaveAttribute('autocomplete', 'off')
+  await expect(otherName).toHaveAttribute('spellcheck', 'false')
+  await expect(otherName).not.toHaveAttribute('name')
   await page.goto('/log')
   await page.getByRole('radio', { name: /^Other/ }).check()
   for (const field of [page.getByRole('searchbox', { name: 'Find a team' }), page.getByRole('textbox', { name: /^Short name/ })]) {
@@ -257,6 +265,129 @@ test('the risk editor says when nothing changed, shows a missing date at its fie
   expect(saves).toEqual([{ path: `/api/risks/${id}`, body: { reviewDate: '2027-03-31' } }])
 })
 
+test('the risk editor shows a correction test after the current date, or a review before it, at the field (B11)', async ({ page }) => {
+  const saves: unknown[] = []
+  await page.route('**/api/risks/*', (route) => {
+    saves.push(route.request().postDataJSON())
+    return route.fulfill({ json: {} })
+  })
+  await signIn(page, 'morgan')
+  await page.getByRole('tab', { name: /^Risk register/ }).click()
+  const name = await firstEdit(page, 'main table')
+  await page.getByRole('button', { name, exact: true }).click()
+  const last = page.getByLabel('Last correction test')
+  const review = page.getByLabel('Review date')
+  const lastTest = await last.inputValue()
+  // The pickers stop at the current date, and the review at the last test.
+  await expect(last).toHaveAttribute('max', '2026-10-26')
+  await expect(review).toHaveAttribute('min', lastTest)
+  await last.fill('2027-05-01')
+  await review.fill('2027-06-30')
+  await review.press('Enter')
+  await expect(last).toBeFocused()
+  await expect(last).toHaveAttribute('aria-invalid', 'true')
+  await expect(last).toHaveAccessibleDescription('The last correction test cannot be after the current date (October 26, 2026).')
+  // Fixed, its message goes; a review before the last test is the review date's problem.
+  await last.fill(lastTest)
+  await expect(last).not.toHaveAttribute('aria-invalid')
+  await review.fill('2026-01-01')
+  await review.press('Enter')
+  await expect(review).toBeFocused()
+  await expect(review).toHaveAttribute('aria-invalid', 'true')
+  await expect(review).toHaveAccessibleDescription('The review date cannot be before the last correction test.')
+  expect(saves).toEqual([])
+  await review.fill('2027-01-15')
+  await review.press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: /^R-\d+ updated\.$/ })).toBeVisible()
+  expect(saves).toEqual([{ reviewDate: '2027-01-15' }])
+})
+
+test('the menu editor says when nothing changed and stays open, and saves a change over the option as it opened (B23, B08)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  const saves: unknown[] = []
+  await page.route(/\/api\/menu\/\d+$/, (route) => {
+    saves.push(route.request().postDataJSON())
+    return route.fulfill({ json: {} })
+  })
+  await page.goto('/menu')
+  await page.getByRole('button', { name: 'Edit Coaching' }).click()
+  const does = page.getByLabel('What the team does')
+  const save = page.getByRole('button', { name: 'Save changes' })
+  await expect(does).toBeFocused()
+  // Unchanged, Save changes says there is nothing to save, and the editor stays open with focus on it.
+  await save.click()
+  await expect(page.getByRole('alert')).toHaveText('Nothing to save yet: change at least one field.')
+  await expect(save).toBeFocused()
+  expect(saves).toEqual([])
+  // A change takes the message away, and is saved with the value the form opened with.
+  const original = await does.inputValue()
+  await does.fill(`${original} Edited by a test.`)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await save.click()
+  await expect(page.getByRole('status').filter({ hasText: 'Coaching updated.' })).toBeVisible()
+  expect(saves).toEqual([{ description: `${original} Edited by a test.`, from: { description: original } }])
+})
+
+test('a duplicate the server refuses on Log links to the entry it duplicates, and its message takes focus (B22)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  allowed.statuses.add('409 /api/interventions')
+  const posts: unknown[] = []
+  // The server's refusal, given here, so nothing is logged.
+  await page.route('**/api/interventions', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    posts.push(route.request().postDataJSON())
+    return route.fulfill({ status: 409, json: { error: 'Team G already has this intervention starting October 26, 2026 (IL-0995). Open it to correct it instead.', code: 'DUPLICATE', interventionId: 'IL-0995' } })
+  })
+  await page.goto('/log')
+  await page.getByRole('radio', { name: /^Recognition routine/ }).check()
+  await page.getByRole('searchbox', { name: 'Find a team' }).fill('Team G')
+  await page.getByRole('group', { name: /^Teams/ }).getByRole('button', { name: 'Team G', exact: true }).click()
+  await page.getByRole('button', { name: 'Save intervention' }).click()
+  // Save was busy, so focus fell to the page: the message takes it, and its link to the entry is next.
+  const refused = page.getByRole('alert')
+  await expect(refused).toBeFocused()
+  await expect(refused).toContainText('Team G already has this intervention starting October 26, 2026 (IL-0995).')
+  const open = refused.getByRole('link', { name: 'Open IL-0995' })
+  await expect(open).toHaveAttribute('href', '/interventions/IL-0995')
+  await page.keyboard.press('Tab')
+  await expect(open).toBeFocused()
+  expect(posts).toHaveLength(1)
+})
+
+test('an option retired since Log opened is named and no longer offered, and the rest of the form stays (B12)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  allowed.statuses.add('400 /api/interventions')
+  // The menu as the server has it, with Coaching retired once the save below is refused, as when another tab retires it.
+  let retired = false
+  await page.route('**/api/meta', async (route) => {
+    const response = await route.fetch()
+    const meta = (await response.json()) as MetaDto
+    await route.fulfill({ response, json: retired ? { ...meta, menu: meta.menu.map((m) => (m.type === 'Coaching' ? { ...m, status: 'Retired' } : m)) } : meta })
+  })
+  await page.route('**/api/interventions', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    retired = true
+    return route.fulfill({ status: 400, json: { error: 'Coaching was retired, so teams can no longer log it. Choose another option or Other.', code: 'OPTION_INACTIVE' } })
+  })
+  await page.goto('/log')
+  await page.getByRole('radio', { name: /^Coaching/ }).check()
+  await page.getByRole('searchbox', { name: 'Find a team' }).fill('Team H')
+  const team = page.getByRole('group', { name: /^Teams/ }).getByRole('button', { name: 'Team H', exact: true })
+  await team.click()
+  await page.getByRole('button', { name: 'Save intervention' }).click()
+  const refused = page.getByRole('alert')
+  await expect(refused).toBeFocused()
+  await expect(refused).toHaveText('Coaching was retired, so teams can no longer log it. Choose another option or Other.')
+  // The form loads the menu again: Coaching is no longer offered, and the team chosen stays chosen.
+  await expect(page.getByRole('radio', { name: /^Coaching/ })).toHaveCount(0)
+  await expect(team).toHaveAttribute('aria-pressed', 'true')
+  // Saved again without another choice, the intervention field has the problem.
+  await page.getByRole('button', { name: 'Save intervention' }).click()
+  const first = page.getByRole('radio').first()
+  await expect(first).toBeFocused()
+  await expect(first).toHaveAccessibleDescription('Coaching can no longer be logged. Choose another option or Other.')
+})
+
 test('Save correction says when nothing changed, a cleared start date is the date’s problem, and a refused save focuses its message (UX-06, A11Y-07)', async ({ page }) => {
   await signIn(page, 'jordan')
   const patches: unknown[] = []
@@ -274,6 +405,9 @@ test('Save correction says when nothing changed, a cleared start date is the dat
   await save.click()
   await expect(page.getByRole('alert')).toHaveText('Nothing to save yet: change at least one field.')
   const start = page.getByLabel('Start date')
+  // The Log form's limits: a year before the day IL-1042 was logged (January 8, 2026), and 90 days ahead (B05).
+  await expect(start).toHaveAttribute('min', '2025-01-08')
+  await expect(start).toHaveAttribute('max', '2027-01-24')
   await start.fill('')
   await save.click()
   await expect(start).toBeFocused()

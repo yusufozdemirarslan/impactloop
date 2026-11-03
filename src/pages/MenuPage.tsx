@@ -100,7 +100,16 @@ export default function MenuPage() {
                   </div>
                 </Card>
               )}
-              <Options menu={data.menu} canEdit={canEdit} onChanged={menuChanged} onAdd={() => setAdding(true)} />
+              <Options
+                menu={data.menu}
+                canEdit={canEdit}
+                onChanged={menuChanged}
+                onStale={() => {
+                  state.reload()
+                  reloadMeta()
+                }}
+                onAdd={() => setAdding(true)}
+              />
             </div>
             <OtherEntries
               entries={data.uncategorized}
@@ -118,7 +127,7 @@ export default function MenuPage() {
   )
 }
 
-function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit: boolean; onChanged: (message: string) => void; onAdd: () => void }) {
+function Options({ menu, canEdit, onChanged, onStale, onAdd }: { menu: Option[]; canEdit: boolean; onChanged: (message: string) => void; onStale: () => void; onAdd: () => void }) {
   const { meta } = useAuth()
   const toast = useToast()
   const [editing, setEditing] = useState<number | null>(null)
@@ -200,6 +209,7 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
                         setEditing(null)
                         onChanged(message)
                       }}
+                      onStale={onStale}
                     />
                   </td>
                 </tr>
@@ -252,35 +262,47 @@ function Options({ menu, canEdit, onChanged, onAdd }: { menu: Option[]; canEdit:
   )
 }
 
-/** Add a menu option, or edit one (its name stays fixed). With autoFocus, its first field takes focus when it opens. */
+/** The message for an edit that changes nothing (UX-06), as the risk editor and Correct say it. */
+const NOTHING_TO_SAVE = 'Nothing to save yet: change at least one field.'
+/** The fields an edit can change. */
+const EDITABLE = ['description', 'definitionOfDone', 'focusItem', 'outcome'] as const
+
+/**
+ * Add a menu option, or edit one (its name stays fixed). With autoFocus, its first field takes focus when it opens.
+ * onStale: an edit was refused because the option changed meanwhile.
+ */
 function OptionForm({
   option,
   taken = [],
   autoFocus = false,
   onCancel,
   onSaved,
+  onStale,
 }: {
   option?: Option
   taken?: string[]
   autoFocus?: boolean
   onCancel: () => void
   onSaved: (message: string) => void
+  onStale?: () => void
 }) {
   const { meta } = useAuth()
+  // The option as the form opened it. An edit is compared with it, and saved only while the option still holds it, so an
+  // edit from a stale tab never overwrites a change saved meanwhile (B08, as categorizing does, UX-11).
+  const [opened] = useState(option)
   const [type, setType] = useState('')
-  const [description, setDescription] = useState(option?.description ?? '')
-  const [definitionOfDone, setDefinitionOfDone] = useState(option?.definitionOfDone ?? '')
-  const [focusItem, setFocusItem] = useState<string>(option?.focusItem ?? '')
-  const [outcome, setOutcome] = useState(option?.outcome ?? '')
+  const [description, setDescription] = useState(opened?.description ?? '')
+  const [definitionOfDone, setDefinitionOfDone] = useState(opened?.definitionOfDone ?? '')
+  const [focusItem, setFocusItem] = useState<string>(opened?.focusItem ?? '')
+  const [outcome, setOutcome] = useState(opened?.outcome ?? '')
+  const fields = { description: description.trim(), definitionOfDone: definitionOfDone.trim(), focusItem, outcome }
+  const changed = opened ? EDITABLE.filter((k) => fields[k] !== opened[k]) : []
   // A field changed from what the form opened with (an option's own values, or empty) asks before the page changes, until
   // the option is saved (UX-03).
-  useUnsavedChanges(
-    type.trim() !== '' ||
-      description.trim() !== (option?.description ?? '') ||
-      definitionOfDone.trim() !== (option?.definitionOfDone ?? '') ||
-      focusItem !== (option?.focusItem ?? '') ||
-      outcome !== (option?.outcome ?? ''),
-  )
+  useUnsavedChanges(type.trim() !== '' || (opened ? changed.length > 0 : EDITABLE.some((k) => fields[k] !== '')))
+  // Once Save changes has been pressed, an edit that changes nothing says so, checked again as the form changes (UX-06,
+  // B23), as the library and risk editors do.
+  const [checked, setChecked] = useState(false)
   // The field whose problem the last save found: its message shows under it until that field is fixed (A11Y-07).
   const [problemAt, setProblemAt] = useState<OptionField | null>(null)
   // What the server said about the last save.
@@ -304,7 +326,7 @@ function OptionForm({
   const check = (field: OptionField): string | null => {
     if (field === 'name') {
       // An edited option keeps its name.
-      if (option) return null
+      if (opened) return null
       const name = type.trim()
       if (name.length < 3 || name.length > 60) return 'Give the option a name of 3 to 60 characters.'
       if (name.toLowerCase() === 'other') return '“Other” is always available, so it cannot be added.'
@@ -325,10 +347,13 @@ function OptionForm({
   // One message at a time: the field the last save found, checked again as it changes, so the message goes once it is fixed.
   const message = problemAt ? check(problemAt) : null
   const messageAt = (field: OptionField) => (problemAt === field ? message : null)
+  // A problem no one field holds, by the buttons: what the server said, or else an edit that changes nothing.
+  const formMessage = error ?? (checked && opened && !changed.length && !OPTION_FIELDS.some((f) => check(f)) ? NOTHING_TO_SAVE : null)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    setChecked(true)
     // The first field in form order with a problem shows its message and takes focus.
     const first = OPTION_FIELDS.find((f) => check(f)) ?? null
     setProblemAt(first)
@@ -336,20 +361,16 @@ function OptionForm({
       focusAfterRender(() => controls[first].current)
       return
     }
-    const fields = { description: description.trim(), definitionOfDone: definitionOfDone.trim(), focusItem, outcome }
-    const changes: Partial<typeof fields> = {}
-    if (option) {
-      if (fields.description !== option.description) changes.description = fields.description
-      if (fields.definitionOfDone !== option.definitionOfDone) changes.definitionOfDone = fields.definitionOfDone
-      if (fields.focusItem !== option.focusItem) changes.focusItem = fields.focusItem
-      if (fields.outcome !== option.outcome) changes.outcome = fields.outcome
-      if (!Object.keys(changes).length) return onCancel()
-    }
+    // Save changes stays enabled: an edit that changes nothing says so by the buttons, and the editor stays open (B23).
+    if (opened && !changed.length) return
     setSaving(true)
     try {
-      if (option) {
-        await api(`/menu/${option.id}`, { method: 'PATCH', body: changes })
-        onSaved(`${option.type} updated.`)
+      if (opened) {
+        // Only the changed fields, each with the value the form opened with.
+        const changes = Object.fromEntries(changed.map((k) => [k, fields[k]]))
+        const from = Object.fromEntries(changed.map((k) => [k, opened[k]]))
+        await api(`/menu/${opened.id}`, { method: 'PATCH', body: { ...changes, from } })
+        onSaved(`${opened.type} updated.`)
       } else {
         await api('/menu', { body: { type: type.trim(), ...fields } })
         onSaved(`${type.trim()} added. Teams can log it now.`)
@@ -357,12 +378,15 @@ function OptionForm({
     } catch (err) {
       setError(errorText(err, 'The server could not be reached. Check your connection and try again.'))
       setSaving(false)
+      // The option changed meanwhile (B08): the form keeps what was typed and says so, and the list loads again, so Cancel
+      // shows the option as it is now.
+      if (opened && err instanceof ApiError && err.status === 409) onStale?.()
     }
   }
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
-      {!option && (
+      {!opened && (
         <div className="max-w-md">
           <label className="block">
             <span className={labelCls}>Name</span>
@@ -393,7 +417,7 @@ function OptionForm({
               maxLength={300}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              autoFocus={autoFocus && !!option}
+              autoFocus={autoFocus && !!opened}
               className={cx(control, 'py-2')}
               {...invalidProps(id, 'description', messageAt('description'))}
             />
@@ -452,12 +476,12 @@ function OptionForm({
           <FieldError prefix={id} field="outcome" message={messageAt('outcome')} alert />
         </div>
       </div>
-      {/* The server's answer to a save; the form's own checks show at their fields. */}
-      {error && <Alert>{error}</Alert>}
+      {/* The server's answer to a save, or an edit that changes nothing; the form's own checks show at their fields. */}
+      {formMessage && <Alert>{formMessage}</Alert>}
       <div className="flex flex-wrap gap-3">
         <Button ref={submitButton} type="submit" disabled={saving}>
           {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-          {option ? 'Save changes' : 'Add option'}
+          {opened ? 'Save changes' : 'Add option'}
         </Button>
         <Button variant="ghost" onClick={onCancel} disabled={saving}>
           Cancel

@@ -109,10 +109,16 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
   }
 
   const sameUnits = data.summaries.every((x) => x.units.join() === data.summaries[0].units.join())
-  const optionLabel = (x: SummaryDto) =>
+  const plainLabel = (x: SummaryDto) =>
     [x.quarterLabel, sameUnits ? null : andList(x.units), x.status === 'Approved' ? `approved ${shortDay(x.approvedAt)}` : `draft, ${shortDay(x.createdAt)}`]
       .filter(Boolean)
       .join(' · ')
+  // Summaries that would read alike (one quarter and units, approved or requested on the same day) are versions of one
+  // summary, numbered in the order they were requested, so each option says which one it is (B10).
+  const optionLabel = (x: SummaryDto) => {
+    const alike = data.summaries.filter((y) => plainLabel(y) === plainLabel(x)).sort((a, b) => a.id - b.id)
+    return alike.length > 1 ? `${plainLabel(x)} · version ${alike.indexOf(x) + 1} of ${alike.length}` : plainLabel(x)
+  }
 
   const left = (
     <>

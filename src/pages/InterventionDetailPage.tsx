@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleMinus, CircleX, EyeOff, LoaderCircle } from 'lucide-react'
-import { LOCK_DAYS, MAX_FUTURE_START_DAYS, OTHER_NAME_PATTERN, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
+import { LOCK_DAYS, MAX_FUTURE_START_DAYS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, formatShortDate, plural } from '../lib/format'
 import { logLink, type LogLinkState } from '../lib/logLink'
@@ -533,10 +533,12 @@ function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: 
           <div>
             <label className={fieldClass}>
               Start date
+              {/* The Log form's limits, the earliest as of the day this entry was logged; the server enforces both (B05). */}
               <input
                 ref={dateField}
                 type="date"
                 value={startDate}
+                min={addDays(iv.loggedDate, -MAX_PAST_START_DAYS)}
                 max={addDays(meta.currentDate, MAX_FUTURE_START_DAYS)}
                 onChange={(e) => setStartDate(e.target.value)}
                 className={inputClass}
@@ -557,8 +559,10 @@ function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: 
                   value={otherName}
                   maxLength={60}
                   onChange={(e) => setOtherName(e.target.value)}
-                  // The entry's own name: nothing for the browser to offer from earlier forms (UX-19).
+                  // The entry's own name: nothing for the browser to offer from earlier forms or mark as misspelled, as on
+                  // the Log form (UX-19, K5).
                   autoComplete="off"
+                  spellCheck={false}
                   className={inputClass}
                   {...invalidProps(id, 'name', shown.name)}
                 />

@@ -7,7 +7,7 @@ import { quarterById } from '../../shared/calendar'
 import { parseCsv } from '../data/csv'
 import { LOAD_CHECKS, checkTable, type BundleManifest, type CheckResult } from '../data/contract'
 import { CURRENT_DATE } from '../data/generator'
-import type { Services } from '.'
+import type { NoticeKind, Services } from '.'
 import { appNow, onAppDate } from './clock'
 import { seedExampleSummary, seedMenu, seedOriginalData, surveyRecord, weekRecord } from './seed'
 
@@ -102,6 +102,13 @@ export async function addNextQuarter(s: Services, userId: number, dirOverride?: 
   return { ok: true as const, quarter: next.id, label: q.label, currentDate: q.arrives, checks: results }
 }
 
+/**
+ * The notices about what a reset removes: added quarters, interventions logged since and approved leadership summaries.
+ * They go with it, so no bell keeps a quarter's arrival dated after the restored current date, or a logged entry whose id
+ * a new entry takes again (B19). Notices about Ask answers and their reviews, which a reset keeps, stay.
+ */
+export const RESET_REMOVES = ['quarter', 'logged', 'summary'] as const satisfies readonly NoticeKind[]
+
 /** Restores the original data, with the example leadership summary outside tests (R-08). Keeps accounts, the risk register, test reports and audit logs. */
 export async function resetData(s: Services, userId: number) {
   await s.db.$transaction(async (tx) => {
@@ -112,6 +119,7 @@ export async function resetData(s: Services, userId: number) {
     await tx.teamQuarter.deleteMany()
     await tx.leadershipSummary.deleteMany()
     await tx.menuOption.deleteMany()
+    await tx.notification.deleteMany({ where: { kind: { in: [...RESET_REMOVES] } } })
     await tx.quarter.updateMany({ data: { loaded: false, loadedAt: null } })
     await tx.quarter.updateMany({ where: { id: { lte: '2026Q3' } }, data: { loaded: true } })
     await tx.appState.update({ where: { id: 1 }, data: { currentDate: CURRENT_DATE, loadedThrough: '2026Q3', dataRevision: { increment: 1 } } })

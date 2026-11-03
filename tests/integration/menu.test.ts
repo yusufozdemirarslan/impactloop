@@ -214,6 +214,29 @@ describe('FR-01 intervention menu', () => {
     expect((await menu()).menu).toEqual(before)
   })
 
+  it('saves an edit only over the fields as its screen showed them, so a stale tab never overwrites a change saved meanwhile (B08)', async () => {
+    const id = await optionId('Coaching')
+    const original = (await menu()).menu.find((m) => m.id === id)!
+    try {
+      const a = await hrbp.patch(`/api/menu/${id}`, { description: 'A monthly development conversation (edited in tab A).', from: { description: original.description } })
+      expect(a.status).toBe(200)
+      // Tab B opened the option before tab A saved, and changes the same field.
+      const b = await hrbp.patch(`/api/menu/${id}`, { description: 'A monthly development conversation (edited in tab B).', from: { description: original.description } })
+      expect(b.status).toBe(409)
+      expect(b.json.error).toBe('Coaching changed meanwhile, in another tab or by someone else. Reload the page to see it as it is now.')
+      expect((await menu()).menu.find((m) => m.id === id)).toMatchObject({ description: 'A monthly development conversation (edited in tab A).', outcome: original.outcome })
+      // A field tab A left alone saves over the value both tabs showed, and keeps tab A's change.
+      const c = await hrbp.patch(`/api/menu/${id}`, { outcome: 'productivity', from: { outcome: original.outcome } })
+      expect(c.status).toBe(200)
+      expect(c.json).toMatchObject({ description: 'A monthly development conversation (edited in tab A).', outcome: 'productivity' })
+      // Anything but the fields' values is refused outright.
+      expect((await hrbp.patch(`/api/menu/${id}`, { outcome: 'csat', from: 'stale' })).status).toBe(400)
+    } finally {
+      const { description, focusItem, outcome } = original
+      expect((await hrbp.patch(`/api/menu/${id}`, { description, focusItem, outcome })).status).toBe(200)
+    }
+  })
+
   it('rejects unknown options and invalid edits, and keeps each option’s name', async () => {
     const id = await optionId('Recognition routine')
     expect((await hrbp.patch('/api/menu/99999', { status: 'Retired' })).status).toBe(404)

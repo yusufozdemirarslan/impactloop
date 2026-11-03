@@ -492,6 +492,30 @@ describe('FR-24 risk register', () => {
     }
     expect((await c.reviewer.get('/api/risks')).json.risks[0]).toMatchObject({ id: 'R-01', likelihood: 'Medium', status: 'Monitored' })
   })
+
+  it('refuses a correction test after the current date, a review before the last test and dates that do not exist (B11)', async () => {
+    const risk = async () => (await c.reviewer.get('/api/risks')).json.risks.find((x: { id: string }) => x.id === 'R-02')
+    const before = await risk()
+    expect(before).toMatchObject({ lastTest: '2026-10-20', reviewDate: '2026-12-15' })
+    const cases: [Record<string, string>, string][] = [
+      [{ lastTest: '2027-05-01', reviewDate: '2027-06-30' }, 'The last correction test cannot be after the current date (October 26, 2026).'],
+      [{ lastTest: '2026-10-27' }, 'The last correction test cannot be after the current date (October 26, 2026).'],
+      [{ lastTest: '2026-10-20', reviewDate: '2026-01-01' }, 'The review date cannot be before the last correction test.'],
+      [{ reviewDate: '2026-10-19' }, 'The review date cannot be before the last correction test.'],
+      [{ lastTest: '2026-12-16' }, 'The last correction test cannot be after the current date (October 26, 2026).'],
+    ]
+    for (const [body, error] of cases) {
+      const r = await c.reviewer.patch('/api/risks/R-02', body)
+      expect(r.status, JSON.stringify(body)).toBe(400)
+      expect(r.json.error, JSON.stringify(body)).toBe(error)
+    }
+    for (const body of [{ lastTest: '2026-02-31' }, { reviewDate: '2026-13-01' }]) expect((await c.reviewer.patch('/api/risks/R-02', body)).status, JSON.stringify(body)).toBe(400)
+    expect(await risk()).toEqual(before)
+    // A test on the current date, reviewed the same day, is fine.
+    const ok = await c.reviewer.patch('/api/risks/R-02', { lastTest: '2026-10-26', reviewDate: '2026-10-26' })
+    expect(ok.status).toBe(200)
+    expect(ok.json).toMatchObject({ lastTest: '2026-10-26', reviewDate: '2026-10-26' })
+  })
 })
 
 describe('FR-24 reviewer modes', () => {

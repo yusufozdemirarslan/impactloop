@@ -4,7 +4,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { quarterById } from '../../shared/calendar'
 import { addDays, daysBetween, formatDate, isIsoDate } from '../../shared/dates'
-import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, measureName, type ItemId } from '../../shared/domain'
+import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, measureName, type ItemId } from '../../shared/domain'
 import { requireRole, type AuthUser } from '../auth'
 import { isLate } from '../analysis/checkins'
 import { combineVerdictDates, NO_VERDICT_DATE, planQuarters, requiredAfter, typeLabel } from '../analysis/engine'
@@ -149,10 +149,13 @@ export function writeRoutes(s: Services) {
     const scope = await s.scope(user)
     for (const t of b.teamIds) if (!scope.teamIds.has(t)) return void res.status(403).json({ error: `Team ${t} is outside your scope.` })
     const menu = await s.db.menuOption.findUnique({ where: { type: b.type } })
-    if (b.type !== 'Other' && (!menu || menu.status !== 'Active')) return void res.status(400).json({ error: 'Choose an active menu option or Other.' })
+    // An option retired since the form opened is named, and the code tells the form to load the menu again, so it stops
+    // offering the option and keeps everything else (B12).
+    if (b.type !== 'Other' && (!menu || menu.status !== 'Active'))
+      return void res.status(400).json({ error: menu ? `${menu.type} was retired, so teams can no longer log it. Choose another option or Other.` : 'Choose an active menu option or Other.', code: 'OPTION_INACTIVE' })
     if (b.type === 'Other' && !b.otherName) return void res.status(400).json({ error: 'Give the "Other" entry a short name.' })
     if (daysBetween(st.currentDate, b.startDate) > MAX_FUTURE_START_DAYS) return void res.status(400).json({ error: 'The start date can be at most 90 days ahead.' })
-    if (daysBetween(b.startDate, st.currentDate) > 365) return void res.status(400).json({ error: 'The start date can be at most a year in the past.' })
+    if (daysBetween(b.startDate, st.currentDate) > MAX_PAST_START_DAYS) return void res.status(400).json({ error: 'The start date can be at most a year in the past.' })
     const loaded = new Set((await s.db.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
     let created: { id: string; teamId: string; earliestVerdictDate: string | null }[] = []
     for (let attempt = 1; ; attempt++) {
@@ -194,7 +197,8 @@ export function writeRoutes(s: Services) {
         })
         break
       } catch (e) {
-        if (e instanceof Duplicate) return void res.status(409).json({ error: `Team ${e.teamId} already has this intervention starting ${formatDate(b.startDate)} (${e.id}). Open it to correct it instead.` })
+        // The entry's id comes apart from the sentence too, so the form can link to it (B22).
+        if (e instanceof Duplicate) return void res.status(409).json({ error: `Team ${e.teamId} already has this intervention starting ${formatDate(b.startDate)} (${e.id}). Open it to correct it instead.`, code: 'DUPLICATE', interventionId: e.id })
         // Two saves at the same moment can pick the same next id: try again, and the check above then sees the other save.
         if (attempt < 4 && (e as { code?: string }).code === 'P2002') continue
         throw e
@@ -230,6 +234,9 @@ export function writeRoutes(s: Services) {
     const st = await s.data.state()
     const b = parsed.data
     if (b.startDate && daysBetween(st.currentDate, b.startDate) > MAX_FUTURE_START_DAYS) return void res.status(400).json({ error: 'The start date can be at most 90 days ahead.' })
+    // The Log form's limit as of the day the entry was logged, so a correction never gives it a start the form would have
+    // refused, such as one years before the data (B05).
+    if (b.startDate && daysBetween(b.startDate, iv.loggedDate) > MAX_PAST_START_DAYS) return void res.status(400).json({ error: `The start date can be at most a year before this intervention was logged (${formatDate(iv.loggedDate)}).` })
     if (b.otherName && iv.type !== 'Other') return void res.status(400).json({ error: 'Only "Other" entries have a name.' })
     // Changes more than 14 days after logging never alter what is assessed (FR-03).
     const locked = daysBetween(iv.loggedDate, st.currentDate) > LOCK_DAYS
@@ -442,13 +449,20 @@ export function writeRoutes(s: Services) {
     const id = Number(req.params.id)
     const existing = Number.isInteger(id) ? await s.db.menuOption.findUnique({ where: { id } }) : null
     if (!existing) return void res.status(404).json({ error: 'No menu option with that id.' })
-    const parsed = menuBody.partial().extend({ status: z.enum(['Active', 'Retired']).optional() }).safeParse(req.body)
+    // `from`: the fields a change edits as the screen showed them. A screen from before sends none, and its change is saved
+    // over whatever the option holds.
+    const shown = z.object({ description: z.string(), definitionOfDone: z.string(), focusItem: z.string(), outcome: z.string() }).partial()
+    const parsed = menuBody.partial().extend({ status: z.enum(['Active', 'Retired']).optional(), from: shown.optional() }).safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: plainError(parsed.error, 'Check the menu option.', MENU_FIELDS) })
-    const { type, ...rest } = parsed.data
+    const { type, from, ...rest } = parsed.data
     if (type !== undefined && type !== existing.type) return void res.status(400).json({ error: 'An option keeps its name, so past entries stay attached to it. Retire it and add a new option instead.' })
     if (!Object.keys(rest).length) return void res.status(400).json({ error: 'Change at least one field.' })
-    // Past entries keep their own focus item and outcome, so editing the menu never alters them.
-    const m = await s.db.menuOption.update({ where: { id }, data: { ...rest, updatedById: userOf(req).id } })
+    // Past entries keep their own focus item and outcome, so editing the menu never alters them. The change is saved only
+    // while each field still holds what the screen showed, so an edit from a stale tab never overwrites one saved
+    // meanwhile, in another tab or by someone else (B08, as categorizing does, UX-11).
+    const { count } = await s.db.menuOption.updateMany({ where: { id, ...from }, data: { ...rest, updatedById: userOf(req).id } })
+    if (!count) return void res.status(409).json({ error: `${existing.type} changed meanwhile, in another tab or by someone else. Reload the page to see it as it is now.` })
+    const m = await s.db.menuOption.findUniqueOrThrow({ where: { id } })
     await s.audit(userOf(req).id, parsed.data.status === 'Retired' ? 'retire menu option' : 'edit menu option', m.type)
     res.json(m)
   })

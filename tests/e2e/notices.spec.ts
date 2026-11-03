@@ -54,6 +54,40 @@ test('the bell counts one unread notice in the singular, and each notice that op
   await expect(page.getByText('Notices', { exact: true })).toHaveCount(0)
 })
 
+test('after a reset on Administration the bell lists its notice without a page change (B19)', async ({ page }) => {
+  await signIn(page, 'riley')
+  // The reset, its notice and the data's new revision are served here, so the data stays as it is.
+  let reset = false
+  const notice: NotificationsDto['notifications'][number] = { id: 9104, kind: 'reset', text: 'The data was reset to the original synthetic data.', link: '/admin', createdAt: AT, readAt: null }
+  await page.route(
+    (url) => url.pathname === '/api/notifications',
+    (route) => route.fulfill({ json: { notifications: reset ? [notice] : [], unread: reset ? 1 : 0 } satisfies NotificationsDto }),
+  )
+  await page.route(
+    (url) => url.pathname === '/api/notifications/read',
+    (route) => route.fulfill({ status: 204 }),
+  )
+  await page.route('**/api/meta', async (route) => {
+    const response = await route.fetch()
+    const meta = await response.json()
+    await route.fulfill({ response, json: { ...meta, dataRevision: meta.dataRevision + (reset ? 1 : 0) } })
+  })
+  await page.route('**/api/admin/reset', (route) => {
+    reset = true
+    return route.fulfill({ json: { ok: true, message: 'Original data restored. Accounts, the risk register, test reports and audit logs were kept.' } })
+  })
+  await page.goto('/admin')
+  const bell = page.getByRole('button', { name: BELL })
+  await expect(bell).toHaveAccessibleName('Notices')
+  await page.getByRole('button', { name: 'Reset data' }).click()
+  await page.getByRole('group', { name: 'Reset to the original data?' }).getByRole('button', { name: 'Reset data' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Original data restored.' })).toBeVisible()
+  // Still on Administration, the bell has the reset's notice.
+  await expect(bell).toHaveAccessibleName('1 unread notice')
+  await bell.click()
+  await expect(noticeLinks(page).filter({ hasText: 'The data was reset to the original synthetic data.' })).toHaveAttribute('href', '/admin')
+})
+
 test('the bell says while its notices load and when they could not, and Try again loads them (UX-14)', async ({ page }) => {
   await signIn(page, 'jordan')
   allowed.statuses.add('500 /api/notifications')

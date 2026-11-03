@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Loader2, PauseCircle, Search } from 'lucide-react'
-import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OWNERS, type MetaDto } from '../types'
+import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OWNERS, type MetaDto } from '../types'
 import { api, ApiError } from '../lib/api'
 import { formatDate } from '../lib/format'
 import { logPrefill } from '../lib/logLink'
@@ -65,9 +65,10 @@ const byName = (a: Team, b: Team) => a.name.localeCompare(b.name, 'en', { numeri
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 const joinWords = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 
-function Alert({ children }: { children: ReactNode }) {
+/** The summary by Save. One that holds the server's answer can take focus (`focusable`), as after a refused save. */
+function Alert({ children, focusable = false, ref }: { children: ReactNode; focusable?: boolean; ref?: Ref<HTMLParagraphElement> }) {
   return (
-    <p role="alert" className="flex items-start gap-2 border-l-3 border-danger px-4 py-3 text-sm text-danger">
+    <p ref={ref} role="alert" tabIndex={focusable ? -1 : undefined} className="flex items-start gap-2 border-l-3 border-danger px-4 py-3 text-sm text-danger">
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       {children}
     </p>
@@ -114,7 +115,7 @@ export default function LogInterventionPage() {
 }
 
 function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; onLogged: (logged: Logged) => void }) {
-  const { meta, user } = useAuth()
+  const { meta, user, reloadMeta } = useAuth()
   const toast = useToast()
   const [params] = useSearchParams()
   const { state: linkState } = useLocation()
@@ -122,7 +123,7 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const items = useMemo(() => meta.items.filter((i) => i.id !== 'Q00'), [meta.items])
   const today = meta.currentDate
   const maxStart = addDays(today, MAX_FUTURE_START_DAYS)
-  const minStart = addDays(today, -365)
+  const minStart = addDays(today, -MAX_PAST_START_DAYS)
 
   // R-11: the form opened; the server times the save from here (log_saved). The device is read once, so a rotated phone does not restart the clock.
   const [device] = useState(deviceKind)
@@ -152,8 +153,10 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const focusAfterRender = useFocusAfterRender()
   // After a Save finds a problem, every change re-checks the form, so a message clears as soon as its field is fixed (R-05).
   const [showProblems, setShowProblems] = useState(false)
-  // What the server said about the last Save (for example a duplicate). Only another Save can re-check it.
-  const [saveError, setSaveError] = useState<string | null>(null)
+  // What the server said about the last Save, and for a duplicate the entry it duplicates (B22). Only another Save can
+  // re-check it.
+  const [saveError, setSaveError] = useState<{ message: string; duplicateOf: string | null } | null>(null)
+  const alertRef = useRef<HTMLParagraphElement>(null)
   const [saving, setSaving] = useState(false)
   const [preview, setPreview] = useState<PreviewState>({ loading: false })
   const otherRef = useRef<HTMLInputElement>(null)
@@ -302,6 +305,8 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
     const p: Problems = {}
     const name = otherName.trim()
     if (!type) p.type = 'Choose an intervention.'
+    // An option retired since the form opened, which the menu loaded again after the server refused it no longer offers (B12).
+    else if (type !== OTHER && !menu.some((m) => m.type === type)) p.type = `${type} can no longer be logged. Choose another option or Other.`
     else if (type === OTHER && (name.length < 2 || name.length > 60)) p.other = 'Give the “Other” entry a short name of 2 to 60 characters.'
     else if (type === OTHER && !OTHER_NAME_PATTERN.test(name)) p.other = 'Use letters, numbers and simple punctuation only.'
     if (!teamIds.length) p.teams = multi ? 'Choose at least one team.' : 'Choose a team.'
@@ -316,7 +321,8 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
   const errors: Problems = showProblems ? problems() : {}
   const messages = FIELDS.flatMap((f) => errors[f] ?? [])
   // The summary by Save lists what is left to fix, in form order, or else what the server said.
-  const summary = messages.length > 1 ? `Check the form: ${messages.join(' ')}` : (messages[0] ?? saveError)
+  const summary = messages.length > 1 ? `Check the form: ${messages.join(' ')}` : (messages[0] ?? saveError?.message ?? null)
+  const duplicateOf = messages.length ? null : (saveError?.duplicateOf ?? null)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -337,8 +343,16 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
       })
       onLogged({ created: res.created, reason: res.reason ?? null, typeLabel: type === OTHER ? `Other: ${name}` : type })
     } catch (err) {
-      setSaveError(errorText(err, 'The server could not be reached. Check your connection and try again.'))
+      const body: Record<string, unknown> = err instanceof ApiError ? err.body : {}
+      setSaveError({
+        message: errorText(err, 'The server could not be reached. Check your connection and try again.'),
+        duplicateOf: body.code === 'DUPLICATE' && typeof body.interventionId === 'string' ? body.interventionId : null,
+      })
+      // The option was retired meanwhile: the menu is loaded again, so the form stops offering it and keeps the rest (B12).
+      if (body.code === 'OPTION_INACTIVE') reloadMeta()
       setSaving(false)
+      // Save was busy, so focus fell to the page: the server's message takes it, with a duplicate's link next (A11Y-07, B22).
+      focusAfterRender(() => alertRef.current)
     }
   }
 
@@ -625,7 +639,18 @@ function LogForm({ teams, multi, onLogged }: { teams: Team[]; multi: boolean; on
               )}
             </p>
           </div>
-          {summary && <Alert>{summary}</Alert>}
+          {summary && (
+            <Alert ref={alertRef} focusable={!!saveError}>
+              {duplicateOf ? (
+                // The entry it duplicates, to open and correct instead (B22).
+                <span>
+                  {summary} <TextLink to={`/interventions/${duplicateOf}`}>Open {duplicateOf}</TextLink>
+                </span>
+              ) : (
+                summary
+              )}
+            </Alert>
+          )}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
             <Button type="submit" size="lg" disabled={saving} className="w-full sm:w-auto">
               {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}

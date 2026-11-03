@@ -1,7 +1,8 @@
 // Human review (FR-22, FR-23), the risk register and reviewer modes (FR-24), playbook withdrawals.
 import { Router } from 'express'
 import { z } from 'zod'
-import { addDays, addWorkingDays, formatDate } from '../../shared/dates'
+import { addDays, addWorkingDays, formatDate, isIsoDate } from '../../shared/dates'
+import { riskDateProblems } from '../../shared/risks'
 import { requireRole } from '../auth'
 import { answerFacts, checkExplanation } from '../agent/check'
 import type { Services } from '../services'
@@ -118,6 +119,7 @@ export function reviewRoutes(s: Services) {
     const risk = await s.db.risk.findUnique({ where: { id: String(req.params.id) } })
     if (!risk) return void res.status(404).json({ error: 'No risk with that id.' })
     const level = z.enum(['Low', 'Medium', 'High'])
+    const date = z.string().refine(isIsoDate)
     const parsed = z
       .object({
         likelihood: level.optional(),
@@ -125,11 +127,16 @@ export function reviewRoutes(s: Services) {
         status: z.enum(['Monitored', 'Correction active', 'Closed']).optional(),
         correction: z.string().trim().min(5).max(300).optional(),
         signal: z.string().trim().min(5).max(300).optional(),
-        lastTest: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-        reviewDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        lastTest: date.optional(),
+        reviewDate: date.optional(),
       })
       .safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: 'Check the risk fields.' })
+    // A correction test that has happened by the app's date, and a review no earlier than it, by the rule the risk editor
+    // shows at its fields (B11).
+    const dates = riskDateProblems({ lastTest: parsed.data.lastTest ?? risk.lastTest, reviewDate: parsed.data.reviewDate ?? risk.reviewDate }, risk, (await s.data.state()).currentDate)
+    const problem = dates.lastTest ?? dates.reviewDate
+    if (problem) return void res.status(400).json({ error: problem })
     const updated = await s.db.risk.update({ where: { id: risk.id }, data: { ...parsed.data, updatedById: userOf(req).id } })
     await s.audit(userOf(req).id, 'update risk', risk.id, parsed.data)
     res.json(updated)

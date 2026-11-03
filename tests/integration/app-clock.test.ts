@@ -127,8 +127,11 @@ describe('UX-04 dates on the app clock', () => {
     for (const n of quarterNotices) expect(day(n.createdAt)).toBe(arrives)
     await app.as(EMAIL.leader)
     expect(day((await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.leader } })).lastLoginAt)).toBe(arrives)
+    // A notice a reset keeps, sent while the date is moved on, so it is dated after the date the reset goes back to.
+    await app.services.notify([adminId], 'ai-spend', "AI spending reached 80% of this month's US$100 limit.", '/admin')
 
-    // A reset moves the date back: its load and notices are dated on the original date, and still listed first.
+    // A reset moves the date back: its load and notices are dated on the original date, and still listed first, ahead of
+    // the kept notice dated later. The quarter's notices go with the quarter (B19).
     expect((await riley.post('/api/admin/reset')).status).toBe(200)
     const loads = (await riley.get('/api/admin/data')).json.loads as { action: string; status: string; createdAt: string }[]
     expect(loads.map((l) => [l.action, l.status, day(l.createdAt)])).toEqual([
@@ -139,7 +142,11 @@ describe('UX-04 dates on the app clock', () => {
     const resetNotices = await app.db.notification.findMany({ where: { kind: 'reset' } })
     expect(resetNotices.length).toBeGreaterThan(0)
     for (const n of resetNotices) expect(day(n.createdAt)).toBe(CURRENT_DATE)
-    const bell = (await riley.get('/api/notifications')).json.notifications as { kind: string }[]
-    expect(bell.map((n) => n.kind).slice(0, 2)).toEqual(['reset', 'quarter'])
+    const bell = (await riley.get('/api/notifications')).json.notifications as { kind: string; createdAt: string }[]
+    expect(bell.map((n) => [n.kind, day(n.createdAt)]).slice(0, 2)).toEqual([
+      ['reset', CURRENT_DATE],
+      ['ai-spend', arrives],
+    ])
+    expect(bell.some((n) => n.kind === 'quarter')).toBe(false)
   })
 })

@@ -395,11 +395,23 @@ test('Fill the form hands focus to what it filled, to why the AI fill is paused,
   }
   // A fill empties the description, so Fill the form stays disabled: what it filled takes focus.
   await describe()
-  await expect(page.getByRole('status').filter({ hasText: /^Filled the intervention and team\./ })).toBeFocused()
+  const filled = page.getByRole('status').filter({ hasText: /^Filled the intervention and team\./ })
+  await expect(filled).toBeFocused()
   await expect(fill).toBeDisabled()
-  // A paused AI fill says why, beside the description, and that takes focus.
+  // Tab goes on from it to the fields it filled, never back up to the description: the note is the last thing in the open
+  // "Prefer to describe it?" section, where Chromium sent Tab from an element outside the Tab order back to the section's
+  // first control (D125).
+  const chosen = page.getByRole('radio', { name: /^Recognition routine/ })
+  await page.keyboard.press('Tab')
+  await expect(chosen).toBeFocused()
+  await expect(filled).not.toHaveAttribute('tabindex')
+  // A paused AI fill says why, beside the description, and that takes focus; Tab goes on to the form from it too.
   await describe()
-  await expect(page.getByRole('status').filter({ hasText: 'The AI fill is unavailable right now; fill in the form instead.' })).toBeFocused()
+  const paused = page.getByRole('status').filter({ hasText: 'The AI fill is unavailable right now; fill in the form instead.' })
+  await expect(paused).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(chosen).toBeFocused()
+  await expect(paused).not.toHaveAttribute('tabindex')
   // Any other failure keeps the description, and Fill the form has focus again.
   await describe()
   await expect(page.getByRole('status').filter({ hasText: 'The form could not be filled.' })).toBeVisible()

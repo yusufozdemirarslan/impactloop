@@ -269,13 +269,14 @@ const targetOf = (target?: FocusTarget) => (typeof target === 'function' ? targe
 
 /**
  * Moves focus to a control, or to the heading or message that takes the place of one. A heading or message, which
- * cannot take focus itself, holds a tabindex of -1 only until it loses focus, so Tab never stops on it, as a page title
- * does after a page change.
+ * cannot take focus itself, holds a tabindex only while it has focus, so Tab moves on from it and never stops on it
+ * again. The tabindex is 0, not -1: Chromium sends Tab from a focused element outside the Tab order that ends an open
+ * <details> back to the first control inside it instead of on past it (Log's fill note, D125).
  */
 export function moveFocus(el: HTMLElement | null | undefined) {
   if (!el) return
   if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) {
-    el.setAttribute('tabindex', '-1')
+    el.setAttribute('tabindex', '0')
     el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true })
   }
   el.focus()

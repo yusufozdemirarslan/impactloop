@@ -1,5 +1,7 @@
 # Open issues register
 
+**Status, November 3, 2026:** the 80 items are now implemented, except as [status-2026-11-03.md](status-2026-11-03.md) lists.
+
 November 1, 2026. Repo state: branch `gallup-ui-redesign` at `b576bdd`, with `.impeccable/` untracked.
 
 This file lists everything still open after the two phases of work in this repo:

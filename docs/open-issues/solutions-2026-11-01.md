@@ -1,5 +1,7 @@
 # Open issues: proposed solutions
 
+**Status, November 3, 2026:** the 80 items are now implemented, except as [status-2026-11-03.md](status-2026-11-03.md) lists.
+
 November 1, 2026. Companion to [open-issues-2026-11-01.md](open-issues-2026-11-01.md), which describes each item.
 
 This file gives the most practical fix for each of the 80 open items: the one that gets the result with the fewest changes, keeps the tests meaningful and spends the least on paid model calls. Nothing has been implemented yet.

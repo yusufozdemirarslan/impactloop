@@ -180,7 +180,8 @@ function Options({ menu, canEdit, onChanged, onStale, onAdd }: { menu: Option[];
 
   return (
     <Card>
-      <ScrollRegion label="Menu options">
+      {/* An open editor stays in view as the table scrolls (below), so the table's edge fade is off while it is open. */}
+      <ScrollRegion label="Menu options" fade={editing === null}>
         <table className="w-full min-w-145 text-left text-sm">
           <caption className="sr-only">Menu options</caption>
           <thead className="border-b border-ink text-xs text-ink">
@@ -674,7 +675,11 @@ function EntryRow({
       className={cx('break-words py-4', highlighted ? 'border-l-3 border-l-brand bg-brand-tint pl-5.25 pr-6' : 'px-6')}
     >
       <p className="text-sm font-semibold">
-        <Link to={`/interventions/${entry.id}`}>{name}</Link>
+        {/* 2 px of padding, as a TextLink has, so the name is a target at least 24 px tall (E2E-14); the negative margin
+            keeps the lines where they were. */}
+        <Link to={`/interventions/${entry.id}`} className="-my-0.5 inline-block py-0.5">
+          {name}
+        </Link>
       </p>
       <p className="mt-0.5 text-sm text-ink-soft">
         {entry.teamName} · started {formatShortDate(entry.startDate)} · {measureName(entry.focusItem)}
@@ -711,13 +716,15 @@ function EntryRow({
           </div>
         </div>
       ) : (
-        <div className="mt-3 flex gap-2">
+        // The list keeps room for "Categorize as…" (155 px in a phone's 16 px text); where that and Categorize do not fit
+        // side by side, Categorize wraps below it (E2E-12).
+        <div className="mt-3 flex flex-wrap gap-2">
           <select
             ref={selectRef}
             aria-label={`Category for ${which}`}
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="h-10 min-w-0 flex-1 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors focus:border-brand sm:text-sm"
+            className="h-10 min-w-0 grow basis-39 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors focus:border-brand sm:text-sm"
           >
             <option value="">Categorize as…</option>
             {menu.map((m) => (

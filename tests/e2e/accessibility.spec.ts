@@ -1,7 +1,9 @@
 // Charts and tab lists for keyboard and screen-reader users (R-17): a chart's numbers come as a table named like the
 // chart, holding no more than the chart shows, and a tab list moves with the arrow keys, Home and End. Wide tables that
-// scroll sideways on a phone take a tab stop of their own (A11Y-04), on a phone the intervention and team pages are read
-// in the order they are shown (A11Y-08), and titles that look like headings are headings (A11Y-05).
+// scroll sideways on a phone take a tab stop of their own (A11Y-04, and the data guide's and playbook's, K11), on a phone
+// the intervention and team pages are read in the order they are shown (A11Y-08), and titles that look like headings are
+// headings (A11Y-05).
+import AxeBuilder from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
 import type { AskHistoryDto } from '../../shared/api'
 import { expect, signIn, signOut, test } from './fixtures'
@@ -165,6 +167,40 @@ test('a table that scrolls sideways on a phone is a named region that Tab reache
     await expect(box, path).toBeVisible()
     await expect(box, path).not.toHaveAttribute('tabindex')
   }
+})
+
+test('every table that scrolls sideways on the data guide and the playbook is a named region with a tab stop (K11, E2E-08)', async ({ page }) => {
+  // Each box in the page's content that scrolls sideways (tab rows aside), and how a keyboard reaches it.
+  const scrolling = () =>
+    page.locator('main').evaluate((main) =>
+      [...main.querySelectorAll<HTMLElement>('*')]
+        .filter((el) => ['auto', 'scroll'].includes(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1 && el.getAttribute('role') !== 'tablist')
+        .map((el) => ({ role: el.getAttribute('role'), name: el.getAttribute('aria-label'), tabindex: el.getAttribute('tabindex') })),
+    )
+  const unreachable = async () => (await scrolling()).filter((box) => box.role !== 'region' || !box.name || box.tabindex !== '0')
+  const axeFinds = async () => (await new AxeBuilder({ page }).withRules(['scrollable-region-focusable']).analyze()).violations.flatMap((v) => v.nodes.map((n) => n.target.join(' ')))
+  await signIn(page, 'morgan')
+  await page.setViewportSize({ width: 390, height: 844 })
+  // The planted stories, the results after each added quarter, the data contract's files and the false-start test.
+  for (const [section, region] of [
+    ['stories', 'Sizes for Team C · Weekly one-on-ones'],
+    ['contract', /^Columns of /],
+    ['reports', 'False-start test by team size'],
+  ] as const) {
+    await page.goto(`/data-guide?section=${section}`)
+    await expect(page.getByRole('tabpanel')).toBeVisible()
+    await page.locator('main details').evaluateAll((all) => all.forEach((d) => ((d as HTMLDetailsElement).open = true)))
+    await expect(page.getByRole('region', { name: region, exact: typeof region === 'string' }).first()).toHaveAttribute('tabindex', '0')
+    expect((await scrolling()).length, section).toBeGreaterThan(0)
+    await expect.poll(unreachable, section).toEqual([])
+    expect(await axeFinds(), section).toEqual([])
+  }
+  // The playbook's table of all cells scrolls on a 320 px phone.
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/playbook')
+  await expect(page.getByRole('region', { name: 'Meaningful improvement by type and function', exact: true })).toHaveAttribute('tabindex', '0')
+  await expect.poll(unreachable).toEqual([])
+  expect(await axeFinds()).toEqual([])
 })
 
 test('on a phone, Tab and screen readers meet the intervention and team pages in the order they are shown (A11Y-08)', async ({ page }) => {

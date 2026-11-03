@@ -164,17 +164,35 @@ export const tabId = (panelId: string, value: string) => `${panelId}-tab-${value
 export const tabPanelProps = (panelId: string, value: string, shown = true): { role?: string; id?: string; 'aria-labelledby'?: string } =>
   shown ? { role: 'tabpanel', id: panelId, 'aria-labelledby': tabId(panelId, value) } : {}
 
+/** How far an edge fade reaches: wider than the 24 px gap between tabs, so it always reaches a tab, never only empty space. */
+const FADE = 40
+
+/**
+ * The mask that fades a sideways-scrolling box at each edge it can still scroll toward (`start`, `end`), using only
+ * transparency. A column pinned at an edge (`pinned`, its width in px) stays whole: the fade falls just inside it, so
+ * what scrolls under the column fades out against its hairline.
+ */
+function edgeFade(start: boolean, end: boolean, pinned = { start: 0, end: 0 }): CSSProperties | undefined {
+  if (!start && !end) return undefined
+  const from = !start ? 'black' : pinned.start ? `black ${pinned.start}px, transparent ${pinned.start}px, black ${pinned.start + FADE}px` : `transparent, black ${FADE}px`
+  const to = !end ? 'black' : pinned.end ? `black calc(100% - ${pinned.end + FADE}px), transparent calc(100% - ${pinned.end}px), black calc(100% - ${pinned.end}px)` : `black calc(100% - ${FADE}px), transparent`
+  const mask = `linear-gradient(to right, ${from}, ${to})`
+  return { maskImage: mask, WebkitMaskImage: mask }
+}
+
+/** Whether a box can still scroll toward its start and its end. */
+const scrollEdges = (el: HTMLElement) => ({ start: el.scrollLeft > 1, end: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 })
+
 /**
  * Fades a sideways-scrolling row at each edge it can still scroll toward, so items out of view show they are there.
- * The mask uses only transparency; returns the style and a function to re-check after the content changes.
+ * Returns the style and a function to re-check after the content changes.
  */
 export function useEdgeFade(ref: { current: HTMLElement | null }): [CSSProperties | undefined, () => void] {
   const [edges, setEdges] = useState({ start: false, end: false })
   const update = useRef(() => {
     const el = ref.current
     if (!el) return
-    const start = el.scrollLeft > 1
-    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+    const { start, end } = scrollEdges(el)
     setEdges((e) => (e.start === start && e.end === end ? e : { start, end }))
   }).current
   useEffect(() => {
@@ -189,39 +207,55 @@ export function useEdgeFade(ref: { current: HTMLElement | null }): [CSSPropertie
       resized.disconnect()
     }
   }, [ref, update])
-  if (!edges.start && !edges.end) return [undefined, update]
-  // Wider than the 24 px gap between tabs, so the fade always reaches the edge of a tab, never only empty space.
-  const mask = `linear-gradient(to right, ${edges.start ? 'transparent, black 40px' : 'black'}, ${edges.end ? 'black calc(100% - 40px), transparent' : 'black'})`
-  return [{ maskImage: mask, WebkitMaskImage: mask }, update]
+  return [edgeFade(edges.start, edges.end), update]
 }
+
+/** The width of a table cell that stays pinned while its table scrolls (a sticky first or last column), else 0. */
+const pinnedWidth = (cell: Element | null | undefined) => (cell && getComputedStyle(cell).position === 'sticky' ? Math.round(cell.getBoundingClientRect().width) : 0)
 
 /**
  * The box a wide table scrolls sideways in. While the table is wider than the box (on a phone), the box is a region named
  * `label` with a tab stop of its own, so a keyboard reaches the columns out of view and scrolls them with the arrow keys
- * (WCAG 2.1.1, A11Y-04); where the table fits, as on a computer, it is a plain box and adds no tab stop. The focus ring is
- * drawn inside its edge, which can be the screen's.
+ * (WCAG 2.1.1, A11Y-04), and its edges fade where columns wait out of view, as the tab rows do, so a column cut at the
+ * edge reads as one that scrolls (E2E-09); a pinned column stays whole, with the fade just inside it. Where the table
+ * fits, as on a computer, it is a plain box and adds no tab stop. The focus ring is drawn inside its edge, which can be
+ * the screen's. Print lays out a page without running script, so the fade the screen last showed is dropped there.
+ * `fade` is off while the table holds a row kept in view as the table scrolls, such as the Menu's option editor, which
+ * the fade would otherwise cross.
  */
-export function ScrollRegion({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+export function ScrollRegion({ label, className, fade = true, children }: { label: string; className?: string; fade?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [scrolls, setScrolls] = useState(false)
+  const [view, setView] = useState({ scrolls: false, start: false, end: false, pinStart: 0, pinEnd: 0 })
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const update = () => setScrolls(el.scrollWidth > el.clientWidth + 1)
+    const update = () => {
+      const scrolls = el.scrollWidth > el.clientWidth + 1
+      const edges = scrollEdges(el)
+      // A table's columns share their widths, so its first row shows which column, if any, is pinned at each edge.
+      const row = scrolls ? el.querySelector('tr') : null
+      const next = { scrolls, start: scrolls && edges.start, end: scrolls && edges.end, pinStart: pinnedWidth(row?.firstElementChild), pinEnd: pinnedWidth(row?.lastElementChild) }
+      setView((v) => (v.scrolls === next.scrolls && v.start === next.start && v.end === next.end && v.pinStart === next.pinStart && v.pinEnd === next.pinEnd ? v : next))
+    }
     update()
+    el.addEventListener('scroll', update, { passive: true })
     // The box follows the window; the table can also widen or narrow on its own, as its rows or an editor in them change.
     const resized = new ResizeObserver(update)
     resized.observe(el)
     if (el.firstElementChild) resized.observe(el.firstElementChild)
-    return () => resized.disconnect()
+    return () => {
+      el.removeEventListener('scroll', update)
+      resized.disconnect()
+    }
   }, [])
   return (
     <div
       ref={ref}
-      tabIndex={scrolls ? 0 : undefined}
-      role={scrolls ? 'region' : undefined}
-      aria-label={scrolls ? label : undefined}
-      className={cx('overflow-x-auto focus-visible:-outline-offset-2', className)}
+      tabIndex={view.scrolls ? 0 : undefined}
+      role={view.scrolls ? 'region' : undefined}
+      aria-label={view.scrolls ? label : undefined}
+      style={fade ? edgeFade(view.start, view.end, { start: view.pinStart, end: view.pinEnd }) : undefined}
+      className={cx('overflow-x-auto focus-visible:-outline-offset-2 print:mask-none!', className)}
     >
       {children}
     </div>

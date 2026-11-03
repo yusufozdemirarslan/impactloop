@@ -208,7 +208,17 @@ function DetailsCard({ d }: { d: InterventionDetailDto }) {
     <Card className="!border-0 p-6">
       <h2 className="mb-4 font-serif text-xl font-semibold leading-tight text-ink">Intervention details</h2>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
-        <KeyValue label="Team">{user.screens.includes('teams') ? <Link to={`/teams/${d.team.id}`}>{d.team.name}</Link> : d.team.name}</KeyValue>
+        {/* The link takes 2 px of padding, as a TextLink does, so its target is at least 24 px tall (E2E-14); the negative
+            margin keeps its text in line with the Owner beside it. */}
+        <KeyValue label="Team">
+          {user.screens.includes('teams') ? (
+            <Link to={`/teams/${d.team.id}`} className="-my-0.5 inline-block py-0.5">
+              {d.team.name}
+            </Link>
+          ) : (
+            d.team.name
+          )}
+        </KeyValue>
         <KeyValue label="Owner">{iv.owner}</KeyValue>
         <KeyValue label="Logged">
           {formatShortDate(iv.loggedDate)}

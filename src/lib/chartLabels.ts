@@ -35,6 +35,26 @@ export function labelLines(text: string, width: number) {
   return Math.max(1, lines)
 }
 
+/** "After quarters" sits 5 px inside the shaded band's top right. */
+const AFTER_INSET = 5
+
+/**
+ * The box "After quarters" takes in a line chart `chartWidth` px wide, for an after-start band at `band.x` that is
+ * `band.width` px wide and the Start line at `startX` (E2E-11). The label wraps to the band and ends 5 px inside its right
+ * edge: `wrap` is its width, and `gap` the room from there to the chart's edge. The box runs from 5 px past the Start line
+ * (or the band's left edge) to the chart's edge, so a band narrower than the label's longer word (one or two after
+ * quarters on a phone; one alone shades nothing) lends it room, the gap giving way first: the label never crosses the
+ * Start line, and the chart never cuts it off. With the Start line at the band's right edge, the start's own quarter is
+ * the only one after it and there is no band to name, so the label is left out (null).
+ */
+export function afterLabelBox(band: { x: number; width: number }, startX: number | undefined, chartWidth: number) {
+  const end = band.x + band.width
+  if (startX !== undefined && startX >= end) return null
+  const x = Math.min(band.x, startX ?? band.x) + AFTER_INSET
+  const right = chartWidth - 1
+  return { x, width: Math.max(0, right - x), wrap: Math.max(0, band.width - 2 * AFTER_INSET), gap: Math.max(0, right - (end - AFTER_INSET)) }
+}
+
 /**
  * The label column of a verdict bar chart `chartWidth` px wide and `height` px tall (its top 4 px a margin), with one row
  * per name. A narrow chart takes the narrow column only while every name still fits its own row, so a long name never

@@ -268,7 +268,8 @@ function DueRow({
           <Link to={`/interventions/${iv.id}`} className="min-w-0 break-words text-base font-semibold">
             {iv.typeLabel}
           </Link>
-          <span className="text-sm text-ink-soft">· {iv.teamName}</span>
+          {/* On one line: where the name wraps on a narrow phone, the team keeps its own width beside it (E2E-10). */}
+          <span className="whitespace-nowrap text-sm text-ink-soft">· {iv.teamName}</span>
           {row.overdue && !recorded && (
             <Chip tone="caution" className="col-span-2 justify-self-start">
               {plural(daysBetween(row.dueDate, currentDate), 'day')} overdue

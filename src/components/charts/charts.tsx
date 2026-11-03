@@ -14,11 +14,13 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  useChartWidth,
+  useXAxisScale,
   type LabelProps,
 } from 'recharts'
 import type { InterventionChart, VerdictLabel } from '../../types'
 import { beforeAfterTable, chartValue, trendTable, verdictTable, type ChartTableData } from '../../lib/chartTables'
-import { CHAR_WIDTH, LABEL_INSET, labelColumn, segmentLabelFits } from '../../lib/chartLabels'
+import { afterLabelBox, CHAR_WIDTH, LABEL_INSET, labelColumn, segmentLabelFits } from '../../lib/chartLabels'
 import { formatNumber } from '../../lib/format'
 
 // Colors come only from theme tokens (src/styles/theme.css).
@@ -48,14 +50,25 @@ function niceTicks(lowest: number, to: number, parts = 4) {
 const decimalsOf = (n: number) => (String(n).split('.')[1] ?? '').length
 /** 'After quarters' in the shaded band's top right, wrapping to the band so it never crosses the Start line; drawn above the
  *  gridlines. Wrapped labels are HTML in a foreignObject, so the browser wraps them in the real font: Recharts' own word
- *  measuring can read a stale 16 px style in Chrome and keeps those widths for the session. */
-function afterQuartersLabel({ viewBox }: LabelProps) {
+ *  measuring can read a stale 16 px style in Chrome and keeps those widths for the session. A band too narrow for a word
+ *  lends the label room up to the Start line and the chart's edge, so the chart never cuts it off (afterLabelBox, E2E-11). */
+function AfterQuartersLabel({ viewBox, start }: LabelProps & { start: string | null }) {
+  const scale = useXAxisScale()
+  const chartWidth = useChartWidth()
   const v = viewBox as { x: number; y: number; width: number } | undefined
-  if (!v) return null
+  const startX = start ? scale?.(start) : undefined
+  const box = v && chartWidth ? afterLabelBox(v, typeof startX === 'number' ? startX : undefined, chartWidth) : null
+  if (!v || !box) return null
   return (
     <ZIndexLayer zIndex={DefaultZIndexes.label}>
-      <foreignObject x={v.x + 5} y={v.y + 5} width={Math.max(0, v.width - 10)} height={32} className="overflow-visible">
-        <p className="text-right text-xs leading-tight text-muted">After quarters</p>
+      <foreignObject x={box.x} y={v.y + 5} width={box.width} height={32} className="overflow-visible">
+        {/* The label as wide as the band (at least its longer word), then the room to the chart's edge, which gives way first. */}
+        <div className="flex justify-end">
+          <p className="shrink-0 text-right text-xs leading-tight text-muted" style={{ width: box.wrap, minWidth: 'min-content' }}>
+            After quarters
+          </p>
+          <span style={{ flexBasis: box.gap }} />
+        </div>
       </foreignObject>
     </ZIndexLayer>
   )
@@ -138,13 +151,25 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
         <span className="text-base font-bold text-ink">{chart.name} by quarter</span>
         <LineKey comparison={chart.hasComparison} teamLabel={teamLabel} />
       </figcaption>
-      {/* The drawing is for sighted readers and takes no focus; the table below gives the same numbers (R-17). */}
-      <div style={{ height }} aria-hidden className="tabular">
-        <ResponsiveContainer width="100%" height="100%">
+      {/* The drawing is for sighted readers and takes no focus; the table below gives the same numbers (R-17). Its
+          height is fixed, never measured, so a resize under print media, where the box's height follows the drawing,
+          cannot read a height of 0 and leave the chart undrawn (B18). */}
+      <div aria-hidden className="tabular">
+        <ResponsiveContainer width="100%" height={height}>
           <LineChart accessibilityLayer={false} data={chart.points} margin={{ top: 18, right: 16, bottom: 4, left: 0 }}>
             {/* The after-start band sits under the grid lines. Both use Recharts' own layers, since any other z-index adds an SVG group. */}
             <CartesianGrid stroke={C.grid} vertical={false} zIndex={DefaultZIndexes.barBackground} />
-            {after.length > 0 && <ReferenceArea x1={after[0].label} x2={after[after.length - 1].label} fill={C.tint} fillOpacity={1} ifOverflow="extendDomain" zIndex={DefaultZIndexes.grid} label={afterQuartersLabel} />}
+            {after.length > 0 && (
+              <ReferenceArea
+                x1={after[0].label}
+                x2={after[after.length - 1].label}
+                fill={C.tint}
+                fillOpacity={1}
+                ifOverflow="extendDomain"
+                zIndex={DefaultZIndexes.grid}
+                label={<AfterQuartersLabel start={chart.startQuarter} />}
+              />
+            )}
             <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={{ stroke: C.grid }} />
             <YAxis
               // Every measure here is a rate, score or index, so the axis never runs below zero.
@@ -206,9 +231,10 @@ export const TrendChart = memo(function TrendChart({
   const hasCompany = data.some((d) => typeof d.company === 'number')
   return (
     <div>
-      {/* The drawing is for sighted readers and takes no focus; the table gives the same numbers, gaps included (R-17). */}
-      <div style={{ height }} aria-hidden className="tabular">
-        <ResponsiveContainer width="100%" height="100%">
+      {/* The drawing is for sighted readers and takes no focus; the table gives the same numbers, gaps included (R-17).
+          Its height is fixed, as in BeforeAfterChart (B18). */}
+      <div aria-hidden className="tabular">
+        <ResponsiveContainer width="100%" height={height}>
           <LineChart accessibilityLayer={false} data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid stroke={C.grid} vertical={false} />
             <XAxis dataKey="label" tick={axisTick} tickMargin={8} tickLine={false} axisLine={{ stroke: C.baseline }} interval="preserveStartEnd" minTickGap={18} />
@@ -319,8 +345,9 @@ export const VerdictBars = memo(function VerdictBars({ data, height = 220, label
       {/* The key and the drawing are for sighted readers; the table gives the same counts, one row per bar (R-17). */}
       <div aria-hidden className="tabular">
         <VerdictKey labels={labels} />
-        <div ref={box} style={{ height }} className="mt-2">
-          <ResponsiveContainer width="100%" height="100%">
+        {/* Its height is fixed, as in BeforeAfterChart (B18). */}
+        <div ref={box} className="mt-2">
+          <ResponsiveContainer width="100%" height={height}>
             {/* Gallup News bars: no gridlines or value axis; each segment carries its count. */}
             <BarChart accessibilityLayer={false} data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 8 }} barCategoryGap={10}>
               <XAxis type="number" allowDecimals={false} hide domain={[0, 'dataMax']} />

@@ -10,10 +10,12 @@
     /* Light only: the palette is Gallup's, so browsers must not force-darken it. */
     color-scheme: only light;
     -webkit-tap-highlight-color: transparent;
-    /* Keyboard focus and in-page jumps stop below the sticky nav (phone header 100 px, computer nav 52 px), and above the
-       toast fixed 24 px from the bottom, so it never covers the control that takes focus, such as Check-ins' Undo (WCAG
-       2.4.11). A late check-in's confirmation takes five 21 px lines on a 320 px phone: 24 + 24 + 105 = 153 px. */
-    scroll-padding-top: calc(var(--spacing) * 28);
+    /* Keyboard focus and in-page jumps stop 12 px below the sticky header and above the toast fixed 24 px from the
+       bottom, so neither covers the control that takes focus, such as Check-ins' Undo (WCAG 2.4.11). The phone header is
+       about 100 px tall, and taller where its actions take a row of their own (141 px on a 320 px phone with Log, E2E-13),
+       so the app measures it into --header-height (AppShell.tsx). A late check-in's confirmation takes five 21 px lines on
+       a 320 px phone: 24 + 24 + 105 = 153 px. */
+    scroll-padding-top: calc(var(--header-height, calc(var(--spacing) * 25)) + var(--spacing) * 3);
     scroll-padding-bottom: calc(var(--spacing) * 40);
   }
   /* From 640 px the toast is 512 px wide: that confirmation takes two lines, and 120 px leaves room for three (111 px). */
@@ -22,6 +24,7 @@
       scroll-padding-bottom: calc(var(--spacing) * 30);
     }
   }
+  /* On a computer the header is the 52 px nav alone; focus stops 24 px below it. */
   @media (width >= 64rem) {
     html {
       scroll-padding-top: calc(var(--spacing) * 19);
@@ -94,9 +97,11 @@
   .tabular {
     font-variant-numeric: tabular-nums;
   }
-  /* Gallup's key-number treatment: a pale green band under the lower half of a display figure. */
+  /* Gallup's key-number treatment: a pale green band under the lower half of a display figure. It is one solid color
+     sized to the bottom 45 %, not a gradient from transparent: printed to PDF, that gradient's transparency is drawn
+     black by MuPDF-based viewers such as SumatraPDF (K9). */
   .highlight {
-    background: linear-gradient(transparent 55%, var(--color-brand-tint-strong) 55%);
+    background: linear-gradient(var(--color-brand-tint-strong), var(--color-brand-tint-strong)) left bottom / 100% 45% no-repeat;
   }
 }
 
@@ -130,7 +135,7 @@
   }
   /* Recharts sizes a chart once, on screen, and print layout runs no script, so a chart drawn wider than its printed
      column would run past it. It shrinks to fit instead (never grows), and its SVG keeps its proportions through its
-     viewBox, labels included. The chart sits in a zero-size box inside ResponsiveContainer, which takes the column's
+     viewBox, labels included. The chart sits in a zero-width box inside ResponsiveContainer, which takes the column's
      width here so the chart has something to fit. */
   .recharts-responsive-container > div {
     width: 100% !important;
@@ -143,9 +148,9 @@
   .recharts-wrapper > .recharts-surface {
     height: auto !important;
   }
-  /* The chart's own box keeps its on-screen height, which would leave a gap under a chart that shrank; it takes the
-     drawing's height instead. */
-  div:has(> .recharts-responsive-container),
+  /* The chart's box keeps its on-screen height, which would leave a gap under a chart that shrank; it takes the
+     drawing's height instead. The chart's own height is fixed (charts.tsx), so a resize under print media, which does
+     run script, redraws it at that height and never measures this box (B18). */
   .recharts-responsive-container {
     height: auto !important;
   }

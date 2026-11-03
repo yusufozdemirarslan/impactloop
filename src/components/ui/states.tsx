@@ -3,10 +3,14 @@ import { AlertCircle, Inbox, Loader2 } from 'lucide-react'
 import type { ApiError } from '../../lib/api'
 import { Button, Container, cx } from './primitives'
 
-/** Loading state for a page or a card. */
-export function LoadingState({ label = 'Loading', className }: { label?: string; className?: string }) {
+/**
+ * Loading state for a page or a card. A caller's `className` takes the place of the page's 64 px of vertical padding
+ * (py-16), so it sets its own: in one class list, the style sheet's order would choose, and py-16 comes after the
+ * smaller paddings there (K6).
+ */
+export function LoadingState({ label = 'Loading', className = 'py-16' }: { label?: string; className?: string }) {
   return (
-    <div role="status" aria-live="polite" className={cx('flex items-center gap-3 py-16 text-sm text-muted', className)}>
+    <div role="status" aria-live="polite" className={cx('flex items-center gap-3 text-sm text-muted', className)}>
       <Loader2 className="h-5 w-5 animate-spin text-brand-strong" aria-hidden />
       {label}…
     </div>

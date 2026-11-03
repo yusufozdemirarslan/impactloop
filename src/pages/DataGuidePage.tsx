@@ -5,7 +5,7 @@ import { useApi } from '../lib/api'
 import { andList, formatChange, formatDate, formatRange, midSentence, plural, quarterLabel } from '../lib/format'
 import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
-import { Card, CardHeader, Chip, Container, cx, PageHeader, tabPanelProps, Tabs } from '../components/ui/primitives'
+import { Card, CardHeader, Chip, Container, cx, PageHeader, ScrollRegion, tabPanelProps, Tabs } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 
 type Section = 'overview' | 'stories' | 'contract' | 'reports'
@@ -353,8 +353,10 @@ function StoryMetrics({ d }: { d: Decision }) {
       </div>
     )
   if (!d.metrics.some((m) => m.approximate_size !== null)) return <p className="text-sm text-ink-soft">No sizes are recorded for this story in the original data.</p>
+  // Each wide table here scrolls in a ScrollRegion, named for the story, quarter, file or test it belongs to, so a keyboard
+  // reaches its columns on a phone (K11, A11Y-04).
   return (
-    <div className="overflow-x-auto">
+    <ScrollRegion label={`Sizes for ${d.team} · ${d.intervention}`}>
       <table className="w-full min-w-135 text-left text-sm">
         <thead className="border-b border-ink">
           <tr>
@@ -378,7 +380,7 @@ function StoryMetrics({ d }: { d: Decision }) {
           })}
         </tbody>
       </table>
-    </div>
+    </ScrollRegion>
   )
 }
 
@@ -403,7 +405,7 @@ function AddedQuarterResults({ q }: { q: AddedQuarter }) {
         ))}
       </dl>
       <p className="mb-1 mt-6 text-xs font-semibold text-muted">Planted stories</p>
-      <div className="overflow-x-auto">
+      <ScrollRegion label={`Planted stories, ${quarterLabel(q.quarter_added)} added`}>
         <table className="w-full min-w-160 text-left text-sm">
           <thead className="border-b border-ink">
             <tr>
@@ -432,7 +434,7 @@ function AddedQuarterResults({ q }: { q: AddedQuarter }) {
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </Disclosure>
   )
 }
@@ -477,7 +479,7 @@ function ContractTableRow({ t }: { t: ContractTable }) {
         </>
       }
     >
-      <div className="overflow-x-auto">
+      <ScrollRegion label={`Columns of ${t.file}`}>
         <table className="w-full min-w-190 text-left text-sm">
           <thead className="border-b border-ink">
             <tr>
@@ -502,7 +504,7 @@ function ContractTableRow({ t }: { t: ContractTable }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </Disclosure>
   )
 }
@@ -571,31 +573,33 @@ function Reports({ reports, falseStart }: { reports: Report[]; falseStart: Truth
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink">
           The rules run on made-up start dates where nothing happened; false meaningful improvements are counted by team size.
         </p>
-        <Card className="mt-4 overflow-x-auto px-6">
-          <table className="w-full min-w-130 text-left text-sm">
-            <thead className="border-b border-ink">
-              <tr>
-                <th className={th}>Team size</th>
-                <th className={th}>Assessed</th>
-                <th className={th}>False improvements</th>
-                <th className={th}>Rate</th>
-                <th className={th}>Result</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {falseStart.groups.map((grp) => (
-                <tr key={grp.group}>
-                  <td className={cx(td, 'font-semibold text-ink')}>{grp.group}</td>
-                  <td className={cx(td, 'tabular text-ink-soft')}>{grp.assessed}</td>
-                  <td className={cx(td, 'tabular text-ink-soft')}>{grp.improvements}</td>
-                  <td className={cx(td, 'tabular text-ink')}>{(grp.rate * 100).toFixed(1)}%</td>
-                  <td className={td}>
-                    <PassChip passed={grp.passed} />
-                  </td>
+        <Card className="mt-4">
+          <ScrollRegion label="False-start test by team size" className="px-6">
+            <table className="w-full min-w-130 text-left text-sm">
+              <thead className="border-b border-ink">
+                <tr>
+                  <th className={th}>Team size</th>
+                  <th className={th}>Assessed</th>
+                  <th className={th}>False improvements</th>
+                  <th className={th}>Rate</th>
+                  <th className={th}>Result</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {falseStart.groups.map((grp) => (
+                  <tr key={grp.group}>
+                    <td className={cx(td, 'font-semibold text-ink')}>{grp.group}</td>
+                    <td className={cx(td, 'tabular text-ink-soft')}>{grp.assessed}</td>
+                    <td className={cx(td, 'tabular text-ink-soft')}>{grp.improvements}</td>
+                    <td className={cx(td, 'tabular text-ink')}>{(grp.rate * 100).toFixed(1)}%</td>
+                    <td className={td}>
+                      <PassChip passed={grp.passed} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollRegion>
         </Card>
       </section>
 

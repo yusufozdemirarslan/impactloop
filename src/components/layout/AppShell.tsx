@@ -221,8 +221,7 @@ function Notices() {
           ) : !data && error ? (
             <ErrorState error={error} onRetry={reload} className="m-4" />
           ) : !data && loading ? (
-            // LoadingState's own py-16 comes later in the style sheet than py-4, so the panel's padding is marked important.
-            <LoadingState label="Loading notices" className="px-4 !py-4" />
+            <LoadingState label="Loading notices" className="px-4 py-4" />
           ) : (
             <p className="px-4 py-4 text-sm text-muted">No notices yet. Quarterly results, reviews and new logs appear here, never by email or text.</p>
           )}
@@ -286,7 +285,23 @@ export function useLeadsHome() {
 function TopNav({ leadsHome }: { leadsHome: boolean }) {
   const { user } = useAuth()
   const { pathname } = useLocation()
+  const headerRef = useRef<HTMLDivElement>(null)
   const navRef = useRef<HTMLElement>(null)
+  // The page's scroll padding clears this header (global.css), whose height it measures: on a narrow phone the actions
+  // take a row of their own, so focus brought into view would otherwise stop under the header (E2E-13).
+  useLayoutEffect(() => {
+    const header = headerRef.current
+    if (!header) return
+    const root = document.documentElement
+    const measure = () => root.style.setProperty('--header-height', `${header.offsetHeight}px`)
+    measure()
+    const resized = new ResizeObserver(measure)
+    resized.observe(header)
+    return () => {
+      resized.disconnect()
+      root.style.removeProperty('--header-height')
+    }
+  }, [])
   // On phones the nav scrolls sideways; its edges fade where more items wait, as the tab rows do. Touch screens hide its
   // scrollbar; a mouse or trackpad (pointer: fine) gets a thin one, so a narrow desktop window can scroll it by dragging.
   const [fade] = useEdgeFade(navRef)
@@ -306,7 +321,7 @@ function TopNav({ leadsHome }: { leadsHome: boolean }) {
   }, [pathname])
   return (
     // Gallup's sticky nav: solid white, a 1 px rule and its shadow, 52 px tall on a computer.
-    <div className="no-print sticky top-0 z-30 border-b border-line bg-canvas shadow-pop">
+    <div ref={headerRef} className="no-print sticky top-0 z-30 border-b border-line bg-canvas shadow-pop">
       {/* Below lg the nav takes its own full-width row under the logo, scrolling sideways, so phones keep every item (PRD Screens and devices).
           Phones drop the logo's gap and tighten the actions, so the logo and actions share the first row down to 360 px wide. */}
       <Container className="flex flex-wrap items-center sm:gap-x-4 lg:h-13 lg:flex-nowrap xl:gap-x-8">
@@ -325,7 +340,8 @@ function TopNav({ leadsHome }: { leadsHome: boolean }) {
               to={n.to}
               end={n.to === '/'}
               className={({ isActive }) =>
-                cx('flex h-full shrink-0 items-center whitespace-nowrap border-b-3 pt-0.75 text-sm text-ink no-underline transition-colors hover:no-underline focus-visible:-outline-offset-2', isActive ? 'border-brand' : 'border-transparent hover:border-line-strong active:border-line-strong')
+                // At least 24 px wide, so "Ask" is a full-size target too (E2E-14).
+                cx('flex h-full min-w-6 shrink-0 items-center justify-center whitespace-nowrap border-b-3 pt-0.75 text-sm text-ink no-underline transition-colors hover:no-underline focus-visible:-outline-offset-2', isActive ? 'border-brand' : 'border-transparent hover:border-line-strong active:border-line-strong')
               }
             >
               {SCREEN_NAMES[n.key]}

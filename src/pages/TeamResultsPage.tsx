@@ -8,7 +8,7 @@ import { logLink } from '../lib/logLink'
 import { useWide } from '../lib/media'
 import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
-import { ButtonLink, Card, CardHeader, Container, Eyebrow, SuppressedPanel, Tabs, TextLink, tabPanelProps } from '../components/ui/primitives'
+import { ButtonLink, Card, CardHeader, Container, Eyebrow, ScrollRegion, SuppressedPanel, Tabs, TextLink, tabPanelProps } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 import { NotAvailable } from '../components/layout/RoleGate'
 import NotFoundPage from './NotFoundPage'
@@ -191,7 +191,9 @@ function ItemsCard({ r, focusIv }: { r: TeamResultsDto; focusIv?: ShownIntervent
           </span>
         }
       />
-      <div className="overflow-x-auto">
+      {/* On the narrowest phones (320 px) the table is a little wider than the screen. Only a focus item holds a link, so
+          its box takes a tab stop while it scrolls, and fades at the edge where Company average waits (K14, E2E-09). */}
+      <ScrollRegion label="Item averages">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
@@ -257,7 +259,7 @@ function ItemsCard({ r, focusIv }: { r: TeamResultsDto; focusIv?: ShownIntervent
             </tbody>
           ))}
         </table>
-      </div>
+      </ScrollRegion>
       <div className="space-y-1 border-t border-line px-4 py-3 text-xs leading-relaxed text-muted sm:px-6">
         {/* The change column compares with last quarter; verdicts pair seasons and, at Tier 3, compare with similar teams (PRD Section 7). */}
         {r.interventions.length > 0 && <p>Verdicts compare each after quarter with the same season&rsquo;s baseline quarter, and at Tier 3 with similar teams.</p>}

@@ -5,7 +5,7 @@ import { useApi } from '../lib/api'
 import { logLink } from '../lib/logLink'
 import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Container, Eyebrow, PageHeader, Select, Tabs, TextLink, tabPanelProps, useFocusHandoff } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Container, Eyebrow, PageHeader, ScrollRegion, Select, Tabs, TextLink, tabPanelProps, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { VerdictBars } from '../components/charts/charts'
 
@@ -236,7 +236,8 @@ function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f
   return (
     <Card>
       <CardHeader eyebrow="All cells" title="Meaningful improvement by type and function" className="border-b-0" />
-      <div className="overflow-x-auto">
+      {/* Its cells hold no links, so on a narrow phone, where it scrolls, its box takes the tab stop (K11, A11Y-04). */}
+      <ScrollRegion label="Meaningful improvement by type and function">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
@@ -269,7 +270,7 @@ function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
       <p className="border-t border-line px-6 py-3 text-xs leading-relaxed text-muted">
         Cells need verdicts from at least {PLAYBOOK_MIN} teams. &ldquo;Other&rdquo; entries join only after an HR business partner categorizes them. Interventions logged during use are not
         included.

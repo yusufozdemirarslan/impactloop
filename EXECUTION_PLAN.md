@@ -209,6 +209,7 @@ Resume rule: if the session restarts or context is compacted, re-read this file 
 - [x] 7.9 Fresh subagent with only README.md and ACCOUNTS.md tries to break the app per role (webapp-testing); fix findings. Proof: findings list closed (6 found, all fixed with regression tests in `tests/integration/hardening.test.ts`; D31)
 - [x] 7.10 security-review and code-review on the full change set; fix every high and medium. Proof: review reports with fixes (security: 2 verified, both fixed; code review: 3 passes, 29 findings, all real ones fixed with tests in `tests/integration/hardening.test.ts`, `tests/integration/dev-server.test.ts`, `tests/unit/safe-next.test.ts`; D30 to D33)
 - [x] 7.11 Two consecutive fully green `verify full` runs after the last fix. Proof: two green logs (both: 126 unit, 368 integration, 20 live, 60 end-to-end on Chromium and Firefox, evaluation 11/11 targets)
+  - Again after the redesign and the open-issues fixes, on November 3, 2026 (ENG-05), at `9c0942e`: two consecutive green `npm run verify:full` runs (both: 275 unit, 462 integration, 20 live, 183 end-to-end on Chromium and 182 on Firefox, where the Chromium-only print test is skipped, 100 parity, evaluation 11/11 targets; reports `eval-1793692634049` and `eval-1793694875573`), 34.5 and 36.9 minutes, about US$3.88 and US$3.92 by the app's meter. `design-review/RESULTS.md` has the details.
 - [x] 7.12 Commit "Phase 7: test suites, reviews, fixes" (5bbbd8d, 13e8d6d, efec67e).
 
 ## Phase 8: Handoff
@@ -263,6 +264,6 @@ Resume rule: if the session restarts or context is compacted, re-read this file 
 - [x] Pages decluttered; navigation and page structure unchanged, apart from approved fixes (D62); palette and fonts as approved in `DESIGN.md` (D54, D55)
 - [x] webapp-testing, synthetic-data, run-impactloop, and verify skills in `.claude/skills/`
 - [x] Security and code review findings fixed
-- [ ] Two consecutive green `verify full` runs after the last fix, plus a clean README install
-  - The clean README install passed on November 2, 2026 (7.8); the two full runs follow ENG-05.
+- [x] Two consecutive green `verify full` runs after the last fix, plus a clean README install
+  - The clean README install passed on November 2, 2026 (7.8); the two full runs passed on November 3, 2026 at `9c0942e` (ENG-05, 7.11), both with 275 unit, 462 integration, 20 live, 183 Chromium and 182 Firefox end-to-end (1 skipped there by design) and 100 parity tests, and the evaluation's 11 of 11 targets.
 - [x] No secrets in the repo, logs, or browser

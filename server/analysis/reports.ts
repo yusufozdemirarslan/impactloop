@@ -443,3 +443,38 @@ export function summaryFacts(engine: Engine, unitIds: Set<string>, quarterId: st
 
 export type SummaryFacts = ReturnType<typeof summaryFacts>
 
+/** The mark on summary facts stored since D127: each type's verdict counts follow B04's rule above (D87). */
+const COUNTS_RULE = 2
+
+/**
+ * Summary facts as a summary stores them, marked as counted under B04's rule, so facts stored before it can be told
+ * apart when they are read back. Only storage carries the mark: Ask's tool reads summaryFacts as they are.
+ */
+export const storeSummaryFacts = (f: SummaryFacts) => JSON.stringify({ ...f, countsRule: COUNTS_RULE })
+
+/**
+ * A stored summary's facts as they may leave the server, on screen and in the download, approved summaries included:
+ * below the privacy minimum no number goes out, whatever is stored (D26). Facts stored since B04 pass as they are.
+ * Facts stored before it show every type's verdict counts and its total once its verdicts come from 4 teams, and lack
+ * what B04's rule reads, the teams behind each verdict label. Their counts are of interventions, which are teams only
+ * where they add up to the type's teams with a verdict. So they keep a type's counts only where that proves each count
+ * none or at least 4 teams, and for each verdict label whose headline count shows, the teams no shown type covers
+ * provably none or at least 4 (no subtraction reveals fewer); otherwise no type keeps its counts or its total (D127).
+ */
+export function readSummaryFacts(stored: string): SummaryFacts {
+  const { countsRule, ...facts } = JSON.parse(stored) as SummaryFacts & { countsRule?: number }
+  if (countsRule === COUNTS_RULE) return facts
+  const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0)
+  const shown = facts.byType.flatMap((t) => (t.counts ? [{ counts: t.counts, teams: t.verdictTeams }] : []))
+  const teamCounts = shown.every((t) => t.teams !== null && sum(VERDICT_LABELS.map((l) => t.counts[l])) === t.teams && VERDICT_LABELS.every((l) => t.counts[l] === 0 || t.counts[l] >= PLAYBOOK_MIN))
+  const noSmallRest = facts.verdictCounts.every(({ label, teams }) => {
+    if (teams === null) return true
+    const each = shown.map((t) => t.counts[label])
+    // The teams with this verdict that no shown type covers: at least the headline less every shown count, and none when
+    // one shown type covers the headline's teams alone.
+    return teams - sum(each) >= PLAYBOOK_MIN || Math.max(0, ...each) === teams
+  })
+  const keep = teamCounts && noSmallRest
+  return { ...facts, byType: facts.byType.map((t) => (keep && t.counts ? t : { ...t, counts: null, verdictTeams: null })) }
+}
+

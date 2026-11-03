@@ -47,19 +47,33 @@ export function askerView(engine: Engine, user: AuthUser, scope: Scope): AskerVi
 
 /**
  * Whether a stored turn may be shown again: every team it shows results for or names, in the question or the answer, is
- * in the active role's scope now (in a declined question, teams the asker named are their own words), and a leadership
- * summary only for a role that requests them, covering units still in scope. Checked on every read, so a role switch
- * (D35) or changed team links never reopen results outside the scope, for the asker or the AI.
+ * in the active role's scope now (in a decline, teams the asker named are their own words), and a leadership summary only
+ * for a role that requests them, covering units still in scope. Checked on every read, so a role switch (D35) or changed
+ * team links never reopen results outside the scope, for the asker or the AI. `earlier` holds the questions asked before
+ * this one in its conversation (earlierQuestions).
  */
-export function visibleTurn(question: string, a: StoredAnswer, view: AskerView) {
+export function visibleTurn(question: string, a: StoredAnswer, view: AskerView, earlier: readonly string[] = []) {
   const named = teamsNamed(question)
-  // A decline shows nothing about the teams the question named; any other answer may describe a team named while it was
-  // in scope, even with no result card (a general answer), so those teams must still be in scope.
-  const own = new Set(a.answerType === 'decline' ? named : [])
+  // A decline shows nothing about the teams the asker named, in this question or an earlier one of the conversation, as
+  // when "Why not?" follows a decline about Team CC and names it back (D129); any other answer may describe a team named
+  // while it was in scope, even with no result card (a general answer), so those teams must still be in scope.
+  const own = new Set(a.answerType === 'decline' ? [...named, ...earlier.flatMap(teamsNamed)] : [])
   const text = [a.restatement, a.explanation, a.clarifyingQuestion, a.decline?.reason, a.decline?.alternative, ...(a.notes ?? [])].filter(Boolean).join(' ')
   const teams = [...(a.verdicts ?? []).map((v) => v.teamId), ...(a.trend ? [a.trend.teamId] : []), ...[...named, ...teamsNamed(text)].filter((t) => !own.has(t))]
   if (teams.some((t) => !view.teamIds.has(t))) return false
   return !a.summary || (view.summaries && a.summary.facts.units.every((u) => view.unitNames.has(u)))
+}
+
+/** Each turn's earlier questions in its own conversation, by the time asked, for visibleTurn; rows may come in any order. */
+export function earlierQuestions(rows: readonly { id: number; conversationId: string; question: string; createdAt: Date }[]) {
+  const asked = new Map<string, string[]>()
+  const before = new Map<number, string[]>()
+  for (const r of [...rows].sort((x, y) => x.createdAt.getTime() - y.createdAt.getTime() || x.id - y.id)) {
+    const so = asked.get(r.conversationId) ?? []
+    before.set(r.id, so)
+    asked.set(r.conversationId, [...so, r.question])
+  }
+  return before
 }
 
 /**

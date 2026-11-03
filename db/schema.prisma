@@ -403,7 +403,8 @@ model GallupItem {
   sortOrder  Int
 }
 
-// Generated reference documents: ground truth (data guide) and the data contract.
+// Generated reference documents: Gallup's notice and review questions, and the data contract. The data guide reads the
+// ground truth from data/ground_truth.json itself, so a database seeded before a regeneration never shows an older copy.
 model ReferenceDoc {
   key       String   @id
   content   String

@@ -1,4 +1,6 @@
 // Read-only routes behind each screen. Role and data scope are enforced here, on the server.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { Router, type Response } from 'express'
 import { quarterById } from '../../shared/calendar'
 import { addDays } from '../../shared/dates'
@@ -6,7 +8,7 @@ import { OUTCOMES, REVIEW_QUESTIONS, SYNTHETIC_NOTICE, isItem, type MeasureId } 
 import type { Assessment, InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
 import { requireRole } from '../auth'
-import { askerView, correctionsFor, currentAnswer, visibleTurn } from '../agent/history'
+import { askerView, correctionsFor, currentAnswer, earlierQuestions, visibleTurn } from '../agent/history'
 import { isLate } from '../analysis/checkins'
 import { typeLabel, type Engine } from '../analysis/engine'
 import { dashboard, interventionList, interventionSummary, leaderDashboard, playbook, quarterTrend, teamResults, weekTrend } from '../analysis/reports'
@@ -78,10 +80,11 @@ async function visibleNotices(s: Services, user: AuthUser) {
   // A review outcome quotes the question and the reviewer's note, so it follows Ask's own check (R-13): it shows only
   // while the active role may reopen the turn, or, for a notice from before notices named their turn, every turn of
   // its conversation. A turn that no longer exists hides its notice.
-  const turns = conversations.length ? await s.db.agentQuery.findMany({ where: { userId: user.id, conversationId: { in: conversations } }, select: { id: true, conversationId: true, question: true, answer: true, cacheKey: true, correctedExplanation: true } }) : []
+  const turns = conversations.length ? await s.db.agentQuery.findMany({ where: { userId: user.id, conversationId: { in: conversations } }, select: { id: true, conversationId: true, question: true, answer: true, cacheKey: true, correctedExplanation: true, createdAt: true } }) : []
   const view = turns.length ? askerView(await s.data.engine(), user, scope) : null
   const corrections = await correctionsFor(s, turns)
-  const visible = new Map(turns.map((q) => [q.id, !!view && visibleTurn(q.question, currentAnswer(q, corrections), view)]))
+  const earlier = earlierQuestions(turns)
+  const visible = new Map(turns.map((q) => [q.id, !!view && visibleTurn(q.question, currentAnswer(q, corrections), view, earlier.get(q.id))]))
   return all
     .filter((n) => {
       const id = ivOf(n.link)
@@ -306,8 +309,10 @@ export function readRoutes(s: Services) {
     res.status(204).end()
   })
 
+  // The ground truth is read as shipped, never from a copy a database kept: an older copy, as a database seeded before
+  // D86 and D87 holds, can name a headcount or a count below the privacy minimum, and none may leave the server (D26, D128).
   r.get('/data-guide', requireRole('reviewer'), async (_req, res) => {
-    const truth = JSON.parse((await s.db.referenceDoc.findUniqueOrThrow({ where: { key: 'ground_truth' } })).content)
+    const truth = JSON.parse(readFileSync(join('data', 'ground_truth.json'), 'utf8'))
     const contract = JSON.parse((await s.db.referenceDoc.findUniqueOrThrow({ where: { key: 'data_contract' } })).content)
     const reports = await s.db.testReport.findMany({ orderBy: { createdAt: 'desc' }, take: 10 })
     res.json({ truth, contract, reports: reports.map((t) => ({ ...t, summary: JSON.parse(t.summary) })) })

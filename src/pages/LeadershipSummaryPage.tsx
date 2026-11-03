@@ -64,6 +64,9 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
   // the summary just chosen takes focus as it appears (A11Y-01).
   const [chosenId, setChosenId] = useState<number | null>(null)
   const [requesting, setRequesting] = useState(false)
+  // The request form's Quarter takes focus when New summary opens the form, not when choosing another summary draws the
+  // open form afresh with that summary's view: the Summary select keeps focus then (D131).
+  const [quarterFocus, setQuarterFocus] = useState(false)
   const current = data.summaries.find((x) => x.id === selectedId) ?? data.summaries[0]
   const newSummary = useRef<HTMLButtonElement>(null)
   // A requested summary shows once the list reloads, so its request counts as open until then.
@@ -132,6 +135,7 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
           onChange={(v) => {
             setChosenId(Number(v))
             setSelectedId(Number(v))
+            setQuarterFocus(false)
           }}
           options={data.summaries.map((x) => ({ value: String(x.id), label: optionLabel(x) }))}
           autoFocus={chosenId === current.id}
@@ -139,7 +143,14 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
         />
       )}
       {isHrbp && !requesting && (
-        <Button ref={newSummary} variant="secondary" onClick={() => setRequesting(true)}>
+        <Button
+          ref={newSummary}
+          variant="secondary"
+          onClick={() => {
+            setRequesting(true)
+            setQuarterFocus(true)
+          }}
+        >
           <FilePlus2 className="h-4 w-4" aria-hidden /> New summary
         </Button>
       )}
@@ -151,7 +162,7 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
       <p className="text-sm font-semibold text-ink">Request a summary</p>
       <p className="mt-1 text-sm text-ink-soft">Figures come from the fixed rules as of the quarter you choose. The connecting wording is drafted for you to check.</p>
       <div className="mt-4">
-        <RequestForm quarters={data.quarters} onCreated={onCreated} onCancel={() => setRequesting(false)} autoFocus />
+        <RequestForm quarters={data.quarters} onCreated={onCreated} onCancel={() => setRequesting(false)} autoFocus={quarterFocus} />
       </div>
     </div>
   ) : null

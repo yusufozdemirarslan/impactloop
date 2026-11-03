@@ -6,11 +6,11 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { quarterById } from '../../shared/calendar'
 import { formatDate } from '../../shared/dates'
-import { BANNED_PHRASES, outcomeDef, SYNTHETIC_NOTICE, VERDICT_LABELS, type Confidence, type VerdictLabel } from '../../shared/domain'
+import { BANNED_PHRASES, outcomeDef, PLAYBOOK_MIN, SYNTHETIC_NOTICE, VERDICT_LABELS, type Confidence, type VerdictLabel } from '../../shared/domain'
 import { andList, formatChange } from '../../shared/format'
 import { requireRole } from '../auth'
-import { summaryFacts, type SummaryFacts } from '../analysis/reports'
-import { collectNumbers, overstates, teamsNamed } from '../agent/check'
+import { readSummaryFacts, storeSummaryFacts, summaryFacts, type SummaryFacts } from '../analysis/reports'
+import { overstates, teamsNamed } from '../agent/check'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { appNow, onAppDate } from '../services/clock'
@@ -33,7 +33,6 @@ export function templateWording(f: SummaryFacts): Wording {
 /** Rechecks connecting wording (FR-12): no team or person names, no money, no numbers outside the facts, no causal words. */
 export async function checkWording(s: Pick<Services, 'db'>, w: Wording, facts: SummaryFacts): Promise<string[]> {
   const problems: string[] = []
-  const numbers = [...collectNumbers(facts)]
   const people = (await s.db.user.findMany({ select: { name: true } })).flatMap((u) => u.name.split(/\s+/)).filter((n) => n.length > 2)
   for (const key of WORDING_KEYS) {
     const text = typeof w[key] === 'string' ? w[key] : ''
@@ -45,12 +44,81 @@ export async function checkWording(s: Pick<Services, 'db'>, w: Wording, facts: S
     if (/[$€£]|\b(dollars?|usd|eur|cost|budget|roi|return on investment|savings?)\b/i.test(text)) problems.push(`${where}: summaries show no money figures.`)
     for (const b of BANNED_PHRASES) if (new RegExp(`\\b${b}\\b`, 'i').test(text)) problems.push(`${where}: avoid causal wording ("${b}").`)
     if (overstates(text)) problems.push(`${where}: results are not proof.`)
-    for (const m of text.replace(/\bQ[1-4]\s+\d{4}\b/g, ' ').replace(/\b(19|20)\d{2}\b/g, ' ').matchAll(/\d+(?:\.\d+)?/g)) {
-      const n = Number(m[0])
-      if (n > 12 && !numbers.some((a) => Math.abs(a - n) < 0.051 || Math.abs(a * 100 - n) < 0.6)) problems.push(`${where}: ${m[0]} is not one of the summary's figures.`)
-    }
+    problems.push(...figureProblems(where, text, facts))
   }
   return [...new Set(problems)]
+}
+
+// ---------------------------------------------------------------- numbers in the wording (FR-12, D126)
+const UNIT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen']
+const TEN_WORDS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
+/** A number written as words, "three" or "twenty-four". */
+const NUMBER_WORD = new RegExp(`\\b(?:(${TEN_WORDS.join('|')})(?:[-\\s](${UNIT_WORDS.slice(1, 10).join('|')}))?|(${UNIT_WORDS.join('|')}))\\b`, 'gi')
+/** A number written in digits, with its sign, decimals and a following percent or point unit, which make it a value. */
+const DIGITS = /(?<!\w)([+−-])?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(\s*(?:%|percent\b|pp\b|percentage points?\b|points?\b))?/gi
+/** A range of values with the unit written once ("89–97%"), so its first end reads as a value too. */
+const RANGE = /(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)(\s*(?:%|percent\b|pp\b))/gi
+/** Nouns that make "one" a count ("one team", "one of the teams", "one mixed result"), not "each one" or "one-page". */
+const COUNTED = /^(?:teams?|types?|interventions?|units?|sites?|cent(?:er|re)s?|departments?|functions?|verdicts?|results?|improvements?|declines?|members?|employees?|people|persons?|managers?|check-ins?|groups?)$/i
+const MONTH_DAY = /\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+\d{1,2}(?:,\s*\d{4})?/g
+const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Numbers that are no counts or figures: quarters, Q12 items, tiers, dates, years, entry ids and the privacy minimum. */
+const withoutLabels = (text: string) =>
+  text
+    .replace(RANGE, '$1$3 to $2$3')
+    .replace(/\bQ[1-4](?:\s+'?\d{2,4})?\b/g, ' ')
+    .replace(/\b\d{4}\s*Q[1-4]\b/g, ' ')
+    .replace(/\bQ(?:0\d|1[0-2])\b/g, ' ')
+    .replace(/\bTiers?\s+[1-3](?:\s*(?:,|and|or|to)\s*[1-3])*\b/gi, ' ')
+    .replace(MONTH_DAY, ' ')
+    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
+    .replace(/\b(?:19|20)\d{2}\b/g, ' ')
+    .replace(/\bIL-\d+\b/g, ' ')
+    .replace(/\b(?:at least|fewer than|less than|under|below|minimum of)\s+(?:4|four)\b/gi, ' ')
+
+/** The numbers a sentence states: a count (a whole number written plainly, or in words) or a value (a share, a change). */
+function statedNumbers(text: string) {
+  const out: { raw: string; n: number; count: boolean }[] = []
+  for (const m of text.matchAll(DIGITS)) out.push({ raw: m[0].trim(), n: Number(`${m[2].replace(/,/g, '')}${m[3] ?? ''}`), count: !m[1] && !m[3] && !m[4] })
+  for (const m of text.matchAll(NUMBER_WORD)) {
+    const word = (m[1] ?? m[3]).toLowerCase()
+    const n = m[3] ? UNIT_WORDS.indexOf(word) : (TEN_WORDS.indexOf(word) + 2) * 10 + (m[2] ? UNIT_WORDS.indexOf(m[2].toLowerCase()) : 0)
+    // "One" counts only before what it counts, within three words.
+    if (n === 1 && !(text.slice(m.index! + m[0].length).match(/[A-Za-z][A-Za-z-]*/g) ?? []).slice(0, 3).some((w) => COUNTED.test(w))) continue
+    out.push({ raw: m[0], n, count: true })
+  }
+  return out
+}
+
+/**
+ * Numbers in connecting wording (FR-12) must be the summary's own figures as it shows them, so no edit or drafted
+ * sentence states what the facts hide. A count below 4 is never a figure (D26), in digits or words. A count in a sentence
+ * that names intervention types must be one of the counts shown for those types: a type whose verdict counts are hidden
+ * (B04) shows only its teams started and carried out. Shares, changes and turnover must match a figure as shown (D126).
+ */
+function figureProblems(where: string, text: string, f: SummaryFacts) {
+  const present = (ns: (number | null | undefined)[]) => ns.filter((n): n is number => typeof n === 'number')
+  const typeCounts = (t: SummaryFacts['byType'][number]) => present([t.started, t.completedTeams, t.verdictTeams, ...(t.counts ? Object.values(t.counts) : []), t.outcomeChange?.teams])
+  const counts = present([f.teamsCovered, f.started, f.startedTeams, ...f.verdictCounts.map((v) => v.teams), ...f.completion.map((c) => c.teams), ...f.followThrough.map((u) => u.teams), ...f.byType.flatMap(typeCounts)])
+  const values = present([...f.turnoverByQuarter.map((p) => p.value), ...f.byType.map((t) => (t.outcomeChange ? Math.abs(t.outcomeChange.value) : null))])
+  const shares = present(f.followThrough.flatMap((u) => [u.onTimeShare, u.carriedOutShare]))
+  const isFigure = (n: number) => [...counts, ...values].some((a) => Math.abs(a - n) < 0.051) || shares.some((a) => Math.abs(a * 100 - n) < 0.6)
+  // The summary's own units and types, counted as such ("the four sites", "five intervention types"), are no figures.
+  const asWritten = (n: number) => `${n}${n < UNIT_WORDS.length ? `|${UNIT_WORDS[n]}` : ''}`
+  const ownCounts = [new RegExp(`\\b(?:${asWritten(f.units.length)})\\s+(?:sites?|cent(?:er|re)s?|units?)\\b`, 'gi'), new RegExp(`\\b(?:${asWritten(f.byType.length)})\\s+(?:intervention\\s+)?types?\\b`, 'gi')]
+  const problems: string[] = []
+  for (const sentence of text.split(/(?<=[.!?;])\s+/)) {
+    const named = f.byType.filter((t) => new RegExp(`\\b${escapeRe(t.type)}\\b`, 'i').test(sentence))
+    const rest = withoutLabels(ownCounts.reduce((s, re) => s.replace(re, ' '), named.reduce((s, t) => s.replace(new RegExp(`\\b${escapeRe(t.type)}\\b`, 'gi'), ' '), sentence)))
+    for (const { raw, n, count } of statedNumbers(rest)) {
+      if (count && n > 0 && n < PLAYBOOK_MIN) problems.push(`${where}: ${raw} is a count below 4, and summaries show no count that small.`)
+      else if (count && named.length) {
+        if (!named.some((t) => typeCounts(t).includes(n))) problems.push(`${where}: ${raw} is not one of the figures shown for ${andList(named.map((t) => t.type))}.`)
+      } else if (count ? !counts.includes(n) : !isFigure(n)) problems.push(`${where}: ${raw} is not one of the summary's figures.`)
+    }
+  }
+  return problems
 }
 
 async function draftWording(s: Services, facts: SummaryFacts): Promise<Wording> {
@@ -87,7 +155,8 @@ export function summaryRoutes(s: Services) {
     quarterLabel: quarterById(x.quarterId)!.label,
     units: JSON.parse(x.unitIds),
     status: x.status,
-    facts: JSON.parse(x.facts) as SummaryFacts,
+    // Facts stored before B04 leave the server, on screen and in the download, only as far as its rule allows.
+    facts: readSummaryFacts(x.facts),
     wording: JSON.parse(x.wording) as Wording,
     approvedAt: x.approvedAt,
     approvedBy: approver ?? null,
@@ -126,7 +195,7 @@ export function summaryRoutes(s: Services) {
     const facts = summaryFacts(engine, scope.unitIds, quarterId, await s.menuTypes())
     const wording = await draftWording(s, facts)
     // Requested and approved on the app's clock, as the sheet shows both dates beside the app's date (UX-04).
-    const x = await s.db.leadershipSummary.create({ data: { quarterId, unitIds: JSON.stringify(facts.units), status: 'Draft', facts: JSON.stringify(facts), wording: JSON.stringify(wording), requestedById: user.id, createdAt: onAppDate(st.currentDate) } })
+    const x = await s.db.leadershipSummary.create({ data: { quarterId, unitIds: JSON.stringify(facts.units), status: 'Draft', facts: storeSummaryFacts(facts), wording: JSON.stringify(wording), requestedById: user.id, createdAt: onAppDate(st.currentDate) } })
     await s.audit(user.id, 'request leadership summary', String(x.id), { quarterId })
     res.status(201).json(view(x))
   })
@@ -143,7 +212,7 @@ export function summaryRoutes(s: Services) {
     if (v.x.status === 'Approved') return void res.status(409).json({ error: 'Approved summaries are frozen.' })
     const parsed = z.object({ wording: z.object(Object.fromEntries(WORDING_KEYS.map((k) => [k, z.string().max(900)])) as Record<(typeof WORDING_KEYS)[number], z.ZodString>) }).safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: 'Only the connecting wording can be edited.' })
-    const problems = await checkWording(s, parsed.data.wording, JSON.parse(v.x.facts))
+    const problems = await checkWording(s, parsed.data.wording, readSummaryFacts(v.x.facts))
     if (problems.length) return void res.status(422).json({ error: 'The wording did not pass the check.', problems })
     const x = await s.db.leadershipSummary.update({ where: { id: v.x.id }, data: { wording: JSON.stringify(parsed.data.wording) } })
     await s.audit(userOf(req).id, 'edit leadership summary', String(x.id))
@@ -155,7 +224,7 @@ export function summaryRoutes(s: Services) {
     const v = await loadVisible(Number(req.params.id), user)
     if (v.status !== 200) return void res.status(v.status).json({ error: v.status === 404 ? 'No summary with that id.' : 'You cannot approve this summary.' })
     if (v.x.status === 'Approved') return void res.status(409).json({ error: 'Already approved.' })
-    const problems = await checkWording(s, JSON.parse(v.x.wording), JSON.parse(v.x.facts))
+    const problems = await checkWording(s, JSON.parse(v.x.wording), readSummaryFacts(v.x.facts))
     if (problems.length) return void res.status(422).json({ error: 'Fix the wording before approving.', problems })
     const x = await s.db.leadershipSummary.update({ where: { id: v.x.id }, data: { status: 'Approved', approvedById: user.id, approvedAt: await appNow(s.db) } })
     // Every account holding the leader role, the all-roles demo account too (D35), so "Leaders have a notice" holds.

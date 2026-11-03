@@ -1,7 +1,7 @@
 // Stored answers as they read now (R-13): which reopened turns the asker's current role may see (PRD Section 4, D35),
 // reviewers' corrections (FR-23) and the reviewer modes in force (FR-24). Pure checks, without a database.
 import { describe, expect, it } from 'vitest'
-import { currentAnswer, retractedTurn, visibleTurn, withModes, type AskerView, type StoredAnswer } from '../../server/agent/history'
+import { currentAnswer, earlierQuestions, retractedTurn, visibleTurn, withModes, type AskerView, type StoredAnswer } from '../../server/agent/history'
 import { Engine } from '../../server/analysis/engine'
 import { interventionSummary } from '../../server/analysis/reports'
 import { rawFromCsv } from '../../server/data/load'
@@ -64,6 +64,28 @@ describe('visibleTurn', () => {
     const k = answer({ answerType: 'decline', explanation: 'Team K is below the privacy minimum, so its numbers are not shown.', decline: { reason: 'Team K has fewer than 4 members.', alternative: 'Ask how its one-on-ones are going.' } })
     expect(visibleTurn('Show the turnover numbers for Team K.', k, VIEW)).toBe(true)
     expect(visibleTurn('Show the turnover numbers for Team K.', { ...k, verdicts: [card('IL-1051')] }, VIEW)).toBe(false)
+  })
+
+  it('treats a team the asker named earlier in the conversation as their own words in a decline, and only there (D129)', () => {
+    const why = answer({ answerType: 'decline', restatement: 'You asked why ImpactLoop shows nothing about Team QQ.', explanation: 'Team QQ is outside your teams.', decline: { reason: 'Team QQ is not one of your teams.', alternative: 'Ask about Team C or Team G.' } })
+    const earlier = ['How did the flexible hours pilot on Team QQ go?']
+    expect(visibleTurn('Why not?', why, VIEW)).toBe(false)
+    expect(visibleTurn('Why not?', why, VIEW, earlier)).toBe(true)
+    // Any other answer still needs every team it names in the scope (D73), and a team nobody named stays hidden.
+    expect(visibleTurn('Why not?', { ...why, answerType: 'general', decline: null }, VIEW, earlier)).toBe(false)
+    expect(visibleTurn('Why not?', { ...why, restatement: 'You asked about Teams QQ and AA.' }, VIEW, earlier)).toBe(false)
+  })
+
+  it('lists each turn’s earlier questions in its own conversation, by the time asked', () => {
+    const at = (s: number) => new Date(Date.UTC(2026, 9, 26, 12, 0, s))
+    const rows = [
+      { id: 4, conversationId: 'b', question: 'B two', createdAt: at(4) },
+      { id: 1, conversationId: 'a', question: 'A one', createdAt: at(1) },
+      { id: 3, conversationId: 'a', question: 'A two', createdAt: at(3) },
+      { id: 2, conversationId: 'b', question: 'B one', createdAt: at(2) },
+      { id: 5, conversationId: 'a', question: 'A three', createdAt: at(3) },
+    ]
+    expect(Object.fromEntries(earlierQuestions(rows))).toEqual({ 1: [], 2: [], 3: ['A one'], 4: ['B one'], 5: ['A one', 'A two'] })
   })
 
   it('hides any other answer about a team the question named once that team is outside the scope, even with no result card', () => {

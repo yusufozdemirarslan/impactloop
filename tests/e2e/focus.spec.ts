@@ -495,7 +495,7 @@ test('Show all interventions, Show all teams and Show all intended outcomes hand
   await expect(page.getByRole('tabpanel').getByRole('heading', { level: 3 }).first()).toBeFocused()
 })
 
-test('choosing another summary keeps focus on the Summary select (K2)', async ({ page }) => {
+test('choosing another summary keeps focus on the Summary select, also while the request form is open (K2, D131)', async ({ page }) => {
   const summaries = [await draftSummary(), await exampleSummary()]
   await page.route('**/api/summaries', async (route) => {
     const response = await route.fetch()
@@ -512,6 +512,20 @@ test('choosing another summary keeps focus on the Summary select (K2)', async ({
   await select.selectOption(String(summaries[0].id))
   await expect(select).toHaveValue(String(summaries[0].id))
   await expect(select).toBeFocused()
+
+  // With the request form open, the form is drawn afresh with the chosen summary but keeps its Quarter from taking focus
+  // back (D131); Cancel still hands focus to New summary.
+  const newSummary = page.getByRole('button', { name: 'New summary' })
+  await newSummary.click()
+  const quarter = page.getByRole('combobox', { name: 'Quarter' })
+  await expect(quarter).toBeFocused()
+  await select.focus()
+  await select.selectOption(String(summaries[1].id))
+  await expect(select).toHaveValue(String(summaries[1].id))
+  await expect(quarter).toBeVisible()
+  await expect(select).toBeFocused()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(newSummary).toBeFocused()
 })
 
 test('Cancel in a review form hands focus back to the action that opened it (K2)', async ({ page }) => {

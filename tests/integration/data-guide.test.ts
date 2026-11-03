@@ -100,6 +100,19 @@ describe('FR-26 data guide', () => {
     }
   })
 
+  it('shows the ground truth as shipped, whatever copy an older database holds (E2E-02, FU-02, D86, D87)', async () => {
+    // A database seeded before D86 and D87 kept its own copy, with Team K's headcount and per-type counts of 1.
+    const old = structuredClone(groundTruth)
+    old.decisions.find((d: any) => d.team === 'Team K').story = 'Three-member team: below the privacy minimum everywhere.'
+    old.acceptance_scenario_5_summary.facts = JSON.parse(readFileSync('tests/helpers/summary-facts-before-b04.json', 'utf8'))
+    const content = JSON.stringify(old)
+    await app.db.referenceDoc.upsert({ where: { key: 'ground_truth' }, create: { key: 'ground_truth', content }, update: { content } })
+    const truth = (await reviewer.get('/api/data-guide')).json.truth
+    expect(truth).toEqual(groundTruth)
+    expect(JSON.stringify(truth)).not.toMatch(/three-member/i)
+    for (const t of truth.acceptance_scenario_5_summary.facts.byType) for (const n of Object.values(t.counts ?? {}) as number[]) expect(n === 0 || n >= 4, t.type).toBe(true)
+  })
+
   it('matches what the app shows now for every planted decision', async () => {
     const byId = new Map((await allInterventions()).map((iv) => [iv.id, iv]))
     const mismatches: string[] = []

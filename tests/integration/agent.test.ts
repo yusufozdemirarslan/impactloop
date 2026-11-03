@@ -38,11 +38,11 @@ afterAll(async () => app?.close())
 // ---------------------------------------------------------------- helpers
 
 /** Asks with the 1-in-10 spot-check draw fixed (0.99 draws none); returns the answer and the model requests it made. */
-async function ask(client: Client, question: string, draw = 0.99) {
+async function ask(client: Client, question: string, draw = 0.99, conversationId?: string) {
   const from = llm.calls.length
   const spy = vi.spyOn(Math, 'random').mockReturnValue(draw)
   try {
-    const r = await client.post('/api/ask', { question })
+    const r = await client.post('/api/ask', conversationId ? { question, conversationId } : { question })
     return { status: r.status, json: r.json, calls: llm.calls.slice(from) }
   } finally {
     spy.mockRestore()
@@ -218,6 +218,34 @@ describe('FR-04 scoped tools and declines', () => {
     expect(JSON.parse((await storedQuery(clarify.json.id)).checkNotes!)).toEqual(outsideAA)
   })
 
+  it('lets an answer name a team the asker named in an earlier question of the conversation, as a follow-up to a decline does (D129, RV-06)', async () => {
+    // The manager of Team QQ, who asks nothing else in this file, so Ask's limit of 20 questions a minute stays clear.
+    const decline = { answer_type: 'decline', restatement: 'You asked about Team CC.', explanation: 'Team CC is outside your scope.', decline_reason: 'Team CC is outside your teams.', alternative: 'Ask about Team QQ instead.' }
+    script = scripted({ answer: decline })
+    const first = await ask(c.managerQQ, 'Did anything work on Team CC?')
+    expect(first.json).toMatchObject({ answerType: 'decline', checkStatus: 'passed' })
+    const conversation = first.json.conversationId
+    // "Why not?" names no team; the answer names Team CC back, as the asker did one question earlier.
+    const why = { answer_type: 'decline', restatement: 'You asked why ImpactLoop shows nothing about Team CC.', explanation: 'Team CC is outside your scope, so ImpactLoop shows nothing about it.', decline_reason: 'Team CC is not one of your teams.', alternative: 'Ask about Team QQ.' }
+    script = scripted({ answer: why })
+    const follow = await ask(c.managerQQ, 'Why not?', 0.99, conversation)
+    expect(follow.json).toMatchObject({ answerType: 'decline', checkStatus: 'passed', conversationId: conversation, restatement: why.restatement, explanation: why.explanation, decline: { reason: why.decline_reason, alternative: why.alternative } })
+    expect(await reviewItemOf(follow.json.id)).toBeNull()
+    // A team outside the scope that the asker never named still withholds the answer, and the tools give nothing about it.
+    script = scripted({ answer: { ...why, decline_reason: 'Neither Team CC nor Team AA is one of your teams.' } })
+    const leak = await ask(c.managerQQ, 'Why not, then?', 0.99, conversation)
+    expect(leak.json).toMatchObject({ checkStatus: 'withheld', explanation: null, decline: null })
+    expect(withoutQuestion(leak.json)).not.toMatch(/\bAA\b/)
+    // Reopened, the conversation shows all three turns: in a decline, a team the asker named earlier is their own words.
+    const reopened = (await c.managerQQ.get(`/api/ask/history?conversationId=${conversation}`)).json
+    expect(reopened).toMatchObject({ hidden: 0 })
+    expect(reopened.turns.map((t: { question: string }) => t.question)).toEqual(['Did anything work on Team CC?', 'Why not?', 'Why not, then?'])
+    expect((await c.managerQQ.get('/api/ask/conversations')).json.conversations.find((x: { id: string }) => x.id === conversation)).toMatchObject({ questions: 3 })
+    // In another conversation, Team CC is a team the asker did not name.
+    script = scripted({ answer: why })
+    expect((await ask(c.managerQQ, 'Why not?')).json).toMatchObject({ checkStatus: 'withheld', decline: null })
+  })
+
   it('always gives a decline a reason and an alternative, and a clarifying answer one question', async () => {
     script = scripted({ answer: { answer_type: 'decline', explanation: 'ImpactLoop does not rank teams.', decline_reason: null, alternative: null } })
     const rank = await ask(c.manager, 'Rank my teams from best to worst.')
@@ -253,6 +281,25 @@ describe('FR-19 consistent, grounded answers and the query log', () => {
       expect(r.json.explanation).toBe(first.json.explanation)
       expect(r.json.checkStatus).toBe(first.json.checkStatus)
     }
+  })
+
+  it('answers afresh, instead of serving again, a stored answer whose words name a team outside the scope that the asker did not name (D130, D122)', async () => {
+    const general = { answer_type: 'general', restatement: 'You asked how check-ins work.', explanation: 'Check-ins record whether an intervention is being carried out.' }
+    script = scripted({ answer: general })
+    const q = 'How do check-ins work here?'
+    const first = await ask(c.managerQQ, q)
+    expect(first.json).toMatchObject({ checkStatus: 'passed', fromCache: false, restatement: general.restatement })
+    // As an answer stored before the check read the restatement could read (D122).
+    const row = await storedQuery(first.json.id)
+    await app.db.agentQuery.update({ where: { id: row.id }, data: { answer: JSON.stringify({ ...JSON.parse(row.answer), restatement: 'You asked how check-ins work on Team AA.' }) } })
+    const again = await ask(c.managerQQ, q)
+    expect(again.json).toMatchObject({ fromCache: false, checkStatus: 'passed', restatement: general.restatement })
+    expect(again.calls.length).toBeGreaterThan(0)
+    expect(withoutQuestion(again.json)).not.toMatch(/\bAA\b/)
+    // The fresh answer passes, so the same question gets it back without the model (FR-19).
+    const third = await ask(c.managerQQ, q)
+    expect(third.calls).toHaveLength(0)
+    expect(third.json).toMatchObject({ fromCache: true, restatement: general.restatement })
   })
 
   it('gives a reworded question the same verdict, numbers and confidence', async () => {

@@ -7,7 +7,7 @@ import type { ReviewOutcome } from '../../shared/api'
 import { ITEM_IDS, OUTCOME_IDS, OWNERS } from '../../shared/domain'
 import { requireRole } from '../auth'
 import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
-import { askerView, correctionsFor, currentAnswer, retractedTurn, visibleTurn, withModes } from '../agent/history'
+import { askerView, correctionsFor, currentAnswer, earlierQuestions, retractedTurn, visibleTurn, withModes } from '../agent/history'
 import { LlmError } from '../agent/llm'
 import type { Services } from '../services'
 import { userOf } from '../services'
@@ -50,11 +50,12 @@ export function askRoutes(s: Services) {
   r.get('/ask/conversations', askers, reads, async (req, res) => {
     const user = userOf(req)
     const view = askerView(await s.data.engine(), user, await s.scope(user))
-    const rows = await s.db.agentQuery.findMany({ where: { userId: user.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 300, select: { conversationId: true, question: true, answer: true, cacheKey: true, correctedExplanation: true } })
+    const rows = await s.db.agentQuery.findMany({ where: { userId: user.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 300, select: { id: true, conversationId: true, question: true, answer: true, cacheKey: true, correctedExplanation: true, createdAt: true } })
     const corrections = await correctionsFor(s, rows)
+    const earlier = earlierQuestions(rows)
     const byId = new Map<string, { id: string; title: string; questions: number }>()
     for (const q of rows) {
-      if (!visibleTurn(q.question, currentAnswer(q, corrections), view)) continue
+      if (!visibleTurn(q.question, currentAnswer(q, corrections), view, earlier.get(q.id))) continue
       const c = byId.get(q.conversationId) ?? { id: q.conversationId, title: q.question, questions: 0 }
       // Newest first, so the title ends as the first question the role may see.
       c.title = q.question
@@ -74,7 +75,8 @@ export function askRoutes(s: Services) {
     const modes = await modesOf(s)
     const rows = (await s.db.agentQuery.findMany({ where: { userId: user.id, conversationId }, include: { feedback: { where: { userId: user.id } }, review: { select: { status: true, reviewNote: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20 })).reverse()
     const corrections = await correctionsFor(s, rows)
-    const shown = rows.map((q) => ({ q, a: currentAnswer(q, corrections) })).filter(({ q, a }) => visibleTurn(q.question, a, view))
+    const earlier = earlierQuestions(rows)
+    const shown = rows.map((q) => ({ q, a: currentAnswer(q, corrections) })).filter(({ q, a }) => visibleTurn(q.question, a, view, earlier.get(q.id)))
     res.json({
       conversationId,
       turns: shown.map(({ q, a }) => ({

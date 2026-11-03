@@ -347,6 +347,10 @@ describe('FR-12 leadership summary', () => {
       ['"caused"', { results: 'Coaching caused higher customer satisfaction on several teams.' }],
       ['"led to"', { results: 'Weekly one-on-ones led to lower turnover.' }],
       ['a number not in the facts', { results: `Meaningful improvements coincided with interventions on ${bogus} teams.` }],
+      // Counts below 4 never show, in digits or words, nor a type's counts that B04 hides (FU-01, D87).
+      ['a count below 4 in words', { results: 'One team showed a decline after weekly one-on-ones.' }],
+      ['a count below 4 in digits', { results: 'Weekly one-on-ones coincided with 1 decline.' }],
+      ['a type’s hidden count', { results: 'Coaching coincided with 4 meaningful improvements.' }],
     ]
     for (const [what, part] of bad) {
       const r = await hrbp.patch(`/api/summaries/${s.id}`, { wording: { ...good, ...part } })
@@ -358,6 +362,52 @@ describe('FR-12 leadership summary', () => {
     // Nothing was saved, and the same wording without the problem passes.
     expect((await hrbp.get(`/api/summaries/${s.id}`)).json.wording).toEqual(s.wording)
     expect((await hrbp.patch(`/api/summaries/${s.id}`, { wording: good })).status).toBe(200)
+  })
+
+  it('sends facts stored before B04 only as its rule allows, on screen and in the download, and keeps an approved one’s wording and approval (FU-02, D87)', async () => {
+    // As db/impactloop.db holds them: "1 decline" and each type's total, from before B04 (D78).
+    const before = readFileSync('tests/helpers/summary-facts-before-b04.json', 'utf8')
+    const jordan = await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.hrbp } })
+    const at = new Date(`${currentDate}T12:00:00.000Z`)
+    const old = JSON.parse(before)
+    const template = {
+      intro: `This summary covers interventions started by the end of Q3 2026 in ${old.units.slice(0, -1).join(', ')} and ${old.units.at(-1)}. Each figure covers at least 4 teams and names no team or person.`,
+      results: 'Meaningful improvements coincided with interventions on 15 teams, alongside results that showed no meaningful change.',
+      caveats: 'These results describe what coincided with each intervention. They are not proof, and teams that chose an intervention may differ from teams that did not.',
+      closing: 'Teams and managers decide what to do next, using these results in their team reviews.',
+    }
+    // The model drafted this one before B04, with each type's total.
+    const totals = { ...template, results: 'Work-schedule redesign coincided with 13 teams in the reviewed verdict group, recognition routine and coaching with 10 each, workload rebalancing with 9, and weekly one-on-ones with 8.' }
+    const base = { quarterId: '2026Q3', unitIds: JSON.stringify(old.units), facts: before, requestedById: jordan.id, createdAt: at }
+    const approvedRow = await app.db.leadershipSummary.create({ data: { ...base, status: 'Approved', wording: JSON.stringify(template), approvedById: jordan.id, approvedAt: at } })
+    const draftRow = await app.db.leadershipSummary.create({ data: { ...base, status: 'Draft', wording: JSON.stringify(totals) } })
+    const typeFigures = /\b\d+ (?:decline|mixed result|meaningful improvement|no meaningful change)\b|from \d+ teams/
+    try {
+      const listed = (await hrbp.get('/api/summaries')).json.summaries.filter((x: any) => [approvedRow.id, draftRow.id].includes(x.id))
+      expect(listed).toHaveLength(2)
+      for (const [who, c, id] of [['hrbp', hrbp, approvedRow.id], ['hrbp', hrbp, draftRow.id], ['leader', leader, approvedRow.id]] as const) {
+        const shown = (await c.get(`/api/summaries/${id}`)).json
+        for (const facts of [shown.facts, ...(who === 'hrbp' ? [listed.find((x: any) => x.id === id).facts] : [])])
+          for (const t of facts.byType) expect({ type: t.type, counts: t.counts, verdictTeams: t.verdictTeams }, `${who} ${id}`).toEqual({ type: t.type, counts: null, verdictTeams: null })
+        // Everything else stays as stored: tiers, outcome change, recommendation and the other figures.
+        expect(shown.facts.byType.map((t: any) => [t.type, t.started, t.completedTeams, t.recommendation, t.tiers])).toEqual(old.byType.map((t: any) => [t.type, t.started, t.completedTeams, t.recommendation, t.tiers]))
+        const download = await c.get(`/api/summaries/${id}/download`)
+        expect(download.status).toBe(200)
+        expect(download.text, `${who} ${id}`).not.toMatch(typeFigures)
+        expect(download.text, `${who} ${id}`).toContain('Not shown, so smaller groups cannot be worked out')
+      }
+      // The approved summary keeps its wording and approval, and the database keeps what it stored.
+      expect((await leader.get(`/api/summaries/${approvedRow.id}`)).json).toMatchObject({ status: 'Approved', wording: template, approvedBy: hrbpName, approvedAt: at.toISOString() })
+      expect((await app.db.leadershipSummary.findUniqueOrThrow({ where: { id: approvedRow.id } })).facts).toBe(before)
+      // The draft's totals are hidden now, so the check refuses them until they are edited out (FU-01).
+      const refused = await hrbp.post(`/api/summaries/${draftRow.id}/approve`)
+      expect(refused.status).toBe(422)
+      expect(refused.json.problems).toEqual(expect.arrayContaining([expect.stringMatching(/^Results: 13 is not one of the figures shown for /), expect.stringMatching(/^Results: 8 is not one of the figures shown for /)]))
+      expect((await hrbp.patch(`/api/summaries/${draftRow.id}`, { wording: template })).status).toBe(200)
+      expect((await hrbp.post(`/api/summaries/${draftRow.id}/approve`)).status).toBe(200)
+    } finally {
+      await app.db.leadershipSummary.deleteMany({ where: { id: { in: [approvedRow.id, draftRow.id] } } })
+    }
   })
 
   it('saves valid wording and never lets the facts be edited', async () => {
@@ -490,12 +540,13 @@ describe('FR-12 leadership summary', () => {
 
   it('escapes the connecting wording in the download, so markup typed into it stays text', async () => {
     const s = await draft()
-    const closing = 'Managers decide next steps, and <script>alert(1)</script> & <b>bold</b> stay plain text.'
+    // No number in it: the check refuses a count below 4 (FU-01).
+    const closing = 'Managers decide next steps, and <script>alert(document.cookie)</script> & <b>bold</b> stay plain text.'
     expect((await hrbp.patch(`/api/summaries/${s.id}`, { wording: { ...goodWording(s.facts), closing } })).status).toBe(200)
     const html = (await hrbp.get(`/api/summaries/${s.id}/download`)).text
     expect(html).not.toContain('<script>')
     expect(html).not.toContain('<b>bold')
-    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;b&gt;bold&lt;/b&gt;')
+    expect(html).toContain('&lt;script&gt;alert(document.cookie)&lt;/script&gt; &amp; &lt;b&gt;bold&lt;/b&gt;')
   })
 
   it('is closed to managers, reviewers and administrators', async () => {

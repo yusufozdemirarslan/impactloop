@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest'
 import { answerFacts, checkExplanation, collectNumbers, directionProblems, isPrivacyProblem, wordCount, type CheckFacts } from '../../server/agent/check'
 import { impactFacts } from '../../server/agent/tools'
 import { Engine } from '../../server/analysis/engine'
+import type { RawCheckIn, RawIntervention } from '../../server/analysis/types'
 import { rawFromCsv } from '../../server/data/load'
+import { addDays } from '../../shared/dates'
 import { BANNED_PHRASES } from '../../shared/domain'
 
 type Facts = CheckFacts
@@ -214,6 +216,20 @@ describe('FR-21 direction: an explanation never says a change went the other way
         expect(directionProblems(a.explanation, facts.verdicts!), `${iv.id}: ${a.explanation}`).toEqual([])
       }
     }
+  })
+
+  it('says a mixed result’s worse measure rose when lower is better, so the rule-based explanation never reads a rise as a fall', () => {
+    // A made-up intervention, carried out, assessed as the false-start test assesses one (PRD Section 9): Team GG's Q05
+    // improved while its voluntary turnover rose against similar teams. No intervention in the data has such a result yet.
+    const start = '2025-07-28'
+    const iv: RawIntervention = { id: 'IL-made-up', teamId: 'GG', type: 'Weekly one-on-ones', otherName: null, playbookCategory: null, focusItem: 'Q05', outcome: 'turnover', startDate: start, loggedDate: start, owner: 'Manager', checkInWeeks: 4, stoppedDate: null, assessedFocusItem: 'Q05', assessedOutcome: 'turnover', assessedStartDate: start, loggedDuringUse: true }
+    const checkIns: RawCheckIn[] = []
+    for (let k = 1, due = addDays(start, 28); due < engine.currentDate; k++, due = addDays(due, 28)) checkIns.push({ interventionId: iv.id, number: k, dueDate: due, recordedDate: due, response: 'Done as planned' })
+    const a = engine.assessHypothetical(iv, checkIns)
+    expect(a.label).toBe('Mixed result')
+    expect(a.lines.find((l) => l.measure === 'turnover')!.estimate).toBeGreaterThan(0)
+    expect(a.explanation).toContain("Team GG's Q05 Someone Cares About Me improved while voluntary turnover rose")
+    expect(directionProblems(a.explanation, answerFacts('verdict', [{ teamId: 'GG', assessment: a }])!.verdicts!)).toEqual([])
   })
 
   it('passes every AI-written explanation stored in the parity fixture, which the Ask screens and the end-to-end tests show', () => {

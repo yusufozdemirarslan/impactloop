@@ -655,7 +655,9 @@ function explain(team: string, type: string, a: Assessment): string {
       if (a.label === 'Mixed result') {
         const up = a.lines.find((l) => l.direction === 'improved')
         const down = a.lines.find((l) => l.direction === 'declined')
-        return `${team}'s ${nameOf(up)} improved while ${nameOf(down)} declined${a.tier === 3 ? ', compared with similar teams' : ''}. The two headline measures point in different directions.${conf}`
+        // The worse measure moved the wrong way for the team: a measure where lower is better (turnover, absenteeism) rose.
+        const worse = down && measureMeta(down.measure).direction < 0 ? 'rose' : 'declined'
+        return `${team}'s ${nameOf(up)} improved while ${nameOf(down)} ${worse}${a.tier === 3 ? ', compared with similar teams' : ''}. The two headline measures point in different directions.${conf}`
       }
       return `${team}'s ${a.lines.filter((l) => l.direction === 'declined').map(nameOf).join(' and ')} moved in an unfavorable direction ${a.tier === 3 ? `compared with ${n} similar teams` : 'against its own baseline'}. This is learning about the intervention, not about the manager.${conf}`
     case 'descriptive':

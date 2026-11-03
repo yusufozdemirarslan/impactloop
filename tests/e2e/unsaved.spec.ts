@@ -31,6 +31,18 @@ function answerDialogs(page: Page): Dialogs {
 
 const mainLink = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true })
 
+/**
+ * Chooses Coaching on Log and waits for the verdict-date preview it asks for, 250 ms later. A role switch or Sign out made
+ * sooner would leave that request to reach the server after the role or the session changed (403 or 401).
+ */
+async function chooseCoaching(page: Page) {
+  const preview = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/interventions/preview')
+  const coaching = page.getByRole('radio', { name: /^Coaching/ })
+  await coaching.check()
+  expect((await preview).status()).toBe(200)
+  return coaching
+}
+
 /** A main-menu link away from unsaved input asks once, and Cancel keeps the page where it was. */
 async function cancelLeaving(page: Page, dialogs: Dialogs, link: string) {
   const here = page.url()
@@ -146,8 +158,7 @@ test('a role switch from a changed form asks once: Cancel keeps the role and the
     if (new URL(r.url()).pathname === '/api/auth/role') switches.push(r.method())
   })
   const dialogs = answerDialogs(page)
-  const coaching = page.getByRole('radio', { name: /^Coaching/ })
-  await coaching.check()
+  const coaching = await chooseCoaching(page)
   await page.getByLabel('Demo role').selectOption({ label: 'Reviewer' })
   const apply = page.getByRole('button', { name: 'Switch', exact: true })
 
@@ -179,8 +190,7 @@ test('Sign out from a changed form asks once: Cancel stays signed in with the in
     if (new URL(r.url()).pathname === '/api/auth/logout') signOuts.push(r.method())
   })
   const dialogs = answerDialogs(page)
-  const coaching = page.getByRole('radio', { name: /^Coaching/ })
-  await coaching.check()
+  const coaching = await chooseCoaching(page)
   await page.getByRole('button', { name: /,\s/ }).first().click()
   const signOut = page.getByRole('button', { name: 'Sign out' })
 

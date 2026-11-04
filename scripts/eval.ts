@@ -5,7 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node
 import { readFileSync } from 'node:fs'
 import { ask } from '../server/agent/agent'
 import { AzureLlm } from '../server/agent/llm'
-import { MeteredLlm } from '../server/agent/metered'
+import { addRunSpend, ledgerDatabase, MeteredLlm, SPEND_LEDGER } from '../server/agent/metered'
 import { falseStartTest } from '../server/analysis/falseStart'
 import { playbook, quarterTrend, teamResults } from '../server/analysis/reports'
 import { loadAuthUser, type AuthUser } from '../server/auth'
@@ -25,8 +25,9 @@ const RUN = `eval-${Date.now()}`
 const file = `db/${RUN}.db`
 copyFileSync('db/test-template.db', file)
 const db = createDb(`file:./${file}`)
-// PRD Section 11: a full test run uses at most a fifth of the monthly AI limit.
-const meter = new MeteredLlm(new AzureLlm(cfg), db, cfg)
+// PRD Section 11: a full test run uses at most a fifth of the monthly AI limit. The spending ledger names the run's own
+// copy and the evaluation as its database and environment, not the .env ones it reports to below.
+const meter = new MeteredLlm(new AzureLlm(cfg), db, cfg, SPEND_LEDGER, { database: ledgerDatabase(`file:./${file}`), env: 'evaluation' })
 const RUN_CAP_USD = cfg.aiMonthlyLimitUsd / 5
 const s = new Services(db, cfg, meter)
 const truth = JSON.parse(readFileSync('data/ground_truth.json', 'utf8'))
@@ -238,9 +239,8 @@ rmSync(file, { force: true })
 // Record the report where reviewers see it (Data guide, FR-26).
 const main = createDb(process.env.DATABASE_URL ?? 'file:./db/impactloop.db')
 await main.testReport.create({ data: { kind: 'Evaluation suite (FR-25)', passed, summary: JSON.stringify(summary) } }).catch(() => undefined)
-// The run's spending counts toward this month's limit in the app's own ledger.
-const month = new Date().toISOString().slice(0, 7)
-if (meter.spentUsd > 0) await main.aiSpend.upsert({ where: { month }, update: { usd: { increment: meter.spentUsd } }, create: { month, usd: meter.spentUsd } }).catch(() => undefined)
+// The run's spending and calls count toward this month's limit in the app's own meter.
+await addRunSpend(main, meter).catch(() => undefined)
 await main.$disconnect()
 
 for (const t of targets) console.log(`${t.passed ? 'PASS' : 'FAIL'}  ${t.target}: ${t.value}`)

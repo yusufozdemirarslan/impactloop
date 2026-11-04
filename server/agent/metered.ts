@@ -27,8 +27,8 @@ export interface SpendEntry {
   usd: number
   model: string
   database: string
-  /** End-to-end and live tests run as 'test' and use the real model too. */
-  env: Config['appEnv']
+  /** End-to-end and live tests run as 'test' and use the real model too; the FR-25 evaluation's calls are its own. */
+  env: Config['appEnv'] | 'evaluation'
 }
 
 /**
@@ -84,9 +84,20 @@ export function spendByMonth(lines: string[]): MonthSpend[] {
   return [...months.values()].sort((a, b) => b.month.localeCompare(a.month))
 }
 
+/**
+ * Adds a run that metered its own copy of a database, as the evaluation does, to this month's total in another: its
+ * estimated cost and its calls, as the meter counts them. A run that spent nothing adds nothing.
+ */
+export async function addRunSpend(db: Db, run: { spentUsd: number; meteredCalls: number }, month = spendMonth()) {
+  if (run.spentUsd <= 0) return
+  await db.aiSpend.upsert({ where: { month }, update: { usd: { increment: run.spentUsd }, calls: { increment: run.meteredCalls } }, create: { month, usd: run.spentUsd, calls: run.meteredCalls } })
+}
+
 export class MeteredLlm implements LlmClient {
   /** Estimated cost of the calls made through this client, for capped test runs. */
   spentUsd = 0
+  /** How many of those calls cost something: the calls the database meter counts. */
+  meteredCalls = 0
   /** Where real calls are also logged: only the real Azure client spends money, so a scripted model is never logged. */
   private readonly ledger: string | null
 
@@ -95,6 +106,8 @@ export class MeteredLlm implements LlmClient {
     private readonly db: Db,
     private readonly cfg: Config,
     ledger = SPEND_LEDGER,
+    /** What the ledger names as the calls' database and environment: the configured ones, unless a run says otherwise. */
+    private readonly source: Pick<SpendEntry, 'database' | 'env'> = { database: ledgerDatabase(cfg.databaseUrl), env: cfg.appEnv },
   ) {
     this.ledger = inner instanceof AzureLlm ? ledger : null
   }
@@ -127,12 +140,15 @@ export class MeteredLlm implements LlmClient {
     const res = await this.inner.chat(req)
     const cost = this.costOf(res.usage)
     this.spentUsd += cost
-    if (cost > 0) await this.record(cost, res.model)
+    if (cost > 0) {
+      this.meteredCalls += 1
+      await this.record(cost, res.model)
+    }
     return res
   }
 
   private async record(cost: number, model: string) {
-    if (this.ledger) appendSpend({ date: new Date().toISOString(), usd: cost, model, database: ledgerDatabase(this.cfg.databaseUrl), env: this.cfg.appEnv }, this.ledger)
+    if (this.ledger) appendSpend({ date: new Date().toISOString(), usd: cost, model, ...this.source }, this.ledger)
     const month = spendMonth()
     const row = await this.db.aiSpend.upsert({ where: { month }, update: { usd: { increment: cost }, calls: { increment: 1 } }, create: { month, usd: cost, calls: 1 } })
     const share = (row.usd / this.cfg.aiMonthlyLimitUsd) * 100

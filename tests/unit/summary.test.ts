@@ -593,6 +593,18 @@ describe('FR-12 numbers in connecting wording (D26, B04)', () => {
       expect(await problems(results), results).toEqual([])
   })
 
+  it('reads a month with its year, and a day before its month, as a date, and still reads a figure beside one (D149)', async () => {
+    // Before D149, "January 2026" read as the day January 20 and then the count 26, so these were refused.
+    for (const results of [
+      'Recognition routine coincided with 5 meaningful improvements from 10 teams since January 2026.',
+      'Interventions started between Sept. 2025 and 12 January 2026 are included, and 39 teams carried out an intervention.',
+      'The latest check-in counted here was on the 3rd of March 2026, as in Q3 2026.',
+    ])
+      expect(await problems(results), results).toEqual([])
+    expect(await problems('Coaching coincided with 4 meaningful improvements since January 2026.')).toEqual(['Results: 4 is not one of the figures shown for Coaching.'])
+    expect(await problems('By January 2026, 26 teams carried out an intervention.')).toEqual(["Results: 26 is not one of the summary's figures."])
+  })
+
   it('refuses a count below 4, in digits or words', async () => {
     for (const [results, raw] of [
       ['Weekly one-on-ones coincided with 1 decline.', '1'],

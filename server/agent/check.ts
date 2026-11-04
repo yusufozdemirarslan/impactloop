@@ -23,6 +23,16 @@ export function overstates(text: string) {
 }
 
 const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec'
+const MONTH_THEN_DAY = new RegExp(`\\b(?:${MONTHS})\\.?\\s+\\d{1,2}(?!\\d)(?:,\\s*\\d{4})?`, 'g')
+const DAY_THEN_MONTH = new RegExp(`(?<![\\d.,])\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:${MONTHS})\\b`, 'g')
+
+/**
+ * Text with each date's day taken out, so no check reads it as a figure: a day written after its month ("January 8,
+ * 2026", "Sept. 3") or before it ("12 January", "the 3rd of March"). A month written with its year ("January 2026") is
+ * no day "January 20" followed by the year's last two digits: the year stays, for the checks' year rule (D141, D149).
+ * The answer check and the summary wording check both read dates this way.
+ */
+export const withoutDays = (text: string) => text.replace(MONTH_THEN_DAY, ' ').replace(DAY_THEN_MONTH, ' ')
 
 /** Every number that appears anywhere in tool results, so explanations can only repeat them. */
 export function collectNumbers(value: unknown, out = new Set<number>()): Set<number> {
@@ -42,18 +52,16 @@ export function collectNumbers(value: unknown, out = new Set<number>()): Set<num
 
 /**
  * The numbers in an explanation, each with whether it was written with a sign ("−78", "+0.46"). A hyphen between two
- * figures ("11.7-144.3") is a range dash, not a minus sign. A date's day is no figure, written after its month ("January
- * 8, 2026") or before it ("12 January"), and a month with its year ("January 2026") is a date, not a day followed by the
- * year's last two digits.
+ * figures ("11.7-144.3") is a range dash, not a minus sign. A date's day is no figure (`withoutDays`), and nor is its
+ * year.
  */
 function numbersIn(text: string) {
-  const stripped = text
+  const labelsOut = text
     .replace(/\bQ(?:0\d|1[0-2])\b/g, ' ')
     .replace(/\bQ[1-4]\s+'?\d{2,4}\b/g, ' ')
     .replace(/\b\d{4}Q[1-4]\b/g, ' ')
     .replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
-    .replace(new RegExp(`\\b(?:${MONTHS})\\.?\\s+\\d{1,2}(?!\\d)(?:,\\s*\\d{4})?`, 'g'), ' ')
-    .replace(new RegExp(`(?<![\\d.,])\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:${MONTHS})\\b`, 'g'), ' ')
+  const stripped = withoutDays(labelsOut)
     .replace(/\b(?:19|20)\d{2}\b/g, ' ')
     .replace(/\bIL-\d+\b/g, ' ')
     .replace(/\bTier\s+[1-3]\b/gi, ' ')

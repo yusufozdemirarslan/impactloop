@@ -11,7 +11,7 @@ import { andList, formatChange } from '../../shared/format'
 import { summaryVersion } from '../../shared/summaries'
 import { requireRole } from '../auth'
 import { readSummaryFacts, storeSummaryFacts, summaryFacts, type SummaryFacts } from '../analysis/reports'
-import { overstates, teamsNamed } from '../agent/check'
+import { overstates, teamsNamed, withoutDays } from '../agent/check'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { appNow, onAppDate } from '../services/clock'
@@ -61,18 +61,21 @@ const DIGITS = /(?<!\w)([+−-])?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(\s*(?:%|percen
 const RANGE = /(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)(\s*(?:%|percent\b|pp\b))/gi
 /** Nouns that make "one" a count ("one team", "one of the teams", "one mixed result"), not "each one" or "one-page". */
 const COUNTED = /^(?:teams?|types?|interventions?|units?|sites?|cent(?:er|re)s?|departments?|functions?|verdicts?|results?|improvements?|declines?|members?|employees?|people|persons?|managers?|check-ins?|groups?)$/i
-const MONTH_DAY = /\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+\d{1,2}(?:,\s*\d{4})?/g
 const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** Numbers that are no counts or figures: quarters, Q12 items, tiers, dates, years, entry ids and the privacy minimum. */
+/**
+ * Numbers that are no counts or figures: quarters, Q12 items, tiers, dates, years, entry ids and the privacy minimum. A
+ * date's day is read as the answer check reads it, so "January 2026" is a month and its year (`withoutDays`, D149).
+ */
 const withoutLabels = (text: string) =>
-  text
-    .replace(RANGE, '$1$3 to $2$3')
-    .replace(/\bQ[1-4](?:\s+'?\d{2,4})?\b/g, ' ')
-    .replace(/\b\d{4}\s*Q[1-4]\b/g, ' ')
-    .replace(/\bQ(?:0\d|1[0-2])\b/g, ' ')
-    .replace(/\bTiers?\s+[1-3](?:\s*(?:,|and|or|to)\s*[1-3])*\b/gi, ' ')
-    .replace(MONTH_DAY, ' ')
+  withoutDays(
+    text
+      .replace(RANGE, '$1$3 to $2$3')
+      .replace(/\bQ[1-4](?:\s+'?\d{2,4})?\b/g, ' ')
+      .replace(/\b\d{4}\s*Q[1-4]\b/g, ' ')
+      .replace(/\bQ(?:0\d|1[0-2])\b/g, ' ')
+      .replace(/\bTiers?\s+[1-3](?:\s*(?:,|and|or|to)\s*[1-3])*\b/gi, ' '),
+  )
     .replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
     .replace(/\b(?:19|20)\d{2}\b/g, ' ')
     .replace(/\bIL-\d+\b/g, ' ')

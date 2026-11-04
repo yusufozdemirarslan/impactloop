@@ -1,7 +1,27 @@
 // Azure OpenAI client (group sandbox; see docs/api). Chat Completions with tools for chat models,
 // the Responses API for gpt-5-pro. Timeouts, one retry, a fallback model and capped output tokens.
 // The key is sent only in the api-key header and never logged or returned.
+import { AsyncLocalStorage } from 'node:async_hooks'
+import type { RequestHandler } from 'express'
 import type { Config } from '../env'
+
+/**
+ * One AI request's deadline (AI_REQUEST_DEADLINE_MS; 270 s on Vercel, none locally). A Vercel function is stopped at
+ * 300 s with a bare error page, so every model call the request makes gets at most the time left, and none starts in the
+ * last few seconds: a slow AI service then ends as an ordinary timeout, which Ask, the AI fill and the summary wording
+ * already answer, inside the time limit.
+ */
+const deadlines = new AsyncLocalStorage<number>()
+const MIN_CALL_MS = 5_000
+export function aiDeadline(ms: number): RequestHandler {
+  return (_req, _res, next) => (ms > 0 ? deadlines.run(Date.now() + ms, next) : next())
+}
+/** Runs fn with a deadline `ms` from now, as aiDeadline does for a request. */
+export const withAiDeadline = <T>(ms: number, fn: () => Promise<T>) => deadlines.run(Date.now() + ms, fn)
+const timeLeft = () => {
+  const deadline = deadlines.getStore()
+  return deadline === undefined ? Infinity : deadline - Date.now()
+}
 
 export interface ToolCall {
   id: string
@@ -88,15 +108,20 @@ export class AzureLlm implements LlmClient {
     let last: LlmError | undefined
     for (const model of models) {
       for (let attempt = 0; ; attempt++) {
+        // Past the request's deadline, no new call starts (aiDeadline).
+        const left = timeLeft()
+        if (left < MIN_CALL_MS) throw last ?? new LlmError('timeout', 'The AI service took too long to answer.')
         try {
-          return await this.call(model, req)
+          return await this.call(model, req, left)
         } catch (e) {
           last = e instanceof LlmError ? e : new LlmError('network', 'The AI service could not be reached.')
           if (last.kind === 'auth' || last.kind === 'config' || last.kind === 'filtered') throw last
           // A rate limit waits as long as the service asks (1 to 20 s) and tries up to three more times;
           // other passing failures (timeout, server error, empty reply, network) retry once.
           if (!RETRYABLE.includes(last.kind) || attempt >= (last.kind === 'rate' ? 3 : 1)) break
-          await sleep(last.kind === 'rate' ? Math.min(20_000, Math.max(1000, last.retryAfterMs ?? 2000 * 2 ** attempt)) : 800)
+          const wait = last.kind === 'rate' ? Math.min(20_000, Math.max(1000, last.retryAfterMs ?? 2000 * 2 ** attempt)) : 800
+          if (timeLeft() - wait < MIN_CALL_MS) break
+          await sleep(wait)
         }
       }
     }
@@ -122,10 +147,11 @@ export class AzureLlm implements LlmClient {
     return json
   }
 
-  private async call(model: string, req: LlmRequest): Promise<LlmResponse> {
+  /** One attempt; `budgetMs` is the time the request has left (Infinity without a deadline). */
+  private async call(model: string, req: LlmRequest, budgetMs = Infinity): Promise<LlmResponse> {
     const started = Date.now()
     const maxTokens = Math.min(req.maxTokens ?? this.cfg.llmMaxOutputTokens, this.cfg.llmMaxOutputTokens)
-    if (RESPONSES_ONLY.has(model)) return this.callResponses(model, req, maxTokens, started)
+    if (RESPONSES_ONLY.has(model)) return this.callResponses(model, req, maxTokens, started, budgetMs)
     const body: Record<string, unknown> = {
       messages: req.messages,
       max_completion_tokens: maxTokens,
@@ -137,8 +163,8 @@ export class AzureLlm implements LlmClient {
     }
     if (req.jsonSchema) body.response_format = { type: 'json_schema', json_schema: { name: req.jsonSchema.name, schema: req.jsonSchema.schema, strict: true } }
     const url = `${this.cfg.azureEndpoint}/openai/deployments/${encodeURIComponent(model)}/chat/completions?api-version=${this.cfg.chatApiVersion}`
-    const json = await this.post(url, body, this.cfg.llmTimeoutMs)
-    const choice = (json.choices as { message: { content: string | null; tool_calls?: ToolCall[] } }[] | undefined)?.[0]
+    const json = await this.post(url, body, Math.min(this.cfg.llmTimeoutMs, budgetMs))
+    const choice =(json.choices as { message: { content: string | null; tool_calls?: ToolCall[] } }[] | undefined)?.[0]
     const content = choice?.message?.content ?? null
     const toolCalls = choice?.message?.tool_calls ?? []
     if (!toolCalls.length && !content?.trim()) throw new LlmError('empty', 'The AI service returned no text.')
@@ -146,7 +172,7 @@ export class AzureLlm implements LlmClient {
     return { model, content, toolCalls, latencyMs: Date.now() - started, usage: usage ? { input: usage.prompt_tokens ?? 0, output: usage.completion_tokens ?? 0 } : undefined }
   }
 
-  private async callResponses(model: string, req: LlmRequest, maxTokens: number, started: number): Promise<LlmResponse> {
+  private async callResponses(model: string, req: LlmRequest, maxTokens: number, started: number, budgetMs: number): Promise<LlmResponse> {
     const input: unknown[] = []
     for (const m of req.messages) {
       if (m.role === 'tool') input.push({ type: 'function_call_output', call_id: m.tool_call_id, output: m.content ?? '' })
@@ -162,7 +188,7 @@ export class AzureLlm implements LlmClient {
     }
     if (req.jsonSchema) body.text = { format: { type: 'json_schema', name: req.jsonSchema.name, schema: req.jsonSchema.schema, strict: true } }
     const url = `${this.cfg.azureEndpoint}/openai/responses?api-version=${this.cfg.responsesApiVersion}`
-    const json = await this.post(url, body, Math.max(this.cfg.llmTimeoutMs, 300_000))
+    const json = await this.post(url, body, Math.min(Math.max(this.cfg.llmTimeoutMs, 300_000), budgetMs))
     const output = (json.output as { type: string; call_id?: string; name?: string; arguments?: string; content?: { type: string; text?: string }[] }[]) ?? []
     const toolCalls: ToolCall[] = output.filter((o) => o.type === 'function_call').map((o) => ({ id: o.call_id!, type: 'function', function: { name: o.name!, arguments: o.arguments ?? '{}' } }))
     const content =

@@ -9,8 +9,9 @@ import { ITEM_IDS, OUTCOME_IDS, OWNERS } from '../../shared/domain'
 import { requireRole } from '../auth'
 import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
 import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, rechecked, retractedTurn, visibleTurn, withModes } from '../agent/history'
-import { LlmError } from '../agent/llm'
+import { aiDeadline, LlmError } from '../agent/llm'
 import { MeteredLlm } from '../agent/metered'
+import { aiRateLimits } from '../ratelimit'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { changeSession, recordMetric, verdictView } from '../services/metrics'
@@ -20,8 +21,10 @@ import { dueBy, onAppDate } from './review'
 export function askRoutes(s: Services) {
   const r = Router()
   const askers = requireRole('hrbp', 'manager')
-  // Caps AI use per signed-in user (PRD Section 11 spending limit).
-  const perUser = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: (req) => `user-${req.user?.id ?? 0}`, message: { error: 'Too many questions in a minute. Wait a moment and ask again.', code: 'RATE_LIMITED' } })
+  // Caps AI use per signed-in account, per minute and per day, counted in the database so every server instance shares
+  // the count (PRD Section 11 spending limit; server/ratelimit.ts). Ask and the AI fill share one count, and the deadline
+  // keeps a slow model inside the deployment's time limit (server/agent/llm.ts).
+  const perUser = [...aiRateLimits(s.db, s.cfg, 'refuse'), aiDeadline(s.cfg.aiRequestDeadlineMs)]
   // Reads (suggestions, the conversation list, one conversation) share at most 120 a minute per session, so a page stuck
   // in a loop cannot keep the server reading the query log (UX-22). Demo viewers share one account (D35), so the key is
   // the session, as for events (routes/metrics.ts), never the user.
@@ -31,7 +34,7 @@ export function askRoutes(s: Services) {
   // from Ask's reads (B17).
   const statusReads = readsOf('ai-status')
 
-  r.post('/ask', askers, perUser, async (req, res, next) => {
+  r.post('/ask', askers, ...perUser, async (req, res, next) => {
     const question = typeof req.body?.question === 'string' ? req.body.question : ''
     const conversationId = typeof req.body?.conversationId === 'string' ? req.body.conversationId : undefined
     try {
@@ -121,7 +124,7 @@ export function askRoutes(s: Services) {
   })
 
   // Plain-language logging (FR-02): the AI fills the form for confirmation; the text is discarded.
-  r.post('/interventions/parse', askers, perUser, async (req, res) => {
+  r.post('/interventions/parse', askers, ...perUser, async (req, res) => {
     const description = typeof req.body?.description === 'string' ? req.body.description.trim() : ''
     if (description.length < 10 || description.length > 600) return void res.status(400).json({ error: 'Describe the intervention in a sentence or two.' })
     // This month's spending limit before the configuration, in the order the AI's status gives them, as Ask meets them (B17).
@@ -129,7 +132,7 @@ export function askRoutes(s: Services) {
     if (!s.llm.available()) return void res.status(503).json({ error: FILL_PAUSED.config, code: 'AI_UNAVAILABLE' })
     const user = userOf(req)
     const scope = await s.scope(user)
-    const menu = await s.db.menuOption.findMany({ where: { status: 'Active' } })
+    const menu = await s.db.menuOption.findMany({ where: { status: 'Active' }, orderBy: { id: 'asc' } })
     const st = await s.data.state()
     const schema = {
       type: 'object',

@@ -12,6 +12,8 @@ import { summaryVersion } from '../../shared/summaries'
 import { requireRole } from '../auth'
 import { readSummaryFacts, storeSummaryFacts, summaryFacts, type SummaryFacts } from '../analysis/reports'
 import { overstates, teamsNamed, withoutDays } from '../agent/check'
+import { aiDeadline } from '../agent/llm'
+import { aiLimited, aiRateLimits } from '../ratelimit'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { appNow, onAppDate } from '../services/clock'
@@ -190,7 +192,10 @@ export function summaryRoutes(s: Services) {
     res.json({ summaries: list.map((x) => view(x, x.approvedById ? names.get(x.approvedById) : null)), quarters: loaded.map((q) => ({ id: q.id, label: q.label })) })
   })
 
-  r.post('/summaries', hrbp, async (req, res) => {
+  // A new summary's wording is an AI request: it counts toward the account's AI limits with Ask and the AI fill
+  // (server/ratelimit.ts), and its model call keeps to the deployment's time limit. Over a limit no model is called and
+  // the summary gets its rule-based wording, as whenever the AI is not used, so requesting a summary always works.
+  r.post('/summaries', hrbp, ...aiRateLimits(s.db, s.cfg, 'fallback', () => !s.llm.available()), aiDeadline(s.cfg.aiRequestDeadlineMs), async (req, res) => {
     const user = userOf(req)
     const st = await s.data.state()
     if (st.pauseVerdicts) return void res.status(409).json({ error: 'Reviewers have paused verdicts, so new leadership summaries wait until they resume.' })
@@ -200,7 +205,7 @@ export function summaryRoutes(s: Services) {
     const scope = await s.scope(user)
     const engine = await s.data.engineAsOf(quarterId)
     const facts = summaryFacts(engine, scope.unitIds, quarterId, await s.menuTypes())
-    const wording = await draftWording(s, facts)
+    const wording = aiLimited(res) ? templateWording(facts) : await draftWording(s, facts)
     // Requested and approved on the app's clock, as the sheet shows both dates beside the app's date (UX-04).
     const x = await s.db.leadershipSummary.create({ data: { quarterId, unitIds: JSON.stringify(facts.units), status: 'Draft', facts: storeSummaryFacts(facts), wording: JSON.stringify(wording), requestedById: user.id, createdAt: onAppDate(st.currentDate) } })
     await s.audit(user.id, 'request leadership summary', String(x.id), { quarterId })

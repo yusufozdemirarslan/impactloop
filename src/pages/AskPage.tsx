@@ -2,10 +2,12 @@ import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type Fo
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams, type Location } from 'react-router'
 import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, ShieldAlert, Undo2 } from 'lucide-react'
 import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type ConversationsDto, type InterventionChart, type ShownAssessment } from '../types'
+import { useAiPause } from '../lib/aiPause'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, plural } from '../lib/format'
 import { useAddressShows } from '../lib/unsaved'
 import { wholeDates } from '../lib/wholeDates'
+import { ASK_PAUSED } from '../../shared/ai'
 import { useAuth } from '../components/layout/AuthContext'
 import { LoopMark } from '../components/layout/Logo'
 import { FieldError, fieldErrorId, useFocusAfterRender } from '../components/ui/fields'
@@ -94,6 +96,11 @@ export default function AskPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paused, setPaused] = useState<string | null>(null)
+  // Why the AI is paused as Ask opens, from what the server knows without calling the model (B17): shown as a question's
+  // pause is, until a question is asked, whose own outcome takes its place. The box stays open for a retry.
+  const pausedOnOpen = useAiPause()
+  const [askedHere, setAskedHere] = useState(false)
+  const pauseMessage = paused ?? (pausedOnOpen && !askedHere ? ASK_PAUSED[pausedOnOpen] : null)
   // A question too short to send keeps its message under the box until it is long enough, or until a question is sent.
   const [shortChecked, setShortChecked] = useState(false)
   const tooShort = shortChecked && draft.trim().length < QUESTION_MIN
@@ -160,6 +167,7 @@ export default function AskPage() {
     setBusy(true)
     setError(null)
     setPaused(null)
+    setAskedHere(true)
     const sent = switches.current
     // The conversation this browser remembered as the question went, so an answer that arrives once Ask has closed
     // replaces only that, never a conversation opened since on Ask again.
@@ -333,7 +341,7 @@ export default function AskPage() {
               <AgentBubble>{t.retracted ? <RetractedNotice onAskAgain={() => void ask(t.question)} busy={busy} /> : <AnswerView answer={t} />}</AgentBubble>
             </article>
           ))}
-          {paused && <PausedPanel message={paused} />}
+          {pauseMessage && <PausedPanel message={pauseMessage} />}
           {error && <AskError message={error} />}
         </div>
 

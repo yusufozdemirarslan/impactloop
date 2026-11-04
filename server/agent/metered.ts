@@ -1,18 +1,35 @@
 // AI spending limit (PRD Section 11). Every call's estimated cost, from its token counts, is added to
 // this calendar month's total. Administrators get an in-app alert at 50% and 80% of the limit; at the
-// limit AI calls stop, so Ask pauses and every other screen shows rule-based results only.
+// limit AI calls stop, so Ask pauses and every other screen shows rule-based results only. The meter
+// also keeps the last call's outage for a while, so Ask and the Log form can say the AI is paused as
+// they open (B17).
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
+import type { AiStatusDto } from '../../shared/api'
 import type { Db } from '../db'
 import type { Config } from '../env'
 import type { NoticeKind } from '../services'
 import { appNow } from '../services/clock'
-import { AzureLlm, LlmError, type LlmClient, type LlmRequest, type LlmResponse } from './llm'
+import { AzureLlm, LlmError, type LlmClient, type LlmErrorKind, type LlmRequest, type LlmResponse } from './llm'
 
 /** Spending is real money, so it follows the real calendar month, not the synthetic organization's date. */
 export const spendMonth = (d = new Date()) => d.toISOString().slice(0, 7)
 
 const ALERTS = [50, 80, 100] as const
+
+/**
+ * How long the last call's outage keeps Ask and the Log form saying the AI is paused as they open (B17): long enough to
+ * tell whoever opens them next, short enough that a service back by then is not called down for long. A call that gets
+ * an answer forgets it at once.
+ */
+export const FAILURE_MEMORY_MS = 2 * 60_000
+
+/**
+ * The failures Ask and the AI fill call an outage, by what they say of the service: it rejected our credentials, or it
+ * was unavailable, after the client's retries and fallback model. A request its safety filter refuses is no outage (D85),
+ * and no key or this month's limit is known without a call.
+ */
+const OUTAGE: Partial<Record<LlmErrorKind, 'auth' | 'down'>> = { auth: 'auth', rate: 'down', timeout: 'down', server: 'down', network: 'down', bad_request: 'down', empty: 'down' }
 
 /**
  * Each database meters only its own calls, and most test databases are thrown away, so real calls are also logged to one
@@ -100,6 +117,8 @@ export class MeteredLlm implements LlmClient {
   meteredCalls = 0
   /** Where real calls are also logged: only the real Azure client spends money, so a scripted model is never logged. */
   private readonly ledger: string | null
+  /** The last call's outage and when that call failed, on the real clock; a call that gets an answer, or fails another way, clears it. */
+  private failure: { reason: 'auth' | 'down'; at: number } | null = null
 
   constructor(
     private readonly inner: LlmClient,
@@ -135,9 +154,26 @@ export class MeteredLlm implements LlmClient {
     return { month, spentUsd, calls: row?.calls ?? 0, limitUsd: this.cfg.aiMonthlyLimitUsd, paused: spentUsd >= this.cfg.aiMonthlyLimitUsd }
   }
 
+  /**
+   * Whether AI calls are paused, and why, as far as the meter knows without calling the model (B17), in the order Ask
+   * meets them: this month's spending limit, no key or endpoint, or the last call's outage within FAILURE_MEMORY_MS.
+   * Nothing else: no spending figure and no message.
+   */
+  async pause(): Promise<AiStatusDto> {
+    const outage = this.failure && Date.now() - this.failure.at < FAILURE_MEMORY_MS ? this.failure.reason : null
+    const reason = (await this.status()).paused ? 'limit' : !this.available() ? 'config' : outage
+    return { paused: reason !== null, reason }
+  }
+
   async chat(req: LlmRequest): Promise<LlmResponse> {
     if ((await this.status()).paused) throw new LlmError('limit', 'This month’s AI spending limit is reached.')
-    const res = await this.inner.chat(req)
+    // The last call's outcome stands for the service's state: an outage is kept for a while, and any other end forgets it.
+    const res = await this.inner.chat(req).catch((e: unknown) => {
+      const reason = e instanceof LlmError ? OUTAGE[e.kind] : undefined
+      this.failure = reason ? { reason, at: Date.now() } : null
+      throw e
+    })
+    this.failure = null
     const cost = this.costOf(res.usage)
     this.spentUsd += cost
     if (cost > 0) {

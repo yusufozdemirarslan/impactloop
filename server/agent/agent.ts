@@ -1,6 +1,7 @@
 // The Ask agent (FR-04, FR-19, FR-21): tool calling over scoped, read-only tools; answers are
 // assembled on the server from the rules' results, checked, cached and logged.
 import { createHash, randomUUID } from 'node:crypto'
+import { ASK_PAUSED } from '../../shared/ai'
 import { PLAYBOOK_MIN, measureName, type MeasureId } from '../../shared/domain'
 import type { AnswerDto } from '../../shared/api'
 import type { InterventionChart } from '../../shared/types'
@@ -14,8 +15,6 @@ import type { Services } from '../services'
 import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, numbersWritten, outsideScope, teamsNamed, unlistedNumbers } from './check'
 import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, rechecked, RULE_BASED_NOTE, visibleTurn, withModes } from './history'
 import { MeteredLlm } from './metered'
-
-const LIMIT_MESSAGE = "Ask is paused: this month's AI spending limit is reached. Every other screen still shows rule-based results."
 import { LlmError, type ChatMessage } from './llm'
 import { PROMPT_VERSION, REVIEW_PROMPT, REWRITE_PROMPT, systemPrompt } from './prompt'
 import { ANSWER_TYPES, FINAL_ANSWER, TOOL_DEFS, impactFacts, runTool, type ToolContext } from './tools'
@@ -100,7 +99,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const outside = (text: string | null | undefined) => (text ? teamsNamed(text).filter((t) => !scope.teamIds.has(t) && !named.includes(t)) : [])
 
   // PRD Section 11: at the spending limit Ask pauses; every other screen keeps its rule-based results.
-  if (s.llm instanceof MeteredLlm && (await s.llm.status()).paused) throw new AskError(503, LIMIT_MESSAGE, 'AI_UNAVAILABLE')
+  if (s.llm instanceof MeteredLlm && (await s.llm.status()).paused) throw new AskError(503, ASK_PAUSED.limit, 'AI_UNAVAILABLE')
 
   // FR-19: the same question, access and data return the stored answer. One stored before the check read every word an
   // answer shows (D122) is served again only while those words pass it, and one with an AI-written explanation only while
@@ -116,7 +115,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     return { ...publicAnswer(answer), id: row.id, conversationId: convId, question: q, fromCache: true, latencyMs: Date.now() - started }
   }
 
-  if (!s.llm.available()) throw new AskError(503, 'Ask is paused because the AI service is not configured. Every other screen still shows rule-based results.', 'AI_UNAVAILABLE')
+  if (!s.llm.available()) throw new AskError(503, ASK_PAUSED.config, 'AI_UNAVAILABLE')
 
   const ctx: ToolContext = { s, user, scope, engine, modes }
   const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt(user, scope, engine.currentDate, modes) }]
@@ -158,10 +157,10 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     }
   } catch (e) {
     if (e instanceof LlmError && e.kind === 'filtered') return filteredDecline(s, user, q, convId, cacheKey, started, engine.currentDate)
-    if (e instanceof LlmError && e.kind === 'limit') throw new AskError(503, LIMIT_MESSAGE, 'AI_UNAVAILABLE')
+    if (e instanceof LlmError && e.kind === 'limit') throw new AskError(503, ASK_PAUSED.limit, 'AI_UNAVAILABLE')
     if (e instanceof LlmError) {
       await s.audit(user.id, 'ask failed', undefined, { kind: e.kind, status: e.status ?? null })
-      throw new AskError(503, e.kind === 'auth' ? 'Ask is paused: the AI service rejected our credentials. Every other screen still shows rule-based results.' : 'Ask is paused: the AI service is unavailable right now. Try again in a minute; every other screen still shows rule-based results.', 'AI_UNAVAILABLE')
+      throw new AskError(503, ASK_PAUSED[e.kind === 'auth' ? 'auth' : 'down'], 'AI_UNAVAILABLE')
     }
     throw e
   }

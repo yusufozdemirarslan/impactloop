@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, t
 import { useLocation, useSearchParams } from 'react-router'
 import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Loader2, PauseCircle, Search } from 'lucide-react'
 import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OWNERS, type MetaDto } from '../types'
+import { useAiPause } from '../lib/aiPause'
 import { api, ApiError } from '../lib/api'
 import { formatDate } from '../lib/format'
 import { logPrefill } from '../lib/logLink'
 import { deviceKind, useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { useUnsavedChanges } from '../lib/unsaved'
+import { FILL_PAUSED } from '../../shared/ai'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { describedByProps, FieldError, goToField, invalidProps, useFocusAfterRender } from '../components/ui/fields'
@@ -152,6 +154,11 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
   const [fillNote, setFillNote] = useState<string | null>(null)
   // Why the AI fill is paused (the AI service is unavailable, rejects our credentials or is at the spending limit).
   const [fillPaused, setFillPaused] = useState<string | null>(null)
+  // Why it is paused as the form opens, from what the server knows without calling the model (B17): said where a fill's
+  // pause is (D85) until a description is sent, whose own outcome takes its place. Fill the form stays enabled for a retry.
+  const pausedOnOpen = useAiPause()
+  const [describedHere, setDescribedHere] = useState(false)
+  const pauseNote = fillPaused ?? (pausedOnOpen && !describedHere ? FILL_PAUSED[pausedOnOpen] : null)
   // After "Fill the form" finds the description too short, its message stays until the description is long enough.
   const [describeChecked, setDescribeChecked] = useState(false)
   const describeRef = useRef<HTMLTextAreaElement>(null)
@@ -263,6 +270,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
     setFilling(true)
     setFillNote(null)
     setFillPaused(null)
+    setDescribedHere(true)
     try {
       const { fields: f, note } = await api<ParseDto>('/interventions/parse', { body: { description: text } })
       const done: string[] = []
@@ -410,10 +418,10 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                 {fillNote}
               </p>
             )}
-            {fillPaused && (
+            {pauseNote && (
               <p ref={fillPausedRef} role="status" className="flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
                 <PauseCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
-                {fillPaused}
+                {pauseNote}
               </p>
             )}
           </div>

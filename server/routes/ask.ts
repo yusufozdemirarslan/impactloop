@@ -1,14 +1,16 @@
 // Ask (FR-04): questions, suggestions, earlier conversations and their history; plus the plain-language logging
-// fill (FR-02), whose description is used once and never stored.
+// fill (FR-02), whose description is used once and never stored, and whether the AI is paused before either is tried.
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import { z } from 'zod'
-import type { ReviewOutcome } from '../../shared/api'
+import { FILL_PAUSED } from '../../shared/ai'
+import type { AiStatusDto, ReviewOutcome } from '../../shared/api'
 import { ITEM_IDS, OUTCOME_IDS, OWNERS } from '../../shared/domain'
 import { requireRole } from '../auth'
 import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
 import { askerView, correctionsFor, currentAnswer, earlierQuestions, rechecked, retractedTurn, visibleTurn, withModes } from '../agent/history'
 import { LlmError } from '../agent/llm'
+import { MeteredLlm } from '../agent/metered'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { changeSession, recordMetric, verdictView } from '../services/metrics'
@@ -22,7 +24,11 @@ export function askRoutes(s: Services) {
   // Reads (suggestions, the conversation list, one conversation) share at most 120 a minute per session, so a page stuck
   // in a loop cannot keep the server reading the query log (UX-22). Demo viewers share one account (D35), so the key is
   // the session, as for events (routes/metrics.ts), never the user.
-  const reads = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: (req) => `ask-reads-${req.sessionID}`, message: { error: 'Too many requests in a minute. Wait a moment and try again.', code: 'RATE_LIMITED' } })
+  const readsOf = (name: string) => rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: (req) => `${name}-${req.sessionID}`, message: { error: 'Too many requests in a minute. Wait a moment and try again.', code: 'RATE_LIMITED' } })
+  const reads = readsOf('ask-reads')
+  // The AI's status is read on the same terms, from a budget of its own, so opening Ask or the Log form takes nothing
+  // from Ask's reads (B17).
+  const statusReads = readsOf('ai-status')
 
   r.post('/ask', askers, perUser, async (req, res, next) => {
     const question = typeof req.body?.question === 'string' ? req.body.question : ''
@@ -97,6 +103,14 @@ export function askRoutes(s: Services) {
     })
   })
 
+  // Whether the AI is paused, and why, so Ask and the Log form can say so as they open (B17): what the meter knows without
+  // calling the model, and nothing else, so no spending figure. Every signed-in role may read it.
+  r.get('/ai/status', requireRole(), statusReads, async (_req, res) => {
+    // Every app meters its calls (server/app.ts); a client with no meter knows only whether it is configured.
+    const status: AiStatusDto = s.llm instanceof MeteredLlm ? await s.llm.pause() : { paused: !s.llm.available(), reason: s.llm.available() ? null : 'config' }
+    res.json(status)
+  })
+
   // Plain-language logging (FR-02): the AI fills the form for confirmation; the text is discarded.
   r.post('/interventions/parse', askers, perUser, async (req, res) => {
     const description = typeof req.body?.description === 'string' ? req.body.description.trim() : ''
@@ -149,12 +163,4 @@ export function askRoutes(s: Services) {
   })
 
   return r
-}
-
-/** Why the AI fill is paused, in Ask's words for the same cause (agent.ts), with what to do instead. */
-const FILL_PAUSED = {
-  config: 'The AI fill is paused because the AI service is not configured. Fill in the form instead.',
-  auth: 'The AI fill is paused: the AI service rejected our credentials. Fill in the form instead.',
-  limit: "The AI fill is paused: this month's AI spending limit is reached. Fill in the form instead.",
-  down: 'The AI fill is paused: the AI service is unavailable right now. Try again in a minute, or fill in the form instead.',
 }

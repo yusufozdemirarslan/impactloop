@@ -219,11 +219,13 @@ const pinnedWidth = (cell: Element | null | undefined) => (cell && getComputedSt
  * (WCAG 2.1.1, A11Y-04), and its edges fade where columns wait out of view, as the tab rows do, so a column cut at the
  * edge reads as one that scrolls (E2E-09); a pinned column stays whole, with the fade just inside it. Where the table
  * fits, as on a computer, it is a plain box and adds no tab stop. The focus ring is drawn inside its edge, which can be
- * the screen's. Print lays out a page without running script, so the fade the screen last showed is dropped there.
+ * the screen's, by a frame around the box, above it: the fade would fade a ring the box drew itself, and the pinned
+ * columns would cover it (OBS-1). The frame takes `frame`, the classes that place the region (its margins); `className`
+ * is the box's own. Print lays out a page without running script, so the fade the screen last showed is dropped there.
  * `fade` is off while the table holds a row kept in view as the table scrolls, such as the Menu's option editor, which
  * the fade would otherwise cross.
  */
-export function ScrollRegion({ label, className, fade = true, children }: { label: string; className?: string; fade?: boolean; children: ReactNode }) {
+export function ScrollRegion({ label, className, frame, fade = true, children }: { label: string; className?: string; frame?: string; fade?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const [view, setView] = useState({ scrolls: false, start: false, end: false, pinStart: 0, pinEnd: 0 })
   useEffect(() => {
@@ -249,15 +251,19 @@ export function ScrollRegion({ label, className, fade = true, children }: { labe
     }
   }, [])
   return (
-    <div
-      ref={ref}
-      tabIndex={view.scrolls ? 0 : undefined}
-      role={view.scrolls ? 'region' : undefined}
-      aria-label={view.scrolls ? label : undefined}
-      style={fade ? edgeFade(view.start, view.end, { start: view.pinStart, end: view.pinEnd }) : undefined}
-      className={cx('overflow-x-auto focus-visible:-outline-offset-2 print:mask-none!', className)}
-    >
-      {children}
+    // The ring is the global focus ring's 2 px of brand green, shown only while the box is a tab stop and has keyboard
+    // focus, never while a control in the table has it. The frame keeps it above the pinned columns.
+    <div className={cx('relative isolate after:pointer-events-none after:absolute after:inset-0 after:z-10 after:hidden after:outline-2 after:-outline-offset-2 after:outline-brand has-[>[tabindex]:focus-visible]:after:block', frame)}>
+      <div
+        ref={ref}
+        tabIndex={view.scrolls ? 0 : undefined}
+        role={view.scrolls ? 'region' : undefined}
+        aria-label={view.scrolls ? label : undefined}
+        style={fade ? edgeFade(view.start, view.end, { start: view.pinStart, end: view.pinEnd }) : undefined}
+        className={cx('overflow-x-auto focus-visible:outline-none print:mask-none!', className)}
+      >
+        {children}
+      </div>
     </div>
   )
 }

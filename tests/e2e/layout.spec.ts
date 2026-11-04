@@ -1,17 +1,45 @@
-// Phone layout and small targets: a wide table shows where it scrolls (E2E-09), the demo's one account fits
-// Administration on a 360 px phone (K14), Menu's category list and Check-ins' team names stay readable on a 320 px phone
-// (E2E-12, E2E-10), a chart's "After quarters" label stays whole (E2E-11), focus clears a phone header that takes a second
-// row (E2E-13), text links that stand alone are full-size targets (E2E-14), and a loading state keeps the padding its
-// screen gives it (K6). Nothing in the database changes.
-import type { Locator } from '@playwright/test'
+// Phone layout and small targets: a wide table shows where it scrolls (E2E-09) and keeps its whole focus ring (OBS-1),
+// the demo's one account fits Administration on a 360 px phone (K14), Menu's category list and Check-ins' team names stay
+// readable on a 320 px phone (E2E-12, E2E-10), a chart's "After quarters" label stays whole (E2E-11), focus clears a phone
+// header that takes a second row (E2E-13), text links that stand alone are full-size targets (E2E-14), and a loading
+// state keeps the padding its screen gives it (K6). Nothing in the database changes.
+import type { Locator, Page } from '@playwright/test'
 import type { AdminUsersDto } from '../../shared/api'
 import { ACCOUNT, expect, signIn, test } from './fixtures'
+import { serveDraftSummary } from './helpers'
 
 /** The edge fade a ScrollRegion draws, as its style gives it ("" for none). */
 const fade = (region: Locator) => region.evaluate((el) => el.style.maskImage)
 
 /** An element's size on screen. */
 const size = (target: Locator) => target.evaluate((el) => ({ width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height }))
+
+/** The focus ring's color, the brand green (theme.css), as a screenshot's pixels read. */
+const BRAND = '0,157,78'
+
+/**
+ * The colors ("r,g,b") of a region's 2 px at its left and right edges, a quarter, half and three quarters of the way down
+ * the part of it on screen, read from a screenshot by the browser's own image decoder.
+ */
+async function edgeColors(page: Page, region: Locator) {
+  const box = (await region.boundingBox())!
+  const view = page.viewportSize()!
+  const top = Math.max(box.y, 0)
+  const clip = { x: box.x, y: top, width: box.width, height: Math.min(box.y + box.height, view.height) - top }
+  const ys = [0.25, 0.5, 0.75].map((f) => Math.round(clip.height * f))
+  const xs = [0, 1, Math.round(clip.width) - 2, Math.round(clip.width) - 1]
+  const png = await page.screenshot({ clip })
+  return page.evaluate(
+    async ({ data, points }) => {
+      const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: 'image/png' }))
+      const canvas = new OffscreenCanvas(image.width, image.height)
+      const context = canvas.getContext('2d')!
+      context.drawImage(image, 0, 0)
+      return points.map(({ x, y }) => [...context.getImageData(x, y, 1, 1).data.slice(0, 3)].join(','))
+    },
+    { data: png.toString('base64'), points: xs.flatMap((x) => ys.map((y) => ({ x, y }))) },
+  )
+}
 
 test('a wide table on a phone fades where its columns wait out of view, just inside a pinned column (E2E-09)', async ({ page }) => {
   await signIn(page, 'jordan')
@@ -42,6 +70,38 @@ test('a wide table on a phone fades where its columns wait out of view, just ins
   await page.setViewportSize({ width: 1440, height: 900 })
   await expect(items).toHaveCount(0)
   await expect.poll(() => fade(page.getByRole('columnheader', { name: 'Company average' }).locator('xpath=ancestor::table[1]/..'))).toBe('')
+})
+
+test('a wide table focused from the keyboard keeps its whole focus ring, over its faded edges and its pinned column (OBS-1)', async ({ page }) => {
+  // The end-to-end database holds no leadership summary, so a draft is served.
+  await serveDraftSummary(page)
+  await signIn(page, 'jordan')
+  await page.setViewportSize({ width: 390, height: 844 })
+  // The Menu pins Status inside the card; the summary pins Recommendation at the screen's edge, where its table runs.
+  for (const [path, name, inside] of [
+    ['/menu', 'Menu options', 'Edit Weekly one-on-ones'],
+    ['/summary', 'Results by intervention type', null],
+  ] as const) {
+    await page.goto(path)
+    const region = page.getByRole('region', { name, exact: true })
+    await expect(region, path).toHaveAttribute('tabindex', '0')
+    for (let i = 0; i < 60 && !(await region.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
+    await expect(region, path).toBeFocused()
+    // Scrolled to the middle, the table fades at both edges, just inside its pinned column at the right.
+    await region.evaluate((el) => {
+      el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
+    })
+    await expect.poll(() => fade(region), path).toMatch(/^linear-gradient\(to right, transparent, black 40px, .*transparent calc\(100% - \d+px\), black calc\(100% - \d+px\)\)$/)
+    // The ring is the global focus ring's brand green at both side edges: the fade leaves it whole, and the pinned column
+    // stays under it.
+    expect(new Set(await edgeColors(page, region)), path).toEqual(new Set([BRAND]))
+    // A control in the table that takes focus draws its own ring, and the table's leaves.
+    if (inside) {
+      await page.keyboard.press('Tab')
+      await expect(page.getByRole('button', { name: inside, exact: true }), path).toBeFocused()
+      expect(await edgeColors(page, region), path).not.toContain(BRAND)
+    }
+  }
 })
 
 test('the demo account fits Administration on a 360 px phone, with no empty actions column to scroll to (K14)', async ({ page }) => {

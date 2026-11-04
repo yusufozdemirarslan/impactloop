@@ -505,7 +505,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         {/* On phones the table scrolls edge to edge, so the cut falls at the screen edge, and Recommendation stays pinned to
             that edge (UX-02): its own right padding takes the place of the box's, so nothing shows beside it, and the
             column before it keeps a gap from its rule. A wider Verdicts column keeps its counts to three lines. */}
-        <ScrollRegion label="Results by intervention type" className="-mx-6 mt-5 pl-6 sm:mx-0 sm:pl-0">
+        <ScrollRegion label="Results by intervention type" frame="-mx-6 mt-5 sm:mx-0" className="pl-6 sm:pl-0">
           <table className="w-full min-w-160 text-left text-sm">
             <thead className="border-b border-ink align-bottom text-xs text-ink">
               <tr>

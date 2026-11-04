@@ -1,0 +1,65 @@
+# What a CLI deploy (vercel deploy) never uploads. Vercel does not read .gitignore for CLI uploads, so this list is what
+# keeps secrets, local databases, backups and local tool output on this computer. The build needs only the app's source:
+# package files, index.html, src/, public/, shared/, server/, scripts/, data/, db/schema.prisma, db/migrations/ and the
+# tsconfig and Vite/Prisma configs.
+
+# Secrets and credentials: every env file (Vercel holds the production values), keys and certificates
+.env
+.env*
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+*.secret
+*.secrets
+secrets.json
+credentials.json
+ACCOUNTS.md
+
+# Local databases: the PostgreSQL cluster and its log, and the SQLite files from before it (db/schema.prisma and
+# db/migrations/ are uploaded: production builds migrate the database)
+db/pgdata/
+db/pgdata
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.log
+
+# Backups and archives
+*.bundle
+*.zip
+*.tar
+*.tgz
+*.gz
+*.bak
+*.backup
+backups/
+
+# Built or installed here; Vercel installs and builds its own
+node_modules/
+dist/
+build/
+generated/
+.vercel/
+*.tsbuildinfo
+
+# Tests, reviews, docs and tool state the build does not use
+tests/
+test-results/
+playwright-report/
+blob-report/
+coverage/
+reports/
+design-review/
+docs/
+_cache/
+.claude/
+.impeccable/
+.vscode/
+.idea/
+skills-lock.json
+playwright.config.ts
+vitest.config.ts

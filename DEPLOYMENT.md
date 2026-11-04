@@ -14,7 +14,7 @@ decision numbers, Ask and the other AI features, quarterly loads and resets.
 
 ```
 Browser ──► Vercel CDN (iad1)
-             ├─ /assets/*, /favicon.svg ......... static files from the Vite build (hashed, cached for a year)
+             ├─ /assets/*, /favicon.svg ......... static files from the Vite build (assets hashed, cached for a year)
              └─ every other path ................. one Vercel Function: the Express app (server/vercel.ts)
                                                      ├─ /api/* ........ the API (sign-in, data, Ask, admin)
                                                      └─ pages ......... the HTML shell, after the server's sign-in,
@@ -119,7 +119,10 @@ vercel deploy --prod   # production: migrates the database, then serves https://
   does not read `.gitignore` for CLI uploads). Check what would be uploaded with `vercel deploy --dry`.
 - **Rolling back.** `vercel rollback` (or Vercel dashboard → Deployments → Promote) serves an earlier deployment again.
   Migrations are not undone, so keep them additive.
-- **Logs.** `vercel logs --environment production --since 1h`. Hobby keeps runtime logs for 1 hour.
+- **Logs.** Hobby keeps runtime logs for under an hour, so `--since` reaches back at most `59m` (`1h` is refused):
+  - `vercel logs --environment production` lists the function's log lines of the last 30 minutes (each AI call writes
+    an `[ai-spend]` line; errors are logged as `level:error`, which `-q "level:error"` selects).
+  - `vercel logs requests --environment production --since 59m` lists the CDN's request records with their HTTP status.
 - **Git.** This repo has no Git remote, so deployments come from the CLI. To deploy on every push, create a repository
   under your personal GitHub account, push to it, and run `vercel git connect`. On Hobby, Vercel deploys private-repo
   commits only from the account owner.
@@ -200,6 +203,10 @@ vercel deploy --prod   # production: migrates the database, then serves https://
 - **"Too many questions in a minute" or the daily-limit message.** The per-account AI limits were reached. They reset by
   themselves, and the message says when.
 - **A build fails at `npm ci`.** `package-lock.json` is out of date. Run `npm install` locally and commit the lockfile.
+- **The build log shows `npm warn install-scripts ... not yet covered by allowScripts`.** It is npm's notice about the
+  install scripts of Prisma, esbuild and embedded-postgres, and builds succeed with it. If a later npm stops running them
+  and a build then fails at `prisma generate`, `prisma migrate deploy` or the esbuild step, approve them as the notice
+  says (`npm install-scripts approve <package>`).
 - **Migration errors on a production build.** Run `prisma migrate status` against the direct URL, as in Migrating and
   seeding.
 - **A page shows old assets after a deploy.** Reload the page. Hobby has no Skew Protection, so a tab left open across a

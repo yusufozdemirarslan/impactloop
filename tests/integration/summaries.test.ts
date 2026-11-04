@@ -4,9 +4,10 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { quarterById } from '../../shared/calendar'
-import { addDays, daysBetween } from '../../shared/dates'
+import { addDays, daysBetween, formatDate } from '../../shared/dates'
 import { SYNTHETIC_NOTICE } from '../../shared/domain'
-import { EMAIL, startApp, type Client } from '../helpers/app'
+import { summaryVersion } from '../../shared/summaries'
+import { addAccount, EMAIL, startApp, type Client } from '../helpers/app'
 import { FakeLlm } from '../helpers/fake-llm'
 
 const TEAM_NAME = /Team [A-Z]{1,2}\b/
@@ -572,6 +573,65 @@ describe('FR-12 leadership summary', () => {
     expect(Number(id.replace('IL-', ''))).toBeGreaterThan(1100)
     const after = (await draft()).facts
     expect(after).toEqual(before)
+  })
+
+  it('says in the download which version it is, among the summaries its reader can see, only when another reads alike (B10)', async () => {
+    // Its own database, so only the summaries requested here read alike.
+    const fresh = await startApp({ llm: new FakeLlm() })
+    try {
+      const jordan = await fresh.as(EMAIL.hrbp)
+      const priya = await fresh.as(EMAIL.hrbp2)
+      const avery = await fresh.as(EMAIL.leader)
+      // A second HR business partner of the demo account's four sites.
+      const sites = (await fresh.db.userUnit.findMany({ where: { user: { email: EMAIL.hrbp } } })).map((u) => u.unitId)
+      const quinn = fresh.client()
+      const added = await addAccount(fresh.db, { name: 'Quinn Halvorsen', email: 'quinn.halvorsen@example.com', role: 'hrbp', unitIds: sites })
+      await quinn.login(added.email, added.password)
+
+      const first = await approved(jordan)
+      const second = await approved(jordan)
+      const theirs = await approved(quinn)
+      // Carrow and Dunmore only: no other summary has those units.
+      const elsewhere = await approved(priya)
+      const drafts = [await draft(jordan), await draft(jordan)]
+      const name = async (email: string) => (await fresh.db.user.findUniqueOrThrow({ where: { email } })).name
+      const day = formatDate((await jordan.get('/api/meta')).json.currentDate)
+      const by = async (email: string) => `Approved ${day} by ${await name(email)}`
+      /** The download's status line after its chip: when it was approved and by whom, or when it was requested. */
+      const status = async (c: Client, id: number) => {
+        const d = await c.get(`/api/summaries/${id}/download`)
+        expect(d.status).toBe(200)
+        return /<p class="status"><span class="chip \w+">[^<]*<\/span>([^<]*)<\/p>/.exec(d.text)?.[1]
+      }
+
+      // A leader reads every approved summary: three of them read alike.
+      expect(await status(avery, first.id)).toBe(`${await by(EMAIL.hrbp)} · version 1 of 3`)
+      expect(await status(avery, second.id)).toBe(`${await by(EMAIL.hrbp)} · version 2 of 3`)
+      expect(await status(avery, theirs.id)).toBe(`${await by(added.email)} · version 3 of 3`)
+      expect(await status(avery, elsewhere.id)).toBe(await by(EMAIL.hrbp2))
+      // An HR business partner reads only their own requests, so each counts only their own versions.
+      expect(await status(jordan, first.id)).toBe(`${await by(EMAIL.hrbp)} · version 1 of 2`)
+      expect(await status(jordan, second.id)).toBe(`${await by(EMAIL.hrbp)} · version 2 of 2`)
+      expect(await status(quinn, theirs.id)).toBe(await by(added.email))
+      // Drafts requested on the same day are versions of one draft; the approved summaries are not.
+      expect(await status(jordan, drafts[0].id)).toBe(`Requested ${day} · version 1 of 2`)
+      expect(await status(jordan, drafts[1].id)).toBe(`Requested ${day} · version 2 of 2`)
+
+      // The Summary list's numbering (summaryVersion over the list each reader gets) says the same of every summary.
+      for (const c of [avery, jordan, quinn, priya]) {
+        const list = (await c.get('/api/summaries')).json.summaries
+        expect(list.length).toBeGreaterThan(0)
+        for (const x of list) {
+          const version = summaryVersion(x, list)
+          const line = await status(c, x.id)
+          expect(line).toBeDefined()
+          if (version) expect(line!.endsWith(` · ${version}`), `${x.id}: ${line}`).toBe(true)
+          else expect(line, String(x.id)).not.toContain(' · version')
+        }
+      }
+    } finally {
+      await fresh.close()
+    }
   })
 
   it('stays frozen when a new quarter arrives, while new summaries default to that latest quarter', async () => {

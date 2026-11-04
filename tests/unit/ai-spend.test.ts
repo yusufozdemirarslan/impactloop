@@ -1,12 +1,14 @@
 // Real AI spending also goes to one local ledger (reports/ai-spend.jsonl), because each database meters only its own calls
 // and most test databases are thrown away. Only the real Azure client is logged: a scripted model's token counts are not
-// spending. No network (fetch is stubbed) and no repo files: the ledger is written to a temporary folder.
+// spending. The evaluation's calls name its own database copy and the evaluation, and the run adds its spend and calls to
+// the local database's month. The meter keeps no outage for a call whose failure its caller passes over (B17). No network
+// (fetch is stubbed) and no repo files: the ledger is written to a temporary folder.
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AzureLlm, type LlmClient } from '../../server/agent/llm'
-import { ledgerDatabase, MeteredLlm, spendByMonth } from '../../server/agent/metered'
+import { AzureLlm, LlmError, type LlmClient, type LlmErrorKind } from '../../server/agent/llm'
+import { addRunSpend, evaluationMeter, ledgerDatabase, MeteredLlm, spendByMonth } from '../../server/agent/metered'
 import type { Db } from '../../server/db'
 import { config } from '../../server/env'
 
@@ -77,10 +79,97 @@ describe('AI spending ledger', () => {
 
   it('totals the ledger by month, newest first, with each environment’s share', () => {
     const line = (date: string, usd: number, env: string) => JSON.stringify({ date, usd, model: 'gpt-5.4', database: './db/impactloop.db', env })
-    const months = spendByMonth([line('2026-10-31T23:59:00.000Z', 0.5, 'test'), line('2026-11-01T08:00:00.000Z', 0.25, 'development'), line('2026-11-02T09:30:00.000Z', 0.125, 'test'), '', '{not json'])
+    const months = spendByMonth([line('2026-10-31T23:59:00.000Z', 0.5, 'test'), line('2026-11-01T08:00:00.000Z', 0.25, 'development'), line('2026-11-02T09:30:00.000Z', 0.125, 'test'), line('2026-11-03T10:00:00.000Z', 0.0625, 'evaluation'), '', '{not json'])
     expect(months).toEqual([
-      { month: '2026-11', calls: 2, usd: 0.375, byEnv: { development: 0.25, test: 0.125 } },
+      { month: '2026-11', calls: 3, usd: 0.4375, byEnv: { development: 0.25, test: 0.125, evaluation: 0.0625 } },
       { month: '2026-10', calls: 1, usd: 0.5, byEnv: { test: 0.5 } },
     ])
+  })
+
+  it('names the evaluation’s calls by its own database copy and the evaluation, and other runs’ as before', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: 'Hello.' } }], usage: { prompt_tokens: 10_000, completion_tokens: 1_000 } }), { status: 200 })))
+    // The evaluation's meter, on the run's copy of the test database, while .env names the local database.
+    const local = { ...cfg, appEnv: 'development' as const, databaseUrl: 'file:./db/impactloop.db' }
+    await evaluationMeter(local, db, 'db/eval-1793692634049.db', ledger).chat(hello)
+    await new MeteredLlm(new AzureLlm(local), db, local, ledger).chat(hello)
+    const lines = readFileSync(ledger, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+    expect(lines.map((l) => [l.database, l.env])).toEqual([
+      ['./db/eval-1793692634049.db', 'evaluation'],
+      ['./db/impactloop.db', 'development'],
+    ])
+    expect(Object.keys(lines[0])).toEqual(['date', 'usd', 'model', 'database', 'env'])
+  })
+
+  it('counts the calls that cost something, as the database meter does', async () => {
+    let usage: { input: number; output: number } | undefined = { input: 20_000, output: 2_000 }
+    const scripted: LlmClient = { primary: 'fake-model', fallback: 'fake-fallback', available: () => true, chat: async () => ({ model: 'fake-model', content: 'Hi.', toolCalls: [], latencyMs: 1, usage }) }
+    const upserts: unknown[] = []
+    const upsert = async (args: { create: { usd: number } }) => {
+      upserts.push(args)
+      return { usd: args.create.usd, alerted: 0 }
+    }
+    const counting = { aiSpend: { findUnique: async () => null, upsert } } as unknown as Db
+    const meter = new MeteredLlm(scripted, counting, cfg, ledger)
+    await meter.chat(hello)
+    await meter.chat(hello)
+    usage = undefined
+    await meter.chat(hello)
+    expect(meter.meteredCalls).toBe(2)
+    expect(upserts).toHaveLength(2)
+    expect(meter.spentUsd).toBeCloseTo(0.16, 10)
+  })
+
+  it('keeps no outage for a call whose failure its caller passes over, and leaves one it keeps as it was (B17)', async () => {
+    let fail: LlmErrorKind | null = 'timeout'
+    const scripted: LlmClient = {
+      primary: 'fake-model',
+      fallback: 'fake-fallback',
+      available: () => true,
+      chat: async () => {
+        if (fail) throw new LlmError(fail, `Scripted ${fail} failure.`)
+        return { model: 'fake-model', content: 'Hi.', toolCalls: [], latencyMs: 1 }
+      },
+    }
+    const meter = new MeteredLlm(scripted, db, cfg, ledger)
+    const passedOver = { ...hello, bestEffort: true }
+    await expect(meter.chat(passedOver)).rejects.toThrow(LlmError)
+    expect(await meter.pause()).toEqual({ paused: false, reason: null })
+    await expect(meter.chat(hello)).rejects.toThrow(LlmError)
+    expect(await meter.pause()).toEqual({ paused: true, reason: 'down' })
+    // A refusal, which forgets an outage when the caller reports it, leaves it as it was here.
+    fail = 'filtered'
+    await expect(meter.chat(passedOver)).rejects.toThrow(LlmError)
+    expect(await meter.pause()).toEqual({ paused: true, reason: 'down' })
+    // An answer still says the service is back.
+    fail = null
+    await meter.chat(passedOver)
+    expect(await meter.pause()).toEqual({ paused: false, reason: null })
+  })
+})
+
+describe('a run metered on its own database copy (the evaluation)', () => {
+  it('is the meter scripts/eval.ts runs on, and the run’s spending and calls are added to the month with addRunSpend', () => {
+    const script = readFileSync('scripts/eval.ts', 'utf8')
+    expect(script).toContain('const meter = evaluationMeter(cfg, db, file)')
+    expect(script).toContain('await addRunSpend(main, meter)')
+    expect(script).not.toMatch(/new MeteredLlm\(|aiSpend\.upsert/)
+  })
+
+  /** Just enough of a database to see what the run adds to this month's total. */
+  const fake = () => {
+    const calls: { where: { month: string }; update: Record<string, unknown>; create: Record<string, unknown> }[] = []
+    return { calls, db: { aiSpend: { upsert: async (args: (typeof calls)[number]) => void calls.push(args) } } as unknown as Db }
+  }
+
+  it('adds its estimated cost and its number of calls to the month’s total', async () => {
+    const { calls, db: main } = fake()
+    await addRunSpend(main, { spentUsd: 3.88, meteredCalls: 406 }, '2026-11')
+    expect(calls).toEqual([{ where: { month: '2026-11' }, update: { usd: { increment: 3.88 }, calls: { increment: 406 } }, create: { month: '2026-11', usd: 3.88, calls: 406 } }])
+  })
+
+  it('adds nothing for a run that spent nothing', async () => {
+    const { calls, db: main } = fake()
+    await addRunSpend(main, { spentUsd: 0, meteredCalls: 0 })
+    expect(calls).toEqual([])
   })
 })

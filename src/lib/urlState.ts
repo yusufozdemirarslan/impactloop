@@ -55,6 +55,23 @@ export function useUrlChoice<T extends string>(key: string, fallback: T, allowed
   return [value, choose]
 }
 
+/**
+ * What a select kept in the address shows (N2). A choice writes the address at once, but the router draws the new address
+ * a moment later, in a transition, and until then a select bound to it would go back to its previous value. It shows the
+ * value chosen instead, while the select still offers it, until the router draws any address after the choice: the one
+ * the choice wrote, which holds it, or one that Back, Forward or a link brought, which wins. From then on it shows
+ * `value`, the screen's reading of the address, where a value the screen does not offer reads as its default (B24).
+ */
+export function useShownChoice(value: string, offered: readonly string[]): [string, (chosen: string) => void] {
+  const { key } = useLocation()
+  const [chosen, setChosen] = useState<{ value: string; at: string } | null>(null)
+  // The router has drawn another address since the choice.
+  if (chosen && chosen.at !== key) setChosen(null)
+  const shown = chosen?.at === key && offered.includes(chosen.value) ? chosen.value : value
+  const choose = useCallback((v: string) => setChosen({ value: v, at: key }), [key])
+  return [shown, choose]
+}
+
 /** How long typing pauses before a search reaches the address (UX-16). */
 const SEARCH_PAUSE_MS = 300
 

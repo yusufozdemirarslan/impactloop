@@ -23,6 +23,16 @@ export function overstates(text: string) {
 }
 
 const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec'
+const MONTH_THEN_DAY = new RegExp(`\\b(?:${MONTHS})\\.?\\s+\\d{1,2}(?!\\d)(?:,\\s*\\d{4})?`, 'g')
+const DAY_THEN_MONTH = new RegExp(`(?<![\\d.,])\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:${MONTHS})\\b`, 'g')
+
+/**
+ * Text with each date's day taken out, so no check reads it as a figure: a day written after its month ("January 8,
+ * 2026", "Sept. 3") or before it ("12 January", "the 3rd of March"). A month written with its year ("January 2026") is
+ * no day "January 20" followed by the year's last two digits: the year stays, for the checks' year rule (D141, D149).
+ * The answer check and the summary wording check both read dates this way.
+ */
+export const withoutDays = (text: string) => text.replace(MONTH_THEN_DAY, ' ').replace(DAY_THEN_MONTH, ' ')
 
 /** Every number that appears anywhere in tool results, so explanations can only repeat them. */
 export function collectNumbers(value: unknown, out = new Set<number>()): Set<number> {
@@ -42,19 +52,35 @@ export function collectNumbers(value: unknown, out = new Set<number>()): Set<num
 
 /**
  * The numbers in an explanation, each with whether it was written with a sign ("−78", "+0.46"). A hyphen between two
- * figures ("11.7-144.3") is a range dash, not a minus sign.
+ * figures ("11.7-144.3") is a range dash, not a minus sign. A date's day is no figure (`withoutDays`), and nor is its
+ * year.
  */
 function numbersIn(text: string) {
-  const stripped = text
+  const labelsOut = text
     .replace(/\bQ(?:0\d|1[0-2])\b/g, ' ')
     .replace(/\bQ[1-4]\s+'?\d{2,4}\b/g, ' ')
     .replace(/\b\d{4}Q[1-4]\b/g, ' ')
     .replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
-    .replace(new RegExp(`\\b(?:${MONTHS})\\.?\\s+\\d{1,2}(?:,\\s*\\d{4})?`, 'g'), ' ')
+  const stripped = withoutDays(labelsOut)
     .replace(/\b(?:19|20)\d{2}\b/g, ' ')
     .replace(/\bIL-\d+\b/g, ' ')
     .replace(/\bTier\s+[1-3]\b/gi, ' ')
   return [...stripped.matchAll(/(?:(?<![\w.])([+−-]))?(\d+(?:[.,]\d+)?)/g)].map((m) => ({ n: Number(`${m[1] === '−' ? '-' : (m[1] ?? '')}${m[2].replace(',', '')}`), signed: !!m[1] }))
+}
+
+/** The figures written in text as the checks read them, such as an asker's question, whose figures an answer may repeat. */
+export const numbersWritten = (text: string) => numbersIn(text).map(({ n }) => n)
+
+/**
+ * The figures in text that none of the allowed numbers gives. Whole numbers up to 12 need none, and nor do quarters, Q
+ * items, dates, years, IL ids and tiers. A figure written without a sign may repeat a fall ("fell 54.7"); one written with
+ * a sign must have the allowed number's sign.
+ */
+export function unlistedNumbers(text: string, allowedNumbers: number[]) {
+  const allowed = allowedNumbers.filter((n) => Number.isFinite(n))
+  return numbersIn(text)
+    .filter(({ n, signed: withSign }) => !(Number.isInteger(n) && Math.abs(n) <= 12) && !allowed.some((a) => Math.abs(a - n) <= Math.max(0.051, Math.abs(a) * 0.005) || (!withSign && Math.abs(Math.abs(a) - Math.abs(n)) <= 0.051)))
+    .map(({ n }) => n)
 }
 
 export const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length
@@ -352,13 +378,7 @@ export function checkExplanation(text: string, allowedNumbers: number[], allowed
   const lower = text.toLowerCase()
   for (const p of BANNED_PHRASES) if (new RegExp(`\\b${p}\\b`, 'i').test(lower)) problems.push(`Uses causal wording ("${p}").`)
   if (overstates(text)) problems.push('Overstates certainty.')
-  const allowed = allowedNumbers.filter((n) => Number.isFinite(n))
-  for (const { n, signed: withSign } of numbersIn(text)) {
-    if (Number.isInteger(n) && Math.abs(n) <= 12) continue
-    // A figure written without a sign may repeat a fall ("fell 54.7"); one written with a sign must have the analysis's sign.
-    const ok = allowed.some((a) => Math.abs(a - n) <= Math.max(0.051, Math.abs(a) * 0.005) || (!withSign && Math.abs(Math.abs(a) - Math.abs(n)) <= 0.051))
-    if (!ok) problems.push(`Mentions a number (${n}) that is not in the analysis.`)
-  }
+  for (const n of unlistedNumbers(text, allowedNumbers)) problems.push(`Mentions a number (${n}) that is not in the analysis.`)
   const teams = new Set(allowedTeams)
   for (const t of teamsNamed(text)) if (!teams.has(t)) problems.push(outsideScope(t))
   if (wordCount(text) > 80) problems.push(`Is longer than 80 words (${wordCount(text)}).`)

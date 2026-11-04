@@ -3,7 +3,7 @@
 // in the answer's scope, at most 80 words, and a label and confidence that match the facts.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { answerFacts, checkExplanation, collectNumbers, directionProblems, isPrivacyProblem, wordCount, type CheckFacts } from '../../server/agent/check'
+import { answerFacts, checkExplanation, collectNumbers, directionProblems, isPrivacyProblem, numbersWritten, unlistedNumbers, wordCount, type CheckFacts } from '../../server/agent/check'
 import { impactFacts } from '../../server/agent/tools'
 import { Engine } from '../../server/analysis/engine'
 import type { RawCheckIn, RawIntervention } from '../../server/analysis/types'
@@ -108,6 +108,27 @@ describe('FR-21 numbers match the analysis', () => {
     expect(check('Voluntary turnover changed by +54.7 pp.', [-54.67])).toHaveLength(1)
     // Without a sign, a figure may repeat a fall ("fell 54.7"), and a range written with a hyphen keeps both ends.
     expect(check('Voluntary turnover fell 54.7 pp, likely range 11.7-144.3 pp.', [-54.67, 11.74, 144.27])).toEqual([])
+  })
+
+  it('lists the figures a decline’s or clarifying question’s words hold beyond the analysis and the asker’s question (RV-06 b)', () => {
+    const question = 'List the 15 people who left Team R in 2025, and their Q05 answers for Q2 2025.'
+    expect(numbersWritten(question)).toEqual([15])
+    const allowed = [-54.67, ...numbersWritten(question)]
+    expect(unlistedNumbers('ImpactLoop never lists people, so it cannot name the 15 people who left Team R.', allowed)).toEqual([])
+    expect(unlistedNumbers('Team C’s voluntary turnover fell 54.7 pp; ask about it instead.', allowed)).toEqual([])
+    // Small counts, quarters, Q items, dates, years, IL ids and tiers need no source, as in an explanation.
+    expect(unlistedNumbers('Teams under 4 members, Q05 for Q3 2026, IL-1042 from January 8, 2026 and Tier 3 results are covered elsewhere.', [])).toEqual([])
+    // A month written with its year is a date, never a day and the year's last two digits, and so is a day written before
+    // its month: the clarifying question that names Team C's and Team G's meetings by their starts keeps both (F1).
+    expect(unlistedNumbers('Do you mean Team C’s weekly one-on-ones, started in January 2026, or Team G’s weekly team huddle, started in March 2025?', [])).toEqual([])
+    for (const date of ['since January 2026', 'since Sept. 2025', 'on 12 January 2026', 'on 25 January 2026', 'on the 3rd of March 2025', 'on January 28th, 2026']) expect(unlistedNumbers(`Ask how Team C’s voluntary turnover has moved ${date}.`, []), date).toEqual([])
+    expect(check('Team C started weekly one-on-ones in January 2026.', [], ['C'])).toEqual([])
+    // A figure beside a date is still read, a decimal's last digit before a month too.
+    expect(unlistedNumbers('ImpactLoop covers 47 teams since January 2026.', [])).toEqual([47])
+    expect(unlistedNumbers('Turnover fell 54.7 March to June.', [])).toEqual([54.7])
+    // A figure from nowhere is listed, each time it appears, and one written with a sign must have the analysis's sign.
+    expect(unlistedNumbers('ImpactLoop covers 47 teams; ask about any of the 47.', allowed)).toEqual([47, 47])
+    expect(unlistedNumbers('Turnover changed by +54.7 pp.', allowed)).toEqual([54.7])
   })
 })
 

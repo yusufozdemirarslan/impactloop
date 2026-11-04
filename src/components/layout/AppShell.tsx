@@ -304,6 +304,8 @@ function TopNav({ leadsHome }: { leadsHome: boolean }) {
   }, [])
   // On phones the nav scrolls sideways; its edges fade where more items wait, as the tab rows do. Touch screens hide its
   // scrollbar; a mouse or trackpad (pointer: fine) gets a thin one, so a narrow desktop window can scroll it by dragging.
+  // Firefox's Tab also stops on the scrolling nav itself: its ring is drawn inside it, at the screen's edges, and the
+  // fade, which would hide it, steps aside meanwhile (E1).
   const [fade] = useEdgeFade(navRef)
   // The header's Log shortcut steps back to the secondary style where the page has its own primary action, and on the
   // not-found and not-available pages, whose one primary action leads home, so each screen keeps one primary action.
@@ -332,7 +334,7 @@ function TopNav({ leadsHome }: { leadsHome: boolean }) {
           ref={navRef}
           style={fade}
           aria-label="Main"
-          className="relative order-last -mx-6 flex h-11 w-[calc(100%+3rem)] items-center gap-5 overflow-x-auto border-t border-line px-6 [scrollbar-width:none] pointer-fine:[scrollbar-color:var(--color-line-strong)_transparent] pointer-fine:[scrollbar-width:thin] lg:order-none lg:mx-0 lg:h-auto lg:w-auto lg:min-w-0 lg:flex-1 lg:gap-3.5 lg:self-stretch lg:border-t-0 lg:px-0 xl:gap-5"
+          className="relative order-last -mx-6 flex h-11 w-[calc(100%+3rem)] items-center gap-5 overflow-x-auto border-t border-line px-6 [scrollbar-width:none] focus-visible:-outline-offset-2 focus-visible:mask-none! pointer-fine:[scrollbar-color:var(--color-line-strong)_transparent] pointer-fine:[scrollbar-width:thin] lg:order-none lg:mx-0 lg:h-auto lg:w-auto lg:min-w-0 lg:flex-1 lg:gap-3.5 lg:self-stretch lg:border-t-0 lg:px-0 xl:gap-5"
         >
           {items.map((n) => (
             <NavLink

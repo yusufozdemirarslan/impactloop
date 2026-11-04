@@ -1,7 +1,8 @@
 // Stored answers as they read now (R-13): which reopened turns the asker's current role may see (PRD Section 4, D35),
 // reviewers' corrections (FR-23) and the reviewer modes in force (FR-24). Pure checks, without a database.
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { currentAnswer, earlierQuestions, retractedTurn, visibleTurn, withModes, type AskerView, type StoredAnswer } from '../../server/agent/history'
+import { CLARIFY_DEFAULT, currentAnswer, DECLINE_DEFAULTS, directionFails, earlierQuestions, rechecked, retractedTurn, RULE_BASED_NOTE, visibleTurn, withModes, wordsFail, type AskerView, type StoredAnswer } from '../../server/agent/history'
 import { Engine } from '../../server/analysis/engine'
 import { interventionSummary } from '../../server/analysis/reports'
 import { rawFromCsv } from '../../server/data/load'
@@ -9,8 +10,8 @@ import type { AnswerVerdict, PlaybookCell, SummaryFacts } from '../../shared/api
 
 const engine = new Engine(rawFromCsv())
 
-/** A result card as Ask shows it: IL-1042 is Team C's verdict, IL-1051 Team K's (below the privacy minimum). */
-function card(id: 'IL-1042' | 'IL-1051'): AnswerVerdict {
+/** A result card as Ask shows it: IL-1042 is Team C's verdict, IL-0984 Team D's (a Decline), IL-1051 Team K's (below the privacy minimum). */
+function card(id: 'IL-1042' | 'IL-0984' | 'IL-1051'): AnswerVerdict {
   const s = interventionSummary(engine, engine.interventions.get(id)!)
   return { interventionId: id, teamId: s.teamId, teamName: s.teamName, typeLabel: s.typeLabel, status: s.status, assessment: s.assessment, charts: [], discussion: null }
 }
@@ -114,6 +115,75 @@ describe('currentAnswer', () => {
   it('shows a reviewer’s correction, made on this row or on another copy of the same stored answer', () => {
     expect(currentAnswer({ ...row, correctedExplanation: fixed })).toMatchObject({ explanation: fixed, explanationSource: 'reviewer' })
     expect(currentAnswer(row, new Map([['key-1', fixed]]))).toMatchObject({ explanation: fixed, explanationSource: 'reviewer' })
+  })
+})
+
+describe('rechecked', () => {
+  // As a live run once stored it: Team D's voluntary turnover rose 78 pp against similar teams (IL-0984, E2E-01).
+  const wrong = 'Team D’s workload rebalancing is assessed as a Decline. Q03 Do What I Do Best declined 0.4 points and voluntary turnover declined 78 pp compared with 5 similar teams.'
+  const teamD = answer({ answerType: 'verdict', explanation: wrong, verdicts: [card('IL-0984')] })
+  const D = 'Did workload rebalancing on Team D work?'
+
+  it('reopens an AI-written explanation that fails today’s direction check as its results’ rule-based explanation, with the answer check’s note', () => {
+    expect(directionFails(teamD)).toBe(true)
+    expect(rechecked(teamD, D)).toEqual({ ...teamD, explanation: card('IL-0984').assessment.explanation, explanationSource: 'rule-based', checkStatus: 'rule-based-only', notes: [RULE_BASED_NOTE] })
+    expect(RULE_BASED_NOTE).toBe('The AI explanation did not pass the answer check, so the rule-based explanation is shown. A reviewer will look at it.')
+    // Several results show their rule-based explanations one after another, and a note already there is not repeated.
+    const two = 'Team D’s voluntary turnover declined 78 pp compared with 5 similar teams. Team C’s voluntary turnover fell 54.7 pp compared with 7 similar teams.'
+    const both = answer({ answerType: 'verdict', explanation: two, verdicts: [card('IL-0984'), card('IL-1042')], notes: [RULE_BASED_NOTE] })
+    expect(rechecked(both, D)).toMatchObject({ explanation: `${card('IL-0984').assessment.explanation} ${card('IL-1042').assessment.explanation}`, notes: [RULE_BASED_NOTE] })
+    // Only what is read changes.
+    expect(teamD).toMatchObject({ explanation: wrong, explanationSource: 'ai', checkStatus: 'passed', notes: [] })
+  })
+
+  it('keeps an explanation that passes, one a reviewer or the rules wrote, and answers with no results', () => {
+    const right = answer({ answerType: 'verdict', explanation: wrong.replace('voluntary turnover declined 78 pp', 'voluntary turnover rose 78 pp'), verdicts: [card('IL-0984')] })
+    expect(directionFails(right)).toBe(false)
+    expect(rechecked(right, D)).toBe(right)
+    for (const kept of [{ ...teamD, explanationSource: 'reviewer' as const }, { ...teamD, explanationSource: 'rule-based' as const }, { ...teamD, answerType: 'decline' as const, verdicts: [] }, { ...teamD, explanation: null }]) {
+      expect(directionFails(kept), JSON.stringify(kept.explanationSource)).toBe(false)
+      expect(rechecked(kept, D)).toBe(kept)
+    }
+  })
+
+  it('reopens a decline’s or a clarifying question’s words that hold a figure from neither the analysis nor the asker’s questions as a new answer shows them (D133)', () => {
+    const asked = 'List the 15 people who left Team R in 2025.'
+    const decline = answer({ answerType: 'decline', explanation: 'ImpactLoop never lists people.', decline: { reason: 'ImpactLoop covers 47 teams; ask about any of the 47.', alternative: 'Ask how Team C’s voluntary turnover fell 54.7 pp.' }, allowedNumbers: [-54.67] })
+    expect(wordsFail(decline, asked)).toBe(true)
+    // The reason takes its default wording; the alternative repeats a figure the tools gave, so it stays.
+    expect(rechecked(decline, asked)).toEqual({ ...decline, decline: { reason: DECLINE_DEFAULTS.reason, alternative: decline.decline!.alternative } })
+    expect(DECLINE_DEFAULTS).toEqual({ reason: 'ImpactLoop cannot answer that.', alternative: 'Ask about an intervention on one of your teams.' })
+    expect(rechecked({ ...decline, decline: { reason: 'ImpactLoop never lists people.', alternative: 'Ask about Team C’s 54 interventions.' } }, asked).decline).toEqual({ reason: 'ImpactLoop never lists people.', alternative: DECLINE_DEFAULTS.alternative })
+    // A figure from the asker's own questions, this one or one asked before it in the conversation, may be repeated.
+    const fifteen = { ...decline, decline: { reason: 'ImpactLoop never names the 15 people who left Team R.', alternative: DECLINE_DEFAULTS.alternative } }
+    expect(wordsFail(fifteen, asked)).toBe(false)
+    expect(rechecked(fifteen, asked)).toBe(fifteen)
+    expect(rechecked(fifteen, 'Why not?', [asked])).toBe(fifteen)
+    expect(rechecked(fifteen, 'Why not?').decline).toEqual(DECLINE_DEFAULTS)
+    // A clarifying question shows the explanation where that passed the check, else the general question.
+    const meetings = 'Did our new meetings make a difference?'
+    const clarify = answer({ answerType: 'clarify', explanation: 'Do you mean Team C’s weekly one-on-ones or Team G’s weekly team huddle?', clarifyingQuestion: 'Which of the 47 teams do you mean?' })
+    expect(rechecked(clarify, meetings)).toEqual({ ...clarify, clarifyingQuestion: clarify.explanation })
+    expect(rechecked({ ...clarify, checkStatus: 'rule-based-only' }, meetings).clarifyingQuestion).toBe(CLARIFY_DEFAULT)
+    expect(rechecked({ ...clarify, explanation: 'Team C has 23 members.' }, meetings).clarifyingQuestion).toBe(CLARIFY_DEFAULT)
+    expect(CLARIFY_DEFAULT).toBe('Which team and intervention do you mean?')
+    // Dates, years and small counts need no source, as when the answer was made.
+    const dated = { ...clarify, clarifyingQuestion: 'Do you mean Team C’s weekly one-on-ones, started in January 2026, or Team G’s weekly team huddle, started in March 2025?' }
+    expect(rechecked(dated, meetings)).toBe(dated)
+    // Only what is read changes.
+    expect(decline.decline!.reason).toBe('ImpactLoop covers 47 teams; ask about any of the 47.')
+  })
+
+  it('leaves every answer stored in the parity fixture as it is, so no screen changes', () => {
+    const turns: { id: number; conversationId: string; question: string; answer: string; createdAt: string }[] = JSON.parse(readFileSync('tests/parity/fixtures/ask-conversations.json', 'utf8'))
+    expect(turns).toHaveLength(8)
+    const earlier = earlierQuestions(turns.map((t) => ({ ...t, createdAt: new Date(t.createdAt) })))
+    for (const t of turns) {
+      const a = JSON.parse(t.answer) as StoredAnswer
+      expect(directionFails(a), t.question).toBe(false)
+      expect(wordsFail(a, t.question, earlier.get(t.id)), t.question).toBe(false)
+      expect(rechecked(a, t.question, earlier.get(t.id)), t.question).toBe(a)
+    }
   })
 })
 

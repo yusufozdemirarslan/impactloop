@@ -11,6 +11,7 @@ import { checkWording, renderSummaryHtml, SUMMARY_COLORS, SUMMARY_FONT_FILES, SU
 import { DEMO_ACCOUNTS, TEST_ACCOUNTS } from '../../server/services/accounts'
 import { quarterRange } from '../../shared/calendar'
 import { PLAYBOOK_MIN, VERDICT_LABELS } from '../../shared/domain'
+import { summaryVersion, type VersionFacts } from '../../shared/summaries'
 
 const RECOMMENDATIONS = ['Consider expanding', 'Review or retire', 'Keep testing']
 const UNITS = new Set(['ashford', 'bellmont'])
@@ -437,6 +438,10 @@ describe('FR-12 download: the same one page as the screen', () => {
     const draft = renderSummaryHtml(doc(facts, 'Draft'))
     expect(draft).toContain('Draft · ready for approval')
     expect(draft).toContain('Requested October 29, 2026')
+    // Which version it is, as the Summary list numbers it, ends the line when another summary reads alike (B10).
+    expect(approved).toContain('by Avery Approver</p>')
+    expect(renderSummaryHtml({ ...doc(facts), version: 'version 2 of 2' })).toContain('<span class="chip brand">Frozen</span>Approved October 30, 2026 by Avery Approver · version 2 of 2</p>')
+    expect(renderSummaryHtml({ ...doc(facts, 'Draft'), version: 'version 1 of 3' })).toContain('<span class="chip caution">Draft · ready for approval</span>Requested October 29, 2026 · version 1 of 3</p>')
   })
 
   it('uses only the theme’s colors and fonts', () => {
@@ -483,6 +488,50 @@ describe('FR-12 download: the same one page as the screen', () => {
 
 // The four sites in Q3 2026, where B04 leaves only Recognition routine its verdict counts (D87).
 const FOUR = summaryFacts(engine, new Set(['ashford', 'bellmont', 'carrow', 'dunmore']), '2026Q3')
+describe('FR-12 which version a summary is (B10, D98)', () => {
+  const at = (day: string, time = '12:00') => new Date(`${day}T${time}:00Z`)
+  const summary = (id: number, over: Partial<VersionFacts> = {}): VersionFacts => ({ id, quarterId: '2026Q3', units: ['Ashford', 'Bellmont'], status: 'Approved', approvedAt: at('2026-10-26'), createdAt: at('2026-10-20'), ...over })
+
+  it('numbers summaries that read alike in the order they were requested, and leaves one alone unnumbered', () => {
+    const first = summary(4)
+    const second = summary(9, { approvedAt: at('2026-10-26', '17:45') })
+    const third = summary(12, { createdAt: at('2026-10-26') })
+    const visible = [third, second, first]
+    expect(visible.map((x) => summaryVersion(x, visible))).toEqual(['version 3 of 3', 'version 2 of 3', 'version 1 of 3'])
+    expect(summaryVersion(first, [first])).toBeNull()
+    expect(summaryVersion(first, [])).toBeNull()
+  })
+
+  it('counts only summaries of one quarter and the same units, approved, or requested, on the same day', () => {
+    const x = summary(4)
+    for (const other of [
+      summary(5, { quarterId: '2026Q2' }),
+      summary(6, { units: ['Ashford', 'Bellmont', 'Carrow'] }),
+      summary(7, { approvedAt: at('2026-10-27') }),
+      // A draft requested on the day another was approved reads as a draft, not as a version of it.
+      summary(8, { status: 'Draft', approvedAt: null, createdAt: at('2026-10-26') }),
+    ])
+      expect(summaryVersion(x, [x, other]), JSON.stringify(other)).toBeNull()
+    const drafts = [summary(10, { status: 'Draft', approvedAt: null, createdAt: at('2026-10-29', '09:00') }), summary(11, { status: 'Draft', approvedAt: null, createdAt: at('2026-10-29', '16:30') })]
+    expect(drafts.map((d) => summaryVersion(d, drafts))).toEqual(['version 1 of 2', 'version 2 of 2'])
+  })
+
+  it('reads the browser’s ISO strings and the server’s dates alike, by the UTC day the screens show', () => {
+    const onServer = summary(4)
+    const inBrowser = { ...summary(5), approvedAt: at('2026-10-26', '23:30').toISOString(), createdAt: at('2026-10-20').toISOString() }
+    expect(summaryVersion(inBrowser, [onServer, inBrowser])).toBe('version 2 of 2')
+    // The copy of a summary as just approved, in place of the list's copy of it, is the one numbered.
+    expect(summaryVersion({ ...inBrowser }, [onServer, inBrowser])).toBe('version 2 of 2')
+  })
+
+  it('numbers among the summaries its reader can see, so a reader shown fewer gets fewer versions', () => {
+    const own = summary(4)
+    const another = summary(5)
+    expect(summaryVersion(own, [own, another])).toBe('version 1 of 2')
+    expect(summaryVersion(own, [own])).toBeNull()
+  })
+})
+
 /** The same summary's facts as stored before B04, as db/impactloop.db's two summaries hold them (D78, D87). */
 const BEFORE_B04 = JSON.parse(readFileSync('tests/helpers/summary-facts-before-b04.json', 'utf8')) as SummaryFacts
 const typeOf = (f: SummaryFacts, type: string) => f.byType.find((t) => t.type === type)!
@@ -542,6 +591,18 @@ describe('FR-12 numbers in connecting wording (D26, B04)', () => {
       'Meaningful improvements coincided with interventions on fifteen teams, and 24 teams showed no meaningful change.',
     ])
       expect(await problems(results), results).toEqual([])
+  })
+
+  it('reads a month with its year, and a day before its month, as a date, and still reads a figure beside one (D149)', async () => {
+    // Before D149, "January 2026" read as the day January 20 and then the count 26, so these were refused.
+    for (const results of [
+      'Recognition routine coincided with 5 meaningful improvements from 10 teams since January 2026.',
+      'Interventions started between Sept. 2025 and 12 January 2026 are included, and 39 teams carried out an intervention.',
+      'The latest check-in counted here was on the 3rd of March 2026, as in Q3 2026.',
+    ])
+      expect(await problems(results), results).toEqual([])
+    expect(await problems('Coaching coincided with 4 meaningful improvements since January 2026.')).toEqual(['Results: 4 is not one of the figures shown for Coaching.'])
+    expect(await problems('By January 2026, 26 teams carried out an intervention.')).toEqual(["Results: 26 is not one of the summary's figures."])
   })
 
   it('refuses a count below 4, in digits or words', async () => {

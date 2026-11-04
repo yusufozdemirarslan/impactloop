@@ -1,18 +1,21 @@
 // Ask (FR-04): questions, suggestions, earlier conversations and their history; plus the plain-language logging
-// fill (FR-02), whose description is used once and never stored.
+// fill (FR-02), whose description is used once and never stored, and whether the AI is paused before either is tried.
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import { z } from 'zod'
-import type { ReviewOutcome } from '../../shared/api'
+import { FILL_PAUSED } from '../../shared/ai'
+import type { AiStatusDto, ReviewOutcome } from '../../shared/api'
 import { ITEM_IDS, OUTCOME_IDS, OWNERS } from '../../shared/domain'
 import { requireRole } from '../auth'
 import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
-import { askerView, correctionsFor, currentAnswer, earlierQuestions, retractedTurn, visibleTurn, withModes } from '../agent/history'
+import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, rechecked, retractedTurn, visibleTurn, withModes } from '../agent/history'
 import { LlmError } from '../agent/llm'
+import { MeteredLlm } from '../agent/metered'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { changeSession, recordMetric, verdictView } from '../services/metrics'
 import { modesOf } from './read'
+import { dueBy, onAppDate } from './review'
 
 export function askRoutes(s: Services) {
   const r = Router()
@@ -22,7 +25,11 @@ export function askRoutes(s: Services) {
   // Reads (suggestions, the conversation list, one conversation) share at most 120 a minute per session, so a page stuck
   // in a loop cannot keep the server reading the query log (UX-22). Demo viewers share one account (D35), so the key is
   // the session, as for events (routes/metrics.ts), never the user.
-  const reads = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: (req) => `ask-reads-${req.sessionID}`, message: { error: 'Too many requests in a minute. Wait a moment and try again.', code: 'RATE_LIMITED' } })
+  const readsOf = (name: string) => rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: (req) => `${name}-${req.sessionID}`, message: { error: 'Too many requests in a minute. Wait a moment and try again.', code: 'RATE_LIMITED' } })
+  const reads = readsOf('ask-reads')
+  // The AI's status is read on the same terms, from a budget of its own, so opening Ask or the Log form takes nothing
+  // from Ask's reads (B17).
+  const statusReads = readsOf('ai-status')
 
   r.post('/ask', askers, perUser, async (req, res, next) => {
     const question = typeof req.body?.question === 'string' ? req.body.question : ''
@@ -55,7 +62,7 @@ export function askRoutes(s: Services) {
     const earlier = earlierQuestions(rows)
     const byId = new Map<string, { id: string; title: string; questions: number }>()
     for (const q of rows) {
-      if (!visibleTurn(q.question, currentAnswer(q, corrections), view, earlier.get(q.id))) continue
+      if (!visibleTurn(q.question, rechecked(currentAnswer(q, corrections), q.question, earlier.get(q.id)), view, earlier.get(q.id))) continue
       const c = byId.get(q.conversationId) ?? { id: q.conversationId, title: q.question, questions: 0 }
       // Newest first, so the title ends as the first question the role may see.
       c.title = q.question
@@ -66,17 +73,26 @@ export function askRoutes(s: Services) {
   })
 
   // One conversation, oldest turn first, as the asker may see it now: the active role's scope (PRD Section 4), reviewer
-  // corrections and retractions (FR-23), the reviewer modes in force (FR-24), and the asker's own rating and flag (FR-22).
-  // A retracted turn keeps its question and loses its answer, so the withdrawn answer never reaches the browser again.
+  // corrections and retractions (FR-23), the reviewer modes in force (FR-24), today's direction and figure checks (FR-21),
+  // and the asker's own rating and flag (FR-22). A retracted turn keeps its question and loses its answer, so the
+  // withdrawn answer never reaches the browser again.
   r.get('/ask/history', askers, reads, async (req, res) => {
     const user = userOf(req)
     const conversationId = String(req.query.conversationId ?? '')
-    const view = askerView(await s.data.engine(), user, await s.scope(user))
+    const engine = await s.data.engine()
+    const view = askerView(engine, user, await s.scope(user))
     const modes = await modesOf(s)
     const rows = (await s.db.agentQuery.findMany({ where: { userId: user.id, conversationId }, include: { feedback: { where: { userId: user.id } }, review: { select: { status: true, reviewNote: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20 })).reverse()
     const corrections = await correctionsFor(s, rows)
     const earlier = earlierQuestions(rows)
-    const shown = rows.map((q) => ({ q, a: currentAnswer(q, corrections) })).filter(({ q, a }) => visibleTurn(q.question, a, view, earlier.get(q.id)))
+    const shown = rows.map((q) => ({ q, a: rechecked(currentAnswer(q, corrections), q.question, earlier.get(q.id)) })).filter(({ q, a }) => visibleTurn(q.question, a, view, earlier.get(q.id)))
+    // A turn whose AI explanation fails today's direction check reopens rule-based only, saying a reviewer will look at
+    // it, so it goes to review as a new rule-based-only answer does (FR-23): once, while no review covers its stored
+    // answer, which a copy served from storage shares.
+    for (const { q } of shown.filter(({ q }) => !q.retracted && !q.review && directionFails(currentAnswer(q, corrections)))) {
+      if (await s.db.reviewItem.count({ where: { query: { cacheKey: q.cacheKey } } })) continue
+      await s.db.reviewItem.upsert({ where: { queryId: q.id }, update: {}, create: { queryId: q.id, reason: 'Rule-based only', dueBy: dueBy(engine.currentDate), receivedAt: onAppDate(engine.currentDate) } })
+    }
     res.json({
       conversationId,
       turns: shown.map(({ q, a }) => ({
@@ -96,10 +112,20 @@ export function askRoutes(s: Services) {
     })
   })
 
+  // Whether the AI is paused, and why, so Ask and the Log form can say so as they open (B17): what the meter knows without
+  // calling the model, and nothing else, so no spending figure. Every signed-in role may read it.
+  r.get('/ai/status', requireRole(), statusReads, async (_req, res) => {
+    // Every app meters its calls (server/app.ts); a client with no meter knows only whether it is configured.
+    const status: AiStatusDto = s.llm instanceof MeteredLlm ? await s.llm.pause() : { paused: !s.llm.available(), reason: s.llm.available() ? null : 'config' }
+    res.json(status)
+  })
+
   // Plain-language logging (FR-02): the AI fills the form for confirmation; the text is discarded.
   r.post('/interventions/parse', askers, perUser, async (req, res) => {
     const description = typeof req.body?.description === 'string' ? req.body.description.trim() : ''
     if (description.length < 10 || description.length > 600) return void res.status(400).json({ error: 'Describe the intervention in a sentence or two.' })
+    // This month's spending limit before the configuration, in the order the AI's status gives them, as Ask meets them (B17).
+    if (s.llm instanceof MeteredLlm && (await s.llm.status()).paused) return void res.status(503).json({ error: FILL_PAUSED.limit, code: 'AI_UNAVAILABLE' })
     if (!s.llm.available()) return void res.status(503).json({ error: FILL_PAUSED.config, code: 'AI_UNAVAILABLE' })
     const user = userOf(req)
     const scope = await s.scope(user)
@@ -148,12 +174,4 @@ export function askRoutes(s: Services) {
   })
 
   return r
-}
-
-/** Why the AI fill is paused, in Ask's words for the same cause (agent.ts), with what to do instead. */
-const FILL_PAUSED = {
-  config: 'The AI fill is paused because the AI service is not configured. Fill in the form instead.',
-  auth: 'The AI fill is paused: the AI service rejected our credentials. Fill in the form instead.',
-  limit: "The AI fill is paused: this month's AI spending limit is reached. Fill in the form instead.",
-  down: 'The AI fill is paused: the AI service is unavailable right now. Try again in a minute, or fill in the form instead.',
 }

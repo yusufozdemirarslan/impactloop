@@ -30,6 +30,11 @@ export interface LlmRequest {
   reasoningEffort?: 'none' | 'minimal' | 'low' | 'medium' | 'high'
   /** Force one model (model selection tests); otherwise primary with fallback. */
   model?: string
+  /**
+   * A call whose failure its caller passes over, as Ask passes over its AI review's and its rewrite's: such a failure says
+   * nothing of the AI service's state, so the meter keeps no outage for it (B17), though an answer still clears one.
+   */
+  bestEffort?: boolean
 }
 
 export interface LlmResponse {

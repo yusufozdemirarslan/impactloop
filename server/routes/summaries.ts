@@ -8,9 +8,10 @@ import { quarterById } from '../../shared/calendar'
 import { formatDate } from '../../shared/dates'
 import { BANNED_PHRASES, outcomeDef, PLAYBOOK_MIN, SYNTHETIC_NOTICE, VERDICT_LABELS, type Confidence, type VerdictLabel } from '../../shared/domain'
 import { andList, formatChange } from '../../shared/format'
+import { summaryVersion } from '../../shared/summaries'
 import { requireRole } from '../auth'
 import { readSummaryFacts, storeSummaryFacts, summaryFacts, type SummaryFacts } from '../analysis/reports'
-import { overstates, teamsNamed } from '../agent/check'
+import { overstates, teamsNamed, withoutDays } from '../agent/check'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { appNow, onAppDate } from '../services/clock'
@@ -60,18 +61,21 @@ const DIGITS = /(?<!\w)([+−-])?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(\s*(?:%|percen
 const RANGE = /(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)(\s*(?:%|percent\b|pp\b))/gi
 /** Nouns that make "one" a count ("one team", "one of the teams", "one mixed result"), not "each one" or "one-page". */
 const COUNTED = /^(?:teams?|types?|interventions?|units?|sites?|cent(?:er|re)s?|departments?|functions?|verdicts?|results?|improvements?|declines?|members?|employees?|people|persons?|managers?|check-ins?|groups?)$/i
-const MONTH_DAY = /\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+\d{1,2}(?:,\s*\d{4})?/g
 const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** Numbers that are no counts or figures: quarters, Q12 items, tiers, dates, years, entry ids and the privacy minimum. */
+/**
+ * Numbers that are no counts or figures: quarters, Q12 items, tiers, dates, years, entry ids and the privacy minimum. A
+ * date's day is read as the answer check reads it, so "January 2026" is a month and its year (`withoutDays`, D149).
+ */
 const withoutLabels = (text: string) =>
-  text
-    .replace(RANGE, '$1$3 to $2$3')
-    .replace(/\bQ[1-4](?:\s+'?\d{2,4})?\b/g, ' ')
-    .replace(/\b\d{4}\s*Q[1-4]\b/g, ' ')
-    .replace(/\bQ(?:0\d|1[0-2])\b/g, ' ')
-    .replace(/\bTiers?\s+[1-3](?:\s*(?:,|and|or|to)\s*[1-3])*\b/gi, ' ')
-    .replace(MONTH_DAY, ' ')
+  withoutDays(
+    text
+      .replace(RANGE, '$1$3 to $2$3')
+      .replace(/\bQ[1-4](?:\s+'?\d{2,4})?\b/g, ' ')
+      .replace(/\b\d{4}\s*Q[1-4]\b/g, ' ')
+      .replace(/\bQ(?:0\d|1[0-2])\b/g, ' ')
+      .replace(/\bTiers?\s+[1-3](?:\s*(?:,|and|or|to)\s*[1-3])*\b/gi, ' '),
+  )
     .replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
     .replace(/\b(?:19|20)\d{2}\b/g, ' ')
     .replace(/\bIL-\d+\b/g, ' ')
@@ -164,6 +168,9 @@ export function summaryRoutes(s: Services) {
     updatedAt: x.updatedAt,
   })
 
+  /** The summaries a reader can see: an HR business partner's own requests, a leader's approved summaries. */
+  const visibleTo = (user: ReturnType<typeof userOf>) => (user.role === 'hrbp' ? { requestedById: user.id } : { status: 'Approved' })
+
   async function loadVisible(id: number, user: ReturnType<typeof userOf>) {
     const x = Number.isInteger(id) ? await s.db.leadershipSummary.findUnique({ where: { id } }) : null
     if (!x) return { status: 404 as const }
@@ -177,7 +184,7 @@ export function summaryRoutes(s: Services) {
   // earlier time of day than the example summary's noon stamp (R-08).
   r.get('/summaries', requireRole('hrbp', 'leader'), async (req, res) => {
     const user = userOf(req)
-    const list = await s.db.leadershipSummary.findMany({ where: user.role === 'hrbp' ? { requestedById: user.id } : { status: 'Approved' }, orderBy: { id: 'desc' } })
+    const list = await s.db.leadershipSummary.findMany({ where: visibleTo(user), orderBy: { id: 'desc' } })
     const loaded = await s.db.quarter.findMany({ where: { loaded: true }, orderBy: { id: 'desc' } })
     const names = new Map((await s.db.user.findMany({ select: { id: true, name: true } })).map((u) => [u.id, u.name]))
     res.json({ summaries: list.map((x) => view(x, x.approvedById ? names.get(x.approvedById) : null)), quarters: loaded.map((q) => ({ id: q.id, label: q.label })) })
@@ -234,12 +241,16 @@ export function summaryRoutes(s: Services) {
   })
 
   r.get('/summaries/:id/download', requireRole('hrbp', 'leader'), async (req, res) => {
-    const v = await loadVisible(Number(req.params.id), userOf(req))
+    const user = userOf(req)
+    const v = await loadVisible(Number(req.params.id), user)
     if (v.status !== 200) return void res.status(v.status).json({ error: v.status === 404 ? 'No summary with that id.' : 'You cannot open this summary.' })
     const doc = view(v.x, v.approver)
+    // Which version it is, as the Summary list numbers it among the summaries this reader can see there (B10).
+    const visible = await s.db.leadershipSummary.findMany({ where: visibleTo(user), select: { id: true, quarterId: true, unitIds: true, status: true, approvedAt: true, createdAt: true } })
+    const version = summaryVersion(doc, visible.map((y) => ({ ...y, units: JSON.parse(y.unitIds) as string[] })))
     res.setHeader('Content-Type', 'text/html; charset=utf-8')
     res.setHeader('Content-Disposition', `attachment; filename="impactloop-summary-${doc.quarterId}.html"`)
-    res.send(renderSummaryHtml(doc))
+    res.send(renderSummaryHtml({ ...doc, version }))
   })
 
   return r
@@ -424,18 +435,22 @@ function turnoverSvg(points: { label: string; value: number | null }[]) {
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${grid}<path d="${path.trim()}" fill="none" stroke="${C['chart-team']}" stroke-width="2.25" stroke-linejoin="round"/>${dots}${labels}</svg>`
 }
 
-/** A self-contained, one-page HTML copy of a summary: the screen's sections, labeled synthetic, with no script or outside file. */
-export function renderSummaryHtml(doc: { quarterLabel: string; units: string[]; status: string; facts: SummaryFacts; wording: Wording; approvedAt: Date | string | null; approvedBy: string | null; createdAt: Date | string }) {
+/**
+ * A self-contained, one-page HTML copy of a summary: the screen's sections, labeled synthetic, with no script or outside
+ * file. `version` is the one the Summary list gives it (summaryVersion), when another summary reads alike (B10).
+ */
+export function renderSummaryHtml(doc: { quarterLabel: string; units: string[]; status: string; facts: SummaryFacts; wording: Wording; approvedAt: Date | string | null; approvedBy: string | null; createdAt: Date | string; version?: string | null }) {
   const f = doc.facts
   const q = esc(doc.quarterLabel)
   const started =
     f.started !== null && f.startedTeams !== null
       ? `${f.started} interventions started on ${f.startedTeams} teams by the end of ${doc.quarterLabel}`
       : `Fewer than 4 teams started an intervention by the end of ${doc.quarterLabel}`
+  const version = doc.version ? ` · ${esc(doc.version)}` : ''
   const status =
     doc.status === 'Approved'
-      ? `<span class="chip brand">Frozen</span>Approved ${esc(day(doc.approvedAt))}${doc.approvedBy ? ` by ${esc(doc.approvedBy)}` : ''}`
-      : `<span class="chip caution">Draft · ready for approval</span>Requested ${esc(day(doc.createdAt))}`
+      ? `<span class="chip brand">Frozen</span>Approved ${esc(day(doc.approvedAt))}${doc.approvedBy ? ` by ${esc(doc.approvedBy)}` : ''}${version}`
+      : `<span class="chip caution">Draft · ready for approval</span>Requested ${esc(day(doc.createdAt))}${version}`
   const counts = f.verdictCounts.map((v) => `<div>${v.teams === null ? '<p class="few">Fewer than 4</p>' : `<p class="big">${v.teams}</p>`}<p class="label">${COUNT_LABEL[v.label]}</p></div>`).join('')
   const shownCompletion = f.completion.filter((c) => c.teams !== null).map((c) => `${c.teams} ${c.label.toLowerCase()}`)
   const hiddenCompletion = f.completion.filter((c) => c.teams === null).map((c) => c.label.toLowerCase())

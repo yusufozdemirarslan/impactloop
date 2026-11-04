@@ -8,6 +8,7 @@ import { outcomeDef, VERDICT_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { andList, formatChange, formatDate, pct, shortDay } from '../lib/format'
 import { useUnsavedChanges } from '../lib/unsaved'
+import { summaryVersion } from '../../shared/summaries'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, ButtonLink, Chip, Container, cx, Eyebrow, linkButtonClass, PageHeader, ScrollRegion, Select, useFocusHandoff, type ChipTone } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
@@ -120,10 +121,11 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
       .filter(Boolean)
       .join(' · ')
   // Summaries that would read alike (one quarter and units, approved or requested on the same day) are versions of one
-  // summary, numbered in the order they were requested, so each option says which one it is (B10).
+  // summary, numbered in the order they were requested, so each option says which one it is, as its sheet and download
+  // do (B10).
   const optionLabel = (x: SummaryDto) => {
-    const alike = data.summaries.filter((y) => plainLabel(y) === plainLabel(x)).sort((a, b) => a.id - b.id)
-    return alike.length > 1 ? `${plainLabel(x)} · version ${alike.indexOf(x) + 1} of ${alike.length}` : plainLabel(x)
+    const version = summaryVersion(x, data.summaries)
+    return version ? `${plainLabel(x)} · ${version}` : plainLabel(x)
   }
 
   const left = (
@@ -170,7 +172,7 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
   return (
     // The printed page's own margins (global.css) replace the screen's.
     <Container className="pt-10 print:p-0">
-      <SummaryView key={current.id} summary={current} canManage={isHrbp} left={left} extra={extra} onChanged={reload} />
+      <SummaryView key={current.id} summary={current} summaries={data.summaries} canManage={isHrbp} left={left} extra={extra} onChanged={reload} />
     </Container>
   )
 }
@@ -211,7 +213,8 @@ function RequestForm({ quarters, onCreated, onCancel, autoFocus = false }: { qua
   )
 }
 
-function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: SummaryDto; canManage: boolean; left: ReactNode; extra: ReactNode; onChanged: () => void }) {
+/** summaries: every summary the reader can see, which numbers this one's version as the Summary list does (B10). */
+function SummaryView({ summary, summaries, canManage, left, extra, onChanged }: { summary: SummaryDto; summaries: SummaryDto[]; canManage: boolean; left: ReactNode; extra: ReactNode; onChanged: () => void }) {
   const toast = useToast()
   // Show the server's response right away after an edit or approval, then the reloaded list.
   const [s, setS] = useState(summary)
@@ -220,6 +223,8 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
     setShown(summary)
     setS(summary)
   }
+  // Read from the summary as shown, so an approval just made is numbered among the approved ones at once.
+  const version = summaryVersion(s, summaries)
   const [draft, setDraft] = useState<Wording | null>(null)
   // Wording edited and not yet saved asks before the page changes (UX-03).
   useUnsavedChanges(draft !== null && PARTS.some((p) => draft[p] !== s.wording[p]))
@@ -385,13 +390,16 @@ function SummaryView({ summary, canManage, left, extra, onChanged }: { summary: 
         </div>
       )}
 
-      <Sheet s={s} draft={draft} onChange={change} problems={problems} />
+      <Sheet s={s} version={version} draft={draft} onChange={change} problems={problems} />
     </>
   )
 }
 
-/** The one-page summary itself: what prints and what leaders read. Names no team or person. */
-function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording | null; onChange: (part: Part, value: string) => void; problems: string[] }) {
+/**
+ * The one-page summary itself: what prints and what leaders read. Names no team or person. `version` is the one the
+ * Summary list gives it, when another summary reads alike (B10).
+ */
+function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; version: string | null; draft: Wording | null; onChange: (part: Part, value: string) => void; problems: string[] }) {
   const f = s.facts
   const words = (part: Part, quiet = false) => <Words part={part} text={s.wording[part]} draft={draft} onChange={onChange} problems={problems} quiet={quiet} />
   const started =
@@ -424,17 +432,22 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-soft">
           {s.status === 'Approved' ? (
             <>
-              {/* The line beside it says who approved it and when (FR-12). */}
+              {/* The line beside it says who approved it and when (FR-12), and which version it is when another summary
+                  reads alike, on screen, in print and in the download (B10). */}
               <Chip tone="brand">Frozen</Chip>
               <span>
                 Approved {day(s.approvedAt)}
                 {s.approvedBy ? ` by ${s.approvedBy}` : ''}
+                {version ? ` · ${version}` : ''}
               </span>
             </>
           ) : (
             <>
               <Chip tone="caution">Draft · ready for approval</Chip>
-              <span>Requested {day(s.createdAt)}</span>
+              <span>
+                Requested {day(s.createdAt)}
+                {version ? ` · ${version}` : ''}
+              </span>
             </>
           )}
         </div>
@@ -505,7 +518,7 @@ function Sheet({ s, draft, onChange, problems }: { s: SummaryDto; draft: Wording
         {/* On phones the table scrolls edge to edge, so the cut falls at the screen edge, and Recommendation stays pinned to
             that edge (UX-02): its own right padding takes the place of the box's, so nothing shows beside it, and the
             column before it keeps a gap from its rule. A wider Verdicts column keeps its counts to three lines. */}
-        <ScrollRegion label="Results by intervention type" className="-mx-6 mt-5 pl-6 sm:mx-0 sm:pl-0">
+        <ScrollRegion label="Results by intervention type" frame="-mx-6 mt-5 sm:mx-0" className="pl-6 sm:pl-0">
           <table className="w-full min-w-160 text-left text-sm">
             <thead className="border-b border-ink align-bottom text-xs text-ink">
               <tr>

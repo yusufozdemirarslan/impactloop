@@ -1,6 +1,7 @@
 // Stored answers as they read now (FR-19): what a reopened turn may show in the asker's current role (PRD Section 4,
-// D35), reviewers' corrections (FR-23) and the reviewer modes in force (FR-24). Ask's conversation list, a reopened
-// conversation and the AI's follow-up context all go through these checks (R-13).
+// D35), reviewers' corrections (FR-23), the reviewer modes in force (FR-24), and today's direction check and figure check
+// (FR-21). Ask's conversation list, a reopened conversation and the AI's follow-up context all go through these checks
+// (R-13).
 import type { AnswerDto, ShownAssessment } from '../../shared/api'
 import type { AuthUser } from '../auth'
 import type { Engine } from '../analysis/engine'
@@ -8,7 +9,7 @@ import type { PlaybookCell } from '../analysis/reports'
 import { applyModes } from '../routes/read'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
-import { labelsNamed, teamsNamed } from './check'
+import { answerFacts, collectNumbers, directionProblems, labelsNamed, numbersWritten, teamsNamed, unlistedNumbers } from './check'
 
 /** An answer as the query log stores it: the public answer plus the answer check's internal lists. */
 export type StoredAnswer = Omit<AnswerDto, 'id' | 'conversationId' | 'question' | 'fromCache' | 'latencyMs' | 'retracted' | 'rating' | 'flagged' | 'review'> & { allowedNumbers?: number[]; allowedTeams?: string[] }
@@ -18,6 +19,12 @@ export type Modes = { pauseVerdicts: boolean; limitToDescriptions: boolean }
 export const LIMITED_NOTE = 'Reviewers have limited answers to descriptions: changes are shown with their ranges and no verdict.'
 export const PAUSED_PLAYBOOK_NOTE = 'Reviewers have paused verdicts, so the playbook shows no counts for now.'
 export const PAUSED_SUMMARY_NOTE = 'Reviewers have paused verdicts, so leadership summaries wait until they resume.'
+/** Said wherever the rule-based explanation stands in for an AI-written one that failed the answer check (FR-21). */
+export const RULE_BASED_NOTE = 'The AI explanation did not pass the answer check, so the rule-based explanation is shown. A reviewer will look at it.'
+/** A decline's words when the model gives none, or gives ones that fail the answer check (RV-06 b). */
+export const DECLINE_DEFAULTS = { reason: 'ImpactLoop cannot answer that.', alternative: 'Ask about an intervention on one of your teams.' }
+/** A clarifying question when neither the model's question nor its explanation can be shown (RV-06 b). */
+export const CLARIFY_DEFAULT = 'Which team and intervention do you mean?'
 
 /** A result under the reviewer modes (FR-24): paused, or limited to descriptions, it has no label, tier or confidence. */
 export function moded(a: ShownAssessment, modes: Modes): ShownAssessment {
@@ -97,6 +104,54 @@ export function currentAnswer(row: { answer: string; cacheKey: string; corrected
     a.explanationSource = 'reviewer'
   }
   return a
+}
+
+/**
+ * Where a stored AI-written explanation says a result moved against the answer's own results, by today's direction check
+ * (FR-21, D82, D123), as the check's notes. Answers with no results, and explanations a reviewer or the rules wrote, have
+ * none to fail.
+ */
+export function directionNotes(a: StoredAnswer) {
+  const facts = a.explanationSource === 'ai' && a.explanation ? answerFacts(a.answerType, a.verdicts ?? []) : undefined
+  return facts?.verdicts?.length ? directionProblems(a.explanation!, facts.verdicts) : []
+}
+
+/** Whether a stored AI-written explanation fails today's direction check (directionNotes). */
+export const directionFails = (a: StoredAnswer) => directionNotes(a).length > 0
+
+/**
+ * The figures a stored decline's or clarifying question's words may hold, as when the answer was made (D133): the
+ * analysis's and the tools', as stored with it, its results', and those in the asker's own questions, this one (`question`)
+ * and the ones asked before it in its conversation (`earlier`).
+ */
+const figuresFor = (a: StoredAnswer, question: string, earlier: readonly string[]) => [...(a.allowedNumbers ?? []), ...collectNumbers((a.verdicts ?? []).map((v) => v.assessment)), ...[...earlier, question].flatMap(numbersWritten)]
+
+/** Whether a stored decline's reason or alternative, or a clarifying question, holds a figure from none of those (D133). */
+export function wordsFail(a: StoredAnswer, question: string, earlier: readonly string[] = []) {
+  const figures = figuresFor(a, question, earlier)
+  return [a.decline?.reason, a.decline?.alternative, a.clarifyingQuestion].some((t) => !!t && unlistedNumbers(t, figures).length > 0)
+}
+
+/**
+ * A stored answer as it reopens, checked again: an AI-written explanation that fails today's direction check shows as its
+ * results' rule-based explanation, with the note a new answer gets when the check drops its explanation, and words that
+ * fail today's figure check (wordsFail, with the turn's `question` and `earlier` ones) show as a new answer's would: a
+ * decline's reason or alternative as that field's default wording, and a clarifying question as the explanation where it
+ * passed the check, else the general question. Only what is read changes; the stored answer does not.
+ */
+export function rechecked(a: StoredAnswer, question: string, earlier: readonly string[] = []): StoredAnswer {
+  const figures = figuresFor(a, question, earlier)
+  const passes = (text: string | null | undefined) => !text || !unlistedNumbers(text, figures).length
+  let shown = a
+  if (directionFails(a)) shown = { ...shown, explanation: a.verdicts.map((v) => v.assessment.explanation).join(' '), explanationSource: 'rule-based', checkStatus: 'rule-based-only', notes: [...new Set([...(a.notes ?? []), RULE_BASED_NOTE])] }
+  if (a.decline && !(passes(a.decline.reason) && passes(a.decline.alternative))) {
+    shown = { ...shown, decline: { reason: passes(a.decline.reason) ? a.decline.reason : DECLINE_DEFAULTS.reason, alternative: passes(a.decline.alternative) ? a.decline.alternative : DECLINE_DEFAULTS.alternative } }
+  }
+  if (!passes(a.clarifyingQuestion)) {
+    const explained = a.checkStatus !== 'rule-based-only' && !!a.explanation && passes(a.explanation)
+    shown = { ...shown, clarifyingQuestion: explained ? a.explanation : CLARIFY_DEFAULT }
+  }
+  return shown
 }
 
 /**

@@ -1,5 +1,6 @@
 // Response shapes of the JSON API, shared by the server and the front end.
 import type { dashboard, leaderDashboard, PlaybookCell, SummaryFacts, teamResults } from '../server/analysis/reports'
+import type { AiPauseReason } from './ai'
 import type { CheckInResponse, FunctionName, ItemId, OutcomeDef, Role } from './domain'
 import type { Device, FirstRunStep, WorkRole } from './metrics'
 import type { Assessment, CheckInDto, InterventionChart, InterventionSummary, SessionUser, TeamSummary, TrendPoint } from './types'
@@ -191,6 +192,12 @@ export interface AskHistoryDto {
 /** The asker's earlier conversations, newest first: up to 20, each titled by the first question the active role may see. */
 export interface ConversationsDto {
   conversations: { id: string; title: string; questions: number }[]
+}
+
+/** Whether the AI is paused, and why, as far as the server knows without calling the model (B17); nothing else. */
+export interface AiStatusDto {
+  paused: boolean
+  reason: AiPauseReason | null
 }
 
 export interface ReviewItemDto {

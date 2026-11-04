@@ -1,9 +1,9 @@
 // Copy and consistency: a not-reportable intervention states its privacy reason once, as Ask does (FR-17), the
 // data guide names who runs the evaluation instead of a command, the page description is current, each screen keeps
-// one primary action, and no two summaries in the Summary list read alike (B10).
-import { formatShortDate } from '../../shared/dates'
+// one primary action, and no two summaries read alike, in the Summary list or on their sheets (B10).
+import { formatDate, formatShortDate } from '../../shared/dates'
 import { allowed, expect, signIn, test } from './fixtures'
-import { exampleSummary } from './helpers'
+import { draftSummary, exampleSummary } from './helpers'
 
 test('a not-reportable intervention states its privacy reason once and shows no numbers', async ({ page }) => {
   await signIn(page, 'jordan')
@@ -81,4 +81,58 @@ test('summaries for one quarter approved on the same day read as numbered versio
   await expect(list.locator('option')).toHaveText([`${day} · version 2 of 2`, `${day} · version 1 of 2`])
   // The newest is the one shown first.
   await expect(list).toHaveValue(String(later.id))
+})
+
+test('a summary’s sheet says which version it is, on screen and in print, only when another reads alike (B10)', async ({ page }) => {
+  const example = await exampleSummary()
+  // The two approved versions above, as leaders list them.
+  const later = { ...example, id: example.id + 1 }
+  let summaries = [later, example]
+  await signIn(page, 'avery')
+  await page.route(
+    (url) => url.pathname === '/api/summaries',
+    async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, json: { ...(await response.json()), summaries } })
+    },
+  )
+  await page.goto('/summary')
+  const approved = `Approved ${formatDate(example.approvedAt!.slice(0, 10))} by ${example.approvedBy}`
+  // The line beside the sheet's Frozen chip.
+  const status = page.locator('article header').getByText(/^Approved /)
+  await expect(status).toHaveText(`${approved} · version 2 of 2`)
+  await page.getByRole('combobox', { name: /^Summary/ }).selectOption(String(example.id))
+  await expect(status).toHaveText(`${approved} · version 1 of 2`)
+  // Printed, the sheet keeps the line; only the toolbar above it leaves the page.
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.getByRole('combobox', { name: /^Summary/ })).toBeHidden()
+  await expect(status).toBeVisible()
+  await expect(status).toHaveText(`${approved} · version 1 of 2`)
+  await page.emulateMedia({ media: null })
+  // A summary that no other reads like names no version.
+  summaries = [example]
+  await page.reload()
+  await expect(status).toHaveText(approved)
+})
+
+test('an HR business partner’s drafts requested on the same day say which version each is, in the list and on the sheet (B10)', async ({ page }) => {
+  const first = await draftSummary()
+  const second = { ...first, id: first.id + 1 }
+  await signIn(page, 'jordan')
+  await page.route(
+    (url) => url.pathname === '/api/summaries',
+    async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, json: { ...(await response.json()), summaries: [second, first] } })
+    },
+  )
+  await page.goto('/summary')
+  const requested = `Requested ${formatDate(first.createdAt.slice(0, 10))}`
+  const status = page.locator('article header').getByText(/^Requested /)
+  await expect(status).toHaveText(`${requested} · version 2 of 2`)
+  const list = page.getByRole('combobox', { name: /^Summary/ })
+  const day = `${first.quarterLabel} · draft, ${formatShortDate(first.createdAt.slice(0, 10))}`
+  await expect(list.locator('option')).toHaveText([`${day} · version 2 of 2`, `${day} · version 1 of 2`])
+  await list.selectOption(String(first.id))
+  await expect(status).toHaveText(`${requested} · version 1 of 2`)
 })

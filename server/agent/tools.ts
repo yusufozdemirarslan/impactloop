@@ -73,6 +73,12 @@ export const FINAL_ANSWER: ToolDef = fn(
 
 const r = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d
 
+/**
+ * A result line's meaning for the team, in words that cannot be read as the number falling: a rise in turnover is worse
+ * for the team, and its line said "declined", which the model repeated as "turnover declined 78 pp" (RV-05).
+ */
+const FOR_THE_TEAM = { improved: 'improved', declined: 'got worse', 'no meaningful change': 'no meaningful change' } as const
+
 /** Compact, rounded facts about one assessment for the model (no data beyond what the UI shows). */
 export function impactFacts(engine: Engine, id: string, modes: ToolContext['modes']) {
   const iv = engine.interventions.get(id)!
@@ -95,20 +101,25 @@ export function impactFacts(engine: Engine, id: string, modes: ToolContext['mode
     tier_name: descriptive ? 'Descriptive' : a.tierName,
     confidence: descriptive ? null : (a.confidence ?? null),
     confidence_reasons: descriptive ? [] : a.confidenceReasons,
-    result_lines: a.lines.map((l) => ({
-      measure: l.measureName,
-      role: l.role,
-      change: r(l.estimate, l.decimals),
-      likely_range: [r(l.low, l.decimals), r(l.high, l.decimals)],
-      unit: l.unit,
-      compared_with: descriptive ? null : a.tier === 3 ? 'similar teams' : 'own baseline',
-      meaningful: descriptive ? null : l.meaningful,
-      direction: descriptive ? null : l.direction,
-      before_after_change: r(l.beforeAfter, l.decimals),
-      similar_teams_change: descriptive || l.comparisonChange === null ? null : r(l.comparisonChange, l.decimals),
-      matched_similar_teams: descriptive ? null : l.matchedSimilarTeams,
-      matched_broader_trend: descriptive ? null : l.matchedBroaderTrend,
-    })),
+    result_lines: a.lines.map((l) => {
+      const change = r(l.estimate, l.decimals)
+      return {
+        measure: l.measureName,
+        role: l.role,
+        change,
+        // Which way the number itself went, and apart from it what that meant for the team (lower turnover is better).
+        moved: change > 0 ? 'rose' : change < 0 ? 'fell' : 'no change',
+        likely_range: [r(l.low, l.decimals), r(l.high, l.decimals)],
+        unit: l.unit,
+        compared_with: descriptive ? null : a.tier === 3 ? 'similar teams' : 'own baseline',
+        meaningful: descriptive ? null : l.meaningful,
+        for_the_team: descriptive ? null : FOR_THE_TEAM[l.direction],
+        before_after_change: r(l.beforeAfter, l.decimals),
+        similar_teams_change: descriptive || l.comparisonChange === null ? null : r(l.comparisonChange, l.decimals),
+        matched_similar_teams: descriptive ? null : l.matchedSimilarTeams,
+        matched_broader_trend: descriptive ? null : l.matchedBroaderTrend,
+      }
+    }),
     after_quarters_used: a.plan.after.length,
     comparison: descriptive ? null : (a.comparison?.description ?? 'No comparison group'),
     caveats: descriptive ? a.caveats.filter((c) => !/^Change matched/.test(c)) : a.caveats,

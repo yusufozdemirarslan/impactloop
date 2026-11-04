@@ -5,6 +5,7 @@ import { addDays, addWorkingDays, formatDate, isIsoDate } from '../../shared/dat
 import { riskDateProblems } from '../../shared/risks'
 import { requireRole } from '../auth'
 import { answerFacts, checkExplanation } from '../agent/check'
+import { currentAnswer, directionNotes, rechecked } from '../agent/history'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { onAppDate } from '../services/clock'
@@ -53,6 +54,9 @@ export function reviewRoutes(s: Services) {
         // again, here as on Ask (UX-01): the asking account may hold the Reviewer role too (D35).
         const retracted = i.query.retracted
         const answer = retracted ? {} : JSON.parse(i.query.answer)
+        // An AI explanation that fails today's direction check reaches the reviewer as the asker now reads it: rule-based
+        // only, with its results' rule-based explanation and what the check found in it.
+        const failed = retracted ? [] : directionNotes(currentAnswer(i.query))
         return {
           id: i.id,
           reason: i.reason,
@@ -66,9 +70,9 @@ export function reviewRoutes(s: Services) {
             question: i.query.question,
             askerRole: i.query.user.role,
             answerType: i.query.answerType,
-            checkStatus: i.query.checkStatus,
-            checkNotes: !retracted && i.query.checkNotes ? JSON.parse(i.query.checkNotes) : [],
-            explanation: retracted ? null : (i.query.correctedExplanation ?? answer.explanation ?? null),
+            checkStatus: failed.length ? 'rule-based-only' : i.query.checkStatus,
+            checkNotes: [...(!retracted && i.query.checkNotes ? JSON.parse(i.query.checkNotes) : []), ...failed],
+            explanation: retracted ? null : failed.length ? rechecked(currentAnswer(i.query), i.query.question).explanation : (i.query.correctedExplanation ?? answer.explanation ?? null),
             restatement: answer.restatement ?? null,
             verdicts: (answer.verdicts ?? []).map((v: { interventionId: string; teamName: string; typeLabel: string; assessment: { stateLabel: string; tier: number; confidence?: string } }) => ({ interventionId: v.interventionId, teamName: v.teamName, typeLabel: v.typeLabel, stateLabel: v.assessment.stateLabel, tier: v.assessment.tier, confidence: v.assessment.confidence ?? null })),
             flagReason: i.query.feedback.find((f) => f.flagReason)?.flagReason ?? null,

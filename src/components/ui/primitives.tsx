@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { ChevronRight, EyeOff, Search } from 'lucide-react'
+import { useShownChoice } from '../../lib/urlState'
 
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 
@@ -167,6 +168,9 @@ export const tabPanelProps = (panelId: string, value: string, shown = true): { r
 /** How far an edge fade reaches: wider than the 24 px gap between tabs, so it always reaches a tab, never only empty space. */
 const FADE = 40
 
+/** How far the global focus ring reaches outside a control: its 2 px offset and its 2 px width (global.css). */
+const RING = 4
+
 /**
  * The mask that fades a sideways-scrolling box at each edge it can still scroll toward (`start`, `end`), using only
  * transparency. A column pinned at an edge (`pinned`, its width in px) stays whole: the fade falls just inside it, so
@@ -184,26 +188,60 @@ function edgeFade(start: boolean, end: boolean, pinned = { start: 0, end: 0 }): 
 const scrollEdges = (el: HTMLElement) => ({ start: el.scrollLeft > 1, end: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 })
 
 /**
+ * Scrolls a row so a link or tab in it shows its whole ring (E1): the fade's width and the ring's reach inside the nearer
+ * edge, or to the row's end, where nothing fades; one too wide for the space between the fades just inside the edge.
+ */
+function bringClear(row: HTMLElement, item: Element) {
+  const edges = row.getBoundingClientRect()
+  const at = item.getBoundingClientRect()
+  const margin = at.width + 2 * RING <= edges.width - 2 * FADE ? FADE : 0
+  const start = at.left - RING - edges.left - margin
+  const end = edges.right - at.right - RING - margin
+  if (start < 0) row.scrollLeft += start
+  else if (end < 0) row.scrollLeft -= end
+}
+
+/**
  * Fades a sideways-scrolling row at each edge it can still scroll toward, so items out of view show they are there.
- * Returns the style and a function to re-check after the content changes.
+ * A link or tab that takes keyboard focus keeps its whole ring (E1): the browsers leave one that already shows, even in
+ * part, where it is, under the fade or past the edge, so the row brings it clear (`bringClear`), and while one has focus
+ * no fade reaches its ring. Returns the style and a function to re-check after the content changes.
  */
 export function useEdgeFade(ref: { current: HTMLElement | null }): [CSSProperties | undefined, () => void] {
   const [edges, setEdges] = useState({ start: false, end: false })
   const update = useRef(() => {
     const el = ref.current
     if (!el) return
-    const { start, end } = scrollEdges(el)
+    let { start, end } = scrollEdges(el)
+    // No fade reaches the ring of a link or tab with keyboard focus.
+    const focused = el.querySelector(':focus-visible')
+    if (focused && focused === document.activeElement) {
+      const row = el.getBoundingClientRect()
+      const at = focused.getBoundingClientRect()
+      if (at.left - RING - row.left < FADE) start = false
+      if (row.right - at.right - RING < FADE) end = false
+    }
     setEdges((e) => (e.start === start && e.end === end ? e : { start, end }))
   }).current
   useEffect(() => {
     const el = ref.current
     if (!el) return
+    // Only keyboard focus scrolls the row: a pointer's focus leaves it where it is, so a click lands on what it aimed at.
+    const reveal = (e: FocusEvent) => {
+      const item = e.target as HTMLElement
+      if (item !== el && item.matches(':focus-visible')) bringClear(el, item)
+      update()
+    }
     update()
     el.addEventListener('scroll', update, { passive: true })
+    el.addEventListener('focusin', reveal)
+    el.addEventListener('focusout', update)
     const resized = new ResizeObserver(update)
     resized.observe(el)
     return () => {
       el.removeEventListener('scroll', update)
+      el.removeEventListener('focusin', reveal)
+      el.removeEventListener('focusout', update)
       resized.disconnect()
     }
   }, [ref, update])
@@ -219,11 +257,13 @@ const pinnedWidth = (cell: Element | null | undefined) => (cell && getComputedSt
  * (WCAG 2.1.1, A11Y-04), and its edges fade where columns wait out of view, as the tab rows do, so a column cut at the
  * edge reads as one that scrolls (E2E-09); a pinned column stays whole, with the fade just inside it. Where the table
  * fits, as on a computer, it is a plain box and adds no tab stop. The focus ring is drawn inside its edge, which can be
- * the screen's. Print lays out a page without running script, so the fade the screen last showed is dropped there.
+ * the screen's, by a frame around the box, above it: the fade would fade a ring the box drew itself, and the pinned
+ * columns would cover it (OBS-1). The frame takes `frame`, the classes that place the region (its margins); `className`
+ * is the box's own. Print lays out a page without running script, so the fade the screen last showed is dropped there.
  * `fade` is off while the table holds a row kept in view as the table scrolls, such as the Menu's option editor, which
  * the fade would otherwise cross.
  */
-export function ScrollRegion({ label, className, fade = true, children }: { label: string; className?: string; fade?: boolean; children: ReactNode }) {
+export function ScrollRegion({ label, className, frame, fade = true, children }: { label: string; className?: string; frame?: string; fade?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const [view, setView] = useState({ scrolls: false, start: false, end: false, pinStart: 0, pinEnd: 0 })
   useEffect(() => {
@@ -249,15 +289,20 @@ export function ScrollRegion({ label, className, fade = true, children }: { labe
     }
   }, [])
   return (
-    <div
-      ref={ref}
-      tabIndex={view.scrolls ? 0 : undefined}
-      role={view.scrolls ? 'region' : undefined}
-      aria-label={view.scrolls ? label : undefined}
-      style={fade ? edgeFade(view.start, view.end, { start: view.pinStart, end: view.pinEnd }) : undefined}
-      className={cx('overflow-x-auto focus-visible:-outline-offset-2 print:mask-none!', className)}
-    >
-      {children}
+    // The ring is the global focus ring's 2 px of brand green, shown whenever the box itself has keyboard focus, never
+    // while a control in the table has it: as a tab stop, and as a box a pixel too narrow to be one, which Chromium's and
+    // Firefox's Tab still reach, since it scrolls. The frame keeps it above the pinned columns.
+    <div className={cx('relative isolate after:pointer-events-none after:absolute after:inset-0 after:z-10 after:hidden after:outline-2 after:-outline-offset-2 after:outline-brand has-[>:focus-visible]:after:block', frame)}>
+      <div
+        ref={ref}
+        tabIndex={view.scrolls ? 0 : undefined}
+        role={view.scrolls ? 'region' : undefined}
+        aria-label={view.scrolls ? label : undefined}
+        style={fade ? edgeFade(view.start, view.end, { start: view.pinStart, end: view.pinEnd }) : undefined}
+        className={cx('overflow-x-auto focus-visible:outline-none print:mask-none!', className)}
+      >
+        {children}
+      </div>
     </div>
   )
 }
@@ -323,7 +368,8 @@ const TAB_KEYS: Record<string, (from: number, last: number) => number> = {
  * WAI-ARIA tabs (R-17): the chosen tab is the list's one tab stop; Left and Right (wrapping), Home and End move to
  * another tab and choose it. With panelId, every tab controls the panel marked with tabPanelProps. The tabs stay on one
  * line over the rule; where they do not fit (phones) the list scrolls sideways like the main navigation, keeping the
- * chosen tab in view, and its 4 px inner margin keeps focus outlines whole.
+ * chosen tab in view, and its 4 px inner margin keeps focus outlines whole. Firefox's Tab also stops on a list that
+ * scrolls: its ring is drawn inside that margin, and the fade, which would hide it, steps aside meanwhile (E1).
  */
 export function Tabs<T extends string>({ value, onChange, options, label, panelId }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[]; label: string; panelId?: string }) {
   const listRef = useRef<HTMLDivElement>(null)
@@ -331,10 +377,14 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
   const [fade, updateFade] = useEdgeFade(listRef)
   const widths = options.map((o) => `${o.label}${o.count ?? ''}`).join('|')
   // Only the list moves, never the page, and only when another tab is chosen: a count changing keeps the reader's scroll.
+  // A tab kept in the address is drawn as chosen a moment after its key, so focus may already be on another tab, which
+  // stays clear of the fade (E1).
   useEffect(() => {
     const list = listRef.current
     const tab = list?.querySelector<HTMLElement>('[aria-selected="true"]')
     if (list && tab && list.scrollWidth > list.clientWidth) list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2
+    const focused = list?.querySelector(':focus-visible')
+    if (list && focused) bringClear(list, focused)
     updateFade()
   }, [value, updateFade])
   useEffect(updateFade, [widths, updateFade])
@@ -360,7 +410,7 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
       aria-label={label}
       onKeyDown={onKeyDown}
       style={fade}
-      className="relative -m-1 flex gap-6 overflow-x-auto bg-[image:linear-gradient(var(--color-line),var(--color-line))] bg-[length:100%_1px] bg-bottom bg-no-repeat bg-origin-content bg-clip-content p-1 [scrollbar-width:none]"
+      className="relative -m-1 flex gap-6 overflow-x-auto bg-[image:linear-gradient(var(--color-line),var(--color-line))] bg-[length:100%_1px] bg-bottom bg-no-repeat bg-origin-content bg-clip-content p-1 [scrollbar-width:none] focus-visible:-outline-offset-2 focus-visible:mask-none!"
     >
       {options.map((o, i) => (
         <button
@@ -392,7 +442,11 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
   )
 }
 
-/** A labeled select; with autoFocus it takes focus when it appears, as the first field of a panel that has just opened. */
+/**
+ * A labeled select; with autoFocus it takes focus when it appears, as the first field of a panel that has just opened.
+ * `inAddress` marks one whose value is kept in the address: a choice shows at once, before the router draws the address
+ * it wrote (N2, useShownChoice).
+ */
 export function Select({
   label,
   value,
@@ -400,6 +454,7 @@ export function Select({
   options,
   className,
   autoFocus,
+  inAddress = false,
 }: {
   label: string
   value: string
@@ -407,14 +462,19 @@ export function Select({
   options: { value: string; label: string }[]
   className?: string
   autoFocus?: boolean
+  inAddress?: boolean
 }) {
+  const [chosen, choose] = useShownChoice(value, options.map((o) => o.value))
   return (
     <label className={cx('flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft', className)}>
       {label}
       <select
-        value={value}
+        value={inAddress ? chosen : value}
         autoFocus={autoFocus}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          if (inAddress) choose(e.target.value)
+          onChange(e.target.value)
+        }}
         className="h-11 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand sm:h-10 sm:text-sm"
       >
         {options.map((o) => (

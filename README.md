@@ -2,7 +2,8 @@
 
 An AI agent that tells managers and HR business partners whether an engagement intervention coincided with a meaningful change on their team, on synthetic data.
 
-Tested on Node.js 24 LTS (22.12 or later). Run in PowerShell from the repo root.
+Runs on Node.js 24 (`engines` in package.json, `.nvmrc`). Run in PowerShell from the repo root. Deployed on Vercel with a
+Neon Postgres database: [DEPLOYMENT.md](DEPLOYMENT.md) (production: https://impactloop-app.vercel.app).
 
 ## Set up
 
@@ -10,19 +11,30 @@ Tested on Node.js 24 LTS (22.12 or later). Run in PowerShell from the repo root.
 npm run setup
 ```
 
-Then put the Azure OpenAI key in `.env` as `GW_AZURE_OPENAI_KEY=...` and check it:
+Setup installs everything, creates `.env` from `.env.example` (with a session secret and the Azure endpoint), starts the
+local PostgreSQL 18 database (from the `embedded-postgres` package: no install, no admin rights, data in `db/pgdata`,
+on 127.0.0.1:54329) and creates and seeds the `impactloop` database, or keeps one that is already migrated. Then put the
+Azure OpenAI key in `.env` as `GW_AZURE_OPENAI_KEY=...` and check it:
 
 ```powershell
 npm run llm:smoke
 ```
 
+Coming from the SQLite version? Setup stops if `.env` still says `DATABASE_URL=file:...`: leave `DATABASE_URL` blank (the
+local database), and to keep the old data run `npm run db:migrate` and `npx tsx scripts/import-sqlite.ts db/impactloop.db`
+before `npm run setup` (the SQLite file is only read).
+
 ## Run
 
 ```powershell
-npm run dev       # http://localhost:3000 (hot reload)
-npm start         # production build on http://localhost:3000
-npm run reset-db  # wipe and reseed the database in .env (db/impactloop.db, your local data)
+npm run dev        # http://localhost:3000 (hot reload); starts the local database first if it is stopped
+npm start          # production build on http://localhost:3000
+npm run reset-db   # wipe and reseed the database DATABASE_URL names (impactloop on the local cluster, your local data)
+npm run db:status  # the local PostgreSQL: db:start, db:stop (it keeps running after the app stops)
+npm run db:migrate # apply new migrations; npm run db:seed fills an empty database and changes nothing in a seeded one
 ```
+
+`reset-db` refuses a database that is not on this computer unless you add `--remote` (see DEPLOYMENT.md).
 
 ## Test
 
@@ -36,9 +48,13 @@ npm run eval          # the FR-25 evaluation alone (198 paid live-model question
 npm run ai:spend      # real AI spending on this computer, by month
 ```
 
-- **Fast check:** resets a scratch database (`db/verify-scratch.db`, never `db/impactloop.db`), then runs the type check, content check, data check, unit and integration tests, two live-model questions (the smoke test and IL-1042), Chromium end-to-end without the tests that ask the live model (tagged `@live`), and parity when a file that can change a screen differs from `main` (`src`, `shared`, `server`, `data`, `db/migrations`, `public`, `tests/parity`, `index.html`, `vite.config.ts`, the package files or `scripts/reset-db.ts`, committed or not).
+- **Test databases:** every suite runs on the local cluster, never on `impactloop`: `impactloop_verify` (the fast check's
+  scratch database; `VERIFY_DATABASE_URL` picks another on the cluster), `impactloop_test_template` (rebuilt only when the
+  data, migrations or seed code change) and the per-app copies made from it, `impactloop_e2e` and `impactloop_parity`.
+  Copies left over from a stopped run are dropped after 6 hours.
+- **Fast check:** starts the local database, resets the scratch database `impactloop_verify`, then runs the type check, content check, data check, unit and integration tests, two live-model questions (the smoke test and IL-1042), Chromium end-to-end without the tests that ask the live model (tagged `@live`), and parity when a file that can change a screen differs from `main` (`src`, `shared`, `server`, `data`, `db/migrations`, `public`, `tests/parity`, `index.html`, `vite.config.ts`, the package files or `scripts/reset-db.ts`, committed or not).
 - **Full check:** everything on Chromium and Firefox with every live-model question, about 40 (the smoke test, 19 ground-truth questions and 10 Ask questions in each browser), then parity and the evaluation suite's 198 questions. The end-to-end live-model tests get one retry, for an AI service failure: a retried question gets its stored answer back, so a wrong answer fails again, but a withheld answer is never reused, so the retry asks the model again.
-- **AI spending:** each call the app's meter makes through the real Azure client is also logged in `reports/ai-spend.jsonl` (gitignored), whichever database metered it; `npm run ai:spend` totals it by month. The figures are estimates at the configured token prices, not the Azure bill.
+- **AI spending:** each call the app's meter makes through the real Azure client is also logged in `reports/ai-spend.jsonl` (gitignored), whichever database metered it; `npm run ai:spend` totals it by month. The figures are estimates at the configured token prices, not the Azure bill. The deployed app meters its own calls in its database (Administration shows the month); they are not in this local ledger.
 - **Parity records:** a looks-only change keeps every record. A behavior, ARIA or copy change the owner approved (D62) re-records only the screens it touches, and its records are committed on their own after the code (D63, `DESIGN.md`). `npm run parity:rerecord` is the only command that records: `npm test` and `npm run test:parity` compare even with a `PARITY_UPDATE` left in the shell.
 
 Before a long run (low memory stops the browser checks):

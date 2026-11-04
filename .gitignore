@@ -8,9 +8,9 @@ __pycache__/
 *.tsbuildinfo
 generated/
 
-# Secrets
+# Secrets: every env file (vercel link and env pull write .env.local) except the names-only example
 .env
-.env.*
+.env*
 !.env.example
 *.pem
 *.key
@@ -22,7 +22,8 @@ secrets/
 secrets.json
 credentials.json
 
-# Local databases
+# Local databases: the local PostgreSQL cluster (scripts/local-db.ts) and the SQLite files from before it
+db/pgdata/
 *.db
 *.db-journal
 *.db-wal

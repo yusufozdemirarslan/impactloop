@@ -1,12 +1,14 @@
-// Prints foreign-key status, row counts and a content hash: npx tsx scripts/db-check.ts
+// Prints the foreign-key constraints, row counts and a content hash of the database DATABASE_URL names:
+// npx tsx scripts/db-check.ts
 import { createHash } from 'node:crypto'
 import { createDb } from '../server/db'
 import { loadEnv } from '../server/env'
 
 loadEnv()
 const db = createDb()
-const fk = (await db.$queryRawUnsafe<{ foreign_keys: number | bigint }[]>('PRAGMA foreign_keys'))[0]
-console.log(`foreign_keys=${Number(fk.foreign_keys)}`)
+// PostgreSQL always enforces foreign keys (SQLite needed PRAGMA foreign_keys); what can differ is how many the schema has.
+const fk = (await db.$queryRawUnsafe<{ n: number }[]>("SELECT count(*)::int AS n FROM information_schema.table_constraints WHERE constraint_type = 'FOREIGN KEY' AND table_schema = current_schema()"))[0]
+console.log(`foreign key constraints=${Number(fk.n)}`)
 const counts = {
   units: await db.unit.count(),
   departments: await db.department.count(),

@@ -1,7 +1,7 @@
 // ImpactLoop data model. Team-level only: no person-level fields exist for employees.
-// Business dates are ISO "YYYY-MM-DD" strings; timestamps are DateTime.
-// Switching to Postgres: set provider = "postgresql", point DATABASE_URL at it, swap the
-// driver adapter in server/db.ts, and create a fresh baseline migration.
+// Business dates are ISO "YYYY-MM-DD" strings; timestamps are DateTime (UTC).
+// PostgreSQL: Neon in production (DEPLOYMENT.md), a local cluster in development and tests
+// (scripts/local-db.ts). The connection URLs live in prisma.config.ts and server/db.ts.
 
 generator client {
   provider = "prisma-client"
@@ -9,7 +9,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 // ---------- Application state ----------
@@ -453,4 +453,15 @@ model AuditLog {
   user      User?    @relation(fields: [userId], references: [id])
 
   @@index([createdAt])
+}
+
+/// Rate-limit counters every server instance shares, so a limit holds however many instances serve the app (the AI
+/// requests each account may make per minute and per day, server/ratelimit.ts): one row per limiter key, with the hits
+/// in the current window and when that window ends. The key is a hash, never a raw email or address.
+model RateLimit {
+  key     String   @id
+  hits    Int
+  resetAt DateTime
+
+  @@index([resetAt])
 }

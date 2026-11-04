@@ -404,6 +404,8 @@ async function aiReview(s: Services, factsText: string, explanation: string): Pr
       jsonSchema: { name: 'review', schema: { type: 'object', properties: { pass: { type: 'boolean' }, issues: { type: 'array', items: { type: 'string' } } }, required: ['pass', 'issues'], additionalProperties: false } },
       maxTokens: 600,
       reasoningEffort: 'low',
+      // A failed review passes the explanation as the fixed checks left it, so it is no outage (B17).
+      bestEffort: true,
     })
     const v = JSON.parse(res.content ?? '{}') as { pass?: boolean; issues?: string[] }
     return v.pass === false ? (v.issues?.length ? v.issues : ['The AI review found the explanation overstated or contradicted the results.']) : []
@@ -421,6 +423,8 @@ async function rewrite(s: Services, factsText: string, explanation: string, issu
       ],
       maxTokens: 800,
       reasoningEffort: 'low',
+      // A failed rewrite gives the rule-based explanation, so it is no outage (B17).
+      bestEffort: true,
     })
     return res.content?.trim() || null
   } catch {

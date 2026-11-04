@@ -1,9 +1,9 @@
 // What Ask and the Log form hear as they open (B17, D140): GET /api/ai/status says whether the AI is paused, and why, as
 // far as the server knows without calling the model: no key or endpoint, this month's spending limit, or the last call's
 // outage (the AI service rejected our credentials or was unavailable), which the meter remembers for two minutes or until
-// a call gets an answer. Scripted models only; no live AI calls.
+// a call gets an answer, apart from a failure Ask passes over. Scripted models only; no live AI calls.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { LlmError, type LlmErrorKind } from '../../server/agent/llm'
+import { LlmError, type LlmErrorKind, type LlmRequest } from '../../server/agent/llm'
 import { FAILURE_MEMORY_MS, spendMonth } from '../../server/agent/metered'
 import { ASK_PAUSED, FILL_PAUSED } from '../../shared/ai'
 import { EMAIL, startApp, type Client } from '../helpers/app'
@@ -15,8 +15,13 @@ const NOT_PAUSED = { paused: false, reason: null }
 
 /** How the next model calls end: with a failure of this kind, or else with an answer. */
 let failWith: LlmErrorKind | null = null
+/** Which calls end so: every call, unless a test picks some. */
+let failing: (req: LlmRequest) => boolean = () => true
+/** Whether the AI review passes an explanation. */
+let reviewPasses = true
 const llm = new FakeLlm((req, n) => {
-  if (failWith) throw new LlmError(failWith, `Scripted ${failWith} failure.`)
+  if (failWith && failing(req)) throw new LlmError(failWith, `Scripted ${failWith} failure.`)
+  if (req.jsonSchema?.name === 'review' && !reviewPasses) return reply([], JSON.stringify({ pass: false, issues: ['Overstates the result.'] }))
   return req.jsonSchema?.name === 'log_form' ? reply([], JSON.stringify(FIELDS)) : defaultScript(req, n)
 })
 let app: Awaited<ReturnType<typeof startApp>>
@@ -30,6 +35,8 @@ beforeAll(async () => {
 })
 afterEach(() => {
   failWith = null
+  failing = () => true
+  reviewPasses = true
   vi.restoreAllMocks()
 })
 afterAll(async () => app?.close())
@@ -84,6 +91,24 @@ describe('B17 the AI’s status, read before anything is asked or described', ()
     expect(await status(hrbp)).toEqual(NOT_PAUSED)
   })
 
+  it('keeps no outage from a call Ask passes over, its AI review or its rewrite, once the question is answered', async () => {
+    // The AI review fails after the client's retries and fallback model: Ask shows the explanation the fixed checks passed.
+    failWith = 'timeout'
+    failing = (req) => req.jsonSchema?.name === 'review'
+    const reviewed = await hrbp.post('/api/ask', { question: 'Have the weekly one-on-ones on Team C made a difference to turnover?' })
+    expect(reviewed.status).toBe(200)
+    expect(reviewed.json).toMatchObject({ checkStatus: 'passed', explanationSource: 'ai' })
+    expect(await status(hrbp)).toEqual(NOT_PAUSED)
+    // The review finds a problem and the rewrite fails: Ask shows the rule-based explanation.
+    reviewPasses = false
+    failing = (req) => !req.tools?.length && !req.jsonSchema
+    const rewritten = await hrbp.post('/api/ask', { question: 'Did turnover on Team C fall after the weekly one-on-ones began?' })
+    expect(rewritten.status).toBe(200)
+    expect(rewritten.json).toMatchObject({ checkStatus: 'rule-based-only', explanationSource: 'rule-based' })
+    expect(await status(hrbp)).toEqual(NOT_PAUSED)
+    expect(await status(manager)).toEqual(NOT_PAUSED)
+  })
+
   it('forgets an outage when the service answers at all, even when its safety filter refuses a description (no outage, D85)', async () => {
     failWith = 'timeout'
     await fill(hrbp)
@@ -130,6 +155,13 @@ describe('B17 the AI’s status, read before anything is asked or described', ()
     try {
       for (const email of Object.values(EMAIL)) expect(await status(await off.as(email)), email).toEqual({ paused: true, reason: 'config' })
       expect((await off.client().get('/api/ai/status')).status).toBe(401)
+      // At this month's spending limit as well, the limit comes first, in the status, a fill and a question alike.
+      const month = spendMonth()
+      await off.db.aiSpend.upsert({ where: { month }, update: { usd: off.services.cfg.aiMonthlyLimitUsd }, create: { month, usd: off.services.cfg.aiMonthlyLimitUsd } })
+      const reader = await off.as(EMAIL.manager)
+      expect(await status(reader)).toEqual({ paused: true, reason: 'limit' })
+      expect((await fill(reader)).json).toEqual({ error: FILL_PAUSED.limit, code: 'AI_UNAVAILABLE' })
+      expect((await reader.post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Team C?' })).json).toEqual({ error: ASK_PAUSED.limit, code: 'AI_UNAVAILABLE' })
       expect(offLlm.calls).toHaveLength(0)
     } finally {
       await off.close()

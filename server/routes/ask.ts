@@ -124,6 +124,8 @@ export function askRoutes(s: Services) {
   r.post('/interventions/parse', askers, perUser, async (req, res) => {
     const description = typeof req.body?.description === 'string' ? req.body.description.trim() : ''
     if (description.length < 10 || description.length > 600) return void res.status(400).json({ error: 'Describe the intervention in a sentence or two.' })
+    // This month's spending limit before the configuration, in the order the AI's status gives them, as Ask meets them (B17).
+    if (s.llm instanceof MeteredLlm && (await s.llm.status()).paused) return void res.status(503).json({ error: FILL_PAUSED.limit, code: 'AI_UNAVAILABLE' })
     if (!s.llm.available()) return void res.status(503).json({ error: FILL_PAUSED.config, code: 'AI_UNAVAILABLE' })
     const user = userOf(req)
     const scope = await s.scope(user)

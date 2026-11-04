@@ -4,8 +4,7 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { readFileSync } from 'node:fs'
 import { ask } from '../server/agent/agent'
-import { AzureLlm } from '../server/agent/llm'
-import { addRunSpend, ledgerDatabase, MeteredLlm, SPEND_LEDGER } from '../server/agent/metered'
+import { addRunSpend, evaluationMeter } from '../server/agent/metered'
 import { falseStartTest } from '../server/analysis/falseStart'
 import { playbook, quarterTrend, teamResults } from '../server/analysis/reports'
 import { loadAuthUser, type AuthUser } from '../server/auth'
@@ -27,7 +26,7 @@ copyFileSync('db/test-template.db', file)
 const db = createDb(`file:./${file}`)
 // PRD Section 11: a full test run uses at most a fifth of the monthly AI limit. The spending ledger names the run's own
 // copy and the evaluation as its database and environment, not the .env ones it reports to below.
-const meter = new MeteredLlm(new AzureLlm(cfg), db, cfg, SPEND_LEDGER, { database: ledgerDatabase(`file:./${file}`), env: 'evaluation' })
+const meter = evaluationMeter(cfg, db, file)
 const RUN_CAP_USD = cfg.aiMonthlyLimitUsd / 5
 const s = new Services(db, cfg, meter)
 const truth = JSON.parse(readFileSync('data/ground_truth.json', 'utf8'))

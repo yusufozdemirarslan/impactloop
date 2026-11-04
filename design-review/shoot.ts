@@ -6,12 +6,13 @@
 // shots the redesign is compared by (DESIGN.md, Charts):
 //   npm run design:shoot -- <folder outside the repo> [filters] --browser=webkit --media=print
 // With BASE set (BASE=http://localhost:3300) it reuses that server; otherwise it builds the app and serves it on its
-// own copy of the parity database (port 3310, dummy AI key, so nothing reaches the model) and stops it afterwards.
+// own copy of the parity database (port 3310, an AI service configured but never reached) and stops it afterwards.
 // Each shot waits for the network, the fonts and loading states, with animations off.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
 import { chromium, webkit, type Browser, type Page } from '@playwright/test'
+import { unreachedModel } from '../tests/parity/server-env'
 import { DEMO, SCREENS, settle, useRole, VIEWPORTS } from '../tests/parity/support'
 
 const args = process.argv.slice(2)
@@ -52,7 +53,7 @@ async function startServer(): Promise<ChildProcess> {
   const server = spawn('npx tsx server/index.ts --prod', {
     shell: true,
     stdio: 'ignore',
-    env: { ...process.env, APP_ENV: 'development', DATABASE_URL: 'file:./db/design-review.db', PORT: String(PORT), SESSION_SECRET: 'design-review-session-secret-0123456789', GW_AZURE_OPENAI_KEY: 'dummy-key-design-review-never-calls-the-model' },
+    env: { ...process.env, APP_ENV: 'development', DATABASE_URL: 'file:./db/design-review.db', PORT: String(PORT), SESSION_SECRET: 'design-review-session-secret-0123456789', ...unreachedModel('design-review') },
   })
   for (let i = 0; i < 120 && !(await healthy()); i++) await new Promise((r) => setTimeout(r, 500))
   if (!(await healthy())) throw new Error(`The server did not start on ${BASE}`)

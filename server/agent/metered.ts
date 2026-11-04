@@ -102,6 +102,15 @@ export function spendByMonth(lines: string[]): MonthSpend[] {
 }
 
 /**
+ * The meter the FR-25 evaluation runs on (scripts/eval.ts): the Azure client metered on the run's own copy of the test
+ * database, `file`, whose ledger lines name that copy and the evaluation, not the database and environment .env names
+ * (D135). addRunSpend then adds the run to the local database's month.
+ */
+export function evaluationMeter(cfg: Config, db: Db, file: string, ledger = SPEND_LEDGER) {
+  return new MeteredLlm(new AzureLlm(cfg), db, cfg, ledger, { database: ledgerDatabase(`file:./${file}`), env: 'evaluation' })
+}
+
+/**
  * Adds a run that metered its own copy of a database, as the evaluation does, to this month's total in another: its
  * estimated cost and its calls, as the meter counts them. A run that spent nothing adds nothing.
  */
@@ -117,7 +126,10 @@ export class MeteredLlm implements LlmClient {
   meteredCalls = 0
   /** Where real calls are also logged: only the real Azure client spends money, so a scripted model is never logged. */
   private readonly ledger: string | null
-  /** The last call's outage and when that call failed, on the real clock; a call that gets an answer, or fails another way, clears it. */
+  /**
+   * The last call's outage and when that call failed, on the real clock; a call that gets an answer, or fails another way,
+   * clears it, and one whose failure its caller passes over (bestEffort) fails without touching it.
+   */
   private failure: { reason: 'auth' | 'down'; at: number } | null = null
 
   constructor(
@@ -168,9 +180,10 @@ export class MeteredLlm implements LlmClient {
   async chat(req: LlmRequest): Promise<LlmResponse> {
     if ((await this.status()).paused) throw new LlmError('limit', 'This month’s AI spending limit is reached.')
     // The last call's outcome stands for the service's state: an outage is kept for a while, and any other end forgets it.
+    // A call whose failure its caller passes over (bestEffort) leaves it as it was when it fails.
     const res = await this.inner.chat(req).catch((e: unknown) => {
       const reason = e instanceof LlmError ? OUTAGE[e.kind] : undefined
-      this.failure = reason ? { reason, at: Date.now() } : null
+      if (!req.bestEffort) this.failure = reason ? { reason, at: Date.now() } : null
       throw e
     })
     this.failure = null

@@ -1,9 +1,13 @@
 // Checks on the parity records that need no browser (tests/parity/records.ts): which axe rules got worse, the guard on
 // Administration's real-clock sign-in date, when a run records, and the Playwright runs npm run parity:rerecord makes,
-// matched the way Playwright matches a filter (a case-insensitive pattern tested against "project file title").
+// matched the way Playwright matches a filter (a case-insensitive pattern tested against "project file title"); and the
+// AI service the parity server sees (tests/parity/server-env.ts).
 import { readdirSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AzureLlm } from '../../server/agent/llm'
+import { config } from '../../server/env'
 import { axeUpdate, fixedViolations, literalSignInDates, newViolations, recording, rerecordEnv, rerecordRuns, type Violation } from '../../tests/parity/records'
+import { PARITY_SERVER_ENV, unreachedModel } from '../../tests/parity/server-env'
 
 const ARIA = new URL('../parity/baseline/aria/', import.meta.url)
 const SCREENS = ['hrbp-home', 'hrbp-ask', 'hrbp-ask-verdict', 'hrbp-ask-decline', 'hrbp-log', 'hrbp-log-problems', 'hrbp-menu', 'admin-menu', 'admin-admin', 'hrbp-intervention-IL-1042']
@@ -120,5 +124,22 @@ describe('the re-record command', () => {
     expect(selected(runs[0].grep, NOTICE_TITLES)).toEqual([NOTICE_TITLES[1]])
     const [both] = rerecordRuns(['login'], SCREENS)
     expect(both).toEqual({ projects: ['notice'], grep: undefined, records: ['login-desktop', 'welcome-desktop', 'login-phone', 'welcome-phone'] })
+  })
+})
+
+describe('the AI service the parity server sees (B17)', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('is configured by the server’s own environment, whatever .env names, so Ask opens with no pause, and is never reached', () => {
+    // The server reads .env only for what its environment leaves unset (server/env.ts), so start with neither set.
+    vi.stubEnv('AZURE_OPENAI_ENDPOINT', undefined)
+    vi.stubEnv('GW_AZURE_OPENAI_KEY', undefined)
+    for (const [name, value] of Object.entries(PARITY_SERVER_ENV)) vi.stubEnv(name, value)
+    const cfg = config()
+    expect(new AzureLlm(cfg).available()).toBe(true)
+    expect(new URL(cfg.azureEndpoint).hostname).toBe('parity-never-calls-the-model.invalid')
+    expect(cfg.azureKey).toBe('dummy-key-parity-never-calls-the-model')
+    // The design-review screenshots' server gets one of its own, as unreachable.
+    expect(unreachedModel('design-review')).toEqual({ GW_AZURE_OPENAI_KEY: 'dummy-key-design-review-never-calls-the-model', AZURE_OPENAI_ENDPOINT: 'https://design-review-never-calls-the-model.invalid' })
   })
 })

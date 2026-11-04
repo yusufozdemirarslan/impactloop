@@ -8,7 +8,7 @@ import { OUTCOMES, REVIEW_QUESTIONS, SYNTHETIC_NOTICE, isItem, type MeasureId } 
 import type { Assessment, InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
 import { requireRole } from '../auth'
-import { askerView, correctionsFor, currentAnswer, earlierQuestions, visibleTurn } from '../agent/history'
+import { askerView, correctionsFor, currentAnswer, earlierQuestions, rechecked, visibleTurn } from '../agent/history'
 import { isLate } from '../analysis/checkins'
 import { typeLabel, type Engine } from '../analysis/engine'
 import { dashboard, interventionList, interventionSummary, leaderDashboard, playbook, quarterTrend, teamResults, weekTrend } from '../analysis/reports'
@@ -84,7 +84,7 @@ async function visibleNotices(s: Services, user: AuthUser) {
   const view = turns.length ? askerView(await s.data.engine(), user, scope) : null
   const corrections = await correctionsFor(s, turns)
   const earlier = earlierQuestions(turns)
-  const visible = new Map(turns.map((q) => [q.id, !!view && visibleTurn(q.question, currentAnswer(q, corrections), view, earlier.get(q.id))]))
+  const visible = new Map(turns.map((q) => [q.id, !!view && visibleTurn(q.question, rechecked(currentAnswer(q, corrections)), view, earlier.get(q.id))]))
   return all
     .filter((n) => {
       const id = ivOf(n.link)

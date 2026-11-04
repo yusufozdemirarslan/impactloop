@@ -1,6 +1,6 @@
 // Stored answers as they read now (FR-19): what a reopened turn may show in the asker's current role (PRD Section 4,
-// D35), reviewers' corrections (FR-23) and the reviewer modes in force (FR-24). Ask's conversation list, a reopened
-// conversation and the AI's follow-up context all go through these checks (R-13).
+// D35), reviewers' corrections (FR-23), the reviewer modes in force (FR-24) and today's direction check (FR-21). Ask's
+// conversation list, a reopened conversation and the AI's follow-up context all go through these checks (R-13).
 import type { AnswerDto, ShownAssessment } from '../../shared/api'
 import type { AuthUser } from '../auth'
 import type { Engine } from '../analysis/engine'
@@ -8,7 +8,7 @@ import type { PlaybookCell } from '../analysis/reports'
 import { applyModes } from '../routes/read'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
-import { labelsNamed, teamsNamed } from './check'
+import { answerFacts, directionProblems, labelsNamed, teamsNamed } from './check'
 
 /** An answer as the query log stores it: the public answer plus the answer check's internal lists. */
 export type StoredAnswer = Omit<AnswerDto, 'id' | 'conversationId' | 'question' | 'fromCache' | 'latencyMs' | 'retracted' | 'rating' | 'flagged' | 'review'> & { allowedNumbers?: number[]; allowedTeams?: string[] }
@@ -18,6 +18,8 @@ export type Modes = { pauseVerdicts: boolean; limitToDescriptions: boolean }
 export const LIMITED_NOTE = 'Reviewers have limited answers to descriptions: changes are shown with their ranges and no verdict.'
 export const PAUSED_PLAYBOOK_NOTE = 'Reviewers have paused verdicts, so the playbook shows no counts for now.'
 export const PAUSED_SUMMARY_NOTE = 'Reviewers have paused verdicts, so leadership summaries wait until they resume.'
+/** Said wherever the rule-based explanation stands in for an AI-written one that failed the answer check (FR-21). */
+export const RULE_BASED_NOTE = 'The AI explanation did not pass the answer check, so the rule-based explanation is shown. A reviewer will look at it.'
 
 /** A result under the reviewer modes (FR-24): paused, or limited to descriptions, it has no label, tier or confidence. */
 export function moded(a: ShownAssessment, modes: Modes): ShownAssessment {
@@ -97,6 +99,25 @@ export function currentAnswer(row: { answer: string; cacheKey: string; corrected
     a.explanationSource = 'reviewer'
   }
   return a
+}
+
+/**
+ * Whether a stored AI-written explanation says a result moved against the answer's own results, by today's direction
+ * check (FR-21, D82, D123). Answers with no results, and explanations a reviewer or the rules wrote, have none to fail.
+ */
+export function directionFails(a: StoredAnswer) {
+  const facts = a.explanationSource === 'ai' && a.explanation ? answerFacts(a.answerType, a.verdicts ?? []) : undefined
+  return !!facts?.verdicts?.length && directionProblems(a.explanation!, facts.verdicts).length > 0
+}
+
+/**
+ * A stored answer as it reopens, checked again: an AI-written explanation that fails today's direction check shows as its
+ * results' rule-based explanation, with the note a new answer gets when the check drops its explanation. Only what is
+ * read changes; the stored answer does not.
+ */
+export function rechecked(a: StoredAnswer): StoredAnswer {
+  if (!directionFails(a)) return a
+  return { ...a, explanation: a.verdicts.map((v) => v.assessment.explanation).join(' '), explanationSource: 'rule-based', checkStatus: 'rule-based-only', notes: [...new Set([...(a.notes ?? []), RULE_BASED_NOTE])] }
 }
 
 /**

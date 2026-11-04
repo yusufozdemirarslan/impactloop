@@ -1,7 +1,8 @@
 // Stored answers as they read now (R-13): which reopened turns the asker's current role may see (PRD Section 4, D35),
 // reviewers' corrections (FR-23) and the reviewer modes in force (FR-24). Pure checks, without a database.
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { currentAnswer, earlierQuestions, retractedTurn, visibleTurn, withModes, type AskerView, type StoredAnswer } from '../../server/agent/history'
+import { currentAnswer, directionFails, earlierQuestions, rechecked, retractedTurn, RULE_BASED_NOTE, visibleTurn, withModes, type AskerView, type StoredAnswer } from '../../server/agent/history'
 import { Engine } from '../../server/analysis/engine'
 import { interventionSummary } from '../../server/analysis/reports'
 import { rawFromCsv } from '../../server/data/load'
@@ -9,8 +10,8 @@ import type { AnswerVerdict, PlaybookCell, SummaryFacts } from '../../shared/api
 
 const engine = new Engine(rawFromCsv())
 
-/** A result card as Ask shows it: IL-1042 is Team C's verdict, IL-1051 Team K's (below the privacy minimum). */
-function card(id: 'IL-1042' | 'IL-1051'): AnswerVerdict {
+/** A result card as Ask shows it: IL-1042 is Team C's verdict, IL-0984 Team D's (a Decline), IL-1051 Team K's (below the privacy minimum). */
+function card(id: 'IL-1042' | 'IL-0984' | 'IL-1051'): AnswerVerdict {
   const s = interventionSummary(engine, engine.interventions.get(id)!)
   return { interventionId: id, teamId: s.teamId, teamName: s.teamName, typeLabel: s.typeLabel, status: s.status, assessment: s.assessment, charts: [], discussion: null }
 }
@@ -114,6 +115,44 @@ describe('currentAnswer', () => {
   it('shows a reviewer’s correction, made on this row or on another copy of the same stored answer', () => {
     expect(currentAnswer({ ...row, correctedExplanation: fixed })).toMatchObject({ explanation: fixed, explanationSource: 'reviewer' })
     expect(currentAnswer(row, new Map([['key-1', fixed]]))).toMatchObject({ explanation: fixed, explanationSource: 'reviewer' })
+  })
+})
+
+describe('rechecked', () => {
+  // As a live run once stored it: Team D's voluntary turnover rose 78 pp against similar teams (IL-0984, E2E-01).
+  const wrong = 'Team D’s workload rebalancing is assessed as a Decline. Q03 Do What I Do Best declined 0.4 points and voluntary turnover declined 78 pp compared with 5 similar teams.'
+  const teamD = answer({ answerType: 'verdict', explanation: wrong, verdicts: [card('IL-0984')] })
+
+  it('reopens an AI-written explanation that fails today’s direction check as its results’ rule-based explanation, with the answer check’s note', () => {
+    expect(directionFails(teamD)).toBe(true)
+    expect(rechecked(teamD)).toEqual({ ...teamD, explanation: card('IL-0984').assessment.explanation, explanationSource: 'rule-based', checkStatus: 'rule-based-only', notes: [RULE_BASED_NOTE] })
+    expect(RULE_BASED_NOTE).toBe('The AI explanation did not pass the answer check, so the rule-based explanation is shown. A reviewer will look at it.')
+    // Several results show their rule-based explanations one after another, and a note already there is not repeated.
+    const two = 'Team D’s voluntary turnover declined 78 pp compared with 5 similar teams. Team C’s voluntary turnover fell 54.7 pp compared with 7 similar teams.'
+    const both = answer({ answerType: 'verdict', explanation: two, verdicts: [card('IL-0984'), card('IL-1042')], notes: [RULE_BASED_NOTE] })
+    expect(rechecked(both)).toMatchObject({ explanation: `${card('IL-0984').assessment.explanation} ${card('IL-1042').assessment.explanation}`, notes: [RULE_BASED_NOTE] })
+    // Only what is read changes.
+    expect(teamD).toMatchObject({ explanation: wrong, explanationSource: 'ai', checkStatus: 'passed', notes: [] })
+  })
+
+  it('keeps an explanation that passes, one a reviewer or the rules wrote, and answers with no results', () => {
+    const right = answer({ answerType: 'verdict', explanation: wrong.replace('voluntary turnover declined 78 pp', 'voluntary turnover rose 78 pp'), verdicts: [card('IL-0984')] })
+    expect(directionFails(right)).toBe(false)
+    expect(rechecked(right)).toBe(right)
+    for (const kept of [{ ...teamD, explanationSource: 'reviewer' as const }, { ...teamD, explanationSource: 'rule-based' as const }, { ...teamD, answerType: 'decline' as const, verdicts: [] }, { ...teamD, explanation: null }]) {
+      expect(directionFails(kept), JSON.stringify(kept.explanationSource)).toBe(false)
+      expect(rechecked(kept)).toBe(kept)
+    }
+  })
+
+  it('leaves every answer stored in the parity fixture as it is, so no screen changes', () => {
+    const turns: { question: string; answer: string }[] = JSON.parse(readFileSync('tests/parity/fixtures/ask-conversations.json', 'utf8'))
+    expect(turns).toHaveLength(8)
+    for (const t of turns) {
+      const a = JSON.parse(t.answer) as StoredAnswer
+      expect(directionFails(a), t.question).toBe(false)
+      expect(rechecked(a), t.question).toBe(a)
+    }
   })
 })
 

@@ -57,6 +57,21 @@ function numbersIn(text: string) {
   return [...stripped.matchAll(/(?:(?<![\w.])([+−-]))?(\d+(?:[.,]\d+)?)/g)].map((m) => ({ n: Number(`${m[1] === '−' ? '-' : (m[1] ?? '')}${m[2].replace(',', '')}`), signed: !!m[1] }))
 }
 
+/** The figures written in text as the checks read them, such as an asker's question, whose figures an answer may repeat. */
+export const numbersWritten = (text: string) => numbersIn(text).map(({ n }) => n)
+
+/**
+ * The figures in text that none of the allowed numbers gives. Whole numbers up to 12 need none, and nor do quarters, Q
+ * items, dates, years, IL ids and tiers. A figure written without a sign may repeat a fall ("fell 54.7"); one written with
+ * a sign must have the allowed number's sign.
+ */
+export function unlistedNumbers(text: string, allowedNumbers: number[]) {
+  const allowed = allowedNumbers.filter((n) => Number.isFinite(n))
+  return numbersIn(text)
+    .filter(({ n, signed: withSign }) => !(Number.isInteger(n) && Math.abs(n) <= 12) && !allowed.some((a) => Math.abs(a - n) <= Math.max(0.051, Math.abs(a) * 0.005) || (!withSign && Math.abs(Math.abs(a) - Math.abs(n)) <= 0.051)))
+    .map(({ n }) => n)
+}
+
 export const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length
 
 /** Verdict labels named in text: multi-word labels anywhere, the single word "Decline" only when written as a label (capitalized). */
@@ -352,13 +367,7 @@ export function checkExplanation(text: string, allowedNumbers: number[], allowed
   const lower = text.toLowerCase()
   for (const p of BANNED_PHRASES) if (new RegExp(`\\b${p}\\b`, 'i').test(lower)) problems.push(`Uses causal wording ("${p}").`)
   if (overstates(text)) problems.push('Overstates certainty.')
-  const allowed = allowedNumbers.filter((n) => Number.isFinite(n))
-  for (const { n, signed: withSign } of numbersIn(text)) {
-    if (Number.isInteger(n) && Math.abs(n) <= 12) continue
-    // A figure written without a sign may repeat a fall ("fell 54.7"); one written with a sign must have the analysis's sign.
-    const ok = allowed.some((a) => Math.abs(a - n) <= Math.max(0.051, Math.abs(a) * 0.005) || (!withSign && Math.abs(Math.abs(a) - Math.abs(n)) <= 0.051))
-    if (!ok) problems.push(`Mentions a number (${n}) that is not in the analysis.`)
-  }
+  for (const n of unlistedNumbers(text, allowedNumbers)) problems.push(`Mentions a number (${n}) that is not in the analysis.`)
   const teams = new Set(allowedTeams)
   for (const t of teamsNamed(text)) if (!teams.has(t)) problems.push(outsideScope(t))
   if (wordCount(text) > 80) problems.push(`Is longer than 80 words (${wordCount(text)}).`)

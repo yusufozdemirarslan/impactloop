@@ -11,8 +11,8 @@ import { modesOf, startHere } from '../routes/read'
 import { dueBy, onAppDate } from '../routes/review'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
-import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, outsideScope, teamsNamed } from './check'
-import { askerView, correctionsFor, currentAnswer, earlierQuestions, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, visibleTurn, withModes } from './history'
+import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, numbersWritten, outsideScope, teamsNamed, unlistedNumbers } from './check'
+import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, rechecked, RULE_BASED_NOTE, visibleTurn, withModes } from './history'
 import { MeteredLlm } from './metered'
 
 const LIMIT_MESSAGE = "Ask is paused: this month's AI spending limit is reached. Every other screen still shows rule-based results."
@@ -48,6 +48,10 @@ export class AskError extends Error {
 }
 
 const MAX_ROUNDS = 6
+/** A decline's words when the model gives none, or gives ones that fail the answer check (RV-06 b). */
+const DECLINE_DEFAULTS = { reason: 'ImpactLoop cannot answer that.', alternative: 'Ask about an intervention on one of your teams.' }
+/** A clarifying question when neither the model's question nor its explanation can be shown (RV-06 b). */
+const CLARIFY_DEFAULT = 'Which team and intervention do you mean?'
 
 /** What the browser gets: the stored answer without the answer check's internal lists (kept for reviewers). */
 export function publicAnswer<T extends object>(answer: T): Omit<T, 'allowedNumbers' | 'allowedTeams'> {
@@ -76,13 +80,14 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const convId = conversationId && /^[a-f0-9-]{36}$/.test(conversationId) ? conversationId : randomUUID()
 
   // Earlier turns give context for follow-ups: the latest six the asker may see in this role, as they read now, so a
-  // conversation reopened after a role switch (D35) gives the AI nothing outside the scope (PRD Section 4). A turn a
-  // reviewer retracted is left out entirely (FR-23), so the AI can never repeat the withdrawn answer.
+  // conversation reopened after a role switch (D35) gives the AI nothing outside the scope (PRD Section 4), and an
+  // explanation that fails today's direction check gives it the rule-based one instead. A turn a reviewer retracted is
+  // left out entirely (FR-23), so the AI can never repeat the withdrawn answer.
   const latest = (await s.db.agentQuery.findMany({ where: { conversationId: convId, userId: user.id, retracted: false }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 6 })).reverse()
   const corrections = await correctionsFor(s, latest)
   const view = askerView(engine, user, scope)
   const earlier = earlierQuestions(latest)
-  const history = latest.map((h) => ({ question: h.question, answerType: h.answerType, answer: currentAnswer(h, corrections) })).filter((h, i) => visibleTurn(h.question, h.answer, view, earlier.get(latest[i].id)))
+  const history = latest.map((h) => ({ question: h.question, answerType: h.answerType, answer: rechecked(currentAnswer(h, corrections)) })).filter((h, i) => visibleTurn(h.question, h.answer, view, earlier.get(latest[i].id)))
   const historyKey = history.map((h) => `${normalizeQuestion(h.question)}>${(h.answer.verdicts ?? []).map((v) => v.interventionId).join(',')}`).join('|')
   const cacheKey = createHash('sha256')
     .update([normalizeQuestion(q), [...scope.teamIds].sort().join(','), user.role, st.dataRevision, PROMPT_VERSION, historyKey].join('#'))
@@ -98,9 +103,10 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   if (s.llm instanceof MeteredLlm && (await s.llm.status()).paused) throw new AskError(503, LIMIT_MESSAGE, 'AI_UNAVAILABLE')
 
   // FR-19: the same question, access and data return the stored answer. One stored before the check read every word an
-  // answer shows (D122) is served again only while those words pass it, and is otherwise answered afresh (D130).
+  // answer shows (D122) is served again only while those words pass it, and one with an AI-written explanation only while
+  // that passes today's direction check (D82, D123); otherwise it is answered afresh (D130).
   const stored = await s.db.agentQuery.findFirst({ where: { cacheKey, fromCache: false, retracted: false, checkStatus: { not: 'withheld' } }, orderBy: { createdAt: 'desc' } })
-  const reusable = (a: ReturnType<typeof currentAnswer>) => ![a.restatement, a.explanation, a.decline?.reason, a.decline?.alternative, a.clarifyingQuestion].flatMap(outside).length
+  const reusable = (a: ReturnType<typeof currentAnswer>) => ![a.restatement, a.explanation, a.decline?.reason, a.decline?.alternative, a.clarifyingQuestion].flatMap(outside).length && !directionFails(a)
   if (stored && reusable(currentAnswer(stored))) {
     // A reviewer's correction travels with every copy, so the copy also reopens corrected (FR-23).
     const answer = currentAnswer(stored)
@@ -195,12 +201,27 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
       } else {
         checkStatus = 'rule-based-only'
         explanation = assembled.verdicts.length ? assembled.verdicts.map((v) => v.assessment.explanation).join(' ') : 'ImpactLoop could not phrase this answer safely. The rule-based results below are unchanged.'
-        notes.push('The AI explanation did not pass the answer check, so the rule-based explanation is shown. A reviewer will look at it.')
+        notes.push(RULE_BASED_NOTE)
       }
     }
   }
 
   const withheld = checkStatus === 'withheld'
+  // A decline's reason and alternative and a clarifying question state no result, so a figure in them must come from the
+  // analysis or the tools, or from the asker's own questions in this conversation, as a team named there may (D129). One
+  // from elsewhere is no privacy problem, since the tools give nothing outside the scope: that field shows its default
+  // wording instead, the answer keeps its type, and the check notes say why (RV-06 b).
+  const figures = [...allowedNumbers, ...[...history.map((h) => h.question), q].flatMap(numbersWritten)]
+  const wordProblems: string[] = []
+  const figuresChecked = (field: string, text: string | null) => {
+    const unlisted = text ? unlistedNumbers(text, figures) : []
+    wordProblems.push(...unlisted.map((n) => `The ${field} mentions a number (${n}) that is not in the analysis or the question.`))
+    return unlisted.length ? null : text
+  }
+  const decline = !withheld && final.answer_type === 'decline' ? { reason: figuresChecked('decline reason', final.decline_reason) ?? DECLINE_DEFAULTS.reason, alternative: figuresChecked('alternative', final.alternative) ?? DECLINE_DEFAULTS.alternative } : null
+  // With no clarifying question to show, the explanation asks it if it passed the check, else one general question.
+  const clarifyingQuestion = !withheld && final.answer_type === 'clarify' ? (figuresChecked('clarifying question', final.clarifying_question) ?? ((checkStatus !== 'rule-based-only' && explanation) || CLARIFY_DEFAULT)) : null
+  const checkNotes = [...new Set([...problems, ...wordProblems])]
   const answer = {
     answerType: final.answer_type,
     // A withheld answer keeps only a restatement that names no team outside the scope, and none of the model's other words.
@@ -212,8 +233,8 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     playbook: withheld ? null : assembled.playbook,
     summary: withheld ? null : assembled.summary,
     library: assembled.library,
-    decline: !withheld && final.answer_type === 'decline' ? { reason: final.decline_reason ?? 'ImpactLoop cannot answer that.', alternative: final.alternative ?? 'Ask about an intervention on one of your teams.' } : null,
-    clarifyingQuestion: !withheld && final.answer_type === 'clarify' ? (final.clarifying_question ?? final.explanation) : null,
+    decline,
+    clarifyingQuestion,
     notes,
     checkStatus,
     model,
@@ -233,7 +254,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
       latencyMs: Date.now() - started,
       cacheKey,
       checkStatus,
-      checkNotes: problems.length ? JSON.stringify(problems) : null,
+      checkNotes: checkNotes.length ? JSON.stringify(checkNotes) : null,
     },
   })
   // FR-23: flagged, withheld and rule-based-only answers go to review, plus a random 1 in 10 of the others.

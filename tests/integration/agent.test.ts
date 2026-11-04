@@ -2,6 +2,7 @@
 // and grounded answers and the query log (FR-19), the automated answer check (FR-21), AI outages
 // (PRD Section 9), suggested questions, and the plain-language logging fill (FR-02).
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { RULE_BASED_NOTE } from '../../server/agent/history'
 import { LlmError, type LlmRequest } from '../../server/agent/llm'
 import { EMAIL, addAccount, startApp, type Client } from '../helpers/app'
 import { FakeLlm, defaultScript, final, reply, toolCall, unavailableLlm, type Script } from '../helpers/fake-llm'
@@ -343,6 +344,42 @@ describe('FR-19 consistent, grounded answers and the query log', () => {
     expect(JSON.parse(rows[1].toolsCalled)).toEqual(JSON.parse(rows[0].toolsCalled))
     expect(JSON.parse(rows[2].toolsCalled)).toEqual([])
   })
+
+  it('reopens, and never serves again, a stored answer whose AI-written explanation fails today’s direction check (D130, D82)', async () => {
+    // After the query-log test, which counts this manager's questions. Team D's voluntary turnover rose 78 pp (IL-0984).
+    const right = 'Team D’s voluntary turnover rose 78 pp compared with 5 similar teams, a result that got worse for the team. Confidence is Moderate.'
+    const wrong = right.replace('rose 78 pp', 'declined 78 pp')
+    const verdict = scripted({ tools: [['compute_impact', { intervention_id: 'IL-0984', team_id: null, intervention_type: null }]], answer: { answer_type: 'verdict', explanation: right, intervention_ids: ['IL-0984'], team_ids: ['D'] } })
+    script = verdict
+    const q = 'Has workload rebalancing on Team D worked?'
+    const first = await ask(c.managerD, q)
+    expect(first.json).toMatchObject({ checkStatus: 'passed', explanation: right, explanationSource: 'ai' })
+    const ruleBased = first.json.verdicts[0].assessment.explanation
+    // As an answer stored before the direction check read it (D82): its explanation says turnover fell.
+    const row = await storedQuery(first.json.id)
+    await app.db.agentQuery.update({ where: { id: row.id }, data: { answer: JSON.stringify({ ...JSON.parse(row.answer), explanation: wrong }) } })
+
+    // Reopened, it shows the rule-based explanation with the answer check's note, and nothing stored changes.
+    const reopened = (await c.managerD.get(`/api/ask/history?conversationId=${first.json.conversationId}`)).json
+    expect(reopened.turns).toHaveLength(1)
+    expect(reopened.turns[0]).toMatchObject({ explanation: ruleBased, explanationSource: 'rule-based', checkStatus: 'rule-based-only', notes: [RULE_BASED_NOTE] })
+    expect(await storedQuery(first.json.id)).toMatchObject({ checkStatus: 'passed', answer: JSON.stringify({ ...JSON.parse(row.answer), explanation: wrong }) })
+    // A follow-up gives the AI the rule-based explanation as the earlier turn, never the wrong one.
+    script = scripted({ answer: { answer_type: 'general', explanation: 'Similar teams share the function and size of the team.' } })
+    const follow = await ask(c.managerD, 'Which teams was it compared with?', 0.99, first.json.conversationId)
+    const earlier = follow.calls.filter(isAgentTurn)[0].messages.filter((m) => m.role === 'assistant').map((m) => m.content).join(' ')
+    expect(earlier).toContain(ruleBased)
+    expect(earlier).not.toContain('declined 78 pp')
+
+    // Asked again, it is answered afresh instead of served from storage (FR-19), and the fresh answer is then served.
+    script = verdict
+    const again = await ask(c.managerD, q)
+    expect(again.calls.length).toBeGreaterThan(0)
+    expect(again.json).toMatchObject({ fromCache: false, checkStatus: 'passed', explanation: right, explanationSource: 'ai' })
+    const third = await ask(c.managerD, q)
+    expect(third.calls).toHaveLength(0)
+    expect(third.json).toMatchObject({ fromCache: true, explanation: right })
+  })
 })
 
 // ---------------------------------------------------------------- FR-21
@@ -476,6 +513,41 @@ describe('FR-21 automated answer check', () => {
     expect(dropped.json).toMatchObject({ checkStatus: 'rule-based-only', explanationSource: 'rule-based' })
     expect(dropped.json.explanation).toBe(dropped.json.verdicts[0].assessment.explanation)
     expect(await reviewItemOf(dropped.json.id)).toMatchObject({ reason: 'Rule-based only' })
+  })
+
+  // The HR business partner for Carrow and Dunmore asks these, and nothing else in this file.
+  it('shows a decline’s default reason or alternative in place of words with a figure from neither the analysis nor the asker, and still shows the decline (RV-06 b)', async () => {
+    const rank = { answer_type: 'decline', explanation: 'ImpactLoop never ranks teams.', decline_reason: 'ImpactLoop never ranks its 47 teams.', alternative: 'Ask how one intervention on Team QQ went.' }
+    script = scripted({ answer: rank })
+    const { json } = await ask(c.hrbp2, 'Rank all teams by turnover.')
+    expect(json).toMatchObject({ answerType: 'decline', checkStatus: 'passed', explanation: rank.explanation, decline: { reason: 'ImpactLoop cannot answer that.', alternative: rank.alternative } })
+    expect(JSON.parse((await storedQuery(json.id)).checkNotes!)).toEqual(['The decline reason mentions a number (47) that is not in the analysis or the question.'])
+    expect(await reviewItemOf(json.id)).toBeNull()
+    // The alternative is checked the same way, on its own.
+    script = scripted({ answer: { ...rank, decline_reason: 'ImpactLoop never ranks teams.', alternative: 'Ask about the 47 teams one at a time.' } })
+    const alternative = await ask(c.hrbp2, 'Sort my teams from worst to best.')
+    expect(alternative.json).toMatchObject({ answerType: 'decline', checkStatus: 'passed', decline: { reason: 'ImpactLoop never ranks teams.', alternative: 'Ask about an intervention on one of your teams.' } })
+    expect(JSON.parse((await storedQuery(alternative.json.id)).checkNotes!)).toEqual(['The alternative mentions a number (47) that is not in the analysis or the question.'])
+
+    // A figure the asker wrote may come back, and so may quarters and years, as in an explanation.
+    const people = { answer_type: 'decline', explanation: 'ImpactLoop never lists people.', decline_reason: 'ImpactLoop never names the 15 people who left Team QQ, or anyone else.', alternative: 'Ask how voluntary turnover moved on Team QQ by quarter since Q3 2025.' }
+    script = scripted({ answer: people })
+    const named = await ask(c.hrbp2, 'List the 15 people who left Team QQ in 2025.')
+    expect(named.json).toMatchObject({ answerType: 'decline', checkStatus: 'passed', decline: { reason: people.decline_reason, alternative: people.alternative } })
+    expect((await storedQuery(named.json.id)).checkNotes).toBeNull()
+  })
+
+  it('shows the explanation, or one general question, in place of a clarifying question with a figure from nowhere (RV-06 b)', async () => {
+    const coaching = { answer_type: 'clarify', explanation: 'Coaching runs on more than one of your teams, such as Team BB and Team GG. Which one do you mean?', clarifying_question: 'Do you mean the 14 coaching sessions on Team BB or the coaching on Team GG?' }
+    script = scripted({ answer: coaching })
+    const { json } = await ask(c.hrbp2, 'Did the coaching work?')
+    expect(json).toMatchObject({ answerType: 'clarify', checkStatus: 'passed', clarifyingQuestion: coaching.explanation, verdicts: [] })
+    expect(JSON.parse((await storedQuery(json.id)).checkNotes!)).toEqual(['The clarifying question mentions a number (14) that is not in the analysis or the question.'])
+    // With no explanation that passed the check either, Ask asks one general question.
+    script = scripted({ answer: { ...coaching, explanation: 'Two coaching efforts caused changes, so say which one.' }, rewrite: 'Both caused changes.' })
+    const general = await ask(c.hrbp2, 'Has the coaching paid off?')
+    expect(general.json).toMatchObject({ answerType: 'clarify', checkStatus: 'rule-based-only', clarifyingQuestion: 'Which team and intervention do you mean?' })
+    expect(JSON.parse((await storedQuery(general.json.id)).checkNotes!)).toContain('The clarifying question mentions a number (14) that is not in the analysis or the question.')
   })
 })
 

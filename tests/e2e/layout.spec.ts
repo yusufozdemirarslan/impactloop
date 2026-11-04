@@ -1,8 +1,8 @@
 // Phone layout and small targets: a wide table shows where it scrolls (E2E-09) and keeps its whole focus ring (OBS-1),
-// the demo's one account fits Administration on a 360 px phone (K14), Menu's category list and Check-ins' team names stay
-// readable on a 320 px phone (E2E-12, E2E-10), a chart's "After quarters" label stays whole (E2E-11), focus clears a phone
-// header that takes a second row (E2E-13), text links that stand alone are full-size targets (E2E-14), and a loading
-// state keeps the padding its screen gives it (K6). Nothing in the database changes.
+// the demo's one account fits Administration and Team results' item table fits a 320 px phone (K14), Menu's category
+// list and Check-ins' team names stay readable on a 320 px phone (E2E-12, E2E-10), a chart's "After quarters" label stays
+// whole (E2E-11), focus clears a phone header that takes a second row (E2E-13), text links that stand alone are full-size
+// targets (E2E-14), and a loading state keeps the padding its screen gives it (K6). Nothing in the database changes.
 import type { Locator, Page } from '@playwright/test'
 import type { AdminUsersDto } from '../../shared/api'
 import { ACCOUNT, expect, signIn, test } from './fixtures'
@@ -61,15 +61,16 @@ test('a wide table on a phone fades where its columns wait out of view, just ins
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect.poll(() => fade(options)).not.toBe('')
 
-  // With nothing pinned, the screen's edge fades: Team results on a 320 px phone, where Company average waits.
+  // With nothing pinned, the box's edge fades: the Playbook's table of all cells on a 320 px phone, where its last
+  // function waits.
   await page.setViewportSize({ width: 320, height: 640 })
-  await page.goto('/teams/C')
-  const items = page.getByRole('region', { name: 'Item averages', exact: true })
-  await expect.poll(() => fade(items)).toBe('linear-gradient(to right, black, black calc(100% - 40px), transparent)')
+  await page.goto('/playbook')
+  const cells = page.getByRole('region', { name: 'Meaningful improvement by type and function', exact: true })
+  await expect.poll(() => fade(cells)).toBe('linear-gradient(to right, black, black calc(100% - 40px), transparent)')
   // On a computer the table fits: no region, and nothing fades.
   await page.setViewportSize({ width: 1440, height: 900 })
-  await expect(items).toHaveCount(0)
-  await expect.poll(() => fade(page.getByRole('columnheader', { name: 'Company average' }).locator('xpath=ancestor::table[1]/..'))).toBe('')
+  await expect(cells).toHaveCount(0)
+  await expect.poll(() => fade(page.getByRole('columnheader', { name: 'Type', exact: true }).locator('xpath=ancestor::table[1]/..'))).toBe('')
 })
 
 test('a wide table focused from the keyboard keeps its whole focus ring, over its faded edges and its pinned column (OBS-1)', async ({ page }) => {
@@ -104,7 +105,7 @@ test('a wide table focused from the keyboard keeps its whole focus ring, over it
   }
 })
 
-test('the demo account fits Administration on a 360 px phone, with no empty actions column to scroll to (K14)', async ({ page }) => {
+test('the demo account fits Administration down to a 320 px phone, with no empty actions column to scroll to (K14)', async ({ page }) => {
   await signIn(page, 'jordan')
   // Off the home screen first, whose requests would meet the new role mid-way.
   await page.goto('about:blank')
@@ -115,7 +116,8 @@ test('the demo account fits Administration on a 360 px phone, with no empty acti
     const data = (await response.json()) as AdminUsersDto
     await route.fulfill({ response, json: { ...data, users: data.users.filter((u) => u.email === ACCOUNT.jordan.email) } })
   })
-  for (const width of [360, 390]) {
+  // On a 320 px phone the role takes two lines ("Every" above "role") beside the e-mail address.
+  for (const width of [320, 360, 390]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/admin')
     const role = page.getByRole('cell', { name: 'Every role', exact: true })
@@ -123,6 +125,24 @@ test('the demo account fits Administration on a 360 px phone, with no empty acti
     // The table fits, so its box neither scrolls nor takes a tab stop.
     expect(await role.locator('xpath=ancestor::table[1]/..').evaluate((el) => el.scrollWidth - el.clientWidth), `${width} px`).toBeLessThanOrEqual(1)
     await expect(page.getByRole('region', { name: 'Accounts', exact: true })).toHaveCount(0)
+  }
+})
+
+test('Team results’ item table fits down to a 320 px phone with all four columns, its words and its type size (K14)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/teams/C')
+    const company = page.getByRole('columnheader', { name: 'Company average', exact: true })
+    await expect(company).toBeVisible()
+    // The table fits, so its box neither scrolls nor takes a tab stop, and its last column ends inside the screen.
+    const box = company.locator('xpath=ancestor::table[1]/..')
+    expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth), `${width} px`).toBeLessThanOrEqual(1)
+    await expect(page.getByRole('region', { name: 'Item averages', exact: true })).toHaveCount(0)
+    expect((await company.boundingBox())!.x + (await company.boundingBox())!.width, `${width} px`).toBeLessThanOrEqual(width)
+    // Items keep the table's 14 px and headers its 12 px.
+    await expect(page.getByRole('rowheader', { name: /^Q06 / }).locator('span').first(), `${width} px`).toHaveCSS('font-size', '14px')
+    await expect(company, `${width} px`).toHaveCSS('font-size', '12px')
   }
 })
 

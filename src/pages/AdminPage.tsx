@@ -143,7 +143,9 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
   }
 
   return (
-    <Card>
+    // A container: below 288 px of card (a 320 px phone) the Name and Role columns sit 8 px apart, and a role may take two
+    // lines ("Every role"), so the demo's one account fits there too (K14).
+    <Card className="@container">
       <CardHeader eyebrow="Accounts" title={plural(u.users.length, 'account')} />
       {/* Relative, so the screen-reader-only header stays inside the scroll area on a phone. Phones show what an account
           is linked to under its name instead of in a column, and the table takes only the width it needs, so the actions
@@ -153,8 +155,8 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
         <table className="w-full min-w-140 text-left text-sm max-sm:min-w-0">
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
-              <th className="px-6 py-3 font-semibold max-sm:pr-2">Name</th>
-              <th className="px-3 py-3 font-semibold max-sm:pl-2">Role</th>
+              <th className="px-6 py-3 font-semibold max-sm:pr-2 @max-2xs:pr-1">Name</th>
+              <th className="px-3 py-3 font-semibold max-sm:pl-2 @max-2xs:pl-1">Role</th>
               <th className="px-3 py-3 font-semibold max-sm:hidden">Linked to</th>
               <th className="py-3 pl-3 pr-6 text-right font-semibold max-sm:pl-0 max-sm:pr-3">
                 <span className="sr-only">Actions</span>
@@ -165,7 +167,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
             {accounts.map((x) => (
               <Fragment key={x.id}>
                 <tr className={cx('align-top', !x.active && 'bg-surface')}>
-                  <td className="px-6 py-3 max-sm:pr-2">
+                  <td className="px-6 py-3 max-sm:pr-2 @max-2xs:pr-1">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className={cx('font-semibold', x.active ? 'text-ink' : 'text-muted')}>{x.name}</span>
                       {x.id === me.id && <span className="text-xs text-muted">(you)</span>}
@@ -175,7 +177,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
                     <span className="block text-xs text-muted">{x.lastLoginAt ? `Last sign-in ${shortDay(x.lastLoginAt)}` : 'Never signed in'}</span>
                     <span className="mt-1.5 block text-sm text-ink-soft sm:hidden">{linkedTo(x)}</span>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-ink-soft max-sm:pl-2">{x.roleLabel}</td>
+                  <td className="whitespace-nowrap px-3 py-3 text-ink-soft max-sm:pl-2 @max-2xs:whitespace-normal @max-2xs:pl-1">{x.roleLabel}</td>
                   <td className="px-3 py-3 text-ink-soft max-sm:hidden">{linkedTo(x)}</td>
                   {/* On a phone the actions' own box holds the rest of the column's padding, and leaves with them. */}
                   <td className="py-3 pl-3 pr-6 max-sm:py-0 max-sm:pl-0 max-sm:pr-3">

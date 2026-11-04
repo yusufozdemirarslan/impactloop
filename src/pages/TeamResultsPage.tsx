@@ -177,11 +177,16 @@ function ItemsCard({ r, focusIv }: { r: TeamResultsDto; focusIv?: ShownIntervent
   const { meta } = useAuth()
   const levels = [...new Set(r.items.map((i) => i.level))]
   return (
-    <Card>
+    // The card's width, not the window's, sets how closely the table packs (K14): below 320 px (a 360 px phone) its columns
+    // sit 8 px apart instead of 16, and below 288 px (a 320 px phone) its edges are 12 px instead of 16, its headers may
+    // hyphenate ("Team aver-age") and a foundation mark may take the next line, so all four columns fit with the same
+    // words and type. Where they still do not fit, the box scrolls, takes a tab stop and fades at the edge where Company
+    // average waits (E2E-09); only a focus item holds a link.
+    <Card className="@container">
       <CardHeader
         eyebrow={`The 12 items by level · ${r.latestQuarter}`}
         title="Item averages"
-        className="border-b-transparent max-sm:px-4"
+        className="border-b-transparent max-sm:px-4 @max-2xs:px-3"
         action={
           <span className="text-xs text-muted">
             <span className="text-brand-strong" aria-hidden>
@@ -191,24 +196,22 @@ function ItemsCard({ r, focusIv }: { r: TeamResultsDto; focusIv?: ShownIntervent
           </span>
         }
       />
-      {/* On the narrowest phones (320 px) the table is a little wider than the screen. Only a focus item holds a link, so
-          its box takes a tab stop while it scrolls, and fades at the edge where Company average waits (K14, E2E-09). */}
       <ScrollRegion label="Item averages">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-ink text-xs text-ink">
+          <thead className="border-b border-ink text-xs text-ink @max-2xs:hyphens-auto">
             <tr>
-              <th scope="col" className="py-2.5 pl-4 pr-2 font-semibold sm:px-6">
+              <th scope="col" className="py-2.5 pl-4 pr-2 font-semibold sm:px-6 @max-xs:pr-1 @max-2xs:pl-3">
                 Item
               </th>
-              <th scope="col" className="px-2 py-2.5 text-right font-semibold sm:whitespace-nowrap sm:px-3">
+              <th scope="col" className="px-2 py-2.5 text-right font-semibold sm:whitespace-nowrap sm:px-3 @max-xs:px-1">
                 Team average
               </th>
               {/* Phones show "Change since" and the quarter alone, a line shorter in this narrow column; the column's name
                   keeps "(last quarter)" for screen readers (UX-02). */}
-              <th scope="col" className="px-2 py-2.5 text-right font-semibold sm:whitespace-nowrap sm:px-3">
+              <th scope="col" className="px-2 py-2.5 text-right font-semibold sm:whitespace-nowrap sm:px-3 @max-xs:px-1">
                 Change since {r.previousQuarter} <span className="block max-sm:sr-only">(last quarter)</span>
               </th>
-              <th scope="col" className="py-2.5 pl-2 pr-4 text-right font-semibold sm:whitespace-nowrap sm:px-6">
+              <th scope="col" className="py-2.5 pl-2 pr-4 text-right font-semibold sm:whitespace-nowrap sm:px-6 @max-xs:pl-1 @max-2xs:pr-3">
                 Company average
               </th>
             </tr>
@@ -216,7 +219,7 @@ function ItemsCard({ r, focusIv }: { r: TeamResultsDto; focusIv?: ShownIntervent
           {levels.map((level) => (
             <tbody key={level} className="border-b border-line last:border-0">
               <tr>
-                <th colSpan={4} scope="colgroup" className="bg-surface px-4 py-2 text-xs font-semibold text-ink sm:px-6">
+                <th colSpan={4} scope="colgroup" className="bg-surface px-4 py-2 text-xs font-semibold text-ink sm:px-6 @max-2xs:px-3">
                   {level}
                 </th>
               </tr>
@@ -227,12 +230,14 @@ function ItemsCard({ r, focusIv }: { r: TeamResultsDto; focusIv?: ShownIntervent
                   const wording = focus ? meta.items.find((m) => m.id === i.id)?.wording : undefined
                   return (
                     <tr key={i.id} className="border-t border-line">
-                      <th scope="row" className="py-2.5 pl-4 pr-2 text-left font-normal sm:px-6">
+                      <th scope="row" className="py-2.5 pl-4 pr-2 text-left font-normal sm:px-6 @max-xs:pr-1 @max-2xs:pl-3">
                         <span className="font-semibold text-ink">
                           <span translate="no">{i.id}</span> {i.name}
                         </span>
+                        {/* Kept beside the name's last word, except in the narrowest card, where "Development" and its
+                            mark are wider than the column and the mark takes the next line. */}
                         {i.foundation && (
-                          <span className="ml-2 text-brand-strong" role="img" aria-label="Foundation item" title="Foundation item">
+                          <span className="ml-2 text-brand-strong @max-2xs:inline-block" role="img" aria-label="Foundation item" title="Foundation item">
                             ●
                           </span>
                         )}
@@ -246,13 +251,13 @@ function ItemsCard({ r, focusIv }: { r: TeamResultsDto; focusIv?: ShownIntervent
                           </Link>
                         )}
                       </th>
-                      <td className="tabular px-2 py-2.5 text-right font-semibold text-ink sm:px-3">
+                      <td className="tabular px-2 py-2.5 text-right font-semibold text-ink sm:px-3 @max-xs:px-1">
                         {i.latest === null ? <span className="text-xs font-normal text-muted">Not reportable</span> : i.latest.toFixed(2)}
                       </td>
-                      <td className="tabular px-2 py-2.5 text-right sm:px-3">
+                      <td className="tabular px-2 py-2.5 text-right sm:px-3 @max-xs:px-1">
                         <ItemChange value={i.change} />
                       </td>
-                      <td className="tabular py-2.5 pl-2 pr-4 text-right text-ink-soft sm:px-6">{i.company === null ? '—' : i.company.toFixed(2)}</td>
+                      <td className="tabular py-2.5 pl-2 pr-4 text-right text-ink-soft sm:px-6 @max-xs:pl-1 @max-2xs:pr-3">{i.company === null ? '—' : i.company.toFixed(2)}</td>
                     </tr>
                   )
                 })}
@@ -260,7 +265,7 @@ function ItemsCard({ r, focusIv }: { r: TeamResultsDto; focusIv?: ShownIntervent
           ))}
         </table>
       </ScrollRegion>
-      <div className="space-y-1 border-t border-line px-4 py-3 text-xs leading-relaxed text-muted sm:px-6">
+      <div className="space-y-1 border-t border-line px-4 py-3 text-xs leading-relaxed text-muted sm:px-6 @max-2xs:px-3">
         {/* The change column compares with last quarter; verdicts pair seasons and, at Tier 3, compare with similar teams (PRD Section 7). */}
         {r.interventions.length > 0 && <p>Verdicts compare each after quarter with the same season&rsquo;s baseline quarter, and at Tier 3 with similar teams.</p>}
         <p>Item names abbreviate Gallup&rsquo;s Q12 items. {meta.gallupNotice}</p>

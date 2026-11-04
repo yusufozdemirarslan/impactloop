@@ -1,7 +1,7 @@
 // FR-25 test and evaluation suite: npm run eval
 // Runs on a fresh copy of the original data with the configured model and writes a dated report
 // (reports/eval-<time>.json and the Data guide's test reports).
-import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { readFileSync } from 'node:fs'
 import { ask } from '../server/agent/agent'
 import { addRunSpend, evaluationMeter } from '../server/agent/metered'
@@ -9,24 +9,29 @@ import { falseStartTest } from '../server/analysis/falseStart'
 import { playbook, quarterTrend, teamResults } from '../server/analysis/reports'
 import { loadAuthUser, type AuthUser } from '../server/auth'
 import { createDb } from '../server/db'
-import { config, loadEnv } from '../server/env'
+import { config, LOCAL_DATABASE_URL, loadEnv } from '../server/env'
 import { Services } from '../server/services'
 import { addNextQuarter } from '../server/services/quarters'
 import { BANNED_PHRASES, OUTCOMES, PLAYBOOK_MIN } from '../shared/domain'
+import { databaseExists, dropDatabase } from './db-admin'
+import { start } from './local-db'
+import { copyTemplate, TEMPLATE_DATABASE, TEMPLATE_URL } from './test-databases'
 
 loadEnv()
 const cfg = config()
-if (!existsSync('db/test-template.db')) {
-  console.error('Run npm run test:integration once first (it builds db/test-template.db).')
+await start()
+if (!(await databaseExists(TEMPLATE_URL))) {
+  console.error(`Run npm run test:integration once first (it builds the ${TEMPLATE_DATABASE} database on the local cluster).`)
   process.exit(1)
 }
-const RUN = `eval-${Date.now()}`
-const file = `db/${RUN}.db`
-copyFileSync('db/test-template.db', file)
-const db = createDb(`file:./${file}`)
+const STAMP = Date.now()
+const RUN = `eval-${STAMP}`
+// The run's own copy of the seeded test database on the local cluster, dropped once the run is done.
+const url = await copyTemplate(`impactloop_eval_${STAMP}`)
+const db = createDb(url)
 // PRD Section 11: a full test run uses at most a fifth of the monthly AI limit. The spending ledger names the run's own
 // copy and the evaluation as its database and environment, not the .env ones it reports to below.
-const meter = evaluationMeter(cfg, db, file)
+const meter = evaluationMeter(cfg, db, url)
 const RUN_CAP_USD = cfg.aiMonthlyLimitUsd / 5
 const s = new Services(db, cfg, meter)
 const truth = JSON.parse(readFileSync('data/ground_truth.json', 'utf8'))
@@ -234,9 +239,9 @@ const summary = {
 mkdirSync('reports', { recursive: true })
 writeFileSync(`reports/${RUN}.json`, JSON.stringify(summary, null, 2))
 await db.$disconnect()
-rmSync(file, { force: true })
-// Record the report where reviewers see it (Data guide, FR-26).
-const main = createDb(process.env.DATABASE_URL ?? 'file:./db/impactloop.db')
+await dropDatabase(url)
+// Record the report where reviewers see it (Data guide, FR-26): the database .env names.
+const main = createDb(process.env.DATABASE_URL || LOCAL_DATABASE_URL)
 await main.testReport.create({ data: { kind: 'Evaluation suite (FR-25)', passed, summary: JSON.stringify(summary) } }).catch(() => undefined)
 // The run's spending and calls count toward this month's limit in the app's own meter.
 await addRunSpend(main, meter).catch(() => undefined)

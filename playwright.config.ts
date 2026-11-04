@@ -1,8 +1,10 @@
 import { defineConfig, devices } from '@playwright/test'
+import { E2E_DATABASE_URL } from './scripts/test-databases'
 
-// Two servers on a dedicated end-to-end database: the app with the real model (3100) and the same
-// app with an invalid AI key (3101) to prove Ask fails gracefully while everything else works.
-const env = { APP_ENV: 'test', DATABASE_URL: 'file:./db/e2e.db', SESSION_SECRET: 'e2e-session-secret-0123456789abcdef' }
+// Two servers on a dedicated end-to-end database on the local cluster (reset by scripts/e2e-prep.ts): the app with the
+// real model (3100) and the same app with an invalid AI key (3101) to prove Ask fails gracefully while everything else
+// works. SEED_PROFILE is set too, so an administrator's reset reseeds the test accounts whatever the shell or .env says.
+const env = { APP_ENV: 'test', SEED_PROFILE: 'test', DATABASE_URL: E2E_DATABASE_URL, SESSION_SECRET: 'e2e-session-secret-0123456789abcdef' }
 
 export default defineConfig({
   testDir: 'tests/e2e',

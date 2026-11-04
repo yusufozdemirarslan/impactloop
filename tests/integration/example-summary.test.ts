@@ -89,7 +89,7 @@ describe('R-08 example leadership summary', () => {
     const adminId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.admin } })).id
     await resetData(app.services, adminId)
     expect(await app.db.leadershipSummary.count()).toBe(0)
-    await resetData(new Services(app.db, { ...app.services.cfg, appEnv: 'development' }, new FakeLlm()), adminId)
+    await resetData(new Services(app.db, { ...app.services.cfg, appEnv: 'development', seedProfile: 'development' }, new FakeLlm()), adminId)
     expect(await app.db.leadershipSummary.findMany({ select: { status: true, quarterId: true } })).toEqual([{ status: 'Approved', quarterId: '2026Q3' }])
   })
 })

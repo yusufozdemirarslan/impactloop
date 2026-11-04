@@ -1,8 +1,12 @@
 // One-command verification: npm test (fast) or npm run verify:full (everything, Chromium and Firefox).
 import { spawnSync } from 'node:child_process'
 import { freemem } from 'node:os'
+import { LOCAL_PG_PORT } from '../server/env'
+import { databaseName, maskUrl } from './db-admin'
+import { isLocalCluster } from './local-db'
 import { screenChanges } from './screen-changes'
 import { recordVariablesIn, stepEnv } from './step-env'
+import { envFile, ownDatabases, VERIFY_DATABASE_DEFAULT } from './test-databases'
 
 const full = process.argv.includes('full')
 
@@ -32,18 +36,29 @@ if (leftOver.length) {
   )
 }
 
-// Step 1 checks that a database still seeds as a local install's does, on a scratch file. It never touches the database
-// .env names (db/impactloop.db), which holds the developer's own data. VERIFY_DATABASE_URL picks another scratch file.
-const scratch = process.env.VERIFY_DATABASE_URL ?? 'file:./db/verify-scratch.db'
-if (/impactloop\.db$/.test(scratch)) {
-  console.error(`VERIFY_DATABASE_URL must name a scratch database, never ${scratch}.`)
+// The reset step checks that a database still seeds as a local install's does, on a scratch database on the local
+// cluster (impactloop_verify). It never touches the database DATABASE_URL names (impactloop by default), which holds the
+// developer's own data. VERIFY_DATABASE_URL, in the environment or .env, picks another scratch database on the cluster.
+const fromFile = envFile()
+const scratch = process.env.VERIFY_DATABASE_URL?.trim() || fromFile.VERIFY_DATABASE_URL?.trim() || VERIFY_DATABASE_DEFAULT
+let scratchName = ''
+try {
+  scratchName = databaseName(scratch)
+} catch {
+  // Not a URL: refused below.
+}
+if (!scratchName || !isLocalCluster(scratch) || ownDatabases([process.env.DATABASE_URL, fromFile.DATABASE_URL]).has(scratchName)) {
+  console.error(`VERIFY_DATABASE_URL must name a scratch database on the local cluster (127.0.0.1:${LOCAL_PG_PORT}), never the database DATABASE_URL names or impactloop; it names ${maskUrl(scratch)}.`)
   process.exit(1)
 }
 
 /** A step: its label, its command, and any environment it needs on top of this process's. */
 type Step = [label: string, cmd: string, env?: Record<string, string>]
 const steps: Step[] = [
-  [`Reset a scratch database (${scratch.replace(/^file:(\.\/)?/, '')})`, 'npm run reset-db', { DATABASE_URL: scratch }],
+  // The reset, the integration, live, end-to-end and parity tests and the evaluation run on the local cluster's databases;
+  // once started it keeps running (npm run db:stop stops it).
+  ['Start the local PostgreSQL cluster', 'npx tsx scripts/local-db.ts start'],
+  [`Reset a scratch database (${scratchName} on the local cluster)`, 'npm run reset-db', { DATABASE_URL: scratch }],
   ['Type check', 'npm run typecheck'],
   ['Content check (no mock data, placeholders or causal wording)', 'npm run lint:content'],
   ['Data determinism and planted stories', 'npm run data:verify'],

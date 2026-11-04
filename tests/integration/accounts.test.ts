@@ -3,12 +3,11 @@
 // none seeded when APP_ENV=production; no account can be added; administrators link and deactivate the
 // one-role test accounts, and a deactivated account loses sign-in and every existing session at once.
 import bcrypt from 'bcryptjs'
-import { randomBytes } from 'node:crypto'
-import { copyFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createDb, type Db } from '../../server/db'
 import { DEMO_ACCOUNTS, TEST_ACCOUNTS, seedAccounts } from '../../server/services/accounts'
-import { EMAIL, TEMPLATE_DB, password, startApp } from '../helpers/app'
+import { EMAIL, password, startApp, templateCopy } from '../helpers/app'
 
 interface AccountRow {
   email: string
@@ -39,16 +38,15 @@ const byEmail = (a: { email: string }, b: { email: string }) => a.email.localeCo
 const rows = (users: { email: string; role: string; allRoles: boolean; units: { unitId: string }[]; teams: { teamId: string }[] }[]): AccountRow[] =>
   users.map((u) => ({ email: u.email, role: u.role, allRoles: u.allRoles, units: u.units.map((x) => x.unitId).sort(), teams: u.teams.map((x) => x.teamId).sort() })).sort(byEmail)
 
-/** Runs fn against a private copy of the seeded template database, then deletes the copy. */
+/** Runs fn against a private copy of the seeded template database, then drops the copy. */
 async function withFreshTemplate(fn: (db: Db) => Promise<void>) {
-  const file = `db/test-${randomBytes(4).toString('hex')}.db`
-  copyFileSync(TEMPLATE_DB, file)
-  const db = createDb(`file:./${file}`)
+  const copy = await templateCopy()
+  const db = createDb(copy.url)
   try {
     await fn(db)
   } finally {
     await db.$disconnect()
-    for (const f of [file, `${file}-journal`, `${file}-wal`, `${file}-shm`]) if (existsSync(f)) rmSync(f, { force: true })
+    await copy.drop()
   }
 }
 

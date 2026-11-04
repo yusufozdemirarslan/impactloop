@@ -33,9 +33,15 @@ let theirs: any[]
 /** Menu type each intervention counts under (blank for uncategorized "Other" entries). */
 let category: Map<string, string | null>
 
+/**
+ * A new summary's wording is an AI request, so it counts toward the account's AI request limits (server/ratelimit.ts):
+ * this file requests far more summaries in a minute than the default 20, and the limits are not what it tests.
+ */
+const LIMITS = { aiRateLimitPerMinute: 1_000 }
+
 beforeAll(async () => {
   // The default fake model answers JSON-schema requests with '{}', so the rule-based template wording applies.
-  app = await startApp({ llm: new FakeLlm() })
+  app = await startApp({ llm: new FakeLlm(), cfg: LIMITS })
   hrbp = await app.as(EMAIL.hrbp)
   hrbp2 = await app.as(EMAIL.hrbp2)
   leader = await app.as(EMAIL.leader)
@@ -577,7 +583,7 @@ describe('FR-12 leadership summary', () => {
 
   it('says in the download which version it is, among the summaries its reader can see, only when another reads alike (B10)', async () => {
     // Its own database, so only the summaries requested here read alike.
-    const fresh = await startApp({ llm: new FakeLlm() })
+    const fresh = await startApp({ llm: new FakeLlm(), cfg: LIMITS })
     try {
       const jordan = await fresh.as(EMAIL.hrbp)
       const priya = await fresh.as(EMAIL.hrbp2)

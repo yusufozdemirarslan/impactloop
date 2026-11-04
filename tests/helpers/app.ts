@@ -1,36 +1,68 @@
 // Starts the real Express app in-process against a private copy of the seeded test database.
 import bcrypt from 'bcryptjs'
-import { copyFileSync, existsSync, rmSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { randomUUID } from 'node:crypto'
 import { createApp } from '../../server/app'
 import type { LlmClient } from '../../server/agent/llm'
 import { createDb, type Db } from '../../server/db'
-import { config } from '../../server/env'
+import { config, type Config } from '../../server/env'
 import { DEMO_ACCOUNTS, TEST_ACCOUNTS } from '../../server/services/accounts'
 import type { Role } from '../../shared/domain'
+import { dropDatabase } from '../../scripts/db-admin'
+import { copyTemplate, TEMPLATE_URL, testCopyName } from '../../scripts/test-databases'
 import { FakeLlm } from './fake-llm'
 
-export const TEMPLATE_DB = 'db/test-template.db'
+/** The seeded template database on the local cluster, which the integration global setup builds and each test copies. */
+export const TEMPLATE_DB = TEMPLATE_URL
+
+/**
+ * A private copy of the seeded template, for a test that works on a database of its own: its URL, and drop() to remove
+ * it once every client on it has disconnected.
+ */
+export async function templateCopy() {
+  const url = await copyTemplate(testCopyName())
+  return { url, drop: () => dropDatabase(url) }
+}
 
 /**
  * `wrapDb` lets a test wrap the database client the app uses, for example with a query hook that holds two requests at
- * a barrier so they overlap (tests/integration/menu.test.ts).
+ * a barrier so they overlap (tests/integration/menu.test.ts). `cfg` overrides settings, for example low AI request
+ * limits; by default the app runs as tests do (APP_ENV and SEED_PROFILE test), with the default AI request limits and no
+ * request deadline, whatever the shell sets.
  */
-export async function startApp(opts: { llm?: LlmClient; wrapDb?: (db: Db) => Db } = {}) {
-  if (!existsSync(TEMPLATE_DB)) throw new Error('Missing db/test-template.db: the integration global setup creates it.')
-  const file = `db/test-${randomUUID().slice(0, 8)}.db`
-  copyFileSync(TEMPLATE_DB, file)
-  const raw = createDb(`file:./${file}`)
+export async function startApp(opts: { llm?: LlmClient; wrapDb?: (db: Db) => Db; cfg?: Partial<Config> } = {}) {
+  const copy = await templateCopy()
+  const raw = createDb(copy.url)
   const db = opts.wrapDb ? opts.wrapDb(raw) : raw
-  // The copy is the app's database, so a live test's spending is logged against it (server/agent/metered.ts).
-  const cfg = { ...config(), appEnv: 'test' as const, databaseUrl: `file:./${file}`, sessionSecret: 'integration-test-secret-0123456789' }
-  const { app, services } = await createApp({ db, cfg, mode: 'test', llm: opts.llm ?? new FakeLlm() })
+  let started
+  try {
+    // The copy is the app's database, so a live test's spending is logged against it (server/agent/metered.ts).
+    const cfg: Config = {
+      ...config(),
+      appEnv: 'test',
+      seedProfile: 'test',
+      databaseUrl: copy.url,
+      sessionSecret: 'integration-test-secret-0123456789',
+      aiRateLimitPerMinute: 20,
+      aiRateLimitPerDay: 300,
+      aiRequestDeadlineMs: 0,
+      ...opts.cfg,
+    }
+    started = await createApp({ db, cfg, mode: 'test', llm: opts.llm ?? new FakeLlm() })
+  } catch (e) {
+    // An app that never started leaves no copy behind.
+    await raw.$disconnect()
+    await copy.drop()
+    throw e
+  }
+  const { app, services } = started
   const server = app.listen(0)
   await new Promise((r) => server.once('listening', r))
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   return {
     url,
+    /** The copy's database URL. */
+    databaseUrl: copy.url,
     db,
     services,
     client: () => new Client(url),
@@ -41,8 +73,9 @@ export async function startApp(opts: { llm?: LlmClient; wrapDb?: (db: Db) => Db 
     },
     close: async () => {
       await new Promise((r) => server.close(r))
-      await db.$disconnect()
-      for (const f of [file, `${file}-journal`, `${file}-wal`, `${file}-shm`]) if (existsSync(f)) rmSync(f, { force: true })
+      // The client the test wrapped shares the base client's connections, which $disconnect() closes; then the copy goes.
+      await raw.$disconnect()
+      await copy.drop()
     },
   }
 }

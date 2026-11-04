@@ -6,12 +6,16 @@
 // shots the redesign is compared by (DESIGN.md, Charts):
 //   npm run design:shoot -- <folder outside the repo> [filters] --browser=webkit --media=print
 // With BASE set (BASE=http://localhost:3300) it reuses that server; otherwise it builds the app and serves it on its
-// own copy of the parity database (port 3310, an AI service configured but never reached) and stops it afterwards.
+// own database, built as the parity database is (impactloop_design_review on the local cluster; port 3310, an AI
+// service configured but never reached) and stops it afterwards.
 // Each shot waits for the network, the fonts and loading states, with animations off.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
 import { chromium, webkit, type Browser, type Page } from '@playwright/test'
+import { withDatabase } from '../scripts/db-admin'
+import { DESIGN_REVIEW_DATABASE } from '../scripts/test-databases'
+import { LOCAL_DATABASE_URL } from '../server/env'
 import { unreachedModel } from '../tests/parity/server-env'
 import { DEMO, SCREENS, settle, useRole, VIEWPORTS } from '../tests/parity/support'
 
@@ -48,12 +52,20 @@ async function startServer(): Promise<ChildProcess> {
   const run = (cmd: string) => {
     if (spawnSync(cmd, { shell: true, stdio: 'inherit' }).status !== 0) throw new Error(`${cmd} failed`)
   }
-  run('npx tsx tests/parity/prepare-db.ts db/design-review.db')
+  run(`npx tsx tests/parity/prepare-db.ts ${DESIGN_REVIEW_DATABASE}`)
   run('npx vite build --logLevel warn')
   const server = spawn('npx tsx server/index.ts --prod', {
     shell: true,
     stdio: 'ignore',
-    env: { ...process.env, APP_ENV: 'development', DATABASE_URL: 'file:./db/design-review.db', PORT: String(PORT), SESSION_SECRET: 'design-review-session-secret-0123456789', ...unreachedModel('design-review') },
+    env: {
+      ...process.env,
+      APP_ENV: 'development',
+      SEED_PROFILE: 'development',
+      DATABASE_URL: withDatabase(LOCAL_DATABASE_URL, DESIGN_REVIEW_DATABASE),
+      PORT: String(PORT),
+      SESSION_SECRET: 'design-review-session-secret-0123456789',
+      ...unreachedModel('design-review'),
+    },
   })
   for (let i = 0; i < 120 && !(await healthy()); i++) await new Promise((r) => setTimeout(r, 500))
   if (!(await healthy())) throw new Error(`The server did not start on ${BASE}`)

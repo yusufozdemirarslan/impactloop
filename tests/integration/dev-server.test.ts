@@ -1,35 +1,36 @@
 // Security review: in development the server mounts Vite, which serves files from the project folder.
 // It must serve the client's source, never the database, the data folder or the server's code.
-import { copyFileSync, existsSync, rmSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '../../server/app'
-import { createDb } from '../../server/db'
+import { createDb, type Db } from '../../server/db'
 import { config } from '../../server/env'
 import { FakeLlm } from '../helpers/fake-llm'
-import { TEMPLATE_DB } from '../helpers/app'
+import { templateCopy } from '../helpers/app'
 
-const file = `db/test-${randomUUID().slice(0, 8)}.db`
-const db = (() => {
-  copyFileSync(TEMPLATE_DB, file)
-  return createDb(`file:./${file}`)
-})()
+let copy: Awaited<ReturnType<typeof templateCopy>> | undefined
+let db: Db | undefined
 let server: Server
 let url = ''
+/** This test's own database folder in the local cluster's data (db/pgdata/base/<oid>). */
+let ownFolder = ''
 
 beforeAll(async () => {
+  copy = await templateCopy()
+  db = createDb(copy.url)
+  const [{ oid }] = await db.$queryRawUnsafe<{ oid: string }[]>('SELECT oid::text AS oid FROM pg_database WHERE datname = current_database()')
+  ownFolder = `db/pgdata/base/${oid}`
   server = createServer()
-  const { app } = await createApp({ db, cfg: { ...config(), appEnv: 'test', sessionSecret: 'dev-server-test-secret-0123456789' }, mode: 'dev', llm: new FakeLlm(), httpServer: server })
+  const { app } = await createApp({ db, cfg: { ...config(), appEnv: 'test', seedProfile: 'test', databaseUrl: copy.url, sessionSecret: 'dev-server-test-secret-0123456789' }, mode: 'dev', llm: new FakeLlm(), httpServer: server })
   server.on('request', app)
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 }, 60_000)
 afterAll(async () => {
   await new Promise((r) => server?.close(r))
-  await db.$disconnect()
-  for (const f of [file, `${file}-journal`, `${file}-wal`, `${file}-shm`]) if (existsSync(f)) rmSync(f, { force: true })
+  await db?.$disconnect()
+  await copy?.drop()
 })
 
 describe('development server file access', () => {
@@ -40,11 +41,32 @@ describe('development server file access', () => {
   })
 
   it('never serves the database, the data folder, the server code or the environment file', async () => {
-    for (const path of ['/db/impactloop.db', `/${file}`, '/db/test-template.db', '/data/ground_truth.json', '/server/auth.ts', '/server/env.ts', '/.env', '/package.json', '/_cache/API/api.md', '/@fs/' + process.cwd().replace(/\\/g, '/') + '/db/test-template.db']) {
+    const root = process.cwd().replace(/\\/g, '/')
+    const paths = [
+      // The local PostgreSQL cluster's files (scripts/local-db.ts): its settings, its log and this test's own database.
+      '/db/pgdata/PG_VERSION',
+      '/db/pgdata/postgresql.conf',
+      '/db/pgdata/pg_hba.conf',
+      `/${ownFolder}/PG_VERSION`,
+      '/db/pgdata.log',
+      // SQLite files from before PostgreSQL, which an install that moved still has on disk.
+      '/db/impactloop.db',
+      '/db/test-template.db',
+      '/data/ground_truth.json',
+      '/server/auth.ts',
+      '/server/env.ts',
+      '/.env',
+      '/package.json',
+      '/_cache/API/api.md',
+      `/@fs/${root}/db/pgdata/postgresql.conf`,
+      `/@fs/${root}/${ownFolder}/PG_VERSION`,
+      `/@fs/${root}/db/test-template.db`,
+    ]
+    for (const path of paths) {
       const r = await fetch(`${url}${path}`, { redirect: 'manual' })
       const body = r.status === 200 ? await r.text() : ''
       expect(r.status === 200 && !/^<!doctype html/i.test(body.trim()), `${path} answered ${r.status}`).toBe(false)
-      expect(body, path).not.toMatch(/SQLite format 3|passwordHash|GW_AZURE_OPENAI_KEY|planted/)
+      expect(body, path).not.toMatch(/SQLite format 3|listen_addresses|PostgreSQL Client Authentication|passwordHash|GW_AZURE_OPENAI_KEY|planted/)
     }
   })
 })

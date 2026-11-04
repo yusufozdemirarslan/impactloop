@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { Locator, Page, Response } from '@playwright/test'
 import type { SummariesDto, SummaryDto } from '../../shared/api'
+import { E2E_DATABASE_URL } from '../../scripts/test-databases'
 import { ACCOUNT, expect } from './fixtures'
 
 /** Asks a question on the Ask screen and returns the newest answer and the server's JSON. */
@@ -47,7 +48,7 @@ export async function storeAnswer(key: keyof typeof ACCOUNT | string, question: 
   if (!turn) throw new Error(`No stored answer to "${question}" in tests/parity/fixtures/ask-conversations.json.`)
   // The database both end-to-end servers use (playwright.config.ts), reset by scripts/e2e-prep.ts.
   const { createDb } = await import('../../server/db')
-  const db = createDb('file:./db/e2e.db')
+  const db = createDb(E2E_DATABASE_URL)
   try {
     const user = await db.user.findUniqueOrThrow({ where: { email: ACCOUNT[key].email } })
     const conversationId = randomUUID()
@@ -69,7 +70,7 @@ export async function draftSummary(): Promise<SummaryDto> {
   const { createDb } = await import('../../server/db')
   const { DataService } = await import('../../server/services/data')
   const { summaryFacts } = await import('../../server/analysis/reports')
-  const db = createDb('file:./db/e2e.db')
+  const db = createDb(E2E_DATABASE_URL)
   try {
     const demo = await db.user.findUniqueOrThrow({ where: { email: ACCOUNT.jordan.email }, include: { units: true } })
     const st = await db.appState.findUniqueOrThrow({ where: { id: 1 } })

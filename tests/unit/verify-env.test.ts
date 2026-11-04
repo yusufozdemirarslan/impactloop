@@ -38,15 +38,40 @@ describe('npm test and the parity record variables', () => {
     expect(run.status, `${run.stdout}\n${run.stderr}`).toBe(0)
     expect(existsSync(log)).toBe(true)
     const steps = readFileSync(log, 'utf8').trim().split(/\r?\n/)
-    // Reset, type check, content check, data check, unit, integration, live and end-to-end, and parity when screens changed.
-    expect(steps.length).toBeGreaterThanOrEqual(8)
+    // Start the local cluster, reset, type check, content check, data check, unit, integration, live and end-to-end, and
+    // parity when screens changed.
+    expect(steps.length).toBeGreaterThanOrEqual(9)
     expect(steps.filter((step) => !step.endsWith('[] []'))).toEqual([])
     expect(run.stderr).toContain('PARITY_UPDATE and PARITY_RERECORD are set in this shell. Every step runs without them')
   })
 
   it('leaves the record variables out of a step, whatever their case, and keeps everything else', () => {
-    expect(stepEnv({ PATH: 'bin', parity_update: '1', Parity_Rerecord: '1' }, { DATABASE_URL: 'file:./db/verify-scratch.db' })).toEqual({ PATH: 'bin', DATABASE_URL: 'file:./db/verify-scratch.db' })
+    const scratch = 'postgresql://postgres@127.0.0.1:54329/impactloop_verify'
+    expect(stepEnv({ PATH: 'bin', parity_update: '1', Parity_Rerecord: '1' }, { DATABASE_URL: scratch })).toEqual({ PATH: 'bin', DATABASE_URL: scratch })
     expect(recordVariablesIn({ PATH: 'bin', parity_update: '1' })).toEqual(['parity_update'])
     expect(recording(stepEnv(rerecordEnv({ PATH: 'bin' })))).toBe(false)
+  })
+})
+
+describe('npm test and its scratch database', () => {
+  it('runs no step on a database that is not a scratch database on the local cluster, and prints no password', () => {
+    const log = join(dir, 'steps.log')
+    stubTools(log)
+    const path = Object.keys(process.env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH'
+    const refused = [
+      // The developer's own database, the local default.
+      'postgresql://postgres@127.0.0.1:54329/impactloop',
+      // Another server, whatever the database is called.
+      'postgresql://someone:not-a-real-password@db.example.invalid:5432/impactloop_verify',
+      // A SQLite file, as before PostgreSQL.
+      'file:./db/verify-scratch.db',
+    ]
+    for (const scratch of refused) {
+      const run = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/verify.ts'], { encoding: 'utf8', env: { ...process.env, [path]: `${dir}${delimiter}${process.env[path] ?? ''}`, VERIFY_DATABASE_URL: scratch } })
+      expect(run.status, scratch).toBe(1)
+      expect(run.stderr, scratch).toContain('VERIFY_DATABASE_URL must name a scratch database on the local cluster')
+      expect(`${run.stdout}${run.stderr}`).not.toContain('not-a-real-password')
+    }
+    expect(existsSync(log)).toBe(false)
   })
 })

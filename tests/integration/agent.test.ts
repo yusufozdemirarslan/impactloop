@@ -699,7 +699,7 @@ describe('FR-02 plain-language logging fill', () => {
     expect(has(await app.db.agentQuery.findMany())).toBe(false)
     expect(has(await app.db.auditLog.findMany())).toBe(false)
     expect(has(await app.db.intervention.findMany())).toBe(false)
-    const tables = await app.db.$queryRawUnsafe<{ name: string }[]>("SELECT name FROM sqlite_master WHERE type = 'table'")
+    const tables = await app.db.$queryRawUnsafe<{ name: string }[]>("SELECT table_name::text AS name FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE' ORDER BY table_name")
     expect(tables.map((t) => t.name)).toEqual(expect.arrayContaining(['AgentQuery', 'AuditLog', 'Intervention', 'Session', 'Notification']))
     for (const { name } of tables) expect(has(await app.db.$queryRawUnsafe(`SELECT * FROM "${name}"`)), name).toBe(false)
     const fill = await app.db.auditLog.findFirstOrThrow({ where: { action: 'ai form fill', userId: userId.manager }, orderBy: { id: 'desc' } })

@@ -1,12 +1,15 @@
 // Chooses LLM_MODEL by test (npm run llm:choose [-- --write]): six ground-truth questions through the
 // two strongest deployments; the more accurate model wins, the faster one on a tie.
-import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { ask } from '../server/agent/agent'
 import { AzureLlm, type LlmClient, type LlmRequest } from '../server/agent/llm'
 import { loadAuthUser } from '../server/auth'
 import { createDb } from '../server/db'
 import { config, loadEnv } from '../server/env'
 import { Services } from '../server/services'
+import { databaseExists, dropDatabase, withDatabase } from './db-admin'
+import { start } from './local-db'
+import { copyTemplate, TEMPLATE_URL } from './test-databases'
 
 loadEnv()
 const cfg = config()
@@ -30,16 +33,20 @@ class FixedModel implements LlmClient {
   }
 }
 
-if (!existsSync('db/test-template.db')) {
-  console.error('Run the integration tests once (npm run test:integration) or npm run reset-db to create a seeded database first.')
+await start()
+if (!(await databaseExists(TEMPLATE_URL))) {
+  console.error('Run the integration tests once (npm run test:integration) to build the seeded template database on the local cluster first.')
   process.exit(1)
 }
 
 const results: { model: string; correct: number; avgMs: number; rows: string[] }[] = []
 for (const model of CANDIDATES) {
-  const file = `db/choose-${model.replace(/[^a-z0-9.-]/gi, '')}.db`
-  copyFileSync('db/test-template.db', file)
-  const db = createDb(`file:./${file}`)
+  // Each model gets its own copy of the seeded test database on the local cluster, dropped once it is done (and first,
+  // should a stopped run have left one under the same name).
+  const name = `impactloop_choose_${model.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`.slice(0, 63)
+  await dropDatabase(withDatabase(TEMPLATE_URL, name))
+  const url = await copyTemplate(name)
+  const db = createDb(url)
   const s = new Services(db, cfg, new FixedModel(new AzureLlm(cfg), model))
   const hrbp = (await db.user.findUnique({ where: { email: 'jordan.ellery@example.com' } }))!
   await db.user.update({ where: { id: hrbp.id }, data: { noticeAcceptedAt: new Date() } })
@@ -68,7 +75,7 @@ for (const model of CANDIDATES) {
   }
   results.push({ model, correct, avgMs: Math.round(total / cases.length), rows })
   await db.$disconnect()
-  rmSync(file, { force: true })
+  await dropDatabase(url)
 }
 
 console.log('\nModel        correct  avg latency')

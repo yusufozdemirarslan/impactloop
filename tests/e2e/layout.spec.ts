@@ -1,8 +1,10 @@
-// Phone layout and small targets: a wide table shows where it scrolls (E2E-09) and keeps its whole focus ring (OBS-1),
-// the demo's one account fits Administration and Team results' item table fits a 320 px phone (K14), Menu's category
-// list and Check-ins' team names stay readable on a 320 px phone (E2E-12, E2E-10), a chart's "After quarters" label stays
-// whole (E2E-11), focus clears a phone header that takes a second row (E2E-13), text links that stand alone are full-size
-// targets (E2E-14), and a loading state keeps the padding its screen gives it (K6). Nothing in the database changes.
+// Phone layout and small targets: a wide table shows where it scrolls (E2E-09) and keeps its whole focus ring, also a
+// pixel too narrow for a tab stop (OBS-1), a focused link or tab keeps its whole ring in a row that fades (E1), the demo's
+// one account fits Administration and Team results' item table fits a 320 px phone, apart from a team whose latest
+// survey is not reportable (K14), Menu's category list and Check-ins' team names stay readable on a 320 px phone
+// (E2E-12, E2E-10), a chart's "After quarters" label stays whole (E2E-11), focus clears a phone header that takes a
+// second row (E2E-13), text links that stand alone are full-size targets (E2E-14), and a loading state keeps the padding
+// its screen gives it (K6). Nothing in the database changes.
 import type { Locator, Page } from '@playwright/test'
 import type { AdminUsersDto } from '../../shared/api'
 import { ACCOUNT, expect, signIn, test } from './fixtures'
@@ -40,6 +42,38 @@ async function edgeColors(page: Page, region: Locator) {
     { data: png.toString('base64'), points: xs.flatMap((x) => ys.map((y) => ({ x, y }))) },
   )
 }
+
+/** Administration lists only the demo's one account, which holds every role, so its row has no buttons. */
+const demoAccountOnly = (page: Page) =>
+  page.route('**/api/admin/users', async (route) => {
+    const response = await route.fetch()
+    const data = (await response.json()) as AdminUsersDto
+    await route.fulfill({ response, json: { ...data, users: data.users.filter((u) => u.email === ACCOUNT.jordan.email) } })
+  })
+
+/**
+ * What keeps the focused control's focus ring from showing whole in its row, the main navigation or a tab row, or the
+ * row itself, which Firefox's Tab also stops on: "" when nothing does. The ring's outer edge must stay inside the row (to
+ * the nearest pixel) and 40 px from each edge the row fades at, as its style gives it, once the fade has followed the
+ * row's scroll; a negative outline offset draws the ring inside the control.
+ */
+const ringProblem = (page: Page) =>
+  page.evaluate(async () => {
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    const item = document.activeElement as HTMLElement
+    const row = item.closest<HTMLElement>('nav[aria-label="Main"], [role="tablist"]')
+    if (!row) return `focus is on ${item.tagName.toLowerCase()} "${(item.textContent ?? '').trim().slice(0, 40)}", outside the row`
+    const [at, edges, style] = [item.getBoundingClientRect(), row.getBoundingClientRect(), getComputedStyle(item)]
+    const reach = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth)
+    const mask = getComputedStyle(row).maskImage === 'none' ? '' : row.style.maskImage
+    const [start, end] = [mask.startsWith('linear-gradient(to right, transparent'), mask.endsWith('transparent)')]
+    const [left, right] = [at.left - reach - edges.left, edges.right - at.right - reach]
+    const problems: string[] = []
+    if (!item.matches(':focus-visible') || style.outlineStyle === 'none') problems.push('no ring')
+    if (left < (start ? 40 : -0.5)) problems.push(`its ring ${left.toFixed(1)} px from the left edge${start ? ', which fades' : ''}`)
+    if (right < (end ? 40 : -0.5)) problems.push(`its ring ${right.toFixed(1)} px from the right edge${end ? ', which fades' : ''}`)
+    return problems.length ? `${item === row ? 'the row' : `"${(item.textContent ?? '').trim()}"`}: ${problems.join('; ')}` : ''
+  })
 
 test('a wide table on a phone fades where its columns wait out of view, just inside a pinned column (E2E-09)', async ({ page }) => {
   await signIn(page, 'jordan')
@@ -105,17 +139,113 @@ test('a wide table focused from the keyboard keeps its whole focus ring, over it
   }
 })
 
+test('a table box a pixel too narrow for a tab stop, which Tab still reaches, shows the same focus ring (OBS-1)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await page.goto('about:blank')
+  expect((await page.request.post('/api/auth/role', { data: { role: 'admin' } })).status()).toBe(200)
+  // The demo's one account: nothing in the accounts table takes focus.
+  await demoAccountOnly(page)
+  await page.goto('/admin')
+  const role = page.getByRole('cell', { name: 'Every role', exact: true })
+  await expect(role).toBeVisible()
+  // The table made a pixel wider than its box: the box scrolls that pixel, too little for a region or a tab stop (D114).
+  const box = role.locator('xpath=ancestor::table[1]/..')
+  await box.evaluate((el) => {
+    ;(el.firstElementChild as HTMLElement).style.width = `${el.clientWidth + 1}px`
+  })
+  await expect.poll(() => box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(1)
+  await expect(box).not.toHaveAttribute('tabindex')
+  await expect(page.getByRole('region', { name: 'Accounts', exact: true })).toHaveCount(0)
+  // Chromium and Firefox still let Tab reach a box that scrolls with nothing in it to focus; its ring shows whole.
+  await page.getByRole('link', { name: 'ImpactLoop home', exact: true }).focus()
+  for (let i = 0; i < 60 && !(await box.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
+  await expect(box).toBeFocused()
+  expect(new Set(await edgeColors(page, box))).toEqual(new Set([BRAND]))
+})
+
+test('a link or tab that takes keyboard focus shows its whole ring, clear of its row’s edge fade (E1)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  const whole = (where: string) => expect.poll(() => ringProblem(page), { message: where, timeout: 2_000 }).toBe('')
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    // The main navigation, from the logo to its last link with Tab (Firefox stops on the nav itself first), then back
+    // from the control after it with Shift+Tab, the nav scrolled back to its start meanwhile.
+    await page.goto('/')
+    const [first, last] = [nav.getByRole('link').first(), nav.getByRole('link').last()]
+    await expect(last).toBeAttached()
+    await page.getByRole('link', { name: 'ImpactLoop home', exact: true }).focus()
+    for (let i = 1; i <= 10 && !(await last.evaluate((el) => el === document.activeElement)); i++) {
+      await page.keyboard.press('Tab')
+      await whole(`${width} px, the main navigation, Tab ${i}`)
+    }
+    await expect(last).toBeFocused()
+    await page.keyboard.press('Tab')
+    await nav.evaluate((el) => {
+      el.scrollLeft = 0
+    })
+    for (let i = 1; i <= 10 && !(await first.evaluate((el) => el === document.activeElement)); i++) {
+      await page.keyboard.press('Shift+Tab')
+      await whole(`${width} px, the main navigation, Shift+Tab ${i}`)
+    }
+    await expect(first).toBeFocused()
+
+    // A tab row entered with Tab from the control before it and with Shift+Tab from the one after it, each time
+    // scrolled to its end, away from its chosen tab; then along it with the arrow keys. On a 320 px phone the second of
+    // IL-1042's headline measures is wider than the space between the fades.
+    await page.goto('/interventions/IL-1042')
+    const list = page.getByRole('tablist', { name: 'Headline measure' })
+    const chosen = list.getByRole('tab', { selected: true })
+    await expect(chosen).toBeVisible()
+    for (const [away, back] of [
+      ['Shift+Tab', 'Tab'],
+      ['Tab', 'Shift+Tab'],
+    ] as const) {
+      await chosen.focus()
+      await page.keyboard.press(away)
+      await list.evaluate((el) => {
+        el.scrollLeft = el.scrollWidth
+      })
+      // Firefox's Shift+Tab from the chosen tab stops on the row itself.
+      if (await list.evaluate((el) => el === document.activeElement)) await whole(`${width} px, ${away} from the chosen headline measure`)
+      for (let i = 1; i <= 3 && !(await chosen.evaluate((el) => el === document.activeElement)); i++) {
+        await page.keyboard.press(back)
+        await whole(`${width} px, ${back} into the headline measures`)
+      }
+      await expect(chosen).toBeFocused()
+    }
+    for (const key of ['ArrowRight', 'ArrowLeft', 'End', 'Home']) {
+      await page.keyboard.press(key)
+      await whole(`${width} px, ${key} in the headline measures`)
+    }
+    // The last one chosen and drawn, left with Tab and entered again with Shift+Tab: a tab too wide to clear both fades
+    // comes just inside the row, not past its edge.
+    const [firstTab, lastTab] = [list.getByRole('tab').first(), list.getByRole('tab').last()]
+    await page.keyboard.press('End')
+    await expect(lastTab).toHaveAttribute('tabindex', '0')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Shift+Tab')
+    await expect(lastTab).toBeFocused()
+    await whole(`${width} px, Shift+Tab back to the last headline measure`)
+    // A tab kept in the address is drawn as chosen a moment after its key, so a quick Tab and Shift+Tab can put focus on
+    // the tab chosen before while the list centers the new one: here the last is chosen while the first keeps keyboard
+    // focus, and the first keeps its whole ring.
+    await page.keyboard.press('Home')
+    await expect(firstTab).toHaveAttribute('tabindex', '0')
+    await lastTab.evaluate((el) => (el as HTMLButtonElement).click())
+    await expect(lastTab).toHaveAttribute('aria-selected', 'true')
+    await expect(firstTab).toBeFocused()
+    await whole(`${width} px, the last headline measure chosen while the first has focus`)
+  }
+})
+
 test('the demo account fits Administration down to a 320 px phone, with no empty actions column to scroll to (K14)', async ({ page }) => {
   await signIn(page, 'jordan')
   // Off the home screen first, whose requests would meet the new role mid-way.
   await page.goto('about:blank')
   expect((await page.request.post('/api/auth/role', { data: { role: 'admin' } })).status()).toBe(200)
   // The demo has one account, which holds every role; the end-to-end database adds one-role accounts, left out here.
-  await page.route('**/api/admin/users', async (route) => {
-    const response = await route.fetch()
-    const data = (await response.json()) as AdminUsersDto
-    await route.fulfill({ response, json: { ...data, users: data.users.filter((u) => u.email === ACCOUNT.jordan.email) } })
-  })
+  await demoAccountOnly(page)
   // On a 320 px phone the role takes two lines ("Every" above "role") beside the e-mail address.
   for (const width of [320, 360, 390]) {
     await page.setViewportSize({ width, height: 800 })
@@ -143,6 +273,31 @@ test('Team results’ item table fits down to a 320 px phone with all four colum
     // Items keep the table's 14 px and headers its 12 px.
     await expect(page.getByRole('rowheader', { name: /^Q06 / }).locator('span').first(), `${width} px`).toHaveCSS('font-size', '14px')
     await expect(company, `${width} px`).toHaveCSS('font-size', '12px')
+  }
+})
+
+test('Team results’ items for a team whose latest survey is not reportable fit a 360 px phone and scroll as a region on a 320 px one (K14)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  // Team LL's survey is below the privacy minimum in every quarter, so each item's team average is the 12 px note
+  // "Not reportable", whose "reportable" is wider than the column's own words.
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/teams/LL')
+    const table = page.getByRole('columnheader', { name: 'Company average', exact: true }).locator('xpath=ancestor::table[1]')
+    const notes = table.getByRole('cell', { name: 'Not reportable', exact: true })
+    await expect(notes, `${width} px`).toHaveCount(12)
+    await expect(notes.first().locator('span'), `${width} px`).toHaveCSS('font-size', '12px')
+    const box = table.locator('xpath=..')
+    const region = page.getByRole('region', { name: 'Item averages', exact: true })
+    if (width === 320) {
+      // Too wide for the card by a few pixels, so the box is the named region with a tab stop, fading where Company
+      // average waits (D137, D114).
+      await expect(region).toHaveAttribute('tabindex', '0')
+      await expect.poll(() => fade(region)).toBe('linear-gradient(to right, black, black calc(100% - 40px), transparent)')
+    } else {
+      expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth), `${width} px`).toBeLessThanOrEqual(1)
+      await expect(region, `${width} px`).toHaveCount(0)
+    }
   }
 })
 

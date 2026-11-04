@@ -168,6 +168,9 @@ export const tabPanelProps = (panelId: string, value: string, shown = true): { r
 /** How far an edge fade reaches: wider than the 24 px gap between tabs, so it always reaches a tab, never only empty space. */
 const FADE = 40
 
+/** How far the global focus ring reaches outside a control: its 2 px offset and its 2 px width (global.css). */
+const RING = 4
+
 /**
  * The mask that fades a sideways-scrolling box at each edge it can still scroll toward (`start`, `end`), using only
  * transparency. A column pinned at an edge (`pinned`, its width in px) stays whole: the fade falls just inside it, so
@@ -185,26 +188,60 @@ function edgeFade(start: boolean, end: boolean, pinned = { start: 0, end: 0 }): 
 const scrollEdges = (el: HTMLElement) => ({ start: el.scrollLeft > 1, end: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 })
 
 /**
+ * Scrolls a row so a link or tab in it shows its whole ring (E1): the fade's width and the ring's reach inside the nearer
+ * edge, or to the row's end, where nothing fades; one too wide for the space between the fades just inside the edge.
+ */
+function bringClear(row: HTMLElement, item: Element) {
+  const edges = row.getBoundingClientRect()
+  const at = item.getBoundingClientRect()
+  const margin = at.width + 2 * RING <= edges.width - 2 * FADE ? FADE : 0
+  const start = at.left - RING - edges.left - margin
+  const end = edges.right - at.right - RING - margin
+  if (start < 0) row.scrollLeft += start
+  else if (end < 0) row.scrollLeft -= end
+}
+
+/**
  * Fades a sideways-scrolling row at each edge it can still scroll toward, so items out of view show they are there.
- * Returns the style and a function to re-check after the content changes.
+ * A link or tab that takes keyboard focus keeps its whole ring (E1): the browsers leave one that already shows, even in
+ * part, where it is, under the fade or past the edge, so the row brings it clear (`bringClear`), and while one has focus
+ * no fade reaches its ring. Returns the style and a function to re-check after the content changes.
  */
 export function useEdgeFade(ref: { current: HTMLElement | null }): [CSSProperties | undefined, () => void] {
   const [edges, setEdges] = useState({ start: false, end: false })
   const update = useRef(() => {
     const el = ref.current
     if (!el) return
-    const { start, end } = scrollEdges(el)
+    let { start, end } = scrollEdges(el)
+    // No fade reaches the ring of a link or tab with keyboard focus.
+    const focused = el.querySelector(':focus-visible')
+    if (focused && focused === document.activeElement) {
+      const row = el.getBoundingClientRect()
+      const at = focused.getBoundingClientRect()
+      if (at.left - RING - row.left < FADE) start = false
+      if (row.right - at.right - RING < FADE) end = false
+    }
     setEdges((e) => (e.start === start && e.end === end ? e : { start, end }))
   }).current
   useEffect(() => {
     const el = ref.current
     if (!el) return
+    // Only keyboard focus scrolls the row: a pointer's focus leaves it where it is, so a click lands on what it aimed at.
+    const reveal = (e: FocusEvent) => {
+      const item = e.target as HTMLElement
+      if (item !== el && item.matches(':focus-visible')) bringClear(el, item)
+      update()
+    }
     update()
     el.addEventListener('scroll', update, { passive: true })
+    el.addEventListener('focusin', reveal)
+    el.addEventListener('focusout', update)
     const resized = new ResizeObserver(update)
     resized.observe(el)
     return () => {
       el.removeEventListener('scroll', update)
+      el.removeEventListener('focusin', reveal)
+      el.removeEventListener('focusout', update)
       resized.disconnect()
     }
   }, [ref, update])
@@ -252,9 +289,10 @@ export function ScrollRegion({ label, className, frame, fade = true, children }:
     }
   }, [])
   return (
-    // The ring is the global focus ring's 2 px of brand green, shown only while the box is a tab stop and has keyboard
-    // focus, never while a control in the table has it. The frame keeps it above the pinned columns.
-    <div className={cx('relative isolate after:pointer-events-none after:absolute after:inset-0 after:z-10 after:hidden after:outline-2 after:-outline-offset-2 after:outline-brand has-[>[tabindex]:focus-visible]:after:block', frame)}>
+    // The ring is the global focus ring's 2 px of brand green, shown whenever the box itself has keyboard focus, never
+    // while a control in the table has it: as a tab stop, and as a box a pixel too narrow to be one, which Chromium's and
+    // Firefox's Tab still reach, since it scrolls. The frame keeps it above the pinned columns.
+    <div className={cx('relative isolate after:pointer-events-none after:absolute after:inset-0 after:z-10 after:hidden after:outline-2 after:-outline-offset-2 after:outline-brand has-[>:focus-visible]:after:block', frame)}>
       <div
         ref={ref}
         tabIndex={view.scrolls ? 0 : undefined}
@@ -330,7 +368,8 @@ const TAB_KEYS: Record<string, (from: number, last: number) => number> = {
  * WAI-ARIA tabs (R-17): the chosen tab is the list's one tab stop; Left and Right (wrapping), Home and End move to
  * another tab and choose it. With panelId, every tab controls the panel marked with tabPanelProps. The tabs stay on one
  * line over the rule; where they do not fit (phones) the list scrolls sideways like the main navigation, keeping the
- * chosen tab in view, and its 4 px inner margin keeps focus outlines whole.
+ * chosen tab in view, and its 4 px inner margin keeps focus outlines whole. Firefox's Tab also stops on a list that
+ * scrolls: its ring is drawn inside that margin, and the fade, which would hide it, steps aside meanwhile (E1).
  */
 export function Tabs<T extends string>({ value, onChange, options, label, panelId }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[]; label: string; panelId?: string }) {
   const listRef = useRef<HTMLDivElement>(null)
@@ -338,10 +377,14 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
   const [fade, updateFade] = useEdgeFade(listRef)
   const widths = options.map((o) => `${o.label}${o.count ?? ''}`).join('|')
   // Only the list moves, never the page, and only when another tab is chosen: a count changing keeps the reader's scroll.
+  // A tab kept in the address is drawn as chosen a moment after its key, so focus may already be on another tab, which
+  // stays clear of the fade (E1).
   useEffect(() => {
     const list = listRef.current
     const tab = list?.querySelector<HTMLElement>('[aria-selected="true"]')
     if (list && tab && list.scrollWidth > list.clientWidth) list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2
+    const focused = list?.querySelector(':focus-visible')
+    if (list && focused) bringClear(list, focused)
     updateFade()
   }, [value, updateFade])
   useEffect(updateFade, [widths, updateFade])
@@ -367,7 +410,7 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
       aria-label={label}
       onKeyDown={onKeyDown}
       style={fade}
-      className="relative -m-1 flex gap-6 overflow-x-auto bg-[image:linear-gradient(var(--color-line),var(--color-line))] bg-[length:100%_1px] bg-bottom bg-no-repeat bg-origin-content bg-clip-content p-1 [scrollbar-width:none]"
+      className="relative -m-1 flex gap-6 overflow-x-auto bg-[image:linear-gradient(var(--color-line),var(--color-line))] bg-[length:100%_1px] bg-bottom bg-no-repeat bg-origin-content bg-clip-content p-1 [scrollbar-width:none] focus-visible:-outline-offset-2 focus-visible:mask-none!"
     >
       {options.map((o, i) => (
         <button

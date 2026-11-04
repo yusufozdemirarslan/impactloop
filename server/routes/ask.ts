@@ -8,13 +8,14 @@ import type { AiStatusDto, ReviewOutcome } from '../../shared/api'
 import { ITEM_IDS, OUTCOME_IDS, OWNERS } from '../../shared/domain'
 import { requireRole } from '../auth'
 import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
-import { askerView, correctionsFor, currentAnswer, earlierQuestions, rechecked, retractedTurn, visibleTurn, withModes } from '../agent/history'
+import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, rechecked, retractedTurn, visibleTurn, withModes } from '../agent/history'
 import { LlmError } from '../agent/llm'
 import { MeteredLlm } from '../agent/metered'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { changeSession, recordMetric, verdictView } from '../services/metrics'
 import { modesOf } from './read'
+import { dueBy, onAppDate } from './review'
 
 export function askRoutes(s: Services) {
   const r = Router()
@@ -61,7 +62,7 @@ export function askRoutes(s: Services) {
     const earlier = earlierQuestions(rows)
     const byId = new Map<string, { id: string; title: string; questions: number }>()
     for (const q of rows) {
-      if (!visibleTurn(q.question, rechecked(currentAnswer(q, corrections)), view, earlier.get(q.id))) continue
+      if (!visibleTurn(q.question, rechecked(currentAnswer(q, corrections), q.question, earlier.get(q.id)), view, earlier.get(q.id))) continue
       const c = byId.get(q.conversationId) ?? { id: q.conversationId, title: q.question, questions: 0 }
       // Newest first, so the title ends as the first question the role may see.
       c.title = q.question
@@ -72,18 +73,26 @@ export function askRoutes(s: Services) {
   })
 
   // One conversation, oldest turn first, as the asker may see it now: the active role's scope (PRD Section 4), reviewer
-  // corrections and retractions (FR-23), the reviewer modes in force (FR-24), today's direction check (FR-21), and the
-  // asker's own rating and flag (FR-22). A retracted turn keeps its question and loses its answer, so the withdrawn answer
-  // never reaches the browser again.
+  // corrections and retractions (FR-23), the reviewer modes in force (FR-24), today's direction and figure checks (FR-21),
+  // and the asker's own rating and flag (FR-22). A retracted turn keeps its question and loses its answer, so the
+  // withdrawn answer never reaches the browser again.
   r.get('/ask/history', askers, reads, async (req, res) => {
     const user = userOf(req)
     const conversationId = String(req.query.conversationId ?? '')
-    const view = askerView(await s.data.engine(), user, await s.scope(user))
+    const engine = await s.data.engine()
+    const view = askerView(engine, user, await s.scope(user))
     const modes = await modesOf(s)
     const rows = (await s.db.agentQuery.findMany({ where: { userId: user.id, conversationId }, include: { feedback: { where: { userId: user.id } }, review: { select: { status: true, reviewNote: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20 })).reverse()
     const corrections = await correctionsFor(s, rows)
     const earlier = earlierQuestions(rows)
-    const shown = rows.map((q) => ({ q, a: rechecked(currentAnswer(q, corrections)) })).filter(({ q, a }) => visibleTurn(q.question, a, view, earlier.get(q.id)))
+    const shown = rows.map((q) => ({ q, a: rechecked(currentAnswer(q, corrections), q.question, earlier.get(q.id)) })).filter(({ q, a }) => visibleTurn(q.question, a, view, earlier.get(q.id)))
+    // A turn whose AI explanation fails today's direction check reopens rule-based only, saying a reviewer will look at
+    // it, so it goes to review as a new rule-based-only answer does (FR-23): once, while no review covers its stored
+    // answer, which a copy served from storage shares.
+    for (const { q } of shown.filter(({ q }) => !q.retracted && !q.review && directionFails(currentAnswer(q, corrections)))) {
+      if (await s.db.reviewItem.count({ where: { query: { cacheKey: q.cacheKey } } })) continue
+      await s.db.reviewItem.upsert({ where: { queryId: q.id }, update: {}, create: { queryId: q.id, reason: 'Rule-based only', dueBy: dueBy(engine.currentDate), receivedAt: onAppDate(engine.currentDate) } })
+    }
     res.json({
       conversationId,
       turns: shown.map(({ q, a }) => ({

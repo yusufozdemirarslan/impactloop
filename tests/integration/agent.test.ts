@@ -359,11 +359,19 @@ describe('FR-19 consistent, grounded answers and the query log', () => {
     const row = await storedQuery(first.json.id)
     await app.db.agentQuery.update({ where: { id: row.id }, data: { answer: JSON.stringify({ ...JSON.parse(row.answer), explanation: wrong }) } })
 
-    // Reopened, it shows the rule-based explanation with the answer check's note, and nothing stored changes.
+    // Reopened, it shows the rule-based explanation with the answer check's note, and the answer stored is unchanged.
+    expect(await reviewItemOf(first.json.id)).toBeNull()
     const reopened = (await c.managerD.get(`/api/ask/history?conversationId=${first.json.conversationId}`)).json
     expect(reopened.turns).toHaveLength(1)
     expect(reopened.turns[0]).toMatchObject({ explanation: ruleBased, explanationSource: 'rule-based', checkStatus: 'rule-based-only', notes: [RULE_BASED_NOTE] })
     expect(await storedQuery(first.json.id)).toMatchObject({ checkStatus: 'passed', answer: JSON.stringify({ ...JSON.parse(row.answer), explanation: wrong }) })
+    // As the note says, a reviewer will look at it: it goes to review once, as a new rule-based-only answer does (FR-23),
+    // and the queue shows it as the asker reads it, with what the check found.
+    expect(await reviewItemOf(first.json.id)).toMatchObject({ reason: 'Rule-based only', status: 'Open' })
+    await c.managerD.get(`/api/ask/history?conversationId=${first.json.conversationId}`)
+    expect(await app.db.reviewItem.count({ where: { query: { cacheKey: row.cacheKey } } })).toBe(1)
+    const queued = (await c.reviewer.get('/api/review')).json.items.find((i: { query: { id: number } }) => i.query.id === first.json.id)
+    expect(queued).toMatchObject({ reason: 'Rule-based only', status: 'Open', query: { checkStatus: 'rule-based-only', explanation: ruleBased, checkNotes: ['Says voluntary turnover fell, but the analysis shows it rose (+78.0 pp).'] } })
     // A follow-up gives the AI the rule-based explanation as the earlier turn, never the wrong one.
     script = scripted({ answer: { answer_type: 'general', explanation: 'Similar teams share the function and size of the team.' } })
     const follow = await ask(c.managerD, 'Which teams was it compared with?', 0.99, first.json.conversationId)
@@ -379,6 +387,31 @@ describe('FR-19 consistent, grounded answers and the query log', () => {
     const third = await ask(c.managerD, q)
     expect(third.calls).toHaveLength(0)
     expect(third.json).toMatchObject({ fromCache: true, explanation: right })
+  })
+
+  it('reopens with its default wording, and never serves again, a stored decline whose words hold a figure from nowhere (D133)', async () => {
+    const words = { decline_reason: 'ImpactLoop never names the people who left a team.', alternative: 'Ask about an intervention on one of your teams.' }
+    const decline = scripted({ answer: { answer_type: 'decline', restatement: 'You asked who left Team D.', explanation: 'ImpactLoop shows team-level results only.', ...words } })
+    script = decline
+    const q = 'Who left Team D last quarter?'
+    const first = await ask(c.managerD, q)
+    expect(first.json).toMatchObject({ answerType: 'decline', checkStatus: 'passed', decline: { reason: words.decline_reason, alternative: words.alternative } })
+    // As a decline stored before its words were checked for figures (RV-06 b): its reason gives a count from nowhere.
+    const row = await storedQuery(first.json.id)
+    const unchecked = { ...JSON.parse(row.answer), decline: { reason: 'ImpactLoop never names the 23 people who left Team D.', alternative: words.alternative } }
+    await app.db.agentQuery.update({ where: { id: row.id }, data: { answer: JSON.stringify(unchecked) } })
+
+    // Reopened, the reason shows its default wording and the alternative stays; the answer stored is unchanged.
+    const reopened = (await c.managerD.get(`/api/ask/history?conversationId=${first.json.conversationId}`)).json
+    expect(reopened.turns[0]).toMatchObject({ answerType: 'decline', checkStatus: 'passed', decline: { reason: 'ImpactLoop cannot answer that.', alternative: words.alternative } })
+    expect((await storedQuery(first.json.id)).answer).toBe(JSON.stringify(unchecked))
+    // Asked again, it is answered afresh instead of served from storage (FR-19), and the fresh answer is then served.
+    const again = await ask(c.managerD, q)
+    expect(again.calls.length).toBeGreaterThan(0)
+    expect(again.json).toMatchObject({ fromCache: false, decline: { reason: words.decline_reason } })
+    const third = await ask(c.managerD, q)
+    expect(third.calls).toHaveLength(0)
+    expect(third.json).toMatchObject({ fromCache: true, decline: { reason: words.decline_reason } })
   })
 })
 

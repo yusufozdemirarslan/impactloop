@@ -42,7 +42,9 @@ export function collectNumbers(value: unknown, out = new Set<number>()): Set<num
 
 /**
  * The numbers in an explanation, each with whether it was written with a sign ("−78", "+0.46"). A hyphen between two
- * figures ("11.7-144.3") is a range dash, not a minus sign.
+ * figures ("11.7-144.3") is a range dash, not a minus sign. A date's day is no figure, written after its month ("January
+ * 8, 2026") or before it ("12 January"), and a month with its year ("January 2026") is a date, not a day followed by the
+ * year's last two digits.
  */
 function numbersIn(text: string) {
   const stripped = text
@@ -50,7 +52,8 @@ function numbersIn(text: string) {
     .replace(/\bQ[1-4]\s+'?\d{2,4}\b/g, ' ')
     .replace(/\b\d{4}Q[1-4]\b/g, ' ')
     .replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
-    .replace(new RegExp(`\\b(?:${MONTHS})\\.?\\s+\\d{1,2}(?:,\\s*\\d{4})?`, 'g'), ' ')
+    .replace(new RegExp(`\\b(?:${MONTHS})\\.?\\s+\\d{1,2}(?!\\d)(?:,\\s*\\d{4})?`, 'g'), ' ')
+    .replace(new RegExp(`(?<![\\d.,])\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:${MONTHS})\\b`, 'g'), ' ')
     .replace(/\b(?:19|20)\d{2}\b/g, ' ')
     .replace(/\bIL-\d+\b/g, ' ')
     .replace(/\bTier\s+[1-3]\b/gi, ' ')

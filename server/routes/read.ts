@@ -84,7 +84,7 @@ async function visibleNotices(s: Services, user: AuthUser) {
   const view = turns.length ? askerView(await s.data.engine(), user, scope) : null
   const corrections = await correctionsFor(s, turns)
   const earlier = earlierQuestions(turns)
-  const visible = new Map(turns.map((q) => [q.id, !!view && visibleTurn(q.question, rechecked(currentAnswer(q, corrections)), view, earlier.get(q.id))]))
+  const visible = new Map(turns.map((q) => [q.id, !!view && visibleTurn(q.question, rechecked(currentAnswer(q, corrections), q.question, earlier.get(q.id)), view, earlier.get(q.id))]))
   return all
     .filter((n) => {
       const id = ivOf(n.link)

@@ -13,7 +13,7 @@ import { dueBy, onAppDate } from '../routes/review'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
 import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, numbersWritten, outsideScope, teamsNamed, unlistedNumbers } from './check'
-import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, rechecked, RULE_BASED_NOTE, visibleTurn, withModes } from './history'
+import { askerView, CLARIFY_DEFAULT, correctionsFor, currentAnswer, DECLINE_DEFAULTS, directionFails, earlierQuestions, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, rechecked, RULE_BASED_NOTE, visibleTurn, withModes, wordsFail } from './history'
 import { MeteredLlm } from './metered'
 import { LlmError, type ChatMessage } from './llm'
 import { PROMPT_VERSION, REVIEW_PROMPT, REWRITE_PROMPT, systemPrompt } from './prompt'
@@ -47,10 +47,6 @@ export class AskError extends Error {
 }
 
 const MAX_ROUNDS = 6
-/** A decline's words when the model gives none, or gives ones that fail the answer check (RV-06 b). */
-const DECLINE_DEFAULTS = { reason: 'ImpactLoop cannot answer that.', alternative: 'Ask about an intervention on one of your teams.' }
-/** A clarifying question when neither the model's question nor its explanation can be shown (RV-06 b). */
-const CLARIFY_DEFAULT = 'Which team and intervention do you mean?'
 
 /** What the browser gets: the stored answer without the answer check's internal lists (kept for reviewers). */
 export function publicAnswer<T extends object>(answer: T): Omit<T, 'allowedNumbers' | 'allowedTeams'> {
@@ -86,7 +82,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const corrections = await correctionsFor(s, latest)
   const view = askerView(engine, user, scope)
   const earlier = earlierQuestions(latest)
-  const history = latest.map((h) => ({ question: h.question, answerType: h.answerType, answer: rechecked(currentAnswer(h, corrections)) })).filter((h, i) => visibleTurn(h.question, h.answer, view, earlier.get(latest[i].id)))
+  const history = latest.map((h) => ({ question: h.question, answerType: h.answerType, answer: rechecked(currentAnswer(h, corrections), h.question, earlier.get(h.id)) })).filter((h, i) => visibleTurn(h.question, h.answer, view, earlier.get(latest[i].id)))
   const historyKey = history.map((h) => `${normalizeQuestion(h.question)}>${(h.answer.verdicts ?? []).map((v) => v.interventionId).join(',')}`).join('|')
   const cacheKey = createHash('sha256')
     .update([normalizeQuestion(q), [...scope.teamIds].sort().join(','), user.role, st.dataRevision, PROMPT_VERSION, historyKey].join('#'))
@@ -102,10 +98,12 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   if (s.llm instanceof MeteredLlm && (await s.llm.status()).paused) throw new AskError(503, ASK_PAUSED.limit, 'AI_UNAVAILABLE')
 
   // FR-19: the same question, access and data return the stored answer. One stored before the check read every word an
-  // answer shows (D122) is served again only while those words pass it, and one with an AI-written explanation only while
-  // that passes today's direction check (D82, D123); otherwise it is answered afresh (D130).
+  // answer shows (D122) is served again only while those words pass it, one with an AI-written explanation only while
+  // that passes today's direction check (D82, D123), and a decline or a clarifying question only while its words pass
+  // today's figure check (D133); otherwise it is answered afresh (D130).
   const stored = await s.db.agentQuery.findFirst({ where: { cacheKey, fromCache: false, retracted: false, checkStatus: { not: 'withheld' } }, orderBy: { createdAt: 'desc' } })
-  const reusable = (a: ReturnType<typeof currentAnswer>) => ![a.restatement, a.explanation, a.decline?.reason, a.decline?.alternative, a.clarifyingQuestion].flatMap(outside).length && !directionFails(a)
+  const reusable = (a: ReturnType<typeof currentAnswer>) =>
+    ![a.restatement, a.explanation, a.decline?.reason, a.decline?.alternative, a.clarifyingQuestion].flatMap(outside).length && !directionFails(a) && !wordsFail(a, q, history.map((h) => h.question))
   if (stored && reusable(currentAnswer(stored))) {
     // A reviewer's correction travels with every copy, so the copy also reopens corrected (FR-23).
     const answer = currentAnswer(stored)

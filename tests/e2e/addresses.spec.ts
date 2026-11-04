@@ -63,7 +63,7 @@ test('Playbook keeps its function and intended outcome through a type’s interv
   const disputes = page.getByRole('tab', { name: 'Card disputes and fraud' })
   await disputes.click()
   const outcome = page.getByLabel('Intended outcome')
-  // The value the option holds, from the choice itself: until the address takes it, the field still shows the old one.
+  // The value the option holds, as the choice returns it.
   const [chosen] = await outcome.selectOption({ index: 1 })
   await expect.poll(() => query(page)).toEqual({ fn: 'Card disputes and fraud', outcome: chosen })
   await page.getByRole('link', { name: /^View interventions: / }).first().click()
@@ -117,6 +117,80 @@ test('a value a screen does not offer reads as its default and leaves the addres
     await page.goto(path)
     await expect.poll(() => query(page), path).toEqual(kept)
   }
+})
+
+/**
+ * Chooses `option` in the select named `name` as a reader does, and reads in the same turn of the browser what the select
+ * shows, the address, and whether the page still holds as many of `listed` as before: the router draws the address the
+ * choice wrote a moment later, in a transition, so until then the screen lists what it did before the choice.
+ */
+const chooseNow = (page: Page, name: string, option: string, listed: string) =>
+  page.getByRole('combobox', { name, exact: true }).evaluate(
+    (select: HTMLSelectElement, { option, listed }) => {
+      const before = document.querySelectorAll(listed).length
+      select.value = option
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+      return { shown: select.value, query: Object.fromEntries(new URLSearchParams(location.search)), undrawn: document.querySelectorAll(listed).length === before }
+    },
+    { option, listed },
+  )
+
+test('a select kept in the address shows the value chosen at once, before the router draws the address, and a link or Back still wins (N2)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  // The Playbook's results for the chosen outcome wait until the test lets them through.
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(
+    (url) => url.pathname === '/api/playbook' && url.searchParams.get('outcome') === 'turnover',
+    async (route) => {
+      await held
+      await route.continue()
+    },
+  )
+  // Interventions reads its own address; Team results and the Playbook read theirs through useUrlChoice.
+  for (const [path, name, option, key, listed] of [
+    ['/interventions', 'Intervention type', 'Coaching', 'type', 'main tbody tr'],
+    ['/teams', 'Function', 'Card disputes and fraud', 'fn', 'main a[href^="/teams/"]'],
+    ['/playbook', 'Intended outcome', 'turnover', 'outcome', 'main [aria-busy="true"]'],
+  ] as const) {
+    await page.goto(path)
+    const select = page.getByRole('combobox', { name, exact: true })
+    await expect(select, path).toHaveValue('all')
+    // The address holds the choice and the screen has not drawn it yet, but the select already shows it.
+    expect(await chooseNow(page, name, option, listed), path).toEqual({ shown: option, query: { [key]: option }, undrawn: true })
+    await expect(select, path).toHaveValue(option)
+  }
+  // Drawn, the Playbook loads the chosen outcome's results, and the select keeps the choice meanwhile.
+  const results = page.getByRole('tabpanel', { name: 'Customer service' })
+  await expect(results).toHaveAttribute('aria-busy', 'true')
+  await expect(page.getByRole('combobox', { name: 'Intended outcome', exact: true })).toHaveValue('turnover')
+  release()
+  await expect(results).not.toHaveAttribute('aria-busy')
+
+  const type = page.getByRole('combobox', { name: 'Intervention type', exact: true })
+  // A link that changes the address while a choice waits to be drawn wins: the main navigation's Interventions, followed in
+  // the same turn as the choice.
+  await page.goto('/interventions?type=Coaching')
+  await expect(type).toHaveValue('Coaching')
+  await type.evaluate((select: HTMLSelectElement) => {
+    select.value = 'Weekly one-on-ones'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    document.querySelector<HTMLAnchorElement>('nav[aria-label="Main"] a[href="/interventions"]')!.click()
+  })
+  await expect(page).toHaveURL(/\/interventions$/)
+  await expect(type).toHaveValue('all')
+  // So does Back, pressed in the same turn as a choice, to an address whose type reads as the one shown before it.
+  await page.goto('/interventions?result=Meaningful%20improvement')
+  await nav(page, 'Interventions').click()
+  await expect(page).toHaveURL(/\/interventions$/)
+  await type.evaluate((select: HTMLSelectElement) => {
+    select.value = 'Coaching'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    history.back()
+  })
+  await expect(page).toHaveURL(/\/interventions\?result=Meaningful(\+|%20)improvement$/)
+  await expect(page.getByRole('combobox', { name: 'Result', exact: true })).toHaveValue('Meaningful improvement')
+  await expect(type).toHaveValue('all')
 })
 
 test('a chosen tab survives a reload on the review queue and the Data guide', async ({ page }) => {

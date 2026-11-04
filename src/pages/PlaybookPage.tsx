@@ -38,6 +38,7 @@ export default function PlaybookPage() {
               onChange={setOutcome}
               options={[{ value: 'all', label: 'All intended outcomes' }, ...meta.outcomes.map((o) => ({ value: o.id, label: o.intendedOutcome }))]}
               className="w-full sm:w-64"
+              inAddress
             />
           }
         />

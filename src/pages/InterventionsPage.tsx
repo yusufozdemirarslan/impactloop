@@ -152,10 +152,11 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                   onChange={(v) => filter('result', v)}
                   options={[{ value: 'all', label: 'All results' }, ...VERDICT_LABELS.map((l) => ({ value: l, label: l }))]}
                   className="w-full sm:w-56"
+                  inAddress
                 />
               )}
               {isHrbp && (
-                <Select label="Unit" value={unit} onChange={(v) => filter('unit', v)} options={[{ value: 'all', label: 'All units' }, ...units.map((u) => ({ value: u, label: u }))]} className="w-full sm:w-48" />
+                <Select label="Unit" value={unit} onChange={(v) => filter('unit', v)} options={[{ value: 'all', label: 'All units' }, ...units.map((u) => ({ value: u, label: u }))]} className="w-full sm:w-48" inAddress />
               )}
               <Select
                 label="Intervention type"
@@ -163,6 +164,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                 onChange={(v) => filter('type', v)}
                 options={[{ value: 'all', label: 'All types' }, ...types.map((t) => ({ value: t, label: t }))]}
                 className="w-full sm:w-56"
+                inAddress
               />
             </div>
           </div>

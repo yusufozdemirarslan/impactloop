@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { ChevronRight, EyeOff, Search } from 'lucide-react'
+import { useShownChoice } from '../../lib/urlState'
 
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 
@@ -398,7 +399,11 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
   )
 }
 
-/** A labeled select; with autoFocus it takes focus when it appears, as the first field of a panel that has just opened. */
+/**
+ * A labeled select; with autoFocus it takes focus when it appears, as the first field of a panel that has just opened.
+ * `inAddress` marks one whose value is kept in the address: a choice shows at once, before the router draws the address
+ * it wrote (N2, useShownChoice).
+ */
 export function Select({
   label,
   value,
@@ -406,6 +411,7 @@ export function Select({
   options,
   className,
   autoFocus,
+  inAddress = false,
 }: {
   label: string
   value: string
@@ -413,14 +419,19 @@ export function Select({
   options: { value: string; label: string }[]
   className?: string
   autoFocus?: boolean
+  inAddress?: boolean
 }) {
+  const [chosen, choose] = useShownChoice(value, options.map((o) => o.value))
   return (
     <label className={cx('flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft', className)}>
       {label}
       <select
-        value={value}
+        value={inAddress ? chosen : value}
         autoFocus={autoFocus}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          if (inAddress) choose(e.target.value)
+          onChange(e.target.value)
+        }}
         className="h-11 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand sm:h-10 sm:text-sm"
       >
         {options.map((o) => (

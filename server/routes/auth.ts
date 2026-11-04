@@ -39,9 +39,10 @@ export function authRoutes(s: Services, passport: AppPassport) {
     const id = req.user?.id ?? null
     req.logout((e) => {
       if (e) return next(e)
-      req.session.destroy(() => {
+      req.session.destroy(async () => {
         res.clearCookie('impactloop.sid')
-        if (id) void s.audit(id, 'sign-out')
+        // Written before the reply: a serverless instance can be frozen as soon as the response is sent.
+        if (id) await s.audit(id, 'sign-out').catch(() => undefined)
         res.status(204).end()
       })
     })

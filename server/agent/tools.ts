@@ -229,8 +229,9 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
     }
     case 'search_library': {
       const words = norm(String(args.query ?? '')).split(' ').filter((w) => w.length > 2)
-      const entries = await ctx.s.db.libraryEntry.findMany()
-      const items = await ctx.s.db.gallupItem.findMany()
+      // In id order, as SQLite returned them: on equal scores, the order decides which entries and items the model sees.
+      const entries = await ctx.s.db.libraryEntry.findMany({ orderBy: { id: 'asc' } })
+      const items = await ctx.s.db.gallupItem.findMany({ orderBy: { id: 'asc' } })
       const score = (text: string) => words.filter((w) => norm(text).includes(w)).length
       return {
         entries: entries

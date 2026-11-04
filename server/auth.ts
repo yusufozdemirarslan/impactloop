@@ -1,5 +1,5 @@
-// Authentication: Passport local strategy with bcrypt hashes, sessions in SQLite through
-// express-session (httpOnly, SameSite=Strict, 8-hour expiry), and server-side role guards.
+// Authentication: Passport local strategy with bcrypt hashes, sessions in the database through
+// express-session (httpOnly, SameSite=Strict, 8-hour expiry), so every server instance shares them, and server-side role guards.
 import bcrypt from 'bcryptjs'
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
 import session from 'express-session'

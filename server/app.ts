@@ -44,6 +44,34 @@ export function securityHeaders(mode: Mode, https: boolean): HelmetOptions {
   return { contentSecurityPolicy: mode === 'prod' ? { directives: { upgradeInsecureRequests: https ? [] : null } } : false, crossOriginEmbedderPolicy: false }
 }
 
+/**
+ * PostgreSQL text cannot hold the NUL character (SQLite stored it), so it is taken out of a JSON body before any route
+ * reads it: what people type is stored as it shows, instead of failing with a server error. The walk keeps its own list
+ * of what is left to visit rather than calling itself, so no depth of nesting can exhaust the stack, and it defines each
+ * key as the body's own property, as JSON.parse does, so a "__proto__" key stays a plain key.
+ */
+export function withoutNul(value: unknown): unknown {
+  const clean = (s: string) => (s.includes('\0') ? s.replaceAll('\0', '') : s)
+  if (typeof value === 'string') return clean(value)
+  if (!value || typeof value !== 'object') return value
+  const copy = (v: object): Record<string, unknown> | unknown[] => (Array.isArray(v) ? [] : {})
+  const root = copy(value)
+  const pending: [object, Record<string, unknown> | unknown[]][] = [[value, root]]
+  while (pending.length) {
+    const [from, to] = pending.pop()!
+    for (const [k, v] of Object.entries(from)) {
+      let out: unknown = v
+      if (typeof v === 'string') out = clean(v)
+      else if (v && typeof v === 'object') pending.push([v, (out = copy(v)) as Record<string, unknown> | unknown[]])
+      Object.defineProperty(to, Array.isArray(to) ? k : clean(k), { value: out, enumerable: true, writable: true, configurable: true })
+    }
+  }
+  return root
+}
+
+/** Request bodies whose JSON text holds an escaped NUL (\u0000): only these need withoutNul. */
+const bodiesWithNul = new WeakSet<object>()
+
 /** CSRF defence on top of SameSite=Strict cookies: same-origin writes with JSON bodies only. */
 function sameOriginJson(req: Request, res: Response, next: NextFunction) {
   if (!WRITE_METHODS.has(req.method)) return next()
@@ -71,8 +99,29 @@ export async function createApp(opts: AppOptions) {
   const https = cfg.appEnv === 'production' && process.env.COOKIE_SECURE !== 'false'
   const app = express()
   app.disable('x-powered-by')
+  // On Vercel the platform's proxy ends HTTPS and sets X-Forwarded-Proto and X-Forwarded-For, replacing any a client
+  // sent: trusting that one hop marks HTTPS requests secure, so the Secure session cookie is set, and makes req.ip the
+  // visitor's address for the sign-in limits. Elsewhere nothing is trusted, so a client cannot pick its own address.
+  if (process.env.VERCEL) app.set('trust proxy', 1)
   app.use(helmet(securityHeaders(mode, https)))
-  app.use(express.json({ limit: '64kb' }))
+  // Healthy only while the database answers: deployments, monitors and the test servers' start-up wait on it. It comes
+  // before the session, so a caller's cookie never changes the answer and a probe never reads or renews a session.
+  app.get('/api/health', async (_req, res) => {
+    res.set('Cache-Control', 'no-store')
+    try {
+      await db.$queryRaw`SELECT 1`
+      res.json({ ok: true })
+    } catch {
+      res.status(503).json({ ok: false, error: 'The database is not reachable.' })
+    }
+  })
+  // A NUL character in an API address (%00) cannot reach a PostgreSQL query either.
+  app.use('/api', (req, res, next) => (/%00/i.test(req.originalUrl) ? void res.status(400).json({ error: 'The request could not be read.' }) : next()))
+  app.use(express.json({ limit: '64kb', verify: (req, _res, buf) => void (buf.includes('\\u0000') && bodiesWithNul.add(req)) }))
+  app.use((req, _res, next) => {
+    if (bodiesWithNul.has(req) && req.body && typeof req.body === 'object') req.body = withoutNul(req.body)
+    next()
+  })
   app.use(
     session({
       name: 'impactloop.sid',
@@ -88,7 +137,6 @@ export async function createApp(opts: AppOptions) {
   app.use(passport.initialize())
   app.use(passport.session())
 
-  app.get('/api/health', (_req, res) => void res.json({ ok: true }))
   app.use('/api', sameOriginJson)
   app.use('/api/auth', authRoutes(services, passport))
   app.use('/api', readRoutes(services), writeRoutes(services), reviewRoutes(services), adminRoutes(services), summaryRoutes(services), askRoutes(services), metricRoutes(services))

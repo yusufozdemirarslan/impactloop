@@ -1,6 +1,6 @@
-// Loads the committed synthetic data and reference content into SQLite. Every CSV passes the
+// Loads the committed synthetic data and reference content into the database. Every CSV passes the
 // same data-contract checks as a quarterly load (FR-16) before anything is written.
-// Outside tests and production it also adds one approved example leadership summary (R-08).
+// Under the development seed profile it also adds one approved example leadership summary (R-08).
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { RULE_VERSION } from '../../shared/domain'

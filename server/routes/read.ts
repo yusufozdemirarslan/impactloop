@@ -226,7 +226,9 @@ export function readRoutes(s: Services) {
     const engine = await s.data.engine()
     const scope = await s.scope(userOf(req))
     const rows = interventionList(engine, scope.teamIds)
-    const db = await s.db.checkIn.findMany({ where: { interventionId: { in: rows.map((x) => x.id) } }, orderBy: [{ dueDate: 'asc' }] })
+    // Same-day check-ins in the order SQLite gave them (its interventionId, number index), which ids follow only until a
+    // corrected schedule re-creates check-ins; the history keeps this order through its stable sort.
+    const db = await s.db.checkIn.findMany({ where: { interventionId: { in: rows.map((x) => x.id) } }, orderBy: [{ dueDate: 'asc' }, { interventionId: 'asc' }, { number: 'asc' }] })
     const byIv = new Map(rows.map((x) => [x.id, x]))
     const dto = (c: (typeof db)[number]) => {
       const iv = byIv.get(c.interventionId)!
@@ -258,8 +260,8 @@ export function readRoutes(s: Services) {
   r.get('/playbook', requireRole('hrbp', 'manager', 'reviewer'), async (req, res) => {
     const engine = await s.data.engine()
     const outcome = typeof req.query.outcome === 'string' ? req.query.outcome : 'all'
-    const withdrawn = await s.db.playbookWithdrawal.findMany()
-    const menu = await s.db.menuOption.findMany({ orderBy: { sortOrder: 'asc' } })
+    const withdrawn = await s.db.playbookWithdrawal.findMany({ orderBy: { id: 'asc' } })
+    const menu = await s.db.menuOption.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] })
     const modes = await modesOf(s)
     const cells = playbook(engine, outcome, withdrawn, await s.menuTypes())
     res.json({
@@ -275,7 +277,7 @@ export function readRoutes(s: Services) {
   r.get('/library', requireRole(), async (_req, res) => {
     const entries = await s.db.libraryEntry.findMany({ orderBy: { sortOrder: 'asc' } })
     const items = await s.db.gallupItem.findMany({ orderBy: { sortOrder: 'asc' } })
-    const menu = await s.db.menuOption.findMany({ where: { status: 'Active' }, orderBy: { sortOrder: 'asc' } })
+    const menu = await s.db.menuOption.findMany({ where: { status: 'Active' }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] })
     const gallup = JSON.parse((await s.db.referenceDoc.findUniqueOrThrow({ where: { key: 'gallup' } })).content)
     res.json({
       entries,

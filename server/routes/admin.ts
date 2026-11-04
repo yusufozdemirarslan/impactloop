@@ -13,7 +13,7 @@ export function adminRoutes(s: Services) {
   const admin = requireRole('admin')
 
   r.get('/admin/users', admin, async (_req, res) => {
-    const users = await s.db.user.findMany({ include: { units: true, teams: true }, orderBy: [{ role: 'asc' }, { name: 'asc' }] })
+    const users = await s.db.user.findMany({ include: { units: { orderBy: { unitId: 'asc' } }, teams: { orderBy: { teamId: 'asc' } } }, orderBy: [{ role: 'asc' }, { name: 'asc' }, { id: 'asc' }] })
     const units = await s.db.unit.findMany({ orderBy: { name: 'asc' } })
     const teams = await s.db.team.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, unitId: true } })
     res.json({

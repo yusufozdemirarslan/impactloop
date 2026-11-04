@@ -1,4 +1,4 @@
-// Inputs to the analysis engine. The server builds them from SQLite; the data generator
+// Inputs to the analysis engine. The server builds them from the database; the data generator
 // builds them in memory, so both run exactly the same rules.
 import type { FunctionName, ItemId } from '../../shared/domain'
 

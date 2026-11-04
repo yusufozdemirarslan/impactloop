@@ -109,7 +109,11 @@ export async function addNextQuarter(s: Services, userId: number, dirOverride?: 
  */
 export const RESET_REMOVES = ['quarter', 'logged', 'summary'] as const satisfies readonly NoticeKind[]
 
-/** Restores the original data, with the example leadership summary outside tests (R-08). Keeps accounts, the risk register, test reports and audit logs. */
+/**
+ * Restores the original data, with the example leadership summary where the seed profile has it (R-08; SEED_PROFILE,
+ * server/env.ts). Keeps accounts, the risk register, test reports and audit logs. The revision moves again once the data
+ * is back, so a server instance that read the tables halfway through the reseed rebuilds its engine.
+ */
 export async function resetData(s: Services, userId: number) {
   await s.db.$transaction(async (tx) => {
     await tx.checkIn.deleteMany()
@@ -126,7 +130,8 @@ export async function resetData(s: Services, userId: number) {
   })
   await seedMenu(s.db)
   await seedOriginalData(s.db)
-  await seedExampleSummary(s.db, s.cfg.appEnv)
+  await seedExampleSummary(s.db, s.cfg.seedProfile)
+  await s.data.bump()
   await s.db.dataLoad.create({ data: { action: 'reset', status: 'loaded', checks: '[]', userId, createdAt: onAppDate(CURRENT_DATE) } })
   await s.audit(userId, 'reset data')
   await s.notifyEveryone('reset', 'The data was reset to the original synthetic data.')

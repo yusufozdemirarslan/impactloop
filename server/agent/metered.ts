@@ -50,20 +50,27 @@ export interface SpendEntry {
 
 /**
  * The database a ledger entry names: a SQLite file's path, or a database server's address and database name alone, since
- * a server's URL can carry its password and options (CLAUDE.md rule 1). A URL the parser cannot read is 'unknown'.
+ * a server's URL can carry its password and options (CLAUDE.md rule 1). A URL the parser cannot read is 'unknown', and so
+ * is one whose path still holds an "@" (a password with an unencoded "/" splits it, so the path could hold the password).
  */
 export function ledgerDatabase(url: string) {
   if (url.startsWith('file:')) return url.slice('file:'.length)
   try {
     const u = new URL(url)
+    if (decodeURIComponent(u.pathname).includes('@')) return 'unknown'
     return `${u.protocol}//${u.host}${u.pathname}`
   } catch {
     return 'unknown'
   }
 }
 
-/** Adds one call to the ledger. A failed write never fails the call: the database meter still enforces the limit. */
+/**
+ * Adds one call to the ledger. A failed write never fails the call: the database meter still enforces the limit. On
+ * Vercel the files are read-only, so the line goes to the function's log instead; the month's total stays in the
+ * deployed database's AiSpend table, which Administration shows (DEPLOYMENT.md).
+ */
 export function appendSpend(entry: SpendEntry, file = SPEND_LEDGER) {
+  if (process.env.VERCEL) return void console.log(`[ai-spend] ${JSON.stringify(entry)}`)
   try {
     mkdirSync(dirname(file), { recursive: true })
     appendFileSync(file, `${JSON.stringify(entry)}\n`)
@@ -103,11 +110,11 @@ export function spendByMonth(lines: string[]): MonthSpend[] {
 
 /**
  * The meter the FR-25 evaluation runs on (scripts/eval.ts): the Azure client metered on the run's own copy of the test
- * database, `file`, whose ledger lines name that copy and the evaluation, not the database and environment .env names
- * (D135). addRunSpend then adds the run to the local database's month.
+ * database, whose URL is `url`, so its ledger lines name that copy and the evaluation, not the database and environment
+ * .env names (D135). addRunSpend then adds the run to the local database's month.
  */
-export function evaluationMeter(cfg: Config, db: Db, file: string, ledger = SPEND_LEDGER) {
-  return new MeteredLlm(new AzureLlm(cfg), db, cfg, ledger, { database: ledgerDatabase(`file:./${file}`), env: 'evaluation' })
+export function evaluationMeter(cfg: Config, db: Db, url: string, ledger = SPEND_LEDGER) {
+  return new MeteredLlm(new AzureLlm(cfg), db, cfg, ledger, { database: ledgerDatabase(url), env: 'evaluation' })
 }
 
 /**

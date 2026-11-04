@@ -1,5 +1,8 @@
-// Builds engine input from SQLite and caches one engine per data revision. Any change to the
-// data (a logged intervention, a check-in, an added quarter, a reset) bumps the revision.
+// Builds engine input from the database and caches one engine per data revision. Any change to the
+// data (a logged intervention, a check-in, an added quarter, a reset) bumps the revision, which every
+// server instance reads, so each rebuilds its cached engine after a change made on another.
+// Rows are read in a fixed order: PostgreSQL returns them in no particular order (an updated row moves),
+// and the engine's float sums and tie-breaks follow input order, so the order SQLite gave is kept.
 import { quarterById } from '../../shared/calendar'
 import { ITEM_IDS, type FunctionName, type ItemId } from '../../shared/domain'
 import { Engine } from '../analysis/engine'
@@ -32,9 +35,9 @@ export class DataService {
       if (arrives < currentDate) currentDate = arrives
     }
     const teams = await this.db.team.findMany({ include: { unit: true, department: true }, orderBy: { id: 'asc' } })
-    const weeks = await this.db.teamWeek.findMany({ where: { weekStart: { lt: currentDate } } })
-    const surveys = await this.db.teamQuarter.findMany({ where: { quarterId: { in: loaded } } })
-    const ivs = await this.db.intervention.findMany({ where: { createdAt: { lte: new Date() } } })
+    const weeks = await this.db.teamWeek.findMany({ where: { weekStart: { lt: currentDate } }, orderBy: [{ weekStart: 'asc' }, { teamId: 'asc' }] })
+    const surveys = await this.db.teamQuarter.findMany({ where: { quarterId: { in: loaded } }, orderBy: [{ quarterId: 'asc' }, { teamId: 'asc' }] })
+    const ivs = await this.db.intervention.findMany({ where: { createdAt: { lte: new Date() } }, orderBy: { id: 'asc' } })
     const checkIns = await this.db.checkIn.findMany()
     return {
       teams: teams.map((t) => ({

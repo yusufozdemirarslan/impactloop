@@ -390,7 +390,7 @@ async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scop
     }
   }
 
-  const library = f.library_ids.length ? (await s.db.libraryEntry.findMany({ where: { id: { in: f.library_ids } } })).map((e) => ({ id: e.id, title: e.title, body: e.body, source: e.source })) : []
+  const library = f.library_ids.length ? (await s.db.libraryEntry.findMany({ where: { id: { in: f.library_ids } }, orderBy: { id: 'asc' } })).map((e) => ({ id: e.id, title: e.title, body: e.body, source: e.source })) : []
   return { verdicts, trend, playbook: pb, summary, library, notes, privacyBreach, teamIds: [...new Set([...f.team_ids.filter((t) => scope.teamIds.has(t)), ...verdicts.map((v) => v.teamId)])] }
 }
 

@@ -162,7 +162,7 @@ export function writeRoutes(s: Services) {
       try {
         created = await s.db.$transaction(async (tx) => {
           // One intervention per team, type, start, focus item and outcome: a double submit or a second entry for the same plan is refused.
-          const same = await tx.intervention.findFirst({ where: { teamId: { in: b.teamIds }, type: b.type, otherName: b.type === 'Other' ? b.otherName! : null, startDate: b.startDate, focusItem: b.focusItem, outcome: b.outcome, stoppedDate: null } })
+          const same = await tx.intervention.findFirst({ where: { teamId: { in: b.teamIds }, type: b.type, otherName: b.type === 'Other' ? b.otherName! : null, startDate: b.startDate, focusItem: b.focusItem, outcome: b.outcome, stoppedDate: null }, orderBy: [{ teamId: 'asc' }, { id: 'asc' }] })
           if (same) throw new Duplicate(same.id, same.teamId)
           const max = Math.max(1100, ...(await tx.intervention.findMany({ select: { id: true } })).map((x) => Number(x.id.slice(3))))
           const out: typeof created = []

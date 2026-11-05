@@ -41,7 +41,7 @@ describe('the landing page in development', () => {
     expect(html).toContain('<h1 id="hero-title"')
     expect(html).not.toMatch(/\{\{\w+\}\}|<!--/)
     expect((await fetch(`${url}/src/landing/landing.css`, { headers: { accept: 'text/css' } })).status).toBe(200)
-    expect((await fetch(`${url}/src/landing/img/verdict-1x.webp`)).status).toBe(200)
+    expect((await fetch(`${url}/src/landing/img/hero-verdict-1x.webp`)).status).toBe(200)
   })
 })
 

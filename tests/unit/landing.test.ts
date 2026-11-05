@@ -1,6 +1,7 @@
 // The public landing page (landing.html, server/landing.ts) and the one place its price is set (shared/pricing.ts): every
-// value the page names is filled in and escaped, the header offers Sign in or Open app to the role's own first screen,
-// the page runs no script, and no file but the price config writes the price.
+// value the page names is filled in and escaped, the rules and words it states are the code's own, the header offers
+// Sign in or Open app to the role's own first screen, the page runs no script, its pictures are the sizes it declares,
+// and no file but the price config writes the price.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
@@ -8,13 +9,31 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { Request } from 'express'
 import { describe, expect, it } from 'vitest'
 import { ROLE_HOME } from '../../shared/access'
-import { formatUsd, managerSeats, monthlyTotalUsd, PRICE, PRICE_LABEL, PRICE_PER_MANAGER_SEAT_USD, PRICE_UNIT } from '../../shared/pricing'
-import { accountLink, fillLanding, siteOrigin } from '../../server/landing'
+import { CHECK_IN_RESPONSES, MENU_TYPES, MIN_COUNTING_RESPONSE_RATE, TIER_NAMES } from '../../shared/domain'
+import { formatUsd, managerSeats, monthlyTotalUsd, PRICE, PRICE_EXAMPLE, PRICE_EXAMPLE_SEATS, PRICE_LABEL, PRICE_PER_MANAGER_SEAT_USD, PRICE_UNIT } from '../../shared/pricing'
+import { accountLink, fillLanding, RULE_VALUES, siteOrigin } from '../../server/landing'
 import { LoopMark } from '../../src/components/layout/Logo'
 import { linkButtonClass } from '../../src/components/ui/primitives'
 
 const PAGE = readFileSync('landing.html', 'utf8')
-const VALUES = { origin: 'https://impactloop.example', accountHref: '/login', accountLabel: 'Sign in', price: PRICE, priceUnit: PRICE_UNIT, gallupNotice: 'Q12 notice', year: '2026' }
+const VALUES = {
+  origin: 'https://impactloop.example',
+  accountHref: '/login',
+  accountLabel: 'Sign in',
+  price: PRICE,
+  priceUnit: PRICE_UNIT,
+  exampleSeats: String(PRICE_EXAMPLE_SEATS),
+  exampleTotal: PRICE_EXAMPLE,
+  ...RULE_VALUES,
+  gallupNotice: 'Q12 notice',
+  year: '2026',
+}
+/** The page as a visitor reads it: filled in, without its notes and markup, with its spaces collapsed. */
+const TEXT = fillLanding(PAGE, VALUES)
+  .replace(/<(head|svg)\b[\s\S]*?<\/\1>/g, ' ')
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/&nbsp;|&#8288;/g, ' ')
+  .replace(/\s+/g, ' ')
 const user = (role: keyof typeof ROLE_HOME) => ({ role }) as Express.User
 
 describe('the price config', () => {
@@ -29,6 +48,13 @@ describe('the price config', () => {
     expect(monthlyTotalUsd(1)).toBe(25)
     expect(monthlyTotalUsd(4)).toBe(100)
     expect(monthlyTotalUsd(0)).toBe(0)
+  })
+
+  it('works the landing page’s example out from the price', () => {
+    expect(PRICE_EXAMPLE_SEATS).toBe(10)
+    expect(PRICE_EXAMPLE).toBe(formatUsd(monthlyTotalUsd(PRICE_EXAMPLE_SEATS)))
+    expect(PRICE_EXAMPLE).toBe('US$250')
+    expect(TEXT).toContain('10 people managers: US$250 a month.')
   })
 
   it('counts as manager seats the active accounts that can act as a people manager (D160)', () => {
@@ -116,10 +142,17 @@ describe('the copies of the app’s own parts, kept in step', () => {
   /** The opening tags of the links whose whole text is Sign in. */
   const signInLinks = () => [...PAGE.matchAll(/<a\b[^>]*>(?=Sign in<\/a>)/g)].map((m) => m[0])
 
-  it('draws the hero and pricing buttons with the app’s primary button (linkButtonClass)', () => {
+  it('draws the hero and pricing buttons with the app’s primary button at its compact size, as Gallup’s are (linkButtonClass)', () => {
     const buttons = signInLinks().filter((tag) => tag.includes('bg-brand'))
     expect(buttons).toHaveLength(2)
-    for (const tag of buttons) for (const c of linkButtonClass('primary', 'lg').split(' ')) expect(classesOf(tag).has(c), `${c} in ${tag}`).toBe(true)
+    for (const tag of buttons) for (const c of linkButtonClass('primary', 'md').split(' ')) expect(classesOf(tag).has(c), `${c} in ${tag}`).toBe(true)
+  })
+
+  it('has one kicker, the app’s brand kicker, above the title', () => {
+    const kickers = [...PAGE.matchAll(/<[a-z]+\b[^>]*class="[^"]*\beyebrow\b[^"]*"[^>]*>([^<]*)</g)]
+    expect(kickers.map((m) => m[1])).toEqual(['Engagement action tracking'])
+    expect(kickers[0][0]).toContain('!text-brand-strong')
+    expect(PAGE.indexOf('eyebrow')).toBeLessThan(PAGE.indexOf('<h1'))
   })
 
   it('draws the wordmark’s mark with the app’s LoopMark', () => {
@@ -144,5 +177,100 @@ describe('the header’s account link', () => {
     expect(accountLink(user('leader'))).toEqual({ href: '/app', label: 'Open app' })
     expect(accountLink(user('reviewer'))).toEqual({ href: '/review', label: 'Open app' })
     expect(accountLink(user('admin'))).toEqual({ href: '/admin', label: 'Open app' })
+  })
+})
+
+describe('the rules and words the page states, kept to the code', () => {
+  it('fills in the rules engine’s own numbers, as the PRD writes them (Sections 7 and 9)', () => {
+    expect(RULE_VALUES).toEqual({
+      baselineQuarters: '4',
+      minBaselineQuarters: '3',
+      minAfterQuarters: '2',
+      minAfterQuartersQ12: '4',
+      logLimitDays: '30',
+      privacyMin: '4',
+      comparisonMin: '5',
+      similarBand: '0.30',
+      itemThreshold: '0.20',
+      turnoverThreshold: '5',
+      absenteeismThreshold: '1.0',
+      productivityThreshold: '3',
+      csatThreshold: '3',
+    })
+    expect(TEXT).toContain('3 of 4 quarters before the start have results for both headline measures')
+    expect(TEXT).toContain(
+      'a change whose likely range excludes zero and that reaches 0.20 points on a survey item, 5 percentage points of annual turnover, 1.0 percentage point of absenteeism, 3 productivity index points or 3 customer satisfaction points',
+    )
+  })
+
+  it('names the menu, the check-in choices and the tiers as the app does', () => {
+    expect(MENU_TYPES).toHaveLength(5)
+    expect(TEXT).toContain('a menu of five common interventions')
+    expect(TEXT).toContain(`${CHECK_IN_RESPONSES.slice(0, -1).join(', ')} or ${CHECK_IN_RESPONSES.at(-1)}`)
+    for (const [n, name] of Object.entries(TIER_NAMES)) expect(TEXT).toContain(`Tier ${n} · ${name}`)
+    // A survey quarter counts only when at least half the team responded.
+    expect(MIN_COUNTING_RESPONSE_RATE).toBe(0.5)
+    expect(TEXT).toContain('and half the team, make a survey quarter count')
+  })
+
+  it('quotes only what the PRD says, word for word', () => {
+    const prd = readFileSync(join('docs', 'PRD.md'), 'utf8')
+    const quotes = [...TEXT.matchAll(/“([^”]+)”/g)].map((m) => m[1])
+    expect(quotes.length).toBeGreaterThanOrEqual(4)
+    for (const quote of quotes) expect(prd, quote).toContain(quote)
+  })
+
+  it('states the AI’s limits, the review rate and the false-start test as the code has them', () => {
+    expect(readFileSync(join('server', 'agent', 'check.ts'), 'utf8')).toContain('wordCount(text) > 80')
+    expect(TEXT).toContain('Explains each verdict in at most 80 words')
+    expect(readFileSync(join('server', 'agent', 'agent.ts'), 'utf8')).toContain('Math.random() < 0.1')
+    expect(TEXT).toContain('a random 1 in 10 of the others')
+    expect(readFileSync(join('server', 'analysis', 'falseStart.ts'), 'utf8')).toContain("members < 10 ? 'Under 10 members'")
+    expect(TEXT).toContain('separately for teams under 10 members and larger teams')
+  })
+
+  it('names Gallup only to say ImpactLoop is not a Gallup product (the notice is filled in apart)', () => {
+    const mentions = [...TEXT.matchAll(/[^.]*\bGallup\b[^.]*\./g)].map((m) => m[0].trim())
+    expect(mentions).toEqual(['ImpactLoop is not a Gallup product and is not endorsed by Gallup.'])
+  })
+
+  it('says what this release is: synthetic data, no sign-up, nothing billed', () => {
+    expect(TEXT).toContain('All data in this release is synthetic, and there is no sign-up.')
+    expect(TEXT).toContain('Shown for reference: nothing is billed.')
+    expect(TEXT).toContain('It does not import an organization’s own data or connect to survey or HR systems.')
+    expect(TEXT).not.toMatch(/invitation-only/i)
+  })
+})
+
+describe('the pictures', () => {
+  /** A WebP file's size in pixels, read from its header (lossy VP8, lossless VP8L or extended VP8X). */
+  function webpSize(file: string): [number, number] {
+    const b = readFileSync(file)
+    expect(b.toString('ascii', 0, 4) + b.toString('ascii', 8, 12), file).toBe('RIFFWEBP')
+    const chunk = b.toString('ascii', 12, 16)
+    if (chunk === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]
+    if (chunk === 'VP8L') {
+      const bits = b.readUInt32LE(21)
+      return [(bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1]
+    }
+    if (chunk === 'VP8X') return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1]
+    throw new Error(`${file} is a WebP of an unknown kind (${chunk})`)
+  }
+
+  it('declares each picture’s real size, so nothing moves as it loads, and each file’s density matches its descriptor', () => {
+    const tags = [...PAGE.matchAll(/<(img|source)\b[^>]*>/g)].map((m) => m[0])
+    expect(tags.length).toBeGreaterThan(5)
+    for (const tag of tags) {
+      const width = Number(/\swidth="(\d+)"/.exec(tag)?.[1])
+      const height = Number(/\sheight="(\d+)"/.exec(tag)?.[1])
+      const files = [...tag.matchAll(/\/src\/landing\/img\/([\w-]+\.webp) (\d)x/g)]
+      expect(files.length, tag).toBeGreaterThan(0)
+      for (const [, file, density] of files) expect(webpSize(join('src', 'landing', 'img', file)), file).toEqual([width * Number(density), height * Number(density)])
+    }
+  })
+
+  it('uses every picture in src/landing/img, and no other', () => {
+    const used = new Set([...PAGE.matchAll(/\/src\/landing\/img\/([\w-]+\.webp)/g)].map((m) => m[1]))
+    expect([...used].sort()).toEqual(readdirSync(join('src', 'landing', 'img')).sort())
   })
 })

@@ -1,5 +1,6 @@
 // The public landing page at / (landing.html, server/landing.ts) and the way in through the existing sign-in page: its
-// header, links and assets, the price from the one config (shared/pricing.ts) here and in the app, signing in from it
+// sections (Gallup's product-page structure, D162), header, links and assets, the rules it states from the rules
+// engine's constants, the price from the one config (shared/pricing.ts) here and in the app, signing in from it
 // with each seeded role, Open app, signing out, accessibility (axe, WCAG 2.2 AA), focus and motion, and screenshots at
 // four widths for review (design-review/website/, gitignored). The landing page runs no script and calls no API; no test
 // here asks the model, and a tripwire fails any test whose page sends an AI request.
@@ -9,8 +10,8 @@ import { mkdirSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
 import { ROLE_HOME } from '../../shared/access'
-import type { Role } from '../../shared/domain'
-import { formatUsd, monthlyTotalUsd, PRICE, PRICE_LABEL, PRICE_UNIT } from '../../shared/pricing'
+import { BASELINE_QUARTERS, COMPARISON_MIN, ITEM_THRESHOLD, MIN_BASELINE_QUARTERS, PRIVACY_MIN, type Role } from '../../shared/domain'
+import { formatUsd, monthlyTotalUsd, PRICE, PRICE_EXAMPLE, PRICE_EXAMPLE_SEATS, PRICE_LABEL, PRICE_UNIT } from '../../shared/pricing'
 import { ACCOUNT, allowed, BELL, expect, noticeLinks, signIn, signOut, test } from './fixtures'
 
 /** WCAG 2.0, 2.1 and 2.2 at levels A and AA, as the brief and the parity suite check. */
@@ -65,33 +66,67 @@ test.describe('the landing page', () => {
     page.on('request', (r) => new URL(r.url()).pathname.startsWith('/api/') && api.push(r.url()))
     const res = await page.goto('/')
     expect(res?.status()).toBe(200)
-    await expect(page).toHaveTitle('ImpactLoop · See whether your team’s changes are making a difference')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('See whether your team’s changes are making a difference.')
+    await expect(page).toHaveTitle('ImpactLoop · See what changed after your teams’ engagement actions')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('ImpactLoop: See What Changed After Your Teams’ Engagement Actions')
     await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /before and after/)
     await loadEverything(page)
     expect(api).toEqual([])
     expect(await page.locator('script').count()).toBe(0)
   })
 
-  test('has only the sections the brief asks for, in order @smoke', async ({ page }) => {
+  test('has Gallup’s product-page sections, in order, with one kicker @smoke', async ({ page }) => {
     await page.goto('/')
     const main = page.getByRole('main')
-    await expect(main.getByRole('heading', { level: 2 })).toHaveText(['How it works', 'What you get', 'Pricing'])
-    await expect(main.getByRole('heading', { level: 3 })).toHaveText([
-      'Ask about a decision',
-      'ImpactLoop compares before and after',
-      'Get a clear answer with the evidence',
-      'Answers you can check',
-      'Follow-through counts',
-      'Team-level by design',
+    await expect(main.getByRole('heading', { level: 2 })).toHaveText([
+      'How ImpactLoop Works',
+      'What Each Role Does in ImpactLoop',
+      'Fixed Rules Behind Every Verdict',
+      'Fixed Rules Decide. The AI Explains.',
+      'How ImpactLoop Protects Employee Privacy',
+      'Pricing',
     ])
-    // Every screenshot is labeled as synthetic sample data.
+    await expect(main.getByRole('heading', { level: 3 })).toHaveText([
+      'Log the intervention',
+      'Record check-ins',
+      'Ask in your own words',
+      'Decide what comes next',
+      'People managers',
+      'HR business partners',
+      'Leaders',
+      'A verdict waits for enough evidence.',
+      'Three tiers, worded to match the evidence.',
+      'What the AI does',
+      'How answers are checked',
+      `No result for fewer than ${PRIVACY_MIN} people`,
+      'Never about individuals',
+      'Never ranks or evaluates managers',
+      'Never linked to pay',
+      'Each role sees only its part',
+      'No real employee data',
+    ])
+    await expect(main.getByRole('heading', { level: 4 })).toHaveText(['Tier 1 · Descriptive', 'Tier 2 · Before/after', 'Tier 3 · Compared with similar teams'])
+    // One kicker on the page, above the title, as on Gallup's product pages (DESIGN.md).
+    await expect(page.locator('.eyebrow')).toHaveCount(1)
+    await expect(page.locator('.eyebrow')).toHaveText(/^engagement action tracking$/i)
+    // Every screenshot is labeled as synthetic sample data, beside it.
     const captions = main.locator('figcaption')
-    await expect(captions).toHaveCount(3)
-    for (const caption of await captions.all()) await expect(caption).toHaveText(/^Synthetic sample data: /)
-    await expect(page.getByRole('contentinfo')).toContainText(`© ${new Date().getFullYear()} ImpactLoop`)
-    // The price card says what a visitor needs to sign in.
-    await expect(page.locator('#pricing')).toContainText('Accounts are invitation-only.')
+    await expect(captions).toHaveCount(6)
+    for (const caption of await captions.all()) await expect(caption).toHaveText(/^Synthetic sample data[.:]/)
+    // What this release is, said where a visitor decides: under the hero's Sign in, on the price card and in the footer.
+    await expect(main.getByText('All data in this release is synthetic, and there is no sign-up.')).toBeVisible()
+    await expect(page.locator('#pricing')).toContainText('Shown for reference: nothing is billed. There is no sign-up, trial or checkout: this release runs with one demo account, and no new accounts can be added.')
+    const footer = page.getByRole('contentinfo')
+    await expect(footer).toContainText(`© ${new Date().getFullYear()} ImpactLoop. All data in this release is synthetic`)
+    await expect(footer).toContainText('ImpactLoop is not a Gallup product and is not endorsed by Gallup.')
+  })
+
+  test('states the rules engine’s own numbers @smoke', async ({ page }) => {
+    await page.goto('/')
+    const rules = page.locator('#rules')
+    await expect(rules.getByText(`${MIN_BASELINE_QUARTERS} of ${BASELINE_QUARTERS}`, { exact: true })).toBeVisible()
+    await expect(rules).toContainText(`at least ${COMPARISON_MIN} similar teams in the same function`)
+    await expect(rules).toContainText(`${ITEM_THRESHOLD.toFixed(2)} points on a survey item`)
+    await expect(page.locator('#privacy')).toContainText(`needs at least ${PRIVACY_MIN} responses`)
   })
 
   // 320 px too: there the header gives Pricing and Sign in a row of their own (WCAG 1.4.10, reflow).
@@ -113,6 +148,8 @@ test.describe('the landing page', () => {
       const pricing = await box(site(page).getByRole('link', { name: 'Pricing' }))
       expect(wordmark.x).toBeLessThan(pricing.x)
       expect(pricing.x + pricing.width).toBeLessThanOrEqual(b.x)
+      // From 64rem the header lists the page's sections, as Gallup's product pages do; below that only Pricing.
+      await expect(site(page).getByRole('link')).toHaveText(width >= 1024 ? ['How it works', 'Privacy', 'Pricing', /^sign in$/i] : ['Pricing', /^sign in$/i])
       // The header stays at the top while the page scrolls, so Sign in is always one tap away.
       await page.mouse.wheel(0, 2400)
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000)
@@ -162,8 +199,15 @@ test.describe('the landing page', () => {
       ['pricing Sign in', page.locator('#pricing').getByRole('link', { name: 'Sign in' }), /\/login$/],
       ['footer Sign in', footer.getByRole('link', { name: 'Sign in' }), /\/login$/],
       ['wordmark', header(page).getByRole('link', { name: 'ImpactLoop home' }), /\/$/],
+      ['header How it works', site(page).getByRole('link', { name: 'How it works' }), /\/#how-it-works$/],
+      ['header Privacy', site(page).getByRole('link', { name: 'Privacy' }), /\/#privacy$/],
+      ['header Pricing', site(page).getByRole('link', { name: 'Pricing' }), /\/#pricing$/],
+      ['hero See how it works', main.getByRole('link', { name: 'See how it works' }), /\/#how-it-works$/],
+      ['footer How it works', footer.getByRole('link', { name: 'How it works' }), /\/#how-it-works$/],
+      ['footer Privacy', footer.getByRole('link', { name: 'Privacy' }), /\/#privacy$/],
+      ['footer Pricing', footer.getByRole('link', { name: 'Pricing' }), /\/#pricing$/],
     ]
-    expect(await page.getByRole('link').count()).toBe(targets.length + 2) // plus Skip to content and Pricing
+    expect(await page.getByRole('link').count()).toBe(targets.length + 1) // plus Skip to content
     for (const [name, link, url] of targets) {
       await page.goto('/')
       await link.click()
@@ -182,6 +226,8 @@ test.describe('the landing page', () => {
     await expect(card.getByText(PRICE_UNIT, { exact: true })).toBeVisible()
     // The amount and its unit are two elements; together they read as the config's label.
     await expect(card.locator('p').filter({ has: page.getByText(PRICE, { exact: true }) })).toHaveText(PRICE_LABEL)
+    // The worked example comes from the same config.
+    await expect(card.getByText(`${PRICE_EXAMPLE_SEATS} people managers: ${PRICE_EXAMPLE} a month.`, { exact: true })).toBeVisible()
   })
 
   test('every link, image and file it uses answers 200, and no image is broken @smoke', async ({ page, baseURL }) => {
@@ -232,7 +278,7 @@ test.describe('the landing page', () => {
     const skip = page.getByRole('link', { name: 'Skip to content' })
     await expect(skip).toBeFocused()
     await expect(skip).toBeInViewport()
-    for (const name of ['ImpactLoop home', 'Pricing', 'Sign in']) {
+    for (const name of ['ImpactLoop home', 'How it works', 'Privacy', 'Pricing', 'Sign in']) {
       await page.keyboard.press('Tab')
       const focused = page.locator(':focus')
       await expect(focused).toHaveAccessibleName(name)

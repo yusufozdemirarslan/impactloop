@@ -1,5 +1,6 @@
 // The public landing page at / (landing.html): one page for every visitor, signed in or not. Each {{name}} in it is
-// filled in here as the page is sent: the price from shared/pricing.ts (the one place it is set), the Q12 notice from
+// filled in here as the page is sent: the price and its worked example from shared/pricing.ts (the one place the price
+// is set), the rules the page quotes from shared/domain.ts (the constants the rules engine uses), the Q12 notice from
 // the reference data the database is seeded from, this site's own address for the link-preview tags, and the header's
 // account link: Sign in, to the existing sign-in page, or Open app, to the signed-in role's own first screen. The page
 // itself runs no script, so it calls no API.
@@ -7,7 +8,44 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Request } from 'express'
 import { ROLE_HOME } from '../shared/access'
-import { PRICE, PRICE_UNIT } from '../shared/pricing'
+import {
+  BASELINE_QUARTERS,
+  COMPARISON_MIN,
+  ITEM_THRESHOLD,
+  LOG_LIMIT_DAYS,
+  MIN_AFTER_QUARTERS,
+  MIN_AFTER_QUARTERS_Q12,
+  MIN_BASELINE_QUARTERS,
+  OUTCOMES,
+  PRIVACY_MIN,
+  SIMILAR_BAND,
+  type OutcomeId,
+} from '../shared/domain'
+import { PRICE, PRICE_EXAMPLE, PRICE_EXAMPLE_SEATS, PRICE_UNIT } from '../shared/pricing'
+
+/** An outcome's meaningful-change threshold, written as the app writes it (one decimal for absenteeism's 1.0 points). */
+const threshold = (id: OutcomeId, decimals: number) => OUTCOMES.find((o) => o.id === id)!.threshold.toFixed(decimals)
+
+/**
+ * The rules the page states, from the constants the rules engine uses, so the page cannot drift from them (PRD
+ * Sections 7 and 9): the evidence minimum (baseline and after quarters, the logging limit), the privacy minimum, what
+ * makes a comparison group, and the smallest change that counts as meaningful on a survey item and on each outcome.
+ */
+export const RULE_VALUES: Readonly<Record<string, string>> = {
+  baselineQuarters: String(BASELINE_QUARTERS),
+  minBaselineQuarters: String(MIN_BASELINE_QUARTERS),
+  minAfterQuarters: String(MIN_AFTER_QUARTERS),
+  minAfterQuartersQ12: String(MIN_AFTER_QUARTERS_Q12),
+  logLimitDays: String(LOG_LIMIT_DAYS),
+  privacyMin: String(PRIVACY_MIN),
+  comparisonMin: String(COMPARISON_MIN),
+  similarBand: SIMILAR_BAND.toFixed(2),
+  itemThreshold: ITEM_THRESHOLD.toFixed(2),
+  turnoverThreshold: threshold('turnover', 0),
+  absenteeismThreshold: threshold('absenteeism', 1),
+  productivityThreshold: threshold('productivity', 0),
+  csatThreshold: threshold('csat', 0),
+}
 
 let notice: string | undefined
 /** Gallup's notice for the Q12 item wording the product shots show, as the app's footer gives it. */
@@ -42,6 +80,9 @@ export function landingValues(req: Request): Record<string, string> {
     accountLabel: account.label,
     price: PRICE,
     priceUnit: PRICE_UNIT,
+    exampleSeats: String(PRICE_EXAMPLE_SEATS),
+    exampleTotal: PRICE_EXAMPLE,
+    ...RULE_VALUES,
     gallupNotice: gallupNotice(),
     year: String(new Date().getFullYear()),
   }

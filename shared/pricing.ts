@@ -20,6 +20,12 @@ export const PRICE_LABEL = `${PRICE} ${PRICE_UNIT}`
 /** The monthly total for a number of manager seats. */
 export const monthlyTotalUsd = (seats: number) => seats * PRICE_PER_MANAGER_SEAT_USD
 
+/** The landing page's worked example: what this many manager seats come to in a month. */
+export const PRICE_EXAMPLE_SEATS = 10
+
+/** The worked example's total: "US$250". */
+export const PRICE_EXAMPLE = formatUsd(monthlyTotalUsd(PRICE_EXAMPLE_SEATS))
+
 /**
  * Manager seats: the active accounts that can act as a people manager, as the server counts a role's holders
  * (Services.roleHolders): an account whose role is manager, or the account that holds every role (D160).

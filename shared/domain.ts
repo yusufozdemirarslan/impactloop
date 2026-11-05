@@ -14,6 +14,13 @@ export const LOW_RESPONSE_RATE = 0.6
 export const MIN_COUNTING_RESPONSE_RATE = 0.5
 export const LATE_DAYS = 7
 export const LOG_LIMIT_DAYS = 30
+/** The baseline: the latest quarters whose surveys closed before the start (PRD Section 7). */
+export const BASELINE_QUARTERS = 4
+/** Baseline quarters with reportable results for both headline measures that any result needs (the evidence minimum). */
+export const MIN_BASELINE_QUARTERS = 3
+/** After quarters with reportable results that a verdict needs; Q12, a past-year question, needs four. */
+export const MIN_AFTER_QUARTERS = 2
+export const MIN_AFTER_QUARTERS_Q12 = 4
 export const LOCK_DAYS = 14
 export const MAX_FUTURE_START_DAYS = 90
 /** How long before the day it is logged an intervention may start: the Log form's limit, which a correction keeps (B05). */

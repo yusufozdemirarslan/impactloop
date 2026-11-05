@@ -3,10 +3,14 @@
 import { ALL_QUARTERS, quarterById } from '../../shared/calendar'
 import { addDays, daysBetween, formatDate, quarterOf } from '../../shared/dates'
 import {
+  BASELINE_QUARTERS,
   COMPARISON_MIN,
   INTERVAL_SCALE,
   LOG_LIMIT_DAYS,
   LOW_RESPONSE_RATE,
+  MIN_AFTER_QUARTERS,
+  MIN_AFTER_QUARTERS_Q12,
+  MIN_BASELINE_QUARTERS,
   PRIVACY_MIN,
   RULE_VERSION,
   SIMILAR_BAND,
@@ -35,9 +39,9 @@ const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four']
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 const qLabel = (id: string) => quarterById(id)?.label ?? id
 
-/** Baseline: four latest quarters whose surveys closed before the start. After: surveys opening six or more weeks after it. */
+/** Baseline: the latest BASELINE_QUARTERS quarters whose surveys closed before the start. After: surveys opening six or more weeks after it. */
 export function planQuarters(startDate: string, loaded: Set<string>): FullPlan {
-  const baseline = ALL_QUARTERS.filter((q) => q.surveyCloses < startDate).slice(-4).map((q) => q.id)
+  const baseline = ALL_QUARTERS.filter((q) => q.surveyCloses < startDate).slice(-BASELINE_QUARTERS).map((q) => q.id)
   const sixWeeks = addDays(startDate, 42)
   const allAfter = ALL_QUARTERS.filter((q) => q.surveyOpens >= sixWeeks).map((q) => q.id)
   const skipped = ALL_QUARTERS.filter((q) => q.surveyCloses >= startDate && q.surveyOpens < sixWeeks).map((q) => q.id)
@@ -51,7 +55,7 @@ export function planQuarters(startDate: string, loaded: Set<string>): FullPlan {
   return { baseline, skipped, after: loadedAfter.slice(0, 4), later: loadedAfter.slice(4), allAfter, pairs }
 }
 
-export const requiredAfter = (focus: string) => (focus === 'Q12' ? 4 : 2)
+export const requiredAfter = (focus: string) => (focus === 'Q12' ? MIN_AFTER_QUARTERS_Q12 : MIN_AFTER_QUARTERS)
 
 /** An earliest verdict date, or, when none applies, why (null when it is simply not known yet). */
 export interface VerdictDate {
@@ -380,14 +384,14 @@ export class Engine {
 
     let state: ResultState
     if (stopped) state = 'stopped'
-    else if (privacyBlocked || baselineUsed.length < 3) state = 'not-reportable'
+    else if (privacyBlocked || baselineUsed.length < MIN_BASELINE_QUARTERS) state = 'not-reportable'
     else if (loggedDelay > LOG_LIMIT_DAYS || resized) state = 'unreliable'
     else if (completion === 'Not carried out') state = 'not-carried-out'
     else if (completion === 'Completion unknown') state = 'completion-unknown'
     else if (afterUsed.length < need) state = 'descriptive'
     else state = 'verdict'
 
-    const comp = !privacyBlocked && baselineUsed.length >= 3 && afterUsed.length > 0 ? this.comparisonFor(iv, baselineUsed, afterUsed) : undefined
+    const comp = !privacyBlocked && baselineUsed.length >= MIN_BASELINE_QUARTERS && afterUsed.length > 0 ? this.comparisonFor(iv, baselineUsed, afterUsed) : undefined
     const tier: Tier = state === 'verdict' ? (comp?.defensible ? 3 : 2) : 1
     const compIds = tier === 3 ? comp!.teamIds : null
     const trendIds = tier === 2 ? this.trendTeams(iv, [...baselineUsed, ...afterUsed]) : null
@@ -458,10 +462,10 @@ export class Engine {
       missing.push(
         privacyBlocked
           ? `${team.name} has fewer than ${PRIVACY_MIN} members, below the privacy minimum. Its survey results and outcomes are excluded from every view and calculation.`
-          : `Only ${baselineUsed.length} of ${plan.baseline.length} baseline quarters meet the privacy minimum of ${PRIVACY_MIN} responses with half the team responding; at least 3 are needed.`,
+          : `Only ${baselineUsed.length} of ${plan.baseline.length} baseline quarters meet the privacy minimum of ${PRIVACY_MIN} responses with half the team responding; at least ${MIN_BASELINE_QUARTERS} are needed.`,
       )
     }
-    if (state === 'unreliable') missing.push(resized && loggedDelay <= LOG_LIMIT_DAYS ? `${team.name} changed size by more than half, so its history is unreliable and the result stays descriptive.` : `Logged ${loggedDelay} days after the start date. Verdicts need logging within 30 days, so this result stays descriptive permanently.`)
+    if (state === 'unreliable') missing.push(resized && loggedDelay <= LOG_LIMIT_DAYS ? `${team.name} changed size by more than half, so its history is unreliable and the result stays descriptive.` : `Logged ${loggedDelay} days after the start date. Verdicts need logging within ${LOG_LIMIT_DAYS} days, so this result stays descriptive permanently.`)
     if (state === 'not-carried-out') missing.push('More than half of the check-ins in after quarters were Not done.')
     if (state === 'completion-unknown') {
       const gaps = plan.after.filter((q) => !ivCheckIns.some((c) => c.recordedDate && c.response && c.recordedDate <= this.currentDate && quarterOf(c.dueDate) === q))

@@ -1,12 +1,13 @@
 # Landing page: what was built, and how it was checked
 
-The branch `landing-page` (from `deploy/vercel`, November 4, 2026). The product before the change and the baseline are
-in [LANDING-NOTES.md](LANDING-NOTES.md); the decisions are D159 to D161 in `EXECUTION_PLAN.md`; rolling back is in
-[ROLLBACK-landing.md](ROLLBACK-landing.md).
+The branch `landing-page` (from `deploy/vercel`, November 4 and 5, 2026). The first page (D159 to D161) is kept as the
+tag `landing-v1`; this page rebuilt it in the structure of Gallup's own product pages (D162), after research recorded in
+[LANDING-RESEARCH.md](LANDING-RESEARCH.md). The product before any landing page and the baseline are in
+[LANDING-NOTES.md](LANDING-NOTES.md); rolling back is in [ROLLBACK-landing.md](ROLLBACK-landing.md).
 
 ## Routes
 
-| Path | Before | Now |
+| Path | Before the landing page | Now |
 | --- | --- | --- |
 | `/` | Home (signed out: 302 to `/login?next=%2F`) | The public landing page, for every visitor (`landing.html`, filled in by `server/landing.ts`) |
 | `/app` | (none) | Home, with the page guard Home had: sign-in first, 403 for roles without Home |
@@ -14,56 +15,75 @@ in [LANDING-NOTES.md](LANDING-NOTES.md); the decisions are D159 to D161 in `EXEC
 | `/landing.html` | (none) | 301 to `/`; no spelling of it returns the raw template |
 
 Each role lands where it did: HR business partner, people manager and leader on Home (now `/app`), reviewer on the
-review queue (`/review`), administrator on Administration (`/admin`). A notice stored with Home's old link (`/`) opens
-Home, and a sign-in whose `next` is `/` goes to the role's own home.
+review queue (`/review`), administrator on Administration (`/admin`).
 
-## The landing page
+## The page
 
-Header (wordmark; Pricing; Sign in, or Open app to the role's own first screen when signed in), hero (headline, one
-sentence, Sign in, a real verdict with its chart), How it works (three steps), What you get (three points, two with real
-screenshots), Pricing (US$25 per manager seat per month, what is included, Sign in, "Accounts are invitation-only."),
-footer (wordmark, Sign in, copyright and the Q12 notice the screenshots need). No script, no API call; every screenshot
-is labeled as synthetic sample data. Favicons from the app's mark, an Open Graph image, robots.txt.
+- **Header:** the wordmark; How it works, Privacy and Pricing from 64rem, Pricing alone below that; and Sign in, or
+  Open app to the role's own first screen.
+- **Hero:**
+  - Gallup's one green kicker and a centered serif title: "ImpactLoop: See What Changed After Your Teams' Engagement
+    Actions".
+  - The copy beside Team V's real verdict card (Meaningful improvement, Tier 3, High confidence).
+  - Sign in, and a line saying what this release is.
+- **How ImpactLoop Works:** a black band of four numbered steps: log, check in, ask, decide.
+- **What Each Role Does in ImpactLoop:** people managers, HR business partners and leaders, each with a real phone
+  screen on a gray panel.
+- **Fixed Rules Behind Every Verdict:**
+  - The evidence minimum as a stat row on the pale green highlight (3 of 4, 2, 4, 30), with what never gets a verdict
+    and what counts as meaningful.
+  - The three tiers in the PRD's words, Show your work at its real size, and the false-start test.
+- **Fixed Rules Decide. The AI Explains.:** a black band with a real Ask answer that passed the answer check, what the
+  AI does, and how answers are checked.
+- **How ImpactLoop Protects Employee Privacy:** six rules, each under a green rule.
+- **Pricing:** US$25 per manager seat per month, who needs a seat, a worked example (10 people managers: US$250 a
+  month), what is included, Sign in, and "Shown for reference: nothing is billed."
+- **Footer:** links, the synthetic-data line, "ImpactLoop is not a Gallup product and is not endorsed by Gallup." and
+  Gallup's notice.
 
-The price is set once in `shared/pricing.ts`; the landing page and Administration's Accounts card read it. The card
-adds what the manager seats come to (1 × US$25 in the demo) and says nothing is billed.
+The page runs no script and calls no API. Every picture is a real screen on the synthetic data, captioned beside it,
+and shown at its real size. Every rule number is filled in from the rules engine's constants, and the price and its
+example from `shared/pricing.ts`.
 
 ## Checks
 
-The brief allows no real model call in automated tests, so every run below used every `npm test` step except the
-live-model one, with the model's endpoint pointed at a closed local port; one real agent question was asked by hand.
+The brief allows no real model call in automated tests. So every run below used every `npm test` step except the
+live-model one, with the model's endpoint pointed at a closed local port, and one real agent question was asked by hand.
 
 | Check | Result |
 | --- | --- |
 | Build, type check, content check, data check | passed |
-| Unit | 335 passed (315 before) |
-| Integration | 527 passed (516 before) |
-| End-to-end, Chromium | 218 passed: 186 existing, 32 landing (`tests/e2e/landing.spec.ts`) |
-| Parity: every screen of every role, ARIA, controls and axe | 100 passed; records changed only for Home's new URL (144 records) and the price line on Administration (2 records) |
-| Accessibility (axe, WCAG 2.0, 2.1 and 2.2, A and AA) | 0 violations: landing page at 1440 and 390, signed out and in; sign-in page at 1440 and 390 |
-| Production server (`npm start`, port 3000) | 24 of 24 `@smoke` landing tests; every screen of every role (28) opened with no console error |
-| Vercel build (`npm run vercel-build`, not deployed) | the function carries both page templates; the CDN folder holds no HTML |
-| Lighthouse 13.5.0 (`npm run landing:lighthouse`, local production build) | mobile 95 / 100 / 100 / 100; desktop 100 / 100 / 100 / 100 (performance, accessibility, best practices, SEO); layout shift 0 |
-| Impeccable detector | 1 finding, a false positive (it cannot compile Tailwind v4 utilities, so it reads every heading at 16 px) |
-| One real agent question by hand (`npx vitest run --project live -t "IL-1042"`) | passed: the live model's answer matched the rules engine's verdict, tier, confidence and numbers; 4 calls on gpt-5.4, about US$0.02 |
+| Unit | 346 passed (335 with the first page) |
+| Integration | 527 passed |
+| End-to-end, Chromium | 219 passed, 33 of them the landing page's (`tests/e2e/landing.spec.ts`). The last run's one failure was the Pricing-jump check, which expected a gap the design removed; the corrected check passes, with the landing spec re-run in full. |
+| Parity: every screen of every role, ARIA, controls and axe | 100 passed; no app screen changed (the engine's constants refactor changed no result or message) |
+| Accessibility (axe, WCAG 2.0, 2.1 and 2.2, A and AA) | 0 violations: landing page at 1440 and 390, signed out and signed in; sign-in page at 1440 and 390 |
+| Production server (`npm start` build, port 3310) | 25 of 25 `@smoke` landing tests |
+| Lighthouse 13.5.0 (`npm run landing:lighthouse`, production build) | mobile 96 / 100 / 100 / 100; desktop 100 / 100 / 100 / 100 (performance, accessibility, best practices, SEO); layout shift 0 |
+| Widths 1440, 1280, 1024, 768, 390 and 320 | no horizontal scroll, no console error; the first black band starts at 818 px on a 1440 x 900 screen |
+| One real agent question by hand (`npx vitest run --project live -t "IL-1042"`) | passed: the live model's answer matched the rules engine's verdict, tier, confidence and numbers; 3 calls on gpt-5.4, about US$0.02 |
 
-## The design review
+## How it was reviewed
 
-Five independent reviews of the first draft (Impeccable's critique as a design review and as detector evidence, kept
-apart; its technical audit; the web-design-guidelines rules; a code review), every finding re-checked by a verifier.
-The critique scored 23/32 (two heuristics not applicable) and the audit 15/20. Acted on: the header now wraps at 320 px
-and with larger text; the hero shows the answer at the app's scale instead of the app's header; no verdict repeats; the
-copy is shorter and active; the template is never served raw and the page carries no developer notes; the canonical
-address comes from the production domain; the landing style sheet holds only its own classes (20.9 KB instead of
-58.7 KB, the app's CSS byte-identical); new tests for the gaps the review found. Not acted on: switching every Sign in
-link to Open app (the brief asks for the header only), and `translate="no"` on the product name in body copy (the app
-does not use it there either). The record is `.impeccable/critique/2026-11-05T02-49-07Z__landing-html.md`.
+- **Before the build:** three critics checked the plan: truth against the PRD and the code, Gallup's look and the
+  design system, and the buyer's view (LANDING-RESEARCH.md).
+- **After the build:** five reviewers checked the page: design, a technical audit, the vendored web-interface
+  guidelines, the code and the copy. An adversarial verifier re-checked each one's findings. 36 of 48 were confirmed,
+  and all but one were applied.
+- **The one not applied:** the refactor commit `dbac3ce` also carries the deletion of the first page's pictures, so that
+  commit alone does not build a working page; the next commit does. Splitting it again would rewrite history, which the
+  brief rules out.
 
 ## Open points for the owner
 
-- The sign-in page still says "No new accounts can be added." and points to ACCOUNTS.md; the landing page says accounts
-  are invitation-only. A real sales path (contact address, sign-up) would need its own decision.
-- Vercel's Hobby plan is for non-commercial use (DEPLOYMENT.md); a page showing a price may need another plan before it
-  is published. Nothing was deployed.
-- With SameSite=Strict cookies, a signed-in visitor arriving from another site sees Sign in (which still opens their
-  home screen) rather than Open app.
+- **The not-a-Gallup-product line:** "ImpactLoop is not a Gallup product and is not endorsed by Gallup." is new copy in
+  the footer, added because the page now closely follows Gallup's own product pages. It is yours to approve or reword.
+- **Footer links:** research on footers says they should link to privacy, terms and contact pages. None exists, so the
+  footer links only to the page's own sections and to sign-in.
+- **No FAQ:** the brief excluded one. Its usual answers live in the privacy rules, the AI band and the price card.
+- **What this release is:** the page says plainly that there is one demo account, no sign-up and nothing billed, as
+  the sign-in page does. A real sales path (a contact address, sign-up) would need its own decision.
+- **Vercel Hobby:** the plan is for non-commercial use (DEPLOYMENT.md), and a page showing a price may need another plan
+  before it is published. Nothing was deployed.
+- **Cookies:** with SameSite=Strict, a signed-in visitor arriving from another site sees Sign in, which still opens
+  their home screen, rather than Open app.

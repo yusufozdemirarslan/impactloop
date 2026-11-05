@@ -38,6 +38,7 @@
     "test:parity": "playwright test -c tests/parity/playwright.config.ts",
     "parity:rerecord": "tsx tests/parity/rerecord.ts",
     "design:shoot": "tsx design-review/shoot.ts",
+    "landing:shots": "tsx scripts/landing-shots.ts",
     "verify": "tsx scripts/verify.ts",
     "verify:full": "tsx scripts/verify.ts full",
     "postinstall": "prisma generate"

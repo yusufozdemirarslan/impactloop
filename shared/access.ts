@@ -12,7 +12,10 @@ export const ROLE_SCREENS: Record<Role, Screen[]> = {
   admin: ['admin', 'library', 'menu'],
 }
 
-export const ROLE_HOME: Record<Role, string> = { hrbp: '/', manager: '/', leader: '/', reviewer: '/review', admin: '/admin' }
+/** The Home screen's address. "/" is the public landing page (landing.html, server/landing.ts). */
+export const HOME_PATH = '/app'
+
+export const ROLE_HOME: Record<Role, string> = { hrbp: HOME_PATH, manager: HOME_PATH, leader: HOME_PATH, reviewer: '/review', admin: '/admin' }
 
 export const CAN_ASK: Record<Role, boolean> = { hrbp: true, manager: true, leader: false, reviewer: false, admin: false }
 
@@ -39,7 +42,7 @@ const bare = (path: string) => path.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
 /** The screen a page path belongs to, or null for unknown paths. A query string (such as a filter) is ignored. */
 export function screenForPath(path: string): Screen | null {
   const p = bare(path)
-  if (p === '/') return 'home'
+  if (p === HOME_PATH) return 'home'
   if (p === '/ask') return 'ask'
   if (p === '/interventions' || /^\/interventions\/IL-\d{4,}$/.test(p)) return 'interventions'
   if (p === '/log') return 'log'
@@ -78,10 +81,14 @@ export function pageTitle(path: string, screens: readonly string[]): string {
   return [detail, SCREEN_NAMES[screen], 'ImpactLoop'].filter(Boolean).join(' · ')
 }
 
+/** A link to Home's address before the landing page took "/" ("/", "/#…", "/?…"), as notices stored then hold it, moved to Home's address now. */
+export const fromOldHome = (link: string) => (/^\/(?=[?#]|$)/.test(link) ? HOME_PATH + link.slice(1) : link)
+
 /** Where a notice opens for a role (R-16): its own link when the role may open that screen, the role's own home for a Home link, otherwise nowhere. */
 export function noticeTarget(link: string | null, role: Role): string | null {
   if (!link) return null
-  const screen = screenForPath(link)
-  if (screen && canOpen(role, screen)) return link
+  const target = fromOldHome(link)
+  const screen = screenForPath(target)
+  if (screen && canOpen(role, screen)) return target
   return screen === 'home' ? ROLE_HOME[role] : null
 }

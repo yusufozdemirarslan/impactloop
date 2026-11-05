@@ -1,0 +1,3 @@
+# ImpactLoop: the landing page (/) is public; every other page asks visitors to sign in.
+User-agent: *
+Disallow: /api/

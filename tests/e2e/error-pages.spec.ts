@@ -15,7 +15,7 @@ test('an intervention or team that does not exist reads Page not found (E2E-04, 
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1, name: 'This page does not exist' }), path).toBeVisible()
     await expect(page, path).toHaveTitle('Page not found · ImpactLoop')
-    await expect(page.getByRole('link', { name: 'Go to your home screen' }), path).toHaveAttribute('href', '/')
+    await expect(page.getByRole('link', { name: 'Go to your home screen' }), path).toHaveAttribute('href', '/app')
     await expect(page.getByRole('alert'), path).toHaveCount(0)
     await expect(logShortcut(page), path).toHaveCSS('background-color', 'rgb(255, 255, 255)')
   }
@@ -34,7 +34,7 @@ test('a team or intervention outside the scope reads Not available, with the ser
     await expect(page.getByRole('heading', { level: 1, name: 'Not available for the people manager role' }), path).toBeVisible()
     await expect(page.getByText(`${reason} Each account has one role, and each role sees only what it needs.`, { exact: true }), path).toBeVisible()
     await expect(page, path).toHaveTitle('Not available · ImpactLoop')
-    await expect(page.getByRole('link', { name: 'Go to your home screen' }), path).toHaveAttribute('href', '/')
+    await expect(page.getByRole('link', { name: 'Go to your home screen' }), path).toHaveAttribute('href', '/app')
     await expect(logShortcut(page), path).toHaveCSS('background-color', 'rgb(255, 255, 255)')
   }
   // A team in scope keeps its own title and the primary Log shortcut.

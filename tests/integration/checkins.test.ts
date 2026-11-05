@@ -346,7 +346,7 @@ describe('FR-16 check-ins due when a quarter is added', () => {
     expect(r.status).toBe(200)
     const quarter = r.json.notifications.filter((n: { kind: string }) => n.kind === 'quarter')
     expect(quarter).toHaveLength(1)
-    expect(quarter[0].link).toBe('/')
+    expect(quarter[0].link).toBe('/app')
     for (const n of r.json.notifications) expect(Object.keys(n).sort()).toEqual(['createdAt', 'id', 'kind', 'link', 'readAt', 'text', 'userId'])
   })
 

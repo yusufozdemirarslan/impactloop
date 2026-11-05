@@ -101,14 +101,14 @@ test('a link away from a changed form asks first: Cancel keeps the page and its 
 
   dialogs.next = 'accept'
   await mainLink(page, 'Home').click()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/app$/)
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   expect(dialogs.seen).toEqual([LEAVE, LEAVE])
 })
 
 test('Back from a changed form asks first: Cancel stays, OK goes back', async ({ page }) => {
   await signIn(page, 'sam')
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/app$/)
   // The header's Log intervention (Home's Start here card has a link of that name too).
   await page.getByTitle('Log intervention').click()
   await expect(page).toHaveURL(/\/log$/)
@@ -123,7 +123,7 @@ test('Back from a changed form asks first: Cancel stays, OK goes back', async ({
 
   dialogs.next = 'accept'
   await page.goBack()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/app$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Your teams’ interventions' })).toBeVisible()
   expect(dialogs.seen).toEqual([LEAVE, LEAVE])
 })
@@ -283,7 +283,7 @@ test('only unsaved input asks: a form left as it opened, or changed back, leaves
   await interval.selectOption('6')
   await cancelLeaving(page, dialogs, 'Home')
   await interval.selectOption('4')
-  await leaveFreely(page, dialogs, 'Home', /\/$/)
+  await leaveFreely(page, dialogs, 'Home', /\/app$/)
 
   // A role switch and Sign out with nothing unsaved ask nothing either.
   await page.getByLabel('Demo role').selectOption({ label: 'Leader' })
@@ -323,7 +323,7 @@ test.describe('every editor with unsaved input asks before the page changes, and
     await cancelLeaving(page, dialogs, 'Home')
     await expect(page.getByLabel('Intro wording')).toHaveValue('Each figure covers at least 4 teams.')
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-    await leaveFreely(page, dialogs, 'Home', /\/$/)
+    await leaveFreely(page, dialogs, 'Home', /\/app$/)
 
     await page.goto('/menu')
     await page.getByRole('button', { name: 'Add option' }).click()
@@ -342,7 +342,7 @@ test.describe('every editor with unsaved input asks before the page changes, and
     await expect(answer.getByLabel('Reason for the flag')).toHaveValue('The comparison group looks too small.')
     // Flag with a reason closes the form again.
     await flag.click()
-    await leaveFreely(page, dialogs, 'Home', /\/$/)
+    await leaveFreely(page, dialogs, 'Home', /\/app$/)
     expect(dialogs.seen).toEqual(Array(5).fill(LEAVE))
   })
 

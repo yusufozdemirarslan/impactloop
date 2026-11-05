@@ -7,7 +7,7 @@ const ALL = Object.keys(SCREEN_NAMES) as Screen[]
 
 /** A path for each screen, as the main navigation and the header's Log intervention link it. */
 const PATHS: Record<Screen, string> = {
-  home: '/',
+  home: '/app',
   ask: '/ask',
   interventions: '/interventions',
   log: '/log',
@@ -51,7 +51,7 @@ describe('page titles', () => {
   it('ignore a query string, a hash and a trailing slash', () => {
     expect(pageTitle('/interventions?result=Meaningful%20improvement&team=Team%20C', ALL)).toBe('Interventions · ImpactLoop')
     expect(pageTitle('/menu?entry=IL-1016', ALL)).toBe('Menu · ImpactLoop')
-    expect(pageTitle('/#intervention-dashboard', ALL)).toBe('Home · ImpactLoop')
+    expect(pageTitle('/app#intervention-dashboard', ALL)).toBe('Home · ImpactLoop')
     expect(pageTitle('/teams/C/', ALL)).toBe('Team C · Team results · ImpactLoop')
     expect(pageTitle('/interventions/IL-1042?x=1', ALL)).toBe('IL-1042 · Interventions · ImpactLoop')
   })
@@ -65,7 +65,7 @@ describe('page titles', () => {
     expect(pageTitle('/summary', ROLE_SCREENS.manager)).toBe('Not available · ImpactLoop')
     expect(pageTitle('/interventions/IL-1042', ROLE_SCREENS.leader)).toBe('Not available · ImpactLoop')
     expect(pageTitle('/teams/C', ROLE_SCREENS.admin)).toBe('Not available · ImpactLoop')
-    expect(pageTitle('/', ROLE_SCREENS.reviewer)).toBe('Not available · ImpactLoop')
+    expect(pageTitle('/app', ROLE_SCREENS.reviewer)).toBe('Not available · ImpactLoop')
     // Each role's own screens keep their names.
     for (const [role, screens] of Object.entries(ROLE_SCREENS)) for (const s of screens) expect(pageTitle(PATHS[s], screens), `${role} ${s}`).toBe(`${SCREEN_NAMES[s]} · ImpactLoop`)
   })

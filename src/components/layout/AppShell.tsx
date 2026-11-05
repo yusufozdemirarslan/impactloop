@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { Bell, Calendar, ChevronDown, CircleHelp, Plus } from 'lucide-react'
-import { noticeTarget, pageTitle, SCREEN_NAMES, screenForPath, type Screen } from '../../../shared/access'
+import { HOME_PATH, noticeTarget, pageTitle, SCREEN_NAMES, screenForPath, type Screen } from '../../../shared/access'
 import type { NotificationsDto, Role } from '../../types'
 import { ROLE_LABELS } from '../../types'
 import { api, ApiError, useApi } from '../../lib/api'
@@ -16,7 +16,7 @@ import { useToast } from '../ui/Toast'
 
 /** The main navigation, labeled with the screen names the page titles use (shared/access.ts), so the two never drift. */
 const NAV: { key: Screen; to: string }[] = [
-  { key: 'home', to: '/' },
+  { key: 'home', to: HOME_PATH },
   { key: 'ask', to: '/ask' },
   { key: 'interventions', to: '/interventions' },
   { key: 'checkins', to: '/check-ins' },
@@ -340,7 +340,7 @@ function TopNav({ leadsHome }: { leadsHome: boolean }) {
             <NavLink
               key={n.key}
               to={n.to}
-              end={n.to === '/'}
+              end={n.to === HOME_PATH}
               className={({ isActive }) =>
                 // At least 24 px wide, so "Ask" is a full-size target too (E2E-14).
                 cx('flex h-full min-w-6 shrink-0 items-center justify-center whitespace-nowrap border-b-3 pt-0.75 text-sm text-ink no-underline transition-colors hover:no-underline focus-visible:-outline-offset-2', isActive ? 'border-brand' : 'border-transparent hover:border-line-strong active:border-line-strong')

@@ -42,7 +42,7 @@ test('the header Log shortcut is primary only where the page has no primary acti
   await signIn(page, 'jordan')
   // The header's shortcut (Home's Start here card has a Log intervention link too).
   const shortcut = page.locator('a[title="Log intervention"]')
-  for (const path of ['/', '/interventions', '/check-ins', '/teams', '/playbook']) {
+  for (const path of ['/app', '/interventions', '/check-ins', '/teams', '/playbook']) {
     await page.goto(path)
     await expect(shortcut, path).toHaveCSS('background-color', 'rgb(0, 157, 78)')
   }

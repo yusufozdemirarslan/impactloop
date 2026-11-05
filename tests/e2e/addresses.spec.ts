@@ -315,7 +315,7 @@ test('an answer that arrives once Ask has closed leaves the open page’s addres
     await page.getByRole('button', { name: 'Ask', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Checking the data…' })).toBeVisible()
     await nav(page, 'Home').click()
-    await expect(page).toHaveURL(/\/$/)
+    await expect(page).toHaveURL(/\/app$/)
   }
   /** Lets the answer held back reach the browser. */
   const arrives = async () => {
@@ -331,7 +331,7 @@ test('an answer that arrives once Ask has closed leaves the open page’s addres
   await expect(conversation(page).locator('article')).toHaveCount(0)
   await askThenLeave()
   await arrives()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/app$/)
   await nav(page, 'Ask').click()
   await expect(page).toHaveURL(new RegExp(`/ask\\?c=${id}$`))
   await expect(conversation(page).locator('article').last().getByText(QUESTION, { exact: true })).toBeVisible()

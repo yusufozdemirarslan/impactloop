@@ -77,7 +77,7 @@ test('a page change inside the app moves focus to the new page’s title, and Ba
   await expect(page).toHaveTitle('Interventions · ImpactLoop')
   await page.goBack()
   await page.goBack()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/app$/)
   await expect(home).toBeFocused()
   await expect(page).toHaveTitle('Home · ImpactLoop')
 })

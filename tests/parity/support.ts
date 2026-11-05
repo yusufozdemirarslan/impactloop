@@ -52,9 +52,9 @@ const showLogProblems = async (page: Page) => {
 
 /** Every screen of every role the demo account holds, as the design review photographs them. */
 export const SCREENS: Screen[] = [
-  { key: 'hrbp-home', role: 'hrbp', path: '/' },
-  { key: 'hrbp-notices-open', role: 'hrbp', path: '/', act: openNotices },
-  { key: 'hrbp-user-menu-open', role: 'hrbp', path: '/', act: openUserMenu },
+  { key: 'hrbp-home', role: 'hrbp', path: '/app' },
+  { key: 'hrbp-notices-open', role: 'hrbp', path: '/app', act: openNotices },
+  { key: 'hrbp-user-menu-open', role: 'hrbp', path: '/app', act: openUserMenu },
   { key: 'hrbp-ask', role: 'hrbp', path: '/ask' },
   { key: 'hrbp-ask-verdict', role: 'hrbp', path: `/ask?c=${CONVERSATION.verdict}` },
   { key: 'hrbp-ask-decline', role: 'hrbp', path: `/ask?c=${CONVERSATION.decline}` },
@@ -75,7 +75,7 @@ export const SCREENS: Screen[] = [
   { key: 'hrbp-menu', role: 'hrbp', path: '/menu' },
   { key: 'hrbp-not-found', role: 'hrbp', path: '/nope', allow: ['404 /nope'] },
   { key: 'hrbp-not-available', role: 'hrbp', path: '/review', allow: ['403 /review'] },
-  { key: 'manager-home', role: 'manager', path: '/' },
+  { key: 'manager-home', role: 'manager', path: '/app' },
   { key: 'manager-ask', role: 'manager', path: '/ask' },
   { key: 'manager-interventions', role: 'manager', path: '/interventions' },
   { key: 'manager-intervention-IL-1050', role: 'manager', path: '/interventions/IL-1050' },
@@ -85,7 +85,7 @@ export const SCREENS: Screen[] = [
   { key: 'manager-team-G', role: 'manager', path: '/teams/G' },
   { key: 'manager-playbook', role: 'manager', path: '/playbook' },
   { key: 'manager-library', role: 'manager', path: '/library' },
-  { key: 'leader-home', role: 'leader', path: '/' },
+  { key: 'leader-home', role: 'leader', path: '/app' },
   { key: 'leader-summary', role: 'leader', path: '/summary' },
   { key: 'leader-library', role: 'leader', path: '/library' },
   { key: 'reviewer-review', role: 'reviewer', path: '/review' },

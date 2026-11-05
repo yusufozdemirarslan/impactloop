@@ -16,8 +16,16 @@ describe('notice links', () => {
   })
 
   it('open the role’s own home for a Home link', () => {
-    expect(noticeTarget('/', 'hrbp')).toBe('/')
-    expect(noticeTarget('/', 'leader')).toBe('/')
+    expect(noticeTarget('/app', 'hrbp')).toBe('/app')
+    expect(noticeTarget('/app', 'leader')).toBe('/app')
+    expect(noticeTarget('/app', 'reviewer')).toBe('/review')
+    expect(noticeTarget('/app', 'admin')).toBe('/admin')
+  })
+
+  it('open Home for a link stored while Home was at "/", now the landing page', () => {
+    expect(noticeTarget('/', 'hrbp')).toBe('/app')
+    expect(noticeTarget('/', 'manager')).toBe('/app')
+    expect(noticeTarget('/#intervention-dashboard', 'manager')).toBe('/app#intervention-dashboard')
     expect(noticeTarget('/', 'reviewer')).toBe('/review')
     expect(noticeTarget('/', 'admin')).toBe('/admin')
   })

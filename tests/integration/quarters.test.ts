@@ -195,7 +195,7 @@ describe('FR-16 add next quarter', () => {
     expect(await app.db.user.count({ where: { active: true } })).toBe(Object.keys(EMAIL).length)
     for (const k of Object.keys(EMAIL) as Who[]) expect(await quarterNotices(k), k).toHaveLength(1)
     // Each notice opens its reader's own home screen; reviewers and administrators have their own (R-16).
-    for (const k of Object.keys(EMAIL) as Who[]) expect((await quarterNotices(k))[0].link, k).toBe(k === 'reviewer' ? '/review' : k === 'admin' ? '/admin' : '/')
+    for (const k of Object.keys(EMAIL) as Who[]) expect((await quarterNotices(k))[0].link, k).toBe(k === 'reviewer' ? '/review' : k === 'admin' ? '/admin' : '/app')
 
     const data = (await c.admin.get('/api/admin/data')).json
     expect(data.loads[0]).toMatchObject({ quarterId: '2026Q4', action: 'add', status: 'loaded' })
@@ -304,7 +304,7 @@ describe('FR-16 reset', () => {
     const resetLink = async (k: Who) => (await c[k].get('/api/notifications')).json.notifications.find((n: { kind: string }) => n.kind === 'reset').link
     expect(await resetLink('reviewer')).toBe('/review')
     expect(await resetLink('admin')).toBe('/admin')
-    expect(await resetLink('manager')).toBe('/')
+    expect(await resetLink('manager')).toBe('/app')
 
     // The notices about what the reset removed went with it, so no bell keeps a quarter's arrival dated after the restored
     // current date (B19); the flag stays, as its answer does.

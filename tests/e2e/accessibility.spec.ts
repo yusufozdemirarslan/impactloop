@@ -255,7 +255,7 @@ test('section titles are headings, the menu options table is named, each interve
   await expect(page.getByRole('table', { name: 'Menu options', exact: true })).toBeVisible()
   await page.goto('/library')
   await expect(page.getByRole('link', { name: 'Help', exact: true })).toHaveAttribute('aria-current', 'page')
-  await page.goto('/')
+  await page.goto('/app')
   await expect(page.getByRole('link', { name: 'Help', exact: true })).not.toHaveAttribute('aria-current')
 
   // An answer about several teams titles each team's result with a heading, as a single answer's verdict is one: the

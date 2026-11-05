@@ -31,7 +31,7 @@ test.describe('narrow phone width', () => {
 
   test('dates in server-written notices, explanations, next steps and Show your work stay on one line', async ({ page }) => {
     await signIn(page, 'jordan')
-    await page.goto('/')
+    await page.goto('/app')
     await datesWhole(page.locator('section').filter({ has: page.getByRole('heading', { name: 'Needs attention' }) }))
     // A stopped intervention's next step, and a result whose explanation names its earliest verdict date.
     await page.goto('/interventions/IL-1055')

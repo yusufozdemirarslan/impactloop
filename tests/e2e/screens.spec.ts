@@ -9,7 +9,7 @@ import { ACCOUNT, BELL, expect, signIn, signOut, test } from './fixtures'
 import { serveDraftSummary } from './helpers'
 
 const PATHS: Record<string, string> = {
-  home: '/',
+  home: '/app',
   ask: '/ask',
   interventions: '/interventions',
   log: '/log',
@@ -27,7 +27,7 @@ const DETAILS: Record<string, string[]> = { hrbp: ['/interventions/IL-1042', '/t
 const ACCOUNTS = { hrbp: 'jordan', manager: 'sam', leader: 'avery', reviewer: 'morgan', admin: 'riley' } as const
 /** Each screen's browser title: its name in the navigation, then the app's; a detail page puts its id first. */
 const TITLES: Record<string, string> = {
-  '/': 'Home',
+  '/app': 'Home',
   '/ask': 'Ask',
   '/interventions': 'Interventions',
   '/log': 'Log intervention',
@@ -71,7 +71,7 @@ for (const [role, key] of Object.entries(ACCOUNTS)) {
 
 test.describe('phone width', () => {
   test.use({ viewport: { width: 390, height: 844 } })
-  for (const path of ['/', '/ask', '/log', '/check-ins']) {
+  for (const path of ['/app', '/ask', '/log', '/check-ins']) {
     test(`${path} fits a phone screen without sideways scrolling`, async ({ page }) => {
       await signIn(page, 'sam')
       await expectScreen(page, path)
@@ -229,7 +229,7 @@ test('an empty Home or Interventions list offers Log intervention as a secondary
   })
   await page.route('**/api/interventions', (route) => route.fulfill({ json: { interventions: [] } }))
   for (const [path, empty] of [
-    ['/', 'No results yet'],
+    ['/app', 'No results yet'],
     ['/interventions', 'No interventions logged yet'],
   ]) {
     await page.goto(path)

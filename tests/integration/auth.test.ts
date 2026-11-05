@@ -56,7 +56,7 @@ describe('authentication', () => {
     const before = await c.get('/api/dashboard')
     expect(before.status).toBe(428)
     expect(before.json.code).toBe('NOTICE_REQUIRED')
-    const page = await c.get('/')
+    const page = await c.get('/app')
     expect(page.status).toBe(302)
     expect(page.headers.get('location')).toMatch(/^\/welcome/)
     expect((await c.post('/api/auth/accept-notice')).json.user.noticeAccepted).toBe(true)

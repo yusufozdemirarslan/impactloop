@@ -171,7 +171,7 @@ test('a link or tab that takes keyboard focus shows its whole ring, clear of its
     await page.setViewportSize({ width, height: 800 })
     // The main navigation, from the logo to its last link with Tab (Firefox stops on the nav itself first), then back
     // from the control after it with Shift+Tab, the nav scrolled back to its start meanwhile.
-    await page.goto('/')
+    await page.goto('/app')
     const [first, last] = [nav.getByRole('link').first(), nav.getByRole('link').last()]
     await expect(last).toBeAttached()
     await page.getByRole('link', { name: 'ImpactLoop home', exact: true }).focus()

@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Route, Routes, ScrollRestoration } from 'react-router'
+import { HOME_PATH } from '../shared/access'
 import { AuthProvider } from './components/layout/AuthContext'
 import { AppShell } from './components/layout/AppShell'
 import { RoleGate } from './components/layout/RoleGate'
@@ -26,12 +27,18 @@ import WelcomePage from './pages/WelcomePage'
 
 const gate = (screen: string, el: ReactNode) => <RoleGate screen={screen}>{el}</RoleGate>
 
+/** "/" is the public landing page, which the server sends (landing.html); a link inside the app that reaches it loads it. */
+function LandingPage() {
+  useEffect(() => window.location.reload(), [])
+  return null
+}
+
 function SignedIn() {
   return (
     <AuthProvider>
       <AppShell>
         <Routes>
-          <Route path="/" element={gate('home', <HomePage />)} />
+          <Route path={HOME_PATH} element={gate('home', <HomePage />)} />
           <Route path="/ask" element={gate('ask', <AskPage />)} />
           <Route path="/interventions" element={gate('interventions', <InterventionsPage />)} />
           <Route path="/interventions/:id" element={gate('interventions', <InterventionDetailPage />)} />
@@ -62,6 +69,7 @@ export default function App() {
             address updates (a filter, a tab, Ask's conversation) keep the scroll position. */}
         <ScrollRestoration />
         <Routes>
+          <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/welcome" element={<WelcomePage />} />
           <Route path="*" element={<SignedIn />} />

@@ -12,6 +12,7 @@ import { AzureLlm, type LlmClient } from './agent/llm'
 import { MeteredLlm } from './agent/metered'
 import type { Db } from './db'
 import type { Config } from './env'
+import { fillLanding, landingValues } from './landing'
 import { adminRoutes } from './routes/admin'
 import { askRoutes } from './routes/ask'
 import { authRoutes } from './routes/auth'
@@ -142,8 +143,11 @@ export async function createApp(opts: AppOptions) {
   app.use('/api', readRoutes(services), writeRoutes(services), reviewRoutes(services), adminRoutes(services), summaryRoutes(services), askRoutes(services), metricRoutes(services))
   app.use('/api', (_req, res) => void res.status(404).json({ error: 'Not found.' }))
 
-  // ---------- The React app ----------
+  // ---------- The landing page and the React app ----------
+  // landing.html is a template (server/landing.ts) served only at /, so its own address leads there.
+  app.get('/landing.html', (_req, res) => void res.redirect(301, '/'))
   let render: (url: string) => Promise<string>
+  let landing: () => Promise<string>
   if (mode === 'dev') {
     const { createServer } = await import('vite')
     // Vite serves files from the project folder. The allow list is the restriction: only what the browser needs, so
@@ -157,14 +161,19 @@ export async function createApp(opts: AppOptions) {
     const vite = await createServer({ server: { middlewareMode: true, hmr: opts.httpServer ? { server: opts.httpServer } : undefined, fs }, appType: 'custom' })
     app.use(vite.middlewares)
     render = (url) => vite.transformIndexHtml(url, readFileSync('index.html', 'utf8'))
+    landing = () => vite.transformIndexHtml('/landing.html', readFileSync('landing.html', 'utf8'))
   } else if (mode === 'prod') {
     const dist = join(process.cwd(), 'dist')
-    if (!existsSync(join(dist, 'index.html'))) throw new Error('No production build found. Run "npm run build" first, or use "npm start".')
+    if (!existsSync(join(dist, 'index.html')) || !existsSync(join(dist, 'landing.html'))) throw new Error('No production build found. Run "npm run build" first, or use "npm start".')
     app.use(express.static(dist, { index: false, maxAge: '1h' }))
     const html = readFileSync(join(dist, 'index.html'), 'utf8')
     render = async () => html
+    const landingHtml = readFileSync(join(dist, 'landing.html'), 'utf8')
+    landing = async () => landingHtml
   } else {
     render = async () => '<!doctype html><html lang="en"><head><title>ImpactLoop</title></head><body><div id="root"></div></body></html>'
+    // The source page, unbuilt: the tests read its words and links, not its styles.
+    landing = async () => readFileSync('landing.html', 'utf8')
   }
 
   // Every page is sent for the browser to keep no copy (E2E-03, K12): Back after Sign out or a role switch then asks the
@@ -179,6 +188,8 @@ export async function createApp(opts: AppOptions) {
       const path = req.path.length > 1 ? req.path.replace(/\/+$/, '') : req.path
       if (path.startsWith('/api')) return next()
       const user = req.user
+      // The public landing page, for everyone; its header offers Sign in, or Open app to a signed-in visitor.
+      if (path === '/') return void res.status(200).set('Cache-Control', 'no-store').type('html').send(fillLanding(await landing(), landingValues(req)))
       if (path === '/login') return user?.noticeAccepted ? void res.redirect(302, ROLE_HOME[user.role]) : page(res, req.originalUrl)
       if (!user) return void res.redirect(302, `/login?next=${encodeURIComponent(req.originalUrl)}`)
       if (path === '/welcome') return user.noticeAccepted ? void res.redirect(302, ROLE_HOME[user.role]) : page(res, req.originalUrl)

@@ -9,7 +9,7 @@ import { allowed, BELL, expect, noticeLinks, signIn, test } from './fixtures'
 const AT = '2026-10-26T12:00:00.000Z'
 const NOTICES: NotificationsDto['notifications'] = [
   { id: 9101, kind: 'overdue', text: 'Check-in 2 for Weekly one-on-ones on Team C (IL-1042) is overdue.', link: '/check-ins?intervention=IL-1042', createdAt: AT, readAt: null },
-  { id: 9102, kind: 'quarter', text: 'Q3 2026 results arrived. Verdicts and charts are up to date.', link: '/', createdAt: AT, readAt: null },
+  { id: 9102, kind: 'quarter', text: 'Q3 2026 results arrived. Verdicts and charts are up to date.', link: '/app', createdAt: AT, readAt: null },
   { id: 9103, kind: 'review', text: 'A reviewer looked at an answer you flagged.', link: null, createdAt: AT, readAt: null },
 ]
 
@@ -32,7 +32,7 @@ test('the bell counts one unread notice in the singular, and each notice that op
   await signIn(page, 'jordan')
   let unread = 1
   await serveNotices(page, () => unread)
-  await page.goto('/')
+  await page.goto('/app')
   const bell = page.getByRole('button', { name: BELL })
   await expect(bell).toHaveAccessibleName('1 unread notice')
   unread = 3
@@ -44,7 +44,7 @@ test('the bell counts one unread notice in the singular, and each notice that op
   await expect(noticeLinks(page)).toHaveCount(2)
   const overdue = noticeLinks(page).filter({ hasText: 'Check-in 2 for Weekly one-on-ones on Team C (IL-1042) is overdue.' })
   await expect(overdue).toHaveAttribute('href', '/check-ins?intervention=IL-1042')
-  await expect(noticeLinks(page).filter({ hasText: 'Q3 2026 results arrived.' })).toHaveAttribute('href', '/')
+  await expect(noticeLinks(page).filter({ hasText: 'Q3 2026 results arrived.' })).toHaveAttribute('href', '/app')
   await expect(panel(page).getByText('A reviewer looked at an answer you flagged.')).toBeVisible()
   await expect(panel(page).getByRole('button')).toHaveCount(0)
 
@@ -103,7 +103,7 @@ test('the bell says while its notices load and when they could not, and Try agai
       return route.fulfill({ json: { notifications: NOTICES, unread: 0 } satisfies NotificationsDto })
     },
   )
-  await page.goto('/')
+  await page.goto('/app')
   const bell = page.getByRole('button', { name: BELL })
   await bell.click()
   // Not "No notices yet": the list never arrived.

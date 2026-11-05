@@ -1,6 +1,6 @@
 // Shared server services handed to every route: data, scope, notifications and audit.
 import type { Request } from 'express'
-import { ROLE_HOME } from '../../shared/access'
+import { HOME_PATH, ROLE_HOME } from '../../shared/access'
 import { ROLE_LABELS, type Role } from '../../shared/domain'
 import type { AuthUser } from '../auth'
 import type { Db } from '../db'
@@ -74,7 +74,7 @@ export class Services {
     const users = await this.db.user.findMany({ where: { active: true }, select: { id: true, role: true } })
     if (!users.length) return
     const createdAt = await appNow(this.db)
-    await this.db.notification.createMany({ data: users.map((u) => ({ userId: u.id, kind, text, link: ROLE_HOME[u.role as Role] ?? '/', createdAt })) })
+    await this.db.notification.createMany({ data: users.map((u) => ({ userId: u.id, kind, text, link: ROLE_HOME[u.role as Role] ?? HOME_PATH, createdAt })) })
   }
 
   /** Menu types in menu order, retired ones included, for the playbook and summaries (FR-01). */

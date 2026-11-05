@@ -1,0 +1,19 @@
+/* The landing page's style sheet (landing.html): the app's own fonts, tokens and base styles (src/main.tsx loads the
+   same fonts, and global.css the same tokens), so the page and the app read as one product. */
+@import '@fontsource-variable/archivo';
+/* The optical-size axis gives headings Source Serif's display cut, as in the app. */
+@import '@fontsource-variable/source-serif-4/opsz.css';
+@import '../styles/global.css';
+
+/* The page's header is 56 px tall on phones (h-14), so an in-page jump such as Pricing stops 12 px below it. From
+   1024 px wide global.css uses the 52 px header of a computer. */
+html {
+  --header-height: 3.5rem;
+}
+
+/* The Pricing link glides to its section; with reduced motion it jumps (global.css turns motion off). */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}

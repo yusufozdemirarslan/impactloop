@@ -59,7 +59,7 @@ test('the interventions list counts the view it settles on, and one picked just 
   await page.keyboard.press('ArrowRight')
   await expect(tabs.nth(4)).toHaveAttribute('aria-selected', 'true')
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home', exact: true }).click()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/app$/)
   await left
   expect(views).toEqual(['all', 'attention', 'ended'])
 })

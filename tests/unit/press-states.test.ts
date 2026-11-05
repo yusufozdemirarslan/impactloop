@@ -34,4 +34,8 @@ describe('press states', () => {
     const missing = files('src').flatMap((f) => hoverWithoutPress(readFileSync(f, 'utf8')).map((list) => `${f}: ${list}`))
     expect(missing).toEqual([])
   })
+
+  it('gives every hover style on the landing page a press twin', () => {
+    expect(hoverWithoutPress(readFileSync('landing.html', 'utf8'))).toEqual([])
+  })
 })

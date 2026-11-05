@@ -7,7 +7,7 @@ import { ROLE_LABELS, type Role } from '../../shared/domain'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 
 const ROLES = Object.keys(ROLE_LABELS) as Role[]
-const PAGES = ['/', '/ask', '/interventions', '/log', '/check-ins', '/teams', '/playbook', '/summary', '/review', '/data-guide', '/library', '/menu', '/admin']
+const PAGES = ['/app', '/ask', '/interventions', '/log', '/check-ins', '/teams', '/playbook', '/summary', '/review', '/data-guide', '/library', '/menu', '/admin']
 
 let app: Awaited<ReturnType<typeof startApp>>
 let jordan: Client
@@ -28,7 +28,7 @@ const teamIds = async (c: Client) => (await c.get('/api/teams')).json.teams.map(
 describe('D35 one account that holds every role', () => {
   it('signs in as the HR business partner of all four sites, with all five roles to switch to', async () => {
     const me = (await jordan.get('/api/auth/me')).json.user
-    expect(me).toMatchObject({ name: 'Jordan Ellery', role: 'hrbp', roleLabel: 'HR business partner', home: '/', canAsk: true, roles: ROLES, screens: ROLE_SCREENS.hrbp })
+    expect(me).toMatchObject({ name: 'Jordan Ellery', role: 'hrbp', roleLabel: 'HR business partner', home: '/app', canAsk: true, roles: ROLES, screens: ROLE_SCREENS.hrbp })
     expect(await teamIds(jordan)).toHaveLength(48)
   })
 

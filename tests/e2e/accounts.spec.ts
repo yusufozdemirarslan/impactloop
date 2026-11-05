@@ -34,7 +34,7 @@ const noAsk = async (page: Page) => expect(page.getByRole('navigation', { name: 
 
 test(`${ACCOUNT.jordan.name} holds every role: all 48 teams as HR business partner, then each other role`, async ({ page }) => {
   await signIn(page, 'jordan')
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/app$/)
   await expectAccountButton(page, 'HR business partner')
   const demoRole = page.getByLabel('Demo role')
   await expect(demoRole.locator('option')).toHaveText(['HR business partner', 'People manager', 'Leader', 'Reviewer', 'Administrator'])
@@ -45,13 +45,13 @@ test(`${ACCOUNT.jordan.name} holds every role: all 48 teams as HR business partn
   for (const t of teams) expect(t).toMatch(/^Team [A-Z]{1,2}$/)
 
   // People manager: Teams C and G only; the server refuses other teams whatever the screen shows.
-  await switchRole(page, 'People manager', /\/$/)
+  await switchRole(page, 'People manager', /\/app$/)
   expect(await homeTeams(page)).toEqual(['Team C', 'Team G'])
   allowed.statuses.add('403 /api/teams/QQ')
   expect((await page.request.get('/api/teams/QQ')).status()).toBe(403)
 
   // Leader: four unit cards, no team names and no Ask.
-  await switchRole(page, 'Leader', /\/$/)
+  await switchRole(page, 'Leader', /\/app$/)
   await expect(page.getByRole('heading', { name: 'Engagement interventions by unit' })).toBeVisible()
   for (const unit of ['Ashford Center', 'Bellmont Center', 'Carrow Center', 'Dunmore Center']) await expect(page.getByRole('heading', { name: unit })).toBeVisible()
   await expect(page.getByRole('rowheader')).toHaveCount(0)
@@ -80,7 +80,7 @@ test(`${ACCOUNT.jordan.name} holds every role: all 48 teams as HR business partn
   await noAsk(page)
 
   // Back to HR business partner: every team again.
-  await switchRole(page, 'HR business partner', /\/$/)
+  await switchRole(page, 'HR business partner', /\/app$/)
   expect(await homeTeams(page)).toHaveLength(48)
   // Another role's screen names the role as written (exact: the default match ignores case).
   allowed.statuses.add('403 /review')
@@ -168,7 +168,7 @@ test('a demo role applies only on "Switch", and header menus close on Escape', a
   await demoRole.selectOption({ label: 'Reviewer' })
   await expect(apply).toBeVisible()
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home', exact: true }).click()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/app$/)
   await expect(demoRole).toHaveValue('hrbp')
   await expect(apply).toHaveCount(0)
   expect(switches).toEqual([])
@@ -189,7 +189,7 @@ test('a failed role switch keeps the current role and says why', async ({ page }
   await expect(apply).toHaveCount(0)
   // "Switch" is gone, so focus goes back to the select instead of falling to the page.
   await expect(demoRole).toBeFocused()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/app$/)
 })
 
 test.describe('live model', { tag: '@live' }, () => {

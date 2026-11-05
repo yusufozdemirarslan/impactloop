@@ -29,21 +29,21 @@ test('every main-menu item of every role opens its screen', async ({ page }) => 
 
 test('Demo role and Switch open the chosen role’s home, and Help opens the Library', async ({ page }) => {
   await signIn(page, 'hrbp')
-  await page.goto('/')
+  await page.goto('/app')
   await page.getByLabel('Demo role').selectOption({ label: 'Reviewer' })
   await page.getByRole('button', { name: 'Switch', exact: true }).click()
   await expect(page).toHaveURL(/\/review$/)
   await expect(page.getByLabel('Demo role')).toHaveValue('reviewer')
   await page.getByLabel('Demo role').selectOption({ label: 'HR business partner' })
   await page.getByRole('button', { name: 'Switch', exact: true }).click()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/app$/)
   await page.getByRole('link', { name: 'Help' }).click()
   await expect(page).toHaveURL(/\/library$/)
 })
 
 test('notices open from the bell and lead to their screen; header menus close on Escape; sign out', async ({ page }) => {
   await signIn(page, 'hrbp')
-  await page.goto('/')
+  await page.goto('/app')
   const bell = page.getByRole('button', { name: BELL })
   await bell.click()
   await expect(bell).toHaveAttribute('aria-expanded', 'true')
@@ -91,7 +91,7 @@ test('Ask: a stored conversation reopens, a new one starts empty, and a question
 
 test('Interventions: Home’s improvements link, the result filter and the team search narrow the list', async ({ page }) => {
   await signIn(page, 'hrbp')
-  await page.goto('/')
+  await page.goto('/app')
   await page.getByRole('link', { name: /^View the \d+ improvements?$/ }).click()
   await expect(page).toHaveURL(/\/interventions\?result=Meaningful(%20|\+)improvement$/)
   await expect(page.getByRole('combobox', { name: 'Result', exact: true })).toHaveValue('Meaningful improvement')
@@ -192,7 +192,7 @@ test.describe('phone', () => {
 
   test('the main navigation scrolls sideways and opens each screen', async ({ page }) => {
     await signIn(page, 'hrbp')
-    await page.goto('/')
+    await page.goto('/app')
     const links = main(page).getByRole('link')
     await expect(links.first()).toBeVisible()
     const count = await links.count()

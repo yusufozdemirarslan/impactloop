@@ -103,7 +103,7 @@ test('a Needs attention row opens Check-ins at its intervention, marked and focu
 test('the logging tile opens the team dashboard, which shows each team’s logging', async ({ page }) => {
   await signIn(page, 'jordan')
   await page.getByRole('link', { name: 'See logging by team' }).click()
-  await expect(page).toHaveURL(/\/#intervention-dashboard$/)
+  await expect(page).toHaveURL(/\/app#intervention-dashboard$/)
   const dashboard = page.locator('details#intervention-dashboard')
   await expect(dashboard).toHaveAttribute('open', '')
   await expect(dashboard.locator('summary')).toBeFocused()

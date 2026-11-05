@@ -66,7 +66,7 @@ test('the first sign-in shows the data-use notice, and sign-out ends the session
   await expect(page.getByText('Synthetic data', { exact: true })).toBeVisible()
   await expect(page.getByText(/never feeds ratings, rankings, or pay/i)).toBeVisible()
   await page.getByRole('button', { name: 'I understand and agree' }).click()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/app$/)
   await signOut(page)
   await page.goto('/interventions')
   await expect(page).toHaveURL(/\/login/)

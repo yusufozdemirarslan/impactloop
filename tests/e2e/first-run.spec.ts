@@ -19,7 +19,7 @@ test('Start here opens Team C’s verdict, Ask with its question typed in but no
   await expect(page).toHaveURL(/\/interventions\/IL-1042$/)
   await expect(page.getByRole('heading', { level: 2, name: 'Meaningful improvement', exact: true })).toBeVisible()
 
-  await page.goto('/')
+  await page.goto('/app')
   const asked: string[] = []
   page.on('request', (r) => {
     if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/ask') asked.push(r.url())
@@ -33,7 +33,7 @@ test('Start here opens Team C’s verdict, Ask with its question typed in but no
   await expect(page.getByRole('region', { name: 'Suggested questions' }).getByRole('listitem').first()).toContainText(QUESTION)
   expect(asked).toEqual([])
 
-  await page.goto('/')
+  await page.goto('/app')
   await card.getByRole('link', { name: 'Log intervention' }).click()
   await expect(page).toHaveURL(/\/log$/)
 })
@@ -48,7 +48,7 @@ test('one dismissal hides Start here for that person in this browser, in every d
   await expect(page.getByRole('heading', { level: 1, name: 'Interventions across your units' })).toBeVisible()
   await expect(card).toHaveCount(0)
   expect((await page.request.post('/api/auth/role', { data: { role: 'manager' } })).status()).toBe(200)
-  await page.goto('/')
+  await page.goto('/app')
   await expect(page.getByRole('heading', { level: 1, name: 'Your teams’ interventions' })).toBeVisible()
   await expect(card).toHaveCount(0)
 })

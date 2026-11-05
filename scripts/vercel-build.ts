@@ -1,12 +1,14 @@
 // The Vercel build (npm run vercel-build, the project's Build Command): Vercel runs it in the cloud for every deployment,
 // after npm ci (whose postinstall generates the Prisma client). It writes the Build Output API layout that Vercel deploys
 // as it is (https://vercel.com/docs/build-output-api):
-//   .vercel/output/static/                Vite's hashed assets and public/ files, served by Vercel's CDN. No index.html:
-//                                          every page goes through the server, so sign-in redirects, the 403/404 pages and
-//                                          no-store behave as they do locally (server/app.ts).
+//   .vercel/output/static/                Vite's hashed assets and public/ files, served by Vercel's CDN. No index.html or
+//                                          landing.html: every page goes through the server, so the landing page's Sign in or
+//                                          Open app, sign-in redirects, the 403/404 pages and no-store behave as they do
+//                                          locally (server/app.ts, server/landing.ts).
 //   .vercel/output/functions/index.func/  one Vercel Function: the Express app (server/vercel.ts) bundled by esbuild into
 //                                          index.mjs, plus the files it reads at run time: the page shell (dist/index.html),
-//                                          data/ (the data guide, prepared quarters, an admin reset) and the summary fonts.
+//                                          the landing page's template (dist/landing.html), data/ (the data guide, prepared
+//                                          quarters, an admin reset, the Q12 notice) and the summary fonts.
 //   .vercel/output/config.json            routes: immutable caching for /assets, then the CDN's files, then the function.
 // On a production deployment it first applies pending migrations to the production database (DATABASE_URL_UNPOOLED).
 // It runs locally too (npm run vercel-build) and builds into .vercel/ only, leaving dist/ to npm start and the tests.
@@ -52,7 +54,8 @@ if (process.env.VERCEL_ENV === 'production') {
 // 3. The client, into .vercel/ so the local dist/ (npm start, the test servers) is never rebuilt under a running server.
 run(`npx vite build --outDir ${CLIENT} --emptyOutDir --logLevel warn`)
 mkdirSync(join(OUT, 'static'), { recursive: true })
-for (const entry of readdirSync(CLIENT)) if (entry !== 'index.html') cpSync(join(CLIENT, entry), join(OUT, 'static', entry), { recursive: true })
+const PAGES = ['index.html', 'landing.html']
+for (const entry of readdirSync(CLIENT)) if (!PAGES.includes(entry)) cpSync(join(CLIENT, entry), join(OUT, 'static', entry), { recursive: true })
 
 // 4. The server, as one ES module. CommonJS packages bundled into it get a require() and __dirname of their own; vite is
 //    only imported by the dev server (server/app.ts) and pg-native is pg's optional native driver, so both stay out.
@@ -83,7 +86,7 @@ if (result.errors.length) throw new Error('esbuild reported errors.')
 // 5. What the function reads from its own folder at run time, at the same relative paths (they are read relative to the
 //    working directory, which is the function's folder).
 mkdirSync(join(FUNC, 'dist'), { recursive: true })
-cpSync(join(CLIENT, 'index.html'), join(FUNC, 'dist', 'index.html'))
+for (const page of PAGES) cpSync(join(CLIENT, page), join(FUNC, 'dist', page))
 cpSync('data', join(FUNC, 'data'), { recursive: true })
 for (const { file } of Object.values(SUMMARY_FONT_FILES)) {
   const pkg = file.split('/').slice(0, 2).join('/')
@@ -114,4 +117,4 @@ const funcBytes = sizeOf(FUNC)
 if (funcBytes / 1024 / 1024 > BUNDLE_LIMIT_MB) throw new Error(`The function is ${mb(funcBytes)} MB, over Vercel's ${BUNDLE_LIMIT_MB} MB limit.`)
 const bundleBytes = Object.values(result.metafile.outputs).reduce((n, o) => n + o.bytes, 0)
 console.log(`\nVercel output in ${OUT}: static ${mb(sizeOf(join(OUT, 'static')))} MB; function ${mb(funcBytes)} MB (bundle ${mb(bundleBytes)} MB), max ${MAX_DURATION} s. Built in ${Math.round((Date.now() - started) / 1000)} s.`)
-if (!existsSync(join(FUNC, 'dist', 'index.html'))) throw new Error('The page shell is missing from the function.')
+for (const page of PAGES) if (!existsSync(join(FUNC, 'dist', page))) throw new Error(`The function is missing dist/${page}.`)

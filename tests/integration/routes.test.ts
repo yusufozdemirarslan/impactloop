@@ -105,17 +105,17 @@ const ROUTES: RouteCase[] = [
 /** Open without a session by design: signing in, and signing out (idempotent). */
 const PUBLIC = ['POST /api/auth/login', 'POST /api/auth/logout']
 
-const PAGES = ['/', '/ask', '/interventions', '/interventions/IL-1042', '/log', '/check-ins', '/teams', '/teams/C', '/playbook', '/summary', '/review', '/data-guide', '/library', '/menu', '/admin']
+const PAGES = ['/app', '/ask', '/interventions', '/interventions/IL-1042', '/log', '/check-ins', '/teams', '/teams/C', '/playbook', '/summary', '/review', '/data-guide', '/library', '/menu', '/admin']
 
 // Pages each role may open (PRD Section 4 and the screens list in Section 6).
 const OPENS: Record<Role, string[]> = {
-  hrbp: ['/', '/ask', '/interventions', '/interventions/IL-1042', '/log', '/check-ins', '/teams', '/teams/C', '/playbook', '/summary', '/library', '/menu'],
-  manager: ['/', '/ask', '/interventions', '/interventions/IL-1042', '/log', '/check-ins', '/teams', '/teams/C', '/playbook', '/library'],
-  leader: ['/', '/summary', '/library'],
+  hrbp: ['/app', '/ask', '/interventions', '/interventions/IL-1042', '/log', '/check-ins', '/teams', '/teams/C', '/playbook', '/summary', '/library', '/menu'],
+  manager: ['/app', '/ask', '/interventions', '/interventions/IL-1042', '/log', '/check-ins', '/teams', '/teams/C', '/playbook', '/library'],
+  leader: ['/app', '/summary', '/library'],
   reviewer: ['/review', '/data-guide', '/playbook', '/library'],
   admin: ['/admin', '/library', '/menu'],
 }
-const HOME: Record<Role, string> = { hrbp: '/', manager: '/', leader: '/', reviewer: '/review', admin: '/admin' }
+const HOME: Record<Role, string> = { hrbp: '/app', manager: '/app', leader: '/app', reviewer: '/review', admin: '/admin' }
 
 let app: Awaited<ReturnType<typeof startApp>>
 const as = {} as Record<Role, Client>
@@ -357,7 +357,7 @@ describe('Section 4 screens: every page path is guarded on the server', () => {
     const pages: [Client, string, number][] = [
       [as.hrbp, '/teams/C', 200],
       [as.manager, '/teams/QQ', 403],
-      [as.reviewer, '/', 403],
+      [as.reviewer, '/app', 403],
       [as.hrbp, '/interventions/IL-9999', 404],
       [app.client(), '/login', 200],
       [notice, '/welcome', 200],

@@ -25,4 +25,11 @@ describe('safeNext', () => {
     expect(go(null)).toBe('/')
     expect(go('')).toBe('/')
   })
+
+  it('sends "/", the public landing page that was Home, to the role’s own home', () => {
+    expect(safeNext('/', '/app', ORIGIN)).toBe('/app')
+    expect(safeNext('/?from=bookmark', '/review', ORIGIN)).toBe('/review')
+    expect(safeNext('/#intervention-dashboard', '/admin', ORIGIN)).toBe('/admin')
+    expect(safeNext('/app', '/review', ORIGIN)).toBe('/app')
+  })
 })

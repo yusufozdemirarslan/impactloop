@@ -108,10 +108,14 @@ test.describe('the landing page', () => {
     // One kicker on the page, above the title, as on Gallup's product pages (DESIGN.md).
     await expect(page.locator('.eyebrow')).toHaveCount(1)
     await expect(page.locator('.eyebrow')).toHaveText(/^engagement action tracking$/i)
-    // Every screenshot is labeled as synthetic sample data, beside it.
-    const captions = main.locator('figcaption')
-    await expect(captions).toHaveCount(6)
-    for (const caption of await captions.all()) await expect(caption).toHaveText(/^Synthetic sample data[.:]/)
+    // Every screenshot is labeled as synthetic sample data, beside it: each picture's own figure carries the caption.
+    const pictures = main.locator('img')
+    await expect(pictures).toHaveCount(6)
+    for (const picture of await pictures.all()) {
+      const caption = picture.locator('xpath=ancestor::figure[1]/figcaption')
+      await expect(caption, await picture.getAttribute('src') ?? '').toHaveText(/^Synthetic sample data[.:]/)
+    }
+    await expect(main.locator('figcaption')).toHaveCount(6)
     // What this release is, said where a visitor decides: under the hero's Sign in, on the price card and in the footer.
     await expect(main.getByText('All data in this release is synthetic, and there is no sign-up.')).toBeVisible()
     await expect(page.locator('#pricing')).toContainText('Shown for reference: nothing is billed. There is no sign-up, trial or checkout: this release runs with one demo account, and no new accounts can be added.')
@@ -181,11 +185,11 @@ test.describe('the landing page', () => {
       await site(page).getByRole('link', { name: 'Pricing' }).click()
       await expect(page).toHaveURL(/\/#pricing$/)
       await expect(pricing).toBeInViewport()
-      // The section itself starts below the header, not under it: the page's scroll padding clears the header.
+      // The section meets the header's rule, neither under it nor below a strip of the band above (landing.css's scroll
+      // margins); sub-pixel layout can round its edge by half a pixel either way.
       const bar = await box(header(page))
       const section = await box(page.locator('#pricing'))
-      expect(section.y).toBeGreaterThanOrEqual(bar.y + bar.height)
-      expect(section.y).toBeLessThan(bar.y + bar.height + 40)
+      expect(Math.abs(section.y - (bar.y + bar.height)), `the section starts at ${section.y}, the header ends at ${bar.y + bar.height}`).toBeLessThanOrEqual(1)
     })
   }
 
@@ -249,9 +253,19 @@ test.describe('the landing page', () => {
     for (const u of urls.filter((u) => new URL(u).hash)) expect(await page.locator(new URL(u).hash).count(), u).toBe(1)
     const files = [...new Set(urls.map((u) => u.split('#')[0])), `${origin}/robots.txt`, `${origin}/favicon.ico`]
     expect(files.length).toBeGreaterThan(15)
+    // Each answers itself: a missing file is sent on to sign-in, so a followed redirect would hide it.
+    const pictures = await page.evaluate(() => {
+      const out = new Set<string>()
+      const add = (u: string | null) => u && out.add(new URL(u, location.href).href)
+      document.querySelectorAll('img[src]').forEach((i) => add(i.getAttribute('src')))
+      document.querySelectorAll('img[srcset], source[srcset]').forEach((s) => s.getAttribute('srcset')!.split(',').forEach((c) => add(c.trim().split(/\s+/)[0])))
+      document.querySelectorAll('meta[property="og:image"]').forEach((m) => add(m.getAttribute('content')))
+      return [...out]
+    })
     for (const u of files) {
-      const r = await page.request.get(u)
+      const r = await page.request.get(u, { maxRedirects: 0 })
       expect(r.status(), u).toBe(200)
+      if (pictures.includes(u)) expect(r.headers()['content-type'], u).toMatch(/^image\//)
     }
     const broken = await page.evaluate(() => Array.from(document.images).filter((i) => !i.complete || i.naturalWidth === 0).map((i) => i.currentSrc || i.src))
     expect(broken).toEqual([])
@@ -300,10 +314,15 @@ test.describe('signing in from the landing page', () => {
       await signIn(page, key)
       await expect(page).toHaveURL(new RegExp(`${ROLE_HOME[role]}$`))
       await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
-      // Back on the landing page, the header offers Open app, which goes straight into the product.
+      // Back on the landing page, the header offers Open app, which goes straight into the product, and so do the hero's,
+      // the price card's and the footer's links, which said Sign in.
       await page.goto('/')
       await expect(account(page)).toHaveText(/^open app$/i)
       await expect(account(page)).toHaveAttribute('href', ROLE_HOME[role])
+      const accountLinks = page.getByRole('link', { name: /^open app$/i })
+      await expect(accountLinks).toHaveCount(4)
+      for (const link of await accountLinks.all()) await expect(link).toHaveAttribute('href', ROLE_HOME[role])
+      await expect(page.getByRole('link', { name: /^sign in$/i })).toHaveCount(0)
       await account(page).click()
       await expect(page).toHaveURL(new RegExp(`${ROLE_HOME[role]}$`))
       await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()

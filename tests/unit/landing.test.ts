@@ -9,7 +9,21 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { Request } from 'express'
 import { describe, expect, it } from 'vitest'
 import { ROLE_HOME } from '../../shared/access'
-import { CHECK_IN_RESPONSES, MENU_TYPES, MIN_COUNTING_RESPONSE_RATE, TIER_NAMES } from '../../shared/domain'
+import {
+  BASELINE_QUARTERS,
+  CHECK_IN_RESPONSES,
+  COMPARISON_MIN,
+  ITEM_THRESHOLD,
+  LOG_LIMIT_DAYS,
+  MENU_TYPES,
+  MIN_AFTER_QUARTERS,
+  MIN_AFTER_QUARTERS_Q12,
+  MIN_BASELINE_QUARTERS,
+  MIN_COUNTING_RESPONSE_RATE,
+  PRIVACY_MIN,
+  SIMILAR_BAND,
+  TIER_NAMES,
+} from '../../shared/domain'
 import { formatUsd, managerSeats, monthlyTotalUsd, PRICE, PRICE_EXAMPLE, PRICE_EXAMPLE_SEATS, PRICE_LABEL, PRICE_PER_MANAGER_SEAT_USD, PRICE_UNIT } from '../../shared/pricing'
 import { accountLink, fillLanding, RULE_VALUES, siteOrigin } from '../../server/landing'
 import { LoopMark } from '../../src/components/layout/Logo'
@@ -140,7 +154,7 @@ describe('the site’s own address for the link-preview tags', () => {
 describe('the copies of the app’s own parts, kept in step', () => {
   const classesOf = (tag: string) => new Set((/class="([^"]*)"/.exec(tag)?.[1] ?? '').split(/\s+/).filter(Boolean))
   /** The opening tags of the links whose whole text is Sign in. */
-  const signInLinks = () => [...PAGE.matchAll(/<a\b[^>]*>(?=Sign in<\/a>)/g)].map((m) => m[0])
+  const signInLinks = () => [...fillLanding(PAGE, VALUES).matchAll(/<a\b[^>]*>(?=Sign in<\/a>)/g)].map((m) => m[0])
 
   it('draws the hero and pricing buttons with the app’s primary button at its compact size, as Gallup’s are (linkButtonClass)', () => {
     const buttons = signInLinks().filter((tag) => tag.includes('bg-brand'))
@@ -181,7 +195,27 @@ describe('the header’s account link', () => {
 })
 
 describe('the rules and words the page states, kept to the code', () => {
-  it('fills in the rules engine’s own numbers, as the PRD writes them (Sections 7 and 9)', () => {
+  it('states the evidence minimum, the privacy minimum and the comparison group with the rules engine’s constants', () => {
+    // Each sentence built from the constants the engine uses, so swapping two values on the page fails here.
+    for (const sentence of [
+      `${MIN_BASELINE_QUARTERS} of ${BASELINE_QUARTERS} quarters before the start have results for both headline measures`,
+      `${MIN_AFTER_QUARTERS} or more quarters after the start have them too (${MIN_AFTER_QUARTERS_Q12} for item Q12, a past-year question)`,
+      `${PRIVACY_MIN} or more responses (the privacy minimum), and half the team, make a survey quarter count`,
+      `${LOG_LIMIT_DAYS} days at most between the start and logging it`,
+      `logged more than ${LOG_LIMIT_DAYS} days after its start, or with results in fewer than ${MIN_BASELINE_QUARTERS} of the ${BASELINE_QUARTERS} quarters before it, never gets a verdict`,
+      `at least ${COMPARISON_MIN} similar teams in the same function, starting within ${SIMILAR_BAND.toFixed(2)} points on the focus item`,
+      `A team’s survey result needs at least ${PRIVACY_MIN} responses`,
+    ])
+      expect(TEXT).toContain(sentence)
+    // Phrases the PRD writes word for word (Section 7).
+    const prd = readFileSync(join('docs', 'PRD.md'), 'utf8')
+    for (const phrase of [`within ${SIMILAR_BAND.toFixed(2)} points`, `${ITEM_THRESHOLD.toFixed(2)} points on a survey item, 5 percentage points of annual turnover`]) {
+      expect(prd, phrase).toContain(phrase)
+      expect(TEXT, phrase).toContain(phrase)
+    }
+  })
+
+  it('formats those numbers as the PRD writes them (Sections 7 and 9)', () => {
     expect(RULE_VALUES).toEqual({
       baselineQuarters: '4',
       minBaselineQuarters: '3',
@@ -222,7 +256,7 @@ describe('the rules and words the page states, kept to the code', () => {
 
   it('states the AI’s limits, the review rate and the false-start test as the code has them', () => {
     expect(readFileSync(join('server', 'agent', 'check.ts'), 'utf8')).toContain('wordCount(text) > 80')
-    expect(TEXT).toContain('Explains each verdict in at most 80 words')
+    expect(TEXT).toContain('In Ask, explains each verdict in at most 80 words')
     expect(readFileSync(join('server', 'agent', 'agent.ts'), 'utf8')).toContain('Math.random() < 0.1')
     expect(TEXT).toContain('a random 1 in 10 of the others')
     expect(readFileSync(join('server', 'analysis', 'falseStart.ts'), 'utf8')).toContain("members < 10 ? 'Under 10 members'")

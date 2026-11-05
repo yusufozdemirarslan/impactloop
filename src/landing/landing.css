@@ -9,8 +9,8 @@
 @import '../styles/theme.css';
 @import '../styles/base.css';
 
-/* The page's header is 56 px tall on phones (h-14), so an in-page jump such as Pricing stops 12 px below it. From
-   1024 px wide global.css uses the 52 px header of a computer. */
+/* Focus stops 12 px below the sticky header (base.css's scroll padding): the header is 56 px tall on phones (h-14),
+   and from 1024 px base.css uses the 52 px header of a computer, with 24 px of room. */
 html {
   --header-height: 3.5rem;
 }
@@ -19,6 +19,38 @@ html {
 @media (width < 23rem) {
   html {
     --header-height: 6.25rem;
+  }
+}
+
+/* From 23rem to 25rem the header can wrap to two 56 px rows on its own when a reader widens text spacing (WCAG 1.4.12),
+   so focus keeps clear of a 113 px header (WCAG 2.4.11). */
+@media (23rem <= width < 25rem) {
+  html {
+    --header-height: 7rem;
+  }
+}
+
+/* The sections the header links to meet the header's rule when jumped to, instead of stopping the 12 or 24 px kept for
+   focus below it, which would show a strip of the band above: the scroll padding less the room, plus the rule. */
+:is(#how-it-works, #privacy, #pricing) {
+  scroll-margin-top: calc(1px - 0.75rem);
+}
+@media (23rem <= width < 25rem) {
+  :is(#how-it-works, #privacy, #pricing) {
+    scroll-margin-top: calc(3.5rem + 1px - 7.75rem);
+  }
+}
+@media (width >= 64rem) {
+  :is(#how-it-works, #privacy, #pricing) {
+    scroll-margin-top: calc(1px - 1.5rem);
+  }
+}
+
+/* Printed, the black bands keep their black, so their white text stays legible (as the leadership summary prints). */
+@media print {
+  .bg-ink {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
 

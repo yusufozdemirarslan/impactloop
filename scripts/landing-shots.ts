@@ -37,8 +37,11 @@ interface Box {
   height: number
   bottom: number
 }
-/** Finds a box on the screen: the first element whose own text starts with `text`, or its nearest ancestor of a kind. */
-type Find = (text: string, kind?: 'self' | 'card' | 'rail' | 'rule' | 'bubble') => Promise<Box>
+/**
+ * Finds a box on the screen: the first visible element whose own text starts with `text`, or its parent, or its nearest
+ * ancestor of a kind (a card, a 3 px rail or rule, a filled chat bubble).
+ */
+type Find = (text: string, kind?: 'self' | 'parent' | 'card' | 'rail' | 'rule' | 'bubble') => Promise<Box>
 
 interface Capture {
   /** The file name's suffix: 1x and 2x, or phone for a 390 px phone screen at 2x shown below 48rem. */
@@ -73,19 +76,26 @@ const span = (width: number, top: number, bottom: number): Rect => [0, top, widt
     part of the screen ends; the landing page sets the three in gray panels of one height. */
 const role = (from: string, above: number, to: string, kind: 'self' | 'card' = 'self', below = 24) => async (find: Find) => span(390, (await find(from)).y - above, (await find(to, kind)).bottom + below)
 
-/** Show your work, from its comparison group to what would change the result (on a phone, to the end of its method). */
+/**
+ * Show your work, from the rule above its comparison group to the end of what would change the result (on a phone, to
+ * the end of its method, above the next row's rule), so the landing page's own 1 px frame lies on the app's rules.
+ */
 const work = (last: string) => async (find: Find): Promise<Rect> => {
-  const from = await find('Comparison group')
-  const to = await find(last)
+  const from = await find('Comparison group', 'parent')
+  const to = await find(last, 'parent')
   const card = await find('Meaningful improvement', 'card')
-  return [card.x, from.y - 16, card.width, to.bottom + 16 - (from.y - 16)]
+  return [card.x, from.y, card.width, to.bottom - from.y]
 }
+
+/** A question on Ask and its answer, down to the rule under the AI's explanation, which closes the picture's card. */
+const askAnswer = (width: number) => async (find: Find) => span(width, (await find('Absenteeism fell on Team H', 'bubble')).y - 24, (await find('AI-written explanation', 'parent')).bottom + 1)
 
 /** The screens the landing page shows, each in the role that uses it. */
 const SHOTS: Shot[] = [
   // The hero: the final verdict on a work-schedule redesign for Team V (IL-0961): Meaningful improvement, Tier 3, High
   // confidence against 25 similar teams, and its two measures. At 1131 px the card is as wide as the hero's picture
-  // column (about 690 px); on a phone, the card down to its explanation, which the hero shows between title and text.
+  // column (about 690 px); on a phone, the card down to the rule under its explanation, which the hero shows between
+  // title and text.
   {
     name: 'hero-verdict',
     role: 'hrbp',
@@ -100,8 +110,8 @@ const SHOTS: Shot[] = [
         width: 390,
         rect: async (find) => {
           const card = await find('Meaningful improvement', 'card')
-          const note = await find('Rule-based explanation')
-          return [card.x, card.y, card.width, note.bottom + 20 - card.y]
+          const head = await find('Rule-based explanation', 'parent')
+          return [card.x, card.y, card.width, head.bottom + 1 - card.y]
         },
       },
     ],
@@ -135,20 +145,8 @@ const SHOTS: Shot[] = [
   },
   // The AI band: a question in plain words, its restatement, and the answer No meaningful change (the fall matched
   // similar teams) with the AI's explanation, which passed the answer check. At 560 px it fits the band's picture
-  // column at its real size.
-  {
-    name: 'ai-ask',
-    role: 'hrbp',
-    path: `/ask?c=${TEAM_H_ANSWER}`,
-    captures: [
-      ...both(560, async (find) => span(560, (await find('Absenteeism fell on Team H', 'bubble')).y - 24, (await find('AI-written explanation')).bottom + 24)),
-      {
-        suffix: 'phone',
-        width: 390,
-        rect: async (find) => span(390, (await find('Absenteeism fell on Team H', 'bubble')).y - 24, (await find('AI-written explanation')).bottom + 24),
-      },
-    ],
-  },
+  // column at its real size; on a phone the screen is 342 px wide, the width of a 390 px phone's content column.
+  { name: 'ai-ask', role: 'hrbp', path: `/ask?c=${TEAM_H_ANSWER}`, captures: [...both(560, askAnswer(560)), { suffix: 'phone', width: 342, rect: askAnswer(342) }] },
 ]
 
 const healthy = () => fetch(`${BASE}/api/health`).then((r) => r.ok).catch(() => false)
@@ -159,7 +157,7 @@ async function startServer(): Promise<ChildProcess> {
   }
   run(`npx tsx tests/parity/prepare-db.ts ${DESIGN_REVIEW_DATABASE}`)
   run('npx vite build --logLevel warn')
-  const server = spawn('npx tsx server/index.ts --prod', {
+  const server: ChildProcess = spawn('npx tsx server/index.ts --prod', {
     shell: true,
     stdio: 'ignore',
     env: {
@@ -173,8 +171,17 @@ async function startServer(): Promise<ChildProcess> {
     },
   })
   for (let i = 0; i < 120 && !(await healthy()); i++) await new Promise((r) => setTimeout(r, 500))
-  if (!(await healthy())) throw new Error(`The server did not start on ${BASE}`)
+  if (!(await healthy())) {
+    stop(server)
+    throw new Error(`The server did not start on ${BASE}`)
+  }
   return server
+}
+
+/** Stops a server this script started: npx starts it in a child process, so on Windows the whole tree has to go. */
+function stop(server: ChildProcess) {
+  if (process.platform === 'win32') spawnSync(`taskkill /pid ${server.pid} /T /F`, { shell: true, stdio: 'ignore' })
+  else server.kill('SIGTERM')
 }
 
 /** Encodes a PNG as WebP in the browser, so no image library is needed. */
@@ -209,7 +216,9 @@ function finder(page: Page): Find {
     const box = await page.evaluate(
       ({ text, kind }) => {
         const owns = (e: Element) => [...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim().startsWith(text))
-        const start = [...document.body.querySelectorAll('*')].find((e) => owns(e) && e.getClientRects().length > 0)
+        // Visible text only: never a screen reader's copy (a chart's table) or the inside of a closed disclosure.
+        const shown = (e: Element) => e.getClientRects().length > 0 && !e.closest('.sr-only') && e.checkVisibility()
+        const start = [...document.body.querySelectorAll('*')].find((e) => owns(e) && shown(e))
         const fits = (e: Element) => {
           const s = getComputedStyle(e)
           if (kind === 'card') return s.borderTopWidth === '1px' && s.borderLeftWidth === '1px' && s.borderTopStyle === 'solid'
@@ -219,7 +228,7 @@ function finder(page: Page): Find {
           if (kind === 'bubble') return s.backgroundColor !== 'rgba(0, 0, 0, 0)'
           return true
         }
-        for (let e = start ?? null; e; e = e.parentElement) {
+        for (let e = (kind === 'parent' ? start?.parentElement : start) ?? null; e; e = e.parentElement) {
           if (fits(e)) {
             const r = e.getBoundingClientRect()
             return { x: r.x + window.scrollX, y: r.y + window.scrollY, width: r.width, height: r.height, bottom: r.bottom + window.scrollY }
@@ -232,6 +241,43 @@ function finder(page: Page): Find {
     if (!box) throw new Error(`No ${kind} found for "${text}" on ${page.url()}`)
     return box
   }
+}
+
+/** The alt text landing.html gives a shot's picture: one alt serves its 1x, 2x and phone files. */
+function altFor(name: string): string {
+  const page = readFileSync('landing.html', 'utf8')
+  const at = page.indexOf(`/src/landing/img/${name}-`)
+  if (at < 0) throw new Error(`landing.html does not show ${name}.`)
+  const tag = page.lastIndexOf('<', at)
+  const img = page.startsWith('<img', tag) ? tag : page.indexOf('<img', tag)
+  const alt = /\salt="([^"]*)"/.exec(page.slice(img, page.indexOf('>', img) + 1))?.[1]
+  if (!alt) throw new Error(`The picture ${name} has no alt text in landing.html.`)
+  return alt
+}
+
+/** The text drawn inside a part of the screen: every visible text node with a line in the rectangle. */
+async function textIn(page: Page, [left, top, width, height]: Rect): Promise<string> {
+  return page.evaluate(
+    ({ left, top, width, height }) => {
+      const out: string[] = []
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (n.parentElement?.closest('.sr-only')) continue
+        const range = document.createRange()
+        range.selectNodeContents(n)
+        for (const r of range.getClientRects()) {
+          const x = r.left + window.scrollX
+          const y = r.top + window.scrollY
+          if (r.width > 0 && x < left + width && x + r.width > left && y < top + height && y + r.height > top) {
+            out.push(n.textContent ?? '')
+            break
+          }
+        }
+      }
+      return out.join(' ').replace(/\u2212/g, '-')
+    },
+    { left, top, width, height },
+  )
 }
 
 async function capture(browser: Browser, shot: Shot, c: Capture) {
@@ -247,12 +293,16 @@ async function capture(browser: Browser, shot: Shot, c: Capture) {
   await page.mouse.move(0, 0)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   const [left, top, width, height] = (await c.rect(finder(page))).map(Math.round) as Rect
+  const file = `${shot.name}-${c.suffix}.webp`
+  // The picture's alt text names no number the picture does not show (numbers come from the app, never typed in).
+  const shown = await textIn(page, [left, top, width, height])
+  const missing = (altFor(shot.name).replace(/\u2212/g, '-').match(/\d+(?:\.\d+)?/g) ?? []).filter((n) => !shown.includes(n))
+  if (missing.length) throw new Error(`${file}: its alt text in landing.html names ${missing.join(', ')}, which the picture does not show.`)
   // The screen reaches just past the part kept, so the shot is what a reader scrolled to the top would see.
   await page.setViewportSize({ width: c.width, height: top + height })
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
   const png = await page.screenshot({ clip: { x: left, y: top, width, height }, animations: 'disabled' })
   const out = await webp(page, png)
-  const file = `${shot.name}-${c.suffix}.webp`
   writeFileSync(join(IMG, file), out)
   console.log(`  ${file}  ${width} x ${height} CSS px at ${c.width} px  ${Math.round(out.length / 1024)} KB`)
   await page.context().close()
@@ -283,28 +333,35 @@ if (mode === 'icons') {
 }
 
 const og = mode === 'og'
+// Named shots only, checked before any server starts, so a misspelled name fails at once.
+const only = og ? [] : process.argv.slice(2).filter((a) => !a.startsWith('-'))
+const unknown = only.filter((name) => !SHOTS.some((s) => s.name === name))
+if (unknown.length) throw new Error(`No shot is named ${unknown.join(', ')}; the shots are ${SHOTS.map((s) => s.name).join(', ')}.`)
 const reused = await healthy()
 const server = reused ? null : await startServer()
-const browser = await chromium.launch()
+let browser: Browser | undefined
 try {
+  browser = await chromium.launch()
   if (og) {
-    // The landing page as a link preview shows it: its header, headline and the top of the product shot.
-    const page = await newPage(browser, 1200, 630, 1, false)
+    // The landing page as a link preview shows it, 1200 x 630: its kicker and headline over the hero's verdict, down to
+    // the verdict's "Synthetic sample data" caption, so a shared link never shows the verdict without it.
+    const page = await newPage(browser, 1200, 1000, 1, false)
     await page.goto('/')
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
     await page.addStyleTag({ content: STILL })
-    await page.screenshot({ path: join('public', 'og-image.png'), clip: { x: 0, y: 0, width: 1200, height: 630 } })
-    console.log('  public/og-image.png')
+    const caption = await page.locator('figcaption').first().boundingBox()
+    const kicker = await page.locator('.eyebrow').first().boundingBox()
+    if (!caption || !kicker) throw new Error('The landing page has no kicker above its title or no caption under its picture.')
+    // Ending 16 px below the caption; where that would cut through the kicker, starting just below it instead.
+    let y = Math.max(0, Math.round(caption.y + caption.height + 16 - 630))
+    if (y > kicker.y - 4 && y < kicker.y + kicker.height + 4) y = Math.ceil(kicker.y + kicker.height + 4)
+    await page.screenshot({ path: join('public', 'og-image.png'), clip: { x: 0, y, width: 1200, height: 630 } })
+    console.log(`  public/og-image.png (from y ${y})`)
   } else {
     mkdirSync(IMG, { recursive: true })
-    const only = process.argv.slice(2).filter((a) => !a.startsWith('-'))
     for (const shot of SHOTS.filter((s) => only.length === 0 || only.includes(s.name))) for (const c of shot.captures) await capture(browser, shot, c)
   }
 } finally {
-  await browser.close()
-  if (server) {
-    // npx starts the server in a child process; on Windows the whole tree has to go.
-    if (process.platform === 'win32') spawnSync(`taskkill /pid ${server.pid} /T /F`, { shell: true, stdio: 'ignore' })
-    else server.kill('SIGTERM')
-  }
+  await browser?.close()
+  if (server) stop(server)
 }

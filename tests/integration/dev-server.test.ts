@@ -40,8 +40,13 @@ describe('the landing page in development', () => {
     const html = await r.text()
     expect(html).toContain('<h1 id="hero-title"')
     expect(html).not.toMatch(/\{\{\w+\}\}|<!--/)
-    expect((await fetch(`${url}/src/landing/landing.css`, { headers: { accept: 'text/css' } })).status).toBe(200)
-    expect((await fetch(`${url}/src/landing/img/hero-verdict-1x.webp`)).status).toBe(200)
+    // Each answers itself: a missing file would be sent on to sign-in (302), so redirects are not followed.
+    const css = await fetch(`${url}/src/landing/landing.css`, { headers: { accept: 'text/css' }, redirect: 'manual' })
+    expect(css.status).toBe(200)
+    expect(css.headers.get('content-type')).toMatch(/^text\/css/)
+    const picture = await fetch(`${url}/src/landing/img/hero-verdict-1x.webp`, { redirect: 'manual' })
+    expect(picture.status).toBe(200)
+    expect(picture.headers.get('content-type')).toMatch(/^image\/webp/)
   })
 })
 

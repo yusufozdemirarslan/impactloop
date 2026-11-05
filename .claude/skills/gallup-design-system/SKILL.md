@@ -51,12 +51,13 @@ ImpactLoop keeps Gallup's design language (type, sizes, spacing, components, str
   Never write `text-[13px]`, other arbitrary sizes, or new hex values.
 - **Color** (light only; values from the brand package, never typed in a component):
   - Text: `ink` `#0B2235` (navy-toned), `ink-soft` `#405A6D`, `muted` `#526B7A`.
-  - Lines and surfaces: `line` `#D7E2E8` (decorative separators only), `line-strong` and `subtle` `#738998` (control boundaries, 3:1), `surface` `#EDF3F6`, `canvas` white (the page stays white).
+  - Lines and surfaces: `line` `#D7E2E8` (decorative separators only), `line-strong` and `subtle` `#738998` (control boundaries, 3:1: every field's underline, unselected toggles), `surface` `#EDF3F6`, `canvas` white (the page stays white).
   - Teal: `brand` `#007F73` (action fills, outline rules, current-item underlines, accent rules) with `on-primary` white labels and `primary-hover` / `primary-active`; `brand-strong` `#00796E` (links, kickers); `brand-hover` `#005F57`; `brand-tint` `#E7F7F3` (callouts, selected fills, highlight) with `on-brand-tint` `#006B62` for text on it.
   - Focus and selection: `focus` `#0868B2` (rings, field focus rules); `selection` / `on-selection`.
+  - Disabled: `disabled-fill` `#E4ECF0` with `on-disabled` `#647A89` (the package's pair, 3.75:1) for disabled buttons; text actions take `on-disabled` alone. Never fade a disabled control; only a busy control that must keep showing its state fades.
   - Navy: `brand-deep` and `utility` `#0B3554` (bands, toast, avatar) with `on-dark` white, `on-dark-muted`, `accent-on-dark` mint `#2BDFC2` and `focus-on-dark` white.
   - Status: `success`, `danger`, `caution`, `info`, each with a `-tint`; they keep their meanings and are never the action teal.
-- **Charts:** `chart-team` and `chart-improve` `#007F73`; `chart-comparison` `#405A6D` (dashed); `chart-baseline` `#738998` (dotted); `chart-neutral` `#D7E2E8` with `chart-neutral-edge` `#738998`; `chart-mixed` `#92400E`; `chart-decline` `#D92D20`; then `chart-1` to `chart-6`, the package's order. Paint verdicts from `shared/verdictPaint.ts`.
+- **Charts:** `chart-team` and `chart-improve` `#007F73`; `chart-comparison` `#405A6D` (dashed); `chart-baseline` `#738998` (dotted); `chart-neutral` `#D7E2E8` with `chart-neutral-edge` `#738998`; `chart-mixed` `#6D4BC3` (the package's chart purple); `chart-decline` `#B42318` (error red); then `chart-1` to `chart-6`, the package's order. Paint verdicts from `shared/verdictPaint.ts`; every two verdict colors stay 15 or more apart (CIEDE2000) under simulated color blindness (`tests/unit/brand.test.ts`), so never put an amber beside the red.
 - **Shape and depth:** `rounded-sm` (2 px) for controls and chips. Cards are square. `shadow-pop` only on the sticky nav, menus and popovers. `shadow-edge-l` and `shadow-edge-r` are the hairline edges of table columns pinned on phones (a sticky cell's own border does not move with it).
 - **Tracking:** `tracking-kicker` (0.1em), for capitals only.
 - **Leading and rules:** `leading-display` (1.1) for page titles and display figures; Gallup's 3 px rules are `border-l-3`, `border-t-3` and `border-b-3`; `highlight` is the pale teal band (`brand-tint`) under key figures. Never write `[3px]`-style arbitrary values for these.
@@ -72,19 +73,19 @@ ImpactLoop keeps Gallup's design language (type, sizes, spacing, components, str
 | Page title | `font-serif text-3xl sm:text-4xl leading-display`, weight 600 |
 | Lede | `text-lg font-light text-ink` |
 | Section title | `font-serif text-2xl`; card title `font-serif text-xl` |
-| Primary button | `<Button>`: `bg-brand text-on-primary border-brand`, capitals `tracking-kicker font-medium`, `hover:bg-primary-hover`, `active:bg-primary-active` |
+| Primary button | `<Button>`: `bg-brand text-on-primary border-brand`, capitals `tracking-kicker font-medium`, `hover:bg-primary-hover`, `active:bg-primary-active`; disabled, `<Button>` draws the disabled pair itself |
 | Secondary button | `variant="secondary"`: white with a 1 px `brand` border and ink text |
 | Inverse button | `variant="inverse"`, on a navy band: white with the `brand` border and a white focus ring, so the screen keeps one solid teal button |
 | Link drawn as a button | `<ButtonLink>`, or `linkButtonClass(variant, size)` on a plain `<a>` such as a download |
 | Text link | `<TextLink>`: `text-brand-strong` 14 px semibold, then a chevron |
-| Field | Label in tracked capitals; the control is `bg-surface border-0 border-b-2 border-ink-soft rounded-t-sm focus:border-focus normal-case tracking-normal`, with `text-base sm:text-sm` (no iOS zoom), `placeholder:text-muted` and `aria-[invalid=true]:border-danger` |
+| Field | Label in tracked capitals; the control is `bg-surface border-0 border-b-2 border-line-strong rounded-t-sm focus:border-focus normal-case tracking-normal`, with `text-base sm:text-sm` (no iOS zoom), `placeholder:text-muted` and `aria-[invalid=true]:border-danger` |
 | Card | `<Card>`: `border border-line bg-canvas`, square, no shadow; only where content really is a card |
 | Callout | `border-l-3 border-brand bg-brand-tint` |
 | Quiet note, empty or loading state | `flex items-start gap-3 bg-surface p-4` with one `text-muted` icon; no rule (a filled panel never also gets a rule) |
 | Error | `flex items-start gap-2 border-l-3 border-danger text-danger` with an `AlertCircle` icon, on white: no `bg-danger-tint` |
 | Table | Header `text-xs font-semibold text-ink` in sentence case over `border-b border-ink`; rows `border-b border-line`; numbers `tabular` in the sans |
 | Key number | `<StatTile>`: serif `text-5xl` 600 with `highlight` (the pale teal band) under a 3 px ink rule |
-| Logo | `<Wordmark />` (the brand package's horizontal logo, `alt=""`, with "ImpactLoop" as visually hidden text); `<LoopMark />` is the symbol. Never inline the logo SVGs, recolor them or draw a new mark |
+| Logo | `<Wordmark />` (the brand package's horizontal logo, 200 px, `alt=""`, with "ImpactLoop" as visually hidden text); `<Wordmark compact />` only in a header whose phone row also holds actions (150 px below 640 px); `<LoopMark />` is the 48 px symbol, aligned with `items-start` so its row never stretches it. Never inline the logo SVGs, recolor them or draw a new mark |
 | Chip | `<Chip>`: square, 12 px semibold, a tinted fill with the tone's text color; words only, no icon (verdict chips use `VerdictBadge`'s tones) |
 | Pinned column (phone tables) | `max-sm:sticky max-sm:left-0` or `max-sm:right-0`, `bg-canvas`, and `max-sm:shadow-edge-r` or `max-sm:shadow-edge-l` |
 | Icons | Only where they mean something or mark a control (chevrons, bell, search, alerts, empty states, one leading icon on main actions); never repeated down a list or table |
@@ -93,7 +94,7 @@ ImpactLoop keeps Gallup's design language (type, sizes, spacing, components, str
 
 - **Series:** the focus series is `chart-team` teal; comparisons are slate grays, keeping the dash patterns their keys describe.
 - **Gridlines:** light horizontal gridlines only, with no vertical gridlines and no extra axis lines.
-- **Labels:** values go directly in or beside bars, in white on teal, amber and red, and in ink on the pale gray of no change (`shared/verdictPaint.ts`). Tooltip rows are ink. A count shows wherever its digits fit (7 px a digit plus 4 px); narrower means no label. Verdict bars narrower than 360 px give category names a 120 px column instead of 160 (`src/lib/chartLabels.ts`).
+- **Labels:** values go directly in or beside bars, in white on teal, purple and red, and in ink on the pale gray of no change (`shared/verdictPaint.ts`). Tooltip rows are ink. A count shows wherever its digits fit (7 px a digit plus 4 px); narrower means no label. Verdict bars narrower than 360 px give category names a 120 px column instead of 160 (`src/lib/chartLabels.ts`).
 - **Legends:** square swatches above the chart.
 - **Type:** the title is `text-base font-bold`; ticks are 12 px `muted`; category labels are 12 px `ink`; the drawing's wrapper is `tabular`.
 - **Wrapped labels:** render them as HTML in a `foreignObject` (see `CategoryTick`), never with Recharts `<Text width>`: its word measuring can read a stale 16 px style in Chrome and caches it.

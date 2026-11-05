@@ -32,15 +32,16 @@ The ImpactLoop brand package v1.0.0 (D163) gives every value: `src/styles/impact
 | Token | Brand token | Value | Use |
 |---|---|---|---|
 | `ink` | `--il-text` | `#0B2235` | Headings, body text, nav, the 3 px rules, table header rules |
-| `ink-soft` | `--il-text-secondary` | `#405A6D` | Secondary text, kickers, the field underline (6.5:1 on the field) |
+| `ink-soft` | `--il-text-secondary` | `#405A6D` | Secondary text, kickers, the hover edge of toggles and team cards |
 | `muted` | `--il-text-muted` | `#526B7A` | Meta text, captions, placeholders, chart ticks (5.0:1 on gray) |
-| `subtle`, `line-strong` | `--il-border-control` | `#738998` | Control boundaries: unselected toggles, the switch track, the meter track, the outline chip, scrollbars (3.6:1 on white) |
+| `subtle`, `line-strong` | `--il-border-control` | `#738998` | Control boundaries: every field's underline (3.3:1 on the field, 3.6:1 on the white below it), unselected toggles, the switch track, the meter track, the outline chip, scrollbars |
 | `line` | `--il-border` | `#D7E2E8` | Decorative separators only: rules, card borders, gridlines |
 | `canvas` | `--il-surface` | `#FFFFFF` | Page, cards, menus, white buttons |
 | `surface` | `--il-surface-muted` | `#EDF3F6` | Bands, form fields, quiet panels, hover and press fills |
 | `brand` | `--il-primary` | `#007F73` | Action teal: primary fills, outline-button rules, current-item underlines, accent rules, the footer rule |
 | `primary-hover` / `primary-active` | `--il-primary-hover` / `-active` | `#006B62` / `#00574F` | The primary fill on hover and press |
 | `on-primary` | `--il-on-primary` | `#FFFFFF` | Labels on primary fills (4.9:1, 6.4:1 on hover, 8.5:1 pressed) |
+| `disabled-fill` / `on-disabled` | `--il-disabled-bg` / `-text` | `#E4ECF0` / `#647A89` | Disabled buttons, whatever their variant (3.75:1), as the package's own button example draws them; a disabled text action takes `on-disabled` alone (4.5:1 on white). WCAG exempts disabled controls; a half-faded label was 2.1:1 |
 | `brand-strong` | `--il-link` | `#00796E` | Teal text: links, text links, ghost buttons, kickers (5.3:1) |
 | `brand-hover` | `--il-link-hover` | `#005F57` | Hovered or pressed link text |
 | `brand-tint` | `--il-primary-subtle` | `#E7F7F3` | Callouts, selected fills, the brand chip, the highlight under key figures, the chart band |
@@ -71,11 +72,11 @@ Every mark has at least 3:1 contrast on white, and every count at least 4.5:1 on
 | `chart-grid` | `--il-border` | `#D7E2E8` | Horizontal gridlines |
 | `chart-improve` | `--il-chart-1` | `#007F73` | Meaningful improvement, with a white count |
 | `chart-neutral` / `chart-neutral-edge` | `--il-border` / `--il-border-control` | `#D7E2E8` / `#738998` | No meaningful change: a pale fill with a slate edge, so it shows on white, and an ink count |
-| `chart-mixed` | `--il-warning` | `#92400E` | Mixed result, with a white count |
-| `chart-decline` | `--il-error-border` | `#D92D20` | Decline, with a white count |
+| `chart-mixed` | `--il-chart-3` | `#6D4BC3` | Mixed result: the package's chart purple, with a white count (6.1:1) |
+| `chart-decline` | `--il-error` | `#B42318` | Decline: the error red, with a white count (6.6:1) |
 | `chart-1` … `chart-6` | `--il-chart-1` … `-6` | `#007F73`, `#0868B2`, `#6D4BC3`, `#A34E00`, `#0B3554`, `#9B3C73` | Further categories, in the package's order |
 
-Tooltip rows are ink, not their series color (Recharts' default), so a pale series stays readable. Simulated color blindness (Machado 2009 at full strength, CIEDE2000) keeps every pair of verdict colors at least 12.7 apart, except Mixed result and Decline under protanopia (4.7; Gallup's orange and red were 17.3); there, the fixed order in each bar, the key, the tooltip and the screen-reader table tell them apart. None of the package's other ambers and reds does better: every pair of them that is further apart under protanopia is 6.3 or less apart under deuteranopia, the commoner kind.
+Tooltip rows are ink, not their series color (Recharts' default), so a pale series stays readable. The verdict colors are chosen so color-blind readers can tell them apart too: under simulated protanopia, deuteranopia and tritanopia (Machado 2009 at full strength) every two of them stay at least 21.6 apart (CIEDE2000), and `tests/unit/brand.test.ts` fails below 15. Mixed result is the package's chart purple rather than an amber: any amber beside the red came within 6.3 under protanopia or deuteranopia (the warning amber was 4.7), because both sit on the red-yellow axis those readers lose. Verdict chips keep their status tones (Mixed result amber, Decline red): a chip carries its words, so its color is a second cue, while a bar's color is read against the key.
 
 ### Typography
 
@@ -129,12 +130,12 @@ These rules apply to type throughout:
 |---|---|
 | Utility bar | White, with a 1 px bottom rule. Items are 11 px tracked capitals separated by thin rules. Help and Demo role sit at the right. |
 | Main navigation | White with a 1 px rule and the nav shadow. Items are 14 px regular ink; the current item has a 3 px teal underline. Where the row scrolls sideways (below lg), a mouse or trackpad gets a thin scrollbar; touch screens hide it. |
-| Primary button | Action teal (`brand`) with a white label (`on-primary`, 4.9:1), and 12 px medium tracked capitals. Hover and press darken the fill (`primary-hover`, `primary-active`). |
+| Primary button | Action teal (`brand`) with a white label (`on-primary`, 4.9:1), and 12 px medium tracked capitals. Hover and press darken the fill (`primary-hover`, `primary-active`). Disabled, every button variant but ghost takes the package's disabled pair (`disabled-fill` with `on-disabled`) instead of fading. |
 | Secondary button | White with a 1 px teal border and ink text, in the same capitals. Hover adds a gray fill. |
 | Inverse button | On a navy band: white with the teal border and ink text, so a screen keeps one solid teal button. Its focus ring is white (`focus-on-dark`). |
-| Ghost button | Teal text in capitals, no border. Hover adds the teal tint. Hover never restyles a disabled button, and a press shows as a fill on touch screens. |
+| Ghost button | Teal text in capitals, no border. Hover adds the teal tint. Hover never restyles a disabled button, and a press shows as a fill on touch screens. Disabled, its text takes `on-disabled`, with no fill; so do the text actions of Menu's table and Ask's suggested questions. A busy control that must keep showing its state, Review's switch while it saves and Ask's conversation list while an answer comes, fades instead. |
 | Text link | Teal (`brand-strong`), 14 px semibold, followed by a chevron (›), with 2 px of padding so the target is at least 24 px tall. |
-| Form field | `surface` fill with a 2 px `ink-soft` bottom rule that turns the focus blue on focus, and red when the field is invalid. The label is an 11 px tracked capital kicker. Text is 16 px on phones, so iOS does not zoom, and 14 px from 640 px. Placeholders are `muted`. Only the top corners are rounded (`rounded-t-sm`), and the bottom rule sits on the square edge. The design hook's `border-accent-on-rounded` rule reads that rule as an accent stripe, so it is off in the 11 files that use the field (`.impeccable/config.json`, D69); check any new accent stripe on a rounded card in those files by eye. |
+| Form field | `surface` fill with a 2 px `line-strong` bottom rule (the package's `border-control`, its token for input boundaries: 3.3:1 on the field) that turns the focus blue on focus, and red when the field is invalid. The label is an 11 px tracked capital kicker. Text is 16 px on phones, so iOS does not zoom, and 14 px from 640 px. Placeholders are `muted`. Only the top corners are rounded (`rounded-t-sm`), and the bottom rule sits on the square edge. The design hook's `border-accent-on-rounded` rule reads that rule as an accent stripe, so it is off in the 11 files that use the field (`.impeccable/config.json`, D69); check any new accent stripe on a rounded card in those files by eye. |
 | Tabs | 14 px semibold. The current tab is ink with a 3 px teal underline; the others are muted. |
 | Card | White and square, with a 1 px `line` border and no shadow. Use it only where content really is a card. The title is 20 px serif; a pre-title label is a quiet sentence-case line, not a kicker. |
 | Page header | A teal kicker, a 39 px serif title (31 px on phones), and an 18 px light lede in ink. |
@@ -146,7 +147,7 @@ These rules apply to type throughout:
 | Error | `danger` text with a 3 px `danger` left rule and one alert icon, on white, with no tint. The spinner stops with reduced motion. |
 | Icons | Only where they carry meaning or mark a control: chevrons, the bell, search, alerts, the empty-state glyph, and one leading icon on a page's main actions (Log, Download, Print). No decorative glyphs beside labels, chips or list items, and none repeated down a list or table. |
 | Footer | White under a full-width 4 px teal rule, with the logo and 14 px text, as on gallup.com. The text ends with Gallup's notice on every app screen. Gallup content (the Library's Q12 items, Team results' item table, Discussion questions) repeats the notice beside it, by design (FR-14, FR-20; D67). |
-| Wordmark | The brand package's horizontal logo for light surfaces, 150 px wide on phones and 200 px from 640 px, as a decorative image, with "ImpactLoop" beside it as visually hidden text (see Brand). |
+| Wordmark | The brand package's horizontal logo for light surfaces, 200 px wide, as a decorative image, with "ImpactLoop" beside it as visually hidden text (see Brand). `<Wordmark compact />`, in the app's header, is 150 px wide below 640 px. |
 | Toast | Navy (`utility`) with white text; the success icon is mint (`accent-on-dark`), and the dismiss button's ring is white. |
 
 ## Brand
@@ -155,25 +156,35 @@ The ImpactLoop brand package v1.0.0 (D163) supplies the logo, the icons, the soc
 copied unmodified into `public/brand/` (`logos/`, `icons/`, `social/`); the package as delivered is kept out of git.
 
 - **Logo:** the horizontal lockup for light surfaces (`/brand/logos/impactloop-horizontal-light.svg`) in the app's
-  header and footer, the sign-in, welcome and error pages, and the landing page's header and footer: 150 px wide on
-  phones (to share the first header row with the actions down to 352 px, measured) and 200 px from 640 px. The image is
-  decorative (`alt=""`); "ImpactLoop" sits beside it as visually hidden text with `translate="no"`, so screen readers,
-  the parity records and page translation read the name as before. Logos are images, not inline SVG: the gradient files
-  share ids that would clash on one page.
-- **Symbol:** `impactloop-symbol-gradient.svg`, 32 px wide, beside Ask's replies, where the name does not fit.
-- **Not used here:** the stacked lockups (at the logo's 200 px width the one with the tagline stands 116 px tall
-  against the horizontal logo's 26 px, so it would push the sign-in form about 90 px down), the dark-surface lockups (no
-  logo sits on navy), and the 2048 and 4096 px PNG masters, which stay in `public/brand/` for other uses.
+  header and footer, the sign-in, welcome and error pages, and the landing page's header and footer. It is 200 px wide
+  (26 px tall), within the package's recommended 194 to 260 px, except in the two headers on phones: there it is 150 px
+  (20 px tall, its lettering 16 px from cap to descender), so the logo and the actions share the first row down to
+  352 px; at 194 px they would wrap on 360 to 390 px phones, and the package's alternative, the symbol alone, would hide
+  the name. The image is decorative (`alt=""`); "ImpactLoop" sits beside it as visually hidden text with
+  `translate="no"`, so screen readers, the parity records and page translation read the name as before. Logos are
+  images, not inline SVG: the gradient files share ids that would clash on one page.
+- **Symbol:** `impactloop-symbol-gradient.svg`, 48 px wide (24 px tall, the package's smallest recommended size),
+  beside Ask's replies from 640 px, level with their first line; phones hide it.
+- **Not used here:** the stacked lockups, which the package suggests for sign-in. With the tagline at its 320 px
+  minimum the sign-in page's button falls 56 px out of view on a 375 x 667 phone and keeps 7 px on a 1280 x 720 laptop;
+  without it, at 200 px, the page grows 82 px. The horizontal lockup keeps the page as it was, with 103 px to spare on
+  that phone (measured; `design-review/BRAND-RESULTS.md`). Also unused: the dark-surface lockups (no logo sits on navy)
+  and the 2048 and 4096 px PNG masters, kept in `public/brand/` as the package's README asks (nothing downloads them).
 - **Icons and metadata:** `favicon.svg` and `favicon.ico` (marked `32x32`, so browsers that read both prefer the SVG),
   `apple-touch-icon.png`, the Safari mask icon in action teal, `theme-color` navy (`#0B3554`), and
   `public/site.webmanifest`, the package's manifest fragment (name, colors and the 192, 512 and maskable icons; no
-  start URL or display mode, so nothing becomes installable). `/favicon.ico` and `/apple-touch-icon.png` at the root are
-  copies of the brand's, for browsers that ask for them by default.
+  start URL or display mode, so nothing becomes installable, as the README asks of a project without install
+  behavior). `/favicon.ico` and `/apple-touch-icon.png` at the root are copies of the brand's, for browsers that ask for
+  them by default. The ICO is marked `32x32` where the package's snippet says `any`, since Chrome picks an ICO marked
+  `any` over the SVG.
+- **Old addresses:** `/favicon.svg`, `/favicon-32.png` and `/og-image.png`, the files before the brand, answer 301 to
+  their brand files (`MOVED_BRAND_FILES`, server/app.ts), so a browser or a link preview that kept one still gets a
+  picture.
 - **Social card:** `/brand/social/impactloop-og-1200x630.png` is the landing page's `og:image`.
 - **Product icons:** lucide-react, unchanged, in `currentColor`.
 - **Records:** `design-review/BRAND-RESULTS.md` holds the checks and measurements (contrast, simulated color
-  blindness, the header from 300 to 1440 px, the screens before and after) and the owner's open points;
-  `design-review/ROLLBACK-brand.md` says how to undo the package.
+  blindness, the header from 300 to 1440 px, the screens before and after) and every design decision with its reason
+  (D164); `design-review/ROLLBACK-brand.md` says how to undo the package.
 
 ## Landing page
 

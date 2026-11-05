@@ -74,16 +74,27 @@ live-model one, with the model's endpoint pointed at a closed local port, and on
   commit alone does not build a working page; the next commit does. Splitting it again would rewrite history, which the
   brief rules out.
 
-## Open points for the owner
+## Open points, decided
+
+The owner asked on November 5, 2026 for every open design point to be decided on their behalf (D164). Each item below
+keeps its note, followed by the decision.
 
 - **The not-a-Gallup-product line:** "ImpactLoop is not a Gallup product and is not endorsed by Gallup." is new copy in
   the footer, added because the page now closely follows Gallup's own product pages. It is yours to approve or reword.
+  **Decided:** kept as written. A page built in the structure of Gallup's own product pages must not read as Gallup's,
+  and the app already carries Gallup's notice beside its Q12 content.
 - **Footer links:** research on footers says they should link to privacy, terms and contact pages. None exists, so the
-  footer links only to the page's own sections and to sign-in.
+  footer links only to the page's own sections and to sign-in. **Decided:** no privacy, terms or contact page in this
+  release, which collects nothing beyond the one demo account and bills nothing; such pages need the owner's own legal
+  text, which cannot be invented, before any real launch.
 - **No FAQ:** the brief excluded one. Its usual answers live in the privacy rules, the AI band and the price card.
-- **What this release is:** the page says plainly that there is one demo account, no sign-up and nothing billed, as
-  the sign-in page does. A real sales path (a contact address, sign-up) would need its own decision.
+  **Decided:** no FAQ, as the brief said.
+- **What this release is:** the page says plainly that there is one demo account, no sign-up and nothing billed, as the
+  sign-in page does. A real sales path (a contact address, sign-up) would need its own decision. **Decided:** no sales
+  path in this release; the page states plainly what the release is.
 - **Vercel Hobby:** the plan is for non-commercial use (DEPLOYMENT.md), and a page showing a price may need another plan
-  before it is published. Nothing was deployed.
+  before it is published. Nothing was deployed. **Decided:** Hobby stays while nothing is sold: the price is shown for
+  reference only. A move to a paid plan belongs with any decision to bill.
 - **Cookies:** with SameSite=Strict, a signed-in visitor arriving from another site sees Sign in, which still opens
-  their home screen, rather than Open app.
+  their home screen, rather than Open app. **Decided:** SameSite=Strict stays, a protection against cross-site requests
+  that costs one extra click.

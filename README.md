@@ -2,8 +2,9 @@
 
 An AI agent that tells managers and HR business partners whether an engagement intervention coincided with a meaningful change on their team, on synthetic data.
 
-`/` is the public landing page (`landing.html`, D159); its Sign in opens the sign-in page, and the app's Home is at
-`/app`. The price, US$25 per manager seat per month, is set once in `shared/pricing.ts` (D160).
+`/` is the public landing page (`landing.html`, D159), built in the structure of Gallup's own product pages (D162);
+its Sign in opens the sign-in page, and the app's Home is at `/app`. The price, US$25 per manager seat per month, is set
+once in `shared/pricing.ts` (D160).
 
 Runs on Node.js 24 (`engines` in package.json, `.nvmrc`). Run in PowerShell from the repo root. Deployed on Vercel with a
 Neon Postgres database: [DEPLOYMENT.md](DEPLOYMENT.md) (production: https://impactloop-app.vercel.app).
@@ -58,8 +59,9 @@ npm run ai:spend      # real AI spending on this computer, by month
   data, migrations or seed code change) and the per-app copies made from it, `impactloop_e2e` and `impactloop_parity`.
   Copies left over from a stopped run are dropped after 6 hours.
 - **Fast check:** starts the local database, resets the scratch database `impactloop_verify`, then runs the type check, content check, data check, unit and integration tests, two live-model questions (the smoke test and IL-1042), Chromium end-to-end without the tests that ask the live model (tagged `@live`), and parity when a file that can change a screen differs from `main` (`src`, `shared`, `server`, `data`, `db/migrations`, `public`, `tests/parity`, `index.html`, `vite.config.ts`, the package files or `scripts/reset-db.ts`, committed or not).
-- **Landing page:** `tests/e2e/landing.spec.ts` runs in both checks (page, links, sign-in for each role, Open app, the
-  price, axe, screenshots at 1440, 1024, 768 and 390 into `design-review/website/`). No test there reaches the model.
+- **Landing page:** `tests/e2e/landing.spec.ts` runs in both checks (sections, links, the rules and the price it states,
+  sign-in for each role, Open app, axe, screenshots at 1440, 1024, 768 and 390 into `design-review/website/`), and
+  `tests/unit/landing.test.ts` keeps its numbers, words and pictures in step with the code. No test there reaches the model.
   Its `@smoke` tests need only the demo account, so they also run against any running server, such as `npm start`:
   `$env:E2E_BASE='http://localhost:3000'; npx playwright test landing.spec.ts --project=chromium` (only `@smoke` runs).
 - **Full check:** everything on Chromium and Firefox with every live-model question, about 40 (the smoke test, 19 ground-truth questions and 10 Ask questions in each browser), then parity and the evaluation suite's 198 questions. The end-to-end live-model tests get one retry, for an AI service failure: a retried question gets its stored answer back, so a wrong answer fails again, but a withheld answer is never reused, so the retry asks the model again.

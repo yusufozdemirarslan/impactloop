@@ -144,18 +144,52 @@ These rules apply to type throughout:
 
 ## Landing page
 
-The public page at `/` (`landing.html`, D159) is built from the same system, so it and the app read as one product:
+The public page at `/` (`landing.html`, D159) follows the structure of Gallup's own product pages, Gallup Access
+first (D162), drawn with this same system, so it and the app read as one product:
 
 - **Styles:** `src/landing/landing.css` imports Tailwind for the classes in `landing.html` only, then `theme.css` and
   `base.css`, the base and component layers the app's `global.css` also imports, and the app's two fonts (preloaded).
-- **Recipes:** the app's sticky header (wordmark, a nav link, the quiet header button), one solid green button per view
-  (`linkButtonClass('primary', 'lg')` on the hero's and the price card's Sign in), the page-title size for the h1 with
-  no kicker above it, section titles, the surface band with 3 px ink rules for the three steps, the callout, a square
-  card with the key-number highlight for the price, the text link with its chevron, and the footer's green rule.
-  `tests/unit/landing.test.ts` checks the button and wordmark copies against the app's components.
-- **Pictures:** real screens on the synthetic data (`npm run landing:shots`), cut to the part a section is about and
-  never the app's own header, shown near 1:1 (tablet and phone captures below 64rem and 48rem), each captioned as
-  synthetic sample data.
+- **Structure:**
+  - The app's sticky header: the wordmark; from 64rem the section links How it works, Privacy and Pricing, below that
+    Pricing alone; and the quiet header button, Sign in or Open app.
+  - The hero: the page's one kicker and a centered serif title; from 80rem the copy on the left and a real verdict card
+    on the right, below that the card between the title and the copy, as Gallup's pages stack on a phone.
+  - Two black bands (How It Works, and the AI) between white sections, with a 1 px `line` hairline between white
+    sections.
+  - The page ends on the gray (`surface`) Pricing band and the footer's green rule. There is no closing band.
+- **Black bands:** `bg-ink`, with text in `text-on-dark` and each heading `!text-on-dark` (base.css colors headings
+  ink). Captions are `text-on-dark-muted`. Green appears only as `brand`, for rules and list markers (5.9:1 on black),
+  never as `brand-strong` (3.6:1).
+- **Type:**
+  - h1: `font-serif text-3xl sm:text-4xl lg:text-5xl leading-display`, Gallup's 52 px on a computer.
+  - h2: `font-serif text-3xl lg:text-4xl leading-display`.
+  - Statement h3s ("A verdict waits for enough evidence."): `font-serif text-2xl lg:text-3xl`.
+  - Step, role and rule titles: `text-lg font-semibold` in the sans.
+  - Reading text: `text-lg font-light text-ink`. Rule, tier and price text: `text-base`. Captions and footnotes: `text-xs`.
+  - h1 and h2 are in Title Case, as gallup.com writes them; everything below is in sentence case.
+- **Recipes:**
+  - One solid green button per view: `linkButtonClass('primary', 'md')`, Gallup's compact size, on the hero's and the
+    price card's Sign in.
+  - The stat row is the stat tile without its kicker, so the page keeps one: a 3 px ink rule, the serif number on the
+    highlight, and a label that continues the number.
+  - The four steps sit under 3 px green rules with serif numerals, because they are a sequence.
+  - The tiers sit under 3 px ink rules and use the app's TierBadge words.
+  - The privacy groups have a 3 px green left rule and no fill.
+  - The price card is square, with a 1 px `line` border.
+  - The text link with its chevron.
+  - `tests/unit/landing.test.ts` checks the button, kicker and wordmark copies against the app's components.
+- **Pictures:**
+  - Real screens on the synthetic data (`npm run landing:shots`). Each crop is found from the screen's own content and
+    never includes the app's header.
+  - Each screen is taken at the width the page shows it at, so it appears at its real size: 1131 px for the hero's
+    verdict card and Show your work, 560 px for the Ask answer, and 390 px phone screens for the roles.
+  - 1x and 2x density descriptors, plus a phone capture below 48rem.
+  - Each picture is captioned as synthetic sample data.
+  - The role screens sit centered on `surface` panels of one height (a subgrid from 80rem).
+- **Honesty:**
+  - The page says what this release is: synthetic data, no sign-up, nothing billed.
+  - It says "ImpactLoop is not a Gallup product and is not endorsed by Gallup."
+  - Its rule numbers are filled in from the code.
 - **Phone:** below 23rem the header gives Pricing and the account link their own row, as the app's header does.
 
 ## Charts

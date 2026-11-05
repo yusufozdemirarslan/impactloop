@@ -42,8 +42,9 @@ Browser ──► Vercel CDN (iad1)
 - **Sessions.** Sessions are stored in the database (`Session` table), so every function instance shares them. On Vercel
   the app trusts the platform's one proxy hop. Session cookies are therefore `Secure`, as well as `HttpOnly` and
   `SameSite=Strict`, as locally.
-- **Landing page.** `/` is public: the function sends `landing.html` with the price (`shared/pricing.ts`), the Q12
-  notice and the header's account link filled in, no-store, and starts no session. Its canonical and link-preview
+- **Landing page.** `/` is public: the function sends `landing.html` with the price and its worked example
+  (`shared/pricing.ts`), the rules it quotes (`shared/domain.ts`), the Q12 notice and the header's account link filled
+  in, no-store, and starts no session. Its canonical and link-preview
   address is `https://` plus Vercel's `VERCEL_PROJECT_PRODUCTION_URL` (a system variable the platform sets), so every
   deployment URL names the production page; locally it is the address asked for. The session cookie is
   `SameSite=Strict`, so a signed-in visitor who arrives from another site sees Sign in, which still opens their home

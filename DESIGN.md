@@ -142,6 +142,22 @@ These rules apply to type throughout:
 | Footer | White under a full-width 4 px green rule, with the wordmark and 14 px text, as on gallup.com. The text ends with Gallup's notice on every app screen. Gallup content (the Library's Q12 items, Team results' item table, Discussion questions) repeats the notice beside it, by design (FR-14, FR-20; D67). |
 | Wordmark | The loop mark in Gallup green, without a tile, and "ImpactLoop" in the serif at 600 in black. |
 
+## Landing page
+
+The public page at `/` (`landing.html`, D159) is built from the same system, so it and the app read as one product:
+
+- **Styles:** `src/landing/landing.css` imports Tailwind for the classes in `landing.html` only, then `theme.css` and
+  `base.css`, the base and component layers the app's `global.css` also imports, and the app's two fonts (preloaded).
+- **Recipes:** the app's sticky header (wordmark, a nav link, the quiet header button), one solid green button per view
+  (`linkButtonClass('primary', 'lg')` on the hero's and the price card's Sign in), the page-title size for the h1 with
+  no kicker above it, section titles, the surface band with 3 px ink rules for the three steps, the callout, a square
+  card with the key-number highlight for the price, the text link with its chevron, and the footer's green rule.
+  `tests/unit/landing.test.ts` checks the button and wordmark copies against the app's components.
+- **Pictures:** real screens on the synthetic data (`npm run landing:shots`), cut to the part a section is about and
+  never the app's own header, shown near 1:1 (tablet and phone captures below 64rem and 48rem), each captioned as
+  synthetic sample data.
+- **Phone:** below 23rem the header gives Pricing and the account link their own row, as the app's header does.
+
 ## Charts
 
 These follow Gallup News:

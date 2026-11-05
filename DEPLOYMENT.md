@@ -17,7 +17,9 @@ Browser ──► Vercel CDN (iad1)
              ├─ /assets/*, /favicon.svg ......... static files from the Vite build (assets hashed, cached for a year)
              └─ every other path ................. one Vercel Function: the Express app (server/vercel.ts)
                                                      ├─ /api/* ........ the API (sign-in, data, Ask, admin)
-                                                     └─ pages ......... the HTML shell, after the server's sign-in,
+                                                     ├─ / ............. the public landing page (landing.html, filled
+                                                     │                   in by server/landing.ts: Sign in or Open app)
+                                                     └─ other pages ... the HTML shell, after the server's sign-in,
                                                                          role and data-scope checks (302/403/404)
              Function ──► Neon Postgres (pooled connection, same region)
              Function ──► Azure OpenAI (the group's sandbox; server side only)
@@ -25,10 +27,10 @@ Browser ──► Vercel CDN (iad1)
 
 - **Build.** `vercel.json` sets the Build Command to `npm run vercel-build` (`scripts/vercel-build.ts`). Vercel runs it in
   the cloud after `npm ci`. It writes Vercel's [Build Output API](https://vercel.com/docs/build-output-api) layout:
-  - `.vercel/output/static/`: Vite's assets. There is deliberately no `index.html` there, so every page reaches the server,
-    as it does locally.
+  - `.vercel/output/static/`: Vite's assets. There is deliberately no `index.html` or `landing.html` there, so every page
+    reaches the server, as it does locally.
   - `.vercel/output/functions/index.func/`: the server bundled by esbuild into one ES module, plus the files it reads at
-    run time (the page shell, `data/`, two font files).
+    run time (the page shell, the landing page's template, `data/`, two font files).
   - `config.json`: routes, in order: immutable caching for `/assets`, then static files, then the function.
 - **Why not Vercel's zero-config Express or `api/` functions.** Both were checked against the current docs. Zero-config
   Express serves only files that exist in `public/` before the build (not Vite's output) and does not bundle, so this
@@ -40,6 +42,13 @@ Browser ──► Vercel CDN (iad1)
 - **Sessions.** Sessions are stored in the database (`Session` table), so every function instance shares them. On Vercel
   the app trusts the platform's one proxy hop. Session cookies are therefore `Secure`, as well as `HttpOnly` and
   `SameSite=Strict`, as locally.
+- **Landing page.** `/` is public: the function sends `landing.html` with the price (`shared/pricing.ts`), the Q12
+  notice and the header's account link filled in, no-store, and starts no session. Its canonical and link-preview
+  address is `https://` plus Vercel's `VERCEL_PROJECT_PRODUCTION_URL` (a system variable the platform sets), so every
+  deployment URL names the production page; locally it is the address asked for. The session cookie is
+  `SameSite=Strict`, so a signed-in visitor who arrives from another site sees Sign in, which still opens their home
+  screen. The page shows a price: Vercel's Hobby plan is for non-commercial use (see Teammates and the Hobby plan), so
+  check the plan before presenting it as a product for sale.
 - **AI.** Every model call is made on the server. Each signed-in account may make 20 AI requests a minute and 300 a day
   (Ask, the Log form's AI fill and a summary's wording together). The limits are counted in the database
   (`RateLimit` table), so they hold across instances, and they are checked after sign-in and before any model call.

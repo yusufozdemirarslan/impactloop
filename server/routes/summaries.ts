@@ -287,8 +287,8 @@ export const SUMMARY_COLORS = {
   'chart-improve': LIGHT['chart-1'],
   'chart-neutral': LIGHT.border,
   'chart-neutral-edge': LIGHT['border-control'],
-  'chart-mixed': LIGHT.warning,
-  'chart-decline': LIGHT['error-border'],
+  'chart-mixed': LIGHT['chart-3'],
+  'chart-decline': LIGHT.error,
 } as const
 export const SUMMARY_FONTS = { sans: "'Archivo Variable', 'Segoe UI', Arial, Helvetica, sans-serif", serif: "'Source Serif 4 Variable', Charter, 'Bitstream Charter', Cambria, serif" } as const
 /**

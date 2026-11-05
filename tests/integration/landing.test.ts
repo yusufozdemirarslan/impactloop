@@ -1,7 +1,10 @@
 // The public landing page at / (server/landing.ts): open to everyone, sent no-store and without starting a session, with
 // the header's Sign in for a visitor and Open app, to the role's own first screen, for anyone signed in. Home moved to
 // /app and keeps the page guard it had at /.
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { MOVED_BRAND_FILES } from '../../server/app'
 import { PRICE, PRICE_UNIT } from '../../shared/pricing'
 import { addAccount, type Client, EMAIL, startApp } from '../helpers/app'
 
@@ -75,6 +78,17 @@ describe('the landing page', () => {
     const r = await app.client().get('/landing.html')
     expect(r.status).toBe(301)
     expect(r.headers.get('location')).toBe('/')
+  })
+
+  it('sends the icons and link-preview picture from before the brand package to the brand files that replaced them', async () => {
+    expect(Object.keys(MOVED_BRAND_FILES).sort()).toEqual(['/favicon-32.png', '/favicon.svg', '/og-image.png'])
+    for (const [from, to] of Object.entries(MOVED_BRAND_FILES)) {
+      const r = await app.client().get(from)
+      expect(r.status, from).toBe(301)
+      expect(r.headers.get('location'), from).toBe(to)
+      expect(existsSync(join('public', to)), to).toBe(true)
+      expect(existsSync(join('public', from)), `${from} is gone from public/`).toBe(false)
+    }
   })
 })
 

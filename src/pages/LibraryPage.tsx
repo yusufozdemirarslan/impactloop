@@ -24,7 +24,7 @@ const TABS: { value: Tab; label: string }[] = [
 ]
 
 // Gallup's field: a gray fill with a 2 px rule that turns the focus blue on focus (red while it has a problem).
-const INPUT = 'w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-focus aria-[invalid=true]:border-danger sm:text-sm'
+const INPUT = 'w-full rounded-t-sm border-0 border-b-2 border-line-strong bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-focus aria-[invalid=true]:border-danger sm:text-sm'
 /** The server's shortest title and text for an entry. */
 const TITLE_MIN = 3
 const TEXT_MIN = 10

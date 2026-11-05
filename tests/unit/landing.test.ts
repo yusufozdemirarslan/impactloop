@@ -171,16 +171,21 @@ describe('the copies of the app’s own parts, kept in step', () => {
   })
 
   it('draws the header’s and footer’s logo as the app’s Wordmark does: the brand file, its size, and the hidden name', () => {
-    const app = renderToStaticMarkup(createElement(Wordmark))
     const attributes = (tag: string) => Object.fromEntries([...tag.matchAll(/\s([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]))
-    const logo = attributes(/<img\b[^>]*>/.exec(app)![0])
-    expect(logo.src).toBe(LOGO_SRC)
-    expect(existsSync(join('public', logo.src))).toBe(true)
-    expect(app).toContain('<span translate="no" class="sr-only">ImpactLoop</span>')
+    // The header shares its phone row with Pricing and Sign in, as the app's header does with its actions (compact); the
+    // footer has the room for the full 200 px.
     const header = PAGE.slice(PAGE.indexOf('<header'), PAGE.indexOf('</header>'))
     const footer = PAGE.slice(PAGE.indexOf('<footer'), PAGE.indexOf('</footer>'))
-    for (const part of [header, footer]) {
-      expect(attributes(/<img\b[^>]*>/.exec(part)![0])).toEqual(logo)
+    for (const [part, compact] of [
+      [header, true],
+      [footer, false],
+    ] as const) {
+      const app = renderToStaticMarkup(createElement(Wordmark, { compact }))
+      const logo = attributes(/<img\b[^>]*>/.exec(app)![0])
+      expect(logo.src).toBe(LOGO_SRC)
+      expect(existsSync(join('public', logo.src))).toBe(true)
+      expect(app).toContain('<span translate="no" class="sr-only">ImpactLoop</span>')
+      expect(attributes(/<img\b[^>]*>/.exec(part)![0]), compact ? 'header' : 'footer').toEqual(logo)
       expect(part).toContain('<span translate="no" class="sr-only">ImpactLoop</span>')
     }
   })

@@ -352,7 +352,7 @@ export default function AskPage() {
           </label>
           {/* Gallup's field, with the focus ring drawn around the whole field instead of the bare textarea; its rule is red
               while the question is too short. */}
-          <div className="flex items-end gap-3 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-4 transition-colors focus-within:border-focus has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus has-[textarea[aria-invalid=true]]:border-danger">
+          <div className="flex items-end gap-3 rounded-t-sm border-0 border-b-2 border-line-strong bg-surface px-4 transition-colors focus-within:border-focus has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus has-[textarea[aria-invalid=true]]:border-danger">
             <textarea
               id="ask-question"
               ref={boxRef}
@@ -373,7 +373,7 @@ export default function AskPage() {
               disabled={busy || !draft.trim()}
               className={cx(
                 'mb-1.5 flex h-9 shrink-0 items-center gap-1.5 rounded-sm border border-brand bg-brand px-3 text-xs font-medium uppercase tracking-kicker text-on-primary transition-colors not-disabled:hover:border-primary-hover not-disabled:hover:bg-primary-hover active:border-primary-active active:bg-primary-active',
-                busy ? 'cursor-wait' : 'disabled:cursor-not-allowed disabled:opacity-50',
+                busy ? 'cursor-wait' : 'disabled:cursor-not-allowed disabled:border-disabled-fill disabled:bg-disabled-fill disabled:text-on-disabled',
               )}
             >
               {busy ? (
@@ -451,7 +451,7 @@ function Suggestions({
                   type="button"
                   onClick={() => onAsk(q)}
                   disabled={busy}
-                  className="flex w-full gap-3 pr-3 text-left text-sm leading-snug text-ink transition-colors not-disabled:hover:bg-surface active:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex w-full gap-3 pr-3 text-left text-sm leading-snug text-ink transition-colors not-disabled:hover:bg-surface active:bg-surface disabled:cursor-not-allowed disabled:text-on-disabled"
                 >
                   {/* Gallup's list rule instead of number badges: teal once asked in this conversation. */}
                   <span aria-hidden className={cx('shrink-0 border-l-3', done ? 'border-brand' : 'border-line')} />
@@ -569,8 +569,9 @@ function UserBubble({ text }: { text: string }) {
 function AgentBubble({ children }: { children: ReactNode }) {
   return (
     <div className="flex gap-3">
-      {/* ImpactLoop's own loop mark, not a sparkle in a tinted circle. */}
-      <span className="hidden w-8 shrink-0 justify-center pt-0.5 sm:flex" aria-hidden>
+      {/* ImpactLoop's own symbol, not a sparkle in a tinted circle, level with the reply's first line: items-start keeps
+          the row from stretching the image down the whole reply. */}
+      <span className="hidden w-12 shrink-0 items-start justify-center pt-0.5 sm:flex" aria-hidden>
         <LoopMark />
       </span>
       <div className="min-w-0 flex-1">{children}</div>

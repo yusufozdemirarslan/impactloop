@@ -268,7 +268,7 @@ export const TrendChart = memo(function TrendChart({
   )
 })
 
-/** Each verdict's bar color (shared/verdictPaint.ts): teal, pale gray, amber and red. */
+/** Each verdict's bar color (shared/verdictPaint.ts): teal, pale gray, purple and red. */
 export const VERDICT_COLORS = Object.fromEntries(VERDICT_LABELS.map((l) => [l, PAINT[VERDICT_PAINT[l].fill]])) as Record<VerdictLabel, string>
 
 /** An element's width, kept current as it resizes; 0 until it is measured (before the first paint). */

@@ -71,6 +71,11 @@
   --color-primary-active: var(--il-primary-active);
   --color-on-primary: var(--il-on-primary);
 
+  /* Disabled controls: the package's disabled pair (3.75:1), as its own button example draws them, in place of a fade.
+     Busy states that must keep showing their state (a switch saving, a list waiting for an answer) fade instead. */
+  --color-disabled-fill: var(--il-disabled-bg);
+  --color-on-disabled: var(--il-disabled-text);
+
   /* Teal text, the tint, focus and selection. Text on the tint uses on-brand-tint, the package's selected-item pair. */
   --color-brand-strong: var(--il-link);
   --color-brand-hover: var(--il-link-hover);
@@ -90,9 +95,11 @@
   --color-info: var(--il-info);
   --color-info-tint: var(--il-info-bg);
 
-  /* Charts: the team in action teal (chart-1), comparison and context in slate, verdicts teal, pale gray with a slate
-     edge, amber and red (shared/verdictPaint.ts). Every mark has 3:1 or more on white, and every count on its bar 4.5:1.
-     chart-1 to chart-6 are the package's palette in its category order. */
+  /* Charts: the team in action teal (chart-1), comparison and context in slate. Verdicts (shared/verdictPaint.ts) are
+     teal, pale gray with a slate edge, the package's purple (chart-3) and its error red: every two of them stay at least
+     15 apart (CIEDE2000) under each simulated color blindness, where an amber beside the red was 4.7 under protanopia.
+     Every mark has 3:1 or more on white, and every count on its bar 4.5:1. chart-1 to chart-6 are the package's palette
+     in its category order. */
   --color-chart-team: var(--il-chart-1);
   --color-chart-comparison: var(--il-text-secondary);
   --color-chart-baseline: var(--il-border-control);
@@ -100,8 +107,8 @@
   --color-chart-improve: var(--il-chart-1);
   --color-chart-neutral: var(--il-border);
   --color-chart-neutral-edge: var(--il-border-control);
-  --color-chart-mixed: var(--il-warning);
-  --color-chart-decline: var(--il-error-border);
+  --color-chart-mixed: var(--il-chart-3);
+  --color-chart-decline: var(--il-error);
   --color-chart-1: var(--il-chart-1);
   --color-chart-2: var(--il-chart-2);
   --color-chart-3: var(--il-chart-3);

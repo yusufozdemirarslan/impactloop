@@ -91,6 +91,17 @@ function sameOriginJson(req: Request, res: Response, next: NextFunction) {
   next()
 }
 
+/**
+ * The icons and link-preview picture from before the brand package (D163), and the brand files that replaced them.
+ * Their old addresses redirect there, so a browser or a link preview that kept one still gets a picture, not the
+ * sign-in page that any other unknown address leads to.
+ */
+export const MOVED_BRAND_FILES: Record<string, string> = {
+  '/favicon.svg': '/brand/icons/favicon.svg',
+  '/favicon-32.png': '/brand/icons/favicon-32.png',
+  '/og-image.png': '/brand/social/impactloop-og-1200x630.png',
+}
+
 export async function createApp(opts: AppOptions) {
   const { db, cfg, mode } = opts
   // Every AI call is metered against the monthly spending limit (PRD Section 11).
@@ -146,6 +157,7 @@ export async function createApp(opts: AppOptions) {
   // ---------- The landing page and the React app ----------
   // landing.html is a template (server/landing.ts) served only at /, so its own address leads there.
   app.get('/landing.html', (_req, res) => void res.redirect(301, '/'))
+  for (const [from, to] of Object.entries(MOVED_BRAND_FILES)) app.get(from, (_req, res) => void res.redirect(301, to))
   let render: (url: string) => Promise<string>
   let landing: () => Promise<string>
   if (mode === 'dev') {

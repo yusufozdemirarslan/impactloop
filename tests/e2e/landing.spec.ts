@@ -154,8 +154,9 @@ test.describe('the landing page', () => {
       expect(pricing.x + pricing.width).toBeLessThanOrEqual(b.x)
       // From 64rem the header lists the page's sections, as Gallup's product pages do; below that only Pricing.
       await expect(site(page).getByRole('link')).toHaveText(width >= 1024 ? ['How it works', 'Privacy', 'Pricing', /^sign in$/i] : ['Pricing', /^sign in$/i])
-      // The header stays at the top while the page scrolls, so Sign in is always one tap away.
-      await page.mouse.wheel(0, 2400)
+      // The header stays at the top while the page scrolls, so Sign in is always one tap away. The 2400 px go in four
+      // turns of the wheel: Firefox scrolls one wheel event by a page at most (on this page, 670 px), Chromium by all of it.
+      for (let turn = 0; turn < 4; turn++) await page.mouse.wheel(0, 600)
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000)
       await expect(signInLink).toBeInViewport()
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

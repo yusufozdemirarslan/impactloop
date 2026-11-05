@@ -305,7 +305,7 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false,
               maxLength={300}
               autoComplete="off"
               placeholder="What looks wrong?"
-              className="h-8 min-w-60 flex-1 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-2 text-base text-ink transition-colors placeholder:text-muted focus:border-focus aria-[invalid=true]:border-danger sm:text-sm"
+              className="h-8 min-w-60 flex-1 rounded-t-sm border-0 border-b-2 border-line-strong bg-surface px-2 text-base text-ink transition-colors placeholder:text-muted focus:border-focus aria-[invalid=true]:border-danger sm:text-sm"
               {...invalidProps(fieldId, 'reason', reasonProblem)}
             />
             <Button type="submit" size="sm" disabled={!reason.trim()}>

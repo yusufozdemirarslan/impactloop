@@ -67,7 +67,7 @@ export default function LoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 aria-invalid={!!error}
                 aria-describedby={error ? 'login-error' : undefined}
-                className="mt-1.5 h-11 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors focus:border-focus aria-[invalid=true]:border-danger"
+                className="mt-1.5 h-11 w-full rounded-t-sm border-0 border-b-2 border-line-strong bg-surface px-3 text-base text-ink transition-colors focus:border-focus aria-[invalid=true]:border-danger"
               />
             </label>
             <label className="block">
@@ -81,7 +81,7 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={!!error}
                 aria-describedby={error ? 'login-error' : undefined}
-                className="mt-1.5 h-11 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors focus:border-focus aria-[invalid=true]:border-danger"
+                className="mt-1.5 h-11 w-full rounded-t-sm border-0 border-b-2 border-line-strong bg-surface px-3 text-base text-ink transition-colors focus:border-focus aria-[invalid=true]:border-danger"
               />
             </label>
             {error && (

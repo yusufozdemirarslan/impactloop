@@ -73,7 +73,7 @@ function RoleSwitch() {
           value={choice}
           disabled={busy}
           onChange={(e) => setChoice(e.target.value as Role)}
-          className="h-6 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-1.5 text-xs font-semibold normal-case tracking-normal text-ink focus:border-focus max-sm:h-8 max-sm:text-base"
+          className="h-6 rounded-t-sm border-0 border-b-2 border-line-strong bg-surface px-1.5 text-xs font-semibold normal-case tracking-normal text-ink focus:border-focus max-sm:h-8 max-sm:text-base"
         >
           {user.roles.map((r) => (
             <option key={r} value={r}>
@@ -88,7 +88,7 @@ function RoleSwitch() {
           type="button"
           onClick={apply}
           disabled={busy}
-          className="h-6 rounded-sm border border-brand bg-brand px-2 font-medium text-on-primary transition-colors hover:border-primary-hover hover:bg-primary-hover active:border-primary-active active:bg-primary-active disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-6 rounded-sm border border-brand bg-brand px-2 font-medium text-on-primary transition-colors hover:border-primary-hover hover:bg-primary-hover active:border-primary-active active:bg-primary-active disabled:cursor-not-allowed disabled:border-disabled-fill disabled:bg-disabled-fill disabled:text-on-disabled"
         >
           Switch
         </button>
@@ -328,7 +328,7 @@ function TopNav({ leadsHome }: { leadsHome: boolean }) {
           Phones drop the logo's gap and tighten the actions, so the logo and actions share the first row down to 360 px wide. */}
       <Container className="flex flex-wrap items-center sm:gap-x-4 lg:h-13 lg:flex-nowrap xl:gap-x-8">
         <Link to={user.home} className="flex h-14 shrink-0 items-center no-underline hover:no-underline lg:h-auto" aria-label="ImpactLoop home">
-          <Wordmark />
+          <Wordmark compact />
         </Link>
         <nav
           ref={navRef}

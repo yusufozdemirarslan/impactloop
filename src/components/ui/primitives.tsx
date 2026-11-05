@@ -52,6 +52,16 @@ const btnClasses: Record<BtnVariant, string> = {
   inverse: 'border-brand bg-canvas text-ink not-disabled:hover:bg-surface active:bg-surface focus-visible:outline-focus-on-dark',
 }
 
+/** A disabled button in the package's disabled pair (3.75:1), as the package's own button example draws it, instead of
+ *  a fade; a text (ghost) button keeps no fill. Buttons only: a link drawn as a button is never disabled. */
+const DISABLED_BUTTON = 'disabled:border-disabled-fill disabled:bg-disabled-fill disabled:text-on-disabled'
+const btnDisabled: Record<BtnVariant, string> = {
+  primary: DISABLED_BUTTON,
+  secondary: DISABLED_BUTTON,
+  ghost: 'disabled:bg-transparent disabled:text-on-disabled',
+  inverse: DISABLED_BUTTON,
+}
+
 const BTN_SIZES = { sm: 'h-8 px-3 text-2xs', md: 'h-10 px-4 text-xs', lg: 'h-12 px-6 text-sm' } as const
 
 /** A link drawn as a button: ButtonLink, and plain <a> elements such as a download. */
@@ -70,9 +80,10 @@ export function Button({
       type="button"
       {...rest}
       className={cx(
-        'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-medium uppercase tracking-kicker transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-medium uppercase tracking-kicker transition-colors disabled:cursor-not-allowed',
         BTN_SIZES[size],
         btnClasses[variant],
+        btnDisabled[variant],
         className,
       )}
     >
@@ -478,7 +489,7 @@ export function Select({
           if (inAddress) choose(e.target.value)
           onChange(e.target.value)
         }}
-        className="h-11 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-focus sm:h-10 sm:text-sm"
+        className="h-11 rounded-t-sm border-0 border-b-2 border-line-strong bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-focus sm:h-10 sm:text-sm"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -523,7 +534,7 @@ export function SearchField({
           autoComplete="off"
           spellCheck={false}
           placeholder={placeholder}
-          className="h-11 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface pl-9 pr-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-focus sm:h-10 sm:text-sm"
+          className="h-11 w-full rounded-t-sm border-0 border-b-2 border-line-strong bg-surface pl-9 pr-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-focus sm:h-10 sm:text-sm"
         />
       </span>
     </label>

@@ -59,7 +59,7 @@ const labelCls = 'block text-2xs font-semibold uppercase tracking-kicker text-in
 const hintCls = 'mt-1 block text-xs text-muted'
 const control = 'mt-1 h-11 w-full rounded-t-sm border-0 border-b-2 bg-surface px-3 text-base text-ink placeholder:text-muted transition-colors sm:h-10 sm:text-sm'
 /** A control's classes; while its field has a problem it keeps a danger rule, focused or not (R-05). */
-const controlCls = (invalid: boolean) => cx(control, invalid ? 'border-danger' : 'border-ink-soft focus:border-focus')
+const controlCls = (invalid: boolean) => cx(control, invalid ? 'border-danger' : 'border-line-strong focus:border-focus')
 const summaryCls = 'cursor-pointer list-none [&::-webkit-details-marker]:hidden'
 const legendCls = 'font-serif text-2xl font-semibold text-ink'
 
@@ -399,7 +399,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="For example: starting weekly one-on-ones next Monday to help with turnover"
-                  className={cx('mt-1 w-full rounded-t-sm border-0 border-b-2 bg-surface px-3 py-2 text-base text-ink placeholder:text-muted transition-colors sm:text-sm', describeProblem ? 'border-danger' : 'border-ink-soft focus:border-focus')}
+                  className={cx('mt-1 w-full rounded-t-sm border-0 border-b-2 bg-surface px-3 py-2 text-base text-ink placeholder:text-muted transition-colors sm:text-sm', describeProblem ? 'border-danger' : 'border-line-strong focus:border-focus')}
                   {...invalidProps(LOG, 'describe', describeProblem)}
                 />
               </label>
@@ -526,7 +526,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                       autoComplete="off"
                       spellCheck={false}
                       placeholder="Find a team, for example Team C"
-                      className="h-11 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface pl-9 pr-3 text-base text-ink placeholder:text-muted transition-colors focus:border-focus sm:h-10 sm:text-sm"
+                      className="h-11 w-full rounded-t-sm border-0 border-b-2 border-line-strong bg-surface pl-9 pr-3 text-base text-ink placeholder:text-muted transition-colors focus:border-focus sm:h-10 sm:text-sm"
                       {...describedByProps(LOG, 'teams', errors.teams)}
                     />
                   </span>

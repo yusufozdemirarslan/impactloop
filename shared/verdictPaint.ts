@@ -9,7 +9,8 @@ export type VerdictThemeColor = 'canvas' | 'ink' | 'chart-improve' | 'chart-neut
 /**
  * Each verdict segment's fill, its 1 px edge and the count drawn on it. Segments are separated by white edges; the pale
  * gray of No meaningful change takes the control gray instead, so it shows on white (3.65:1). Counts are white on teal,
- * amber and red and ink on the pale gray, each 4.5:1 or more.
+ * purple and red and ink on the pale gray, each 4.5:1 or more. The fills are teal, pale gray, purple and red rather than
+ * an amber beside the red, so every two stay apart for color-blind readers as well (tests/unit/brand.test.ts).
  */
 export const VERDICT_PAINT: Record<VerdictLabel, { fill: VerdictThemeColor; edge: VerdictThemeColor; label: VerdictThemeColor }> = {
   'Meaningful improvement': { fill: 'chart-improve', edge: 'canvas', label: 'canvas' },

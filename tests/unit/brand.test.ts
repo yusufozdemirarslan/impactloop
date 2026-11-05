@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { impactLoopTokens } from '../../shared/impactloop.tokens'
 import { VERDICT_LABELS } from '../../shared/domain'
 import { VERDICT_PAINT } from '../../shared/verdictPaint'
-import { BRAND, BRAND_DARK, contrast, THEME, themeColor } from './theme-colors'
+import { BRAND, BRAND_DARK, colorDifference, contrast, THEME, themeColor, VISIONS } from './theme-colors'
 
 const lower = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.toLowerCase()]))
 const files = (dir: string, ext: RegExp): string[] =>
@@ -89,12 +89,21 @@ describe('contrast, as the screens draw it', () => {
   it('shows every focus ring, control boundary and state mark against its surface (3:1)', () => {
     part('focus', ['canvas', 'surface', 'brand-tint', 'caution-tint'])
     part('focus-on-dark', ['brand-deep', 'utility'])
+    // line-strong is the package's border-control: every field's underline (on its gray and on the white below it),
+    // unselected toggles and the outline chip.
     part('line-strong', ['canvas', 'surface', 'brand-tint'])
     part('subtle', ['canvas', 'surface'])
     part('brand', ['canvas', 'surface', 'brand-tint'])
-    part('ink-soft', ['surface'])
+    // ink-soft borders are hover states: toggles and team cards darken their edge on hover.
+    part('ink-soft', ['canvas', 'surface'])
     part('danger', ['surface'])
     part('accent-on-dark', ['brand-deep'])
+  })
+
+  it('keeps a disabled control’s label legible on its gray, and a disabled text action on white (3:1)', () => {
+    // WCAG exempts disabled controls; the package's pair still reads at 3.75:1, where a half-faded label was 2.1:1.
+    expect(contrast(themeColor('on-disabled'), themeColor('disabled-fill'))).toBeGreaterThanOrEqual(3)
+    expect(contrast(themeColor('on-disabled'), themeColor('canvas'))).toBeGreaterThanOrEqual(3)
   })
 
   it('keeps links distinct from the text around them (axe’s link-in-text-block, 3:1)', () => {
@@ -118,6 +127,19 @@ describe('contrast, as the screens draw it', () => {
     // The four fills stay apart from one another (beside one another in a stacked bar).
     const fills = VERDICT_LABELS.map((l) => themeColor(VERDICT_PAINT[l].fill))
     expect(new Set(fills).size).toBe(4)
+  })
+
+  it('keeps every two verdict colors apart for color-blind readers too (CIEDE2000 of 15 or more in each vision)', () => {
+    // The measure, checked against the amber and red of the first brand pass, which protanopia nearly merged (4.7).
+    expect(colorDifference(BRAND.warning, BRAND['error-border'], 'protanopia')).toBeCloseTo(4.7, 1)
+    for (const vision of VISIONS) {
+      for (const [i, a] of VERDICT_LABELS.entries()) {
+        for (const b of VERDICT_LABELS.slice(i + 1)) {
+          const d = colorDifference(themeColor(VERDICT_PAINT[a].fill), themeColor(VERDICT_PAINT[b].fill), vision)
+          expect(d, `${a} and ${b}, ${vision}`).toBeGreaterThanOrEqual(15)
+        }
+      }
+    }
   })
 })
 

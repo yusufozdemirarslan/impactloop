@@ -41,7 +41,7 @@ test('a team or intervention outside the scope reads Not available, with the ser
   await page.goto('/teams/C')
   await expect(page.getByRole('heading', { level: 1, name: 'Team C' })).toBeVisible()
   await expect(page).toHaveTitle('Team C · Team results · ImpactLoop')
-  await expect(logShortcut(page)).toHaveCSS('background-color', 'rgb(0, 157, 78)')
+  await expect(logShortcut(page)).toHaveCSS('background-color', 'rgb(0, 127, 115)')
 })
 
 test('after a page change inside the app, focus goes to the heading of Page not found or Not available (E2E-04)', async ({ page }) => {

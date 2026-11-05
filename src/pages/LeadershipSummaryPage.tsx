@@ -703,7 +703,7 @@ function Words({ part, text, draft, onChange, problems, quiet }: { part: Part; t
         maxLength={900}
         aria-invalid={own.length > 0}
         aria-describedby={own.length > 0 ? `${id}-problems` : undefined}
-        className={cx('w-full rounded-t-sm border-0 border-b-2 bg-surface p-3 text-base leading-relaxed text-ink transition-colors', own.length > 0 ? 'border-danger' : 'border-ink-soft focus:border-brand')}
+        className={cx('w-full rounded-t-sm border-0 border-b-2 bg-surface p-3 text-base leading-relaxed text-ink transition-colors', own.length > 0 ? 'border-danger' : 'border-ink-soft focus:border-focus')}
       />
       {own.length > 0 && (
         <ul id={`${id}-problems`} className="mt-1.5 space-y-1 text-sm text-danger">

@@ -59,7 +59,7 @@ const labelCls = 'block text-2xs font-semibold uppercase tracking-kicker text-in
 const hintCls = 'mt-1 block text-xs text-muted'
 const control = 'mt-1 h-11 w-full rounded-t-sm border-0 border-b-2 bg-surface px-3 text-base text-ink placeholder:text-muted transition-colors sm:h-10 sm:text-sm'
 /** A control's classes; while its field has a problem it keeps a danger rule, focused or not (R-05). */
-const controlCls = (invalid: boolean) => cx(control, invalid ? 'border-danger' : 'border-ink-soft focus:border-brand')
+const controlCls = (invalid: boolean) => cx(control, invalid ? 'border-danger' : 'border-ink-soft focus:border-focus')
 const summaryCls = 'cursor-pointer list-none [&::-webkit-details-marker]:hidden'
 const legendCls = 'font-serif text-2xl font-semibold text-ink'
 
@@ -399,7 +399,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="For example: starting weekly one-on-ones next Monday to help with turnover"
-                  className={cx('mt-1 w-full rounded-t-sm border-0 border-b-2 bg-surface px-3 py-2 text-base text-ink placeholder:text-muted transition-colors sm:text-sm', describeProblem ? 'border-danger' : 'border-ink-soft focus:border-brand')}
+                  className={cx('mt-1 w-full rounded-t-sm border-0 border-b-2 bg-surface px-3 py-2 text-base text-ink placeholder:text-muted transition-colors sm:text-sm', describeProblem ? 'border-danger' : 'border-ink-soft focus:border-focus')}
                   {...invalidProps(LOG, 'describe', describeProblem)}
                 />
               </label>
@@ -446,7 +446,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                   key={o.type}
                   ref={o.type === prefill.type ? linkedRef : undefined}
                   // The focus ring goes around the whole option, not only its small radio.
-                  className={cx('flex cursor-pointer items-start gap-3 rounded-sm border px-4 py-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand', active ? 'border-brand-strong bg-brand-tint' : 'border-line hover:border-line-strong active:border-line-strong active:bg-surface')}
+                  className={cx('flex cursor-pointer items-start gap-3 rounded-sm border px-4 py-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus', active ? 'border-on-brand-tint bg-brand-tint' : 'border-line hover:border-line-strong active:border-line-strong active:bg-surface')}
                 >
                   <input
                     type="radio"
@@ -526,7 +526,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                       autoComplete="off"
                       spellCheck={false}
                       placeholder="Find a team, for example Team C"
-                      className="h-11 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface pl-9 pr-3 text-base text-ink placeholder:text-muted transition-colors focus:border-brand sm:h-10 sm:text-sm"
+                      className="h-11 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface pl-9 pr-3 text-base text-ink placeholder:text-muted transition-colors focus:border-focus sm:h-10 sm:text-sm"
                       {...describedByProps(LOG, 'teams', errors.teams)}
                     />
                   </span>
@@ -541,7 +541,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                         aria-pressed={on}
                         onClick={() => toggleTeam(t.id)}
                         {...describedByProps(LOG, 'teams', errors.teams)}
-                        className={cx('h-9 rounded-sm border px-3 text-sm font-semibold transition-colors sm:h-10', on ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong text-ink hover:border-ink-soft active:border-ink-soft active:bg-surface')}
+                        className={cx('h-9 rounded-sm border px-3 text-sm font-semibold transition-colors sm:h-10', on ? 'border-on-brand-tint bg-brand-tint text-on-brand-tint' : 'border-line-strong text-ink hover:border-ink-soft active:border-ink-soft active:bg-surface')}
                       >
                         {t.name}
                       </button>
@@ -588,7 +588,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                     type="button"
                     aria-pressed={owner === o}
                     onClick={() => setOwner(o)}
-                    className={cx('h-11 flex-1 rounded-sm border text-sm font-semibold transition-colors sm:h-10', owner === o ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong text-ink hover:border-ink-soft active:border-ink-soft active:bg-surface')}
+                    className={cx('h-11 flex-1 rounded-sm border text-sm font-semibold transition-colors sm:h-10', owner === o ? 'border-on-brand-tint bg-brand-tint text-on-brand-tint' : 'border-line-strong text-ink hover:border-ink-soft active:border-ink-soft active:bg-surface')}
                   >
                     {o}
                   </button>
@@ -645,7 +645,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
         </fieldset>
 
         <div className="space-y-4 border-t border-line pt-6">
-          <div aria-live="polite" className={cx('flex items-start gap-3 border-l-3 border-brand bg-brand-tint px-4 py-3 transition-opacity lg:hidden', copy.loading && 'opacity-60')}>
+          <div aria-live="polite" className={cx('flex items-start gap-3 border-l-3 border-brand bg-brand-tint px-4 py-3 transition-opacity lg:hidden', copy.loading && 'opacity-85')}>
             <p className="text-sm text-ink-soft">
               {copy.date ? (
                 <>
@@ -684,7 +684,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
         <div className="sticky top-19">
           <Card as="div" className="p-6">
             <p className="text-xs font-semibold text-muted">When you&rsquo;ll get a verdict</p>
-            <div aria-live="polite" className={cx('mt-3 flex items-start gap-3 transition-opacity', copy.loading && 'opacity-60')}>
+            <div aria-live="polite" className={cx('mt-3 flex items-start gap-3 transition-opacity', copy.loading && 'opacity-85')}>
               {copy.date ? (
                 <div>
                   <p className="font-serif text-2xl font-semibold leading-tight text-ink">{copy.date}</p>

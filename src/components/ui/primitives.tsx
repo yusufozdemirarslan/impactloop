@@ -40,13 +40,16 @@ export function CardHeader({ eyebrow, title, action, className }: { eyebrow?: Re
 
 type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'inverse'
 const btnClasses: Record<BtnVariant, string> = {
-  // Gallup's buttons: green with black text (5.9:1), or white with a green rule; both in tracked capitals.
+  // Gallup's button shapes in the brand's action teal: teal with a white label (4.9:1), darker on hover and press
+  // (6.4:1, 8.5:1), or white with a teal rule; both in tracked capitals.
   // Hover leaves disabled buttons alone; a press shows on touch screens, where hover never does.
-  primary: 'border-brand bg-brand text-ink not-disabled:hover:bg-canvas active:bg-surface',
+  primary:
+    'border-brand bg-brand text-on-primary not-disabled:hover:border-primary-hover not-disabled:hover:bg-primary-hover active:border-primary-active active:bg-primary-active',
   secondary: 'border-brand bg-canvas text-ink not-disabled:hover:bg-surface active:bg-surface',
   ghost: 'border-transparent bg-transparent text-brand-strong underline-offset-4 not-disabled:hover:bg-brand-tint not-disabled:hover:underline active:bg-brand-tint',
-  // On a dark band: white with the green rule, so a screen keeps one solid green button.
-  inverse: 'border-brand bg-canvas text-ink not-disabled:hover:bg-surface active:bg-surface',
+  // On a navy band: white with the teal rule, so a screen keeps one solid teal button; its focus ring turns white, since
+  // the focus blue is 2.2:1 on navy.
+  inverse: 'border-brand bg-canvas text-ink not-disabled:hover:bg-surface active:bg-surface focus-visible:outline-focus-on-dark',
 }
 
 const BTN_SIZES = { sm: 'h-8 px-3 text-2xs', md: 'h-10 px-4 text-xs', lg: 'h-12 px-6 text-sm' } as const
@@ -107,7 +110,7 @@ export function TextLink({ to, state, children, className, onClick }: { to: stri
 export type ChipTone = 'neutral' | 'brand' | 'danger' | 'caution' | 'info' | 'outline' | 'dark'
 const chipTones: Record<ChipTone, string> = {
   neutral: 'bg-surface text-ink-soft border-transparent',
-  brand: 'bg-brand-tint text-brand-strong border-transparent',
+  brand: 'bg-brand-tint text-on-brand-tint border-transparent',
   danger: 'bg-danger-tint text-danger border-transparent',
   caution: 'bg-caution-tint text-caution border-transparent',
   info: 'bg-info-tint text-info border-transparent',
@@ -143,7 +146,7 @@ export function StatTile({ label, value, sub, link, linkText }: { label: string;
   return (
     <div className="flex flex-col border-t-3 border-ink pt-4">
       <Eyebrow>{label}</Eyebrow>
-      {/* Gallup's key-number treatment: the serif figure on a pale green highlight. */}
+      {/* Gallup's key-number treatment: the serif figure on a pale teal highlight. */}
       <p className="tabular mt-2 w-fit highlight font-serif text-5xl font-semibold leading-none text-ink">{value}</p>
       <p className="my-2 text-pretty text-sm leading-snug text-ink-soft">{sub}</p>
       {link && linkText && (
@@ -289,10 +292,10 @@ export function ScrollRegion({ label, className, frame, fade = true, children }:
     }
   }, [])
   return (
-    // The ring is the global focus ring's 2 px of brand green, shown whenever the box itself has keyboard focus, never
+    // The ring is the global focus ring's 2 px of the focus blue, shown whenever the box itself has keyboard focus, never
     // while a control in the table has it: as a tab stop, and as a box a pixel too narrow to be one, which Chromium's and
     // Firefox's Tab still reach, since it scrolls. The frame keeps it above the pinned columns.
-    <div className={cx('relative isolate after:pointer-events-none after:absolute after:inset-0 after:z-10 after:hidden after:outline-2 after:-outline-offset-2 after:outline-brand has-[>:focus-visible]:after:block', frame)}>
+    <div className={cx('relative isolate after:pointer-events-none after:absolute after:inset-0 after:z-10 after:hidden after:outline-2 after:-outline-offset-2 after:outline-focus has-[>:focus-visible]:after:block', frame)}>
       <div
         ref={ref}
         tabIndex={view.scrolls ? 0 : undefined}
@@ -475,7 +478,7 @@ export function Select({
           if (inAddress) choose(e.target.value)
           onChange(e.target.value)
         }}
-        className="h-11 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand sm:h-10 sm:text-sm"
+        className="h-11 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-focus sm:h-10 sm:text-sm"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -520,7 +523,7 @@ export function SearchField({
           autoComplete="off"
           spellCheck={false}
           placeholder={placeholder}
-          className="h-11 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface pl-9 pr-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-brand sm:h-10 sm:text-sm"
+          className="h-11 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface pl-9 pr-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-focus sm:h-10 sm:text-sm"
         />
       </span>
     </label>

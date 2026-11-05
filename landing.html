@@ -3,8 +3,9 @@
      shared/pricing.ts (the price and its example), shared/domain.ts (the rules the page quotes), data/reference/gallup.json
      and the request (Sign in, or Open app for a signed-in visitor), and sends the page without these notes. It runs no
      script and calls no API. Its structure follows Gallup's own product pages (D162): a centered kicker and title over
-     copy and a real screen, black bands, a stat row on the pale green highlight, screens on gray panels, and a page that
-     ends on its gray Pricing band and the footer's green rule. Its look is the app's own: tokens, base styles, fonts,
+     copy and a real screen, navy bands, a stat row on the pale teal highlight, screens on gray panels, and a page that
+     ends on its gray Pricing band and the footer's teal rule. Its colors, logo and icons are the ImpactLoop brand
+     package's (D163, public/brand/). Its look is the app's own: tokens, base styles, fonts,
      button recipes and wordmark (DESIGN.md); tests/unit/landing.test.ts keeps the copies and the rules in step. -->
 <html lang="en">
   <head>
@@ -13,19 +14,21 @@
     <title>ImpactLoop · See what changed after your teams’ engagement actions</title>
     <meta name="description" content="ImpactLoop compares a team’s results before and after an engagement intervention, and with similar teams where enough exist, then reports what changed and, once the evidence allows, a verdict with its confidence and a next step." />
     <link rel="canonical" href="{{origin}}/" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="/brand/icons/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/brand/icons/favicon.svg" />
+    <link rel="apple-touch-icon" href="/brand/icons/apple-touch-icon.png" sizes="180x180" />
+    <link rel="mask-icon" href="/brand/icons/safari-pinned-tab.svg" color="#007F73" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#0B3554" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ImpactLoop" />
     <meta property="og:url" content="{{origin}}/" />
     <meta property="og:title" content="ImpactLoop · See what changed after your teams’ engagement actions" />
     <meta property="og:description" content="Once the evidence allows, a verdict on an engagement intervention, with its confidence, caveats and a next step, from fixed, tested rules. This release runs on synthetic sample data." />
-    <meta property="og:image" content="{{origin}}/og-image.png" />
+    <meta property="og:image" content="{{origin}}/brand/social/impactloop-og-1200x630.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="The ImpactLoop landing page: See What Changed After Your Teams’ Engagement Actions, over a verdict on synthetic sample data: Meaningful improvement, Tier 3, High confidence." />
+    <meta property="og:image:alt" content="The ImpactLoop logo: a looping arrow in blue and teal above the name ImpactLoop, and the line “Measure. Act. Learn. Improve.”" />
     <meta name="twitter:card" content="summary_large_image" />
     <!-- The two fonts the page uses start loading with it; the build gives these the stylesheet's hashed URLs. -->
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2" />
@@ -42,13 +45,9 @@
       <header class="sticky top-0 z-30 border-b border-line bg-canvas shadow-pop">
         <div class="mx-auto flex w-full max-w-page flex-wrap items-center justify-between gap-x-4 px-6 xl:px-0">
           <a href="/" class="flex h-14 shrink-0 items-center no-underline hover:no-underline lg:h-13" aria-label="ImpactLoop home">
-            <span class="flex items-center gap-2">
-              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" class="shrink-0 fill-brand stroke-brand">
-                <path d="M17.66 6.34A8 8 0 1 0 20 12" fill="none" stroke-width="2.6" stroke-linecap="round" />
-                <path d="M17.2 12.4h5.6L20 8.6z" stroke="none" />
-                <circle cx="12" cy="12" r="2.4" stroke="none" />
-              </svg>
-              <span translate="no" class="font-serif text-xl font-semibold leading-none text-ink sm:text-2xl"><span>Impact</span><span>Loop</span></span>
+            <span class="flex items-center">
+              <img src="/brand/logos/impactloop-horizontal-light.svg" alt="" width="1940" height="256" class="block h-auto w-37.5 shrink-0 sm:w-50" />
+              <span translate="no" class="sr-only">ImpactLoop</span>
             </span>
           </a>
           <nav aria-label="Site" class="ml-auto flex h-14 items-center gap-4 sm:gap-6 lg:h-13 max-[23rem]:h-11 max-[23rem]:w-full max-[23rem]:justify-end">
@@ -92,7 +91,7 @@
                 <p class="text-pretty text-lg font-light text-ink">For people managers and HR business partners. ImpactLoop compares a team’s survey results and outcomes before and after each action it commits to, and with similar teams where enough exist, then reports what changed and, once the evidence allows, a verdict with its confidence and a next step for the team to decide on.</p>
                 <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
                   <!-- Sign in, or Open app for a visitor who is signed in, as in the header. -->
-                  <a href="{{accountHref}}" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline h-10 px-4 text-xs border-brand bg-brand text-ink not-disabled:hover:bg-canvas active:bg-surface">{{accountLabel}}</a>
+                  <a href="{{accountHref}}" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline h-10 px-4 text-xs border-brand bg-brand text-on-primary not-disabled:hover:border-primary-hover not-disabled:hover:bg-primary-hover active:border-primary-active active:bg-primary-active">{{accountLabel}}</a>
                   <!-- The app's text link: the label, then a chevron that stays on its last word. -->
                   <a href="#how-it-works" class="inline-block py-0.5 text-sm font-semibold text-brand-strong">See how it works<span aria-hidden="true" class="whitespace-nowrap">&#8288;<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-0.5 inline-block h-4 w-4 align-[-3px]"><path d="m9 18 6-6-6-6" /></svg></span></a>
                 </div>
@@ -102,28 +101,29 @@
           </div>
         </section>
 
-        <!-- Gallup's black band, carrying the sequence: four steps, each under a 3 px green rule. A sequence, so numbered. -->
-        <section id="how-it-works" aria-labelledby="how-title" class="bg-ink py-16 text-on-dark lg:py-20">
+        <!-- Gallup's dark band, in the brand's navy, carrying the sequence: four steps, each under a 3 px mint rule. A
+             sequence, so numbered. -->
+        <section id="how-it-works" aria-labelledby="how-title" class="bg-brand-deep py-16 text-on-dark lg:py-20">
           <div class="mx-auto w-full max-w-page px-6 xl:px-0">
             <h2 id="how-title" class="text-center font-serif text-3xl leading-display !text-on-dark lg:text-4xl">How ImpactLoop Works</h2>
             <p class="mx-auto mt-5 max-w-3xl text-pretty text-center text-lg font-light">After an engagement survey, each team commits to three or four actions, which ImpactLoop calls interventions. It works from quarterly team results: the 12&nbsp;items of the Q12 survey and four outcomes (voluntary turnover, absenteeism, productivity and customer satisfaction).</p>
             <ol role="list" class="mt-12 grid gap-10 sm:grid-cols-2 lg:mt-14 lg:gap-8 xl:grid-cols-4">
-              <li class="border-t-3 border-brand pt-5">
+              <li class="border-t-3 border-accent-on-dark pt-5">
                 <span aria-hidden="true" class="font-serif text-3xl font-semibold leading-none">1</span>
                 <h3 class="mt-4 font-sans text-lg font-semibold !text-on-dark">Log the intervention</h3>
                 <p class="mt-2 text-pretty text-lg font-light">Pick it from a menu of five common interventions, such as weekly one-on-ones, or describe it in a sentence and check the form it fills in. Then set or check the survey item it aims to improve (its focus item), the outcome it aims to move (its intended outcome) and when it starts. Its verdict rests on these two headline measures.</p>
               </li>
-              <li class="border-t-3 border-brand pt-5">
+              <li class="border-t-3 border-accent-on-dark pt-5">
                 <span aria-hidden="true" class="font-serif text-3xl font-semibold leading-none">2</span>
                 <h3 class="mt-4 font-sans text-lg font-semibold !text-on-dark">Record check-ins</h3>
                 <p class="mt-2 text-pretty text-lg font-light">At each check-in, the manager records in one tap whether the team did what it committed to: Done as planned, Partly done or Not done. An intervention that wasn’t carried out gets no verdict.</p>
               </li>
-              <li class="border-t-3 border-brand pt-5">
+              <li class="border-t-3 border-accent-on-dark pt-5">
                 <span aria-hidden="true" class="font-serif text-3xl font-semibold leading-none">3</span>
                 <h3 class="mt-4 font-sans text-lg font-semibold !text-on-dark">Ask in your own words</h3>
                 <p class="mt-2 text-pretty text-lg font-light">For example: “Did adding weekly one-on-ones reduce turnover on Team C?” Fixed rules compare the team’s results before and after the start and, where enough similar teams exist, with them too.</p>
               </li>
-              <li class="border-t-3 border-brand pt-5">
+              <li class="border-t-3 border-accent-on-dark pt-5">
                 <span aria-hidden="true" class="font-serif text-3xl font-semibold leading-none">4</span>
                 <h3 class="mt-4 font-sans text-lg font-semibold !text-on-dark">Decide what comes next</h3>
                 <p class="mt-2 text-pretty text-lg font-light">Once the evidence allows, you get a verdict with its confidence, a chart, the caveats and a recommended next step: continue, expand, adjust or discontinue. The manager and team decide.</p>
@@ -276,9 +276,9 @@
           </div>
         </section>
 
-        <!-- Gallup's second black band: what the AI does beside a real answer. Text is on-dark, captions on-dark-muted, and
-             the list markers the brand green, which is 5.9:1 on black. -->
-        <section aria-labelledby="ai-title" class="bg-ink py-16 text-on-dark lg:py-20">
+        <!-- Gallup's second dark band, in navy: what the AI does beside a real answer. Text is on-dark, captions
+             on-dark-muted, and the list markers mint (accent-on-dark), which is 7.5:1 on navy. -->
+        <section aria-labelledby="ai-title" class="bg-brand-deep py-16 text-on-dark lg:py-20">
           <div class="mx-auto grid w-full max-w-page items-start gap-x-12 gap-y-10 px-6 lg:grid-cols-12 xl:px-0">
             <div class="lg:col-span-12">
               <h2 id="ai-title" class="font-serif text-3xl leading-display !text-on-dark lg:text-4xl">Fixed Rules Decide. The AI Explains.</h2>
@@ -302,14 +302,14 @@
             </figure>
             <div class="lg:col-span-5 xl:col-span-6">
               <h3 class="font-serif text-2xl !text-on-dark lg:text-3xl">What the AI does</h3>
-              <ul role="list" class="mt-5 list-disc space-y-3 text-pretty pl-6 text-lg font-light marker:text-brand">
+              <ul role="list" class="mt-5 list-disc space-y-3 text-pretty pl-6 text-lg font-light marker:text-accent-on-dark">
                 <li>Identifies the team, intervention and measure your question is about, and asks one clarifying question when it is unclear</li>
                 <li>Fills in the logging form from a sentence for you to confirm; the sentence is then discarded</li>
                 <li>In Ask, explains each verdict in at most 80&nbsp;words, using only the fixed results; intervention pages show the rules’ own explanation</li>
                 <li>Answers general questions from the reference library</li>
               </ul>
               <h3 class="mt-12 font-serif text-2xl !text-on-dark lg:text-3xl">How answers are checked</h3>
-              <ul role="list" class="mt-5 list-disc space-y-3 text-pretty pl-6 text-lg font-light marker:text-brand">
+              <ul role="list" class="mt-5 list-disc space-y-3 text-pretty pl-6 text-lg font-light marker:text-accent-on-dark">
                 <li>Every explanation is checked against the results, and for causal wording, before you see it</li>
                 <li>One that fails is rewritten once, then dropped for the rule-based result, with a notice</li>
                 <li>One that might show data outside your access is withheld</li>
@@ -319,7 +319,7 @@
           </div>
         </section>
 
-        <!-- Gallup's green-ruled groups, here the privacy rules: a 3 px brand rule beside each, no fill. -->
+        <!-- Gallup's ruled groups, here the privacy rules: a 3 px teal rule beside each, no fill. -->
         <section id="privacy" aria-labelledby="privacy-title" class="py-16 lg:py-20">
           <div class="mx-auto w-full max-w-page px-6 xl:px-0">
             <h2 id="privacy-title" class="font-serif text-3xl leading-display lg:text-4xl">How ImpactLoop Protects Employee Privacy</h2>
@@ -353,7 +353,7 @@
           </div>
         </section>
 
-        <!-- The page ends as Gallup Access does: the gray band holding its one action, then the footer's green rule. -->
+        <!-- The page ends as Gallup Access does: the gray band holding its one action, then the footer's teal rule. -->
         <section id="pricing" aria-labelledby="pricing-title" class="bg-surface py-16 lg:py-20">
           <div class="mx-auto w-full max-w-page px-6 xl:px-0">
             <h2 id="pricing-title" class="font-serif text-3xl leading-display lg:text-4xl">Pricing</h2>
@@ -380,24 +380,20 @@
                 <li class="py-3">The playbook (past interventions and their results, by type and function), the dashboard and the leadership summary</li>
                 <li class="py-3">Every role: managers, HR business partners, leaders, reviewers and administrators</li>
               </ul>
-              <a href="{{accountHref}}" class="mt-8 inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline h-10 px-4 text-xs border-brand bg-brand text-ink not-disabled:hover:bg-canvas active:bg-surface sm:w-auto">{{accountLabel}}</a>
+              <a href="{{accountHref}}" class="mt-8 inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline h-10 px-4 text-xs border-brand bg-brand text-on-primary not-disabled:hover:border-primary-hover not-disabled:hover:bg-primary-hover active:border-primary-active active:bg-primary-active sm:w-auto">{{accountLabel}}</a>
               <p class="mt-4 text-pretty text-xs leading-relaxed text-muted">Shown for reference: nothing is billed. There is no <span class="whitespace-nowrap">sign-up,</span> trial or checkout: this release runs with one demo account, and no new accounts can be added.</p>
             </div>
           </div>
         </section>
       </main>
 
-      <!-- The app's footer: white under a full-width green rule. -->
+      <!-- The app's footer: white under a full-width teal rule. -->
       <footer class="border-t-4 border-brand bg-canvas text-ink-soft">
         <div class="mx-auto w-full max-w-page px-6 py-10 xl:px-0">
           <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-            <span class="flex items-center gap-2">
-              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" class="shrink-0 fill-brand stroke-brand">
-                <path d="M17.66 6.34A8 8 0 1 0 20 12" fill="none" stroke-width="2.6" stroke-linecap="round" />
-                <path d="M17.2 12.4h5.6L20 8.6z" stroke="none" />
-                <circle cx="12" cy="12" r="2.4" stroke="none" />
-              </svg>
-              <span translate="no" class="font-serif text-xl font-semibold leading-none text-ink sm:text-2xl"><span>Impact</span><span>Loop</span></span>
+            <span class="flex items-center">
+              <img src="/brand/logos/impactloop-horizontal-light.svg" alt="" width="1940" height="256" class="block h-auto w-37.5 shrink-0 sm:w-50" />
+              <span translate="no" class="sr-only">ImpactLoop</span>
             </span>
             <nav aria-label="Footer" class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
               <a href="#how-it-works" class="inline-block py-0.5 text-ink-soft">How it works</a>

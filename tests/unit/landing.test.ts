@@ -2,7 +2,7 @@
 // value the page names is filled in and escaped, the rules and words it states are the code's own, the header offers
 // Sign in or Open app to the role's own first screen, the page runs no script, its pictures are the sizes it declares,
 // and no file but the price config writes the price.
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -26,7 +26,7 @@ import {
 } from '../../shared/domain'
 import { formatUsd, managerSeats, monthlyTotalUsd, PRICE, PRICE_EXAMPLE, PRICE_EXAMPLE_SEATS, PRICE_LABEL, PRICE_PER_MANAGER_SEAT_USD, PRICE_UNIT } from '../../shared/pricing'
 import { accountLink, fillLanding, RULE_VALUES, siteOrigin } from '../../server/landing'
-import { LoopMark } from '../../src/components/layout/Logo'
+import { LOGO_SRC, Wordmark } from '../../src/components/layout/Logo'
 import { linkButtonClass } from '../../src/components/ui/primitives'
 
 const PAGE = readFileSync('landing.html', 'utf8')
@@ -126,7 +126,8 @@ describe('the landing page template', () => {
     expect(PAGE).toContain('<main id="main"')
     expect(PAGE).toContain('href="#pricing"')
     expect(PAGE).toContain('id="pricing"')
-    const images = [...PAGE.matchAll(/<img\b[^>]*>/g)].map((m) => m[0])
+    // The content pictures; the logo images in the header and footer are decorative (alt="", the name beside them).
+    const images = [...PAGE.matchAll(/<img\b[^>]*>/g)].map((m) => m[0]).filter((img) => !img.includes('src="/brand/'))
     expect(images.length).toBeGreaterThan(0)
     for (const img of images) expect(img, img).toMatch(/\salt="[^"]{20,}"/)
     for (const img of images) expect(img, img).toMatch(/\swidth="\d+"/)
@@ -169,14 +170,19 @@ describe('the copies of the app’s own parts, kept in step', () => {
     expect(PAGE.indexOf('eyebrow')).toBeLessThan(PAGE.indexOf('<h1'))
   })
 
-  it('draws the wordmark’s mark with the app’s LoopMark', () => {
-    const app = renderToStaticMarkup(createElement(LoopMark))
-    const shapes = (svg: string) => [...svg.matchAll(/<(path|circle)\b[^>]*?(?:\sd="([^"]*)"|\sr="([^"]*)")/g)].map((m) => m[2] ?? `circle r=${m[3]}`)
-    const mark = shapes(app)
-    expect(mark).toHaveLength(3)
+  it('draws the header’s and footer’s logo as the app’s Wordmark does: the brand file, its size, and the hidden name', () => {
+    const app = renderToStaticMarkup(createElement(Wordmark))
+    const attributes = (tag: string) => Object.fromEntries([...tag.matchAll(/\s([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]))
+    const logo = attributes(/<img\b[^>]*>/.exec(app)![0])
+    expect(logo.src).toBe(LOGO_SRC)
+    expect(existsSync(join('public', logo.src))).toBe(true)
+    expect(app).toContain('<span translate="no" class="sr-only">ImpactLoop</span>')
     const header = PAGE.slice(PAGE.indexOf('<header'), PAGE.indexOf('</header>'))
     const footer = PAGE.slice(PAGE.indexOf('<footer'), PAGE.indexOf('</footer>'))
-    for (const part of [header, footer]) for (const d of mark) expect(part.includes(d.startsWith('circle') ? 'r="2.4"' : `d="${d}"`), d).toBe(true)
+    for (const part of [header, footer]) {
+      expect(attributes(/<img\b[^>]*>/.exec(part)![0])).toEqual(logo)
+      expect(part).toContain('<span translate="no" class="sr-only">ImpactLoop</span>')
+    }
   })
 })
 
@@ -292,7 +298,8 @@ describe('the pictures', () => {
   }
 
   it('declares each picture’s real size, so nothing moves as it loads, and each file’s density matches its descriptor', () => {
-    const tags = [...PAGE.matchAll(/<(img|source)\b[^>]*>/g)].map((m) => m[0])
+    // The screenshots; the logo files are vector (their sizes are their viewBox's, checked against the Wordmark above).
+    const tags = [...PAGE.matchAll(/<(img|source)\b[^>]*>/g)].map((m) => m[0]).filter((tag) => !tag.includes('src="/brand/'))
     expect(tags.length).toBeGreaterThan(5)
     for (const tag of tags) {
       const width = Number(/\swidth="(\d+)"/.exec(tag)?.[1])

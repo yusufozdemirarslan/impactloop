@@ -26,7 +26,7 @@ type HistoryEntry = InterventionDetailDto['history'][number]
 // Gallup's field, as Select and SearchField draw it (red while it has a problem); 16 px text on phones so the browser
 // does not zoom in.
 const fieldClass = 'flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft'
-const inputClass = 'h-11 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-brand aria-[invalid=true]:border-danger sm:h-10 sm:text-sm'
+const inputClass = 'h-11 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors focus:border-focus aria-[invalid=true]:border-danger sm:h-10 sm:text-sm'
 
 /** FR-05 to FR-10 and FR-14: one intervention's result, chart, next step and history. */
 export default function InterventionDetailPage() {

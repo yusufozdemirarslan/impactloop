@@ -7,7 +7,8 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    /* Light only: the palette is Gallup's, so browsers must not force-darken it. */
+    /* Light only: ImpactLoop has no dark mode (impactloop.css's dark tokens never apply), so browsers must not
+       force-darken it. */
     color-scheme: only light;
     -webkit-tap-highlight-color: transparent;
     /* Keyboard focus and in-page jumps stop 12 px below the sticky header and above the toast fixed 24 px from the
@@ -65,11 +66,12 @@
     text-underline-offset: 0.15em;
   }
   :focus-visible {
-    outline: 2px solid var(--color-brand);
+    outline: 2px solid var(--color-focus);
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--color-brand-tint-strong);
+    background: var(--color-selection);
+    color: var(--color-on-selection);
   }
   /* Motion only ever explains a change; with reduced motion it stops altogether. */
   @media (prefers-reduced-motion: reduce) {
@@ -97,10 +99,10 @@
   .tabular {
     font-variant-numeric: tabular-nums;
   }
-  /* Gallup's key-number treatment: a pale green band under the lower half of a display figure. It is one solid color
-     sized to the bottom 45 %, not a gradient from transparent: printed to PDF, that gradient's transparency is drawn
-     black by MuPDF-based viewers such as SumatraPDF (K9). */
+  /* Gallup's key-number treatment: a pale teal band (brand-tint) under the lower half of a display figure. It is one
+     solid color sized to the bottom 45 %, not a gradient from transparent: printed to PDF, that gradient's transparency
+     is drawn black by MuPDF-based viewers such as SumatraPDF (K9). */
   .highlight {
-    background: linear-gradient(var(--color-brand-tint-strong), var(--color-brand-tint-strong)) left bottom / 100% 45% no-repeat;
+    background: linear-gradient(var(--color-brand-tint), var(--color-brand-tint)) left bottom / 100% 45% no-repeat;
   }
 }

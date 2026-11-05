@@ -58,7 +58,7 @@ function RoleSwitch() {
   return (
     // If the select and "Switch" don't fit side by side on a narrow phone, "Switch" wraps below rather than widening the page.
     <div
-      className="inline-flex max-w-full shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 lg:border-l lg:border-line-strong lg:pl-5"
+      className="inline-flex max-w-full shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 lg:border-l lg:border-line lg:pl-5"
       onKeyDown={(e) => {
         // Escape keeps the current role.
         if (e.key !== 'Escape' || busy || choice === user.role) return
@@ -73,7 +73,7 @@ function RoleSwitch() {
           value={choice}
           disabled={busy}
           onChange={(e) => setChoice(e.target.value as Role)}
-          className="h-6 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-1.5 text-xs font-semibold normal-case tracking-normal text-ink focus:border-brand max-sm:h-8 max-sm:text-base"
+          className="h-6 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-1.5 text-xs font-semibold normal-case tracking-normal text-ink focus:border-focus max-sm:h-8 max-sm:text-base"
         >
           {user.roles.map((r) => (
             <option key={r} value={r}>
@@ -88,7 +88,7 @@ function RoleSwitch() {
           type="button"
           onClick={apply}
           disabled={busy}
-          className="h-6 rounded-sm border border-brand bg-brand px-2 font-medium text-ink transition-colors hover:bg-canvas active:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-6 rounded-sm border border-brand bg-brand px-2 font-medium text-on-primary transition-colors hover:border-primary-hover hover:bg-primary-hover active:border-primary-active active:bg-primary-active disabled:cursor-not-allowed disabled:opacity-50"
         >
           Switch
         </button>
@@ -119,7 +119,7 @@ function UtilityBar() {
           to="/library"
           aria-current={helpCurrent ? 'page' : undefined}
           className={cx(
-            'inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 no-underline hover:text-brand-strong hover:no-underline active:text-brand-strong lg:border-l lg:border-line-strong lg:pl-5',
+            'inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 no-underline hover:text-brand-strong hover:no-underline active:text-brand-strong lg:border-l lg:border-line lg:pl-5',
             helpCurrent ? 'text-brand-strong' : 'text-ink',
           )}
         >
@@ -357,8 +357,10 @@ function TopNav({ leadsHome }: { leadsHome: boolean }) {
               to="/log"
               title="Log intervention"
               className={cx(
-                'ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-sm border border-brand px-2.5 text-xs font-medium uppercase tracking-kicker text-ink no-underline transition-colors hover:no-underline xl:px-3.5',
-                quietLog ? 'bg-canvas hover:bg-surface active:bg-surface' : 'bg-brand hover:bg-canvas active:bg-surface',
+                'ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-sm border border-brand px-2.5 text-xs font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline xl:px-3.5',
+                quietLog
+                  ? 'bg-canvas text-ink hover:bg-surface active:bg-surface'
+                  : 'bg-brand text-on-primary hover:border-primary-hover hover:bg-primary-hover active:border-primary-active active:bg-primary-active',
               )}
             >
               <Plus className="h-4 w-4" aria-hidden /> <span className="hidden xl:inline">Log intervention</span>
@@ -375,7 +377,7 @@ function TopNav({ leadsHome }: { leadsHome: boolean }) {
 function Footer() {
   const { meta } = useAuth()
   return (
-    // Gallup's footer: white under a full-width green rule.
+    // Gallup's footer: white under a full-width teal rule.
     <footer className="mt-24 border-t-4 border-brand bg-canvas text-ink-soft">
       <Container className="py-10">
         <Wordmark />

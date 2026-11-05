@@ -68,7 +68,7 @@ test('the summary keeps both charts drawn when the window changes under print me
   await readAsLeader(page, await exampleSummary())
   const charts = page.locator('svg.recharts-surface')
   await expect(charts).toHaveCount(2)
-  // The pale green band under each key figure: one color sized to the figure's lower part, with nothing transparent in
+  // The pale teal band under each key figure: one color sized to the figure's lower part, with nothing transparent in
   // it, which MuPDF-based viewers drew as a dark gradient once printed (K9).
   const bands = await page.locator('.highlight').evaluateAll((all) => all.map((el) => ({ image: getComputedStyle(el).backgroundImage, size: getComputedStyle(el).backgroundSize })))
   expect(bands.length).toBeGreaterThan(0)

@@ -44,7 +44,9 @@ test('the header Log shortcut is primary only where the page has no primary acti
   const shortcut = page.locator('a[title="Log intervention"]')
   for (const path of ['/app', '/interventions', '/check-ins', '/teams', '/playbook']) {
     await page.goto(path)
-    await expect(shortcut, path).toHaveCSS('background-color', 'rgb(0, 157, 78)')
+    // The brand's action teal (--il-primary) with its white label (--il-on-primary, 4.9:1).
+    await expect(shortcut, path).toHaveCSS('background-color', 'rgb(0, 127, 115)')
+    await expect(shortcut, path).toHaveCSS('color', 'rgb(255, 255, 255)')
   }
   // Log, Ask, Menu and the leadership summary have their own primary action; the not-found and not-available pages lead home.
   for (const path of ['/log', '/ask', '/menu', '/summary', '/no-such-page', '/review']) {

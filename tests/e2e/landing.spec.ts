@@ -270,7 +270,10 @@ test.describe('the landing page', () => {
     const broken = await page.evaluate(() => Array.from(document.images).filter((i) => !i.complete || i.naturalWidth === 0).map((i) => i.currentSrc || i.src))
     expect(broken).toEqual([])
     // Link previews: an absolute image URL on this site, its size, and a summary card.
-    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', `${origin}/og-image.png`)
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', `${origin}/brand/social/impactloop-og-1200x630.png`)
+    // The brand package's icons and manifest (D163).
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/site.webmanifest')
+    await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute('href', '/brand/icons/favicon.svg')
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${origin}/`)
     await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image')
   })

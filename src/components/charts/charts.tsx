@@ -22,8 +22,11 @@ import type { InterventionChart, VerdictLabel } from '../../types'
 import { beforeAfterTable, chartValue, trendTable, verdictTable, type ChartTableData } from '../../lib/chartTables'
 import { afterLabelBox, CHAR_WIDTH, LABEL_INSET, labelColumn, segmentLabelFits } from '../../lib/chartLabels'
 import { formatNumber } from '../../lib/format'
+import { VERDICT_LABELS } from '../../../shared/domain'
+import { VERDICT_PAINT, type VerdictThemeColor } from '../../../shared/verdictPaint'
 
-// Colors come only from theme tokens (src/styles/theme.css).
+// Colors come only from theme tokens (src/styles/theme.css, valued by the brand package's impactloop.css). Each var() is
+// written out in full: Tailwind emits a theme variable only when a scanned file names it.
 const C = {
   team: 'var(--color-chart-team)',
   comparison: 'var(--color-chart-comparison)',
@@ -34,6 +37,20 @@ const C = {
   tint: 'var(--color-brand-tint)',
   canvas: 'var(--color-canvas)',
 }
+
+/** The theme colors a verdict's segment can use (shared/verdictPaint.ts), each named in full for the same reason. */
+const PAINT: Record<VerdictThemeColor, string> = {
+  canvas: 'var(--color-canvas)',
+  ink: 'var(--color-ink)',
+  'chart-improve': 'var(--color-chart-improve)',
+  'chart-neutral': 'var(--color-chart-neutral)',
+  'chart-neutral-edge': 'var(--color-chart-neutral-edge)',
+  'chart-mixed': 'var(--color-chart-mixed)',
+  'chart-decline': 'var(--color-chart-decline)',
+}
+
+/** Tooltips: Recharts colors each row in its series color, which can be pale (No meaningful change), so rows are ink. */
+const TOOLTIP = { contentStyle: { border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12, backgroundColor: C.canvas }, itemStyle: { color: C.ink } }
 
 const axisTick = { fill: C.muted, fontSize: 12 }
 
@@ -187,7 +204,7 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
             )}
             <Tooltip
               isAnimationActive={false}
-              contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }}
+              {...TOOLTIP}
               formatter={(v, name) => [chartValue(v, chart.decimals, chart.unitSuffix), name === 'team' ? teamLabel : 'Similar teams']}
             />
             {chart.hasComparison && (
@@ -240,7 +257,7 @@ export const TrendChart = memo(function TrendChart({
             <XAxis dataKey="label" tick={axisTick} tickMargin={8} tickLine={false} axisLine={{ stroke: C.baseline }} interval="preserveStartEnd" minTickGap={18} />
             {/* A labeled scale, so the gridlines carry values and a small change is not mistaken for a large one. */}
             <YAxis domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} interval={0} tick={axisTick} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => `${formatNumber(v, places)}${suffix}`} />
-            <Tooltip isAnimationActive={false} contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} formatter={(v, n) => [chartValue(v, decimals, suffix), n === 'value' ? seriesLabel : 'Company average']} />
+            <Tooltip isAnimationActive={false} {...TOOLTIP} formatter={(v, n) => [chartValue(v, decimals, suffix), n === 'value' ? seriesLabel : 'Company average']} />
             {hasCompany && <Line dataKey="company" stroke={C.comparison} strokeWidth={1.5} strokeDasharray="5 4" dot={false} isAnimationActive={false} />}
             <Line dataKey="value" stroke={C.team} strokeWidth={2.25} dot={{ r: 2.5, fill: C.team, strokeWidth: 0 }} isAnimationActive={false} connectNulls={false} />
           </LineChart>
@@ -251,20 +268,8 @@ export const TrendChart = memo(function TrendChart({
   )
 })
 
-export const VERDICT_COLORS: Record<VerdictLabel, string> = {
-  'Meaningful improvement': 'var(--color-chart-improve)',
-  'No meaningful change': 'var(--color-chart-neutral)',
-  'Mixed result': 'var(--color-chart-mixed)',
-  Decline: 'var(--color-chart-decline)',
-}
-
-/** Label color inside each verdict's bar: white on green and red, black on orange and gray (each at least 4.5:1). */
-const VERDICT_LABEL_INK: Record<VerdictLabel, string> = {
-  'Meaningful improvement': C.canvas,
-  'No meaningful change': C.ink,
-  'Mixed result': C.ink,
-  Decline: C.canvas,
-}
+/** Each verdict's bar color (shared/verdictPaint.ts): teal, pale gray, amber and red. */
+export const VERDICT_COLORS = Object.fromEntries(VERDICT_LABELS.map((l) => [l, PAINT[VERDICT_PAINT[l].fill]])) as Record<VerdictLabel, string>
 
 /** An element's width, kept current as it resizes; 0 until it is measured (before the first paint). */
 function useWidth(ref: RefObject<HTMLElement | null>) {
@@ -322,7 +327,8 @@ export function VerdictKey({ labels }: { labels: VerdictLabel[] }) {
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-soft">
       {labels.map((l) => (
         <span key={l} className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3" style={{ background: VERDICT_COLORS[l] }} aria-hidden />
+          {/* The pale No meaningful change swatch takes its bar's slate edge; border-box keeps it 12 px, and a border prints. */}
+          <span className="h-3 w-3" style={{ background: PAINT[VERDICT_PAINT[l].fill], border: VERDICT_PAINT[l].edge === 'canvas' ? undefined : `1px solid ${PAINT[VERDICT_PAINT[l].edge]}` }} aria-hidden />
           {l}
         </span>
       ))}
@@ -335,7 +341,7 @@ export function VerdictKey({ labels }: { labels: VerdictLabel[] }) {
  * Memoized, as TrendChart is.
  */
 export const VerdictBars = memo(function VerdictBars({ data, height = 220, label }: { data: ({ name: string } & Record<VerdictLabel, number | null>)[]; height?: number; label: string }) {
-  const labels = Object.keys(VERDICT_COLORS) as VerdictLabel[]
+  const labels = VERDICT_LABELS
   const box = useRef<HTMLDivElement>(null)
   const width = useWidth(box)
   // Phones get a narrower label column, so short segments keep room for their counts (src/lib/chartLabels.ts).
@@ -352,10 +358,10 @@ export const VerdictBars = memo(function VerdictBars({ data, height = 220, label
             <BarChart accessibilityLayer={false} data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 8 }} barCategoryGap={10}>
               <XAxis type="number" allowDecimals={false} hide domain={[0, 'dataMax']} />
               <YAxis type="category" dataKey="name" width={column} tick={<CategoryTick labelWidth={column - LABEL_INSET} />} tickLine={false} axisLine={false} />
-              <Tooltip isAnimationActive={false} cursor={{ fill: C.tint }} contentStyle={{ border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12 }} />
+              <Tooltip isAnimationActive={false} cursor={{ fill: C.tint }} {...TOOLTIP} />
               {labels.map((l) => (
-                <Bar key={l} dataKey={l} stackId="v" fill={VERDICT_COLORS[l]} stroke={C.canvas} strokeWidth={1} isAnimationActive={false}>
-                  <LabelList dataKey={l} content={segmentLabel(VERDICT_LABEL_INK[l])} />
+                <Bar key={l} dataKey={l} stackId="v" fill={PAINT[VERDICT_PAINT[l].fill]} stroke={PAINT[VERDICT_PAINT[l].edge]} strokeWidth={1} isAnimationActive={false}>
+                  <LabelList dataKey={l} content={segmentLabel(PAINT[VERDICT_PAINT[l].label])} />
                 </Bar>
               ))}
             </BarChart>

@@ -52,8 +52,8 @@ const MODE_CONFIRM: Record<keyof Modes, { on: ModeConfirm; off: ModeConfirm }> =
 const LEVELS: RiskDto['likelihood'][] = ['Low', 'Medium', 'High']
 const RISK_STATUSES = ['Monitored', 'Correction active', 'Closed']
 const LEVEL_STYLE: Record<string, string> = { High: 'text-danger', Medium: 'text-caution', Low: 'text-ink-soft' }
-// Gallup's field: a gray fill with a 2 px rule that turns green on focus (red while it has a problem).
-const INPUT = 'rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-brand aria-[invalid=true]:border-danger sm:text-sm'
+// Gallup's field: a gray fill with a 2 px rule that turns the focus blue on focus (red while it has a problem).
+const INPUT = 'rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-focus aria-[invalid=true]:border-danger sm:text-sm'
 /** The server's shortest corrected explanation and withdrawal reason. */
 const CORRECTION_MIN = 10
 const REASON_MIN = 3
@@ -516,7 +516,7 @@ function ModeSwitch({
           aria-label={label}
           onClick={onToggle}
           disabled={busy}
-          className={cx('relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:cursor-wait disabled:opacity-60', on ? 'bg-brand-strong not-disabled:hover:bg-brand-hover active:bg-brand-hover' : 'bg-subtle not-disabled:hover:bg-muted active:bg-muted')}
+          className={cx('relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:cursor-wait disabled:opacity-60', on ? 'bg-brand not-disabled:hover:bg-primary-hover active:bg-primary-active' : 'bg-subtle not-disabled:hover:bg-muted active:bg-muted')}
         >
           <span className={cx('absolute left-1 top-1 h-4 w-4 rounded-full bg-canvas transition-transform', on && 'translate-x-4')} />
         </button>

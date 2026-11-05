@@ -1,23 +1,24 @@
-/** ImpactLoop loop mark: an open loop closing on its starting point, around a team dot, in Gallup green. */
-export function LoopMark({ size = 24 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0 fill-brand stroke-brand">
-      <path d="M17.66 6.34A8 8 0 1 0 20 12" fill="none" strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M17.2 12.4h5.6L20 8.6z" stroke="none" />
-      <circle cx="12" cy="12" r="2.4" stroke="none" />
-    </svg>
-  )
+/**
+ * The ImpactLoop brand package's logo files (public/brand/, D163), shown as images rather than inline: each gradient SVG
+ * defines the same ids, which would clash when a page showed two. The images are decorative (alt=""); the name is
+ * visually hidden text beside them, so screen readers, the parity records and page translation (UX-15) still read
+ * "ImpactLoop" as one word.
+ */
+export const LOGO_SRC = '/brand/logos/impactloop-horizontal-light.svg'
+export const SYMBOL_SRC = '/brand/logos/impactloop-symbol-gradient.svg'
+
+/** The symbol alone, 32 px wide, beside Ask's replies, where the name does not fit. */
+export function LoopMark() {
+  return <img src={SYMBOL_SRC} alt="" width={1008} height={500} className="block h-auto w-8 shrink-0" />
 }
 
-/** The mark beside the name, set in the headline serif in one color, as Gallup sets its own wordmark. A name, so page
- *  translation leaves it whole (UX-15). */
+/** The horizontal logo for light surfaces: 150 px wide (20 px tall) on phones, 200 px (26 px) from 640 px. */
 export function Wordmark() {
   return (
-    <span className="flex items-center gap-2">
-      <LoopMark />
-      <span translate="no" className="font-serif text-xl font-semibold leading-none text-ink sm:text-2xl">
-        <span>Impact</span>
-        <span>Loop</span>
+    <span className="flex items-center">
+      <img src={LOGO_SRC} alt="" width={1940} height={256} className="block h-auto w-37.5 shrink-0 sm:w-50" />
+      <span translate="no" className="sr-only">
+        ImpactLoop
       </span>
     </span>
   )

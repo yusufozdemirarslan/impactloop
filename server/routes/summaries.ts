@@ -7,6 +7,8 @@ import { z } from 'zod'
 import { quarterById } from '../../shared/calendar'
 import { formatDate } from '../../shared/dates'
 import { BANNED_PHRASES, outcomeDef, PLAYBOOK_MIN, SYNTHETIC_NOTICE, VERDICT_LABELS, type Confidence, type VerdictLabel } from '../../shared/domain'
+import { impactLoopTokens } from '../../shared/impactloop.tokens'
+import { VERDICT_PAINT } from '../../shared/verdictPaint'
 import { andList, formatChange } from '../../shared/format'
 import { summaryVersion } from '../../shared/summaries'
 import { requireRole } from '../auth'
@@ -264,25 +266,29 @@ export function summaryRoutes(s: Services) {
 // ---------------------------------------------------------------- the downloaded copy (FR-12)
 // The same one page as the screen (src/pages/LeadershipSummaryPage.tsx, Sheet): its sections, order and wording, with
 // both charts as inline SVG and no script or outside file. A downloaded file cannot load the app's stylesheet, so it
-// carries the theme's token values; tests/unit/summary.test.ts keeps them equal to src/styles/theme.css.
+// carries the theme's colors as values, read from the brand package's TypeScript tokens (shared/impactloop.tokens.ts,
+// D163) under the theme's names; tests/unit/summary.test.ts keeps each equal to what src/styles/theme.css names.
+const LIGHT = impactLoopTokens.themes.light
 export const SUMMARY_COLORS = {
-  ink: '#000000',
-  'ink-soft': '#404040',
-  muted: '#666666',
-  line: '#e0e0e0',
-  'line-strong': '#bbbbbb',
-  canvas: '#ffffff',
-  surface: '#f1f1f1',
-  'brand-strong': '#00754a',
-  'brand-tint': '#f0f8f0',
-  caution: '#8a4b00',
-  'caution-tint': '#fcead9',
-  'chart-team': '#008657',
-  'chart-grid': '#e0e0e0',
-  'chart-improve': '#008657',
-  'chart-neutral': '#929292',
-  'chart-mixed': '#d96931',
-  'chart-decline': '#c61717',
+  ink: LIGHT.text,
+  'ink-soft': LIGHT['text-secondary'],
+  muted: LIGHT['text-muted'],
+  line: LIGHT.border,
+  'line-strong': LIGHT['border-control'],
+  canvas: LIGHT.surface,
+  surface: LIGHT['surface-muted'],
+  'brand-strong': LIGHT.link,
+  'brand-tint': LIGHT['primary-subtle'],
+  'on-brand-tint': LIGHT['on-primary-subtle'],
+  caution: LIGHT.warning,
+  'caution-tint': LIGHT['warning-bg'],
+  'chart-team': LIGHT['chart-1'],
+  'chart-grid': LIGHT.border,
+  'chart-improve': LIGHT['chart-1'],
+  'chart-neutral': LIGHT.border,
+  'chart-neutral-edge': LIGHT['border-control'],
+  'chart-mixed': LIGHT.warning,
+  'chart-decline': LIGHT['error-border'],
 } as const
 export const SUMMARY_FONTS = { sans: "'Archivo Variable', 'Segoe UI', Arial, Helvetica, sans-serif", serif: "'Source Serif 4 Variable', Charter, 'Bitstream Charter', Cambria, serif" } as const
 /**
@@ -302,7 +308,6 @@ const FONT_FACES = Object.entries(SUMMARY_FONT_FILES)
 const C = SUMMARY_COLORS
 /** The screen's wording for the four figures (COUNT_LABEL in LeadershipSummaryPage.tsx). */
 const COUNT_LABEL: Record<VerdictLabel, string> = { 'Meaningful improvement': 'teams with a meaningful improvement', 'No meaningful change': 'teams with no meaningful change', 'Mixed result': 'teams with a mixed result', Decline: 'teams with a decline' }
-const VERDICT_FILL: Record<VerdictLabel, string> = { 'Meaningful improvement': C['chart-improve'], 'No meaningful change': C['chart-neutral'], 'Mixed result': C['chart-mixed'], Decline: C['chart-decline'] }
 const RECOMMENDATION_TONE: Record<string, string> = { 'Consider expanding': 'brand', 'Keep testing': 'neutral', 'Review or retire': 'caution' }
 const CONFIDENCE_ORDER: Confidence[] = ['High', 'Moderate', 'Low']
 
@@ -326,13 +331,13 @@ header{padding-bottom:1.5rem;border-bottom:3px solid ${C.ink}}section{padding:2r
 .eyebrow{font-size:.6875rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:${C['brand-strong']}}
 .tag{padding:1px .375rem;border:1px solid ${C['line-strong']};border-radius:2px;font-size:.6875rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:${C.muted}}
 .lede{margin-top:.5rem;color:${C['ink-soft']}}.status{margin-top:1rem;font-size:.875rem;color:${C['ink-soft']}}
-.chip{display:inline-block;margin-right:.75rem;padding:.125rem .5rem;border-radius:2px;font-size:.75rem;font-weight:600}.brand{background:${C['brand-tint']};color:${C['brand-strong']}}.neutral{background:${C.surface};color:${C['ink-soft']}}.caution{background:${C['caution-tint']};color:${C.caution}}
+.chip{display:inline-block;margin-right:.75rem;padding:.125rem .5rem;border-radius:2px;font-size:.75rem;font-weight:600}.brand{background:${C['brand-tint']};color:${C['on-brand-tint']}}.neutral{background:${C.surface};color:${C['ink-soft']}}.caution{background:${C['caution-tint']};color:${C.caution}}
 .big{font-family:${SUMMARY_FONTS.serif};font-size:3.25rem;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}.few{display:flex;align-items:flex-end;height:3.25rem;font-family:${SUMMARY_FONTS.serif};font-size:1.25rem;line-height:1.2;color:${C.muted}}.label{margin-top:.5rem;font-size:.875rem;color:${C['ink-soft']}}
 .words{font-size:1rem}.quiet{color:${C['ink-soft']}}h2+.words,h2+.quiet{margin-top:.75rem}.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2.5rem}.cols>div{min-width:0}
 table{width:100%;margin-top:1rem;border-collapse:collapse;font-size:.875rem}.scroll{overflow-x:auto;margin-top:1.25rem}.scroll table{min-width:40rem;margin-top:0}
 th{padding:.5rem .75rem .5rem 0;border-bottom:1px solid ${C.ink};text-align:left;font-size:.75rem;font-weight:600;color:${C.ink}}td{padding:.5rem .75rem .5rem 0;border-bottom:1px solid ${C.line};vertical-align:top}
 .num{text-align:right;font-variant-numeric:tabular-nums}.soft{color:${C['ink-soft']}}.muted{color:${C.muted}}.ink{color:${C.ink}}.sub{display:block;font-size:.6875rem;color:${C.muted}}.note{margin-top:.75rem;font-size:.75rem;color:${C.muted}}.empty{margin-top:1rem;font-size:.875rem;color:${C['ink-soft']}}
-.key{display:flex;flex-wrap:wrap;gap:.25rem 1rem;margin-top:1rem;font-size:.75rem;color:${C['ink-soft']}}.key i{display:inline-block;width:.625rem;height:.625rem;margin-right:.375rem;border-radius:1px;vertical-align:-1px}
+.key{display:flex;flex-wrap:wrap;gap:.25rem 1rem;margin-top:1rem;font-size:.75rem;color:${C['ink-soft']}}.key i{display:inline-block;box-sizing:border-box;width:.625rem;height:.625rem;margin-right:.375rem;border-radius:1px;vertical-align:-1px}
 .chart{display:block;width:100%;height:auto;margin-top:.5rem}.ends{display:flex;justify-content:space-between;gap:1rem;margin-top:.25rem;font-size:.75rem;color:${C.muted};font-variant-numeric:tabular-nums}
 ul{margin:1rem 0 0;padding-left:1.25rem;font-size:.875rem;color:${C['ink-soft']}}li+li{margin-top:.5rem}footer p{margin-top:1rem;font-size:.6875rem;color:${C.muted}}
 @media (max-width:767px){.counts{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}}
@@ -377,7 +382,7 @@ function verdictBarsSvg(bars: { name: string; counts: Record<VerdictLabel, numbe
     const y = i * (ROW + GAP) + GAP / 2
     let at = 0
     const segments = VERDICT_LABELS.filter((l) => b.counts[l] > 0).map((l) => {
-      const rect = `<rect x="${x(at)}" y="${y}" width="${r1(x(at + b.counts[l]) - x(at))}" height="${ROW}" fill="${VERDICT_FILL[l]}" stroke="${C.canvas}"/>`
+      const rect = `<rect x="${x(at)}" y="${y}" width="${r1(x(at + b.counts[l]) - x(at))}" height="${ROW}" fill="${C[VERDICT_PAINT[l].fill]}" stroke="${C[VERDICT_PAINT[l].edge]}"/>`
       at += b.counts[l]
       return rect
     })
@@ -465,7 +470,7 @@ export function renderSummaryHtml(doc: { quarterLabel: string; units: string[]; 
   const tried = f.byType.map((t) => `<tr><td>${esc(t.type)}</td><td class="num soft">${teamFigure(t.started)}</td><td class="num soft">${teamFigure(t.completedTeams)}</td></tr>`).join('')
   const bars = f.byType.flatMap((t) => (t.counts ? [{ name: t.type, counts: t.counts }] : []))
   const verdictChart = bars.length
-    ? `<div class="key">${VERDICT_LABELS.map((l) => `<span><i style="background:${VERDICT_FILL[l]}"></i>${l}</span>`).join('')}</div>${verdictBarsSvg(bars)}`
+    ? `<div class="key">${VERDICT_LABELS.map((l) => `<span><i style="background:${C[VERDICT_PAINT[l].fill]}${VERDICT_PAINT[l].edge === 'canvas' ? '' : `;border:1px solid ${C[VERDICT_PAINT[l].edge]}`}"></i>${l}</span>`).join('')}</div>${verdictBarsSvg(bars)}`
     : '<p class="empty">No intervention type has verdict counts of at least 4 teams each yet.</p>'
   const reported = f.turnoverByQuarter.flatMap((p) => (p.value === null ? [] : [{ label: p.label, value: p.value }]))
   const last = reported[reported.length - 1]

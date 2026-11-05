@@ -32,7 +32,7 @@ type OptionField = (typeof OPTION_FIELDS)[number]
 
 // Gallup's field: the label in tracked capitals over a gray field with a 2 px rule (red while it has a problem).
 const labelCls = 'block text-2xs font-semibold uppercase tracking-kicker text-ink-soft'
-const control = 'mt-1.5 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors placeholder:text-muted focus:border-brand aria-[invalid=true]:border-danger sm:text-sm'
+const control = 'mt-1.5 w-full rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors placeholder:text-muted focus:border-focus aria-[invalid=true]:border-danger sm:text-sm'
 /** The table's row actions (Edit, Retire, Restore) share one quiet text style, each at least a 24 px target. */
 const rowAction = 'inline-flex min-h-6 min-w-6 items-center text-sm font-semibold text-brand-strong hover:underline active:underline disabled:cursor-not-allowed disabled:opacity-50'
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
@@ -724,7 +724,7 @@ function EntryRow({
             aria-label={`Category for ${which}`}
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="h-10 min-w-0 grow basis-39 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors focus:border-brand sm:text-sm"
+            className="h-10 min-w-0 grow basis-39 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-3 text-base text-ink transition-colors focus:border-focus sm:text-sm"
           >
             <option value="">Categorize as…</option>
             {menu.map((m) => (

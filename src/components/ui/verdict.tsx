@@ -269,7 +269,7 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false,
     <div className="no-print text-sm text-ink-soft">
       <div className="flex flex-wrap items-center gap-2">
         <span>Was this answer helpful?</span>
-        <button onClick={() => rate(true)} aria-pressed={rated === 'up'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border transition-colors', rated === 'up' ? 'border-brand-strong bg-brand-tint text-brand-strong' : 'border-line-strong hover:border-ink-soft active:border-ink-soft active:bg-surface')} aria-label="Helpful">
+        <button onClick={() => rate(true)} aria-pressed={rated === 'up'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border transition-colors', rated === 'up' ? 'border-on-brand-tint bg-brand-tint text-on-brand-tint' : 'border-line-strong hover:border-ink-soft active:border-ink-soft active:bg-surface')} aria-label="Helpful">
           <ThumbsUp className="h-4 w-4" />
         </button>
         <button onClick={() => rate(false)} aria-pressed={rated === 'down'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border transition-colors', rated === 'down' ? 'border-ink bg-surface text-ink' : 'border-line-strong hover:border-ink-soft active:border-ink-soft active:bg-surface')} aria-label="Not helpful">
@@ -305,7 +305,7 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false,
               maxLength={300}
               autoComplete="off"
               placeholder="What looks wrong?"
-              className="h-8 min-w-60 flex-1 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-2 text-base text-ink transition-colors placeholder:text-muted focus:border-brand aria-[invalid=true]:border-danger sm:text-sm"
+              className="h-8 min-w-60 flex-1 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-2 text-base text-ink transition-colors placeholder:text-muted focus:border-focus aria-[invalid=true]:border-danger sm:text-sm"
               {...invalidProps(fieldId, 'reason', reasonProblem)}
             />
             <Button type="submit" size="sm" disabled={!reason.trim()}>

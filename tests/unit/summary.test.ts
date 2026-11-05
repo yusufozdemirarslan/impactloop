@@ -8,6 +8,7 @@ import { leaderDashboard, readSummaryFacts, storeSummaryFacts, summaryFacts, typ
 import type { RawData, RawIntervention } from '../../server/analysis/types'
 import { rawFromCsv } from '../../server/data/load'
 import { checkWording, renderSummaryHtml, SUMMARY_COLORS, SUMMARY_FONT_FILES, SUMMARY_FONTS, templateWording } from '../../server/routes/summaries'
+import { themeColor } from './theme-colors'
 import { DEMO_ACCOUNTS, TEST_ACCOUNTS } from '../../server/services/accounts'
 import { quarterRange } from '../../shared/calendar'
 import { PLAYBOOK_MIN, VERDICT_LABELS } from '../../shared/domain'
@@ -446,11 +447,12 @@ describe('FR-12 download: the same one page as the screen', () => {
 
   it('uses only the theme’s colors and fonts', () => {
     const theme = readFileSync('src/styles/theme.css', 'utf8')
-    for (const [name, hex] of Object.entries(SUMMARY_COLORS)) expect(theme, name).toContain(`--color-${name}: ${hex};`)
+    // Each color is the value the theme's name resolves to through the brand package's tokens (D163).
+    for (const [name, hex] of Object.entries(SUMMARY_COLORS)) expect(themeColor(name), name).toBe(hex.toLowerCase())
     expect(theme).toContain(`--font-sans: ${SUMMARY_FONTS.sans};`)
     expect(theme).toContain(`--font-serif: ${SUMMARY_FONTS.serif};`)
     const html = renderSummaryHtml(doc(facts))
-    const allowed = new Set<string>(Object.values(SUMMARY_COLORS))
+    const allowed = new Set<string>(Object.values(SUMMARY_COLORS).map((c) => c.toLowerCase()))
     for (const c of new Set(html.match(/#[0-9a-f]{6}\b/gi) ?? [])) expect(allowed.has(c.toLowerCase()), c).toBe(true)
     expect(html).not.toContain('Georgia')
   })

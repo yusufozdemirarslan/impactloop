@@ -6,6 +6,7 @@
 @import '@fontsource-variable/source-serif-4/opsz.css';
 @import 'tailwindcss' source(none);
 @source '../../landing.html';
+@import '../styles/impactloop.css';
 @import '../styles/theme.css';
 @import '../styles/base.css';
 
@@ -46,9 +47,9 @@ html {
   }
 }
 
-/* Printed, the black bands keep their black, so their white text stays legible (as the leadership summary prints). */
+/* Printed, the navy bands keep their navy, so their white text stays legible (as the leadership summary prints). */
 @media print {
-  .bg-ink {
+  .bg-brand-deep {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

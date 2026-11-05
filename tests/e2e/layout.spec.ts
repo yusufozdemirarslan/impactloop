@@ -16,8 +16,8 @@ const fade = (region: Locator) => region.evaluate((el) => el.style.maskImage)
 /** An element's size on screen. */
 const size = (target: Locator) => target.evaluate((el) => ({ width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height }))
 
-/** The focus ring's color, the brand green (theme.css), as a screenshot's pixels read. */
-const BRAND = '0,157,78'
+/** The focus ring's color, the brand package's focus blue (--il-focus, #0868B2), as a screenshot's pixels read. */
+const FOCUS = '8,104,178'
 
 /**
  * The colors ("r,g,b") of a region's 2 px at its left and right edges, a quarter, half and three quarters of the way down
@@ -127,14 +127,14 @@ test('a wide table focused from the keyboard keeps its whole focus ring, over it
       el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
     })
     await expect.poll(() => fade(region), path).toMatch(/^linear-gradient\(to right, transparent, black 40px, .*transparent calc\(100% - \d+px\), black calc\(100% - \d+px\)\)$/)
-    // The ring is the global focus ring's brand green at both side edges: the fade leaves it whole, and the pinned column
+    // The ring is the global focus ring's focus blue at both side edges: the fade leaves it whole, and the pinned column
     // stays under it.
-    expect(new Set(await edgeColors(page, region)), path).toEqual(new Set([BRAND]))
+    expect(new Set(await edgeColors(page, region)), path).toEqual(new Set([FOCUS]))
     // A control in the table that takes focus draws its own ring, and the table's leaves.
     if (inside) {
       await page.keyboard.press('Tab')
       await expect(page.getByRole('button', { name: inside, exact: true }), path).toBeFocused()
-      expect(await edgeColors(page, region), path).not.toContain(BRAND)
+      expect(await edgeColors(page, region), path).not.toContain(FOCUS)
     }
   }
 })
@@ -160,7 +160,7 @@ test('a table box a pixel too narrow for a tab stop, which Tab still reaches, sh
   await page.getByRole('link', { name: 'ImpactLoop home', exact: true }).focus()
   for (let i = 0; i < 60 && !(await box.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
   await expect(box).toBeFocused()
-  expect(new Set(await edgeColors(page, box))).toEqual(new Set([BRAND]))
+  expect(new Set(await edgeColors(page, box))).toEqual(new Set([FOCUS]))
 })
 
 test('a link or tab that takes keyboard focus shows its whole ring, clear of its row’s edge fade (E1)', async ({ page }) => {

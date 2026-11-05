@@ -238,8 +238,8 @@ test('an empty Home or Interventions list offers Log intervention as a secondary
     const inEmptyState = title.locator('..').getByRole('link', { name: 'Log intervention' })
     await expect(inEmptyState, path).toHaveCount(1)
     await expect(inEmptyState, path).toHaveCSS('background-color', 'rgb(255, 255, 255)')
-    // Gallup green (#009d4e) fills only the header's Log intervention.
-    const green = await page.getByRole('link', { name: 'Log intervention' }).evaluateAll((links) => links.filter((l) => getComputedStyle(l).backgroundColor === 'rgb(0, 157, 78)').length)
-    expect(green, path).toBe(1)
+    // The brand's action teal (#007F73, --il-primary) fills only the header's Log intervention.
+    const teal = await page.getByRole('link', { name: 'Log intervention' }).evaluateAll((links) => links.filter((l) => getComputedStyle(l).backgroundColor === 'rgb(0, 127, 115)').length)
+    expect(teal, path).toBe(1)
   }
 })

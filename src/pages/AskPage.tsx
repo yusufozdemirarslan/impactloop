@@ -352,7 +352,7 @@ export default function AskPage() {
           </label>
           {/* Gallup's field, with the focus ring drawn around the whole field instead of the bare textarea; its rule is red
               while the question is too short. */}
-          <div className="flex items-end gap-3 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-4 transition-colors focus-within:border-brand has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-brand has-[textarea[aria-invalid=true]]:border-danger">
+          <div className="flex items-end gap-3 rounded-t-sm border-0 border-b-2 border-ink-soft bg-surface px-4 transition-colors focus-within:border-focus has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus has-[textarea[aria-invalid=true]]:border-danger">
             <textarea
               id="ask-question"
               ref={boxRef}
@@ -372,7 +372,7 @@ export default function AskPage() {
               type="submit"
               disabled={busy || !draft.trim()}
               className={cx(
-                'mb-1.5 flex h-9 shrink-0 items-center gap-1.5 rounded-sm border border-brand bg-brand px-3 text-xs font-medium uppercase tracking-kicker text-ink transition-colors not-disabled:hover:bg-canvas active:bg-surface',
+                'mb-1.5 flex h-9 shrink-0 items-center gap-1.5 rounded-sm border border-brand bg-brand px-3 text-xs font-medium uppercase tracking-kicker text-on-primary transition-colors not-disabled:hover:border-primary-hover not-disabled:hover:bg-primary-hover active:border-primary-active active:bg-primary-active',
                 busy ? 'cursor-wait' : 'disabled:cursor-not-allowed disabled:opacity-50',
               )}
             >
@@ -453,8 +453,8 @@ function Suggestions({
                   disabled={busy}
                   className="flex w-full gap-3 pr-3 text-left text-sm leading-snug text-ink transition-colors not-disabled:hover:bg-surface active:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {/* Gallup's list rule instead of number badges: green once asked in this conversation. */}
-                  <span aria-hidden className={cx('shrink-0 border-l-3', done ? 'border-brand' : 'border-line-strong')} />
+                  {/* Gallup's list rule instead of number badges: teal once asked in this conversation. */}
+                  <span aria-hidden className={cx('shrink-0 border-l-3', done ? 'border-brand' : 'border-line')} />
                   <span className="py-3">{q}</span>
                 </button>
               </li>
@@ -500,7 +500,7 @@ function Conversations({ state, openId, busy }: { state: ReturnType<typeof useAp
                     className={cx(
                       'block w-full border-l-3 p-3 text-left no-underline transition-colors hover:no-underline',
                       busy ? 'cursor-not-allowed opacity-50' : 'hover:bg-surface active:bg-surface',
-                      current ? 'border-brand' : 'border-line-strong',
+                      current ? 'border-brand' : 'border-line',
                     )}
                   >
                     <span className={cx('line-clamp-2 break-words text-sm leading-snug text-ink', current && 'font-semibold')}>{c.title}</span>

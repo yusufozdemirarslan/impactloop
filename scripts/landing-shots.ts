@@ -3,9 +3,8 @@
 // prepared as the parity database is (stored Ask answers; an AI service configured but never reached).
 //   npm run landing:shots          the product shots, into src/landing/img/ as WebP
 //   npm run landing:shots -- <name> only the named shots (hero-verdict, role-leader ...)
-//   npm run landing:shots -- og    the Open Graph image (public/og-image.png): the landing page itself at 1200 x 630
-//   npm run landing:shots -- icons the favicon's PNG copies (public/favicon-32.png, public/apple-touch-icon.png), drawn
-//                                  from public/favicon.svg, ImpactLoop's own mark; no server is needed
+// The favicons, app icons and social card are the ImpactLoop brand package's own files (public/brand/, D163), so this
+// script makes none of them.
 // Each shot is a part of a real screen, cut to the part a section is about (never the app's own header), found by the
 // screen's own content rather than fixed pixels. A screen is taken at the width the landing page shows it at, so the
 // picture appears at its real size: 1x and 2x for computers, and a 390 px phone screen at 2x where the computer crop
@@ -308,33 +307,8 @@ async function capture(browser: Browser, shot: Shot, c: Capture) {
   await page.context().close()
 }
 
-const mode = process.argv.slice(2).find((a) => a === 'og' || a === 'icons') ?? 'shots'
-
-if (mode === 'icons') {
-  // The tab icon at 32 px, and the home-screen icon at 180 px, square: iOS rounds its corners itself.
-  const svg = readFileSync(join('public', 'favicon.svg'), 'utf8')
-  const browser = await chromium.launch()
-  try {
-    for (const { file, size, square } of [
-      { file: 'favicon-32.png', size: 32, square: false },
-      { file: 'apple-touch-icon.png', size: 180, square: true },
-    ]) {
-      const page = await browser.newPage({ viewport: { width: size, height: size } })
-      const drawn = (square ? svg.replace(' rx="7"', '') : svg).replace('<svg ', `<svg width="${size}" height="${size}" `)
-      await page.setContent(`<!doctype html><html><body style="margin:0;background:transparent">${drawn}</body></html>`)
-      await page.screenshot({ path: join('public', file), omitBackground: !square, clip: { x: 0, y: 0, width: size, height: size } })
-      console.log(`  public/${file}`)
-      await page.close()
-    }
-  } finally {
-    await browser.close()
-  }
-  process.exit(0)
-}
-
-const og = mode === 'og'
 // Named shots only, checked before any server starts, so a misspelled name fails at once.
-const only = og ? [] : process.argv.slice(2).filter((a) => !a.startsWith('-'))
+const only = process.argv.slice(2).filter((a) => !a.startsWith('-'))
 const unknown = only.filter((name) => !SHOTS.some((s) => s.name === name))
 if (unknown.length) throw new Error(`No shot is named ${unknown.join(', ')}; the shots are ${SHOTS.map((s) => s.name).join(', ')}.`)
 const reused = await healthy()
@@ -342,25 +316,8 @@ const server = reused ? null : await startServer()
 let browser: Browser | undefined
 try {
   browser = await chromium.launch()
-  if (og) {
-    // The landing page as a link preview shows it, 1200 x 630: its kicker and headline over the hero's verdict, down to
-    // the verdict's "Synthetic sample data" caption, so a shared link never shows the verdict without it.
-    const page = await newPage(browser, 1200, 1000, 1, false)
-    await page.goto('/')
-    await page.evaluate(() => document.fonts.ready.then(() => undefined))
-    await page.addStyleTag({ content: STILL })
-    const caption = await page.locator('figcaption').first().boundingBox()
-    const kicker = await page.locator('.eyebrow').first().boundingBox()
-    if (!caption || !kicker) throw new Error('The landing page has no kicker above its title or no caption under its picture.')
-    // Ending 16 px below the caption; where that would cut through the kicker, starting just below it instead.
-    let y = Math.max(0, Math.round(caption.y + caption.height + 16 - 630))
-    if (y > kicker.y - 4 && y < kicker.y + kicker.height + 4) y = Math.ceil(kicker.y + kicker.height + 4)
-    await page.screenshot({ path: join('public', 'og-image.png'), clip: { x: 0, y, width: 1200, height: 630 } })
-    console.log(`  public/og-image.png (from y ${y})`)
-  } else {
-    mkdirSync(IMG, { recursive: true })
-    for (const shot of SHOTS.filter((s) => only.length === 0 || only.includes(s.name))) for (const c of shot.captures) await capture(browser, shot, c)
-  }
+  mkdirSync(IMG, { recursive: true })
+  for (const shot of SHOTS.filter((s) => only.length === 0 || only.includes(s.name))) for (const c of shot.captures) await capture(browser, shot, c)
 } finally {
   await browser?.close()
   if (server) stop(server)

@@ -21,6 +21,10 @@ secrets/
 *.secrets
 secrets.json
 credentials.json
+id_rsa*
+id_ed25519*
+*.jks
+*.keystore
 
 # Local databases: the local PostgreSQL cluster (scripts/local-db.ts) and the SQLite files from before it
 db/pgdata/
@@ -40,6 +44,8 @@ reports/
 design-review/before/
 design-review/after/
 design-review/gallup-ref/
+design-review/website/
+.lighthouseci/
 
 # Redundant material kept out of the repo
 _cache/

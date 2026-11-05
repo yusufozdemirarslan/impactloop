@@ -1,6 +1,6 @@
-# ImpactLoop design system: Gallup's design language
+# ImpactLoop design system: Gallup's design language, in the ImpactLoop brand
 
-ImpactLoop is styled to read as a Gallup product. Use this file and the `gallup-design-system` skill for every visual change. The tokens live in one file, `src/styles/theme.css`, and components use them through Tailwind utilities (`text-ink`, `bg-brand`, `text-sm`) or `var(--color-*)` in chart code. **Looks only:** a design change never changes what a screen contains or how it is used. The parity suite (`npm run test:parity`) enforces this.
+ImpactLoop keeps Gallup's design language (type, sizes, spacing, components, page structure) in the colors, logo and icons of its own brand package (D163). Use this file and the `gallup-design-system` skill for every visual change. Every color value is written once, in the brand package's tokens (`src/styles/impactloop.css`, the `--il-*` variables, with `shared/impactloop.tokens.ts` as their TypeScript twin for the server); `src/styles/theme.css` names them for the app, and holds every other token. Components use them through Tailwind utilities (`text-ink`, `bg-brand`, `text-sm`) or `var(--color-*)` in chart code. **Looks only:** a design change never changes what a screen contains or how it is used. The parity suite (`npm run test:parity`) enforces this.
 
 ## Sources
 
@@ -10,13 +10,13 @@ The values below were measured on October 31, 2026 with headless Chromium, using
 - **Gallup News:** the poll article "The Issues Voters Say Matter Most This Midterm" (news.gallup.com/poll/716333), and its three Datawrapper charts, opened directly.
 - **Gallup Access:** gallup.com/access/home.aspx.
 
-Gallup's logo, photos and font files are not used. ImpactLoop keeps its own name and loop mark, drawn in Gallup's style.
+Gallup's logo, photos and font files are not used. ImpactLoop's logo, icons, social card and colors are its brand package's (see Brand).
 
 ## Principles
 
-- **Restraint.** White space, black text, one green accent per view, and the most important number obvious at a glance.
+- **Restraint.** White space, navy-toned text, one teal accent per view, and the most important number obvious at a glance.
 - **Editorial hierarchy.** A heavy serif headline, light reading text, small tracked kickers, and thin rules rather than boxes.
-- **Data first.** Charts follow Gallup News: green for the focus series, grays for context, direct labels, light horizontal gridlines only, and no chart junk.
+- **Data first.** Charts follow Gallup News: teal for the focus series, slate grays for context, direct labels, light horizontal gridlines only, and no chart junk.
 - **Accessible by default.**
   - WCAG 2.2 AA contrast.
   - Visible focus on every control.
@@ -27,49 +27,55 @@ Gallup's logo, photos and font files are not used. ImpactLoop keeps its own name
 
 ### Color
 
-All values were measured on Gallup's sites unless marked otherwise.
+The ImpactLoop brand package v1.0.0 (D163) gives every value: `src/styles/impactloop.css` is its `tokens/impactloop.css`, unmodified, and `theme.css` names each token for Tailwind. The app is light only, so the package's dark block never applies. The page and cards stay white (`surface`, not the package's `bg`), as Gallup's pages are. Ratios are WCAG contrast; `tests/unit/brand.test.ts` holds each pair.
 
-| Token | Value | Use | Source |
+| Token | Brand token | Value | Use |
 |---|---|---|---|
-| `ink` | `#000000` | Headings, body text, nav, button text | gallup.com body and headings |
-| `ink-soft` | `#404040` | Secondary text, kickers, field underline | gallup.com card links and labels |
-| `muted` | `#666666` | Meta text, captions, chart ticks | Gallup gray (News bylines and descriptions) |
-| `subtle` | `#929292` | Disabled text, the baseline line in charts | gallup.com borders |
-| `line` | `#e0e0e0` | Rules, card borders, gridlines | gallup.com nav and card borders |
-| `line-strong` | `#bbbbbb` | Stronger dividers | gallup.com borders |
-| `canvas` | `#ffffff` | Page | gallup.com |
-| `surface` | `#f1f1f1` | Bands, form fields, quiet panels, row hover | gallup.com bands and inputs |
-| `utility` | `#1a1a1a` | Toasts | gallup.com dark bands |
-| `on-dark` | `#ffffff` | Text on dark fills: toasts, Home's green band, the avatar's initials, the unread count | existing ImpactLoop token |
-| `on-dark-muted` | `#c9c9c9` | Quieter text on a dark fill: the toast's dismiss button at rest | existing ImpactLoop token |
-| `brand` | `#009d4e` | Gallup green: primary buttons, active rules, focus ring | gallup.com buttons and rules |
-| `brand-strong` | `#00754a` | Green text: links, kickers | gallup.com green text |
-| `brand-hover` | `#006030` | Pressed or hovered green text | existing ImpactLoop token |
-| `brand-deep` | `#004623` | Dark green band, avatar | existing ImpactLoop token (Gallup's featured band) |
-| `brand-tint` | `#f0f8f0` | Green panels and callouts, chart shading | Gallup News chart background |
-| `brand-tint-strong` | `#e6f5ed` | Highlight under key numbers, selection | gallup.com |
-| `success` / `success-tint` | `#00754a` / `#e6f5ed` | Success messages | Gallup green text |
-| `danger` / `danger-tint` | `#c61717` / `#f4e2e2` | Errors, decline | gallup.com red |
-| `caution` / `caution-tint` | `#8a4b00` / `#fcead9` | Warnings, overdue | existing ImpactLoop token |
-| `info` / `info-tint` | `#652292` / `#ebdcec` | Information | existing ImpactLoop token |
+| `ink` | `--il-text` | `#0B2235` | Headings, body text, nav, the 3 px rules, table header rules |
+| `ink-soft` | `--il-text-secondary` | `#405A6D` | Secondary text, kickers, the field underline (6.5:1 on the field) |
+| `muted` | `--il-text-muted` | `#526B7A` | Meta text, captions, placeholders, chart ticks (5.0:1 on gray) |
+| `subtle`, `line-strong` | `--il-border-control` | `#738998` | Control boundaries: unselected toggles, the switch track, the meter track, the outline chip, scrollbars (3.6:1 on white) |
+| `line` | `--il-border` | `#D7E2E8` | Decorative separators only: rules, card borders, gridlines |
+| `canvas` | `--il-surface` | `#FFFFFF` | Page, cards, menus, white buttons |
+| `surface` | `--il-surface-muted` | `#EDF3F6` | Bands, form fields, quiet panels, hover and press fills |
+| `brand` | `--il-primary` | `#007F73` | Action teal: primary fills, outline-button rules, current-item underlines, accent rules, the footer rule |
+| `primary-hover` / `primary-active` | `--il-primary-hover` / `-active` | `#006B62` / `#00574F` | The primary fill on hover and press |
+| `on-primary` | `--il-on-primary` | `#FFFFFF` | Labels on primary fills (4.9:1, 6.4:1 on hover, 8.5:1 pressed) |
+| `brand-strong` | `--il-link` | `#00796E` | Teal text: links, text links, ghost buttons, kickers (5.3:1) |
+| `brand-hover` | `--il-link-hover` | `#005F57` | Hovered or pressed link text |
+| `brand-tint` | `--il-primary-subtle` | `#E7F7F3` | Callouts, selected fills, the brand chip, the highlight under key figures, the chart band |
+| `on-brand-tint` | `--il-on-primary-subtle` | `#006B62` | Text and rules of selected toggles and the brand chip on the tint (5.8:1) |
+| `focus` | `--il-focus` | `#0868B2` | The 2 px focus ring and the field focus rule (5.8:1 on white, 5.2:1 on gray) |
+| `selection` / `on-selection` | `--il-selection-bg` / `-text` | `#C4EFE5` / `#0B3554` | Selected text (10.2:1) |
+| `brand-deep`, `utility` | `--il-secondary` | `#0B3554` | Navy surfaces: Home's band, the landing page's bands, the toast, the avatar |
+| `on-dark` | `--il-on-secondary` | `#FFFFFF` | Text on navy (12.7:1) and on the unread count |
+| `on-dark-muted` | `--il-on-secondary-rgb` at 80 % | about `#CED7DD` on navy | Quieter text on navy (8.7:1); the package has no such token |
+| `accent-on-dark` | `--il-brand-mint` | `#2BDFC2` | Rules, list markers and the success icon on navy (7.5:1); teal is 2.6:1 there |
+| `focus-on-dark` | `--il-on-secondary` | `#FFFFFF` | The focus ring on navy; the focus blue is 2.2:1 there |
+| `success` / `success-tint` | `--il-success` / `-bg` | `#146C43` / `#EDF9F2` | Success messages |
+| `danger` / `danger-tint` | `--il-error` / `-bg` | `#B42318` / `#FFF1F0` | Errors (6.6:1 on white) |
+| `caution` / `caution-tint` | `--il-warning` / `-bg` | `#92400E` / `#FFFBEB` | Warnings, overdue, drafts |
+| `info` / `info-tint` | `--il-info` / `-bg` | `#075985` / `#EFF8FF` | Information |
 
-Each status color passes AA as text on white and on its own tint, and none is the brand green. Success uses the darker text green, not the brand fill.
+Each status color passes AA as text on white and on its own tint; red, amber, green and blue keep their meanings, and none is the action teal. The brand's bright teal (`#00B5A5`), cyan and mint are for the logo and accents only: bright teal with a white label is 2.6:1.
 
 ### Charts
 
-The chart colors come from the Gallup News Datawrapper charts. Every mark has at least 3:1 contrast on white.
+Every mark has at least 3:1 contrast on white, and every count at least 4.5:1 on its bar. Verdict colors are painted from one map, `shared/verdictPaint.ts`, which the screen's charts, the downloaded summary and the tests read.
 
-| Token | Value | Use |
-|---|---|---|
-| `chart-team` | `#008657` | The focus series (the team) |
-| `chart-comparison` | `#404040` | Similar teams, dashed |
-| `chart-baseline` | `#929292` | Baseline average, dotted |
-| `chart-grid` | `#e0e0e0` | Horizontal gridlines |
-| `chart-improve` | `#008657` | Meaningful improvement |
-| `chart-neutral` | `#929292` | No meaningful change |
-| `chart-mixed` | `#d96931` | Mixed result (Gallup's change-chart orange) |
-| `chart-decline` | `#c61717` | Decline |
-| `chart-navy`, `chart-teal`, `chart-gray` | `#002169`, `#6a8c89`, `#797b79` | Further categories, in that order |
+| Token | Brand token | Value | Use |
+|---|---|---|---|
+| `chart-team` | `--il-chart-1` | `#007F73` | The focus series (the team) |
+| `chart-comparison` | `--il-text-secondary` | `#405A6D` | Similar teams, dashed |
+| `chart-baseline` | `--il-border-control` | `#738998` | Baseline average, dotted |
+| `chart-grid` | `--il-border` | `#D7E2E8` | Horizontal gridlines |
+| `chart-improve` | `--il-chart-1` | `#007F73` | Meaningful improvement, with a white count |
+| `chart-neutral` / `chart-neutral-edge` | `--il-border` / `--il-border-control` | `#D7E2E8` / `#738998` | No meaningful change: a pale fill with a slate edge, so it shows on white, and an ink count |
+| `chart-mixed` | `--il-warning` | `#92400E` | Mixed result, with a white count |
+| `chart-decline` | `--il-error-border` | `#D92D20` | Decline, with a white count |
+| `chart-1` … `chart-6` | `--il-chart-1` … `-6` | `#007F73`, `#0868B2`, `#6D4BC3`, `#A34E00`, `#0B3554`, `#9B3C73` | Further categories, in the package's order |
+
+Tooltip rows are ink, not their series color (Recharts' default), so a pale series stays readable. Simulated color blindness (Machado 2009 at full strength, CIEDE2000) keeps every pair of verdict colors at least 12.7 apart, except Mixed result and Decline under protanopia (4.7; Gallup's orange and red were 17.3); there, the fixed order in each bar, the key, the tooltip and the screen-reader table tell them apart. None of the package's other ambers and reds does better: every pair of them that is further apart under protanopia is 6.3 or less apart under deuteranopia, the commoner kind.
 
 ### Typography
 
@@ -111,36 +117,63 @@ These rules apply to type throughout:
 - **Radius:** `radius-sm` 2 px for buttons, fields and chips (Gallup). `radius-md` 4 px is for toasts only. Cards and sections are square.
 - **Shadow:** `shadow-pop` is `0 3px 6px rgba(0,0,0,0.16)`, from Gallup's sticky nav and menus. Use it only for the sticky header and things that float: menus and the notices panel. Cards have no shadow.
 - **Edges:** `shadow-edge-l` and `shadow-edge-r` are inset 1 px `line` hairlines for table columns pinned on phones. A sticky cell's own border stays where the cell started, so the edge is drawn inside the cell.
-- **Rules and highlight:** Gallup's 3 px rules are `border-l-3`, `border-t-3` and `border-b-3`. `highlight` is the pale green band (`brand-tint-strong`) under the lower half of a key figure, one solid color, so every PDF viewer prints it as it is.
+- **Rules and highlight:** Gallup's 3 px rules are `border-l-3`, `border-t-3` and `border-b-3`. `highlight` is the pale teal band (`brand-tint`) under the lower half of a key figure, one solid color, so every PDF viewer prints it as it is.
 - **Container:** `max-w-page` 1232 px, as on gallup.com. Side padding is 24 px, and none from 1280 px.
-- **Header:** a 36 px utility bar, then a 52 px nav, as on gallup.com. The page's scroll padding clears the sticky header, so a jump to a field or section lands below it; on phones it follows the header's measured height, which takes a second row where the actions wrap (below about 345 px with Log). Its bottom padding (160 px on phones, 120 px from 640 px) keeps a control that takes focus above the toast, which sits fixed at the bottom of the window (WCAG 2.4.11).
+- **Header:** a 36 px utility bar, then a 52 px nav, as on gallup.com. The page's scroll padding clears the sticky header, so a jump to a field or section lands below it; on phones it follows the header's measured height, which takes a second row where the actions wrap (below 352 px with Log, and below 304 px without). Its bottom padding (160 px on phones, 120 px from 640 px) keeps a control that takes focus above the toast, which sits fixed at the bottom of the window (WCAG 2.4.11).
 - **Motion:** color and background transitions of 150 ms with `ease-standard`. Nothing slides, fades in on load or lifts on hover. `prefers-reduced-motion` turns all transitions and animations off (`global.css`).
-- **Press:** touch screens never hover (Tailwind applies `hover:` only on devices that can), so every hover style has an `active:` twin that shows while a finger is down. Most repeat the hover's fill, rule or color; toggles and cards add a gray fill to their hover rule, and a primary button, which turns white on hover, takes the gray fill instead. A unit test holds every class list in `src` to this (`tests/unit/press-states.test.ts`).
+- **Press:** touch screens never hover (Tailwind applies `hover:` only on devices that can), so every hover style has an `active:` twin that shows while a finger is down. Most repeat the hover's fill, rule or color; toggles and cards add a gray fill to their hover rule, and a primary button darkens on hover and darker still while pressed. A unit test holds every class list in `src` to this (`tests/unit/press-states.test.ts`).
 
 ## Components
 
 | Component | Gallup treatment |
 |---|---|
 | Utility bar | White, with a 1 px bottom rule. Items are 11 px tracked capitals separated by thin rules. Help and Demo role sit at the right. |
-| Main navigation | White with a 1 px rule and the nav shadow. Items are 14 px regular black; the current item has a 3 px green underline. Where the row scrolls sideways (below lg), a mouse or trackpad gets a thin scrollbar; touch screens hide it. |
-| Primary button | Gallup green fill (`brand`) with black text (5.9:1), and 12 px medium tracked capitals. Hover turns it white with a green border. |
-| Secondary button | White with a 1 px green border and black text, in the same capitals. Hover adds a gray fill. |
-| Inverse button | On a dark band: white with the green border and black text, so a screen keeps one solid green button. |
-| Ghost button | Green text in capitals, no border. Hover adds a green tint. Hover never restyles a disabled button, and a press shows as a fill on touch screens. |
-| Text link | Green (`brand-strong`), 14 px semibold, followed by a chevron (›), with 2 px of padding so the target is at least 24 px tall. |
-| Form field | `surface` fill with a 2 px `ink-soft` bottom rule that turns green on focus, and red when the field is invalid. The label is an 11 px tracked capital kicker. Text is 16 px on phones, so iOS does not zoom, and 14 px from 640 px. Placeholders are `muted`. Only the top corners are rounded (`rounded-t-sm`), and the bottom rule sits on the square edge. The design hook's `border-accent-on-rounded` rule reads that rule as an accent stripe, so it is off in the 11 files that use the field (`.impeccable/config.json`, D69); check any new accent stripe on a rounded card in those files by eye. |
-| Tabs | 14 px semibold. The current tab is black with a 3 px green underline; the others are muted. |
+| Main navigation | White with a 1 px rule and the nav shadow. Items are 14 px regular ink; the current item has a 3 px teal underline. Where the row scrolls sideways (below lg), a mouse or trackpad gets a thin scrollbar; touch screens hide it. |
+| Primary button | Action teal (`brand`) with a white label (`on-primary`, 4.9:1), and 12 px medium tracked capitals. Hover and press darken the fill (`primary-hover`, `primary-active`). |
+| Secondary button | White with a 1 px teal border and ink text, in the same capitals. Hover adds a gray fill. |
+| Inverse button | On a navy band: white with the teal border and ink text, so a screen keeps one solid teal button. Its focus ring is white (`focus-on-dark`). |
+| Ghost button | Teal text in capitals, no border. Hover adds the teal tint. Hover never restyles a disabled button, and a press shows as a fill on touch screens. |
+| Text link | Teal (`brand-strong`), 14 px semibold, followed by a chevron (›), with 2 px of padding so the target is at least 24 px tall. |
+| Form field | `surface` fill with a 2 px `ink-soft` bottom rule that turns the focus blue on focus, and red when the field is invalid. The label is an 11 px tracked capital kicker. Text is 16 px on phones, so iOS does not zoom, and 14 px from 640 px. Placeholders are `muted`. Only the top corners are rounded (`rounded-t-sm`), and the bottom rule sits on the square edge. The design hook's `border-accent-on-rounded` rule reads that rule as an accent stripe, so it is off in the 11 files that use the field (`.impeccable/config.json`, D69); check any new accent stripe on a rounded card in those files by eye. |
+| Tabs | 14 px semibold. The current tab is ink with a 3 px teal underline; the others are muted. |
 | Card | White and square, with a 1 px `line` border and no shadow. Use it only where content really is a card. The title is 20 px serif; a pre-title label is a quiet sentence-case line, not a kicker. |
-| Page header | A green kicker, a 39 px serif title (31 px on phones), and an 18 px light lede in black. |
-| Key number (stat tile) | A 3 px black top rule, a kicker label, and a 52 px serif number on a pale green highlight. |
-| Chip | Square-cornered and 12 px semibold, in a tinted fill with dark text in the matching tone. Words only: verdict and state chips carry no icon, wherever they appear. |
-| Callout | The green tint with a 3 px green left rule, as in Gallup's "Trending Insights". |
-| Table | Column headers are 12 px semibold sentence case, bottom-aligned over a 1 px black rule. Rows are separated by 1 px `line` rules, and numbers use the sans with tabular figures. On phones a wide table scrolls inside its card, and its identifying column, its row actions or the column its readers came for (the leadership summary's Recommendation) stay pinned, with an edge hairline. A table that can hold nothing to focus scrolls in a `ScrollRegion`, whose box, while it scrolls, is a region named for the table, with a tab stop, so the keyboard can scroll it; a table with links or buttons is scrolled with the arrow keys from them. While a `ScrollRegion` scrolls, its edges fade where columns wait out of view, as the tab rows do; beside a pinned column the fade falls just inside it, and none crosses an editor kept in view (the Menu's option editor). Its focus ring, the global 2 px of `brand` inside its edge, is drawn by a frame above the fade and the pinned columns, so neither fades nor covers it. Two tables only a little wider than a narrow phone, Team results' items and Administration's accounts, pack closer as their card narrows (a container query on the card: 8 px between columns, and in the narrowest card 12 px edges, hyphenated headers and a mark or role that may wrap), so they fit a 320 px phone with the same words and type. The item table of a team whose latest survey is below the privacy minimum, whose "Not reportable" is wider than the column's words, still scrolls there (D137). |
+| Page header | A teal kicker, a 39 px serif title (31 px on phones), and an 18 px light lede in ink. |
+| Key number (stat tile) | A 3 px ink top rule, a kicker label, and a 52 px serif number on the pale teal highlight. |
+| Chip | Square-cornered and 12 px semibold, in a tinted fill with dark text in the matching tone (`on-brand-tint` on the teal tint). Words only: verdict and state chips carry no icon, wherever they appear. |
+| Callout | The teal tint with a 3 px teal left rule, as in Gallup's "Trending Insights". |
+| Table | Column headers are 12 px semibold sentence case, bottom-aligned over a 1 px ink rule. Rows are separated by 1 px `line` rules, and numbers use the sans with tabular figures. On phones a wide table scrolls inside its card, and its identifying column, its row actions or the column its readers came for (the leadership summary's Recommendation) stay pinned, with an edge hairline. A table that can hold nothing to focus scrolls in a `ScrollRegion`, whose box, while it scrolls, is a region named for the table, with a tab stop, so the keyboard can scroll it; a table with links or buttons is scrolled with the arrow keys from them. While a `ScrollRegion` scrolls, its edges fade where columns wait out of view, as the tab rows do; beside a pinned column the fade falls just inside it, and none crosses an editor kept in view (the Menu's option editor). Its focus ring, the global 2 px of `focus` inside its edge, is drawn by a frame above the fade and the pinned columns, so neither fades nor covers it. Two tables only a little wider than a narrow phone, Team results' items and Administration's accounts, pack closer as their card narrows (a container query on the card: 8 px between columns, and in the narrowest card 12 px edges, hyphenated headers and a mark or role that may wrap), so they fit a 320 px phone with the same words and type. The item table of a team whose latest survey is below the privacy minimum, whose "Not reportable" is wider than the column's words, still scrolls there (D137). |
 | Quiet note, empty, loading | A plain `surface` panel with one icon in `muted`, and no rule. |
 | Error | `danger` text with a 3 px `danger` left rule and one alert icon, on white, with no tint. The spinner stops with reduced motion. |
 | Icons | Only where they carry meaning or mark a control: chevrons, the bell, search, alerts, the empty-state glyph, and one leading icon on a page's main actions (Log, Download, Print). No decorative glyphs beside labels, chips or list items, and none repeated down a list or table. |
-| Footer | White under a full-width 4 px green rule, with the wordmark and 14 px text, as on gallup.com. The text ends with Gallup's notice on every app screen. Gallup content (the Library's Q12 items, Team results' item table, Discussion questions) repeats the notice beside it, by design (FR-14, FR-20; D67). |
-| Wordmark | The loop mark in Gallup green, without a tile, and "ImpactLoop" in the serif at 600 in black. |
+| Footer | White under a full-width 4 px teal rule, with the logo and 14 px text, as on gallup.com. The text ends with Gallup's notice on every app screen. Gallup content (the Library's Q12 items, Team results' item table, Discussion questions) repeats the notice beside it, by design (FR-14, FR-20; D67). |
+| Wordmark | The brand package's horizontal logo for light surfaces, 150 px wide on phones and 200 px from 640 px, as a decorative image, with "ImpactLoop" beside it as visually hidden text (see Brand). |
+| Toast | Navy (`utility`) with white text; the success icon is mint (`accent-on-dark`), and the dismiss button's ring is white. |
+
+## Brand
+
+The ImpactLoop brand package v1.0.0 (D163) supplies the logo, the icons, the social card and the colors. Its files are
+copied unmodified into `public/brand/` (`logos/`, `icons/`, `social/`); the package as delivered is kept out of git.
+
+- **Logo:** the horizontal lockup for light surfaces (`/brand/logos/impactloop-horizontal-light.svg`) in the app's
+  header and footer, the sign-in, welcome and error pages, and the landing page's header and footer: 150 px wide on
+  phones (to share the first header row with the actions down to 352 px, measured) and 200 px from 640 px. The image is
+  decorative (`alt=""`); "ImpactLoop" sits beside it as visually hidden text with `translate="no"`, so screen readers,
+  the parity records and page translation read the name as before. Logos are images, not inline SVG: the gradient files
+  share ids that would clash on one page.
+- **Symbol:** `impactloop-symbol-gradient.svg`, 32 px wide, beside Ask's replies, where the name does not fit.
+- **Not used here:** the stacked lockups (at the logo's 200 px width the one with the tagline stands 116 px tall
+  against the horizontal logo's 26 px, so it would push the sign-in form about 90 px down), the dark-surface lockups (no
+  logo sits on navy), and the 2048 and 4096 px PNG masters, which stay in `public/brand/` for other uses.
+- **Icons and metadata:** `favicon.svg` and `favicon.ico` (marked `32x32`, so browsers that read both prefer the SVG),
+  `apple-touch-icon.png`, the Safari mask icon in action teal, `theme-color` navy (`#0B3554`), and
+  `public/site.webmanifest`, the package's manifest fragment (name, colors and the 192, 512 and maskable icons; no
+  start URL or display mode, so nothing becomes installable). `/favicon.ico` and `/apple-touch-icon.png` at the root are
+  copies of the brand's, for browsers that ask for them by default.
+- **Social card:** `/brand/social/impactloop-og-1200x630.png` is the landing page's `og:image`.
+- **Product icons:** lucide-react, unchanged, in `currentColor`.
+- **Records:** `design-review/BRAND-RESULTS.md` holds the checks and measurements (contrast, simulated color
+  blindness, the header from 300 to 1440 px, the screens before and after) and the owner's open points;
+  `design-review/ROLLBACK-brand.md` says how to undo the package.
 
 ## Landing page
 
@@ -154,16 +187,16 @@ first (D162), drawn with this same system, so it and the app read as one product
     Pricing alone; and the quiet header button, Sign in or Open app.
   - The hero: the page's one kicker and a centered serif title; from 80rem the copy on the left and a real verdict card
     on the right, below that the card between the title and the copy, as Gallup's pages stack on a phone.
-  - Two black bands (How It Works, and the AI) between white sections, with a 1 px `line` hairline between white
+  - Two navy bands (How It Works, and the AI) between white sections, with a 1 px `line` hairline between white
     sections.
   - The page ends on the gray (`surface`) Pricing band, its title and lede above the price card (as Gallup's closing
-    band stacks), and the footer's green rule. There is no closing band.
+    band stacks), and the footer's teal rule. There is no closing band.
   - Two columns start only where every picture keeps its real size: the steps go four across, and the tiers sit beside
     Show your work, from 80rem; the role rows go side by side from 64rem.
   - Every account link (header, hero, price card, footer) reads Sign in, or Open app to the role's own first screen.
-- **Black bands:** `bg-ink`, with text in `text-on-dark` and each heading `!text-on-dark` (base.css colors headings
-  ink). Captions are `text-on-dark-muted`. Green appears only as `brand`, for rules and list markers (5.9:1 on black),
-  never as `brand-strong` (3.6:1).
+- **Navy bands:** `bg-brand-deep`, with text in `text-on-dark` and each heading `!text-on-dark` (base.css colors
+  headings ink). Captions are `text-on-dark-muted`. Accents are mint (`accent-on-dark`, 7.5:1 on navy) for the rules
+  and list markers, never teal (2.6:1).
 - **Type:**
   - h1: `font-serif text-3xl sm:text-4xl lg:text-5xl leading-display`, Gallup's 52 px on a computer.
   - h2: `font-serif text-3xl lg:text-4xl leading-display`.
@@ -172,16 +205,16 @@ first (D162), drawn with this same system, so it and the app read as one product
   - Reading text: `text-lg font-light text-ink`. Rule, tier and price text: `text-base`. Captions and footnotes: `text-xs`.
   - h1 and h2 are in Title Case, as gallup.com writes them; everything below is in sentence case.
 - **Recipes:**
-  - One solid green button per view: `linkButtonClass('primary', 'md')`, Gallup's compact size, on the hero's and the
+  - One solid teal button per view: `linkButtonClass('primary', 'md')`, Gallup's compact size, on the hero's and the
     price card's Sign in.
   - The stat row is the stat tile without its kicker, so the page keeps one: a 3 px ink rule, the serif number on the
     highlight, and a label that continues the number.
-  - The four steps sit under 3 px green rules with serif numerals, because they are a sequence.
+  - The four steps sit under 3 px mint rules with serif numerals, because they are a sequence.
   - The tiers sit under 3 px ink rules and use the app's TierBadge words.
-  - The privacy groups have a 3 px green left rule and no fill.
+  - The privacy groups have a 3 px teal left rule and no fill.
   - The price card is square, with a 1 px `line` border.
   - The text link with its chevron.
-  - `tests/unit/landing.test.ts` checks the button, kicker and wordmark copies against the app's components.
+  - `tests/unit/landing.test.ts` checks the button, kicker and logo copies against the app's components.
 - **Pictures:**
   - Real screens on the synthetic data (`npm run landing:shots`). Each crop is found from the screen's own content and
     never includes the app's header.
@@ -202,13 +235,13 @@ first (D162), drawn with this same system, so it and the app read as one product
   - Its rule numbers are filled in from the code.
 - **Phone and scrolling:** below 23rem the header gives Pricing and the account link their own row, as the app's
   header does. The sections the header links to meet its rule when jumped to (a negative `scroll-margin-top`). From
-  23rem to 25rem focus clears a header that wraps under wider text spacing. Printed, the black bands keep their black.
+  23rem to 25rem focus clears a header that wraps under wider text spacing. Printed, the navy bands keep their navy.
 
 ## Charts
 
 These follow Gallup News:
 
-- **Focus and context:** the focus series is `chart-team` green; comparison and context are grays, dashed or dotted as their keys say.
+- **Focus and context:** the focus series is `chart-team` teal; comparison and context are slate grays, dashed or dotted as their keys say.
 - **Gridlines:** light horizontal gridlines only. No vertical gridlines, and no axis lines except the baseline.
 - **Labels:** direct labels where possible (values in or beside bars). Legends use square swatches, above the chart and left-aligned. A count shows in its bar segment wherever its digits fit (7 px a digit, plus 2 px a side). A verdict bar chart narrower than 360 px (a phone) gives its category names a 120 px column instead of 160 px, so short segments keep their counts, as long as every name still fits its own row (`src/lib/chartLabels.ts`).
 - **Type:** the title is 16 px bold sans. Ticks and labels are 12 px with tabular figures, in `muted`; category labels are 12 px in `ink`.
@@ -230,12 +263,12 @@ These follow Gallup News:
 
 - **Do:**
   - Use tokens only.
-  - Use one green accent per view.
+  - Use one teal accent per view.
   - Put a kicker above the page title and on the category line of a listed item.
   - Separate sections with rules and white space.
 - **Don't:**
   - Add new hex values or one-off sizes.
-  - Use gradients, glows, frosted glass or decorative shadows.
+  - Use gradients (other than those inside the logo files), glows, frosted glass or decorative shadows.
   - Put a kicker above every heading.
   - Set two colors in one headline.
   - Use number badges such as 01 or 02 on things that aren't a sequence.

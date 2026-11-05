@@ -14,7 +14,8 @@ decision numbers, Ask and the other AI features, quarterly loads and resets.
 
 ```
 Browser ──► Vercel CDN (iad1)
-             ├─ /assets/*, /favicon.svg ......... static files from the Vite build (assets hashed, cached for a year)
+             ├─ /assets/*, /brand/*, /favicon.ico, /site.webmanifest  static files from the Vite build (assets hashed,
+             │                                     cached for a year; /brand/ holds the brand package's logos and icons)
              └─ every other path ................. one Vercel Function: the Express app (server/vercel.ts)
                                                      ├─ /api/* ........ the API (sign-in, data, Ask, admin)
                                                      ├─ / ............. the public landing page (landing.html, filled

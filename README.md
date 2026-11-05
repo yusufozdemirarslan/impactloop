@@ -4,7 +4,8 @@ An AI agent that tells managers and HR business partners whether an engagement i
 
 `/` is the public landing page (`landing.html`, D159), built in the structure of Gallup's own product pages (D162);
 its Sign in opens the sign-in page, and the app's Home is at `/app`. The price, US$25 per manager seat per month, is set
-once in `shared/pricing.ts` (D160).
+once in `shared/pricing.ts` (D160). Colors, the logo and the icons come from the ImpactLoop brand package v1.0.0 (D163):
+its tokens in `src/styles/impactloop.css`, named for Tailwind in `src/styles/theme.css`, and its files in `public/brand/`.
 
 Runs on Node.js 24 (`engines` in package.json, `.nvmrc`). Run in PowerShell from the repo root. Deployed on Vercel with a
 Neon Postgres database: [DEPLOYMENT.md](DEPLOYMENT.md) (production: https://impactloop-app.vercel.app).

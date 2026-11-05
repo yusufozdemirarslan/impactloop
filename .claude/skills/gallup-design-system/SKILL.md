@@ -1,11 +1,11 @@
 ---
 name: gallup-design-system
-description: ImpactLoop's Gallup design language. Final tokens, component recipes, chart rules, and the looks-only rules with how to check them. Use before any visual or UI change, new screen or component, chart, or restyle in src/, and when reviewing UI changes.
+description: ImpactLoop's Gallup design language in the ImpactLoop brand's colors and logo (D163). Final tokens, component recipes, chart rules, and the looks-only rules with how to check them. Use before any visual or UI change, new screen or component, chart, or restyle in src/, and when reviewing UI changes.
 ---
 
 # Gallup design system for ImpactLoop
 
-ImpactLoop must read as a Gallup product. `DESIGN.md` has the sources and rationale, and `src/styles/theme.css` holds every token. This skill is the working checklist.
+ImpactLoop keeps Gallup's design language (type, sizes, spacing, components, structure) in its own brand package's colors, logo and icons (D163). `DESIGN.md` has the sources and rationale. Color values live only in `src/styles/impactloop.css` (the brand package's `--il-*` tokens, unmodified); `src/styles/theme.css` names them for Tailwind and holds every other token. This skill is the working checklist.
 
 ## 1. Looks only
 
@@ -49,48 +49,51 @@ ImpactLoop must read as a Gallup product. `DESIGN.md` has the sources and ration
   | `text-5xl` | 52 | Display number |
 
   Never write `text-[13px]`, other arbitrary sizes, or new hex values.
-- **Color:**
-  - Text: `ink` `#000`, `ink-soft` `#404040`, `muted` `#666`, `subtle` `#929292`.
-  - Lines and surfaces: `line` `#e0e0e0`, `line-strong` `#bbb`, `surface` `#f1f1f1`, `canvas` white.
-  - Green: `brand` `#009d4e` (fills, rules, focus), `brand-strong` `#00754a` (green text), `brand-tint` `#f0f8f0`, `brand-tint-strong` `#e6f5ed`, `brand-deep` `#004623`.
-  - Status: `success`, `danger`, `caution`, `info`, each with a `-tint`.
-- **Charts:** `chart-team` and `chart-improve` `#008657`; `chart-comparison` `#404040` (dashed); `chart-baseline` and `chart-neutral` `#929292`; `chart-mixed` `#d96931`; `chart-decline` `#c61717`; then `chart-navy`, `chart-teal` and `chart-gray`.
+- **Color** (light only; values from the brand package, never typed in a component):
+  - Text: `ink` `#0B2235` (navy-toned), `ink-soft` `#405A6D`, `muted` `#526B7A`.
+  - Lines and surfaces: `line` `#D7E2E8` (decorative separators only), `line-strong` and `subtle` `#738998` (control boundaries, 3:1), `surface` `#EDF3F6`, `canvas` white (the page stays white).
+  - Teal: `brand` `#007F73` (action fills, outline rules, current-item underlines, accent rules) with `on-primary` white labels and `primary-hover` / `primary-active`; `brand-strong` `#00796E` (links, kickers); `brand-hover` `#005F57`; `brand-tint` `#E7F7F3` (callouts, selected fills, highlight) with `on-brand-tint` `#006B62` for text on it.
+  - Focus and selection: `focus` `#0868B2` (rings, field focus rules); `selection` / `on-selection`.
+  - Navy: `brand-deep` and `utility` `#0B3554` (bands, toast, avatar) with `on-dark` white, `on-dark-muted`, `accent-on-dark` mint `#2BDFC2` and `focus-on-dark` white.
+  - Status: `success`, `danger`, `caution`, `info`, each with a `-tint`; they keep their meanings and are never the action teal.
+- **Charts:** `chart-team` and `chart-improve` `#007F73`; `chart-comparison` `#405A6D` (dashed); `chart-baseline` `#738998` (dotted); `chart-neutral` `#D7E2E8` with `chart-neutral-edge` `#738998`; `chart-mixed` `#92400E`; `chart-decline` `#D92D20`; then `chart-1` to `chart-6`, the package's order. Paint verdicts from `shared/verdictPaint.ts`.
 - **Shape and depth:** `rounded-sm` (2 px) for controls and chips. Cards are square. `shadow-pop` only on the sticky nav, menus and popovers. `shadow-edge-l` and `shadow-edge-r` are the hairline edges of table columns pinned on phones (a sticky cell's own border does not move with it).
 - **Tracking:** `tracking-kicker` (0.1em), for capitals only.
-- **Leading and rules:** `leading-display` (1.1) for page titles and display figures; Gallup's 3 px rules are `border-l-3`, `border-t-3` and `border-b-3`; `highlight` is the pale green band under key figures. Never write `[3px]`-style arbitrary values for these.
+- **Leading and rules:** `leading-display` (1.1) for page titles and display figures; Gallup's 3 px rules are `border-l-3`, `border-t-3` and `border-b-3`; `highlight` is the pale teal band (`brand-tint`) under key figures. Never write `[3px]`-style arbitrary values for these.
 - **Layout:** `max-w-page` 1232 px; 52 px nav; 4 px spacing grid.
 
 ## 3. Component recipes
 
 | Element | Classes or rule |
 |---|---|
-| Page kicker (one per page) | `<Eyebrow tone="brand">`: 11 px, 600, tracked capitals, green |
+| Page kicker (one per page) | `<Eyebrow tone="brand">`: 11 px, 600, tracked capitals, teal |
 | List-item category line | `<Eyebrow>` (ink-soft); the only other place for capitals |
 | Pre-title label in a card or section | `text-xs font-semibold text-muted`, sentence case, never a kicker |
 | Page title | `font-serif text-3xl sm:text-4xl leading-display`, weight 600 |
 | Lede | `text-lg font-light text-ink` |
 | Section title | `font-serif text-2xl`; card title `font-serif text-xl` |
-| Primary button | `<Button>`: `bg-brand text-ink border-brand`, capitals `tracking-kicker font-medium`, `hover:bg-canvas` |
-| Secondary button | `variant="secondary"`: white with a 1 px `brand` border and black text |
-| Inverse button | `variant="inverse"`, on a dark band: white with the `brand` border, so the screen keeps one solid green button |
+| Primary button | `<Button>`: `bg-brand text-on-primary border-brand`, capitals `tracking-kicker font-medium`, `hover:bg-primary-hover`, `active:bg-primary-active` |
+| Secondary button | `variant="secondary"`: white with a 1 px `brand` border and ink text |
+| Inverse button | `variant="inverse"`, on a navy band: white with the `brand` border and a white focus ring, so the screen keeps one solid teal button |
 | Link drawn as a button | `<ButtonLink>`, or `linkButtonClass(variant, size)` on a plain `<a>` such as a download |
 | Text link | `<TextLink>`: `text-brand-strong` 14 px semibold, then a chevron |
-| Field | Label in tracked capitals; the control is `bg-surface border-0 border-b-2 border-ink-soft rounded-t-sm focus:border-brand normal-case tracking-normal`, with `text-base sm:text-sm` (no iOS zoom), `placeholder:text-muted` and `aria-[invalid=true]:border-danger` |
+| Field | Label in tracked capitals; the control is `bg-surface border-0 border-b-2 border-ink-soft rounded-t-sm focus:border-focus normal-case tracking-normal`, with `text-base sm:text-sm` (no iOS zoom), `placeholder:text-muted` and `aria-[invalid=true]:border-danger` |
 | Card | `<Card>`: `border border-line bg-canvas`, square, no shadow; only where content really is a card |
 | Callout | `border-l-3 border-brand bg-brand-tint` |
 | Quiet note, empty or loading state | `flex items-start gap-3 bg-surface p-4` with one `text-muted` icon; no rule (a filled panel never also gets a rule) |
 | Error | `flex items-start gap-2 border-l-3 border-danger text-danger` with an `AlertCircle` icon, on white: no `bg-danger-tint` |
 | Table | Header `text-xs font-semibold text-ink` in sentence case over `border-b border-ink`; rows `border-b border-line`; numbers `tabular` in the sans |
-| Key number | `<StatTile>`: serif `text-5xl` 600 with `highlight` (the pale green band) under a 3 px ink rule |
+| Key number | `<StatTile>`: serif `text-5xl` 600 with `highlight` (the pale teal band) under a 3 px ink rule |
+| Logo | `<Wordmark />` (the brand package's horizontal logo, `alt=""`, with "ImpactLoop" as visually hidden text); `<LoopMark />` is the symbol. Never inline the logo SVGs, recolor them or draw a new mark |
 | Chip | `<Chip>`: square, 12 px semibold, a tinted fill with the tone's text color; words only, no icon (verdict chips use `VerdictBadge`'s tones) |
 | Pinned column (phone tables) | `max-sm:sticky max-sm:left-0` or `max-sm:right-0`, `bg-canvas`, and `max-sm:shadow-edge-r` or `max-sm:shadow-edge-l` |
 | Icons | Only where they mean something or mark a control (chevrons, bell, search, alerts, empty states, one leading icon on main actions); never repeated down a list or table |
 
 ## 4. Charts (Gallup News)
 
-- **Series:** the focus series is `chart-team` green; comparisons are grays, keeping the dash patterns their keys describe.
+- **Series:** the focus series is `chart-team` teal; comparisons are slate grays, keeping the dash patterns their keys describe.
 - **Gridlines:** light horizontal gridlines only, with no vertical gridlines and no extra axis lines.
-- **Labels:** values go directly in or beside bars, in white on green and red and black on orange and gray. A count shows wherever its digits fit (7 px a digit plus 4 px); narrower means no label. Verdict bars narrower than 360 px give category names a 120 px column instead of 160 (`src/lib/chartLabels.ts`).
+- **Labels:** values go directly in or beside bars, in white on teal, amber and red, and in ink on the pale gray of no change (`shared/verdictPaint.ts`). Tooltip rows are ink. A count shows wherever its digits fit (7 px a digit plus 4 px); narrower means no label. Verdict bars narrower than 360 px give category names a 120 px column instead of 160 (`src/lib/chartLabels.ts`).
 - **Legends:** square swatches above the chart.
 - **Type:** the title is `text-base font-bold`; ticks are 12 px `muted`; category labels are 12 px `ink`; the drawing's wrapper is `tabular`.
 - **Wrapped labels:** render them as HTML in a `foreignObject` (see `CategoryTick`), never with Recharts `<Text width>`: its word measuring can read a stale 16 px style in Chrome and caches it.
@@ -112,7 +115,7 @@ ImpactLoop must read as a Gallup product. `DESIGN.md` has the sources and ration
 ## 6. Accessibility floor
 
 - **Contrast:** text at least 4.5:1, or 3:1 for large text and UI parts.
-- **Focus:** a visible focus ring everywhere (`:focus-visible`, 2 px `brand`).
+- **Focus:** a visible focus ring everywhere (`:focus-visible`, 2 px `focus`; white, `focus-on-dark`, on navy).
 - **Targets:** at least 24×24 px.
 - **Press:** every `hover:` style has an `active:` twin, since touch screens never hover.
 - **Motion:** `prefers-reduced-motion` turns motion off.

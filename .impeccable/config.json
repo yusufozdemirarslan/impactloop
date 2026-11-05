@@ -29,6 +29,15 @@
         ],
         "createdAt": "2026-11-01T06:10:47.138Z",
         "reason": "Agent: the Demo role select is Gallup's filled form field once fixed to rounded-t-sm (DESIGN.md Form field row): only the top corners are rounded and the 2 px border-b-2 rule sits on the square bottom edge."
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "landing.html"
+        ],
+        "createdAt": "2026-11-05T03:36:00.426Z",
+        "reason": "Claude, verified by the design review's detector assessment and the audit verifier: the static scan cannot compile Tailwind v4 utilities and reads every heading at 16px; rendered sizes are h1 39px (31 on phones), h2 31px (24), h3 20px, body 16px, so the h2/h3 step is 1.55x"
       }
     ]
   }

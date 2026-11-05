@@ -165,7 +165,18 @@ export async function createApp(opts: AppOptions) {
   } else if (mode === 'prod') {
     const dist = join(process.cwd(), 'dist')
     if (!existsSync(join(dist, 'index.html')) || !existsSync(join(dist, 'landing.html'))) throw new Error('No production build found. Run "npm run build" first, or use "npm start".')
-    app.use(express.static(dist, { index: false, maxAge: '1h' }))
+    // The two pages are templates the page guard sends (the app's shell, and the landing page with its values filled in),
+    // so the static files never serve an .html file, under any spelling of its name.
+    const assets = express.static(dist, { index: false, maxAge: '1h' })
+    app.use((req, res, next) => {
+      let path = req.path
+      try {
+        path = decodeURIComponent(path)
+      } catch {
+        // Not decodable: the static files would not find it either.
+      }
+      return /\.html?/i.test(path) ? next() : assets(req, res, next)
+    })
     const html = readFileSync(join(dist, 'index.html'), 'utf8')
     render = async () => html
     const landingHtml = readFileSync(join(dist, 'landing.html'), 'utf8')

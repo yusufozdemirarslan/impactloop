@@ -5,7 +5,8 @@
 //   npm run landing:shots -- og    the Open Graph image (public/og-image.png): the landing page itself at 1200 x 630
 //   npm run landing:shots -- icons the favicon's PNG copies (public/favicon-32.png, public/apple-touch-icon.png), drawn
 //                                  from public/favicon.svg, ImpactLoop's own mark; no server is needed
-// Each shot is a part of a real screen: on a 1440 px wide screen, saved at 1x and 2x, and on a 390 px wide phone at 2x.
+// Each shot is a part of a real screen, cut to the answer the section is about (never the app's own header): on a 1440 px
+// wide screen, saved at 1x and 2x; for the hero also on a 1024 px tablet screen at 1x and 2x; and on a 390 px phone at 2x.
 // With BASE set (BASE=http://localhost:3310) it reuses that server; otherwise it starts one and stops it afterwards.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -14,7 +15,7 @@ import { chromium, type Browser, type Page } from '@playwright/test'
 import type { Role } from '../shared/domain'
 import { LOCAL_DATABASE_URL } from '../server/env'
 import { unreachedModel } from '../tests/parity/server-env'
-import { CONVERSATION, settle, signIn, useRole } from '../tests/parity/support'
+import { settle, signIn, useRole } from '../tests/parity/support'
 import { withDatabase } from './db-admin'
 import { DESIGN_REVIEW_DATABASE } from './test-databases'
 
@@ -29,19 +30,25 @@ interface Shot {
   name: string
   role: Role
   path: string
-  /** The part of the page kept, in CSS pixels: [left, top, width, height] on a computer, and [top, height] on a phone. */
+  /** The part of the page kept, in CSS pixels: [left, top, width, height] on a computer and on a tablet, [top, height] on a phone. */
   desktop: [number, number, number, number]
+  tablet?: [number, number, number, number]
   phone: [number, number]
 }
 
+/** The stored Ask conversation about Team H's work-schedule redesign (tests/parity/fixtures/ask-conversations.json). */
+const TEAM_H_ANSWER = 'e3a6bbe2-645d-43dd-b7ab-47950da7139c'
+
 /** The screens the landing page shows, each in the role a people manager or HR business partner would use. */
 const SHOTS: Shot[] = [
-  // A verdict with its confidence and the two measures it rests on: the hero.
-  { name: 'verdict', role: 'manager', path: '/interventions/IL-1042', desktop: [0, 0, 1440, 848], phone: [0, 700] },
-  // A question asked in plain words, answered from the fixed results: the conversation, from the question to the check.
-  { name: 'ask', role: 'hrbp', path: `/ask?c=${CONVERSATION.verdict}`, desktop: [440, 110, 920, 790], phone: [670, 690] },
-  // Check-ins: whether the team did what it said it would, down to the first overdue check-in's three choices.
-  { name: 'check-ins', role: 'manager', path: '/check-ins', desktop: [80, 110, 848, 570], phone: [200, 810] },
+  // The hero: a verdict (High confidence, against 25 similar teams), its two measures, the next step and the chart of the
+  // team against similar teams across the start date. On a phone, the verdict and its two measures.
+  { name: 'verdict', role: 'hrbp', path: '/interventions/IL-0961', desktop: [96, 315, 1248, 1020], tablet: [16, 312, 992, 1090], phone: [455, 770] },
+  // A question in plain words whose answer is No meaningful change: the fall matched similar teams. From the question to
+  // why confidence was lowered; on a phone, to the note that the AI's wording passed the answer check.
+  { name: 'ask', role: 'hrbp', path: `/ask?c=${TEAM_H_ANSWER}`, desktop: [440, 225, 920, 750], phone: [672, 738] },
+  // Check-ins: the overdue check-in with its three one-tap choices.
+  { name: 'check-ins', role: 'manager', path: '/check-ins', desktop: [80, 456, 848, 232], phone: [735, 285] },
 ]
 
 const healthy = () => fetch(`${BASE}/api/health`).then((r) => r.ok).catch(() => false)
@@ -154,16 +161,18 @@ try {
   } else {
     mkdirSync(IMG, { recursive: true })
     const sizes = [
-      { suffix: '1x', width: 1440, height: 900, scale: 1, mobile: false },
-      { suffix: '2x', width: 1440, height: 900, scale: 2, mobile: false },
-      { suffix: 'phone', width: 390, height: 844, scale: 2, mobile: true },
-    ]
+      { suffix: '1x', width: 1440, height: 900, scale: 1, kind: 'desktop' },
+      { suffix: '2x', width: 1440, height: 900, scale: 2, kind: 'desktop' },
+      { suffix: 'tablet-1x', width: 1024, height: 900, scale: 1, kind: 'tablet' },
+      { suffix: 'tablet-2x', width: 1024, height: 900, scale: 2, kind: 'tablet' },
+      { suffix: 'phone', width: 390, height: 844, scale: 2, kind: 'phone' },
+    ] as const
     for (const size of sizes) {
-      const page = await newPage(browser, size.width, size.height, size.scale, size.mobile)
+      const page = await newPage(browser, size.width, size.height, size.scale, size.kind === 'phone')
       await signIn(page)
       for (const shot of SHOTS) {
-        const rect: [number, number, number, number] = size.mobile ? [0, shot.phone[0], size.width, shot.phone[1]] : shot.desktop
-        await capture(page, shot, rect, `${shot.name}-${size.suffix}.webp`)
+        const rect = size.kind === 'phone' ? ([0, shot.phone[0], size.width, shot.phone[1]] as [number, number, number, number]) : shot[size.kind]
+        if (rect) await capture(page, shot, rect, `${shot.name}-${size.suffix}.webp`)
       }
       await page.context().close()
     }

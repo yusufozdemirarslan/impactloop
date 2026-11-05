@@ -19,3 +19,10 @@ export const PRICE_LABEL = `${PRICE} ${PRICE_UNIT}`
 
 /** The monthly total for a number of manager seats. */
 export const monthlyTotalUsd = (seats: number) => seats * PRICE_PER_MANAGER_SEAT_USD
+
+/**
+ * Manager seats: the active accounts that can act as a people manager, as the server counts a role's holders
+ * (Services.roleHolders): an account whose role is manager, or the account that holds every role (D160).
+ */
+export const managerSeats = (accounts: readonly { active: boolean; role: string; allRoles: boolean }[]) =>
+  accounts.filter((a) => a.active && (a.role === 'manager' || a.allRoles)).length

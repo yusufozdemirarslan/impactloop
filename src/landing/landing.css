@@ -1,14 +1,25 @@
 /* The landing page's style sheet (landing.html): the app's own fonts, tokens and base styles (src/main.tsx loads the
-   same fonts, and global.css the same tokens), so the page and the app read as one product. */
+   same fonts, and global.css the same tokens and base), so the page and the app read as one product. Tailwind builds
+   only the classes landing.html uses, so the page's one style sheet stays small. */
 @import '@fontsource-variable/archivo';
 /* The optical-size axis gives headings Source Serif's display cut, as in the app. */
 @import '@fontsource-variable/source-serif-4/opsz.css';
-@import '../styles/global.css';
+@import 'tailwindcss' source(none);
+@source '../../landing.html';
+@import '../styles/theme.css';
+@import '../styles/base.css';
 
 /* The page's header is 56 px tall on phones (h-14), so an in-page jump such as Pricing stops 12 px below it. From
    1024 px wide global.css uses the 52 px header of a computer. */
 html {
   --header-height: 3.5rem;
+}
+
+/* Below 23rem (a 320 px phone, or a phone with larger text) the header takes two rows, 56 and 44 px. */
+@media (width < 23rem) {
+  html {
+    --header-height: 6.25rem;
+  }
 }
 
 /* The Pricing link glides to its section; with reduced motion it jumps (global.css turns motion off). */

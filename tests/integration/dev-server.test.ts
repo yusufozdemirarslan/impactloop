@@ -33,6 +33,18 @@ afterAll(async () => {
   await copy?.drop()
 })
 
+describe('the landing page in development', () => {
+  it('is served at / with every value filled in, its notes left out, and its style sheet and pictures', async () => {
+    const r = await fetch(`${url}/`)
+    expect(r.status).toBe(200)
+    const html = await r.text()
+    expect(html).toContain('<h1 id="hero-title"')
+    expect(html).not.toMatch(/\{\{\w+\}\}|<!--/)
+    expect((await fetch(`${url}/src/landing/landing.css`, { headers: { accept: 'text/css' } })).status).toBe(200)
+    expect((await fetch(`${url}/src/landing/img/verdict-1x.webp`)).status).toBe(200)
+  })
+})
+
 describe('development server file access', () => {
   it('serves the client source', async () => {
     const r = await fetch(`${url}/src/main.tsx`)

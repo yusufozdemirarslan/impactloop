@@ -1,0 +1,106 @@
+/* The app's base styles and its few component classes (DESIGN.md), shared by the app (global.css) and the landing page
+   (src/landing/landing.css), each of which imports Tailwind and the tokens (theme.css) first. */
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: var(--color-canvas);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    /* Light only: the palette is Gallup's, so browsers must not force-darken it. */
+    color-scheme: only light;
+    -webkit-tap-highlight-color: transparent;
+    /* Keyboard focus and in-page jumps stop 12 px below the sticky header and above the toast fixed 24 px from the
+       bottom, so neither covers the control that takes focus, such as Check-ins' Undo (WCAG 2.4.11). The phone header is
+       about 100 px tall, and taller where its actions take a row of their own (141 px on a 320 px phone with Log, E2E-13),
+       so the app measures it into --header-height (AppShell.tsx). A late check-in's confirmation takes five 21 px lines on
+       a 320 px phone: 24 + 24 + 105 = 153 px. */
+    scroll-padding-top: calc(var(--header-height, calc(var(--spacing) * 25)) + var(--spacing) * 3);
+    scroll-padding-bottom: calc(var(--spacing) * 40);
+  }
+  /* From 640 px the toast is 512 px wide: that confirmation takes two lines, and 120 px leaves room for three (111 px). */
+  @media (width >= 40rem) {
+    html {
+      scroll-padding-bottom: calc(var(--spacing) * 30);
+    }
+  }
+  /* On a computer the header is the 52 px nav alone; focus stops 24 px below it. */
+  @media (width >= 64rem) {
+    html {
+      scroll-padding-top: calc(var(--spacing) * 19);
+    }
+  }
+  body {
+    margin: 0;
+    background: var(--color-canvas);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+  }
+  /* Gallup's headline serif: semibold, at its natural spacing. */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    color: var(--color-ink);
+    text-wrap: balance;
+  }
+  a {
+    color: var(--color-brand-strong);
+  }
+  /* A quick second tap acts as a tap, never as double-tap zoom. */
+  a,
+  button,
+  select,
+  input,
+  label,
+  summary,
+  [role='tab'],
+  [role='switch'] {
+    touch-action: manipulation;
+  }
+  a:hover {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.15em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-brand-tint-strong);
+  }
+  /* Motion only ever explains a change; with reduced motion it stops altogether. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Gallup's kicker: 11 px tracked capitals above a title. */
+  .eyebrow {
+    font-size: var(--text-2xs);
+    line-height: var(--text-2xs--line-height);
+    font-weight: 600;
+    letter-spacing: var(--tracking-kicker);
+    text-transform: uppercase;
+    color: var(--color-ink-soft);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Gallup's key-number treatment: a pale green band under the lower half of a display figure. It is one solid color
+     sized to the bottom 45 %, not a gradient from transparent: printed to PDF, that gradient's transparency is drawn
+     black by MuPDF-based viewers such as SumatraPDF (K9). */
+  .highlight {
+    background: linear-gradient(var(--color-brand-tint-strong), var(--color-brand-tint-strong)) left bottom / 100% 45% no-repeat;
+  }
+}

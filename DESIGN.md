@@ -156,7 +156,11 @@ first (D162), drawn with this same system, so it and the app read as one product
     on the right, below that the card between the title and the copy, as Gallup's pages stack on a phone.
   - Two black bands (How It Works, and the AI) between white sections, with a 1 px `line` hairline between white
     sections.
-  - The page ends on the gray (`surface`) Pricing band and the footer's green rule. There is no closing band.
+  - The page ends on the gray (`surface`) Pricing band, its title and lede above the price card (as Gallup's closing
+    band stacks), and the footer's green rule. There is no closing band.
+  - Two columns start only where every picture keeps its real size: the steps go four across, and the tiers sit beside
+    Show your work, from 80rem; the role rows go side by side from 64rem.
+  - Every account link (header, hero, price card, footer) reads Sign in, or Open app to the role's own first screen.
 - **Black bands:** `bg-ink`, with text in `text-on-dark` and each heading `!text-on-dark` (base.css colors headings
   ink). Captions are `text-on-dark-muted`. Green appears only as `brand`, for rules and list markers (5.9:1 on black),
   never as `brand-strong` (3.6:1).
@@ -182,15 +186,23 @@ first (D162), drawn with this same system, so it and the app read as one product
   - Real screens on the synthetic data (`npm run landing:shots`). Each crop is found from the screen's own content and
     never includes the app's header.
   - Each screen is taken at the width the page shows it at, so it appears at its real size: 1131 px for the hero's
-    verdict card and Show your work, 560 px for the Ask answer, and 390 px phone screens for the roles.
+    verdict card and Show your work, 560 px for the Ask answer (342 px on a phone), and 390 px phone screens for the
+    roles.
+  - Each crop ends on the card's own edge or rule. `npm run landing:shots` fails if a picture's alt text names a number
+    the crop does not show.
   - 1x and 2x density descriptors, plus a phone capture below 48rem.
   - Each picture is captioned as synthetic sample data.
-  - The role screens sit centered on `surface` panels of one height (a subgrid from 80rem).
+  - Pictures without their own card border get a 1 px `line` drawn as an inset outline
+    (`outline-1 -outline-offset-1 outline-line`), which keeps their real width.
+  - The role screens sit centered on `surface` panels of one height (a subgrid from 80rem); the panels run to the
+    screen's edges on a phone.
 - **Honesty:**
   - The page says what this release is: synthetic data, no sign-up, nothing billed.
   - It says "ImpactLoop is not a Gallup product and is not endorsed by Gallup."
   - Its rule numbers are filled in from the code.
-- **Phone:** below 23rem the header gives Pricing and the account link their own row, as the app's header does.
+- **Phone and scrolling:** below 23rem the header gives Pricing and the account link their own row, as the app's
+  header does. The sections the header links to meet its rule when jumped to (a negative `scroll-margin-top`). From
+  23rem to 25rem focus clears a header that wraps under wider text spacing. Printed, the black bands keep their black.
 
 ## Charts
 

@@ -101,6 +101,43 @@ is kept as the tag `landing-v1`; rolling back is in [ROLLBACK-landing.md](ROLLBA
   - Type and color: Gallup's heading sizes, light 18 px reading text, and colors that pass on the black bands.
   - Pictures: one height for the role panels, no overlapping picture composite, and compact buttons.
 
+## What the review of the built page changed
+
+Five reviewers read the built page, each on its own: design against Gallup's pages, a technical audit, the vendored
+web-interface guidelines, a code review and the copy's truth. An adversarial verifier re-checked each one's findings.
+Of 48 findings, 36 were confirmed, and all but one of those were applied.
+
+- **Copy:**
+  - Nothing promises a verdict for every intervention, and the page now names what never gets one.
+  - The AI writes explanations in Ask only.
+  - "Item Q12" means the survey item, not the survey.
+  - Focus item, headline measures, the evidence and privacy minimums and the playbook are explained where they are used.
+  - Only the summary's connecting wording can be edited.
+  - The link preview carries the synthetic-data caption.
+  - Every alt text is true of both its computer and its phone crop. The screenshot script now fails if an alt names a
+    number its crop does not show.
+- **Layout:**
+  - Pictures keep their real size at every width: two columns start only where they fit, role screens run to the
+    phone's edges, and the Ask screen is 342 px on a phone.
+  - Hero copy and picture share one left edge.
+  - Pricing's title sits above its card.
+  - A content-width top rule above the rules section.
+  - Crops end on the cards' own rules, with an inset outline instead of a border that shrank pictures by 2 px.
+- **Behavior and accessibility:**
+  - Every account link reads Open app when signed in.
+  - In-page jumps meet the header's rule.
+  - Focus clears a header that wraps under wider text spacing.
+  - The black bands print black.
+  - Non-breaking spaces keep numbers with their units; tier titles are balanced.
+- **Tests:**
+  - File checks no longer follow a redirect to sign-in.
+  - Every stat-row sentence is built from the engine's constants.
+  - Each picture carries its own caption.
+  - The screenshot script ignores hidden text, fails on an unknown shot name, and always stops the server it started.
+- **Not applied:** the refactor commit `dbac3ce` also carries the deletion of the first page's pictures, so that commit
+  alone does not build a working page; the next commit does. Splitting it again would rewrite history, which the
+  owner's brief rules out.
+
 ## Sources for the evidence
 
 - Nielsen Norman Group: [homepage design principles](https://www.nngroup.com/articles/homepage-design-principles/),

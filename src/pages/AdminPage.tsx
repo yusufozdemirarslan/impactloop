@@ -11,6 +11,7 @@ import { useAuth } from '../components/layout/AuthContext'
 import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, ScrollRegion, useFocusHandoff } from '../components/ui/primitives'
 import { ErrorState, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
+import { formatUsd, managerSeats, monthlyTotalUsd, PRICE, PRICE_LABEL } from '../../shared/pricing'
 
 type Account = AdminUsersDto['users'][number]
 type Load = AdminDataDto['loads'][number]
@@ -104,6 +105,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
   const [linking, setLinking] = useState<number | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
   const accounts = [...u.users].sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role))
+  const seats = managerSeats(u.users)
 
   // The same scope wording each user sees for their own account.
   const linkedTo = (x: Account): ReactNode => {
@@ -215,6 +217,11 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
           </tbody>
         </table>
       </ScrollRegion>
+      {/* The price, from its one config (shared/pricing.ts), as the landing page shows it, and what these accounts' seats
+          come to. Shown only: ImpactLoop has no payment provider and bills nothing. */}
+      <p className="border-t border-line px-6 py-3 text-xs leading-relaxed text-muted">
+        Price: {PRICE_LABEL}. {plural(seats, 'manager seat')} × {PRICE} = {formatUsd(monthlyTotalUsd(seats))} per month, shown for reference: nothing is billed.
+      </p>
     </Card>
   )
 }

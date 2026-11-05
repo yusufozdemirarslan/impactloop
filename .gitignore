@@ -50,6 +50,9 @@ design-review/landing-research/
 
 # Redundant material kept out of the repo
 _cache/
+# The brand package as delivered (D163): its assets are copied to public/brand/ and its tokens to src/styles/impactloop.css
+# and shared/impactloop.tokens.ts, unmodified; the rest (guides, QA, references) stays with the owner.
+ImpactLoop_Brand_Package/
 
 # Local tool state
 .claude/settings.local.json

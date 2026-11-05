@@ -36,7 +36,7 @@
   "name": "ImpactLoop home",
   "attributes": {
    "aria-label": "ImpactLoop home",
-   "href": "/",
+   "href": "/app",
    "data-discover": "true"
   }
  },
@@ -45,7 +45,7 @@
   "role": "link",
   "name": "Home",
   "attributes": {
-   "href": "/",
+   "href": "/app",
    "data-discover": "true"
   }
  },

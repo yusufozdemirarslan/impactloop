@@ -36,7 +36,7 @@
   "name": "ImpactLoop home",
   "attributes": {
    "aria-label": "ImpactLoop home",
-   "href": "/",
+   "href": "/app",
    "data-discover": "true"
   }
  },
@@ -46,7 +46,7 @@
   "name": "Home",
   "attributes": {
    "aria-current": "page",
-   "href": "/",
+   "href": "/app",
    "data-discover": "true"
   }
  },
@@ -190,7 +190,7 @@
   "role": "link",
   "name": "See logging by team",
   "attributes": {
-   "href": "/#intervention-dashboard",
+   "href": "/app#intervention-dashboard",
    "data-discover": "true"
   }
  },

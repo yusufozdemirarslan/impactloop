@@ -11,11 +11,11 @@
   - option "Reviewer"
   - option "Administrator"
 - link "ImpactLoop home":
-  - /url: /
+  - /url: /app
   - text: ImpactLoop
 - navigation "Main":
   - link "Home":
-    - /url: /
+    - /url: /app
   - link "Ask":
     - /url: /ask
   - link "Interventions":
@@ -36,7 +36,7 @@
   - heading "Not available for the HR business partner role" [level=1]
   - paragraph: Each role sees only what it needs. Choose another demo role at the top of the screen.
   - link "Go to your home screen":
-    - /url: /
+    - /url: /app
 - contentinfo:
   - text: ImpactLoop
   - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."

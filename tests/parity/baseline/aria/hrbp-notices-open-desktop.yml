@@ -11,11 +11,11 @@
   - option "Reviewer"
   - option "Administrator"
 - link "ImpactLoop home":
-  - /url: /
+  - /url: /app
   - text: ImpactLoop
 - navigation "Main":
   - link "Home":
-    - /url: /
+    - /url: /app
   - link "Ask":
     - /url: /ask
   - link "Interventions":
@@ -69,7 +69,7 @@
   - paragraph: 36 / 48
   - paragraph: Teams with an intervention logged since the Q4 2025 survey
   - link "See logging by team":
-    - /url: /#intervention-dashboard
+    - /url: /app#intervention-dashboard
   - region "Ask ImpactLoop":
     - heading "Did your last intervention make a difference?" [level=2]
     - link "Ask a question":

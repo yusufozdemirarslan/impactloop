@@ -11,11 +11,11 @@
   - option "Reviewer"
   - option "Administrator"
 - link "ImpactLoop home":
-  - /url: /
+  - /url: /app
   - text: ImpactLoop
 - navigation "Main":
   - link "Home":
-    - /url: /
+    - /url: /app
   - link "Ask":
     - /url: /ask
   - link "Interventions":

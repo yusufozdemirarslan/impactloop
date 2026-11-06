@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
+import { memo, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, ShieldAlert, Undo2 } from 'lucide-react'
 import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type ConversationsDto, type InterventionChart, type ShownAssessment } from '../../types'
@@ -9,9 +9,10 @@ import { confirmWidgetDiscard } from '../../lib/unsaved'
 import { wholeDates } from '../../lib/wholeDates'
 import { ASK_PAUSED } from '../../../shared/ai'
 import { useAuth } from '../layout/AuthContext'
+import { FooterContent } from '../layout/FooterContent'
 import { LoopMark } from '../layout/Logo'
 import { FieldError, fieldErrorId, useFocusAfterRender } from '../ui/fields'
-import { Button, Card, Chip, cx, SuppressedPanel, tabPanelProps, Tabs, TextLink } from '../ui/primitives'
+import { Button, buttonColors, Card, Chip, cx, SuppressedPanel, tabPanelProps, Tabs, TextLink } from '../ui/primitives'
 import { EmptyState, ErrorState, LoadingState } from '../ui/states'
 import { useToast } from '../ui/Toast'
 import { CaveatsList, ConfidenceMeter, DiscussionQuestions, explanationSourceLabel, NextStepCard, RateFlag, ResultLineRow, ShowYourWork, TierBadge, VerdictBadge, VerdictCard } from '../ui/verdict'
@@ -80,6 +81,7 @@ export interface AskChatHandle {
 
 export function AskChat({
   view,
+  chat,
   visit,
   request,
   scroller,
@@ -87,6 +89,12 @@ export function AskChat({
   ref,
 }: {
   view: AskView
+  /**
+   * The small window, and the full screen on a phone (under 640 px wide), read as a chat (D168): the title, the greeting
+   * with the suggested questions and earlier conversations under it, the conversation, and the question box docked at
+   * the window's foot, last in reading and Tab order. A covering view 640 px or wider keeps the Ask page's layout.
+   */
+  chat: boolean
   /** Changes each time the widget opens: suggestions, conversations, the open conversation and the AI status load again,
    *  and the last question's outcome is cleared, as each visit to the Ask page used to. */
   visit: number
@@ -100,6 +108,7 @@ export function AskChat({
   const { user } = useAuth()
   const toast = useToast()
   const compact = view === 'compact'
+  const phone = chat && view === 'full'
   const key = storageKey(user.id, user.role)
   // A link names the conversation to open (?c=, a review notice); otherwise the one last open here in this role reopens.
   const [initialId] = useState(() => request?.conversation ?? readConversation(key))
@@ -134,6 +143,7 @@ export function AskChat({
   const [latestId, setLatestId] = useState<number | null>(null)
   const boxRef = useRef<HTMLTextAreaElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const latestRef = useRef<HTMLElement>(null)
   // Counts switches to another conversation, so an answer still pending for an earlier conversation never lands in this
   // thread.
@@ -160,15 +170,25 @@ export function AskChat({
   // A conversation is under way (or reopened with hidden turns), so it can be set aside for a new one.
   const started = thread.length > 0 || !!loaded?.hidden
 
+  // Where a smooth scroll placing an answer is going, until it ends (scrollend, or a second later where browsers lack it).
+  const smoothTo = useRef<number | null>(null)
+  const smoothEnds = useRef(0)
+  /** Scrolls the widget's box to `top`, smoothly unless the reader asked for reduced motion. */
+  const scrollBoxTo = (box: HTMLElement, top: number, smooth: boolean) => {
+    const animate = smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.clearTimeout(smoothEnds.current)
+    smoothTo.current = animate ? Math.max(0, top) : null
+    if (animate) smoothEnds.current = window.setTimeout(() => (smoothTo.current = null), 1000)
+    box.scrollTo({ top: Math.max(0, top), behavior: animate ? 'smooth' : 'auto' })
+  }
+
   /** Scrolls the widget's box so `el` shows: its top under the box's top, or its bottom at the box's bottom. */
   const reveal = (el: Element | null | undefined, block: 'start' | 'end', smooth: boolean) => {
     const box = scroller.current
     if (!el || !box) return
     const b = box.getBoundingClientRect()
     const r = el.getBoundingClientRect()
-    const top = block === 'start' ? box.scrollTop + r.top - b.top - 16 : box.scrollTop + r.bottom - b.bottom
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    box.scrollTo({ top: Math.max(0, top), behavior: smooth && !reduce ? 'smooth' : 'auto' })
+    scrollBoxTo(box, block === 'start' ? box.scrollTop + r.top - b.top - 16 : box.scrollTop + r.bottom - b.bottom, smooth)
   }
 
   /**
@@ -181,13 +201,14 @@ export function AskChat({
     if (!box || !form) return
     const articles = box.querySelectorAll('section[aria-label="Conversation"] article')
     const last = articles[articles.length - 1]
-    const end = form.previousElementSibling
+    // The message list's end: on the full screen the footer's statement follows it, ahead of the box.
+    const end = listRef.current
     if (!last || !end) {
-      box.scrollTo({ top: 0 })
+      scrollBoxTo(box, 0, false)
       return
     }
     if (last.getBoundingClientRect().height > box.clientHeight - form.offsetHeight - 32) reveal(last, 'start', false)
-    else box.scrollTo({ top: Math.max(0, box.scrollTop + end.getBoundingClientRect().bottom - (box.getBoundingClientRect().bottom - form.offsetHeight)) })
+    else scrollBoxTo(box, box.scrollTop + end.getBoundingClientRect().bottom - (box.getBoundingClientRect().bottom - form.offsetHeight), false)
   }
 
   useImperativeHandle(ref, () => ({
@@ -199,8 +220,9 @@ export function AskChat({
   }))
 
   // The question box stays at the bottom of every view while the conversation scrolls, as in any chat, so the box's scroll
-  // padding keeps a control brought into focus clear of it (WCAG 2.4.11).
-  useLayoutEffect(() => {
+  // padding keeps a control brought into focus clear of it (WCAG 2.4.11). A passive effect: on the first opening the
+  // widget's scroll box mounts with this chat and gets its ref only after the chat's layout effects have run.
+  useEffect(() => {
     const box = scroller.current
     const form = formRef.current
     if (!box || !form) return
@@ -239,9 +261,43 @@ export function AskChat({
       reveal(el, 'start', true)
       return
     }
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    box.scrollTo({ top: Math.max(0, box.scrollTop + r.bottom - (b.bottom - form - 16)), behavior: reduce ? 'auto' : 'smooth' })
+    scrollBoxTo(box, box.scrollTop + r.bottom - (b.bottom - form - 16), true)
   }, [latestId])
+
+  // In a chat the starters sit above the turns and load or grow on their own schedule (Your conversations after every
+  // answer, the suggestions as Ask opens): while the reader is looking at the conversation, its turns keep their place on
+  // screen, so an answer placed whole above the docked box stays there (D168). A smooth scroll still placing one has its end
+  // moved with them. The browser's own scroll anchoring is off in these views (AskWidget): it would anchor on a suggestion
+  // above the change, and on nothing at the top or in Safari.
+  const startersRef = useRef<HTMLDivElement>(null)
+  // Passive, as the padding's: the scroll box's ref is set only after this chat's layout effects on the first opening.
+  useEffect(() => {
+    const starters = startersRef.current
+    const box = scroller.current
+    if (!chat || !starters || !box) return
+    let last = starters.offsetHeight
+    const settled = () => {
+      smoothTo.current = null
+    }
+    box.addEventListener('scrollend', settled)
+    const resized = new ResizeObserver(() => {
+      const now = starters.offsetHeight
+      const change = now - last
+      last = now
+      const first = listRef.current?.querySelector('article')
+      // Only while the conversation showed: its first turn's top was above the box's bottom before the change.
+      if (!change || !first || first.getBoundingClientRect().top - change >= box.getBoundingClientRect().bottom) return
+      if (smoothTo.current !== null) {
+        smoothTo.current += change
+        box.scrollTo({ top: smoothTo.current, behavior: 'smooth' })
+      } else box.scrollTop += change
+    })
+    resized.observe(starters)
+    return () => {
+      resized.disconnect()
+      box.removeEventListener('scrollend', settled)
+    }
+  }, [chat, scroller])
 
   const ask = async (text: string) => {
     const question = text.trim()
@@ -396,43 +452,59 @@ export function AskChat({
     }
   }
 
+  // The suggested questions and earlier conversations have a place in each layout, both always mounted: a change of view
+  // only hides one, so focus on a suggestion hands over to its twin (AskWidget) and nothing is drawn afresh, and the
+  // list's Show more is the same in both.
+  const [showAllConversations, setShowAllConversations] = useState(false)
+  const starters = (asChat: boolean) => (
+    <>
+      <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} chat={asChat} />
+      <Conversations state={conversations} openId={conversationId} busy={busy} chat={asChat} showAll={showAllConversations} onShowAll={setShowAllConversations} />
+    </>
+  )
   return (
-    // The conversation reads title, conversation and question box, then suggested questions and earlier conversations, so
-    // in a narrow view the box comes first and reading and Tab order follow the screen (R-06, R-13). In the full view on a
-    // computer the grid puts the title and, under it, the suggestions in the left column, the suggestions staying in view
-    // while the conversation scrolls.
+    // The expanded view reads title, conversation and question box, then suggested questions and earlier conversations, so
+    // in a narrow view the box comes first and reading and Tab order follow the screen (R-06, R-13); on a wide one the grid
+    // puts the title and, under it, the suggestions in the left column, staying in view while the conversation scrolls.
+    // The chat views fill the window, so the box sits at its foot even before the first question (D168).
     <div
       className={cx(
-        'mx-auto grid w-full max-w-page grid-cols-1 px-6 @min-[64rem]/ask:grid-cols-[300px_minmax(0,1fr)] @min-[64rem]/ask:grid-rows-[auto_1fr] @min-[64rem]/ask:gap-y-8 @min-[80rem]/ask:px-0',
-        compact ? 'gap-6 pt-4' : 'gap-10 pt-10 pb-10',
+        'mx-auto w-full max-w-page',
+        chat
+          ? cx('flex min-h-full flex-col', compact ? 'px-4 pt-5' : 'px-6 pt-6')
+          : 'grid grid-cols-1 gap-10 px-6 pt-10 pb-10 @min-[64rem]/ask:grid-cols-[300px_minmax(0,1fr)] @min-[64rem]/ask:grid-rows-[auto_1fr] @min-[64rem]/ask:gap-y-8 @min-[80rem]/ask:px-0',
       )}
     >
-      <div className="min-w-0 @min-[64rem]/ask:col-start-1 @min-[64rem]/ask:row-start-1">
+      <div className={cx('min-w-0', chat ? (compact ? 'pb-5' : 'pb-6') : '@min-[64rem]/ask:col-start-1 @min-[64rem]/ask:row-start-1')}>
         {/* The widget's bar names Ask ("Ask ImpactLoop", the dialog's name), so the title starts here. */}
-        <h1 className={cx('font-serif leading-display', compact ? 'text-xl' : 'text-3xl @min-[40rem]/ask:text-4xl')}>Ask about your interventions</h1>
+        <h1 className={cx('font-serif', chat ? 'text-lg leading-snug' : 'text-3xl leading-display @min-[40rem]/ask:text-4xl')}>Ask about your interventions</h1>
         {/* The widget's description too (aria-describedby), so a screen reader hears it, the request not to type names
             included, as focus enters Ask. */}
-        <p id="ask-lede" className={cx('text-ink', compact ? 'mt-2 text-sm text-ink-soft' : 'mt-3 text-lg font-light')}>
+        <p id="ask-lede" className={chat ? 'mt-1 text-xs leading-normal text-ink-soft' : 'mt-3 text-lg font-light text-ink'}>
           Answers cover {user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Please don&rsquo;t type names.
         </p>
-        {/* In the wide full view the button sits above the suggestions instead, which stay in view while the conversation scrolls. */}
+        {/* In the wide expanded view the button sits above the suggestions instead, which stay in view while the conversation scrolls. */}
         {started && (
-          <div className="mt-5 @min-[64rem]/ask:hidden">
-            <NewConversation onClick={startOver} busy={busy} />
+          <div className={chat ? 'mt-2' : 'mt-5 @min-[64rem]/ask:hidden'}>
+            <NewConversation onClick={startOver} busy={busy} quiet={chat} />
           </div>
         )}
       </div>
 
       {/* The conversation in chat order, with the question box at the bottom. */}
-      <section aria-label="Conversation" className="min-w-0 @min-[64rem]/ask:col-start-2 @min-[64rem]/ask:row-span-2 @min-[64rem]/ask:row-start-1">
-        <div className="space-y-8 pb-6">
+      <section aria-label="Conversation" className={cx('min-w-0', chat ? 'flex flex-1 flex-col' : '@min-[64rem]/ask:col-start-2 @min-[64rem]/ask:row-span-2 @min-[64rem]/ask:row-start-1')}>
+        <div ref={listRef} className={cx('flex flex-col pb-6', chat ? 'gap-6' : 'gap-8')}>
           <AgentBubble>
-            <p className="max-w-2xl text-base leading-relaxed text-ink">
+            <p className="max-w-2xl text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">
               Hello {user.name.split(' ')[0]}. I can tell you whether a meaningful improvement followed an intervention, how complete it was,{' '}
               {user.screens.includes('summary') ? 'what has worked for similar teams, and summarize results for leaders' : 'and what has worked for similar teams'}. Fixed, tested
               rules produce every number and verdict; I explain them.
             </p>
           </AgentBubble>
+          {/* In a chat, the starters follow the greeting, ahead of the conversation's turns. */}
+          <div ref={startersRef} className={chat ? 'space-y-6' : 'hidden'}>
+            {starters(true)}
+          </div>
           {loadingHistory && <LoadingState label="Loading the conversation" />}
           {!!opened && history.error && <ErrorState error={history.error} onRetry={history.reload} />}
           {!!loaded?.hidden && (
@@ -442,7 +514,7 @@ export function AskChat({
             </p>
           )}
           {thread.map((t) => (
-            <article key={t.id} ref={t.id === latestId ? latestRef : undefined} className="space-y-4">
+            <article key={t.id} ref={t.id === latestId ? latestRef : undefined} className="space-y-4 @max-[40rem]/ask:space-y-3">
               <UserBubble text={t.question} />
               <AgentBubble>{t.retracted ? <RetractedNotice onAskAgain={() => void ask(t.question)} busy={busy} /> : <AnswerView answer={t} />}</AgentBubble>
             </article>
@@ -450,17 +522,27 @@ export function AskChat({
           {pauseMessage && <PausedPanel message={pauseMessage} />}
           {error && <AskError message={error} />}
         </div>
+        {phone && (
+          <div className="-mx-6 mt-auto border-t-4 border-brand bg-canvas px-6 py-10 text-ink-soft">
+            <FooterContent />
+          </div>
+        )}
 
-        {/* Indented by the marker gutter, so the field lines up with the conversation above it. In every view the box stays
-            at the bottom while a long conversation scrolls above it, as in any chat; it still follows the conversation in
-            the reading and Tab order. Printed, it follows the conversation. */}
-        <form ref={formRef} onSubmit={submit} className="sticky bottom-0 z-10 border-t border-line bg-canvas py-4 print:static @min-[40rem]/ask:ml-11">
+        {/* In every view the box stays at the bottom while a long conversation scrolls above it, as in any chat; it still
+            follows the conversation in the reading and Tab order. In the expanded view it is indented by the marker gutter,
+            lining up with the conversation above it; in a chat it spans the window, at its foot from the first moment.
+            Printed, it follows the conversation. */}
+        <form
+          ref={formRef}
+          onSubmit={submit}
+          className={cx('sticky bottom-0 z-10 border-t border-line bg-canvas print:static', chat ? cx('py-3', compact ? 'mt-auto -mx-4 px-4' : '-mx-6 px-6') : 'py-4 @min-[40rem]/ask:ml-11')}
+        >
           <label htmlFor="ask-question" className="sr-only">
             Your question
           </label>
           {/* Gallup's field, with the focus ring drawn around the whole field instead of the bare textarea; its rule is red
               while the question is too short. */}
-          <div className="flex items-end gap-3 rounded-t-sm border-0 border-b-2 border-line-strong bg-surface px-4 transition-colors focus-within:border-focus has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus has-[textarea[aria-invalid=true]]:border-danger">
+          <div className={cx(compact ? 'gap-2 px-3' : 'gap-3 px-4', 'flex items-end rounded-t-sm border-0 border-b-2 border-line-strong bg-surface transition-colors focus-within:border-focus has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus has-[textarea[aria-invalid=true]]:border-danger')}>
             <textarea
               id="ask-question"
               ref={boxRef}
@@ -474,19 +556,26 @@ export function AskChat({
               placeholder={awaitingClarification ? 'Answer the question above' : 'Ask about an intervention, a team, or the playbook'}
               aria-invalid={tooShort || undefined}
               aria-describedby={tooShort ? `${SHORT_ID} ask-hint` : 'ask-hint'}
-              className="field-sizing-content max-h-48 min-h-12 min-w-0 flex-1 resize-none bg-transparent py-3 text-base leading-6 text-ink outline-none placeholder:text-muted sm:text-base"
+              className={cx(
+                'field-sizing-content min-w-0 flex-1 resize-none bg-transparent text-ink outline-none placeholder:text-muted',
+                // Chat text in the small window, which only computers open; the full screen keeps 16 px, so iOS does not
+                // zoom, and the expanded view the Ask page's field.
+                compact ? 'max-h-32 min-h-10 py-2.5 text-sm leading-5' : phone ? 'max-h-40 min-h-11 py-2.5 text-base leading-6' : 'max-h-48 min-h-12 py-3 text-base leading-6',
+              )}
             />
             <button
               type="submit"
               disabled={busy || !draft.trim()}
               className={cx(
-                'mb-1.5 flex h-9 shrink-0 items-center gap-1.5 rounded-sm border border-brand bg-brand px-3 text-xs font-medium uppercase tracking-kicker text-on-primary transition-colors not-disabled:hover:border-primary-hover not-disabled:hover:bg-primary-hover active:border-primary-active active:bg-primary-active',
+                'flex shrink-0 items-center gap-1.5 rounded-sm border px-3 font-medium uppercase tracking-kicker transition-colors',
+                compact ? 'mb-1 h-8 text-2xs' : chat ? 'mb-1 h-9 text-xs' : 'mb-1.5 h-9 text-xs',
+                buttonColors('primary'),
                 busy ? 'cursor-wait' : 'disabled:cursor-not-allowed disabled:border-disabled-fill disabled:bg-disabled-fill disabled:text-on-disabled',
               )}
             >
               {busy ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Checking the data…
+                  <Loader2 className={cx('animate-spin', compact ? 'h-3.5 w-3.5' : 'h-4 w-4')} aria-hidden /> Checking the data…
                 </>
               ) : (
                 <>
@@ -497,7 +586,7 @@ export function AskChat({
           </div>
           <FieldError prefix="ask" field="question" message={tooShort ? `Ask a question of at least ${QUESTION_MIN} characters.` : null} alert />
           {/* A keyboard's instruction, so it follows the device (a computer), not the widget's width. */}
-          <p id="ask-hint" className="mt-2 hidden text-xs text-muted sm:block">
+          <p id="ask-hint" className={cx('hidden text-xs text-muted sm:block', chat ? 'mt-1.5' : 'mt-2')}>
             Enter to ask · Shift+Enter for a new line
           </p>
         </form>
@@ -506,14 +595,13 @@ export function AskChat({
         </p>
       </section>
 
-      <div className={cx('min-w-0 @min-[64rem]/ask:sticky @min-[64rem]/ask:top-6 @min-[64rem]/ask:col-start-1 @min-[64rem]/ask:row-start-2 @min-[64rem]/ask:self-start', compact && 'pb-8')}>
+      <div className={cx('min-w-0 @min-[64rem]/ask:sticky @min-[64rem]/ask:top-6 @min-[64rem]/ask:col-start-1 @min-[64rem]/ask:row-start-2 @min-[64rem]/ask:self-start', chat && 'hidden')}>
         {started && (
           <div className="mb-8 hidden @min-[64rem]/ask:block">
             <NewConversation onClick={startOver} busy={busy} />
           </div>
         )}
-        <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} />
-        <Conversations state={conversations} openId={conversationId} busy={busy} />
+        {starters(false)}
       </div>
     </div>
   )
@@ -521,9 +609,10 @@ export function AskChat({
 
 // ---------------------------------------------------------------- page-level states
 
-function NewConversation({ onClick, busy }: { onClick: () => void; busy: boolean }) {
+/** New conversation: a secondary button, or in a chat a quiet text button, lined up with the title above it. */
+function NewConversation({ onClick, busy, quiet = false }: { onClick: () => void; busy: boolean; quiet?: boolean }) {
   return (
-    <Button variant="secondary" size="sm" onClick={onClick} disabled={busy}>
+    <Button variant={quiet ? 'ghost' : 'secondary'} size="sm" onClick={onClick} disabled={busy} className={quiet ? '-ml-3' : undefined}>
       <Plus className="h-4 w-4" aria-hidden /> New conversation
     </Button>
   )
@@ -534,15 +623,17 @@ function Suggestions({
   asked,
   onAsk,
   busy,
+  chat,
 }: {
   state: ReturnType<typeof useApi<{ suggestions: string[] }>>
   asked: Set<string>
   onAsk: (q: string) => void
   busy: boolean
+  chat: boolean
 }) {
   return (
     <section aria-label="Suggested questions">
-      <h2 className="mb-3 font-serif text-xl font-semibold leading-tight text-ink">Suggested questions</h2>
+      <h2 className={chat ? 'mb-2 font-sans text-xs font-semibold text-muted' : 'mb-3 font-serif text-xl font-semibold leading-tight text-ink'}>Suggested questions</h2>
       {state.error ? (
         <ErrorState error={state.error} onRetry={state.reload} />
       ) : state.loading && !state.data ? (
@@ -560,7 +651,7 @@ function Suggestions({
                   type="button"
                   onClick={() => onAsk(q)}
                   disabled={busy}
-                  className="flex w-full gap-3 pr-3 text-left text-sm leading-snug text-ink transition-colors not-disabled:hover:bg-surface active:bg-surface disabled:cursor-not-allowed disabled:text-on-disabled"
+                  className="flex w-full gap-3 pr-3 text-left text-sm leading-snug text-ink transition-colors not-disabled:hover:bg-surface not-disabled:active:bg-surface disabled:cursor-not-allowed disabled:text-on-disabled"
                 >
                   {/* Gallup's list rule instead of number badges: teal once asked in this conversation. */}
                   <span aria-hidden className={cx('shrink-0 border-l-3', done ? 'border-brand' : 'border-line')} />
@@ -580,15 +671,28 @@ function Suggestions({
  * Each is a link to its address (/ask?c=), which the widget opens in place (D165); it opens in a new tab or another
  * browser too. While a question is being answered they wait, dimmed, as the buttons they replace did.
  */
-function Conversations({ state, openId, busy }: { state: ReturnType<typeof useApi<ConversationsDto>>; openId: string | null; busy: boolean }) {
-  const [showAll, setShowAll] = useState(false)
+function Conversations({
+  state,
+  openId,
+  busy,
+  chat,
+  showAll,
+  onShowAll,
+}: {
+  state: ReturnType<typeof useApi<ConversationsDto>>
+  openId: string | null
+  busy: boolean
+  chat: boolean
+  showAll: boolean
+  onShowAll: (showAll: boolean) => void
+}) {
   const all = state.data?.conversations ?? []
   // Until there is one to reopen (or while the first list loads), the section stays out of the way.
   if (!state.error && !all.length) return null
   const shown = showAll ? all : all.slice(0, CONVERSATION_LIMIT)
   return (
-    <section aria-label="Your conversations" className="mt-8">
-      <h2 className="mb-3 font-serif text-xl font-semibold leading-tight text-ink">Your conversations</h2>
+    <section aria-label="Your conversations" className={chat ? undefined : 'mt-8'}>
+      <h2 className={chat ? 'mb-2 font-sans text-xs font-semibold text-muted' : 'mb-3 font-serif text-xl font-semibold leading-tight text-ink'}>Your conversations</h2>
       {state.error ? (
         <ErrorState error={state.error} onRetry={state.reload} />
       ) : (
@@ -619,7 +723,7 @@ function Conversations({ state, openId, busy }: { state: ReturnType<typeof useAp
             })}
           </ul>
           {all.length > CONVERSATION_LIMIT && (
-            <Button variant="ghost" size="sm" className="mt-1" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
+            <Button variant="ghost" size="sm" className="mt-1" onClick={() => onShowAll(!showAll)} aria-expanded={showAll}>
               {showAll ? 'Show fewer' : `Show ${all.length - CONVERSATION_LIMIT} more`}
               <ChevronDown className={showAll ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
             </Button>
@@ -669,7 +773,7 @@ function AskError({ message }: { message: string }) {
 function UserBubble({ text }: { text: string }) {
   return (
     <div className="flex justify-end">
-      <p className="max-w-[85%] whitespace-pre-line break-words bg-surface px-4 py-3 text-base leading-relaxed text-ink @min-[40rem]/ask:max-w-[75%]">{text}</p>
+      <p className="max-w-[85%] whitespace-pre-line break-words bg-surface px-4 py-3 text-base leading-relaxed text-ink @min-[40rem]/ask:max-w-[75%] @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{text}</p>
     </div>
   )
 }
@@ -720,7 +824,7 @@ const AnswerView = memo(function AnswerView({ answer }: { answer: AnswerDto }) {
   const withheld = answer.checkStatus === 'withheld'
   return (
     <div className="space-y-4">
-      {answer.restatement && <p className="break-words text-sm leading-snug text-muted">{answer.restatement}</p>}
+      {answer.restatement && <p className="break-words text-sm leading-snug text-muted @max-[40rem]/ask:text-xs @max-[40rem]/ask:leading-normal">{answer.restatement}</p>}
       {withheld ? (
         <WithheldNotice notes={notes} />
       ) : (
@@ -777,14 +881,14 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
     <>
       {showExplanation && (
         <div>
-          <p className="max-w-2xl break-words text-base leading-relaxed text-ink">{wholeDates(answer.explanation ?? '')}</p>
+          <p className="max-w-2xl break-words text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{wholeDates(answer.explanation ?? '')}</p>
           {several && <p className="mt-1 text-xs text-muted">{explanationSourceLabel(answer.explanationSource)}</p>}
         </div>
       )}
       {answer.clarifyingQuestion && (
-        <div className="border-l-3 border-brand bg-brand-tint px-5 py-4">
+        <div className="border-l-3 border-brand bg-brand-tint px-5 py-4 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3">
           <p className="text-xs font-semibold text-muted">One question first</p>
-          <p className="mt-1 font-serif text-xl font-semibold leading-snug text-ink">{answer.clarifyingQuestion}</p>
+          <p className="mt-1 font-serif text-xl font-semibold leading-snug text-ink @max-[40rem]/ask:text-lg">{answer.clarifyingQuestion}</p>
           <p className="mt-1 text-sm text-ink-soft">Type your answer in the question box below.</p>
         </div>
       )}
@@ -804,10 +908,10 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
       {answer.decline && (
         // A rule-only note, so ImpactLoop's reply does not read like the asker's gray question.
         <div className="border-l-3 border-subtle py-1 pl-4 @min-[40rem]/ask:pl-5">
-          <p className="text-base font-semibold text-ink">Why ImpactLoop does not answer this</p>
-          <p className="mt-1 max-w-2xl text-base leading-relaxed text-ink">{answer.decline.reason}</p>
-          <p className="mt-3 text-base font-semibold text-ink">What you can ask instead</p>
-          <p className="mt-1 max-w-2xl text-base leading-relaxed text-ink">{answer.decline.alternative}</p>
+          <p className="text-base font-semibold text-ink @max-[40rem]/ask:text-sm">Why ImpactLoop does not answer this</p>
+          <p className="mt-1 max-w-2xl text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{answer.decline.reason}</p>
+          <p className="mt-3 text-base font-semibold text-ink @max-[40rem]/ask:text-sm">What you can ask instead</p>
+          <p className="mt-1 max-w-2xl text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{answer.decline.alternative}</p>
         </div>
       )}
     </>
@@ -815,6 +919,15 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
 }
 
 // ---------------------------------------------------------------- verdict and completion answers
+
+/**
+ * In a narrow window (the small window, a phone) an answer's parts sit on the open chat column instead of in boxes inside
+ * the window's own frame (D168), each under Gallup's 3 px ink rule, as its key figures are: a team's result block starts
+ * with it (its card then has no frame), and a chart or summary card becomes the rule and white space.
+ */
+const NARROW_RULE = '@max-[40rem]/ask:border-t-3 @max-[40rem]/ask:border-ink @max-[40rem]/ask:pt-3'
+const NARROW_RULED_CARD = '@max-[40rem]/ask:border-x-0 @max-[40rem]/ask:border-b-0 @max-[40rem]/ask:border-t-3 @max-[40rem]/ask:border-ink @max-[40rem]/ask:px-0 @max-[40rem]/ask:pt-3 @max-[40rem]/ask:pb-0'
+const NARROW_FLAT_CARD = '@max-[40rem]/ask:border-0 @max-[40rem]/ask:p-0'
 
 function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer: AnswerDto; single?: boolean }) {
   const { user, meta } = useAuth()
@@ -836,7 +949,7 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
   if (v.discussion) details.push({ key: 'discussion', title: 'Discussion questions', body: <DiscussionQuestions discussion={v.discussion} reviewQuestions={meta.reviewQuestions} notice={meta.gallupNotice} /> })
 
   return (
-    <section aria-label={`${v.typeLabel} on ${v.teamName}`} className="space-y-4">
+    <section aria-label={`${v.typeLabel} on ${v.teamName}`} className={cx('space-y-4', NARROW_RULE)}>
       {single ? (
         <>
           <p className="text-xs font-semibold text-muted">
@@ -846,10 +959,10 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
           <VerdictCard a={hidden ? { ...a, missing: [] } : a} source={answer.explanationSource} />
         </>
       ) : (
-        <Card className="px-4 py-4 @min-[40rem]/ask:px-5">
+        <Card className={cx('px-4 py-4 @min-[40rem]/ask:px-5', NARROW_FLAT_CARD)}>
           <div className="flex flex-wrap items-start justify-between gap-2">
             {/* A heading, as a single answer's verdict is, so heading navigation moves from one team's result to the next. */}
-            <h2 className="font-serif text-xl font-semibold leading-snug text-ink">
+            <h2 className="font-serif text-xl font-semibold leading-snug text-ink @max-[40rem]/ask:text-lg">
               {v.teamName} · {v.typeLabel}
             </h2>
             {/* Long state labels (for example under reviewer modes) wrap instead of overflowing a phone screen. */}
@@ -978,9 +1091,9 @@ function TrendBlock({ trend }: { trend: NonNullable<AnswerDto['trend']> }) {
       />
     )
   return (
-    <Card className="p-4 @min-[40rem]/ask:p-5">
+    <Card className={cx('p-4 @min-[40rem]/ask:p-5', NARROW_RULED_CARD)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="text-base font-bold text-ink">
+        <p className="text-base font-bold text-ink @max-[40rem]/ask:text-sm">
           {trend.teamName} · {title}
         </p>
         <p className="tabular text-sm text-ink-soft">
@@ -1002,8 +1115,8 @@ function PlaybookBlock({ pb, focusChoice }: { pb: NonNullable<AnswerDto['playboo
   const outcome = pb.outcome === 'all' ? 'all intended outcomes' : (OUTCOMES.find((o) => o.id === pb.outcome)?.intendedOutcome.toLowerCase() ?? pb.outcome)
   const bars = pb.cells.filter((c) => !c.suppressed).map((c) => ({ name: `${c.type} · ${c.function}`, ...c.counts }))
   return (
-    <Card className="p-4 @min-[40rem]/ask:p-5">
-      <p className="text-base font-bold text-ink">Playbook verdict counts by type · {outcome}</p>
+    <Card className={cx('p-4 @min-[40rem]/ask:p-5', NARROW_RULED_CARD)}>
+      <p className="text-base font-bold text-ink @max-[40rem]/ask:text-sm">Playbook verdict counts by type · {outcome}</p>
       {bars.length ? (
         <div className="mt-3">
           <VerdictBars data={bars} height={Math.max(140, bars.length * 52)} label={`Playbook verdict counts by type · ${outcome}`} />
@@ -1026,7 +1139,7 @@ function SummaryBlock({ summary }: { summary: NonNullable<AnswerDto['summary']> 
   const few = `fewer than ${PLAYBOOK_MIN} teams`
   const units = f.units.length ? new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(f.units) : null
   return (
-    <Card className="p-4 @min-[40rem]/ask:p-5">
+    <Card className={cx('p-4 @min-[40rem]/ask:p-5', NARROW_RULED_CARD)}>
       <p className="text-xs font-semibold text-muted">
         {f.quarterLabel}
         {units ? ` · ${units}` : ''}

@@ -1,5 +1,5 @@
-// The app's clock (UX-04, D23): every date a screen shows follows the synthetic current date in the header, not the real
-// one: the last sign-in, change history, notices, a summary's request and approval, and the load history. Audit logs,
+// The app's clock (UX-04, D23): every date a screen shows follows the app's synthetic current date, not the real one:
+// the last sign-in, change history, notices, a summary's request and approval, and the load history. Audit logs,
 // success-metric events, notice read times and test reports keep the real clock. Scripted model only.
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

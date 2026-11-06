@@ -1,11 +1,9 @@
 // Every screen for every role loads from the API without console errors or failed requests, names itself in
-// the browser title (WCAG 2.4.2), labels the data synthetic and shows the current date (FR-26); the phone
-// screens fit a 390 px viewport (PRD Screens and devices). Ask's screen is the Ask widget, which /ask opens over the
-// role's home, expanded on a computer and full screen on a phone (D165).
+// the browser title (WCAG 2.4.2) and labels the data synthetic (FR-26; the owner took the current date out of the top
+// bar, D167); the phone screens fit a 390 px viewport (PRD Screens and devices). Ask's screen is the Ask widget, which
+// /ask opens over the role's home, expanded on a computer and full screen on a phone (D165).
 import type { Locator, Page } from '@playwright/test'
-import { CURRENT_DATE } from '../../server/data/generator'
 import { ROLE_SCREENS } from '../../shared/access'
-import { formatDate } from '../../shared/dates'
 import { ACCOUNT, BELL, expect, signIn, signOut, test } from './fixtures'
 import { serveDraftSummary } from './helpers'
 
@@ -54,9 +52,6 @@ async function expectScreen(page: Page, path: string) {
   await expect(page, path).toHaveTitle(`${TITLES[path]} · ImpactLoop`)
   await expect(page.getByRole('heading', { level: 1 }).first(), path).toBeVisible()
   await expect(page.getByText('Synthetic data', { exact: true }).first(), path).toBeVisible()
-  // The current date shows on every screen and size; phones drop only its label (still read by screen readers).
-  await expect(page.locator('span', { hasText: 'Current date:' }).first(), path).toBeVisible()
-  await expect(page.getByText(formatDate(CURRENT_DATE), { exact: true }).first(), path).toBeVisible()
   // Closed disclosures load their content when opened, so only visible loading states count.
   await expect(page.getByText(/^Loading/).filter({ visible: true }), path).toHaveCount(0)
   await expect(page.getByText(/Something went wrong/i), path).toHaveCount(0)
@@ -167,16 +162,17 @@ test.describe('phone width', () => {
     }
   })
 
-  test('/ask puts the question box on the first screen, before the suggested questions', async ({ page }) => {
+  test('/ask docks the question box at the foot of the first screen, under the greeting and the suggested questions (D168)', async ({ page }) => {
     await signIn(page, 'sam')
     await expectScreen(page, '/ask')
     const box = (await page.getByLabel('Your question').boundingBox())!
     expect(box.y + box.height, 'the question box ends below the first screen').toBeLessThanOrEqual(844)
+    expect(box.y + box.height, 'the question box sits at the screen’s foot').toBeGreaterThan(844 - 120)
     const suggestions = (await page.getByRole('region', { name: 'Suggested questions' }).boundingBox())!
-    expect(suggestions.y, 'the suggested questions come after the question box').toBeGreaterThan(box.y + box.height)
+    expect(suggestions.y, 'the suggested questions come before the question box').toBeLessThan(box.y)
   })
 
-  test('the main navigation reaches every screen, and the synthetic label and date stay readable', async ({ page }) => {
+  test('the main navigation reaches every screen, and the synthetic label stays readable', async ({ page }) => {
     // The HR business partner has the longest navigation (six items: Ask is the Ask widget, D165).
     await signIn(page, 'jordan')
     await page.goto('/summary')
@@ -192,10 +188,7 @@ test.describe('phone width', () => {
     await nav.hover()
     await page.mouse.wheel(-2000, 0)
     await expect(nav.getByRole('link', { name: 'Home', exact: true })).toBeInViewport({ ratio: 1 })
-    const chip = (await page.getByText('Synthetic data', { exact: true }).boundingBox())!
-    const date = (await page.getByText(formatDate(CURRENT_DATE), { exact: true }).boundingBox())!
-    const apart = chip.x + chip.width <= date.x || date.x + date.width <= chip.x || chip.y + chip.height <= date.y || date.y + date.height <= chip.y
-    expect(apart, 'the synthetic label and the current date overlap').toBe(true)
+    await expect(page.getByText('Synthetic data', { exact: true })).toBeInViewport({ ratio: 1 })
     const help = (await page.getByRole('link', { name: 'Help' }).boundingBox())!
     expect(Math.min(help.width, help.height), 'Help is under 24 by 24 px').toBeGreaterThanOrEqual(24)
   })

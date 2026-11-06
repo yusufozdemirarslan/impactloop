@@ -6,13 +6,13 @@
 // address: /ask and its old links open it.
 import { Component, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ErrorInfo, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
 import { Link, useLocation } from 'react-router'
-import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, Calendar, CircleHelp, Maximize2, Minimize2, Move, RotateCcw, X } from 'lucide-react'
+import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, CircleHelp, Maximize2, Minimize2, Move, RotateCcw, X } from 'lucide-react'
 import { useAuth } from '../layout/AuthContext'
 import { FooterContent } from '../layout/FooterContent'
 import { FLAT_SYMBOL_SRC, SYMBOL_SRC } from '../layout/Logo'
 import { cx, Eyebrow } from '../ui/primitives'
 import { setToastAvoid, ToastScope } from '../ui/Toast'
-import { formatDate } from '../../lib/format'
+import { useDemoBar } from '../../lib/demoBar'
 import { useMediaQuery } from '../../lib/media'
 import { UnsavedScopeProvider } from '../../lib/unsaved'
 import { AskChat, type AskChatHandle, type AskRequest, type AskView } from './AskChat'
@@ -28,10 +28,10 @@ const EDGE = 24
 const EDGE_PHONE = 16
 /** How far Move up and Move down step. */
 const STEP = 96
-/** The gap kept below the page's header (the utility bar and the sticky nav, --chrome-top). */
-const GAP = 12
-/** The compact window's tallest, and the shortest it gets when the launcher sits high (both in px). */
-const WINDOW_MAX = 720
+/** The gap kept below the page's header (the demo bar or its tab, and the sticky nav: --chrome-top). */
+const GAP = 24
+/** The compact window's tallest, a chat window's height, and the shortest it gets when the launcher sits high (both in px). */
+const WINDOW_MAX = 640
 const WINDOW_MIN = 440
 
 type Side = 'left' | 'right'
@@ -82,6 +82,9 @@ function pickerOpen(t: EventTarget | null) {
     return false
   }
 }
+/** The views that read as a chat (D168): the small window, and the full screen on a phone. */
+const isChat = (view: AskView, phone: boolean) => view === 'compact' || (view === 'full' && phone)
+
 /** Focus on the page's title, as after a page change (A11Y-01): the title holds focus only until it loses it. */
 function focusPageTitle() {
   const title = document.querySelector<HTMLElement>('main h1')
@@ -111,6 +114,8 @@ interface Internal {
   lastView: AskView
   roomy: boolean
   wide: boolean
+  /** Under 640 px wide: the full screen is a phone's, which reads as a chat (D168). */
+  phone: boolean
   edge: number
   placement: Placement
   moved: boolean
@@ -499,6 +504,7 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
     lastView: lastView.current,
     roomy,
     wide,
+    phone,
     edge,
     placement,
     moved: stored !== null,
@@ -693,6 +699,8 @@ function Panel() {
   const { shown } = w
   const compact = shown === 'compact'
   const covering = shown === 'expanded' || shown === 'full'
+  const view = shown === 'closed' ? w.lastView : shown
+  const chat = isChat(view, w.phone)
   // The compact window sits where the launcher sits: its bottom at the launcher's, below the header. Placed high, it is
   // shorter, down to a floor, under which it stays as near the launcher as the header allows.
   const room = `(100dvh - var(--chrome-top, 90px) - ${GAP}px)`
@@ -721,8 +729,13 @@ function Panel() {
       }}
       onClick={w.onDialogClick}
       className={cx(
-        '@container/ask fixed flex flex-col bg-canvas outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
-        compact ? 'no-print z-20 rounded-sm border border-line shadow-pop' : 'inset-0 z-40 print:static print:inset-auto print:z-auto print:block',
+        // The dialog's own focus ring, as the window takes focus on a touch screen: outside the small window's frame, on the
+        // page, and inside a covering view, which fills the window.
+        '@container/ask fixed flex flex-col bg-canvas focus-visible:outline-2 focus-visible:outline-focus',
+        compact ? 'focus-visible:outline-offset-2' : 'focus-visible:-outline-offset-2',
+        // The small window's frame (D168): 4 px corners the navy bar follows, the hairline that edges it over a navy band,
+        // and the floating window's lift.
+        compact ? 'no-print z-20 overflow-hidden rounded-md border border-line shadow-float' : 'inset-0 z-40 print:static print:inset-auto print:z-auto print:block',
       )}
       style={style}
     >
@@ -734,14 +747,19 @@ function Panel() {
             <div
               ref={w.scrollerRef}
               onScroll={w.noteScroll}
-              className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] pointer-fine:[scrollbar-width:thin] pointer-fine:[scrollbar-color:var(--color-line-strong)_transparent] print:overflow-visible"
+              className={cx(
+                'min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] pointer-fine:[scrollbar-width:thin] pointer-fine:[scrollbar-color:var(--color-line-strong)_transparent] print:overflow-visible',
+                // A chat keeps its turns in place itself while the starters above them load (AskChat).
+                chat && '[overflow-anchor:none]',
+              )}
             >
               {/* Input typed here belongs to the widget, which keeps it across pages: only leaving the app asks first. */}
               <UnsavedScopeProvider value="widget">
-                <AskChat ref={w.chatRef} view={shown === 'closed' ? w.lastView : shown} visit={w.visit} request={w.request} scroller={w.scrollerRef} onAnswer={w.markAnswer} />
+                <AskChat ref={w.chatRef} view={view} chat={chat} visit={w.visit} request={w.request} scroller={w.scrollerRef} onAnswer={w.markAnswer} />
               </UnsavedScopeProvider>
-              {/* The views that cover the page end as the page did, with the footer's statement and Gallup's notice. */}
-              {covering && (
+              {/* A covering view ends as the page did, with the footer's statement and Gallup's notice; a phone's full screen
+                  has them inside the chat, ahead of the docked question box (AskChat). */}
+              {covering && !chat && (
                 <div className="border-t-4 border-brand bg-canvas text-ink-soft">
                   <div className="mx-auto w-full max-w-page px-6 py-10 @min-[80rem]/ask:px-0">
                     <FooterContent />
@@ -756,18 +774,19 @@ function Panel() {
   )
 }
 
-/** The covering views hide the utility bar, so they show its synthetic-data label, the current date (FR-26) and Help. */
+/**
+ * The covering views hide the demo bar, so they show its synthetic-data label (FR-26) and Help, while the reader keeps
+ * the bar shown; hidden, the strip goes with it (D167).
+ */
 function Strip() {
-  const { meta } = useAuth()
+  const { shown } = useDemoBar()
+  if (!shown) return null
   return (
     <div className="shrink-0 border-b border-line bg-canvas text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
       <div className="mx-auto flex min-h-9 w-full max-w-page flex-wrap items-center gap-x-4 gap-y-1.5 px-6 py-1.5 @min-[80rem]/ask:px-0">
         <span className="shrink-0 rounded-sm border border-ink-soft px-1.5 py-px text-ink">Synthetic data</span>
-        <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-          <Calendar className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Current date:</span> <span className="text-ink">{formatDate(meta.currentDate)}</span>
-        </span>
-        {/* As in the utility bar: the Library, where a page change leaves Ask's covering view beside it. */}
-        <Link to="/library" className="inline-flex min-h-6 shrink-0 items-center gap-1.5 border-l border-line pl-4 text-ink-soft no-underline hover:text-ink hover:no-underline active:text-ink">
+        {/* As in the demo bar: the Library, where a page change leaves Ask's covering view beside it. */}
+        <Link to="/library" className="ml-auto inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 text-ink no-underline hover:text-brand-strong hover:no-underline active:text-brand-strong">
           <CircleHelp className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Help</span>
         </Link>
       </div>
@@ -775,33 +794,43 @@ function Strip() {
   )
 }
 
-const iconButton = 'flex size-9 shrink-0 items-center justify-center rounded-sm text-ink transition-colors hover:bg-surface active:bg-surface aria-expanded:bg-surface print:hidden'
+/** The bar's icon buttons: white on the navy bar of the chat views, with the white focus ring (the focus blue is 2.2:1 on navy). */
+const iconButton = (navy: boolean) =>
+  cx(
+    'flex size-9 shrink-0 items-center justify-center rounded-sm transition-colors print:hidden',
+    navy ? 'text-on-dark hover:bg-brand-deep-hover active:bg-brand-deep-active aria-expanded:bg-brand-deep-hover focus-visible:outline-focus-on-dark' : 'text-ink hover:bg-surface active:bg-surface aria-expanded:bg-surface',
+  )
 
-/** The window's bar: the symbol and "Ask ImpactLoop" (the dialog's name), then Move, Expand or Collapse, and Close. */
+/**
+ * The window's bar: the symbol and "Ask ImpactLoop" (the dialog's name), then Move, Expand or Collapse, and Close. The small
+ * window and the full screen carry the launcher's navy with its flat symbol, so the two read as one (D168); the expanded
+ * view keeps the page's white bar.
+ */
 function Bar({ outlet }: { outlet: ReactNode }) {
   const w = useContext(InternalContext)!
   const covering = w.shown === 'expanded' || w.shown === 'full'
   const expanded = w.shown === 'expanded'
+  const navy = w.shown !== 'closed' && isChat(w.shown, w.phone)
   return (
-    <div className={cx('relative z-10 shrink-0 border-b border-line bg-canvas', covering && 'shadow-pop')}>
+    <div className={cx('relative z-10 shrink-0 border-b', navy ? 'border-brand-deep bg-brand-deep' : 'border-line bg-canvas', covering && 'shadow-pop')}>
       <div className={cx('flex items-center gap-1', covering ? 'mx-auto h-14 w-full max-w-page px-6 @min-[40rem]/ask:h-13 @min-[80rem]/ask:px-0' : 'h-13 pl-4 pr-2')}>
-        <img src={SYMBOL_SRC} alt="" width={1008} height={500} className="block h-auto w-12 shrink-0" />
-        <Eyebrow tone="brand" id="ask-widget-title" className="ml-2 min-w-0 flex-1 truncate">
+        <img src={navy ? FLAT_SYMBOL_SRC : SYMBOL_SRC} alt="" width={1008} height={500} className="block h-auto w-12 shrink-0" />
+        <Eyebrow tone={navy ? 'muted' : 'brand'} id="ask-widget-title" className={cx('ml-2 min-w-0 flex-1 truncate', navy && '!text-on-dark')}>
           Ask ImpactLoop
         </Eyebrow>
         {!expanded && <MoveMenu />}
         {/* One button that flips between Expand and Collapse, so focus stays on it. */}
         {w.roomy && (
-          <button type="button" onClick={w.toggleExpanded} aria-label={expanded ? 'Collapse' : 'Expand'} title={expanded ? 'Collapse' : 'Expand'} className={iconButton}>
+          <button type="button" onClick={w.toggleExpanded} aria-label={expanded ? 'Collapse' : 'Expand'} title={expanded ? 'Collapse' : 'Expand'} className={iconButton(navy)}>
             {expanded ? <Minimize2 className="size-4.5" aria-hidden /> : <Maximize2 className="size-4.5" aria-hidden />}
           </button>
         )}
-        <button type="button" onClick={() => w.close(true)} aria-label="Close" title="Close" className={iconButton}>
+        <button type="button" onClick={() => w.close(true)} aria-label="Close" title="Close" className={iconButton(navy)}>
           <X className="size-4.5" aria-hidden />
         </button>
       </div>
       {/* Ask's toasts hang below the bar, over the top of the conversation, never over the question box. */}
-      <div className="pointer-events-none absolute inset-x-0 top-full flex justify-center px-4 pt-2">{outlet}</div>
+      <div className="pointer-events-none absolute inset-x-0 top-full flex justify-center px-4 pt-3">{outlet}</div>
     </div>
   )
 }
@@ -844,7 +873,7 @@ function MoveMenu() {
     setOpen(false)
     button.current?.focus()
   }
-  const item = 'flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-left text-sm text-ink transition-colors hover:bg-surface active:bg-surface disabled:cursor-not-allowed disabled:text-on-disabled disabled:hover:bg-transparent'
+  const item = 'flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-left text-sm text-ink transition-colors not-disabled:hover:bg-surface not-disabled:active:bg-surface disabled:cursor-not-allowed disabled:text-on-disabled [&:disabled_svg]:text-on-disabled'
   return (
     <div
       ref={ref}
@@ -853,7 +882,7 @@ function MoveMenu() {
         if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false)
       }}
     >
-      <button ref={button} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Move" title="Move" className={iconButton}>
+      <button ref={button} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Move" title="Move" className={iconButton(w.shown !== 'closed' && isChat(w.shown, w.phone))}>
         <Move className="size-4.5" aria-hidden />
       </button>
       {open && (

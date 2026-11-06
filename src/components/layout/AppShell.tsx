@@ -1,18 +1,19 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode, type RefObject } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
-import { Bell, Calendar, ChevronDown, CircleHelp, Plus } from 'lucide-react'
-import { HOME_PATH, noticeTarget, pageTitle, SCREEN_NAMES, screenForPath, type Screen } from '../../../shared/access'
+import { Bell, ChevronDown, ChevronUp, CircleHelp, Plus } from 'lucide-react'
+import { HOME_PATH, noticeTarget, pageTitle, SCREEN_NAMES, type Screen } from '../../../shared/access'
 import type { NotificationsDto, Role } from '../../types'
 import { ROLE_LABELS } from '../../types'
 import { api, ApiError, useApi } from '../../lib/api'
-import { formatDate, formatShortDate, plural } from '../../lib/format'
+import { formatShortDate, plural } from '../../lib/format'
+import { DemoBarProvider, useDemoBar } from '../../lib/demoBar'
 import { cancelLeave, confirmLeave } from '../../lib/unsaved'
 import { wholeDates } from '../../lib/wholeDates'
 import { useAuth } from './AuthContext'
 import { FooterContent } from './FooterContent'
 import { Wordmark } from './Logo'
 import { AskWidgetProvider, AskWidgetSlot, useAskWidget } from '../ask/AskWidget'
-import { Container, cx, useEdgeFade, useFocusHandoff } from '../ui/primitives'
+import { buttonColors, Container, cx, useEdgeFade, useFocusHandoff } from '../ui/primitives'
 import { ErrorState, LoadingState } from '../ui/states'
 import { useToast } from '../ui/Toast'
 
@@ -61,8 +62,9 @@ function RoleSwitch() {
   }
   return (
     // If the select and "Switch" don't fit side by side on a narrow phone, "Switch" wraps below rather than widening the page.
+    // Below 640 px it always takes a row of its own, so the demo bar's hide arrow keeps the first row's end (D167).
     <div
-      className="inline-flex max-w-full shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 lg:border-l lg:border-line lg:pl-5"
+      className="inline-flex max-w-full shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 max-sm:basis-full lg:border-l lg:border-line lg:pl-5"
       onKeyDown={(e) => {
         // Escape keeps the current role; the key is the role switch's, so the Ask widget leaves it alone.
         if (e.key !== 'Escape' || busy || choice === user.role) return
@@ -93,7 +95,7 @@ function RoleSwitch() {
           type="button"
           onClick={apply}
           disabled={busy}
-          className="h-6 rounded-sm border border-brand bg-brand px-2 font-medium text-on-primary transition-colors hover:border-primary-hover hover:bg-primary-hover active:border-primary-active active:bg-primary-active disabled:cursor-not-allowed disabled:border-disabled-fill disabled:bg-disabled-fill disabled:text-on-disabled"
+          className={cx('h-6 rounded-sm border px-2 font-medium transition-colors disabled:cursor-not-allowed disabled:border-disabled-fill disabled:bg-disabled-fill disabled:text-on-disabled', buttonColors('primary'))}
         >
           Switch
         </button>
@@ -102,30 +104,36 @@ function RoleSwitch() {
   )
 }
 
-function UtilityBar() {
+/** The icon buttons that hide the demo bar and bring it back: the light gray of the header's other icon buttons. */
+const demoBarToggle = 'flex items-center justify-center rounded-sm text-ink-soft transition-colors hover:bg-surface hover:text-ink active:bg-surface active:text-ink'
+/** The tab's height: while the bar is hidden it hangs below the header, and the Ask widget keeps clear of it too. */
+const DEMO_TAB_HEIGHT = 24
+
+/**
+ * Gallup's utility bar, ImpactLoop's demo bar (D167): the workspace, the synthetic-data label, Help and the demo role,
+ * ending with the arrow that hides it. The owner took the current date out of it.
+ */
+function UtilityBar({ hideRef, onHide }: { hideRef: RefObject<HTMLButtonElement | null>; onHide: () => void }) {
   const { meta, user } = useAuth()
   const { pathname } = useLocation()
-  const covering = !!useAskWidget()?.covering
   // Library is reached through Help for these roles, so Help is the current page there, in color and for screen readers.
   const helpCurrent = pathname.startsWith('/library') && (user.role === 'hrbp' || user.role === 'manager')
   return (
-    // Gallup's utility bar: white, small tracked capitals, items set apart by thin rules from sm up.
-    <div inert={covering} className="no-print border-b border-line bg-canvas text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
-      {/* Below lg the bar wraps instead of overlapping: phones drop the workspace name, never the synthetic label or the date. */}
-      <Container className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1.5 py-1.5 sm:gap-x-5 lg:flex-nowrap lg:py-0">
+    // White, small tracked capitals, items set apart by thin rules from lg up.
+    <div id="demo-bar" className="border-b border-line bg-canvas text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
+      {/* Below lg the bar wraps instead of overlapping: phones drop the workspace name, never the synthetic label. */}
+      <Container className="relative flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1.5 py-1.5 sm:gap-x-5 lg:flex-nowrap lg:py-0">
         <div className="flex min-w-0 items-center gap-3">
           <span className="hidden truncate text-ink md:inline">{meta.workspace}</span>
           <span className="shrink-0 rounded-sm border border-ink-soft px-1.5 py-px text-ink">Synthetic data</span>
         </div>
-        {/* Every screen shows the current date, phones included (PRD Screens and devices). */}
-        <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-          <Calendar className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Current date:</span> <span className="text-ink">{formatDate(meta.currentDate)}</span>
-        </span>
         <Link
           to="/library"
           aria-current={helpCurrent ? 'page' : undefined}
           className={cx(
-            'inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 no-underline hover:text-brand-strong hover:no-underline active:text-brand-strong lg:border-l lg:border-line lg:pl-5',
+            // On phones the hide arrow takes the first row's end, beside Help (max-sm:mr-10), so the role switch's second row
+            // keeps its room for Switch.
+            'ml-auto inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 no-underline hover:text-brand-strong hover:no-underline active:text-brand-strong max-sm:mr-10',
             helpCurrent ? 'text-brand-strong' : 'text-ink',
           )}
         >
@@ -133,7 +141,58 @@ function UtilityBar() {
         </Link>
         {/* A role chosen but not switched to is dropped when the page changes. */}
         {user.roles.length > 1 && <RoleSwitch key={pathname} />}
+        <span className="flex shrink-0 items-center max-sm:absolute max-sm:right-6 max-sm:top-1.5 lg:border-l lg:border-line lg:pl-3">
+          <button ref={hideRef} type="button" onClick={onHide} aria-expanded aria-controls="demo-bar" aria-label="Hide demo bar" title="Hide demo bar" className={cx(demoBarToggle, 'size-6')}>
+            <ChevronUp className="h-4 w-4" aria-hidden />
+          </button>
+        </span>
       </Container>
+    </div>
+  )
+}
+
+/**
+ * The demo bar's place above the header: the bar while it shows, or, while hidden, a tab that hangs from the header's
+ * right end and brings it back (D167). The tab belongs to the top of the page, scrolling away with it under the sticky
+ * header. Focus follows the reader's choice to the control that undoes it, as the one pressed is gone.
+ */
+function DemoBarPlace() {
+  const { shown, setShown } = useDemoBar()
+  const covering = !!useAskWidget()?.covering
+  const hideRef = useRef<HTMLButtonElement>(null)
+  const showRef = useRef<HTMLButtonElement>(null)
+  const toggled = useRef(false)
+  useLayoutEffect(() => {
+    if (!toggled.current) return
+    toggled.current = false
+    ;(shown ? hideRef : showRef).current?.focus()
+  }, [shown])
+  const toggle = (next: boolean) => {
+    toggled.current = true
+    setShown(next)
+  }
+  return (
+    <div inert={covering} className="no-print relative">
+      {shown ? (
+        <UtilityBar hideRef={hideRef} onHide={() => toggle(false)} />
+      ) : (
+        <div className="pointer-events-none absolute inset-x-0 top-(--header-height) z-20">
+          <Container className="flex justify-end">
+            <button
+              ref={showRef}
+              type="button"
+              onClick={() => toggle(true)}
+              aria-expanded={false}
+              aria-label="Show demo bar"
+              title="Show demo bar"
+              className={cx(demoBarToggle, 'pointer-events-auto w-10 rounded-t-none border border-t-0 border-line bg-canvas shadow-pop')}
+              style={{ height: DEMO_TAB_HEIGHT }}
+            >
+              <ChevronDown className="h-4 w-4" aria-hidden />
+            </button>
+          </Container>
+        </div>
+      )}
     </div>
   )
 }
@@ -271,64 +330,41 @@ function UserMenu() {
   )
 }
 
-/** Screens with a primary action of their own: saving a log, adding a menu option, requesting or approving a summary. */
-const OWN_PRIMARY: Screen[] = ['log', 'menu', 'summary']
-
-/** Set while the page on screen leads only home (useLeadsHome). */
-const LeadsHome = createContext<((on: boolean) => void) | null>(null)
-
-/**
- * Marks the page on screen as one whose one primary action leads home, as Page not found and Not available do, so the
- * header's Log shortcut steps back there. A detail page shows one in place of a record the server cannot show (E2E-04),
- * which its path alone does not tell.
- */
-export function useLeadsHome() {
-  const set = useContext(LeadsHome)
-  useLayoutEffect(() => {
-    set?.(true)
-    return () => set?.(false)
-  }, [set])
-}
-
-function TopNav({ leadsHome }: { leadsHome: boolean }) {
+function TopNav() {
   const { user } = useAuth()
   const { pathname } = useLocation()
+  const { shown: barShown } = useDemoBar()
   const headerRef = useRef<HTMLDivElement>(null)
   const navRef = useRef<HTMLElement>(null)
   // The page's scroll padding clears this header (global.css), whose height it measures: on a narrow phone the actions
   // take a row of their own, so focus brought into view would otherwise stop under the header (E2E-13).
-  // The Ask widget keeps clear of the whole header at the page's top, the utility bar above this nav included
-  // (--chrome-top, D165).
+  // The Ask widget keeps clear of the whole header at the page's top (--chrome-top, D165): the demo bar above this nav,
+  // or, while it is hidden, its tab below it (D167).
   useLayoutEffect(() => {
     const header = headerRef.current
     if (!header) return
     const root = document.documentElement
-    const utility = header.previousElementSibling instanceof HTMLElement ? header.previousElementSibling : null
+    const place = header.previousElementSibling instanceof HTMLElement ? header.previousElementSibling : null
     const measure = () => {
       root.style.setProperty('--header-height', `${header.offsetHeight}px`)
-      root.style.setProperty('--chrome-top', `${header.offsetHeight + (utility?.offsetHeight ?? 0)}px`)
+      root.style.setProperty('--chrome-top', `${header.offsetHeight + (place?.offsetHeight ?? 0) + (barShown ? 0 : DEMO_TAB_HEIGHT)}px`)
     }
     measure()
     const resized = new ResizeObserver(measure)
     resized.observe(header)
-    if (utility) resized.observe(utility)
+    if (place) resized.observe(place)
     return () => {
       resized.disconnect()
       root.style.removeProperty('--header-height')
       root.style.removeProperty('--chrome-top')
     }
-  }, [])
+  }, [barShown])
   // On phones the nav scrolls sideways; its edges fade where more items wait, as the tab rows do. Touch screens hide its
   // scrollbar; a mouse or trackpad (pointer: fine) gets a thin one, so a narrow desktop window can scroll it by dragging.
   // Firefox's Tab also stops on the scrolling nav itself: its ring is drawn inside it, at the screen's edges, and the
   // fade, which would hide it, steps aside meanwhile (E1).
   const [fade] = useEdgeFade(navRef)
-  // The header's Log shortcut steps back to the secondary style where the page has its own primary action, and on the
-  // not-found and not-available pages, whose one primary action leads home, so each screen keeps one primary action.
-  // While the Ask widget is open, its Ask button is the view's one solid action (D45, D165).
   const ask = useAskWidget()
-  const screen = screenForPath(pathname)
-  const quietLog = leadsHome || screen === null || !user.screens.includes(screen) || OWN_PRIMARY.includes(screen) || !!ask?.open
   // Library and Menu stay reachable through Help and in-page links, keeping the bar uncrowded.
   const compact = user.role === 'hrbp' || user.role === 'manager'
   const items = NAV.filter((n) => user.screens.includes(n.key) && !(compact && (n.key === 'menu' || n.key === 'library')))
@@ -371,14 +407,14 @@ function TopNav({ leadsHome }: { leadsHome: boolean }) {
         <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           <Notices />
           {user.screens.includes('log') && (
+            // Solid teal on every screen, whatever the page or the Ask widget shows, white only under the pointer and when
+            // pressed (D166, retiring D45's quiet shortcut).
             <NavLink
               to="/log"
               title="Log intervention"
               className={cx(
-                'ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-sm border border-brand px-2.5 text-xs font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline xl:px-3.5',
-                quietLog
-                  ? 'bg-canvas text-ink hover:bg-surface active:bg-surface'
-                  : 'bg-brand text-on-primary hover:border-primary-hover hover:bg-primary-hover active:border-primary-active active:bg-primary-active',
+                'ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-sm border px-2.5 text-xs font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline xl:px-3.5',
+                buttonColors('primary'),
               )}
             >
               <Plus className="h-4 w-4" aria-hidden /> <span className="hidden xl:inline">Log intervention</span>
@@ -466,9 +502,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   return (
     // The Ask widget, for the roles that ask (the Ask tab's roles until D165); nothing of it exists for the others.
-    <AskWidgetProvider enabled={user.screens.includes('ask')}>
-      <Shell>{children}</Shell>
-    </AskWidgetProvider>
+    <DemoBarProvider userId={user.id}>
+      <AskWidgetProvider enabled={user.screens.includes('ask')}>
+        <Shell>{children}</Shell>
+      </AskWidgetProvider>
+    </DemoBarProvider>
   )
 }
 
@@ -479,7 +517,6 @@ function Shell({ children }: { children: ReactNode }) {
   const main = useRef<HTMLElement>(null)
   // The path last shown: null before the first, whose focus stays as the browser gives it to a newly loaded page.
   const shown = useRef<string | null>(null)
-  const [leadsHome, setLeadsHome] = useState(false)
   // Each screen names itself in the browser tab, history and bookmarks (WCAG 2.4.2). While the Ask widget covers the page,
   // the tab says Ask; when it collapses or closes on the same page, the page's own title (which a page may have set
   // itself, such as Not available) comes back.
@@ -524,12 +561,12 @@ function Shell({ children }: { children: ReactNode }) {
       >
         Skip to content
       </a>
-      <UtilityBar />
-      <TopNav leadsHome={leadsHome} />
+      <DemoBarPlace />
+      <TopNav />
       {/* Right after the main navigation, outside main: in Tab order where the Ask tab was, the same on every screen. */}
       <AskWidgetSlot />
       <main id="main" ref={main} inert={covering} className={cx('flex-1', covering && 'print:hidden')}>
-        <LeadsHome.Provider value={setLeadsHome}>{children}</LeadsHome.Provider>
+        {children}
       </main>
       <Footer />
     </div>

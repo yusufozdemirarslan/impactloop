@@ -5,10 +5,10 @@ import { expect, signIn, test } from './fixtures'
 test('a manager logs coaching for Team G; it appears on the timeline as too early to tell', async ({ page }) => {
   await signIn(page, 'sam')
   await page.goto('/log')
-  // On its own page the header shortcut is secondary, so "Save intervention" is the one primary action.
+  // On its own page the header shortcut is the current page, and keeps its solid teal as on every screen (D166).
   const shortcut = page.getByRole('link', { name: 'Log intervention', exact: true })
   await expect(shortcut).toHaveAttribute('aria-current', 'page')
-  await expect(shortcut).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(shortcut).toHaveCSS('background-color', 'rgb(0, 127, 115)')
   await page.getByRole('radio', { name: /^Coaching/ }).check()
   await page.getByRole('group', { name: 'Team' }).getByRole('button', { name: 'Team G' }).click()
   await page.getByLabel('Focus item').selectOption('Q06')

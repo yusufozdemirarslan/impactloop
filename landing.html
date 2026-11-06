@@ -54,8 +54,8 @@
             <a href="#how-it-works" class="hidden h-full min-w-6 items-center whitespace-nowrap border-b-3 border-transparent pt-0.75 text-sm text-ink no-underline transition-colors hover:border-line-strong hover:no-underline active:border-line-strong focus-visible:-outline-offset-2 lg:flex">How it works</a>
             <a href="#privacy" class="hidden h-full min-w-6 items-center whitespace-nowrap border-b-3 border-transparent pt-0.75 text-sm text-ink no-underline transition-colors hover:border-line-strong hover:no-underline active:border-line-strong focus-visible:-outline-offset-2 lg:flex">Privacy</a>
             <a href="#pricing" class="flex h-full min-w-6 items-center whitespace-nowrap border-b-3 border-transparent pt-0.75 text-sm text-ink no-underline transition-colors hover:border-line-strong hover:no-underline active:border-line-strong focus-visible:-outline-offset-2">Pricing</a>
-            <!-- Sign in, or Open app for a visitor who is signed in: the app's header button, quiet, as on a screen with its own primary action. -->
-            <a href="{{accountHref}}" class="inline-flex h-9 items-center whitespace-nowrap rounded-sm border border-brand bg-canvas px-2.5 text-xs font-medium uppercase tracking-kicker text-ink no-underline transition-colors hover:bg-surface hover:no-underline active:bg-surface xl:px-3.5">{{accountLabel}}</a>
+            <!-- Sign in, or Open app for a visitor who is signed in: the app's outline button at the header's size, which takes the pale teal tint under the pointer (D166). -->
+            <a href="{{accountHref}}" class="inline-flex h-9 items-center whitespace-nowrap rounded-sm border border-brand bg-canvas px-2.5 text-xs font-medium uppercase tracking-kicker text-ink no-underline transition-colors hover:bg-brand-tint hover:no-underline active:bg-brand-tint xl:px-3.5">{{accountLabel}}</a>
           </nav>
         </div>
       </header>
@@ -91,9 +91,9 @@
                 <p class="text-pretty text-lg font-light text-ink">For people managers and HR business partners. ImpactLoop compares a team’s survey results and outcomes before and after each action it commits to, and with similar teams where enough exist, then reports what changed and, once the evidence allows, a verdict with its confidence and a next step for the team to decide on.</p>
                 <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
                   <!-- Sign in, or Open app for a visitor who is signed in, as in the header. -->
-                  <a href="{{accountHref}}" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline h-10 px-4 text-xs border-brand bg-brand text-on-primary not-disabled:hover:border-primary-hover not-disabled:hover:bg-primary-hover active:border-primary-active active:bg-primary-active">{{accountLabel}}</a>
+                  <a href="{{accountHref}}" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline h-10 px-4 text-xs border-brand bg-brand text-on-primary not-disabled:hover:bg-canvas not-disabled:hover:text-brand-strong not-disabled:active:bg-canvas not-disabled:active:text-brand-strong">{{accountLabel}}</a>
                   <!-- The app's text link: the label, then a chevron that stays on its last word. -->
-                  <a href="#how-it-works" class="inline-block py-0.5 text-sm font-semibold text-brand-strong">See how it works<span aria-hidden="true" class="whitespace-nowrap">&#8288;<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-0.5 inline-block h-4 w-4 align-[-3px]"><path d="m9 18 6-6-6-6" /></svg></span></a>
+                  <a href="#how-it-works" class="inline-block py-0.5 text-sm font-semibold text-brand-strong transition-colors hover:text-brand-hover active:text-brand-hover">See how it works<span aria-hidden="true" class="whitespace-nowrap">&#8288;<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-0.5 inline-block h-4 w-4 align-[-3px]"><path d="m9 18 6-6-6-6" /></svg></span></a>
                 </div>
                 <p class="mt-4 text-pretty text-sm text-muted">All data in this release is synthetic, and there is no <span class="whitespace-nowrap">sign-up.</span></p>
               </div>
@@ -380,7 +380,7 @@
                 <li class="py-3">The playbook (past interventions and their results, by type and function), the dashboard and the leadership summary</li>
                 <li class="py-3">Every role: managers, HR business partners, leaders, reviewers and administrators</li>
               </ul>
-              <a href="{{accountHref}}" class="mt-8 inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline h-10 px-4 text-xs border-brand bg-brand text-on-primary not-disabled:hover:border-primary-hover not-disabled:hover:bg-primary-hover active:border-primary-active active:bg-primary-active sm:w-auto">{{accountLabel}}</a>
+              <a href="{{accountHref}}" class="mt-8 inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline h-10 px-4 text-xs border-brand bg-brand text-on-primary not-disabled:hover:bg-canvas not-disabled:hover:text-brand-strong not-disabled:active:bg-canvas not-disabled:active:text-brand-strong sm:w-auto">{{accountLabel}}</a>
               <p class="mt-4 text-pretty text-xs leading-relaxed text-muted">Shown for reference: nothing is billed. There is no <span class="whitespace-nowrap">sign-up,</span> trial or checkout: this release runs with one demo account, and no new accounts can be added.</p>
             </div>
           </div>
@@ -400,7 +400,7 @@
               <a href="#privacy" class="inline-block py-0.5 text-ink-soft">Privacy</a>
               <a href="#pricing" class="inline-block py-0.5 text-ink-soft">Pricing</a>
               <!-- The app's text link: the label, then a chevron that stays on its last word. -->
-              <a href="{{accountHref}}" class="inline-block py-0.5 text-sm font-semibold text-brand-strong">{{accountLabel}}<span aria-hidden="true" class="whitespace-nowrap">&#8288;<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-0.5 inline-block h-4 w-4 align-[-3px]"><path d="m9 18 6-6-6-6" /></svg></span></a>
+              <a href="{{accountHref}}" class="inline-block py-0.5 text-sm font-semibold text-brand-strong transition-colors hover:text-brand-hover active:text-brand-hover">{{accountLabel}}<span aria-hidden="true" class="whitespace-nowrap">&#8288;<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-0.5 inline-block h-4 w-4 align-[-3px]"><path d="m9 18 6-6-6-6" /></svg></span></a>
             </nav>
           </div>
           <div class="mt-6 border-t border-line pt-6 text-sm leading-relaxed">

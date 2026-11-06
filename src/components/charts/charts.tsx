@@ -51,6 +51,8 @@ const PAINT: Record<VerdictThemeColor, string> = {
 
 /** Tooltips: Recharts colors each row in its series color, which can be pale (No meaningful change), so rows are ink. */
 const TOOLTIP = { contentStyle: { border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12, backgroundColor: C.canvas }, itemStyle: { color: C.ink } }
+/** A line chart's hover line in the gridlines' color: Recharts' own default (#ccc) is outside the brand palette (D169). */
+const LINE_CURSOR = { stroke: C.grid, strokeWidth: 1, fill: 'none' }
 
 const axisTick = { fill: C.muted, fontSize: 12 }
 
@@ -165,7 +167,7 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
     <figure>
       {/* A direct child of the figure, so the figure is named by it (R-17). */}
       <figcaption className="mb-3 flex flex-col items-start gap-1.5">
-        <span className="text-base font-bold text-ink">{chart.name} by quarter</span>
+        <span className="text-base font-bold text-ink @max-[40rem]/ask:text-sm">{chart.name} by quarter</span>
         <LineKey comparison={chart.hasComparison} teamLabel={teamLabel} />
       </figcaption>
       {/* The drawing is for sighted readers and takes no focus; the table below gives the same numbers (R-17). Its
@@ -204,6 +206,7 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
             )}
             <Tooltip
               isAnimationActive={false}
+              cursor={LINE_CURSOR}
               {...TOOLTIP}
               formatter={(v, name) => [chartValue(v, chart.decimals, chart.unitSuffix), name === 'team' ? teamLabel : 'Similar teams']}
             />
@@ -257,7 +260,7 @@ export const TrendChart = memo(function TrendChart({
             <XAxis dataKey="label" tick={axisTick} tickMargin={8} tickLine={false} axisLine={{ stroke: C.baseline }} interval="preserveStartEnd" minTickGap={18} />
             {/* A labeled scale, so the gridlines carry values and a small change is not mistaken for a large one. */}
             <YAxis domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} interval={0} tick={axisTick} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => `${formatNumber(v, places)}${suffix}`} />
-            <Tooltip isAnimationActive={false} {...TOOLTIP} formatter={(v, n) => [chartValue(v, decimals, suffix), n === 'value' ? seriesLabel : 'Company average']} />
+            <Tooltip isAnimationActive={false} cursor={LINE_CURSOR} {...TOOLTIP} formatter={(v, n) => [chartValue(v, decimals, suffix), n === 'value' ? seriesLabel : 'Company average']} />
             {hasCompany && <Line dataKey="company" stroke={C.comparison} strokeWidth={1.5} strokeDasharray="5 4" dot={false} isAnimationActive={false} />}
             <Line dataKey="value" stroke={C.team} strokeWidth={2.25} dot={{ r: 2.5, fill: C.team, strokeWidth: 0 }} isAnimationActive={false} connectNulls={false} />
           </LineChart>

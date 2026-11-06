@@ -12,7 +12,7 @@ import { useUrlChoice } from '../lib/urlState'
 import { wholeDates } from '../lib/wholeDates'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
-import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, Select, tabPanelProps, Tabs, useFocusHandoff } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, Select, tabPanelProps, Tabs, TEXT_ACTION, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -206,7 +206,8 @@ function OpenItem({ item, onSaved }: { item: ReviewItemDto; onSaved: () => void 
               variant="secondary"
               aria-pressed={action === a}
               onClick={() => choose(a)}
-              className={cx(action === a && '!border-ink !bg-surface')}
+              // TOGGLE_ON, made to win over the secondary button's own colors.
+              className={cx(action === a && 'border-ink! bg-brand-tint! text-on-brand-tint! hover:border-on-brand-tint! active:border-on-brand-tint!')}
             >
               {a === 'confirm' ? 'Confirm' : a === 'correct' ? 'Correct' : 'Retract'}
             </Button>
@@ -516,7 +517,7 @@ function ModeSwitch({
           aria-label={label}
           onClick={onToggle}
           disabled={busy}
-          className={cx('relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:cursor-wait disabled:opacity-60', on ? 'bg-brand not-disabled:hover:bg-primary-hover active:bg-primary-active' : 'bg-subtle not-disabled:hover:bg-muted active:bg-muted')}
+          className={cx('relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:cursor-wait disabled:opacity-60', on ? 'bg-brand not-disabled:hover:bg-primary-hover not-disabled:active:bg-primary-active' : 'bg-subtle not-disabled:hover:bg-muted not-disabled:active:bg-muted')}
         >
           <span className={cx('absolute left-1 top-1 h-4 w-4 rounded-full bg-canvas transition-transform', on && 'translate-x-4')} />
         </button>
@@ -737,7 +738,7 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
                         type="button"
                         onClick={() => edit(r.id)}
                         aria-label={`Edit ${r.id}, ${r.description}`}
-                        className="mt-1 inline-flex min-h-6 items-center gap-1 text-sm font-semibold text-brand-strong hover:underline active:underline"
+                        className={cx('mt-1 inline-flex min-h-6 items-center gap-1', TEXT_ACTION)}
                       >
                         Edit
                       </button>
@@ -898,7 +899,7 @@ function BlockSummary({ children }: { children: ReactNode }) {
 
 function InlineSummary({ children }: { children: ReactNode }) {
   return (
-    <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover active:text-brand-hover [&::-webkit-details-marker]:hidden">
+    <summary className={cx('inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden', TEXT_ACTION)}>
       <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
       {children}
     </summary>

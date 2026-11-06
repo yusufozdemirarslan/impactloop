@@ -325,7 +325,7 @@ function PlantedStories({ truth }: { truth: Truth }) {
 function StoryValues({ d }: { d: Decision }) {
   return (
     <details className="group">
-      <summary className="flex cursor-pointer list-none items-start gap-3 px-6 py-4 hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-start gap-3 px-6 py-4 transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
         <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-90" aria-hidden />
         <span className="block min-w-0 flex-1">
           <span className="block text-sm text-ink">

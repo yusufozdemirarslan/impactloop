@@ -13,7 +13,7 @@ import { FILL_PAUSED } from '../../shared/ai'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { describedByProps, FieldError, goToField, invalidProps, useFocusAfterRender } from '../components/ui/fields'
-import { Button, Card, Container, cx, PageHeader, TextLink, useFocusHandoff } from '../components/ui/primitives'
+import { Button, Card, Container, cx, PageHeader, TextLink, TOGGLE_ON, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -541,7 +541,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                         aria-pressed={on}
                         onClick={() => toggleTeam(t.id)}
                         {...describedByProps(LOG, 'teams', errors.teams)}
-                        className={cx('h-9 rounded-sm border px-3 text-sm font-semibold transition-colors sm:h-10', on ? 'border-on-brand-tint bg-brand-tint text-on-brand-tint' : 'border-line-strong text-ink hover:border-ink-soft active:border-ink-soft active:bg-surface')}
+                        className={cx('h-9 rounded-sm border px-3 text-sm font-semibold transition-colors sm:h-10', on ? TOGGLE_ON : 'border-line-strong text-ink hover:border-ink-soft active:border-ink-soft active:bg-surface')}
                       >
                         {t.name}
                       </button>
@@ -588,7 +588,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                     type="button"
                     aria-pressed={owner === o}
                     onClick={() => setOwner(o)}
-                    className={cx('h-11 flex-1 rounded-sm border text-sm font-semibold transition-colors sm:h-10', owner === o ? 'border-on-brand-tint bg-brand-tint text-on-brand-tint' : 'border-line-strong text-ink hover:border-ink-soft active:border-ink-soft active:bg-surface')}
+                    className={cx('h-11 flex-1 rounded-sm border text-sm font-semibold transition-colors sm:h-10', owner === o ? TOGGLE_ON : 'border-line-strong text-ink hover:border-ink-soft active:border-ink-soft active:bg-surface')}
                   >
                     {o}
                   </button>

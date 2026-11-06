@@ -6,7 +6,7 @@ import { formatChange, formatDate, formatRange, quarterLabel } from '../../lib/f
 import { useUnsavedChanges } from '../../lib/unsaved'
 import { wholeDates } from '../../lib/wholeDates'
 import { FieldError, invalidProps, useFocusAfterRender } from './fields'
-import { Button, Chip, cx, Eyebrow, useFocusHandoff } from './primitives'
+import { Button, buttonColors, Chip, cx, Eyebrow, TOGGLE_ON, useFocusHandoff } from './primitives'
 import { useToast } from './Toast'
 
 /** A verdict or state as Gallup labels it: the words on a flat tint, no icon. Callers may still pass a size. */
@@ -52,7 +52,7 @@ export function ResultLineRow({ line, tier, descriptive }: { line: ResultLine; t
     <div className="grid grid-cols-1 items-start gap-x-6 gap-y-1 py-3 sm:grid-cols-[1fr_auto] @max-[40rem]/ask:grid-cols-1">
       <div>
         <Eyebrow>{line.role}</Eyebrow>
-        <p className="mt-0.5 text-base font-semibold text-ink">{line.measureName}</p>
+        <p className="mt-0.5 text-base font-semibold text-ink @max-[40rem]/ask:text-sm">{line.measureName}</p>
         <p className="mt-0.5 text-sm text-ink-soft">
           {descriptive ? 'Change since the baseline' : tier === 3 ? 'Change relative to similar teams' : 'Change against the baseline'} · likely range <span className="tabular">{formatRange(line.low, line.high, line.decimals)}</span>
         </p>
@@ -63,7 +63,7 @@ export function ResultLineRow({ line, tier, descriptive }: { line: ResultLine; t
         )}
       </div>
       <div className="sm:text-right @max-[40rem]/ask:text-left">
-        <p className="tabular font-serif text-2xl font-semibold leading-none text-ink">{formatChange(line.estimate, line.decimals, line.unit)}</p>
+        <p className="tabular font-serif text-2xl font-semibold leading-none text-ink @max-[40rem]/ask:text-xl">{formatChange(line.estimate, line.decimals, line.unit)}</p>
         {!descriptive && (
           <p className="mt-1 text-xs font-semibold text-ink-soft">
             {line.direction === 'no meaningful change' ? 'No meaningful change' : line.direction === 'improved' ? 'Meaningful improvement' : 'Meaningful decline'}
@@ -84,30 +84,32 @@ export function explanationSourceLabel(source: AnswerDto['explanationSource']) {
 export function VerdictCard({ a, source = 'rule-based', ref }: { a: ShownAssessment; source?: AnswerDto['explanationSource']; ref?: Ref<HTMLDivElement> }) {
   const descriptive = a.state !== 'verdict' || !!a.paused
   return (
-    <div ref={ref} className="border border-line bg-canvas">
-      <div className="px-6 py-5">
+    // In Ask's narrow window the card opens onto the chat column, under the 3 px rule its result block starts with, never a
+    // box inside the window's frame (D168); everywhere else it is the bordered card.
+    <div ref={ref} className="border border-line bg-canvas @max-[40rem]/ask:border-0">
+      <div className="px-6 py-5 @max-[40rem]/ask:p-0">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="text-xs font-semibold text-muted">{a.state === 'verdict' && !a.paused ? 'Verdict' : 'Result'}</p>
           <TierBadge a={a} />
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="font-serif text-3xl leading-tight">{a.stateLabel}</h2>
+          <h2 className="font-serif text-3xl leading-tight @max-[40rem]/ask:text-2xl">{a.stateLabel}</h2>
           {a.confidence && <ConfidenceMeter confidence={a.confidence} />}
         </div>
         {a.matchedSimilarTeams && <p className="mt-2 text-sm font-semibold text-caution">Change matched similar teams.</p>}
         {a.matchedBroaderTrend && <p className="mt-2 text-sm font-semibold text-caution">Change matched the broader trend.</p>}
-        <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink">{wholeDates(a.explanation)}</p>
+        <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{wholeDates(a.explanation)}</p>
         <p className="mt-2 text-xs text-muted">{explanationSourceLabel(source)}</p>
       </div>
       {a.lines.length > 0 && (
-        <div className="divide-y divide-line border-t border-line px-6">
+        <div className="divide-y divide-line border-t border-line px-6 @max-[40rem]/ask:mt-3 @max-[40rem]/ask:px-0">
           {a.lines.map((l) => (
             <ResultLineRow key={l.measure} line={l} tier={a.tier} descriptive={descriptive} />
           ))}
         </div>
       )}
       {a.confidenceReasons.length > 0 && (
-        <div className="border-t border-line bg-surface px-6 py-4">
+        <div className="border-t border-line bg-surface px-6 py-4 @max-[40rem]/ask:mt-3 @max-[40rem]/ask:border-t-0 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3">
           <p className="mb-2 text-xs font-semibold text-muted">Why confidence was lowered</p>
           <ul className="space-y-1 text-sm text-ink-soft">
             {a.confidenceReasons.map((r) => (
@@ -117,7 +119,7 @@ export function VerdictCard({ a, source = 'rule-based', ref }: { a: ShownAssessm
         </div>
       )}
       {a.missing.length > 0 && (
-        <div className="border-t border-line bg-surface px-6 py-4">
+        <div className="border-t border-line bg-surface px-6 py-4 @max-[40rem]/ask:mt-3 @max-[40rem]/ask:border-t-0 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3">
           <p className="mb-2 text-xs font-semibold text-muted">What is missing</p>
           <ul className="space-y-1 text-sm text-ink-soft">
             {a.missing.map((m) => (
@@ -138,9 +140,9 @@ export function VerdictCard({ a, source = 'rule-based', ref }: { a: ShownAssessm
 /** FR-08: the rules' next step, with an optional way to act on it (the intervention page offers to log for more teams, R-12). */
 export function NextStepCard({ a, action }: { a: ShownAssessment; action?: ReactNode }) {
   return (
-    <div className="border-l-3 border-brand bg-brand-tint px-5 py-4">
+    <div className="border-l-3 border-brand bg-brand-tint px-5 py-4 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3">
       <p className="text-xs font-semibold text-muted">Recommended next step</p>
-      <p className="mt-1 text-balance font-serif text-xl font-semibold leading-snug text-ink">{a.nextStep}</p>
+      <p className="mt-1 text-balance font-serif text-xl font-semibold leading-snug text-ink @max-[40rem]/ask:text-lg">{a.nextStep}</p>
       <p className="mt-1 text-sm text-ink-soft">{wholeDates(a.nextStepReason)} The manager and team decide.</p>
       {action && <div className="no-print mt-3">{action}</div>}
     </div>
@@ -169,8 +171,8 @@ export function DiscussionQuestions({ discussion, reviewQuestions, notice }: { d
       </p>
       <ol className="mt-3 space-y-2">
         {reviewQuestions.map((q, i) => (
-          <li key={q} className="flex gap-3 text-base text-ink">
-            <span className="font-serif text-lg font-semibold leading-6 text-ink-soft">{i + 1}</span>
+          <li key={q} className="flex gap-3 text-base text-ink @max-[40rem]/ask:text-sm">
+            <span className="font-serif text-lg font-semibold leading-6 text-ink-soft @max-[40rem]/ask:text-base">{i + 1}</span>
             <span className="font-serif italic">&ldquo;{q}&rdquo;</span>
           </li>
         ))}
@@ -269,10 +271,10 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false,
     <div className="no-print text-sm text-ink-soft">
       <div className="flex flex-wrap items-center gap-2">
         <span>Was this answer helpful?</span>
-        <button onClick={() => rate(true)} aria-pressed={rated === 'up'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border transition-colors', rated === 'up' ? 'border-on-brand-tint bg-brand-tint text-on-brand-tint' : 'border-line-strong hover:border-ink-soft active:border-ink-soft active:bg-surface')} aria-label="Helpful">
+        <button onClick={() => rate(true)} aria-pressed={rated === 'up'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border transition-colors', rated === 'up' ? TOGGLE_ON : 'border-line-strong hover:border-ink-soft active:border-ink-soft active:bg-surface')} aria-label="Helpful">
           <ThumbsUp className="h-4 w-4" />
         </button>
-        <button onClick={() => rate(false)} aria-pressed={rated === 'down'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border transition-colors', rated === 'down' ? 'border-ink bg-surface text-ink' : 'border-line-strong hover:border-ink-soft active:border-ink-soft active:bg-surface')} aria-label="Not helpful">
+        <button onClick={() => rate(false)} aria-pressed={rated === 'down'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border transition-colors', rated === 'down' ? TOGGLE_ON : 'border-line-strong hover:border-ink-soft active:border-ink-soft active:bg-surface')} aria-label="Not helpful">
           <ThumbsDown className="h-4 w-4" />
         </button>
         {flagged ? (
@@ -280,7 +282,12 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false,
             <Flag className="h-3.5 w-3.5" /> {review ? REVIEWED[review.status] : 'Flagged for review'}
           </span>
         ) : (
-          <button ref={flagButton} onClick={toggleFlagging} className="inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-2xs font-medium uppercase tracking-kicker text-brand-strong transition-colors hover:bg-brand-tint active:bg-brand-tint sm:ml-1" aria-expanded={flagging}>
+          <button
+            ref={flagButton}
+            onClick={toggleFlagging}
+            className={cx('inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-2xs font-medium uppercase tracking-kicker transition-colors aria-expanded:bg-brand-tint sm:ml-1', buttonColors('ghost'))}
+            aria-expanded={flagging}
+          >
             <Flag className="h-3.5 w-3.5" /> Flag with a reason
           </button>
         )}

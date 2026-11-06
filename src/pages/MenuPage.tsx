@@ -7,7 +7,7 @@ import { formatShortDate } from '../lib/format'
 import { useUnsavedChanges } from '../lib/unsaved'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
-import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, ScrollRegion, useFocusHandoff } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, ScrollRegion, TEXT_ACTION, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -34,7 +34,7 @@ type OptionField = (typeof OPTION_FIELDS)[number]
 const labelCls = 'block text-2xs font-semibold uppercase tracking-kicker text-ink-soft'
 const control = 'mt-1.5 w-full rounded-t-sm border-0 border-b-2 border-line-strong bg-surface px-3 text-base text-ink transition-colors placeholder:text-muted focus:border-focus aria-[invalid=true]:border-danger sm:text-sm'
 /** The table's row actions (Edit, Retire, Restore) share one quiet text style, each at least a 24 px target. */
-const rowAction = 'inline-flex min-h-6 min-w-6 items-center text-sm font-semibold text-brand-strong hover:underline active:underline disabled:cursor-not-allowed disabled:text-on-disabled'
+const rowAction = cx('inline-flex min-h-6 min-w-6 items-center disabled:cursor-not-allowed disabled:text-on-disabled', TEXT_ACTION)
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
 function Alert({ children }: { children: ReactNode }) {

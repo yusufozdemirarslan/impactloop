@@ -47,6 +47,13 @@ describe('the token source', () => {
     for (const f of code) expect(readFileSync(f, 'utf8').match(/#[0-9a-f]{6}\b/gi) ?? [], f).toEqual([])
   })
 
+  it('writes no rgb() or hsl() color literal either outside the token files: shadows and fades take a token’s RGB companion (D169)', () => {
+    const code = [...files('src', /\.(ts|tsx|css)$/), ...files('server', /\.ts$/), ...files('shared', /\.ts$/)]
+      .map((f) => f.replaceAll('\\', '/'))
+      .filter((f) => f !== 'src/styles/impactloop.css' && f !== 'shared/impactloop.tokens.ts')
+    for (const f of code) expect(readFileSync(f, 'utf8').match(/\b(?:rgba?|hsla?)\(\s*[\d.]/gi) ?? [], f).toEqual([])
+  })
+
   it('takes the pages’ metadata colors and the manifest’s from the tokens', () => {
     for (const page of ['landing.html', 'index.html']) {
       const html = readFileSync(page, 'utf8')
@@ -69,7 +76,8 @@ describe('contrast, as the screens draw it', () => {
   }
 
   it('reads every text color on every surface it sits on (4.5:1)', () => {
-    text('on-primary', ['brand', 'primary-hover', 'primary-active'])
+    // A solid teal button's label at rest; under the pointer and pressed it is brand-strong on white (D166).
+    text('on-primary', ['brand'])
     text('ink', ['canvas', 'surface', 'brand-tint', 'caution-tint', 'danger-tint'])
     text('ink-soft', ['canvas', 'surface', 'brand-tint', 'caution-tint'])
     text('muted', ['canvas', 'surface', 'brand-tint', 'caution-tint'])

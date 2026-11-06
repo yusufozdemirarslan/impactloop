@@ -10,9 +10,10 @@ const Ctx = createContext<Show>(() => {})
 const TOAST_MS = 5000
 
 /** One toast as the reader sees it: navy, with a mint check or a pale red alert, and Dismiss. */
-export function ToastCard({ message, tone, onDismiss }: { message: string; tone: ToastTone; onDismiss: () => void }) {
+export function ToastCard({ message, tone, onDismiss, edged = false }: { message: string; tone: ToastTone; onDismiss: () => void; edged?: boolean }) {
   return (
-    <div role="status" className="pointer-events-auto flex max-w-lg items-start gap-3 rounded-md bg-utility px-4 py-3 text-sm text-on-dark shadow-pop">
+    // Edged with the page's white where it hangs under the Ask window's navy bar, so the two never read as one shape.
+    <div role="status" className={cx('pointer-events-auto flex max-w-lg items-start gap-3 rounded-md bg-utility px-4 py-3 text-sm text-on-dark shadow-pop', edged && 'ring-2 ring-canvas')}>
       {tone === 'error' ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-tint" aria-hidden /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent-on-dark" aria-hidden />}
       <p className="min-w-0 break-words">{message}</p>
       <button onClick={onDismiss} className="-m-1 ml-1 rounded-sm p-1 text-on-dark-muted hover:text-on-dark focus-visible:outline-focus-on-dark active:text-on-dark" aria-label="Dismiss">
@@ -88,7 +89,7 @@ export function ToastScope({ forward = false, children }: { forward?: boolean; c
   }, [forward, dismiss])
   const outlet = (
     <div aria-live="polite" className="no-print">
-      {toast && <ToastCard message={toast.message} tone={toast.tone} onDismiss={dismiss} />}
+      {toast && <ToastCard message={toast.message} tone={toast.tone} onDismiss={dismiss} edged />}
     </div>
   )
   return <Ctx.Provider value={scoped}>{children(outlet)}</Ctx.Provider>

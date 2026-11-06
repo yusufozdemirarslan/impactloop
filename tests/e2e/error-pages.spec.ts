@@ -1,11 +1,12 @@
 // Pages shown in place of a screen. An intervention or team that does not exist, or is outside the role's scope, gets
 // Page not found or Not available, as an unknown address or a screen the role may not open does: a browser title that
-// names no record, a heading that takes focus after a page change inside the app, and one primary action, home (E2E-04,
-// B21). A screen that fails to draw shows the app's own error page instead of React Router's developer screen (K7).
+// names no record, a heading that takes focus after a page change inside the app, and one action of its own, home, beside
+// the header's Log shortcut, which keeps its solid teal there too (E2E-04, B21, D166). A screen that fails to draw shows
+// the app's own error page instead of React Router's developer screen (K7).
 import { test as unguarded } from '@playwright/test'
 import { allowed, expect, signIn, test } from './fixtures'
 
-/** The header's Log shortcut: secondary (white) where the page's one primary action leads home. */
+/** The header's Log shortcut: solid teal on every screen, these included (D166). */
 const logShortcut = (page: import('@playwright/test').Page) => page.locator('a[title="Log intervention"]')
 
 test('an intervention or team that does not exist reads Page not found (E2E-04, B21)', async ({ page }) => {
@@ -17,7 +18,7 @@ test('an intervention or team that does not exist reads Page not found (E2E-04, 
     await expect(page, path).toHaveTitle('Page not found · ImpactLoop')
     await expect(page.getByRole('link', { name: 'Go to your home screen' }), path).toHaveAttribute('href', '/app')
     await expect(page.getByRole('alert'), path).toHaveCount(0)
-    await expect(logShortcut(page), path).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    await expect(logShortcut(page), path).toHaveCSS('background-color', 'rgb(0, 127, 115)')
   }
 })
 
@@ -35,9 +36,9 @@ test('a team or intervention outside the scope reads Not available, with the ser
     await expect(page.getByText(`${reason} Each account has one role, and each role sees only what it needs.`, { exact: true }), path).toBeVisible()
     await expect(page, path).toHaveTitle('Not available · ImpactLoop')
     await expect(page.getByRole('link', { name: 'Go to your home screen' }), path).toHaveAttribute('href', '/app')
-    await expect(logShortcut(page), path).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    await expect(logShortcut(page), path).toHaveCSS('background-color', 'rgb(0, 127, 115)')
   }
-  // A team in scope keeps its own title and the primary Log shortcut.
+  // A team in scope keeps its own title, and the Log shortcut its solid teal.
   await page.goto('/teams/C')
   await expect(page.getByRole('heading', { level: 1, name: 'Team C' })).toBeVisible()
   await expect(page).toHaveTitle('Team C · Team results · ImpactLoop')

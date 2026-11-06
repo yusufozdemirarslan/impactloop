@@ -185,7 +185,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
                   <td className="py-3 pl-3 pr-6 max-sm:py-0 max-sm:pl-0 max-sm:pr-3">
                     <div className="flex flex-col items-end gap-1 max-sm:py-3 max-sm:pl-3 max-sm:pr-3 max-sm:empty:hidden">
                       {x.active && !x.allRoles && (x.role === 'hrbp' || x.role === 'manager') && (
-                        <Button size="sm" variant="secondary" onClick={() => setLinking(linking === x.id ? null : x.id)} aria-expanded={linking === x.id}>
+                        <Button size="sm" variant="secondary" onClick={() => setLinking(linking === x.id ? null : x.id)} aria-expanded={linking === x.id} className="aria-expanded:bg-brand-tint">
                           {x.role === 'hrbp' ? 'Edit units' : 'Edit teams'}
                         </Button>
                       )}

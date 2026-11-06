@@ -119,10 +119,14 @@
   --color-chart-5: var(--il-chart-5);
   --color-chart-6: var(--il-chart-6);
 
-  /* Shape and depth: Gallup's 2 px corners, and the shadow of its sticky nav and menus. */
+  /* Shape and depth: Gallup's 2 px corners, and the shadow of its sticky nav and menus, in the brand's ink at Gallup's
+     16 %, so this file writes no color of its own (D169). */
   --radius-sm: 2px;
   --radius-md: 4px;
-  --shadow-pop: 0 3px 6px 0 rgba(0, 0, 0, 0.16);
+  --shadow-pop: 0 3px 6px 0 rgb(var(--il-text-rgb) / 0.16);
+  /* The small Ask window alone (D168): a floating window over the page needs a softer, wider lift than a menu, as chat
+     windows have (blurs of 20 to 40 px at 12 to 16 %), in the same ink. */
+  --shadow-float: 0 2px 6px 0 rgb(var(--il-text-rgb) / 0.12), 0 12px 32px 0 rgb(var(--il-text-rgb) / 0.16);
   /* Hairline edges for table columns pinned on phones: a sticky cell's own borders stay where the cell started. */
   --shadow-edge-l: inset 1px 0 0 0 var(--color-line);
   --shadow-edge-r: inset -1px 0 0 0 var(--color-line);

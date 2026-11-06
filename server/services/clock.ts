@@ -1,6 +1,6 @@
-// The app's clock (D23, UX-04): every date a screen shows follows the synthetic current date in the header, not the real
-// one, so a demo run after the data's last day never shows a date later than "today". Audit logs, success-metric events,
-// notice read times and test reports keep the real clock, since they record real runs.
+// The app's clock (D23, UX-04): every date a screen shows follows the app's synthetic current date (Administration
+// shows it), not the real one, so a demo run after the data's last day never shows a date later than "today". Audit
+// logs, success-metric events, notice read times and test reports keep the real clock, since they record real runs.
 import type { Db } from '../db'
 
 /** A time on the app's clock: the synthetic date at the real time of day, so stamps made on one app day keep their order. */

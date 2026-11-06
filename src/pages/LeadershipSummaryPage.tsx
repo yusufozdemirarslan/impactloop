@@ -421,8 +421,8 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
       <header className="border-b-3 border-ink pb-6 print:pb-4">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <Eyebrow tone="brand">Leadership summary · {s.quarterLabel}</Eyebrow>
-          {/* On screen the utility bar labels the data synthetic (FR-26); the sheet's own tag shows when it is printed, as the
-              download keeps its tag (CNT-04). */}
+          {/* On screen the demo bar and the footer label the data synthetic (FR-26; the bar can be hidden, D167); the sheet's own
+              tag shows when it is printed, as the download keeps its tag (CNT-04). */}
           <span className="hidden rounded-sm border border-line-strong px-1.5 py-px text-2xs font-semibold uppercase tracking-kicker text-muted print:inline-block">Synthetic data</span>
         </div>
         <h1 className="mt-2 font-serif text-3xl leading-display sm:text-4xl">Engagement interventions: what was tried and what followed</h1>

@@ -27,7 +27,7 @@ import {
 import { formatUsd, managerSeats, monthlyTotalUsd, PRICE, PRICE_EXAMPLE, PRICE_EXAMPLE_SEATS, PRICE_LABEL, PRICE_PER_MANAGER_SEAT_USD, PRICE_UNIT } from '../../shared/pricing'
 import { accountLink, fillLanding, RULE_VALUES, siteOrigin } from '../../server/landing'
 import { LOGO_SRC, Wordmark } from '../../src/components/layout/Logo'
-import { linkButtonClass } from '../../src/components/ui/primitives'
+import { linkButtonClass, TEXT_LINK } from '../../src/components/ui/primitives'
 
 const PAGE = readFileSync('landing.html', 'utf8')
 const VALUES = {
@@ -158,9 +158,16 @@ describe('the copies of the app’s own parts, kept in step', () => {
   const signInLinks = () => [...fillLanding(PAGE, VALUES).matchAll(/<a\b[^>]*>(?=Sign in<\/a>)/g)].map((m) => m[0])
 
   it('draws the hero and pricing buttons with the app’s primary button at its compact size, as Gallup’s are (linkButtonClass)', () => {
-    const buttons = signInLinks().filter((tag) => tag.includes('bg-brand'))
+    // The solid ones: the header's outline Sign in takes the brand tint under the pointer (hover:bg-brand-tint), not the fill.
+    const buttons = signInLinks().filter((tag) => classesOf(tag).has('bg-brand'))
     expect(buttons).toHaveLength(2)
     for (const tag of buttons) for (const c of linkButtonClass('primary', 'md').split(' ')) expect(classesOf(tag).has(c), `${c} in ${tag}`).toBe(true)
+  })
+
+  it('draws its text links as the app’s TextLink does, hover and press included (TEXT_LINK)', () => {
+    const links = [...PAGE.matchAll(/<!-- The app's text link[^>]*-->\s*(<a\b[^>]*>)/g)].map((m) => m[1])
+    expect(links).toHaveLength(2)
+    for (const tag of links) for (const c of TEXT_LINK.split(' ')) expect(classesOf(tag).has(c), `${c} in ${tag}`).toBe(true)
   })
 
   it('has one kicker, the app’s brand kicker, above the title', () => {

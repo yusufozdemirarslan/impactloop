@@ -6,8 +6,6 @@
 // Nothing here asks the model: questions get the stored answer the live model gave (the parity fixture).
 import AxeBuilder from '@axe-core/playwright'
 import { test as unguarded, type Locator, type Page } from '@playwright/test'
-import { CURRENT_DATE } from '../../server/data/generator'
-import { formatDate } from '../../shared/dates'
 import { BELL, expect, signIn, signOut, test } from './fixtures'
 import { askQuestion, storeAnswer } from './helpers'
 
@@ -159,10 +157,10 @@ test('the launcher opens a compact window, which expands to cover the page, coll
   await expect(widget(page).getByRole('heading', { level: 1, name: 'Ask about your interventions' })).toBeVisible()
   await expect(widget(page).getByRole('region', { name: 'Suggested questions' })).toBeAttached()
   await expect(bar(page, 'Move')).toBeVisible()
-  // The window's question box is the view's one solid action: the header's Log shortcut goes quiet meanwhile (D45).
-  await expect(page.locator('a[title="Log intervention"]')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  // The header's Log shortcut keeps its solid teal while the window is open, as on every screen (D166).
+  await expect(page.locator('a[title="Log intervention"]')).toHaveCSS('background-color', 'rgb(0, 127, 115)')
 
-  // Expanded: the whole window, with the synthetic label, the date and the footer's notice; the page behind is inert.
+  // Expanded: the whole window, with the synthetic label and the footer's notice; the page behind is inert.
   await bar(page, 'Expand').click()
   await expect(bar(page, 'Collapse')).toBeFocused()
   expect(await rect(widget(page))).toEqual({ x: 0, y: 0, width: w, height: h })
@@ -172,7 +170,6 @@ test('the launcher opens a compact window, which expands to cover the page, coll
   await expect(page).toHaveTitle('Ask · ImpactLoop')
   await expect(page).toHaveURL(/\/app$/)
   await expect(widget(page).getByText('Synthetic data', { exact: true }).first()).toBeVisible()
-  await expect(widget(page).getByText(formatDate(CURRENT_DATE), { exact: true })).toBeVisible()
   await expect(widget(page).getByText('All data shown is synthetic: a fictional bank’s contact centers with no real employees.')).toBeAttached()
   await expect(widget(page).getByRole('link', { name: 'Help' })).toHaveAttribute('href', '/library')
   await expect(bar(page, 'Move')).toHaveCount(0)
@@ -590,9 +587,8 @@ test.describe('on a phone', () => {
     await expect(bar(page, 'Close')).toBeVisible()
     expect(await isInert(page.locator('main'))).toBe(true)
     await expect(page).toHaveTitle('Ask · ImpactLoop')
-    // The synthetic label and the date stay on screen (FR-26), and nothing scrolls sideways.
+    // The synthetic label stays on screen (FR-26), and nothing scrolls sideways.
     await expect(widget(page).getByText('Synthetic data', { exact: true }).first()).toBeInViewport()
-    await expect(widget(page).getByText(formatDate(CURRENT_DATE), { exact: true })).toBeInViewport()
     expect(await widget(page).evaluate((el) => [...el.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().right > 391).length)).toBe(0)
     await bar(page, 'Close').click()
     await expect(launcher(page)).toBeFocused()
@@ -664,6 +660,15 @@ test.describe('by touch', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'touch input through the Chrome DevTools Protocol')
   // A phone: touch, no hover, a coarse pointer (as the parity suite's phone).
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('opened from the keyboard, the full screen itself takes focus and shows its focus ring', async ({ page }) => {
+    await signIn(page, 'sam')
+    await launcher(page).focus()
+    await page.keyboard.press('Enter')
+    await expect(widget(page)).toBeFocused()
+    await expect(widget(page)).toHaveCSS('outline-style', 'solid')
+    await expect(widget(page)).toHaveCSS('outline-width', '2px')
+  })
 
   test('a tap opens Ask full screen without raising the keyboard, and a drag of 10 px or more moves the launcher', async ({ page }) => {
     await signIn(page, 'sam')
@@ -893,6 +898,180 @@ test('each opening reads the AI status afresh, and an earlier opening’s pause 
   release()
   await expect(box(page)).toBeEditable()
   await expect(pause).toHaveCount(0)
+})
+
+test('the compact window reads as a chat: a navy bar, the suggestions under the greeting, the question box docked at its foot (D168)', async ({ page }) => {
+  // A screen with more room under the header than a chat window needs.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signIn(page, 'jordan')
+  await launcher(page).click()
+  await expect(box(page)).toBeFocused()
+  const win = await rect(widget(page))
+  // A chat window's height, at the launcher's corner, with room under the page's header.
+  const chrome = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--chrome-top')))
+  expect(win.y - chrome, 'the gap under the header').toBeGreaterThanOrEqual(24)
+  expect(win.height).toBe(640)
+  expect(win.y + win.height).toBe(900 - 24)
+  // The bar is navy, as the launcher is, with white controls whose focus ring is white (the focus blue is 2.2:1 on navy).
+  const fill = await bar(page, 'Close').evaluate((el) => {
+    let e = el.parentElement
+    while (e && getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)') e = e.parentElement
+    return e ? getComputedStyle(e).backgroundColor : ''
+  })
+  expect(fill, 'the bar is the brand navy').toBe('rgb(11, 53, 84)')
+  await expect(bar(page, 'Close')).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await bar(page, 'Close').focus()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await expect(bar(page, 'Close')).toBeFocused()
+  await expect(bar(page, 'Close')).toHaveCSS('outline-color', 'rgb(255, 255, 255)')
+  // The greeting, then the suggested questions under it, then the question box at the window's foot.
+  const greeting = await rect(conversation(page).getByText(/^Hello Jordan\./))
+  const suggestions = await rect(widget(page).getByRole('region', { name: 'Suggested questions' }))
+  const form = await rect(widget(page).locator('form'))
+  expect(suggestions.y, 'the suggestions come under the greeting').toBeGreaterThan(greeting.y + greeting.height)
+  expect(suggestions.y, 'the suggestions start above the question box').toBeLessThan(form.y)
+  expect(Math.abs(form.y + form.height - (win.y + win.height)), 'the question box sits at the window’s foot').toBeLessThanOrEqual(2)
+  // The scroll box keeps a control brought into focus clear of the docked box (WCAG 2.4.11), from the first opening.
+  const padding = await widget(page).locator('.overflow-y-auto').evaluate((el) => parseFloat(getComputedStyle(el).scrollPaddingBottom))
+  expect(padding, 'the scroll padding under the conversation').toBeGreaterThan(form.height)
+})
+
+test('in the compact window a new answer keeps its place above the box while the lists above it load (D168)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const declined = await storeAnswer('jordan', DECLINED)
+  await signIn(page, 'jordan')
+  // A short answer, served for the question: the decline.
+  const { turns } = await (await page.request.get(`/api/ask/history?conversationId=${declined}`)).json()
+  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: turns.at(-1) }))
+  // Your conversations: none at first; after the answer, the list arrives once the answer is in place.
+  let calls = 0
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(
+    (url) => url.pathname === '/api/ask/conversations',
+    async (route) => {
+      calls++
+      if (calls === 1) return route.fulfill({ json: { conversations: [] } })
+      await held
+      await route.fulfill({ response: await route.fetch() })
+    },
+  )
+  await launcher(page).click()
+  await expect(yours(page)).toHaveCount(0)
+  await box(page).fill(DECLINED)
+  await askButton(page).click()
+  await expect(newest(page).getByText('Why ImpactLoop does not answer this')).toBeVisible()
+  await expect.poll(() => calls).toBe(2)
+  const before = await rect(newest(page))
+  // The list appears above the conversation; the answer stays where it was, whole above the box.
+  release()
+  await expect(yours(page)).toBeVisible()
+  const after = await rect(newest(page))
+  expect((await rect(yours(page))).y, 'the list came in above the answer').toBeLessThan(after.y)
+  expect(Math.abs(after.y - before.y), 'the answer moved').toBeLessThanOrEqual(1)
+})
+
+test('a smooth scroll placing a new answer still ends at its place when the lists above it load on the way (D168)', async ({ page }) => {
+  const declined = await storeAnswer('jordan', DECLINED)
+  await signIn(page, 'jordan')
+  const { turns } = await (await page.request.get(`/api/ask/history?conversationId=${declined}`)).json()
+  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: turns.at(-1) }))
+  // Your conversations: none at first; after the answer, the list comes 150 ms later, while the scroll is on its way.
+  let calls = 0
+  await page.route(
+    (url) => url.pathname === '/api/ask/conversations',
+    async (route) => {
+      calls++
+      if (calls === 1) return route.fulfill({ json: { conversations: [] } })
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      await route.fulfill({ response: await route.fetch() })
+    },
+  )
+  await launcher(page).click()
+  await box(page).fill(DECLINED)
+  await askButton(page).click()
+  await expect(yours(page)).toBeVisible()
+  const scroller = widget(page).locator('.overflow-y-auto')
+  const settled = async () => {
+    const a = await scroller.evaluate((el) => el.scrollTop)
+    await page.waitForTimeout(200)
+    return a === (await scroller.evaluate((el) => el.scrollTop))
+  }
+  await expect.poll(settled).toBe(true)
+  // Taller than the room above the box, the answer shows from its start, 16 px under the scroll box's top.
+  expect(Math.abs((await rect(newest(page))).y - (await rect(scroller)).y - 16), 'the answer’s place').toBeLessThanOrEqual(2)
+})
+
+test('focus on a suggested question carries over to its twin when the expanded view collapses (D168)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  // /ask opens the widget expanded, the suggestions in its left column.
+  await page.goto('/ask')
+  await expect(bar(page, 'Collapse')).toBeVisible()
+  const suggestion = widget(page).getByRole('region', { name: 'Suggested questions' }).getByRole('button').first()
+  const name = (await suggestion.textContent())!.trim()
+  await suggestion.focus()
+  await page.keyboard.press('Escape')
+  await expect(bar(page, 'Expand')).toBeVisible()
+  // The compact window's copy, under the greeting, now holds focus.
+  await expect(widget(page).getByRole('region', { name: 'Suggested questions' }).getByRole('button', { name, exact: true })).toBeFocused()
+})
+
+test('the expanded view keeps the Ask page’s spacing: the box follows the greeting at the list’s own gap (D168)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await page.goto('/ask')
+  await expect(bar(page, 'Collapse')).toBeVisible()
+  const greeting = await rect(conversation(page).getByText(/^Hello Jordan\./).locator('xpath=ancestor::div[contains(@class, "gap-3")][1]'))
+  const form = await rect(widget(page).locator('form'))
+  // The message list's 24 px bottom padding, and no gap left by the hidden chat copy of the starters.
+  expect(form.y - (greeting.y + greeting.height)).toBeLessThanOrEqual(25)
+})
+
+test('a busy Ask button keeps its teal under the pointer while the answer is on its way (D166)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  // The stored answer, held until the test has hovered the busy button.
+  const id = await storeAnswer('jordan', QUESTION)
+  const { turns } = await (await page.request.get(`/api/ask/history?conversationId=${id}`)).json()
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(
+    (url) => url.pathname === '/api/ask',
+    async (route) => {
+      await held
+      await route.fulfill({ json: turns.at(-1) })
+    },
+  )
+  await launcher(page).click()
+  await box(page).fill(DRAFT)
+  await askButton(page).click()
+  const busy = widget(page).getByRole('button', { name: 'Checking the data…' })
+  await expect(busy).toBeDisabled()
+  await busy.hover({ force: true })
+  await expect(busy).toHaveCSS('background-color', 'rgb(0, 127, 115)')
+  await expect(busy).toHaveCSS('color', 'rgb(255, 255, 255)')
+  release()
+  await expect(askButton(page)).toBeVisible()
+})
+
+test.describe('a full screen 640 px or wider', () => {
+  // A phone turned sideways: too short for the compact window, wide enough for the Ask page's own layout.
+  test.use({ viewport: { width: 844, height: 390 } })
+  test('keeps the Ask page’s layout and its white bar, as the expanded view does (D168)', async ({ page }) => {
+    await signIn(page, 'jordan')
+    await launcher(page).click()
+    await expect(bar(page, 'Close')).toBeVisible()
+    expect(await rect(widget(page))).toEqual({ x: 0, y: 0, width: 844, height: 390 })
+    const fill = await bar(page, 'Close').evaluate((el) => {
+      let e = el.parentElement
+      while (e && getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)') e = e.parentElement
+      return e ? getComputedStyle(e).backgroundColor : ''
+    })
+    expect(fill, 'the bar is white').toBe('rgb(255, 255, 255)')
+    // The page's order: the question box, then the suggested questions.
+    const form = await rect(widget(page).locator('form'))
+    const suggestions = await rect(widget(page).getByRole('region', { name: 'Suggested questions' }))
+    expect(suggestions.y).toBeGreaterThan(form.y)
+  })
 })
 
 test('the compact window sits at the launcher’s height: Move up raises it, shorter, as far as it can follow', async ({ page }) => {

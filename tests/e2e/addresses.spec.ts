@@ -146,6 +146,9 @@ test('a select kept in the address shows the value chosen at once, before the ro
     ['/playbook', 'Intended outcome', 'turnover', 'outcome', 'main [aria-busy="true"]'],
   ] as const) {
     await page.goto(path)
+    // The screen's own first load has finished, so the busy state counted below is the choice's alone (a first response
+    // landing in the same turn as the choice would clear the Playbook's busy panel).
+    await page.waitForLoadState('networkidle')
     const select = page.getByRole('combobox', { name, exact: true })
     await expect(select, path).toHaveValue('all')
     // The address holds the choice and the screen has not drawn it yet, but the select already shows it.

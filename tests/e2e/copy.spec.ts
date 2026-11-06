@@ -1,8 +1,8 @@
 // Copy and consistency: a not-reportable intervention states its privacy reason once, as Ask does (FR-17), the
-// data guide names who runs the evaluation instead of a command, the page description is current, each screen keeps
-// one primary action, and no two summaries read alike, in the Summary list or on their sheets (B10).
+// data guide names who runs the evaluation instead of a command, the page description is current, and no two
+// summaries read alike, in the Summary list or on their sheets (B10). Buttons' looks are buttons.spec.ts's (D166).
 import { formatDate, formatShortDate } from '../../shared/dates'
-import { allowed, expect, signIn, test } from './fixtures'
+import { expect, signIn, test } from './fixtures'
 import { draftSummary, exampleSummary } from './helpers'
 
 test('a not-reportable intervention states its privacy reason once and shows no numbers', async ({ page }) => {
@@ -34,26 +34,6 @@ test('the page description is current', async ({ page }) => {
   const description = page.locator('meta[name="description"]')
   await expect(description).toHaveAttribute('content', /synthetic/)
   await expect(description).not.toHaveAttribute('content', /prototype/i)
-})
-
-test('the header Log shortcut is primary only where the page has no primary action of its own', async ({ page }) => {
-  allowed.statuses.add('404 /no-such-page')
-  allowed.statuses.add('403 /review')
-  await signIn(page, 'jordan')
-  // The header's shortcut (Home's Start here card has a Log intervention link too).
-  const shortcut = page.locator('a[title="Log intervention"]')
-  for (const path of ['/app', '/interventions', '/check-ins', '/teams', '/playbook']) {
-    await page.goto(path)
-    // The brand's action teal (--il-primary) with its white label (--il-on-primary, 4.9:1).
-    await expect(shortcut, path).toHaveCSS('background-color', 'rgb(0, 127, 115)')
-    await expect(shortcut, path).toHaveCSS('color', 'rgb(255, 255, 255)')
-  }
-  // Log, Menu and the leadership summary have their own primary action, and so does the Ask widget while it is open (/ask
-  // opens it, D165); the not-found and not-available pages lead home.
-  for (const path of ['/log', '/ask', '/menu', '/summary', '/no-such-page', '/review']) {
-    await page.goto(path)
-    await expect(shortcut, path).toHaveCSS('background-color', 'rgb(255, 255, 255)')
-  }
 })
 
 test('the playbook says why a type reads "Too few teams" with an outcome chosen', async ({ page }) => {

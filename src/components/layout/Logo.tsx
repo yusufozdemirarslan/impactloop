@@ -6,7 +6,8 @@
  */
 export const LOGO_SRC = '/brand/logos/impactloop-horizontal-light.svg'
 export const SYMBOL_SRC = '/brand/logos/impactloop-symbol-gradient.svg'
-/** The symbol for dark surfaces (the package's flat bright version), on the Ask launcher's navy disc (D165). */
+/** The symbol for dark surfaces (the package's flat bright version): the Ask launcher's navy disc (D165) and the navy bar of
+ *  the small Ask window and the full screen (D168). */
 export const FLAT_SYMBOL_SRC = '/brand/logos/impactloop-symbol-flat.svg'
 
 /** The symbol alone beside Ask's replies, where the name does not fit: 48 px wide (24 px tall), the package's smallest

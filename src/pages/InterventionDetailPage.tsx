@@ -152,10 +152,10 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
         </div>
         {active && (
           <div className="no-print flex flex-wrap items-center gap-3">
-            <Button ref={panelButtons.correct} variant="secondary" onClick={() => toggle('correct')} aria-expanded={shown === 'correct'} className="aria-expanded:bg-surface">
+            <Button ref={panelButtons.correct} variant="secondary" onClick={() => toggle('correct')} aria-expanded={shown === 'correct'} className="aria-expanded:bg-brand-tint">
               Correct
             </Button>
-            <Button ref={panelButtons.stop} variant="secondary" onClick={() => toggle('stop')} aria-expanded={shown === 'stop'} className="aria-expanded:bg-surface">
+            <Button ref={panelButtons.stop} variant="secondary" onClick={() => toggle('stop')} aria-expanded={shown === 'stop'} className="aria-expanded:bg-brand-tint">
               Stop intervention
             </Button>
           </div>

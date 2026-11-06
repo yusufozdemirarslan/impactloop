@@ -10,7 +10,7 @@ import { useUnsavedChanges } from '../lib/unsaved'
 import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
-import { Button, ButtonLink, Card, CardHeader, Container, cx, Eyebrow, KeyValue, PageHeader, tabPanelProps, Tabs, useFocusHandoff } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, CardHeader, Container, cx, Eyebrow, KeyValue, PageHeader, tabPanelProps, Tabs, TEXT_ACTION, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -314,7 +314,7 @@ function Menu({ d }: { d: LibraryDto }) {
 /** A styled disclosure summary for secondary details inside a list item. */
 function InlineSummary({ children }: { children: ReactNode }) {
   return (
-    <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover active:text-brand-hover [&::-webkit-details-marker]:hidden">
+    <summary className={cx('inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden', TEXT_ACTION)}>
       <ChevronRight className="-ml-1.5 h-4 w-4 transition-transform group-open:rotate-90" aria-hidden />
       {children}
     </summary>

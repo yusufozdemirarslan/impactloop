@@ -60,7 +60,9 @@
   [role='switch'] {
     touch-action: manipulation;
   }
-  a:hover {
+  /* A link underlines under the pointer and when pressed, so a touch screen shows the press too (D166). */
+  a:hover,
+  a:active {
     text-decoration-line: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 0.15em;

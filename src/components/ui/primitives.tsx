@@ -41,17 +41,35 @@ export function CardHeader({ eyebrow, title, action, className }: { eyebrow?: Re
 
 type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'inverse'
 const btnClasses: Record<BtnVariant, string> = {
-  // Gallup's button shapes in the brand's action teal: teal with a white label (4.9:1), darker on hover and press
-  // (6.4:1, 8.5:1), or white with a teal rule; both in tracked capitals.
-  // Hover leaves disabled buttons alone; a press shows on touch screens, where hover never does.
-  primary:
-    'border-brand bg-brand text-on-primary not-disabled:hover:border-primary-hover not-disabled:hover:bg-primary-hover active:border-primary-active active:bg-primary-active',
-  secondary: 'border-brand bg-canvas text-ink not-disabled:hover:bg-surface active:bg-surface',
-  ghost: 'border-transparent bg-transparent text-brand-strong underline-offset-4 not-disabled:hover:bg-brand-tint not-disabled:hover:underline active:bg-brand-tint',
-  // On a navy band: white with the teal rule, so a screen keeps one solid teal button; its focus ring turns white, since
+  // Gallup's button shapes in the brand's action teal, in tracked capitals, each with one look on every screen that
+  // changes only under the pointer and when pressed (D166): teal with a white label (4.9:1) that turns white with the
+  // teal rule and a teal label (5.3:1), or white with a teal rule that takes the pale teal tint.
+  // A press shows on touch screens, where hover never does. Hover and press leave disabled buttons alone: browsers match
+  // :hover and :active on a disabled button too. A text button's press underlines it, as its hover does, since its tint
+  // can match the panel it sits on.
+  primary: 'border-brand bg-brand text-on-primary not-disabled:hover:bg-canvas not-disabled:hover:text-brand-strong not-disabled:active:bg-canvas not-disabled:active:text-brand-strong',
+  secondary: 'border-brand bg-canvas text-ink not-disabled:hover:bg-brand-tint not-disabled:active:bg-brand-tint',
+  ghost: 'border-transparent bg-transparent text-brand-strong underline-offset-4 not-disabled:hover:bg-brand-tint not-disabled:hover:underline not-disabled:active:bg-brand-tint not-disabled:active:underline',
+  // On a navy band: white with the teal rule, taking the tint as the secondary does; its focus ring turns white, since
   // the focus blue is 2.2:1 on navy.
-  inverse: 'border-brand bg-canvas text-ink not-disabled:hover:bg-surface active:bg-surface focus-visible:outline-focus-on-dark',
+  inverse: 'border-brand bg-canvas text-ink not-disabled:hover:bg-brand-tint not-disabled:active:bg-brand-tint focus-visible:outline-focus-on-dark',
 }
+
+/**
+ * A button's colors at rest, under the pointer and pressed, for a control that keeps its own size and type: the header's
+ * Log shortcut, the role switch's Switch and Ask's button, so every solid teal button changes the same way (D166).
+ */
+export const buttonColors = (variant: BtnVariant) => btnClasses[variant]
+
+/** A text action in sentence case (Sign out's look): teal, darker and underlined under the pointer and when pressed. */
+export const TEXT_ACTION =
+  'text-sm font-semibold text-brand-strong transition-colors not-disabled:hover:text-brand-hover not-disabled:hover:underline not-disabled:active:text-brand-hover not-disabled:active:underline'
+
+/**
+ * A chosen toggle (aria-pressed): the package's selected pair with an ink rule, so the choice shows by lightness as well as
+ * by color (4.5:1 against an unchosen toggle's slate rule), and the rule turns teal under the pointer and when pressed.
+ */
+export const TOGGLE_ON = 'border-ink bg-brand-tint text-on-brand-tint hover:border-on-brand-tint active:border-on-brand-tint'
 
 /** A disabled button in the package's disabled pair (3.75:1), as the package's own button example draws it, instead of
  *  a fade; a text (ghost) button keeps no fill. Buttons only: a link drawn as a button is never disabled. */
@@ -104,12 +122,16 @@ export function ButtonLink({ to, variant = 'primary', size = 'md', children, cla
   )
 }
 
+/** A text link's look (the landing page's copies keep to it, tests/unit/landing.test.ts): darker teal under the pointer and
+ *  when pressed, with base.css's underline, as every text action (D166). */
+export const TEXT_LINK = 'inline-block py-0.5 text-sm font-semibold text-brand-strong transition-colors hover:text-brand-hover active:text-brand-hover'
+
 /** A text link; state is router state for the next page, which stays out of the address (as Log links pass an "Other" name). */
 export function TextLink({ to, state, children, className, onClick }: { to: string; state?: unknown; children: ReactNode; className?: string; onClick?: () => void }) {
   // Inline, not flex: when a label wraps, the chevron follows its last word at full size. A word joiner and nowrap keep it
   // on that word's line (a line may otherwise break before an inline icon).
   return (
-    <Link to={to} state={state} onClick={onClick} className={cx('inline-block py-0.5 text-sm font-semibold text-brand-strong', className)}>
+    <Link to={to} state={state} onClick={onClick} className={cx(TEXT_LINK, className)}>
       {children}
       <span aria-hidden className="whitespace-nowrap">
         {'\u2060'}

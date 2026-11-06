@@ -223,7 +223,7 @@ function LatestResults({ recent }: { recent: ShownIntervention[] }) {
           className="m-6"
           title="No results yet"
           text="Verdicts and early results appear here once an intervention has survey data from after its start."
-          // Secondary, as the header's Log intervention is the screen's one primary action (UX-25).
+          // Secondary, beside the header's Log intervention, which is solid teal on every screen (UX-25, D166).
           action={user.screens.includes('log') ? <ButtonLink to="/log" variant="secondary" size="sm">Log intervention</ButtonLink> : undefined}
         />
       ) : (
@@ -329,7 +329,7 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
           still finds the table (A11Y-05). */}
       <h2 className="sr-only">Intervention dashboard</h2>
       <details ref={ref} id={DASHBOARD_ID} open={rows.length <= 6} className="group mt-14 border border-line bg-canvas">
-        <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">
             <span className="mb-1 block text-xs font-semibold text-muted">Intervention dashboard</span>
             <span className="block font-serif text-xl font-semibold leading-tight text-ink">{title}</span>

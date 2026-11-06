@@ -194,6 +194,12 @@ export interface ConversationsDto {
   conversations: { id: string; title: string; questions: number }[]
 }
 
+/** DELETE /api/ask/conversations/:id (D171): how many of the asker's turns left their conversations and Loopy's context. */
+export interface DeletedConversationDto {
+  conversationId: string
+  deleted: number
+}
+
 /** Whether the AI is paused, and why, as far as the server knows without calling the model (B17); nothing else. */
 export interface AiStatusDto {
   paused: boolean

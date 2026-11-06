@@ -17,11 +17,11 @@ export function reviewRoutes(s: Services) {
   const r = Router()
   const reviewer = requireRole('reviewer')
 
-  // ---- Rate or flag an answer (FR-22): only the person who asked.
+  // ---- Rate or flag an answer (FR-22): only the person who asked, while its conversation is not deleted (D171).
   r.post('/answers/:id/rate', requireRole('hrbp', 'manager'), async (req, res) => {
     const id = Number(req.params.id)
     const q = Number.isInteger(id) ? await s.db.agentQuery.findUnique({ where: { id } }) : null
-    if (!q || q.userId !== userOf(req).id) return void res.status(404).json({ error: 'No answer with that id.' })
+    if (!q || q.userId !== userOf(req).id || q.deletedAt) return void res.status(404).json({ error: 'No answer with that id.' })
     const rating = req.body?.helpful === true ? 'helpful' : req.body?.helpful === false ? 'not-helpful' : null
     if (!rating) return void res.status(400).json({ error: 'Say whether the answer was helpful.' })
     await s.db.answerFeedback.upsert({ where: { queryId_userId: { queryId: id, userId: q.userId } }, update: { rating }, create: { queryId: id, userId: q.userId, rating } })
@@ -31,7 +31,7 @@ export function reviewRoutes(s: Services) {
   r.post('/answers/:id/flag', requireRole('hrbp', 'manager'), async (req, res) => {
     const id = Number(req.params.id)
     const q = Number.isInteger(id) ? await s.db.agentQuery.findUnique({ where: { id } }) : null
-    if (!q || q.userId !== userOf(req).id) return void res.status(404).json({ error: 'No answer with that id.' })
+    if (!q || q.userId !== userOf(req).id || q.deletedAt) return void res.status(404).json({ error: 'No answer with that id.' })
     const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : ''
     if (reason.length < 3) return void res.status(400).json({ error: 'Give a short reason for the flag.' })
     await s.db.answerFeedback.upsert({ where: { queryId_userId: { queryId: id, userId: q.userId } }, update: { flagReason: reason }, create: { queryId: id, userId: q.userId, flagReason: reason } })
@@ -91,8 +91,10 @@ export function reviewRoutes(s: Services) {
     const parsed = z.object({ action: z.enum(['confirm', 'correct', 'retract']), explanation: z.string().trim().max(700).optional(), note: z.string().trim().max(400).optional() }).safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: 'Choose confirm, correct or retract.' })
     const { action, explanation, note } = parsed.data
-    // A repeated question is served from a stored copy, so a review applies to the original and every copy (FR-19).
-    const sameAnswer = item.query.cacheKey ? { cacheKey: item.query.cacheKey } : { id: item.queryId }
+    // A repeated question is served from a stored copy, which keeps its source's answer text verbatim (agent.ts), so a
+    // review applies to the original and every copy (FR-19), and never to a fresh answer to the same question that no
+    // reviewer read, as one written once the original's conversation was deleted (D171).
+    const sameAnswer = item.query.cacheKey ? { cacheKey: item.query.cacheKey, answer: item.query.answer } : { id: item.queryId }
     if (action === 'correct') {
       if (!explanation || explanation.length < 10) return void res.status(400).json({ error: 'Write the corrected explanation.' })
       const answer = JSON.parse(item.query.answer)
@@ -107,9 +109,18 @@ export function reviewRoutes(s: Services) {
     const st = await s.data.state()
     await s.db.reviewItem.update({ where: { id }, data: { status, reviewerId: userOf(req).id, reviewNote: note ?? null, reviewedAt: await reviewStamp(s, st.currentDate, item.receivedAt) } })
     const outcome = action === 'confirm' ? 'confirmed it' : action === 'correct' ? 'corrected its explanation' : 'retracted it'
-    // The notice opens the asker's conversation, where the outcome shows (FR-22). It names the turn, so the bell lists it
-    // only in a role that may reopen that turn (R-16).
-    await s.notify([item.query.userId], 'review', `A reviewer ${outcome}: "${item.query.question.slice(0, 80)}"${note ? ` Note: ${note}` : ''}`, `/ask?c=${item.query.conversationId}&turn=${item.queryId}`)
+    // The notice opens the asker's conversation, where the outcome shows (FR-22). It names a turn and quotes its question,
+    // so the bell lists it only in a role that may reopen that turn (R-16). When the asker deleted the reviewed turn's
+    // conversation (D171), it names their newest turn elsewhere that holds the same answer, a copy the outcome reached
+    // too; with none, no notice is sent, since it would lead nowhere.
+    const turn = !item.query.deletedAt ? item.query : await s.db.agentQuery.findFirst({ where: { ...sameAnswer, userId: item.query.userId, deletedAt: null }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: { id: true, conversationId: true, question: true } })
+    if (turn) {
+      const link = `/ask?c=${turn.conversationId}&turn=${turn.id}`
+      await s.notify([item.query.userId], 'review', `A reviewer ${outcome}: "${turn.question.slice(0, 80)}"${note ? ` Note: ${note}` : ''}`, link)
+      // One deleted while this review was made loses it too: the notice is sent first and the deletion looked for after,
+      // while the delete marks the turns first and then removes their notices (routes/ask.ts), so one of the two sees the other.
+      if ((await s.db.agentQuery.findUnique({ where: { id: turn.id }, select: { deletedAt: true } }))?.deletedAt) await s.db.notification.deleteMany({ where: { userId: item.query.userId, kind: 'review', link } })
+    }
     await s.audit(userOf(req).id, `review ${action}`, String(item.queryId), { note })
     res.json({ status })
   })

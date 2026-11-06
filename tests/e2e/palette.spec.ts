@@ -103,7 +103,7 @@ test('a line chart’s hover line and the small Ask window keep to the palette',
   expect(await offPalette(page), 'the chart hovered').toEqual([])
 
   await page.goto('/app')
-  await page.getByRole('button', { name: /^Open Ask ImpactLoop/ }).click()
-  await expect(page.getByRole('dialog', { name: 'Ask ImpactLoop' })).toBeVisible()
+  await page.getByRole('button', { name: /^Open Loopy/ }).click()
+  await expect(page.getByRole('dialog', { name: 'Loopy', exact: true })).toBeVisible()
   expect(await offPalette(page), 'the small Ask window open').toEqual([])
 })

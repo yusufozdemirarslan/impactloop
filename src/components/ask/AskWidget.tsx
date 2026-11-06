@@ -386,11 +386,16 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
       const box = scrollerRef.current
       const place = anchor.current
       if (box && place?.el.isConnected) box.scrollTop += place.el.getBoundingClientRect().top - box.getBoundingClientRect().top - place.offset
-      // Between views: a control drawn in one layout only (New conversation has a place in each) hands focus to its twin.
+      // Between views: a control drawn in one layout only (New conversation has a place in each) hands focus to its twin:
+      // the same text and name in a list of the same name, and the same one of its look-alikes, since a conversation's
+      // delete button has no text (its name is its label, D171) and two conversations can share a title.
       const el = document.activeElement
       const dialog = dialogRef.current
       if (el instanceof HTMLElement && dialog?.contains(el) && !el.checkVisibility()) {
-        const twin = [...dialog.querySelectorAll<HTMLElement>('button, a[href]')].find((b) => b !== el && b.textContent === el.textContent && b.checkVisibility())
+        const list = (e: Element) => e.closest('section[aria-label]')?.getAttribute('aria-label')
+        const alike = [...dialog.querySelectorAll<HTMLElement>('button, a[href]')].filter((b) => b.textContent === el.textContent && b.getAttribute('aria-label') === el.getAttribute('aria-label') && list(b) === list(el))
+        const shownAlike = alike.filter((b) => b.checkVisibility())
+        const twin = shownAlike[alike.filter((b) => !b.checkVisibility()).indexOf(el)] ?? shownAlike[0]
         const fallback = dialog.querySelector<HTMLElement>('#ask-question')
         ;(twin ?? fallback)?.focus({ preventScroll: true })
       }
@@ -562,9 +567,10 @@ export function AskWidgetSlot() {
   return (
     <>
       <Launcher />
-      {/* An answer that arrives while the widget is closed is announced here, outside the hidden conversation. */}
+      {/* An answer that arrives while the widget is closed is announced here, outside the hidden conversation, in the
+          assistant's name (D170). */}
       <div className="sr-only" aria-live="polite">
-        {w.unread ? 'Answer ready in Ask ImpactLoop.' : ''}
+        {w.unread ? 'Loopy has an answer ready.' : ''}
       </div>
       {w.mounted && (
         <WidgetBoundary key={w.failures} onError={w.reset}>
@@ -632,9 +638,9 @@ function Launcher() {
       ref={ref}
       type="button"
       hidden={w.shown !== 'closed'}
-      aria-label={w.unread ? 'Open Ask ImpactLoop: new answer' : 'Open Ask ImpactLoop'}
+      aria-label={w.unread ? 'Open Loopy: new answer' : 'Open Loopy'}
       aria-haspopup="dialog"
-      title="Open Ask ImpactLoop"
+      title="Open Loopy"
       onPointerDown={(e) => {
         if (!e.isPrimary || e.button !== 0) return
         dragged.current = false
@@ -802,7 +808,7 @@ const iconButton = (navy: boolean) =>
   )
 
 /**
- * The window's bar: the symbol and "Ask ImpactLoop" (the dialog's name), then Move, Expand or Collapse, and Close. The small
+ * The window's bar: the symbol and "Loopy" (the dialog's name, D170), then Move, Expand or Collapse, and Close. The small
  * window and the full screen carry the launcher's navy with its flat symbol, so the two read as one (D168); the expanded
  * view keeps the page's white bar.
  */
@@ -816,7 +822,7 @@ function Bar({ outlet }: { outlet: ReactNode }) {
       <div className={cx('flex items-center gap-1', covering ? 'mx-auto h-14 w-full max-w-page px-6 @min-[40rem]/ask:h-13 @min-[80rem]/ask:px-0' : 'h-13 pl-4 pr-2')}>
         <img src={navy ? FLAT_SYMBOL_SRC : SYMBOL_SRC} alt="" width={1008} height={500} className="block h-auto w-12 shrink-0" />
         <Eyebrow tone={navy ? 'muted' : 'brand'} id="ask-widget-title" className={cx('ml-2 min-w-0 flex-1 truncate', navy && '!text-on-dark')}>
-          Ask ImpactLoop
+          Loopy
         </Eyebrow>
         {!expanded && <MoveMenu />}
         {/* One button that flips between Expand and Collapse, so focus stays on it. */}

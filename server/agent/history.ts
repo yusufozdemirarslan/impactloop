@@ -84,21 +84,32 @@ export function earlierQuestions(rows: readonly { id: number; conversationId: st
 }
 
 /**
- * Reviewers' corrections by stored answer: one applies to the original and every copy served from storage, later copies
- * included (FR-19, FR-23). A correction on an answer since retracted was withdrawn with it, so it never passes to a fresh
- * answer the AI wrote to the same question afterwards (UX-01).
+ * One stored answer and the copies served from it (FR-19): a copy keeps its source's question key and answer text
+ * verbatim (agent.ts), while a fresh answer the AI wrote to the same question has its own words under that key, as once
+ * the source's conversation is deleted (D171).
  */
-export async function correctionsFor(s: Services, rows: { cacheKey: string }[]) {
+export const sameAnswerKey = (row: { cacheKey: string; answer: string }) => `${row.cacheKey}\n${row.answer}`
+
+/**
+ * Reviewers' corrections by stored answer (sameAnswerKey): one applies to the original and every copy served from
+ * storage, later copies included, in any conversation, deleted or not (FR-19, FR-23), and never to a fresh answer to
+ * the same question, which no reviewer read (D171). A correction on an answer since retracted was withdrawn with it, so
+ * not even a fresh answer in the same words gets it (UX-01).
+ */
+export async function correctionsFor(s: Services, rows: { cacheKey: string; answer: string }[]) {
   const keys = [...new Set(rows.map((r) => r.cacheKey))]
   if (!keys.length) return new Map<string, string>()
-  const corrected = await s.db.agentQuery.findMany({ where: { cacheKey: { in: keys }, correctedExplanation: { not: null }, retracted: false }, select: { cacheKey: true, correctedExplanation: true } })
-  return new Map(corrected.map((r) => [r.cacheKey, r.correctedExplanation!]))
+  const corrected = await s.db.agentQuery.findMany({ where: { cacheKey: { in: keys }, correctedExplanation: { not: null }, retracted: false }, select: { cacheKey: true, answer: true, correctedExplanation: true } })
+  return new Map(corrected.map((r) => [sameAnswerKey(r), r.correctedExplanation!]))
 }
 
-/** A stored answer in its current state: a reviewer's correction replaces the explanation, and says so (FR-23). */
+/**
+ * A stored answer in its current state: a reviewer's correction, of this row or of the same stored answer elsewhere
+ * (correctionsFor), replaces the explanation, and says so (FR-23).
+ */
 export function currentAnswer(row: { answer: string; cacheKey: string; correctedExplanation: string | null }, corrections?: Map<string, string>): StoredAnswer {
   const a = JSON.parse(row.answer) as StoredAnswer
-  const correction = row.correctedExplanation ?? corrections?.get(row.cacheKey)
+  const correction = row.correctedExplanation ?? corrections?.get(sameAnswerKey(row))
   if (correction) {
     a.explanation = correction
     a.explanationSource = 'reviewer'

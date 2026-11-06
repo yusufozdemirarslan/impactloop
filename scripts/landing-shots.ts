@@ -24,8 +24,8 @@ import { DESIGN_REVIEW_DATABASE } from './test-databases'
 const PORT = 3310
 const BASE = process.env.BASE ?? `http://localhost:${PORT}`
 const IMG = join('src', 'landing', 'img')
-// The Ask widget's launcher (D165) floats at the bottom right of every screen; no picture is about it.
-const STILL = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; } button[title="Open Ask ImpactLoop"] { display: none !important; }'
+// The Ask widget's launcher (D165), Loopy's (D170), floats at the bottom right of every screen; no picture is about it.
+const STILL = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; } button[title="Open Loopy"] { display: none !important; }'
 /**
  * The Ask widget's full-screen view laid out on the page instead of in its own scroll box, so the shot is measured and
  * taken from the top as every other shot is (D165).

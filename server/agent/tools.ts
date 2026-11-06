@@ -57,7 +57,7 @@ export const FINAL_ANSWER: ToolDef = fn(
   'Give the final answer. Always finish by calling this exactly once.',
   obj({
     answer_type: { type: 'string', enum: [...ANSWER_TYPES] },
-    restatement: { type: 'string', description: 'One sentence restating the question in neutral words' },
+    restatement: { type: 'string', description: 'One sentence restating the question in neutral words; an empty string for a greeting or thanks' },
     explanation: { type: 'string', description: 'At most 80 words, using only facts and numbers from tool results; "coincided with" or "consistent with", never causal words' },
     intervention_ids: { type: 'array', items: { type: 'string' } },
     team_ids: { type: 'array', items: { type: 'string' } },

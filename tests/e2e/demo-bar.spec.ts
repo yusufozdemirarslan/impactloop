@@ -55,8 +55,8 @@ test('while the demo bar is hidden, the Ask window opens below its tab and the t
   const tab = (await show.boundingBox())!
 
   // The compact window keeps clear of the tab, as it does of the header.
-  await page.getByRole('button', { name: 'Open Ask ImpactLoop' }).click()
-  const ask = page.getByRole('dialog', { name: 'Ask ImpactLoop' })
+  await page.getByRole('button', { name: 'Open Loopy' }).click()
+  const ask = page.getByRole('dialog', { name: 'Loopy', exact: true })
   await expect(ask).toBeVisible()
   // The window keeps its 24 px gap under the tab, as under the header (--chrome-top counts the tab).
   expect((await ask.boundingBox())!.y - (tab.y + tab.height), 'the gap between the tab and the Ask window').toBeGreaterThanOrEqual(24)
@@ -79,7 +79,7 @@ test('the covering Ask view shows the demo bar’s strip while the bar is shown'
   await signIn(page, 'jordan')
   // /ask opens the widget expanded over Home (D165).
   await page.goto('/ask')
-  const ask = page.getByRole('dialog', { name: 'Ask ImpactLoop' })
+  const ask = page.getByRole('dialog', { name: 'Loopy', exact: true })
   await expect(ask.getByRole('button', { name: 'Collapse' })).toBeVisible()
   await expect(ask.getByText('Synthetic data', { exact: true })).toBeVisible()
   await expect(ask.getByRole('link', { name: 'Help' })).toBeVisible()

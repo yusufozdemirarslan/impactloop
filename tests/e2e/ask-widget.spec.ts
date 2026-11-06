@@ -16,8 +16,10 @@ const REASON = 'The comparison group looks too small.'
 const LEAVE = 'Leave this page? Changes you have not saved will be lost.'
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
-const launcher = (page: Page) => page.getByRole('button', { name: /^Open Ask ImpactLoop/ })
-const widget = (page: Page) => page.getByRole('dialog', { name: 'Ask ImpactLoop' })
+const launcher = (page: Page) => page.getByRole('button', { name: /^Open Loopy/ })
+const widget = (page: Page) => page.getByRole('dialog', { name: 'Loopy', exact: true })
+/** The question box's button while Loopy answers: the spinner alone, named for it (D174). */
+const busyButton = (page: Page) => widget(page).getByRole('button', { name: 'Loopy is answering', exact: true })
 const bar = (page: Page, name: 'Move' | 'Expand' | 'Collapse' | 'Close') => widget(page).getByRole('button', { name, exact: true })
 const conversation = (page: Page) => widget(page).getByRole('region', { name: 'Conversation', exact: true })
 const newest = (page: Page) => conversation(page).locator('article').last()
@@ -90,7 +92,7 @@ test('the launcher sits at the bottom right of every screen of the roles that as
   // A 60 px disc 24 px in from the corner, which says it opens a dialog.
   const { w, h } = await screen(page)
   expect(await rect(launcher(page))).toEqual({ x: w - 84, y: h - 84, width: 60, height: 60 })
-  await expect(launcher(page)).toHaveAccessibleName('Open Ask ImpactLoop')
+  await expect(launcher(page)).toHaveAccessibleName('Open Loopy')
   await expect(launcher(page)).toHaveAttribute('aria-haspopup', 'dialog')
   // Nothing of Ask loads before someone opens it: its reads count against the API's budget.
   await expect(widget(page)).toHaveCount(0)
@@ -744,13 +746,13 @@ test('an answer that arrives while Ask is closed marks the launcher and is annou
   await launcher(page).click()
   await box(page).fill(QUESTION)
   await askButton(page).click()
-  await expect(widget(page).getByRole('button', { name: 'Checking the data…' })).toBeVisible()
+  await expect(busyButton(page)).toBeVisible()
   await bar(page, 'Close').click()
   await nav(page, 'Interventions').click()
   await expect.poll(() => held.length).toBe(1)
   held.shift()!()
-  await expect(launcher(page)).toHaveAccessibleName('Open Ask ImpactLoop: new answer')
-  await expect(page.getByText('Answer ready in Ask ImpactLoop.', { exact: true })).toBeAttached()
+  await expect(launcher(page)).toHaveAccessibleName('Open Loopy: new answer')
+  await expect(page.getByText('Loopy has an answer ready.', { exact: true })).toBeAttached()
   // The dot stays visible in forced-colors mode, which drops fills: its border, transparent otherwise, takes a system color.
   await page.emulateMedia({ forcedColors: 'active' })
   expect(await launcher(page).locator('span[aria-hidden]').evaluate((dot) => getComputedStyle(dot).borderTopColor)).not.toBe('rgba(0, 0, 0, 0)')
@@ -759,8 +761,8 @@ test('an answer that arrives while Ask is closed marks the launcher and is annou
   await launcher(page).click()
   await expect(newest(page).getByText(QUESTION, { exact: true })).toBeVisible()
   await bar(page, 'Close').click()
-  await expect(launcher(page)).toHaveAccessibleName('Open Ask ImpactLoop')
-  await expect(page.getByText('Answer ready in Ask ImpactLoop.', { exact: true })).toHaveCount(0)
+  await expect(launcher(page)).toHaveAccessibleName('Open Loopy')
+  await expect(page.getByText('Loopy has an answer ready.', { exact: true })).toHaveCount(0)
 })
 
 test('Ask’s messages show inside its window, clear of the question box', async ({ page }) => {
@@ -860,7 +862,7 @@ test('a question a link types in while an answer is on its way stays in the box 
   await launcher(page).click()
   await box(page).fill(DRAFT)
   await askButton(page).click()
-  await expect(widget(page).getByRole('button', { name: 'Checking the data…' })).toBeVisible()
+  await expect(busyButton(page)).toBeVisible()
   await bar(page, 'Close').click()
   // Start here hands Ask its question meanwhile; the answer to the first question then arrives.
   await page.getByRole('region', { name: 'Start here' }).getByRole('link', { name: `“${QUESTION}”` }).click()
@@ -926,7 +928,7 @@ test('the compact window reads as a chat: a navy bar, the suggestions under the 
   await expect(bar(page, 'Close')).toBeFocused()
   await expect(bar(page, 'Close')).toHaveCSS('outline-color', 'rgb(255, 255, 255)')
   // The greeting, then the suggested questions under it, then the question box at the window's foot.
-  const greeting = await rect(conversation(page).getByText(/^Hello Jordan\./))
+  const greeting = await rect(conversation(page).getByText(/^Hello Jordan, I’m Loopy\./))
   const suggestions = await rect(widget(page).getByRole('region', { name: 'Suggested questions' }))
   const form = await rect(widget(page).locator('form'))
   expect(suggestions.y, 'the suggestions come under the greeting').toBeGreaterThan(greeting.y + greeting.height)
@@ -1021,7 +1023,7 @@ test('the expanded view keeps the Ask page’s spacing: the box follows the gree
   await signIn(page, 'jordan')
   await page.goto('/ask')
   await expect(bar(page, 'Collapse')).toBeVisible()
-  const greeting = await rect(conversation(page).getByText(/^Hello Jordan\./).locator('xpath=ancestor::div[contains(@class, "gap-3")][1]'))
+  const greeting = await rect(conversation(page).getByText(/^Hello Jordan, I’m Loopy\./).locator('xpath=ancestor::div[contains(@class, "gap-3")][1]'))
   const form = await rect(widget(page).locator('form'))
   // The message list's 24 px bottom padding, and no gap left by the hidden chat copy of the starters.
   expect(form.y - (greeting.y + greeting.height)).toBeLessThanOrEqual(25)
@@ -1044,7 +1046,7 @@ test('a busy Ask button keeps its teal under the pointer while the answer is on 
   await launcher(page).click()
   await box(page).fill(DRAFT)
   await askButton(page).click()
-  const busy = widget(page).getByRole('button', { name: 'Checking the data…' })
+  const busy = busyButton(page)
   await expect(busy).toBeDisabled()
   await busy.hover({ force: true })
   await expect(busy).toHaveCSS('background-color', 'rgb(0, 127, 115)')

@@ -54,8 +54,8 @@ const showLogProblems = async (page: Page) => {
  * conversation from Your conversations, so the record holds an answer and its chart at that size.
  */
 const openAsk = async (page: Page) => {
-  await page.getByRole('button', { name: 'Open Ask ImpactLoop' }).click()
-  const ask = page.getByRole('dialog', { name: 'Ask ImpactLoop' })
+  await page.getByRole('button', { name: 'Open Loopy' }).click()
+  const ask = page.getByRole('dialog', { name: 'Loopy', exact: true })
   await ask.locator(`a[href="/ask?c=${CONVERSATION.verdict}"]`).first().click()
   await expect(ask.getByRole('region', { name: 'Conversation', exact: true }).locator('article').first()).toBeVisible()
 }

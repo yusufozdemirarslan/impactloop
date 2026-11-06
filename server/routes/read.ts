@@ -79,8 +79,8 @@ async function visibleNotices(s: Services, user: AuthUser) {
   const teamOf = new Map((ids.length ? await s.db.intervention.findMany({ where: { id: { in: ids } }, select: { id: true, teamId: true } }) : []).map((x) => [x.id, x.teamId]))
   // A review outcome quotes the question and the reviewer's note, so it follows Ask's own check (R-13): it shows only
   // while the active role may reopen the turn, or, for a notice from before notices named their turn, every turn of
-  // its conversation. A turn that no longer exists hides its notice.
-  const turns = conversations.length ? await s.db.agentQuery.findMany({ where: { userId: user.id, conversationId: { in: conversations } }, select: { id: true, conversationId: true, question: true, answer: true, cacheKey: true, correctedExplanation: true, createdAt: true } }) : []
+  // its conversation. A turn that no longer exists, or whose conversation the asker deleted (D171), hides its notice.
+  const turns = conversations.length ? await s.db.agentQuery.findMany({ where: { userId: user.id, conversationId: { in: conversations }, deletedAt: null }, select: { id: true, conversationId: true, question: true, answer: true, cacheKey: true, correctedExplanation: true, createdAt: true } }) : []
   const view = turns.length ? askerView(await s.data.engine(), user, scope) : null
   const corrections = await correctionsFor(s, turns)
   const earlier = earlierQuestions(turns)

@@ -4,7 +4,7 @@ import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import { z } from 'zod'
 import { FILL_PAUSED } from '../../shared/ai'
-import type { AiStatusDto, ReviewOutcome } from '../../shared/api'
+import type { AiStatusDto, DeletedConversationDto, ReviewOutcome } from '../../shared/api'
 import { ITEM_IDS, OUTCOME_IDS, OWNERS } from '../../shared/domain'
 import { requireRole } from '../auth'
 import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
@@ -33,6 +33,8 @@ export function askRoutes(s: Services) {
   // The AI's status is read on the same terms, from a budget of its own, so opening Ask or the Log form takes nothing
   // from Ask's reads (B17).
   const statusReads = readsOf('ai-status')
+  // Deleting conversations (D171) on the same terms, from a budget of its own.
+  const deletes = readsOf('ask-deletes')
 
   r.post('/ask', askers, ...perUser, async (req, res, next) => {
     const question = typeof req.body?.question === 'string' ? req.body.question : ''
@@ -55,12 +57,12 @@ export function askRoutes(s: Services) {
     res.json({ suggestions: await suggestions(s, userOf(req)) })
   })
 
-  // The asker's earlier conversations, newest first, counting only the turns the active role may see (PRD Section 4).
-  // The newest 300 questions are enough for the 20 conversations listed (R-13).
+  // The asker's earlier conversations, newest first, counting only the turns the active role may see (PRD Section 4) and
+  // leaving out the ones they deleted (D171). The newest 300 questions are enough for the 20 conversations listed (R-13).
   r.get('/ask/conversations', askers, reads, async (req, res) => {
     const user = userOf(req)
     const view = askerView(await s.data.engine(), user, await s.scope(user))
-    const rows = await s.db.agentQuery.findMany({ where: { userId: user.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 300, select: { id: true, conversationId: true, question: true, answer: true, cacheKey: true, correctedExplanation: true, createdAt: true } })
+    const rows = await s.db.agentQuery.findMany({ where: { userId: user.id, deletedAt: null }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 300, select: { id: true, conversationId: true, question: true, answer: true, cacheKey: true, correctedExplanation: true, createdAt: true } })
     const corrections = await correctionsFor(s, rows)
     const earlier = earlierQuestions(rows)
     const byId = new Map<string, { id: string; title: string; questions: number }>()
@@ -75,6 +77,27 @@ export function askRoutes(s: Services) {
     res.json({ conversations: [...byId.values()].slice(0, 20) })
   })
 
+  // Deletes one of the asker's conversations (D171): every turn of it leaves their list, their history, Loopy's context
+  // and the stored answers Ask serves again (FR-19), and its review notices leave the bell, since they would lead
+  // nowhere (FR-22). The query log keeps the turns for reviewers (FR-23): deletedAt marks them.
+  r.delete('/ask/conversations/:id', askers, deletes, async (req, res) => {
+    const user = userOf(req)
+    const conversationId = String(req.params.id)
+    if (!/^[a-f0-9-]{36}$/.test(conversationId)) return void res.status(400).json({ error: 'That is not a conversation id.' })
+    const turns = { userId: user.id, conversationId, deletedAt: null }
+    const deletedAt = new Date()
+    const { count } = await s.db.agentQuery.updateMany({ where: turns, data: { deletedAt } })
+    if (!count) return void res.status(404).json({ error: 'No conversation with that id.' })
+    // Once more, for a turn an answer stored while that ran: the answer looks for the deletion only after storing its
+    // turn (agent.ts), so between the two every turn of the conversation is deleted.
+    const late = await s.db.agentQuery.updateMany({ where: turns, data: { deletedAt } })
+    // After the turns, so a review outcome sent meanwhile is removed here or finds its turn deleted (routes/review.ts).
+    await s.db.notification.deleteMany({ where: { userId: user.id, kind: 'review', link: { startsWith: `/ask?c=${conversationId}` } } })
+    await s.audit(user.id, 'delete conversation', conversationId, { turns: count + late.count })
+    const body: DeletedConversationDto = { conversationId, deleted: count + late.count }
+    res.json(body)
+  })
+
   // One conversation, oldest turn first, as the asker may see it now: the active role's scope (PRD Section 4), reviewer
   // corrections and retractions (FR-23), the reviewer modes in force (FR-24), today's direction and figure checks (FR-21),
   // and the asker's own rating and flag (FR-22). A retracted turn keeps its question and loses its answer, so the
@@ -85,15 +108,16 @@ export function askRoutes(s: Services) {
     const engine = await s.data.engine()
     const view = askerView(engine, user, await s.scope(user))
     const modes = await modesOf(s)
-    const rows = (await s.db.agentQuery.findMany({ where: { userId: user.id, conversationId }, include: { feedback: { where: { userId: user.id } }, review: { select: { status: true, reviewNote: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20 })).reverse()
+    const rows = (await s.db.agentQuery.findMany({ where: { userId: user.id, conversationId, deletedAt: null }, include: { feedback: { where: { userId: user.id } }, review: { select: { status: true, reviewNote: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20 })).reverse()
     const corrections = await correctionsFor(s, rows)
     const earlier = earlierQuestions(rows)
     const shown = rows.map((q) => ({ q, a: rechecked(currentAnswer(q, corrections), q.question, earlier.get(q.id)) })).filter(({ q, a }) => visibleTurn(q.question, a, view, earlier.get(q.id)))
     // A turn whose AI explanation fails today's direction check reopens rule-based only, saying a reviewer will look at
     // it, so it goes to review as a new rule-based-only answer does (FR-23): once, while no review covers its stored
-    // answer, which a copy served from storage shares.
+    // answer, which a copy served from storage shares. Only that answer's reviews count: a fresh answer that merely shares
+    // its key, as one written after the original's conversation was deleted, gets a review of its own (D171).
     for (const { q } of shown.filter(({ q }) => !q.retracted && !q.review && directionFails(currentAnswer(q, corrections)))) {
-      if (await s.db.reviewItem.count({ where: { query: { cacheKey: q.cacheKey } } })) continue
+      if (await s.db.reviewItem.count({ where: { query: { cacheKey: q.cacheKey, answer: q.answer } } })) continue
       await s.db.reviewItem.upsert({ where: { queryId: q.id }, update: {}, create: { queryId: q.id, reason: 'Rule-based only', dueBy: dueBy(engine.currentDate), receivedAt: onAppDate(engine.currentDate) } })
     }
     res.json({

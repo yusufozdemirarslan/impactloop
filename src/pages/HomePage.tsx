@@ -65,7 +65,8 @@ function WorkHome({ d }: { d: TeamDashboardDto }) {
         {d.startHere && <StartHere example={d.startHere} />}
         <KpiTiles d={d} paused={paused} />
       </Container>
-      {user.canAsk && <Band label="Ask ImpactLoop" title="Did your last intervention make a difference?" to="/ask" cta="Ask a question" />}
+      {/* The band names the assistant it opens (D170). */}
+      {user.canAsk && <Band label="Ask Loopy" title="Did your last intervention make a difference?" to="/ask" cta="Ask a question" />}
       <Container className="grid grid-cols-1 gap-8 pt-14 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
         <LatestResults recent={d.recent} />
         <NeedsAttention notices={d.notices} />

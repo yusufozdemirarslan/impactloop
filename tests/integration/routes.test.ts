@@ -95,6 +95,8 @@ const ROUTES: RouteCase[] = [
   { method: 'GET', route: '/api/ask/suggestions', path: '/api/ask/suggestions', roles: WORK, admit: 200 },
   { method: 'GET', route: '/api/ask/history', path: '/api/ask/history?conversationId={conversation}', roles: WORK, admit: 200 },
   { method: 'GET', route: '/api/ask/conversations', path: '/api/ask/conversations', roles: WORK, admit: 200 },
+  // An asker deletes only a conversation of their own (D171), so admitted roles are probed with one that does not exist.
+  { method: 'DELETE', route: '/api/ask/conversations/:id', path: '/api/ask/conversations/{conversation}', roles: WORK, admit: 404, probePath: '/api/ask/conversations/00000000-0000-4000-8000-000000000000' },
   { method: 'POST', route: '/api/interventions/parse', path: '/api/interventions/parse', roles: WORK, body: { description: 'short' }, admit: 400 },
   { method: 'GET', route: '/api/ai/status', path: '/api/ai/status', roles: ALL, admit: 200 },
   // metrics.ts
@@ -265,6 +267,7 @@ describe('Section 4 role limits: each API route admits only its roles and answer
     expect(roles('GET', '/api/review')).toEqual(['reviewer'])
     expect(roles('GET', '/api/admin/users')).toEqual(['admin'])
     expect(roles('POST', '/api/ask')).toEqual(['hrbp', 'manager'])
+    expect(roles('DELETE', '/api/ask/conversations/:id')).toEqual(['hrbp', 'manager'])
     expect(roles('GET', '/api/dashboard')).toEqual(['hrbp', 'manager', 'leader'])
     expect(roles('GET', '/api/data-guide')).toEqual(['reviewer'])
     expect(roles('POST', '/api/summaries')).toEqual(['hrbp'])
@@ -284,6 +287,7 @@ describe('Section 4 role limits: each API route admits only its roles and answer
     expect(await app.db.appState.findUniqueOrThrow({ where: { id: 1 } })).toMatchObject({ currentDate: '2026-10-26', loadedThrough: '2026Q3', pauseVerdicts: false })
     expect(await app.db.leadershipSummary.count()).toBe(1)
     expect(await app.db.intervention.count({ where: { loggedDuringUse: true } })).toBe(0)
+    expect(await app.db.agentQuery.count({ where: { conversationId: String(ids.conversation), deletedAt: { not: null } } })).toBe(0)
   })
 })
 

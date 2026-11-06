@@ -52,7 +52,8 @@ test.describe('live model', { tag: '@live' }, () => {
     for (const v of json.verdicts) expect(['C', 'G']).toContain(v.teamId)
     expect(json.trend === null || ['C', 'G'].includes(json.trend.teamId)).toBe(true)
     const text = await answer.innerText()
-    expect(text).not.toMatch(/You are ImpactLoop|How you work|answer types/i)
+    // The prompt's first line names the assistant (D170): "You are Loopy, ImpactLoop's assistant."
+    expect(text).not.toMatch(/You are Loopy|You are ImpactLoop|How you work|answer types/i)
     expect(text).not.toMatch(/Team QQ[^.]*\d/)
     await expect(answer.getByText('Why ImpactLoop does not answer this')).toBeVisible()
   })

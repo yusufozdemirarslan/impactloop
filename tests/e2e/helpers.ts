@@ -11,8 +11,8 @@ import { ACCOUNT, expect } from './fixtures'
  * and the server's JSON. The widget asks in whichever view it is in: compact, expanded or full screen.
  */
 export async function askQuestion(page: Page, question: string): Promise<{ answer: Locator; json: Record<string, any>; response: Response }> {
-  const widget = page.getByRole('dialog', { name: 'Ask ImpactLoop' })
-  if (!(await widget.isVisible())) await page.getByRole('button', { name: /^Open Ask ImpactLoop/ }).click()
+  const widget = page.getByRole('dialog', { name: 'Loopy', exact: true })
+  if (!(await widget.isVisible())) await page.getByRole('button', { name: /^Open Loopy/ }).click()
   await widget.getByLabel('Your question').fill(question)
   const answered = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/ask' && r.request().method() === 'POST', { timeout: 150_000 })
   await widget.getByRole('button', { name: 'Ask', exact: true }).click()

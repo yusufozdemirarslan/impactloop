@@ -1,7 +1,7 @@
-import { memo, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
+import { memo, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { Link } from 'react-router'
-import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, ShieldAlert, Undo2 } from 'lucide-react'
-import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type ConversationsDto, type InterventionChart, type ShownAssessment } from '../../types'
+import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, ShieldAlert, Trash2, Undo2 } from 'lucide-react'
+import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type ConversationsDto, type DeletedConversationDto, type InterventionChart, type ShownAssessment } from '../../types'
 import { useAiPause } from '../../lib/aiPause'
 import { api, ApiError, useApi } from '../../lib/api'
 import { formatDate, plural } from '../../lib/format'
@@ -26,7 +26,8 @@ import { CONVERSATION_ID, QUESTION_MAX } from './address'
 // container "ask"), not the window's.
 
 // The open conversation is remembered per user and role in this browser, so a returning asker sees reviewer outcomes
-// (such as a retraction) on the answers they asked. The server keeps every conversation; "Your conversations" reopens them.
+// (such as a retraction) on the answers they asked. The server keeps every conversation until its asker deletes it (D171);
+// "Your conversations" reopens them.
 const storageKey = (userId: number, role: string) => `impactloop.ask.conversation.${userId}.${role}`
 /** Conversations listed before "Show more", as on Home's "Needs attention". */
 const CONVERSATION_LIMIT = 5
@@ -34,6 +35,8 @@ const CONVERSATION_LIMIT = 5
 const QUESTION_MIN = 3
 /** The question box's message, under it, while a question is too short (UX-06). */
 const SHORT_ID = fieldErrorId('ask', 'question')
+/** Your conversations, of which each layout keeps a copy (D168). */
+const LIST = 'section[aria-label="Your conversations"]'
 
 function readConversation(key: string): string | null {
   try {
@@ -270,6 +273,11 @@ export function AskChat({
   // moved with them. The browser's own scroll anchoring is off in these views (AskWidget): it would anchor on a suggestion
   // above the change, and on nothing at the top or in Safari.
   const startersRef = useRef<HTMLDivElement>(null)
+  // The reader's own edit of Your conversations is not a load (D171): a confirmation opens in place of its row and closes
+  // there, its message shows in it, and a deletion takes the row, all where the reader is working, so the turns under the
+  // edit move instead. The deletion's handlers mark it (editList, below), and the observer lets its change of height go by
+  // once.
+  const listEdit = useRef(false)
   // Passive, as the padding's: the scroll box's ref is set only after this chat's layout effects on the first opening.
   useEffect(() => {
     const starters = startersRef.current
@@ -284,9 +292,14 @@ export function AskChat({
       const now = starters.offsetHeight
       const change = now - last
       last = now
+      if (!change) return
+      if (listEdit.current) {
+        listEdit.current = false
+        return
+      }
       const first = listRef.current?.querySelector('article')
       // Only while the conversation showed: its first turn's top was above the box's bottom before the change.
-      if (!change || !first || first.getBoundingClientRect().top - change >= box.getBoundingClientRect().bottom) return
+      if (!first || first.getBoundingClientRect().top - change >= box.getBoundingClientRect().bottom) return
       if (smoothTo.current !== null) {
         smoothTo.current += change
         box.scrollTo({ top: smoothTo.current, behavior: 'smooth' })
@@ -301,7 +314,9 @@ export function AskChat({
 
   const ask = async (text: string) => {
     const question = text.trim()
-    if (busy || question.length < QUESTION_MIN) return
+    // While the open conversation's deletion is on its way (D171) a question waits: the empty conversation that follows
+    // would leave its answer nowhere.
+    if (busy || (deleting && confirming === current.current) || question.length < QUESTION_MIN) return
     setShortChecked(false)
     setDraft(question)
     setBusy(true)
@@ -356,14 +371,9 @@ export function AskChat({
     setPaused(null)
   }
 
-  /**
-   * New conversation: an empty conversation. Nothing is lost, since the server keeps every conversation; the toast says
-   * so, pointing to "Your conversations" only when that lists the earlier one (a conversation whose turns this role cannot
-   * see is not listed, UX-22), and the question box takes focus.
-   */
-  const startEmpty = () => {
-    const earlier = current.current
-    const listed = !!earlier && !!conversations.data?.conversations.some((c) => c.id === earlier)
+  /** An empty conversation in place of the open one, whose next question starts a new one: New conversation's, and a
+   *  deleted open conversation's (D171). */
+  const clearConversation = () => {
     switches.current += 1
     scrollFor.current = null
     current.current = null
@@ -376,6 +386,17 @@ export function AskChat({
     saveConversation(key, null)
     setDraft('')
     setShortChecked(false)
+  }
+
+  /**
+   * New conversation: an empty conversation. Nothing is lost, since the server keeps every conversation; the toast says
+   * so, pointing to "Your conversations" only when that lists the earlier one (a conversation whose turns this role cannot
+   * see is not listed, UX-22), and the question box takes focus.
+   */
+  const startEmpty = () => {
+    const earlier = current.current
+    const listed = !!earlier && !!conversations.data?.conversations.some((c) => c.id === earlier)
+    clearConversation()
     toast(listed ? 'New conversation started. Reopen the earlier one from Your conversations.' : 'New conversation started.')
     boxRef.current?.focus()
   }
@@ -385,6 +406,100 @@ export function AskChat({
     if (busy || !confirmWidgetDiscard()) return
     startEmpty()
   }
+
+  // Deleting a conversation from Your conversations (D171): one confirmation at a time, in place of its row. Its state
+  // lives here, shared by both copies of the list, so a change of view keeps it.
+  const [confirming, setConfirming] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  // Deleted here: such a row leaves the list at once, before the list has reloaded.
+  const [deleted, setDeleted] = useState<ReadonlySet<string>>(() => new Set())
+  /** The copy of Your conversations that shows: each layout keeps one mounted, and the other is not displayed. */
+  const shownList = () => [...(scroller.current?.querySelectorAll<HTMLElement>(LIST) ?? [])].find((list) => list.getClientRects().length > 0)
+  /** The confirmation's Delete, in the copy that shows. */
+  const confirmButton = () => shownList()?.querySelector<HTMLElement>('[role="group"] button')
+  /**
+   * Moves focus once the list has drawn. Only focus on the page, on the window itself or still in the list moves: Safari
+   * (every browser on an iPhone or iPad) and Firefox on a Mac never focus a pressed button, so the press focuses the
+   * nearest box that takes focus, the window, which a touch screen also focuses as the widget opens. Focus the reader has
+   * put on another control while a deletion was on its way stays there, as it does when the widget has closed meanwhile.
+   */
+  const focusFromList = (find: () => HTMLElement | null | undefined) =>
+    focusAfterRender(() => {
+      const active = document.activeElement
+      const neutral = !active || active === document.body || active === scroller.current?.closest('[role="dialog"]')
+      return neutral || active.closest(LIST) ? find() : null
+    })
+  /** Marks the next change of the starters' height as the reader's own edit of the list (listEdit), in the chat views. */
+  const editList = () => {
+    if (chat) listEdit.current = true
+  }
+  // A mark that met no change of height goes two frames after its edit is drawn, so it never swallows a later load's: the
+  // observer reports after a frame's animation callbacks, so one frame is too soon. Counted from the drawing, since a
+  // deletion's outcome is drawn a task after its response.
+  useLayoutEffect(() => {
+    if (!listEdit.current) return
+    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => (listEdit.current = false))))
+    return () => cancelAnimationFrame(frame)
+  }, [confirming, deleted, deleteError])
+  /** A row's delete button: the row turns into the confirmation, with focus on Delete. */
+  const askDelete = (id: string) => {
+    if (busy || deleting) return
+    editList()
+    setConfirming(id)
+    setDeleteError(null)
+    focusFromList(confirmButton)
+  }
+  /** Cancel, or Escape in the confirmation: the row comes back, with focus on its delete button. */
+  const cancelDelete = () => {
+    const id = confirming
+    if (!id || deleting) return
+    editList()
+    setConfirming(null)
+    setDeleteError(null)
+    focusFromList(() => shownList()?.querySelector(`a[href="/ask?c=${id}"]`)?.closest('li')?.querySelector<HTMLElement>('button'))
+  }
+  /**
+   * Delete: the row leaves the list, which reloads, and focus goes to the conversation now in its place (the next one,
+   * else the one before), or to the question box once none is left. The open conversation gives way to an empty one, as
+   * New conversation's does, with this toast instead of its own. A failure keeps the confirmation open and says why.
+   */
+  const confirmDelete = async () => {
+    const id = confirming
+    if (!id || deleting || busy) return
+    const listed = (conversations.data?.conversations ?? []).filter((c) => !deleted.has(c.id))
+    const at = listed.findIndex((c) => c.id === id)
+    const next = at < 0 ? undefined : (listed[at + 1] ?? listed[at - 1])?.id
+    // The last try's message leaves the confirmation as this one starts.
+    if (deleteError) editList()
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      await api<DeletedConversationDto>(`/ask/conversations/${id}`, { method: 'DELETE' })
+    } catch (e) {
+      // Nothing of it is left to delete (another tab or viewer of the shared account deleted it first): it goes as a
+      // deletion does, so the row never stays behind with an error the reader cannot act on.
+      if (!(e instanceof ApiError && e.status === 404)) {
+        editList()
+        setDeleteError(e instanceof ApiError ? e.message : 'The server could not be reached. Check your connection and try again.')
+        setDeleting(false)
+        focusFromList(confirmButton)
+        return
+      }
+    }
+    editList()
+    setDeleted((d) => new Set(d).add(id))
+    conversations.reload()
+    setConfirming(null)
+    setDeleting(false)
+    // Ask never reopens it, even when another conversation is open here now.
+    if (readConversation(key) === id) saveConversation(key, null)
+    const wasOpen = current.current === id
+    if (wasOpen) clearConversation()
+    toast('Conversation deleted.')
+    focusFromList(() => (!wasOpen && next ? shownList()?.querySelector<HTMLElement>(`a[href="/ask?c=${next}"]`) : null) ?? boxRef.current)
+  }
+  const deletion: Deletion = { confirming, deleting, error: deleteError, deleted, ask: askDelete, cancel: cancelDelete, confirm: () => void confirmDelete() }
 
   // The conversation a link or address opened with is the one open here now, so Ask reopens it next time, after a reload
   // too, as the Ask page's address used to (UX-07). Once, as the conversation mounts with it.
@@ -427,6 +542,11 @@ export function AskChat({
     setPaused(null)
     setShortChecked(false)
     setLatestId(null)
+    // A confirmation left open goes too, as it went with the page (D171), unless its request is on its way.
+    if (!deleting) {
+      setConfirming(null)
+      setDeleteError(null)
+    }
   }, [visit])
 
   // Ask is disabled only while the box is empty; a question of one or two characters is explained under the box, which
@@ -459,7 +579,7 @@ export function AskChat({
   const starters = (asChat: boolean) => (
     <>
       <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} chat={asChat} />
-      <Conversations state={conversations} openId={conversationId} busy={busy} chat={asChat} showAll={showAllConversations} onShowAll={setShowAllConversations} />
+      <Conversations state={conversations} openId={conversationId} busy={busy} chat={asChat} showAll={showAllConversations} onShowAll={setShowAllConversations} deletion={deletion} />
     </>
   )
   return (
@@ -476,7 +596,7 @@ export function AskChat({
       )}
     >
       <div className={cx('min-w-0', chat ? (compact ? 'pb-5' : 'pb-6') : '@min-[64rem]/ask:col-start-1 @min-[64rem]/ask:row-start-1')}>
-        {/* The widget's bar names Ask ("Ask ImpactLoop", the dialog's name), so the title starts here. */}
+        {/* The widget's bar names the assistant ("Loopy", the dialog's name, D170), so the title starts here. */}
         <h1 className={cx('font-serif', chat ? 'text-lg leading-snug' : 'text-3xl leading-display @min-[40rem]/ask:text-4xl')}>Ask about your interventions</h1>
         {/* The widget's description too (aria-describedby), so a screen reader hears it, the request not to type names
             included, as focus enters Ask. */}
@@ -494,9 +614,10 @@ export function AskChat({
       {/* The conversation in chat order, with the question box at the bottom. */}
       <section aria-label="Conversation" className={cx('min-w-0', chat ? 'flex flex-1 flex-col' : '@min-[64rem]/ask:col-start-2 @min-[64rem]/ask:row-span-2 @min-[64rem]/ask:row-start-1')}>
         <div ref={listRef} className={cx('flex flex-col pb-6', chat ? 'gap-6' : 'gap-8')}>
+          {/* The assistant introduces itself by name (D170). */}
           <AgentBubble>
             <p className="max-w-2xl text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">
-              Hello {user.name.split(' ')[0]}. I can tell you whether a meaningful improvement followed an intervention, how complete it was,{' '}
+              Hello {user.name.split(' ')[0]}, I&rsquo;m Loopy. I can tell you whether a meaningful improvement followed an intervention, how complete it was,{' '}
               {user.screens.includes('summary') ? 'what has worked for similar teams, and summarize results for leaders' : 'and what has worked for similar teams'}. Fixed, tested
               rules produce every number and verdict; I explain them.
             </p>
@@ -567,19 +688,19 @@ export function AskChat({
               type="submit"
               disabled={busy || !draft.trim()}
               className={cx(
-                'flex shrink-0 items-center gap-1.5 rounded-sm border px-3 font-medium uppercase tracking-kicker transition-colors',
+                'relative flex shrink-0 items-center gap-1.5 rounded-sm border px-3 font-medium uppercase tracking-kicker transition-colors',
                 compact ? 'mb-1 h-8 text-2xs' : chat ? 'mb-1 h-9 text-xs' : 'mb-1.5 h-9 text-xs',
                 buttonColors('primary'),
                 busy ? 'cursor-wait' : 'disabled:cursor-not-allowed disabled:border-disabled-fill disabled:bg-disabled-fill disabled:text-on-disabled',
               )}
             >
-              {busy ? (
+              {/* While Loopy answers, the spinner alone shows (D174), over the word it hides, so the button keeps its width;
+                  its name says what is happening. */}
+              <span className={busy ? 'invisible' : undefined}>Ask</span>
+              {busy && (
                 <>
-                  <Loader2 className={cx('animate-spin', compact ? 'h-3.5 w-3.5' : 'h-4 w-4')} aria-hidden /> Checking the data…
-                </>
-              ) : (
-                <>
-                  Ask
+                  <Loader2 className={cx('absolute inset-0 m-auto animate-spin', compact ? 'h-3.5 w-3.5' : 'h-4 w-4')} aria-hidden />
+                  <span className="sr-only">Loopy is answering</span>
                 </>
               )}
             </button>
@@ -591,7 +712,7 @@ export function AskChat({
           </p>
         </form>
         <p className="sr-only" aria-live="polite">
-          {busy ? 'Checking the data.' : latestId !== null ? 'Answer ready above the question box.' : ''}
+          {busy ? 'Loopy is answering.' : latestId !== null ? 'Answer ready above the question box.' : ''}
         </p>
       </section>
 
@@ -666,10 +787,26 @@ function Suggestions({
   )
 }
 
+/** Deleting a conversation from Your conversations (D171), as each copy of the list shows it. */
+interface Deletion {
+  /** The conversation whose confirmation is open in place of its row: one at a time. */
+  confirming: string | null
+  /** Its request is on its way. */
+  deleting: boolean
+  /** Why the last request failed. */
+  error: string | null
+  /** Deleted here: these leave the list before it has reloaded. */
+  deleted: ReadonlySet<string>
+  ask(id: string): void
+  cancel(): void
+  confirm(): void
+}
+
 /**
  * Earlier conversations, newest first, to reopen an answer later; the server lists only what the active role may see.
  * Each is a link to its address (/ask?c=), which the widget opens in place (D165); it opens in a new tab or another
- * browser too. While a question is being answered they wait, dimmed, as the buttons they replace did.
+ * browser too. After each link, a button deletes it once a confirmation in place of its row says so (D171). While a
+ * question is being answered they wait, dimmed, as the buttons they replace did.
  */
 function Conversations({
   state,
@@ -678,6 +815,7 @@ function Conversations({
   chat,
   showAll,
   onShowAll,
+  deletion,
 }: {
   state: ReturnType<typeof useApi<ConversationsDto>>
   openId: string | null
@@ -685,8 +823,9 @@ function Conversations({
   chat: boolean
   showAll: boolean
   onShowAll: (showAll: boolean) => void
+  deletion: Deletion
 }) {
-  const all = state.data?.conversations ?? []
+  const all = (state.data?.conversations ?? []).filter((c) => !deletion.deleted.has(c.id))
   // Until there is one to reopen (or while the first list loads), the section stays out of the way.
   if (!state.error && !all.length) return null
   const shown = showAll ? all : all.slice(0, CONVERSATION_LIMIT)
@@ -701,23 +840,43 @@ function Conversations({
             {shown.map((c) => {
               const current = c.id === openId
               return (
-                <li key={c.id}>
-                  <Link
-                    to={`/ask?c=${c.id}`}
-                    aria-current={current ? 'true' : undefined}
-                    aria-disabled={busy || undefined}
-                    onClick={(e) => {
-                      if (busy) e.preventDefault()
-                    }}
-                    className={cx(
-                      'block w-full border-l-3 p-3 text-left no-underline transition-colors hover:no-underline',
-                      busy ? 'cursor-not-allowed opacity-50' : 'hover:bg-surface active:bg-surface',
-                      current ? 'border-brand' : 'border-line',
-                    )}
-                  >
-                    <span className={cx('line-clamp-2 break-words text-sm leading-snug text-ink', current && 'font-semibold')}>{c.title}</span>
-                    <span className="mt-0.5 block text-xs text-muted">{plural(c.questions, 'question')}</span>
-                  </Link>
+                // The link, then its delete button beside it, never inside it.
+                <li key={c.id} className="flex items-center gap-1">
+                  {deletion.confirming === c.id ? (
+                    <DeleteConfirmation chat={chat} busy={busy} deletion={deletion} />
+                  ) : (
+                    <>
+                      <Link
+                        to={`/ask?c=${c.id}`}
+                        aria-current={current ? 'true' : undefined}
+                        aria-disabled={busy || undefined}
+                        onClick={(e) => {
+                          if (busy) e.preventDefault()
+                        }}
+                        className={cx(
+                          'block min-w-0 flex-1 border-l-3 p-3 text-left no-underline transition-colors hover:no-underline',
+                          busy ? 'cursor-not-allowed opacity-50' : 'hover:bg-surface active:bg-surface',
+                          current ? 'border-brand' : 'border-line',
+                        )}
+                      >
+                        <span className={cx('line-clamp-2 break-words text-sm leading-snug text-ink', current && 'font-semibold')}>{c.title}</span>
+                        <span className="mt-0.5 block text-xs text-muted">{plural(c.questions, 'question')}</span>
+                      </Link>
+                      <button
+                        type="button"
+                        aria-label={`Delete conversation: ${c.title}`}
+                        title="Delete conversation"
+                        aria-disabled={busy || undefined}
+                        onClick={() => deletion.ask(c.id)}
+                        className={cx(
+                          'flex size-9 shrink-0 items-center justify-center rounded-sm text-muted transition-colors print:hidden',
+                          busy ? 'cursor-not-allowed opacity-50' : 'hover:bg-surface hover:text-ink active:bg-surface active:text-ink',
+                        )}
+                      >
+                        <Trash2 className="size-4" aria-hidden />
+                      </button>
+                    </>
+                  )}
                 </li>
               )
             })}
@@ -731,6 +890,50 @@ function Conversations({
         </>
       )}
     </section>
+  )
+}
+
+/**
+ * The confirmation that takes a conversation's row (D171), as Administration's Reset is confirmed: the question names
+ * it, and the sentence describes Delete. Escape in it is its own, as Cancel: the widget leaves a key marked as handled
+ * alone, so it stays open.
+ */
+function DeleteConfirmation({ chat, busy, deletion }: { chat: boolean; busy: boolean; deletion: Deletion }) {
+  // Each copy of the list draws its own confirmation, with ids of its own.
+  const id = useId()
+  return (
+    <div
+      role="group"
+      aria-labelledby={`${id}-question`}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
+        e.preventDefault()
+        deletion.cancel()
+      }}
+      className={cx('min-w-0 flex-1 border-l-3 border-caution bg-caution-tint', chat ? 'p-3' : 'px-5 py-4')}
+    >
+      <p id={`${id}-question`} className="text-sm font-semibold text-ink">
+        Delete this conversation?
+      </p>
+      <p id={`${id}-means`} className="mt-1 text-sm leading-relaxed text-ink">
+        It leaves Your conversations, and Loopy will not use it again. Answers already sent to reviewers stay with them.
+      </p>
+      {deletion.error && (
+        <p role="alert" className="mt-3 flex items-start gap-2 border-l-3 border-danger bg-canvas px-3 py-2.5 text-sm text-danger">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          {deletion.error}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-3">
+        {/* While a question is being answered, Delete waits too. */}
+        <Button size="sm" onClick={deletion.confirm} disabled={deletion.deleting || busy} aria-describedby={`${id}-means`}>
+          {deletion.deleting ? 'Deleting…' : 'Delete'}
+        </Button>
+        <Button variant="secondary" size="sm" onClick={deletion.cancel} disabled={deletion.deleting}>
+          Cancel
+        </Button>
+      </div>
+    </div>
   )
 }
 

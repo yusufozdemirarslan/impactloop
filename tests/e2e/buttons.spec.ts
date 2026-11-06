@@ -35,8 +35,8 @@ test('the header Log intervention shortcut is solid teal on every screen and tur
   }
   // The compact Ask window open beside the page leaves it as it is.
   await page.goto('/app')
-  await page.getByRole('button', { name: 'Open Ask ImpactLoop' }).click()
-  const ask = page.getByRole('dialog', { name: 'Ask ImpactLoop' })
+  await page.getByRole('button', { name: 'Open Loopy' }).click()
+  const ask = page.getByRole('dialog', { name: 'Loopy', exact: true })
   await expect(ask).toBeVisible()
   await looks(shortcut, SOLID, 'the compact Ask window open')
   await ask.getByRole('button', { name: 'Close' }).click()
@@ -89,14 +89,14 @@ test('every solid teal button turns white under the pointer, and white outline b
 
   // Ask a question, the white button on Home's navy Ask band.
   await page.goto('/app')
-  const band = page.getByRole('region', { name: 'Ask ImpactLoop' }).getByRole('link', { name: 'Ask a question' })
+  const band = page.getByRole('region', { name: 'Ask Loopy', exact: true }).getByRole('link', { name: 'Ask a question' })
   await looks(band, OUTLINE, 'Ask a question')
   await band.hover()
   await looks(band, OUTLINE_UNDER_POINTER, 'Ask a question, hovered')
 
   // Ask, the question box's button, with a question typed in (empty, it is disabled and keeps the disabled pair).
-  await page.getByRole('button', { name: 'Open Ask ImpactLoop' }).click()
-  const ask = page.getByRole('dialog', { name: 'Ask ImpactLoop' })
+  await page.getByRole('button', { name: 'Open Loopy' }).click()
+  const ask = page.getByRole('dialog', { name: 'Loopy', exact: true })
   const question = ask.getByLabel('Your question')
   await question.fill('How is Team C doing?')
   const send = ask.getByRole('button', { name: 'Ask', exact: true })

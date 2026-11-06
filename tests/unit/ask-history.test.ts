@@ -2,7 +2,7 @@
 // reviewers' corrections (FR-23) and the reviewer modes in force (FR-24). Pure checks, without a database.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { CLARIFY_DEFAULT, currentAnswer, DECLINE_DEFAULTS, directionFails, earlierQuestions, rechecked, retractedTurn, RULE_BASED_NOTE, visibleTurn, withModes, wordsFail, type AskerView, type StoredAnswer } from '../../server/agent/history'
+import { CLARIFY_DEFAULT, currentAnswer, DECLINE_DEFAULTS, directionFails, earlierQuestions, rechecked, retractedTurn, RULE_BASED_NOTE, sameAnswerKey, visibleTurn, withModes, wordsFail, type AskerView, type StoredAnswer } from '../../server/agent/history'
 import { Engine } from '../../server/analysis/engine'
 import { interventionSummary } from '../../server/analysis/reports'
 import { rawFromCsv } from '../../server/data/load'
@@ -109,12 +109,17 @@ describe('currentAnswer', () => {
   const row = { answer: JSON.stringify(answer()), cacheKey: 'key-1', correctedExplanation: null }
 
   it('keeps the stored explanation when no reviewer corrected it', () => {
-    expect(currentAnswer(row, new Map([['key-2', fixed]]))).toMatchObject({ explanation: 'An AI-written explanation.', explanationSource: 'ai' })
+    expect(currentAnswer(row, new Map([[sameAnswerKey({ ...row, cacheKey: 'key-2' }), fixed]]))).toMatchObject({ explanation: 'An AI-written explanation.', explanationSource: 'ai' })
   })
 
   it('shows a reviewer’s correction, made on this row or on another copy of the same stored answer', () => {
     expect(currentAnswer({ ...row, correctedExplanation: fixed })).toMatchObject({ explanation: fixed, explanationSource: 'reviewer' })
-    expect(currentAnswer(row, new Map([['key-1', fixed]]))).toMatchObject({ explanation: fixed, explanationSource: 'reviewer' })
+    expect(currentAnswer(row, new Map([[sameAnswerKey(row), fixed]]))).toMatchObject({ explanation: fixed, explanationSource: 'reviewer' })
+  })
+
+  it('never shows the correction of a different answer that only shares the cache key, as a fresh one written after its conversation was deleted (D171)', () => {
+    const other = { ...row, answer: JSON.stringify(answer({ explanation: 'Another AI-written explanation.' })) }
+    expect(currentAnswer(row, new Map([[sameAnswerKey(other), fixed]]))).toMatchObject({ explanation: 'An AI-written explanation.', explanationSource: 'ai' })
   })
 })
 

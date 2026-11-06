@@ -27,7 +27,7 @@ test('Start here opens Team C’s verdict, Ask with its question typed in but no
   await card.getByRole('link', { name: `“${QUESTION}”` }).click()
   // The Ask widget opens beside Home with the question typed in; the address stays Home's, so a reload starts clean (D165).
   await expect(page).toHaveURL(/\/app$/)
-  const ask = page.getByRole('dialog', { name: 'Ask ImpactLoop' })
+  const ask = page.getByRole('dialog', { name: 'Loopy', exact: true })
   await expect(ask.getByLabel('Your question')).toHaveValue(QUESTION)
   await expect(ask.getByRole('button', { name: 'Ask', exact: true })).toBeEnabled()
   await expect(ask.getByRole('region', { name: 'Suggested questions' }).getByRole('listitem').first()).toContainText(QUESTION)

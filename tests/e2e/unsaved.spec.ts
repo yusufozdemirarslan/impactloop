@@ -335,7 +335,7 @@ test.describe('every editor with unsaved input asks before the page changes, and
 
     // A flag's reason typed in Ask stays in the Ask widget, which stays open through page changes: nothing to ask (D165).
     await page.goto(`/ask?c=${conversationId}`)
-    const askWindow = page.getByRole('dialog', { name: 'Ask ImpactLoop' })
+    const askWindow = page.getByRole('dialog', { name: 'Loopy', exact: true })
     const answer = askWindow.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
     await expect(answer.getByText(QUESTION, { exact: true })).toBeVisible()
     await answer.getByRole('button', { name: 'Flag with a reason' }).click()

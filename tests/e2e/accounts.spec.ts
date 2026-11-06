@@ -33,8 +33,8 @@ async function switchRole(page: Page, label: string, home: RegExp) {
 /** A role that does not ask: no Ask in the main navigation (D165 moved it to the widget), and no Ask widget. */
 const noAsk = async (page: Page) => {
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Ask', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Open Ask ImpactLoop/ })).toHaveCount(0)
-  await expect(page.getByRole('dialog', { name: 'Ask ImpactLoop' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Open Loopy/ })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Loopy', exact: true })).toHaveCount(0)
 }
 
 test(`${ACCOUNT.jordan.name} holds every role: all 48 teams as HR business partner, then each other role`, async ({ page }) => {
@@ -106,8 +106,8 @@ test('a demo role applies only on "Switch", and header menus close on Escape', a
     if (new URL(r.url()).pathname === '/api/auth/role') switches.push(r.method())
   })
   // Arrow keys and a new choice send nothing: Ask's compact window keeps a typed question and the page does not reload.
-  await page.getByRole('button', { name: 'Open Ask ImpactLoop' }).click()
-  const askWindow = page.getByRole('dialog', { name: 'Ask ImpactLoop' })
+  await page.getByRole('button', { name: 'Open Loopy' }).click()
+  const askWindow = page.getByRole('dialog', { name: 'Loopy', exact: true })
   const question = askWindow.getByLabel('Your question')
   await question.fill('UX TEST unsaved question')
   await page.evaluate(() => ((window as unknown as { sameLoad?: boolean }).sameLoad = true))

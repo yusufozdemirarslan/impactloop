@@ -298,6 +298,9 @@ model AgentQuery {
   retracted            Boolean          @default(false)
   correctedExplanation String?
   createdAt            DateTime         @default(now())
+  /// When the asker deleted the turn's conversation (D171): it leaves their list, their history, Loopy's context and the
+  /// answer store's sources, while reviewers keep it (FR-23).
+  deletedAt            DateTime?
   user                 User             @relation(fields: [userId], references: [id])
   feedback             AnswerFeedback[]
   review               ReviewItem?

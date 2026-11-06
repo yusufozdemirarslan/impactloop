@@ -72,13 +72,17 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const modes = await modesOf(s)
   const st = await s.data.state()
   const engine = await s.data.engine()
-  const convId = conversationId && /^[a-f0-9-]{36}$/.test(conversationId) ? conversationId : randomUUID()
+  const requested = conversationId && /^[a-f0-9-]{36}$/.test(conversationId) ? conversationId : null
+  // A conversation the asker deleted stays deleted (D171): a question sent to it starts a new conversation instead.
+  const deleted = requested ? await s.db.agentQuery.findFirst({ where: { conversationId: requested, userId: user.id, deletedAt: { not: null } }, select: { id: true } }) : null
+  const convId = requested && !deleted ? requested : randomUUID()
 
-  // Earlier turns give context for follow-ups: the latest six the asker may see in this role, as they read now, so a
-  // conversation reopened after a role switch (D35) gives the AI nothing outside the scope (PRD Section 4), and an
-  // explanation that fails today's direction check gives it the rule-based one instead. A turn a reviewer retracted is
+  // Earlier turns give context for follow-ups, from this conversation only (D172): each conversation stands alone, so
+  // Loopy never reads another one, nor a deleted one (D171). The latest six the asker may see in this role, as they read
+  // now, so a conversation reopened after a role switch (D35) gives the AI nothing outside the scope (PRD Section 4), and
+  // an explanation that fails today's direction check gives it the rule-based one instead. A turn a reviewer retracted is
   // left out entirely (FR-23), so the AI can never repeat the withdrawn answer.
-  const latest = (await s.db.agentQuery.findMany({ where: { conversationId: convId, userId: user.id, retracted: false }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 6 })).reverse()
+  const latest = (await s.db.agentQuery.findMany({ where: { conversationId: convId, userId: user.id, retracted: false, deletedAt: null }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 6 })).reverse()
   const corrections = await correctionsFor(s, latest)
   const view = askerView(engine, user, scope)
   const earlier = earlierQuestions(latest)
@@ -100,8 +104,9 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // FR-19: the same question, access and data return the stored answer. One stored before the check read every word an
   // answer shows (D122) is served again only while those words pass it, one with an AI-written explanation only while
   // that passes today's direction check (D82, D123), and a decline or a clarifying question only while its words pass
-  // today's figure check (D133); otherwise it is answered afresh (D130).
-  const stored = await s.db.agentQuery.findFirst({ where: { cacheKey, fromCache: false, retracted: false, checkStatus: { not: 'withheld' } }, orderBy: { createdAt: 'desc' } })
+  // today's figure check (D133); otherwise it is answered afresh (D130). An answer from a conversation its asker deleted
+  // is never served again (D171).
+  const stored = await s.db.agentQuery.findFirst({ where: { cacheKey, fromCache: false, retracted: false, deletedAt: null, checkStatus: { not: 'withheld' } }, orderBy: { createdAt: 'desc' } })
   const reusable = (a: ReturnType<typeof currentAnswer>) =>
     ![a.restatement, a.explanation, a.decline?.reason, a.decline?.alternative, a.clarifyingQuestion].flatMap(outside).length && !directionFails(a) && !wordsFail(a, q, history.map((h) => h.question))
   if (stored && reusable(currentAnswer(stored))) {
@@ -110,6 +115,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     const row = await s.db.agentQuery.create({
       data: { userId: user.id, conversationId: convId, question: q, answerType: stored.answerType, answer: stored.answer, model: stored.model, toolsCalled: stored.toolsCalled, latencyMs: Date.now() - started, cacheKey, fromCache: true, checkStatus: stored.checkStatus, checkNotes: stored.checkNotes, correctedExplanation: stored.correctedExplanation },
     })
+    await joinDeletion(s, row)
     return { ...publicAnswer(answer), id: row.id, conversationId: convId, question: q, fromCache: true, latencyMs: Date.now() - started }
   }
 
@@ -254,10 +260,22 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
       checkNotes: checkNotes.length ? JSON.stringify(checkNotes) : null,
     },
   })
+  await joinDeletion(s, row)
   // FR-23: flagged, withheld and rule-based-only answers go to review, plus a random 1 in 10 of the others.
   const reason = checkStatus === 'withheld' ? 'Withheld' : checkStatus === 'rule-based-only' ? 'Rule-based only' : Math.random() < 0.1 ? 'Random spot-check' : null
   if (reason) await s.db.reviewItem.create({ data: { queryId: row.id, reason, dueBy: dueBy(engine.currentDate), receivedAt: onAppDate(engine.currentDate) } })
   return { ...publicAnswer(answer), id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }
+}
+
+/**
+ * A turn stored while its conversation was being deleted, from another tab or by another viewer of the shared demo
+ * account (D35), joins the deletion, so the conversation never comes back holding only its newest turn (D171). The turn is
+ * stored first and the deletion looked for after, while the delete marks the turns and then looks again for one stored
+ * meanwhile (routes/ask.ts), so one of the two always sees the other.
+ */
+async function joinDeletion(s: Services, row: { id: number; userId: number; conversationId: string }) {
+  const deleted = await s.db.agentQuery.findFirst({ where: { userId: row.userId, conversationId: row.conversationId, deletedAt: { not: null } }, select: { deletedAt: true } })
+  if (deleted) await s.db.agentQuery.update({ where: { id: row.id }, data: { deletedAt: deleted.deletedAt } })
 }
 
 /** The AI service's safety filter refused the request (for example a jailbreak attempt): decline politely. */
@@ -284,6 +302,7 @@ async function filteredDecline(s: Services, user: AuthUser, q: string, convId: s
   const row = await s.db.agentQuery.create({
     data: { userId: user.id, conversationId: convId, question: q, answerType: 'decline', answer: JSON.stringify(answer), model: 'safety filter', toolsCalled: '[]', latencyMs: Date.now() - started, cacheKey, checkStatus: 'passed', checkNotes: JSON.stringify(['Request blocked by the AI service content filter.']) },
   })
+  await joinDeletion(s, row)
   // A request the safety filter blocked gets a rule-based answer, so a reviewer always sees it (FR-23).
   await s.db.reviewItem.create({ data: { queryId: row.id, reason: 'Rule-based only', dueBy: dueBy(currentDate), receivedAt: onAppDate(currentDate) } })
   return { ...publicAnswer(answer), id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }

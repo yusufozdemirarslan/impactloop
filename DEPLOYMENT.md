@@ -195,7 +195,7 @@ vercel deploy --prod   # production: migrates the database, then serves https://
   - Waiting on Azure or the database costs memory-hours, not CPU.
 - **Neon Free:** 100 compute-hours, 1 GB storage, 5 GB egress and 10 branches per project (see the database section).
 - **Azure OpenAI:**
-  - Every Ask question makes about 3 model calls, roughly US$0.02.
+  - Every Ask question about the data makes about 3 model calls, roughly US$0.02; a greeting or thanks usually makes one.
   - The per-account limits (20 a minute, 300 a day) cap a public demo. Every visitor shares the one demo account, so they
     share those limits too.
   - The production meter pauses AI at US$100 a month. This budget is separate from local runs, which meter their own

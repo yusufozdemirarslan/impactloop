@@ -137,12 +137,12 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Open Ask ImpactLoop",
+  "name": "Open Loopy",
   "attributes": {
    "type": "button",
-   "aria-label": "Open Ask ImpactLoop",
+   "aria-label": "Open Loopy",
    "aria-haspopup": "dialog",
-   "title": "Open Ask ImpactLoop"
+   "title": "Open Loopy"
   }
  },
  {

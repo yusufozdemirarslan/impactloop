@@ -31,7 +31,7 @@
 - link "Log intervention":
   - /url: /log
 - button "JE, Jordan Ellery, HR business partner": JE
-- button "Open Ask ImpactLoop"
+- button "Open Loopy"
 - main:
   - heading "Not available for the HR business partner role" [level=1]
   - paragraph: Each role sees only what it needs. Choose another demo role at the top of the screen.

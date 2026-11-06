@@ -31,7 +31,7 @@
 - link "Log intervention":
   - /url: /log
 - button "JE, Jordan Ellery, HR business partner": JE
-- button "Open Ask ImpactLoop"
+- button "Open Loopy"
 - main:
   - paragraph: Log intervention
   - heading "Log what your team committed to" [level=1]

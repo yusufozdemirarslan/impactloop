@@ -143,7 +143,7 @@
  {
   "tag": "div",
   "role": "dialog",
-  "name": "Ask ImpactLoop",
+  "name": "Loopy",
   "attributes": {
    "role": "dialog",
    "aria-labelledby": "ask-widget-title",
@@ -233,6 +233,16 @@
   }
  },
  {
+  "tag": "button",
+  "role": "button",
+  "name": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?",
+  "attributes": {
+   "type": "button",
+   "aria-label": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?",
+   "title": "Delete conversation"
+  }
+ },
+ {
   "tag": "a",
   "role": "link",
   "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
@@ -242,12 +252,32 @@
   }
  },
  {
+  "tag": "button",
+  "role": "button",
+  "name": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?",
+  "attributes": {
+   "type": "button",
+   "aria-label": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?",
+   "title": "Delete conversation"
+  }
+ },
+ {
   "tag": "a",
   "role": "link",
   "name": "Tell me a joke about bankers.1 question",
   "attributes": {
    "href": "/ask?c=5019a4c9-dcb8-46c0-b706-3e18fc4f8f00",
    "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Delete conversation: Tell me a joke about bankers.",
+  "attributes": {
+   "type": "button",
+   "aria-label": "Delete conversation: Tell me a joke about bankers.",
+   "title": "Delete conversation"
   }
  },
  {

@@ -31,17 +31,17 @@
 - link "Log intervention":
   - /url: /log
 - button "JE, Jordan Ellery, HR business partner": JE
-- dialog "Ask ImpactLoop":
+- dialog "Loopy":
   - text: Synthetic data
   - link "Help":
     - /url: /library
-  - paragraph: Ask ImpactLoop
+  - paragraph: Loopy
   - button "Move"
   - button "Close"
   - heading "Ask about your interventions" [level=1]
   - paragraph: Answers cover the teams in your units and organization-wide playbook results. Please don’t type names.
   - region "Conversation":
-    - paragraph: Hello Jordan. I can tell you whether a meaningful improvement followed an intervention, how complete it was, what has worked for similar teams, and summarize results for leaders. Fixed, tested rules produce every number and verdict; I explain them.
+    - paragraph: Hello Jordan, I’m Loopy. I can tell you whether a meaningful improvement followed an intervention, how complete it was, what has worked for similar teams, and summarize results for leaders. Fixed, tested rules produce every number and verdict; I explain them.
     - region "Suggested questions":
       - heading "Suggested questions" [level=2]
       - list:
@@ -59,18 +59,23 @@
         - listitem:
           - link "Did adding weekly one-on-ones reduce turnover on Team C? 1 question":
             - /url: /ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65
+          - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?"'
         - listitem:
           - link "Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that? 1 question":
             - /url: /ask?c=e3a6bbe2-645d-43dd-b7ab-47950da7139c
+          - 'button "Delete conversation: Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?"'
         - listitem:
           - link "Is the recognition routine on Team F working? 1 question":
             - /url: /ask?c=786b7241-3528-455b-a717-7dcf0cc13c63
+          - 'button "Delete conversation: Is the recognition routine on Team F working?"'
         - listitem:
           - link "Did workload rebalancing on Team D work? 1 question":
             - /url: /ask?c=d86d6ba3-4386-45a0-be04-c938c7e22aea
+          - 'button "Delete conversation: Did workload rebalancing on Team D work?"'
         - listitem:
           - link "Did adding weekly one-on-ones reduce turnover on Team C? 1 question":
             - /url: /ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743
+          - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?"'
       - button "Show 3 more"
     - text: ImpactLoop
     - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
@@ -116,7 +121,7 @@
   - paragraph: Teams with an intervention logged since the Q4 2025 survey
   - link "See logging by team":
     - /url: /app#intervention-dashboard
-  - region "Ask ImpactLoop":
+  - region "Ask Loopy":
     - heading "Did your last intervention make a difference?" [level=2]
     - link "Ask a question":
       - /url: /ask

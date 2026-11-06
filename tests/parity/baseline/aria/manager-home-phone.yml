@@ -29,7 +29,7 @@
 - link "Log intervention":
   - /url: /log
 - button "JE, Jordan Ellery, People manager": JE
-- button "Open Ask ImpactLoop"
+- button "Open Loopy"
 - main:
   - paragraph: Home
   - heading "Your teams’ interventions" [level=1]
@@ -66,7 +66,7 @@
   - paragraph: Teams with an intervention logged since the Q4 2025 survey
   - link "See logging by team":
     - /url: /app#intervention-dashboard
-  - region "Ask ImpactLoop":
+  - region "Ask Loopy":
     - heading "Did your last intervention make a difference?" [level=2]
     - link "Ask a question":
       - /url: /ask

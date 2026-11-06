@@ -29,7 +29,7 @@
 - link "Log intervention":
   - /url: /log
 - button "JE, Jordan Ellery, People manager": JE
-- button "Open Ask ImpactLoop"
+- button "Open Loopy"
 - main:
   - paragraph: Reference library
   - heading "Definitions, items, and method notes" [level=1]

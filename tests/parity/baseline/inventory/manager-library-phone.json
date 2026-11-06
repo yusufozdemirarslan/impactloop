@@ -32,6 +32,18 @@
   ]
  },
  {
+  "tag": "button",
+  "role": "button",
+  "name": "Hide demo bar",
+  "attributes": {
+   "type": "button",
+   "aria-expanded": "true",
+   "aria-controls": "demo-bar",
+   "aria-label": "Hide demo bar",
+   "title": "Hide demo bar"
+  }
+ },
+ {
   "tag": "a",
   "role": "link",
   "name": "ImpactLoop home",

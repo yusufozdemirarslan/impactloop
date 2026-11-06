@@ -35,6 +35,19 @@
   ]
  },
  {
+  "tag": "button",
+  "role": "button",
+  "name": "",
+  "attributes": {
+   "type": "button",
+   "aria-expanded": "true",
+   "aria-controls": "demo-bar",
+   "aria-label": "Hide demo bar",
+   "title": "Hide demo bar",
+   "(inside inert)": "true"
+  }
+ },
+ {
   "tag": "a",
   "role": "link",
   "name": "",
@@ -179,25 +192,6 @@
   }
  },
  {
-  "tag": "textarea",
-  "role": "textbox",
-  "name": "Your question",
-  "attributes": {
-   "id": "ask-question",
-   "aria-describedby": "ask-hint"
-  },
-  "value": ""
- },
- {
-  "tag": "button",
-  "role": "button",
-  "name": "Ask",
-  "attributes": {
-   "type": "submit",
-   "disabled": ""
-  }
- },
- {
   "tag": "button",
   "role": "button",
   "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
@@ -281,6 +275,25 @@
   "attributes": {
    "type": "button",
    "aria-expanded": "false"
+  }
+ },
+ {
+  "tag": "textarea",
+  "role": "textbox",
+  "name": "Your question",
+  "attributes": {
+   "id": "ask-question",
+   "aria-describedby": "ask-hint"
+  },
+  "value": ""
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Ask",
+  "attributes": {
+   "type": "submit",
+   "disabled": ""
   }
  },
  {

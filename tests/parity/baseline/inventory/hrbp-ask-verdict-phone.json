@@ -35,6 +35,19 @@
   ]
  },
  {
+  "tag": "button",
+  "role": "button",
+  "name": "",
+  "attributes": {
+   "type": "button",
+   "aria-expanded": "true",
+   "aria-controls": "demo-bar",
+   "aria-label": "Hide demo bar",
+   "title": "Hide demo bar",
+   "(inside inert)": "true"
+  }
+ },
+ {
   "tag": "a",
   "role": "link",
   "name": "",
@@ -184,6 +197,93 @@
   "name": "New conversation",
   "attributes": {
    "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Absenteeism changed on Team BB after work-schedule redesign. Did that make the difference?",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "How is weekly one-on-ones on Team UU going so far?",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "What has worked for similar teams to reduce turnover?",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
+  "attributes": {
+   "href": "/ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?1 question",
+  "attributes": {
+   "href": "/ask?c=e3a6bbe2-645d-43dd-b7ab-47950da7139c",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Is the recognition routine on Team F working?1 question",
+  "attributes": {
+   "href": "/ask?c=786b7241-3528-455b-a717-7dcf0cc13c63",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Did workload rebalancing on Team D work?1 question",
+  "attributes": {
+   "href": "/ask?c=d86d6ba3-4386-45a0-be04-c938c7e22aea",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
+  "attributes": {
+   "aria-current": "true",
+   "href": "/ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Show 3 more",
+  "attributes": {
+   "type": "button",
+   "aria-expanded": "false"
   }
  },
  {
@@ -390,93 +490,6 @@
   "attributes": {
    "type": "submit",
    "disabled": ""
-  }
- },
- {
-  "tag": "button",
-  "role": "button",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
-  "attributes": {
-   "type": "button"
-  }
- },
- {
-  "tag": "button",
-  "role": "button",
-  "name": "Absenteeism changed on Team BB after work-schedule redesign. Did that make the difference?",
-  "attributes": {
-   "type": "button"
-  }
- },
- {
-  "tag": "button",
-  "role": "button",
-  "name": "How is weekly one-on-ones on Team UU going so far?",
-  "attributes": {
-   "type": "button"
-  }
- },
- {
-  "tag": "button",
-  "role": "button",
-  "name": "What has worked for similar teams to reduce turnover?",
-  "attributes": {
-   "type": "button"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
-  "attributes": {
-   "href": "/ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?1 question",
-  "attributes": {
-   "href": "/ask?c=e3a6bbe2-645d-43dd-b7ab-47950da7139c",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Is the recognition routine on Team F working?1 question",
-  "attributes": {
-   "href": "/ask?c=786b7241-3528-455b-a717-7dcf0cc13c63",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Did workload rebalancing on Team D work?1 question",
-  "attributes": {
-   "href": "/ask?c=d86d6ba3-4386-45a0-be04-c938c7e22aea",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
-  "attributes": {
-   "aria-current": "true",
-   "href": "/ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "button",
-  "role": "button",
-  "name": "Show 3 more",
-  "attributes": {
-   "type": "button",
-   "aria-expanded": "false"
   }
  },
  {

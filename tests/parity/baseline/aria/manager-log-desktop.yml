@@ -1,6 +1,6 @@
 - link "Skip to content":
   - /url: "#main"
-- text: "Corvane Bank · Contact Centers Synthetic data Current date: October 26, 2026"
+- text: Corvane Bank · Contact Centers Synthetic data
 - link "Help":
   - /url: /library
 - text: Demo role
@@ -10,6 +10,7 @@
   - option "Leader"
   - option "Reviewer"
   - option "Administrator"
+- button "Hide demo bar" [expanded]
 - link "ImpactLoop home":
   - /url: /app
   - text: ImpactLoop

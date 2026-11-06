@@ -35,6 +35,19 @@
   ]
  },
  {
+  "tag": "button",
+  "role": "button",
+  "name": "",
+  "attributes": {
+   "type": "button",
+   "aria-expanded": "true",
+   "aria-controls": "demo-bar",
+   "aria-label": "Hide demo bar",
+   "title": "Hide demo bar",
+   "(inside inert)": "true"
+  }
+ },
+ {
   "tag": "a",
   "role": "link",
   "name": "",

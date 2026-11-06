@@ -1,6 +1,6 @@
 - link "Skip to content":
   - /url: "#main"
-- text: "Synthetic data Current date: October 26, 2026"
+- text: Synthetic data
 - link "Help":
   - /url: /library
 - text: Demo role
@@ -10,6 +10,7 @@
   - option "Leader" [selected]
   - option "Reviewer"
   - option "Administrator"
+- button "Hide demo bar" [expanded]
 - link "ImpactLoop home":
   - /url: /app
   - text: ImpactLoop

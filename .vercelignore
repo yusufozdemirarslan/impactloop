@@ -46,6 +46,10 @@ generated/
 .vercel/
 *.tsbuildinfo
 
+# The brand package's own source folder, kept out of git (.gitignore): the build uses the copies in public/brand/,
+# src/styles/impactloop.css and shared/impactloop.tokens.ts (D163)
+ImpactLoop_Brand_Package/
+
 # Tests, reviews, docs and tool state the build does not use
 tests/
 test-results/

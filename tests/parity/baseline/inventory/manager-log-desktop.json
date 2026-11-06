@@ -52,15 +52,6 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Ask",
-  "attributes": {
-   "href": "/ask",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
   "name": "Interventions",
   "attributes": {
    "href": "/interventions",
@@ -121,6 +112,17 @@
   "attributes": {
    "aria-expanded": "false",
    "aria-label": "JE, Jordan Ellery, People manager"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Open Ask ImpactLoop",
+  "attributes": {
+   "type": "button",
+   "aria-label": "Open Ask ImpactLoop",
+   "aria-haspopup": "dialog",
+   "title": "Open Ask ImpactLoop"
   }
  },
  {

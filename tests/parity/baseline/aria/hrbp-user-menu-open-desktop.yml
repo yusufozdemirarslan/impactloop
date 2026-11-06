@@ -16,8 +16,6 @@
 - navigation "Main":
   - link "Home":
     - /url: /app
-  - link "Ask":
-    - /url: /ask
   - link "Interventions":
     - /url: /interventions
   - link "Check-ins":
@@ -37,6 +35,7 @@
 - paragraph: Ashford Center, Bellmont Center, Carrow Center and Dunmore Center · 48 teams
 - paragraph: ImpactLoop information never feeds ratings, rankings, or pay.
 - button "Sign out"
+- button "Open Ask ImpactLoop"
 - main:
   - paragraph: Home
   - heading "Interventions across your units" [level=1]

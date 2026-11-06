@@ -2,25 +2,29 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Skip to content",
+  "name": "",
   "attributes": {
-   "href": "#main"
+   "href": "#main",
+   "(inside inert)": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Help",
+  "name": "",
   "attributes": {
    "href": "/library",
-   "data-discover": "true"
+   "data-discover": "true",
+   "(inside inert)": "true"
   }
  },
  {
   "tag": "select",
   "role": "combobox",
-  "name": "Demo role",
-  "attributes": {},
+  "name": "",
+  "attributes": {
+   "(inside inert)": "true"
+  },
   "value": "hrbp",
   "options": [
    "hrbp = HR business partner",
@@ -33,103 +37,144 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "ImpactLoop home",
+  "name": "",
   "attributes": {
    "aria-label": "ImpactLoop home",
    "href": "/app",
-   "data-discover": "true"
+   "data-discover": "true",
+   "(inside inert)": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Home",
+  "name": "",
   "attributes": {
    "href": "/app",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Ask",
-  "attributes": {
+   "data-discover": "true",
    "aria-current": "page",
-   "href": "/ask",
-   "data-discover": "true"
+   "(inside inert)": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Interventions",
+  "name": "",
   "attributes": {
    "href": "/interventions",
-   "data-discover": "true"
+   "data-discover": "true",
+   "(inside inert)": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Check-ins",
+  "name": "",
   "attributes": {
    "href": "/check-ins",
-   "data-discover": "true"
+   "data-discover": "true",
+   "(inside inert)": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Team results",
+  "name": "",
   "attributes": {
    "href": "/teams",
-   "data-discover": "true"
+   "data-discover": "true",
+   "(inside inert)": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Playbook",
+  "name": "",
   "attributes": {
    "href": "/playbook",
-   "data-discover": "true"
+   "data-discover": "true",
+   "(inside inert)": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Leadership summary",
+  "name": "",
   "attributes": {
    "href": "/summary",
-   "data-discover": "true"
+   "data-discover": "true",
+   "(inside inert)": "true"
   }
  },
  {
   "tag": "button",
   "role": "button",
-  "name": "Notices",
+  "name": "",
   "attributes": {
    "aria-label": "Notices",
-   "aria-expanded": "false"
+   "aria-expanded": "false",
+   "(inside inert)": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Log intervention",
+  "name": "",
   "attributes": {
    "title": "Log intervention",
    "href": "/log",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "",
+  "attributes": {
+   "aria-expanded": "false",
+   "aria-label": "JE, Jordan Ellery, HR business partner",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "div",
+  "role": "dialog",
+  "name": "Ask ImpactLoop",
+  "attributes": {
+   "role": "dialog",
+   "aria-labelledby": "ask-widget-title",
+   "aria-describedby": "ask-lede",
+   "tabindex": "-1"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Help",
+  "attributes": {
+   "href": "/library",
    "data-discover": "true"
   }
  },
  {
   "tag": "button",
   "role": "button",
-  "name": "JE, Jordan Ellery, HR business partner",
+  "name": "Collapse",
   "attributes": {
-   "aria-expanded": "false",
-   "aria-label": "JE, Jordan Ellery, HR business partner"
+   "type": "button",
+   "aria-label": "Collapse",
+   "title": "Collapse"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Close",
+  "attributes": {
+   "type": "button",
+   "aria-label": "Close",
+   "title": "Close"
   }
  },
  {
@@ -269,6 +314,223 @@
   "attributes": {
    "type": "button",
    "aria-expanded": "false"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "",
+  "attributes": {
+   "type": "button",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Team%20C%3F",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/log",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/interventions?result=Meaningful%20improvement",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/check-ins",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/app#intervention-dashboard",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/ask",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/interventions",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/interventions/IL-1002",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/interventions/IL-1000",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/interventions/IL-0996",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/interventions/IL-0993",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/interventions/IL-0991",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/interventions/IL-0989",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-0985",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1050",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-0982",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1000",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1019",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "",
+  "attributes": {
+   "type": "button",
+   "aria-expanded": "false",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "",
+  "attributes": {
+   "(inside inert)": "true"
   }
  }
 ]

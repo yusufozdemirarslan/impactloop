@@ -53,15 +53,6 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Ask",
-  "attributes": {
-   "href": "/ask",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
   "name": "Interventions",
   "attributes": {
    "href": "/interventions",
@@ -137,6 +128,17 @@
   "role": "button",
   "name": "Sign out",
   "attributes": {}
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Open Ask ImpactLoop",
+  "attributes": {
+   "type": "button",
+   "aria-label": "Open Ask ImpactLoop",
+   "aria-haspopup": "dialog",
+   "title": "Open Ask ImpactLoop"
+  }
  },
  {
   "tag": "button",

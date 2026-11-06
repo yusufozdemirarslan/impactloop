@@ -16,8 +16,6 @@
 - navigation "Main":
   - link "Home":
     - /url: /app
-  - link "Ask":
-    - /url: /ask
   - link "Interventions":
     - /url: /interventions
   - link "Check-ins":
@@ -32,6 +30,7 @@
 - link "Log intervention":
   - /url: /log
 - button "JE, Jordan Ellery, HR business partner": JE
+- button "Open Ask ImpactLoop"
 - main:
   - heading "Not available for the HR business partner role" [level=1]
   - paragraph: Each role sees only what it needs. Choose another demo role at the top of the screen.

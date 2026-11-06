@@ -225,15 +225,22 @@ export function AskChat({
     return () => cancelAnimationFrame(frame)
   }, [loaded])
 
-  // Bring a new answer into view only when it landed out of view in the widget's box (for example after "Ask again").
+  // A new answer comes into view whole, as in any chat: from its start when it is taller than the room above the docked
+  // question box, otherwise ending just above the box. One already in full view stays where it is.
   useEffect(() => {
     const el = latestRef.current
     const box = scroller.current
     if (latestId === null || !el || !box) return
     const b = box.getBoundingClientRect()
-    const top = el.getBoundingClientRect().top
+    const r = el.getBoundingClientRect()
     const form = formRef.current?.offsetHeight ?? 0
-    if (top < b.top + 24 || top > b.bottom - form - 120) reveal(el, 'start', true)
+    if (r.top >= b.top && r.bottom <= b.bottom - form) return
+    if (r.height > box.clientHeight - form - 32) {
+      reveal(el, 'start', true)
+      return
+    }
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    box.scrollTo({ top: Math.max(0, box.scrollTop + r.bottom - (b.bottom - form - 16)), behavior: reduce ? 'auto' : 'smooth' })
   }, [latestId])
 
   const ask = async (text: string) => {

@@ -210,6 +210,10 @@ test('a question gets the same request, answer, chart and controls in the compac
   await launcher(page).click()
   const { answer, json } = await askQuestion(page, QUESTION)
   expect(json.question).toBe(QUESTION)
+  // The answer, taller than the window, comes into view from its start above the docked question box.
+  const fromTop = () => answer.evaluate((el) => el.getBoundingClientRect().top - el.closest('.overflow-y-auto')!.getBoundingClientRect().top)
+  await expect.poll(fromTop).toBeGreaterThanOrEqual(0)
+  await expect.poll(fromTop).toBeLessThan(40)
   await expect(answer.getByRole('table').first()).toBeAttached()
   await expect(answer.locator('svg.recharts-surface').first()).toBeVisible()
   for (const name of ['Helpful', 'Not helpful', 'Flag with a reason']) await expect(answer.getByRole('button', { name, exact: true })).toBeVisible()

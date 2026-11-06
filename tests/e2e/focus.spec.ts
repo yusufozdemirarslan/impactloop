@@ -48,11 +48,6 @@ test('a page change inside the app moves focus to the new page’s title, and Ba
   await expect(page).toHaveTitle('Home · ImpactLoop')
   await expect(home).not.toBeFocused()
 
-  // Ask shows its title at once.
-  await nav(page).getByRole('link', { name: 'Ask', exact: true }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Ask about your interventions' })).toBeFocused()
-  await expect(page).toHaveTitle('Ask · ImpactLoop')
-
   // Interventions loads its list first, and focus waits for the title.
   await nav(page).getByRole('link', { name: 'Interventions', exact: true }).click()
   const list = page.getByRole('heading', { level: 1, name: 'Logged interventions' })
@@ -75,7 +70,6 @@ test('a page change inside the app moves focus to the new page’s title, and Ba
   await expect(page).toHaveURL(/\/interventions$/)
   await expect(list).toBeFocused()
   await expect(page).toHaveTitle('Interventions · ImpactLoop')
-  await page.goBack()
   await page.goBack()
   await expect(page).toHaveURL(/\/app$/)
   await expect(home).toBeFocused()

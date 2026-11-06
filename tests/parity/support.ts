@@ -49,15 +49,28 @@ const showLogProblems = async (page: Page) => {
   await page.getByRole('button', { name: 'Save intervention' }).click()
   await expect(page.getByRole('alert').first()).toBeVisible()
 }
+/**
+ * Opens the Ask widget from its launcher (the compact window on a computer, full screen on a phone, D165) and the verdict
+ * conversation from Your conversations, so the record holds an answer and its chart at that size.
+ */
+const openAsk = async (page: Page) => {
+  await page.getByRole('button', { name: 'Open Ask ImpactLoop' }).click()
+  const ask = page.getByRole('dialog', { name: 'Ask ImpactLoop' })
+  await ask.locator(`a[href="/ask?c=${CONVERSATION.verdict}"]`).first().click()
+  await expect(ask.getByRole('region', { name: 'Conversation', exact: true }).locator('article').first()).toBeVisible()
+}
 
 /** Every screen of every role the demo account holds, as the design review photographs them. */
 export const SCREENS: Screen[] = [
   { key: 'hrbp-home', role: 'hrbp', path: '/app' },
   { key: 'hrbp-notices-open', role: 'hrbp', path: '/app', act: openNotices },
   { key: 'hrbp-user-menu-open', role: 'hrbp', path: '/app', act: openUserMenu },
+  // Ask is the Ask widget (D165): /ask and its links open it over Home, expanded (full screen on a phone); the launcher
+  // opens it compact.
   { key: 'hrbp-ask', role: 'hrbp', path: '/ask' },
   { key: 'hrbp-ask-verdict', role: 'hrbp', path: `/ask?c=${CONVERSATION.verdict}` },
   { key: 'hrbp-ask-decline', role: 'hrbp', path: `/ask?c=${CONVERSATION.decline}` },
+  { key: 'hrbp-ask-compact', role: 'hrbp', path: '/app', act: openAsk },
   { key: 'hrbp-interventions', role: 'hrbp', path: '/interventions' },
   { key: 'hrbp-interventions-improvements', role: 'hrbp', path: '/interventions?result=Meaningful%20improvement' },
   { key: 'hrbp-intervention-IL-1042', role: 'hrbp', path: '/interventions/IL-1042' },
@@ -172,6 +185,8 @@ export async function inventory(page: Page): Promise<Control[]> {
           const attributes: Record<string, string> = {}
           for (const a of el.attributes) if (kept.includes(a.name) || a.name.startsWith('data-')) attributes[a.name] = a.value
           if (el.closest('[aria-hidden="true"]')) attributes['(inside aria-hidden)'] = 'true'
+          // Under a view that covers the page (the expanded Ask widget, D165), the page's controls are inert: out of reach.
+          if (el.closest('[inert]')) attributes['(inside inert)'] = 'true'
           const control: Control = { tag: el.tagName.toLowerCase(), role: ax.commons.aria.getRole(el) ?? '', name: ax.commons.text.accessibleText(el).trim(), attributes }
           if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) control.value = el.value
           if (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio')) control.checked = el.checked

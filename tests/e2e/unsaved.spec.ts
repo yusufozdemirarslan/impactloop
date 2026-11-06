@@ -2,8 +2,9 @@
 // confirm dialog. Cancel keeps the page and its input; OK leaves. A link, Back (also to a page where Skip to content was
 // used), a role switch and Sign out each ask once (the full page load after a role switch or Sign out does not ask
 // again), reload and closing the tab ask through the browser's own question, and a form left as it opened, or changed
-// back, leaves without asking. Every dialog is answered by the test (Playwright would otherwise cancel a confirm
-// itself), and nothing is saved.
+// back, leaves without asking. A flag's reason typed in the Ask widget stays in it through page changes, so only what
+// would lose it asks (D165, ask-widget.spec.ts). Every dialog is answered by the test (Playwright would otherwise cancel
+// a confirm itself), and nothing is saved.
 import type { Page } from '@playwright/test'
 import { expect, signIn, test } from './fixtures'
 import { serveDraftSummary, storeAnswer } from './helpers'
@@ -298,7 +299,7 @@ test('only unsaved input asks: a form left as it opened, or changed back, leaves
 })
 
 test.describe('every editor with unsaved input asks before the page changes, and stops asking once cancelled', () => {
-  test('HR business partner: a correction, a stop date, summary wording, a menu option and a flag reason', async ({ page }) => {
+  test('HR business partner: a correction, a stop date, summary wording and a menu option; a flag reason in Ask stays through page changes', async ({ page }) => {
     const conversationId = await storeAnswer('jordan', QUESTION)
     await signIn(page, 'jordan')
     await serveDraftSummary(page)
@@ -332,18 +333,17 @@ test.describe('every editor with unsaved input asks before the page changes, and
     await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Peer feedback circles')
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
 
+    // A flag's reason typed in Ask stays in the Ask widget, which stays open through page changes: nothing to ask (D165).
     await page.goto(`/ask?c=${conversationId}`)
-    const answer = page.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
+    const askWindow = page.getByRole('dialog', { name: 'Ask ImpactLoop' })
+    const answer = askWindow.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
     await expect(answer.getByText(QUESTION, { exact: true })).toBeVisible()
-    const flag = answer.getByRole('button', { name: 'Flag with a reason' })
-    await flag.click()
+    await answer.getByRole('button', { name: 'Flag with a reason' }).click()
     await answer.getByLabel('Reason for the flag').fill('The comparison group looks too small.')
-    await cancelLeaving(page, dialogs, 'Home')
+    await askWindow.getByRole('button', { name: 'Collapse', exact: true }).click()
+    await leaveFreely(page, dialogs, 'Interventions', /\/interventions$/)
     await expect(answer.getByLabel('Reason for the flag')).toHaveValue('The comparison group looks too small.')
-    // Flag with a reason closes the form again.
-    await flag.click()
-    await leaveFreely(page, dialogs, 'Home', /\/app$/)
-    expect(dialogs.seen).toEqual(Array(5).fill(LEAVE))
+    expect(dialogs.seen).toEqual(Array(4).fill(LEAVE))
   })
 
   test('reviewer: a review, a risk and a withdrawal', async ({ page }) => {
@@ -426,50 +426,4 @@ test.describe('every editor with unsaved input asks before the page changes, and
     await leaveFreely(page, dialogs, 'Library', /\/library$/)
     expect(dialogs.seen).toEqual([LEAVE, LEAVE])
   })
-})
-
-test('on Ask, another conversation, New conversation and Back between conversations ask first while a flag’s reason holds input (UX-07)', async ({ page }) => {
-  const declined = 'Tell me a joke about bankers.'
-  const first = await storeAnswer('jordan', QUESTION)
-  const second = await storeAnswer('jordan', declined)
-  await signIn(page, 'jordan')
-  await page.goto(`/ask?c=${first}`)
-  const dialogs = answerDialogs(page)
-  const answer = page.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
-  await expect(answer.getByText(QUESTION, { exact: true })).toBeVisible()
-  await answer.getByRole('button', { name: 'Flag with a reason' }).click()
-  const reason = answer.getByLabel('Reason for the flag')
-  await reason.fill('The comparison group looks too small.')
-  const other = page.getByRole('region', { name: 'Your conversations' }).getByRole('link', { name: `${declined} 1 question`, exact: true }).first()
-
-  // Another conversation's link and New conversation each ask; Cancel keeps the conversation and the reason.
-  await other.click()
-  await expect.poll(() => dialogs.seen).toEqual([LEAVE])
-  await expect(page).toHaveURL(new RegExp(`/ask\\?c=${first}$`))
-  await expect(reason).toHaveValue('The comparison group looks too small.')
-  await page.getByRole('button', { name: 'New conversation' }).click()
-  await expect.poll(() => dialogs.seen).toEqual([LEAVE, LEAVE])
-  await expect(page).toHaveURL(new RegExp(`/ask\\?c=${first}$`))
-  await expect(reason).toHaveValue('The comparison group looks too small.')
-  // The main navigation's Ask keeps the open conversation, so it asks nothing.
-  await mainLink(page, 'Ask').click()
-  await expect(page).toHaveURL(new RegExp(`/ask\\?c=${first}$`))
-  await expect(reason).toHaveValue('The comparison group looks too small.')
-  expect(dialogs.seen).toHaveLength(2)
-
-  // OK opens the other conversation.
-  dialogs.next = 'accept'
-  await other.click()
-  await expect(page).toHaveURL(new RegExp(`/ask\\?c=${second}$`))
-  await expect(answer.getByText(declined, { exact: true })).toBeVisible()
-  expect(dialogs.seen).toEqual([LEAVE, LEAVE, LEAVE])
-
-  // Back to the conversation before asks too, while this one's flag holds a reason.
-  await answer.getByRole('button', { name: 'Flag with a reason' }).click()
-  await answer.getByLabel('Reason for the flag').fill('This should have been answered.')
-  dialogs.next = 'dismiss'
-  await page.goBack()
-  await expect.poll(() => dialogs.seen).toEqual([LEAVE, LEAVE, LEAVE, LEAVE])
-  await expect(page).toHaveURL(new RegExp(`/ask\\?c=${second}$`))
-  await expect(answer.getByLabel('Reason for the flag')).toHaveValue('This should have been answered.')
 })

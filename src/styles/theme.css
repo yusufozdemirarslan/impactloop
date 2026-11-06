@@ -59,6 +59,9 @@
      on-dark-muted is its white at 80 % (8.7:1 on navy); mint marks accents there (7.5:1), and focus rings turn white,
      since the focus blue is 2.2:1 on navy. */
   --color-brand-deep: var(--il-secondary);
+  /* The navy Ask launcher (D165) on hover and press. */
+  --color-brand-deep-hover: var(--il-secondary-hover);
+  --color-brand-deep-active: var(--il-secondary-active);
   --color-utility: var(--il-secondary);
   --color-on-dark: var(--il-on-secondary);
   --color-on-dark-muted: rgb(var(--il-on-secondary-rgb) / 0.8);

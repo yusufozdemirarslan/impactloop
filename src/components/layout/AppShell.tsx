@@ -9,15 +9,19 @@ import { formatDate, formatShortDate, plural } from '../../lib/format'
 import { cancelLeave, confirmLeave } from '../../lib/unsaved'
 import { wholeDates } from '../../lib/wholeDates'
 import { useAuth } from './AuthContext'
+import { FooterContent } from './FooterContent'
 import { Wordmark } from './Logo'
+import { AskWidgetProvider, AskWidgetSlot, useAskWidget } from '../ask/AskWidget'
 import { Container, cx, useEdgeFade, useFocusHandoff } from '../ui/primitives'
 import { ErrorState, LoadingState } from '../ui/states'
 import { useToast } from '../ui/Toast'
 
-/** The main navigation, labeled with the screen names the page titles use (shared/access.ts), so the two never drift. */
+/**
+ * The main navigation, labeled with the screen names the page titles use (shared/access.ts), so the two never drift. Ask
+ * is not here: it is the Ask widget, on every screen of the roles that ask (D165).
+ */
 const NAV: { key: Screen; to: string }[] = [
   { key: 'home', to: HOME_PATH },
-  { key: 'ask', to: '/ask' },
   { key: 'interventions', to: '/interventions' },
   { key: 'checkins', to: '/check-ins' },
   { key: 'teams', to: '/teams' },
@@ -60,8 +64,9 @@ function RoleSwitch() {
     <div
       className="inline-flex max-w-full shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 lg:border-l lg:border-line lg:pl-5"
       onKeyDown={(e) => {
-        // Escape keeps the current role.
+        // Escape keeps the current role; the key is the role switch's, so the Ask widget leaves it alone.
         if (e.key !== 'Escape' || busy || choice === user.role) return
+        e.preventDefault()
         setChoice(user.role)
         select.current?.focus()
       }}
@@ -100,11 +105,12 @@ function RoleSwitch() {
 function UtilityBar() {
   const { meta, user } = useAuth()
   const { pathname } = useLocation()
+  const covering = !!useAskWidget()?.covering
   // Library is reached through Help for these roles, so Help is the current page there, in color and for screen readers.
   const helpCurrent = pathname.startsWith('/library') && (user.role === 'hrbp' || user.role === 'manager')
   return (
     // Gallup's utility bar: white, small tracked capitals, items set apart by thin rules from sm up.
-    <div className="no-print border-b border-line bg-canvas text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
+    <div inert={covering} className="no-print border-b border-line bg-canvas text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
       {/* Below lg the bar wraps instead of overlapping: phones drop the workspace name, never the synthetic label or the date. */}
       <Container className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1.5 py-1.5 sm:gap-x-5 lg:flex-nowrap lg:py-0">
         <div className="flex min-w-0 items-center gap-3">
@@ -142,6 +148,8 @@ function useMenu() {
     const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false)
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
+      // The key is the menu's: the Ask widget leaves it alone.
+      e.preventDefault()
       setOpen(false)
       button.current?.focus()
     }
@@ -263,8 +271,8 @@ function UserMenu() {
   )
 }
 
-/** Screens with a primary action of their own: saving a log, asking, adding a menu option, requesting or approving a summary. */
-const OWN_PRIMARY: Screen[] = ['log', 'ask', 'menu', 'summary']
+/** Screens with a primary action of their own: saving a log, adding a menu option, requesting or approving a summary. */
+const OWN_PRIMARY: Screen[] = ['log', 'menu', 'summary']
 
 /** Set while the page on screen leads only home (useLeadsHome). */
 const LeadsHome = createContext<((on: boolean) => void) | null>(null)
@@ -289,17 +297,25 @@ function TopNav({ leadsHome }: { leadsHome: boolean }) {
   const navRef = useRef<HTMLElement>(null)
   // The page's scroll padding clears this header (global.css), whose height it measures: on a narrow phone the actions
   // take a row of their own, so focus brought into view would otherwise stop under the header (E2E-13).
+  // The Ask widget keeps clear of the whole header at the page's top, the utility bar above this nav included
+  // (--chrome-top, D165).
   useLayoutEffect(() => {
     const header = headerRef.current
     if (!header) return
     const root = document.documentElement
-    const measure = () => root.style.setProperty('--header-height', `${header.offsetHeight}px`)
+    const utility = header.previousElementSibling instanceof HTMLElement ? header.previousElementSibling : null
+    const measure = () => {
+      root.style.setProperty('--header-height', `${header.offsetHeight}px`)
+      root.style.setProperty('--chrome-top', `${header.offsetHeight + (utility?.offsetHeight ?? 0)}px`)
+    }
     measure()
     const resized = new ResizeObserver(measure)
     resized.observe(header)
+    if (utility) resized.observe(utility)
     return () => {
       resized.disconnect()
       root.style.removeProperty('--header-height')
+      root.style.removeProperty('--chrome-top')
     }
   }, [])
   // On phones the nav scrolls sideways; its edges fade where more items wait, as the tab rows do. Touch screens hide its
@@ -309,8 +325,10 @@ function TopNav({ leadsHome }: { leadsHome: boolean }) {
   const [fade] = useEdgeFade(navRef)
   // The header's Log shortcut steps back to the secondary style where the page has its own primary action, and on the
   // not-found and not-available pages, whose one primary action leads home, so each screen keeps one primary action.
+  // While the Ask widget is open, its Ask button is the view's one solid action (D45, D165).
+  const ask = useAskWidget()
   const screen = screenForPath(pathname)
-  const quietLog = leadsHome || screen === null || !user.screens.includes(screen) || OWN_PRIMARY.includes(screen)
+  const quietLog = leadsHome || screen === null || !user.screens.includes(screen) || OWN_PRIMARY.includes(screen) || !!ask?.open
   // Library and Menu stay reachable through Help and in-page links, keeping the bar uncrowded.
   const compact = user.role === 'hrbp' || user.role === 'manager'
   const items = NAV.filter((n) => user.screens.includes(n.key) && !(compact && (n.key === 'menu' || n.key === 'library')))
@@ -323,7 +341,7 @@ function TopNav({ leadsHome }: { leadsHome: boolean }) {
   }, [pathname])
   return (
     // Gallup's sticky nav: solid white, a 1 px rule and its shadow, 52 px tall on a computer.
-    <div ref={headerRef} className="no-print sticky top-0 z-30 border-b border-line bg-canvas shadow-pop">
+    <div ref={headerRef} inert={!!ask?.covering} className="no-print sticky top-0 z-30 border-b border-line bg-canvas shadow-pop">
       {/* Below lg the nav takes its own full-width row under the logo, scrolling sideways, so phones keep every item (PRD Screens and devices).
           Phones drop the logo's gap and tighten the actions, so the logo and actions share the first row down to 360 px wide. */}
       <Container className="flex flex-wrap items-center sm:gap-x-4 lg:h-13 lg:flex-nowrap xl:gap-x-8">
@@ -342,7 +360,7 @@ function TopNav({ leadsHome }: { leadsHome: boolean }) {
               to={n.to}
               end={n.to === HOME_PATH}
               className={({ isActive }) =>
-                // At least 24 px wide, so "Ask" is a full-size target too (E2E-14).
+                // At least 24 px wide, so a short name such as "Home" is a full-size target too (E2E-14).
                 cx('flex h-full min-w-6 shrink-0 items-center justify-center whitespace-nowrap border-b-3 pt-0.75 text-sm text-ink no-underline transition-colors hover:no-underline focus-visible:-outline-offset-2', isActive ? 'border-brand' : 'border-transparent hover:border-line-strong active:border-line-strong')
               }
             >
@@ -375,16 +393,13 @@ function TopNav({ leadsHome }: { leadsHome: boolean }) {
 }
 
 function Footer() {
-  const { meta } = useAuth()
+  const ask = useAskWidget()
   return (
-    // Gallup's footer: white under a full-width teal rule.
-    <footer className="mt-24 border-t-4 border-brand bg-canvas text-ink-soft">
-      <Container className="py-10">
-        <Wordmark />
-        <div className="mt-6 border-t border-line pt-6 text-sm leading-relaxed">
-          <p className="max-w-4xl font-semibold text-ink">All data shown is synthetic: a fictional bank&rsquo;s contact centers with no real employees.</p>
-          <p className="mt-1 max-w-4xl">ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. {meta.gallupNotice}</p>
-        </div>
+    // Gallup's footer: white under a full-width teal rule. For the roles with the Ask widget, the footer ends far enough
+    // below its text that the launcher never covers the notice, open or not, so opening Ask never moves the page (D165).
+    <footer inert={!!ask?.covering} className={cx('mt-24 border-t-4 border-brand bg-canvas text-ink-soft', ask?.covering && 'print:hidden')}>
+      <Container className={cx('py-10', ask && 'pb-24 sm:pb-28')}>
+        <FooterContent />
       </Container>
     </footer>
   )
@@ -397,6 +412,8 @@ function Footer() {
  * since the change, stays where it is. Returns a function that stops the wait.
  */
 function focusPageTitle(main: HTMLElement) {
+  // The page is inert under a covering Ask view (an /ask address opening it over the role's home): the widget holds focus.
+  if (main.closest('[inert]')) return undefined
   // A header link keeps focus through the change; a link on the old page took focus with it, to the page itself.
   const from = document.activeElement
   const placed = () => {
@@ -447,14 +464,42 @@ function skipToContent(main: HTMLElement) {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user } = useAuth()
+  return (
+    // The Ask widget, for the roles that ask (the Ask tab's roles until D165); nothing of it exists for the others.
+    <AskWidgetProvider enabled={user.screens.includes('ask')}>
+      <Shell>{children}</Shell>
+    </AskWidgetProvider>
+  )
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
   const { pathname } = useLocation()
+  const covering = !!useAskWidget()?.covering
   const main = useRef<HTMLElement>(null)
   // The path last shown: null before the first, whose focus stays as the browser gives it to a newly loaded page.
   const shown = useRef<string | null>(null)
   const [leadsHome, setLeadsHome] = useState(false)
+  // Each screen names itself in the browser tab, history and bookmarks (WCAG 2.4.2). While the Ask widget covers the page,
+  // the tab says Ask; when it collapses or closes on the same page, the page's own title (which a page may have set
+  // itself, such as Not available) comes back.
+  const titled = useRef<{ path: string | null; saved: string | null }>({ path: null, saved: null })
   useEffect(() => {
-    // Each screen names itself in the browser tab, history and bookmarks (WCAG 2.4.2).
-    document.title = pageTitle(pathname, user.screens)
+    const t = titled.current
+    const pathChanged = t.path !== pathname
+    t.path = pathname
+    if (covering) {
+      if (t.saved === null) t.saved = pathChanged ? pageTitle(pathname, user.screens) : document.title
+      document.title = pageTitle('/ask', user.screens)
+    } else if (t.saved !== null && !pathChanged) {
+      document.title = t.saved
+      t.saved = null
+    } else {
+      t.saved = null
+      if (pathChanged) document.title = pageTitle(pathname, user.screens)
+    }
+  }, [pathname, user.screens, covering])
+  useEffect(() => {
     const previous = shown.current
     // The same path again (React StrictMode runs this twice on the first load) changes nothing more.
     if (previous === pathname) return
@@ -469,6 +514,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen flex-col bg-canvas">
       <a
         href="#main"
+        inert={covering}
         onClick={(e) => {
           if (!main.current) return
           e.preventDefault()
@@ -480,7 +526,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
       <UtilityBar />
       <TopNav leadsHome={leadsHome} />
-      <main id="main" ref={main} className="flex-1">
+      {/* Right after the main navigation, outside main: in Tab order where the Ask tab was, the same on every screen. */}
+      <AskWidgetSlot />
+      <main id="main" ref={main} inert={covering} className={cx('flex-1', covering && 'print:hidden')}>
         <LeadsHome.Provider value={setLeadsHome}>{children}</LeadsHome.Provider>
       </main>
       <Footer />

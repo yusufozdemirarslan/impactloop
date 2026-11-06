@@ -277,7 +277,9 @@ test('section titles are headings, the menu options table is named, each interve
   await expect(conversation.getByRole('heading', { level: 2, name: 'Team C · Weekly one-on-ones', exact: true })).toBeVisible()
   await expect(conversation.getByRole('heading', { level: 2, name: 'Team D · Workload rebalancing', exact: true })).toBeVisible()
 
-  // Administration's current date and the review queue's open answers, in those roles.
+  // Administration's current date and the review queue's open answers, in those roles. (Ask's expanded view covers the
+  // header, so it collapses first, D165.)
+  await page.getByRole('button', { name: 'Collapse', exact: true }).click()
   await signOut(page)
   await signIn(page, 'riley')
   await page.goto('/admin')

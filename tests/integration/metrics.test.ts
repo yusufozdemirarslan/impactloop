@@ -125,7 +125,7 @@ describe('R-11 verdict views', () => {
     // Reopening the conversation shows the same answer again: not a new view.
     const views = await count('verdict_viewed')
     expect((await c.manager.get(`/api/ask/history?conversationId=${r.json.conversationId}`)).status).toBe(200)
-    // A decline shows no result card (src/pages/AskPage.tsx), even when it carries a not-reportable result.
+    // A decline shows no result card (src/components/ask/AskChat.tsx), even when it carries a not-reportable result.
     const decline = await c.hrbp.post('/api/ask', { question: 'Rank Team K against the other teams.' })
     expect(decline.status).toBe(200)
     expect(decline.json.answerType).toBe('decline')

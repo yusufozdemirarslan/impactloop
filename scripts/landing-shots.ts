@@ -24,7 +24,13 @@ import { DESIGN_REVIEW_DATABASE } from './test-databases'
 const PORT = 3310
 const BASE = process.env.BASE ?? `http://localhost:${PORT}`
 const IMG = join('src', 'landing', 'img')
-const STILL = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }'
+// The Ask widget's launcher (D165) floats at the bottom right of every screen; no picture is about it.
+const STILL = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; } button[title="Open Ask ImpactLoop"] { display: none !important; }'
+/**
+ * The Ask widget's full-screen view laid out on the page instead of in its own scroll box, so the shot is measured and
+ * taken from the top as every other shot is (D165).
+ */
+const ASK_ON_PAGE = '[role="dialog"][aria-labelledby="ask-widget-title"] { position: absolute !important; inset: 0 0 auto 0 !important; height: auto !important; } [role="dialog"][aria-labelledby="ask-widget-title"] > div { overflow: visible !important; } [role="dialog"][aria-labelledby="ask-widget-title"] form { position: static !important; }'
 /** WebP quality: text stays crisp at 2x and the files stay small. */
 const QUALITY = 0.86
 
@@ -145,7 +151,17 @@ const SHOTS: Shot[] = [
   // The AI band: a question in plain words, its restatement, and the answer No meaningful change (the fall matched
   // similar teams) with the AI's explanation, which passed the answer check. At 560 px it fits the band's picture
   // column at its real size; on a phone the screen is 342 px wide, the width of a 390 px phone's content column.
-  { name: 'ai-ask', role: 'hrbp', path: `/ask?c=${TEAM_H_ANSWER}`, captures: [...both(560, askAnswer(560)), { suffix: 'phone', width: 342, rect: askAnswer(342) }] },
+  // The conversation's link opens it in the Ask widget, full screen at these widths (D165).
+  {
+    name: 'ai-ask',
+    role: 'hrbp',
+    path: `/ask?c=${TEAM_H_ANSWER}`,
+    before: async (page) => {
+      await page.getByText('Absenteeism fell on Team H').first().waitFor()
+      await page.addStyleTag({ content: ASK_ON_PAGE })
+    },
+    captures: [...both(560, askAnswer(560)), { suffix: 'phone', width: 342, rect: askAnswer(342) }],
+  },
 ]
 
 const healthy = () => fetch(`${BASE}/api/health`).then((r) => r.ok).catch(() => false)

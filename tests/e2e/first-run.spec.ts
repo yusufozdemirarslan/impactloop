@@ -25,12 +25,12 @@ test('Start here opens Team C’s verdict, Ask with its question typed in but no
     if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/ask') asked.push(r.url())
   })
   await card.getByRole('link', { name: `“${QUESTION}”` }).click()
-  // The question leaves the address once it is in the box, so a reload starts clean; a new asker has no conversation for
-  // the address to name (UX-07), so it stays plain.
-  await expect(page).toHaveURL(/\/ask$/)
-  await expect(page.getByLabel('Your question')).toHaveValue(QUESTION)
-  await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeEnabled()
-  await expect(page.getByRole('region', { name: 'Suggested questions' }).getByRole('listitem').first()).toContainText(QUESTION)
+  // The Ask widget opens beside Home with the question typed in; the address stays Home's, so a reload starts clean (D165).
+  await expect(page).toHaveURL(/\/app$/)
+  const ask = page.getByRole('dialog', { name: 'Ask ImpactLoop' })
+  await expect(ask.getByLabel('Your question')).toHaveValue(QUESTION)
+  await expect(ask.getByRole('button', { name: 'Ask', exact: true })).toBeEnabled()
+  await expect(ask.getByRole('region', { name: 'Suggested questions' }).getByRole('listitem').first()).toContainText(QUESTION)
   expect(asked).toEqual([])
 
   await page.goto('/app')

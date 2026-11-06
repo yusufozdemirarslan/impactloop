@@ -1,6 +1,7 @@
 // Every screen for every role loads from the API without console errors or failed requests, names itself in
 // the browser title (WCAG 2.4.2), labels the data synthetic and shows the current date (FR-26); the phone
-// screens fit a 390 px viewport (PRD Screens and devices).
+// screens fit a 390 px viewport (PRD Screens and devices). Ask's screen is the Ask widget, which /ask opens over the
+// role's home, expanded on a computer and full screen on a phone (D165).
 import type { Locator, Page } from '@playwright/test'
 import { CURRENT_DATE } from '../../server/data/generator'
 import { ROLE_SCREENS } from '../../shared/access'
@@ -176,7 +177,7 @@ test.describe('phone width', () => {
   })
 
   test('the main navigation reaches every screen, and the synthetic label and date stay readable', async ({ page }) => {
-    // The HR business partner has the longest navigation (seven items).
+    // The HR business partner has the longest navigation (six items: Ask is the Ask widget, D165).
     await signIn(page, 'jordan')
     await page.goto('/summary')
     const nav = page.getByRole('navigation', { name: 'Main' })
@@ -186,7 +187,7 @@ test.describe('phone width', () => {
     expect(row.height, 'the navigation row has room for its links').toBeGreaterThanOrEqual(40)
     // The current screen's item starts fully in view, even at the end of a row that scrolls sideways.
     await expect(nav.getByRole('link', { name: 'Leadership summary', exact: true })).toBeInViewport({ ratio: 1 })
-    for (const name of ['Home', 'Ask', 'Interventions', 'Check-ins', 'Team results', 'Playbook']) await expect(nav.getByRole('link', { name, exact: true })).toBeAttached()
+    for (const name of ['Home', 'Interventions', 'Check-ins', 'Team results', 'Playbook']) await expect(nav.getByRole('link', { name, exact: true })).toBeAttached()
     // A reader scrolls the row back to its first items with a swipe or the wheel, not from a script.
     await nav.hover()
     await page.mouse.wheel(-2000, 0)

@@ -6,20 +6,26 @@ import type { AiPauseReason } from '../../shared/ai'
 import type { AiStatusDto } from '../types'
 import { api } from './api'
 
-/** Why the AI is paused as the page opens: null while the status loads, when it is not paused, or when it cannot be read. */
-export function useAiPause() {
+/**
+ * Why the AI is paused as the page opens: null while the status loads, when it is not paused, or when it cannot be read.
+ * `visit` reads the status again whenever it changes, as the Ask widget does each time it opens (D165), the way each
+ * visit to the Ask page used to.
+ */
+export function useAiPause(visit = 0) {
   const [reason, setReason] = useState<AiPauseReason | null>(null)
   useEffect(() => {
     let live = true
+    // Each read starts clean, as each visit to the Ask page did: an earlier opening's pause never shows meanwhile.
+    setReason(null)
     api<AiStatusDto>('/ai/status')
       .then((status) => {
-        if (live && status.paused) setReason(status.reason)
+        if (live) setReason(status.paused ? status.reason : null)
       })
       // A status that cannot be read warns of nothing: a question or a fill still says why it failed.
       .catch(() => undefined)
     return () => {
       live = false
     }
-  }, [])
+  }, [visit])
   return reason
 }

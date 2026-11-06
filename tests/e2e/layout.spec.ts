@@ -392,13 +392,14 @@ test('focus brought into view clears the phone header, also where its actions ta
 
 test('text links that stand alone are targets at least 24 px wide and tall (E2E-14)', async ({ page }) => {
   await signIn(page, 'jordan')
-  const ask = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Ask', exact: true })
+  // The shortest name in the main navigation (Ask, shorter still, is the Ask widget now, D165).
+  const home = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home', exact: true })
   await page.goto('/interventions/IL-1042')
-  expect((await size(ask)).width).toBeGreaterThanOrEqual(24)
+  expect((await size(home)).width).toBeGreaterThanOrEqual(24)
   // The team under Intervention details.
   expect((await size(page.locator('dd a[href="/teams/C"]'))).height).toBeGreaterThanOrEqual(24)
   await page.setViewportSize({ width: 390, height: 844 })
-  expect((await size(ask)).width).toBeGreaterThanOrEqual(24)
+  expect((await size(home)).width).toBeGreaterThanOrEqual(24)
   // The names of the "Other" entries waiting to be categorized.
   await page.goto('/menu')
   const names = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Waiting to be categorized' }) }).locator('li > p > a')

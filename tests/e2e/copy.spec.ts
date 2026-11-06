@@ -48,7 +48,8 @@ test('the header Log shortcut is primary only where the page has no primary acti
     await expect(shortcut, path).toHaveCSS('background-color', 'rgb(0, 127, 115)')
     await expect(shortcut, path).toHaveCSS('color', 'rgb(255, 255, 255)')
   }
-  // Log, Ask, Menu and the leadership summary have their own primary action; the not-found and not-available pages lead home.
+  // Log, Menu and the leadership summary have their own primary action, and so does the Ask widget while it is open (/ask
+  // opens it, D165); the not-found and not-available pages lead home.
   for (const path of ['/log', '/ask', '/menu', '/summary', '/no-such-page', '/review']) {
     await page.goto(path)
     await expect(shortcut, path).toHaveCSS('background-color', 'rgb(255, 255, 255)')

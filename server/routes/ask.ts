@@ -40,7 +40,7 @@ export function askRoutes(s: Services) {
     try {
       const answer = await ask(s, userOf(req), question, conversationId)
       // R-11: an answer that shows a result card counts as a verdict view (its first labeled card, else its first card).
-      // Only verdict and completion answers show cards (src/pages/AskPage.tsx); answers reopened from history are not counted.
+      // Only verdict and completion answers show cards (src/components/ask/AskChat.tsx); answers reopened from history are not counted.
       const cards = answer.answerType === 'verdict' || answer.answerType === 'completion' ? (answer.verdicts ?? []) : []
       const card = cards.find((v) => v.assessment.label) ?? cards[0]
       if (card) await recordMetric(s, req, 'verdict_viewed', verdictView(req, 'ask', card.assessment))

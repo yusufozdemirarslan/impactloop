@@ -5,9 +5,10 @@ import { useShownChoice } from '../../lib/urlState'
 
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 
-export function Eyebrow({ children, className, tone = 'muted' }: { children: ReactNode; className?: string; tone?: 'muted' | 'brand' | 'light' }) {
+export function Eyebrow({ children, className, tone = 'muted', id }: { children: ReactNode; className?: string; tone?: 'muted' | 'brand' | 'light'; id?: string }) {
   return (
     <p
+      id={id}
       className={cx(
         'eyebrow',
         tone === 'brand' && '!text-brand-strong',

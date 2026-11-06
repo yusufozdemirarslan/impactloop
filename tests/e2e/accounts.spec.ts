@@ -30,7 +30,12 @@ async function switchRole(page: Page, label: string, home: RegExp) {
   await expectAccountButton(page, label)
 }
 
-const noAsk = async (page: Page) => expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Ask', exact: true })).toHaveCount(0)
+/** A role that does not ask: no Ask in the main navigation (D165 moved it to the widget), and no Ask widget. */
+const noAsk = async (page: Page) => {
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Ask', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Open Ask ImpactLoop/ })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Ask ImpactLoop' })).toHaveCount(0)
+}
 
 test(`${ACCOUNT.jordan.name} holds every role: all 48 teams as HR business partner, then each other role`, async ({ page }) => {
   await signIn(page, 'jordan')
@@ -100,9 +105,10 @@ test('a demo role applies only on "Switch", and header menus close on Escape', a
   page.on('request', (r) => {
     if (new URL(r.url()).pathname === '/api/auth/role') switches.push(r.method())
   })
-  // Arrow keys and a new choice send nothing: the page keeps an unsaved question and does not reload.
-  await page.goto('/ask')
-  const question = page.getByLabel('Your question')
+  // Arrow keys and a new choice send nothing: Ask's compact window keeps a typed question and the page does not reload.
+  await page.getByRole('button', { name: 'Open Ask ImpactLoop' }).click()
+  const askWindow = page.getByRole('dialog', { name: 'Ask ImpactLoop' })
+  const question = askWindow.getByLabel('Your question')
   await question.fill('UX TEST unsaved question')
   await page.evaluate(() => ((window as unknown as { sameLoad?: boolean }).sameLoad = true))
   const demoRole = page.getByLabel('Demo role')
@@ -116,10 +122,11 @@ test('a demo role applies only on "Switch", and header menus close on Escape', a
   }
   await demoRole.selectOption({ label: 'Leader' })
   await expect(apply).toBeVisible()
-  // Escape keeps the current role.
+  // Escape keeps the current role, and leaves Ask open: the key is the role switch's.
   await demoRole.press('Escape')
   await expect(demoRole).toHaveValue('hrbp')
   await expect(apply).toHaveCount(0)
+  await expect(askWindow).toBeVisible()
   await expect(question).toHaveValue('UX TEST unsaved question')
   expect(await page.evaluate(() => (window as unknown as { sameLoad?: boolean }).sameLoad)).toBe(true)
   // On a phone the chosen role and "Switch" sit side by side in the top bar, without sideways scrolling.
@@ -164,11 +171,11 @@ test('a demo role applies only on "Switch", and header menus close on Escape', a
   await expect(userMenu).toHaveAttribute('aria-expanded', 'false')
   await expect(userMenu).toBeFocused()
 
-  // A role chosen but not switched to is dropped when the page changes.
+  // A role chosen but not switched to is dropped when the page changes. (The test is on Home, so it goes elsewhere.)
   await demoRole.selectOption({ label: 'Reviewer' })
   await expect(apply).toBeVisible()
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home', exact: true }).click()
-  await expect(page).toHaveURL(/\/app$/)
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Interventions', exact: true }).click()
+  await expect(page).toHaveURL(/\/interventions$/)
   await expect(demoRole).toHaveValue('hrbp')
   await expect(apply).toHaveCount(0)
   expect(switches).toEqual([])

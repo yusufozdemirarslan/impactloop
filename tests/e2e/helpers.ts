@@ -6,20 +6,20 @@ import type { SummariesDto, SummaryDto } from '../../shared/api'
 import { E2E_DATABASE_URL } from '../../scripts/test-databases'
 import { ACCOUNT, expect } from './fixtures'
 
-/** Asks a question on the Ask screen and returns the newest answer and the server's JSON. */
+/**
+ * Asks a question in the Ask widget (D165), opening it from its launcher when it is closed, and returns the newest answer
+ * and the server's JSON. The widget asks in whichever view it is in: compact, expanded or full screen.
+ */
 export async function askQuestion(page: Page, question: string): Promise<{ answer: Locator; json: Record<string, any>; response: Response }> {
-  if (!new URL(page.url()).pathname.startsWith('/ask')) {
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Ask', exact: true }).click()
-    // Ask names a conversation it reopens in the address (UX-07); a new asker's address stays plain.
-    await expect(page).toHaveURL(/\/ask(\?c=[a-f0-9-]{36})?$/)
-  }
-  await page.getByLabel('Your question').fill(question)
+  const widget = page.getByRole('dialog', { name: 'Ask ImpactLoop' })
+  if (!(await widget.isVisible())) await page.getByRole('button', { name: /^Open Ask ImpactLoop/ }).click()
+  await widget.getByLabel('Your question').fill(question)
   const answered = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/ask' && r.request().method() === 'POST', { timeout: 150_000 })
-  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  await widget.getByRole('button', { name: 'Ask', exact: true }).click()
   const response = await answered
   const json = await response.json()
   // The conversation reads in chat order (oldest first, question box at the bottom), so the newest answer is last.
-  const answer = page.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
+  const answer = widget.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
   await expect(answer.getByText(question, { exact: true })).toBeVisible()
   return { answer, json, response }
 }

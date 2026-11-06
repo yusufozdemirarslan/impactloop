@@ -65,7 +65,7 @@ test('notices open from the bell and lead to their screen; header menus close on
   await expect(page).toHaveURL(/\/login/)
 })
 
-test('Ask: a stored conversation reopens, a new one starts empty, and a question gets its answer', async ({ page }) => {
+test('Ask: the launcher opens it, a stored conversation reopens, a new one starts empty, and a question gets its answer in either view', async ({ page }) => {
   await signIn(page, 'hrbp')
   const stored = await (await page.request.get(`/api/ask/history?conversationId=${CONVERSATION.verdict}`)).json()
   const reply = stored.turns.at(-1)
@@ -74,18 +74,27 @@ test('Ask: a stored conversation reopens, a new one starts empty, and a question
     asked.push(route.request().postDataJSON().question)
     await route.fulfill({ json: reply })
   })
-  await page.goto('/ask')
-  const conversation = page.getByRole('region', { name: 'Conversation', exact: true })
-  await page.getByRole('region', { name: 'Your conversations' }).getByRole('link', { name: /^Is the recognition routine on Team F working\?/ }).click()
+  // The Ask widget (D165): the launcher opens the compact window.
+  await page.goto('/app')
+  await page.getByRole('button', { name: 'Open Ask ImpactLoop' }).click()
+  const ask = page.getByRole('dialog', { name: 'Ask ImpactLoop' })
+  const conversation = ask.getByRole('region', { name: 'Conversation', exact: true })
+  await ask.getByRole('region', { name: 'Your conversations' }).getByRole('link', { name: /^Is the recognition routine on Team F working\?/ }).click()
   await expect(conversation.locator('article').last().getByText('Is the recognition routine on Team F working?', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'New conversation' }).click()
-  await expect(page.getByText(/^New conversation started\./)).toBeVisible()
+  await ask.getByRole('button', { name: 'New conversation' }).click()
+  await expect(ask.getByText(/^New conversation started\./)).toBeVisible()
   await expect(conversation.locator('article')).toHaveCount(0)
-  await page.getByLabel('Your question').fill(reply.question)
-  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  await ask.getByLabel('Your question').fill(reply.question)
+  await ask.getByRole('button', { name: 'Ask', exact: true }).click()
   const answer = conversation.locator('article').last()
   await expect(answer.getByText(reply.question, { exact: true })).toBeVisible()
   await expect(answer.getByRole('heading').first()).toBeVisible()
+  // Expanded, the same answer; closed and reopened, the conversation is still there.
+  await ask.getByRole('button', { name: 'Expand', exact: true }).click()
+  await expect(answer.getByRole('heading').first()).toBeVisible()
+  await ask.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('button', { name: 'Open Ask ImpactLoop' }).click()
+  await expect(answer.getByText(reply.question, { exact: true })).toBeVisible()
   expect(asked).toEqual([reply.question])
 })
 

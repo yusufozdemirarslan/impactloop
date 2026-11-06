@@ -68,9 +68,14 @@ function remember(path: string, data: unknown) {
 /** What a page that Back or Forward has just opened draws first for a path: its last response, if any. */
 const recalled = <T,>(path: string | null) => (path !== null && byHistory ? (remembered.get(path) as T | undefined) : undefined)
 
-/** Loads a GET endpoint with loading, error and reload states. Pass null to skip. */
-export function useApi<T>(path: string | null) {
-  const [data, setData] = useState<T | undefined>(() => recalled<T>(path))
+/**
+ * Loads a GET endpoint with loading, error and reload states. Pass null to skip. `recall: false` never draws a response
+ * remembered for Back or Forward: the Ask widget (D165) opens conversations without changing the address, so the last
+ * change of address says nothing about them.
+ */
+export function useApi<T>(path: string | null, { recall = true }: { recall?: boolean } = {}) {
+  const recalledFor = (p: string | null) => (recall ? recalled<T>(p) : undefined)
+  const [data, setData] = useState<T | undefined>(() => recalledFor(path))
   const [error, setError] = useState<ApiError | undefined>(undefined)
   const [loading, setLoading] = useState(path !== null)
   const [tick, setTick] = useState(0)
@@ -80,7 +85,7 @@ export function useApi<T>(path: string | null) {
   const [drawn, setDrawn] = useState(path)
   if (path !== drawn) {
     setDrawn(path)
-    const last = recalled<T>(path)
+    const last = recalledFor(path)
     if (last !== undefined) setData(last)
   }
   useEffect(() => {

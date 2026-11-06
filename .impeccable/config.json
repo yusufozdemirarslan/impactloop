@@ -9,7 +9,7 @@
         "files": [
           "src/components/ui/primitives.tsx",
           "src/components/ui/verdict.tsx",
-          "src/pages/AskPage.tsx",
+          "src/components/ask/AskChat.tsx",
           "src/pages/InterventionDetailPage.tsx",
           "src/pages/LeadershipSummaryPage.tsx",
           "src/pages/LibraryPage.tsx",

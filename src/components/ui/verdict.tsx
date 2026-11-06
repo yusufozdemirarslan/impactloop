@@ -49,7 +49,7 @@ export function ConfidenceMeter({ confidence, showLabel = true, size = 'md' }: {
 export function ResultLineRow({ line, tier, descriptive }: { line: ResultLine; tier: number; descriptive: boolean }) {
   return (
     // On phones the figure sits under its description instead of squeezing it into a narrow column.
-    <div className="grid grid-cols-1 items-start gap-x-6 gap-y-1 py-3 sm:grid-cols-[1fr_auto]">
+    <div className="grid grid-cols-1 items-start gap-x-6 gap-y-1 py-3 sm:grid-cols-[1fr_auto] @max-[40rem]/ask:grid-cols-1">
       <div>
         <Eyebrow>{line.role}</Eyebrow>
         <p className="mt-0.5 text-base font-semibold text-ink">{line.measureName}</p>
@@ -62,7 +62,7 @@ export function ResultLineRow({ line, tier, descriptive }: { line: ResultLine; t
           </p>
         )}
       </div>
-      <div className="sm:text-right">
+      <div className="sm:text-right @max-[40rem]/ask:text-left">
         <p className="tabular font-serif text-2xl font-semibold leading-none text-ink">{formatChange(line.estimate, line.decimals, line.unit)}</p>
         {!descriptive && (
           <p className="mt-1 text-xs font-semibold text-ink-soft">
@@ -338,7 +338,7 @@ export function ShowYourWork({ a }: { a: ShownAssessment }) {
   return (
     <dl className="divide-y divide-line text-sm">
       {rows.map(([k, v]) => (
-        <div key={k} className="grid gap-1 py-2.5 sm:grid-cols-[200px_1fr] sm:gap-4">
+        <div key={k} className="grid gap-1 py-2.5 sm:grid-cols-[200px_1fr] sm:gap-4 @max-[40rem]/ask:grid-cols-1 @max-[40rem]/ask:gap-1">
           <dt className="font-semibold text-ink">{k}</dt>
           <dd className="text-ink-soft">{wholeDates(v)}</dd>
         </div>

@@ -6,7 +6,7 @@ import { afterLabelBox, LABEL_COLUMN, labelColumn, labelLines, segmentLabelFits 
 
 /** The demo menu, as Playbook and the leadership summary label their bars. */
 const MENU = ['Weekly one-on-ones', 'Recognition routine', 'Coaching', 'Workload rebalancing', 'Work-schedule redesign']
-/** The chart heights each screen passes (PlaybookPage, LeadershipSummaryPage, AskPage). */
+/** The chart heights each screen passes (PlaybookPage, LeadershipSummaryPage, and Ask's AskChat). */
 const playbook = (n: number) => 34 + n * 37
 const summary = (n: number) => n * 40 + 40
 const ask = (n: number) => Math.max(140, n * 52)

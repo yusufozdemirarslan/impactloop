@@ -18,6 +18,8 @@ test('New conversation points back to the earlier conversation only when Your co
   await page.getByRole('button', { name: 'New conversation' }).click()
   await expect(toast).toHaveText('New conversation started. Reopen the earlier one from Your conversations.')
   await expect(conversation.locator('article')).toHaveCount(0)
+  // The expanded view covers the header: collapsed, the header's account menu is in reach again (D165).
+  await page.getByRole('button', { name: 'Collapse', exact: true }).click()
   await signOut(page)
 
   // Not listed: the manager of Teams C and G asked about Team F, so the answer stays hidden in that role.

@@ -89,6 +89,7 @@ ImpactLoop keeps Gallup's design language (type, sizes, spacing, components, str
 | Chip | `<Chip>`: square, 12 px semibold, a tinted fill with the tone's text color; words only, no icon (verdict chips use `VerdictBadge`'s tones) |
 | Pinned column (phone tables) | `max-sm:sticky max-sm:left-0` or `max-sm:right-0`, `bg-canvas`, and `max-sm:shadow-edge-r` or `max-sm:shadow-edge-l` |
 | Icons | Only where they mean something or mark a control (chevrons, bell, search, alerts, empty states, one leading icon on main actions); never repeated down a list or table |
+| Ask widget (D165) | `src/components/ask/AskWidget.tsx`: a `bg-brand-deep` launcher disc with the flat symbol and `shadow-pop`; a compact window (`border border-line rounded-sm shadow-pop`, 400 px) or a covering view (`inset-0`), whose bar holds the symbol, `<Eyebrow tone="brand">` "Ask ImpactLoop" and `size-9` icon buttons. `AskChat` lays out by the window (`@container/ask`): use `@min-[40rem]/ask:`, `@min-[64rem]/ask:` and `@max-[40rem]/ask:` there, never viewport breakpoints, and in shared files (`verdict.tsx`) only add `/ask` overrides beside the viewport ones. The launcher's settle slide is the app's one movement, and it stops with reduced motion. |
 
 ## 4. Charts (Gallup News)
 

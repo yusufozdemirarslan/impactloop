@@ -42,8 +42,8 @@
   - combobox "Unit":
     - option "All units" [selected]
     - option "Ashford Center"
-    - option "Carrow Center"
     - option "Bellmont Center"
+    - option "Carrow Center"
     - option "Dunmore Center"
   - text: Function
   - combobox "Function":

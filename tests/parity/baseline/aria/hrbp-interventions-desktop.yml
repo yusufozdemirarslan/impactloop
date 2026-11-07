@@ -43,7 +43,7 @@
     - tab "With a verdict 53"
     - tab "No verdict yet 25"
     - tab "Needs attention 13"
-    - tab "Stopped or final 32"
+    - tab "Stopped or final 34"
   - text: Team
   - searchbox "Team"
   - text: Result
@@ -323,23 +323,23 @@
           - cell "Completion unknown 4 check-ins overdue"
           - cell "Completion unknown Tier 1 · Descriptive"
           - cell "No verdict"
-        - 'row "Team GG Carrow Center Coaching IL-0932 · Active Q06 Encourages My Development Customer satisfaction Feb 10, 2025 Logged Feb 12, 2025 Carried out Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"':
+        - 'row "Team GG Carrow Center Coaching IL-0932 · Final verdict Q06 Encourages My Development Customer satisfaction Feb 10, 2025 Logged Feb 12, 2025 Carried out Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence"':
           - rowheader "Team GG Carrow Center"
-          - cell "Coaching IL-0932 · Active":
+          - cell "Coaching IL-0932 · Final verdict":
             - link "Coaching":
               - /url: /interventions/IL-0932
-            - text: IL-0932 · Active
+            - text: IL-0932 · Final verdict
           - cell "Q06 Encourages My Development Customer satisfaction"
           - cell "Feb 10, 2025 Logged Feb 12, 2025"
           - cell "Carried out"
           - 'cell "Meaningful improvement Tier 2 · Before/after Next step: Continue and re-check at the next team review"'
           - cell "Low confidence"
-        - 'row "Team GG Carrow Center Weekly one-on-ones IL-0942 · Active Q05 Someone Cares About Me Voluntary turnover Mar 24, 2025 Logged Mar 25, 2025 Carried out Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"':
+        - 'row "Team GG Carrow Center Weekly one-on-ones IL-0942 · Final verdict Q05 Someone Cares About Me Voluntary turnover Mar 24, 2025 Logged Mar 25, 2025 Carried out Meaningful improvement Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence"':
           - rowheader "Team GG Carrow Center"
-          - cell "Weekly one-on-ones IL-0942 · Active":
+          - cell "Weekly one-on-ones IL-0942 · Final verdict":
             - link "Weekly one-on-ones":
               - /url: /interventions/IL-0942
-            - text: IL-0942 · Active
+            - text: IL-0942 · Final verdict
           - cell "Q05 Someone Cares About Me Voluntary turnover"
           - cell "Mar 24, 2025 Logged Mar 25, 2025"
           - cell "Carried out"

@@ -24,7 +24,7 @@ Every one of the 733 tracked files was committed in the last 14 days (the first 
 | --- | --- | --- |
 | `scripts/db-check.ts` | knip: unused; only `EXECUTION_PLAN.md` (lines 207, 217) names it, as a proof from the SQLite days; no npm script or test runs it | Under 14 days old; `scripts/` is never moved |
 | `design-review/gallup-reference.ts` | knip: unused; a manual command named only in `DESIGN.md:7`, a comment in `src/styles/theme.css:7` and decision D54 | Under 14 days old; still documented as a command |
-| `docs/api/GW_Azure_AI_Foundry_Student_Sandbox_Access_Guide.docx` (1.26 MB) | Nothing names it | Under 14 days old; may be reference material for the owner |
+| `docs/api/GW_Azure_AI_Foundry_Student_Sandbox_Access_Guide.docx` (22.5 KB) | Nothing names it | Under 14 days old; may be reference material for the owner |
 | `.impeccable/critique/2026-11-05T02-49-07Z__landing-html.md`, `.impeccable/critique/2026-11-06T02-57-34Z__src-components-ask-askwidget-tsx.md` | One-off design critiques whose fixes have been applied; nothing names them | Under 14 days old; written by a design tool |
 | `docs/open-issues/open-issues-2026-11-01.md`, `solutions-2026-11-01.md`, `status-2026-11-03.md` (4,500+ lines) | Their own header says all 80 items are done; superseded | Under 14 days old; named from `EXECUTION_PLAN.md` and `design-review/RESULTS.md` |
 | `design-review/LANDING-NOTES.md` | Notes from before the landing build; superseded by `LANDING-RESULTS.md`, the only file that names it | Under 14 days old; linked |

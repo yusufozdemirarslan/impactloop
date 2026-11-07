@@ -7,6 +7,7 @@ import { requireRole } from '../auth'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { addNextQuarter, nextPreparedQuarter, resetData } from '../services/quarters'
+import { isRowId } from '../validation'
 
 export function adminRoutes(s: Services) {
   const r = Router()
@@ -28,13 +29,17 @@ export function adminRoutes(s: Services) {
 
   r.patch('/admin/users/:id', admin, async (req, res) => {
     const id = Number(req.params.id)
-    const target = Number.isInteger(id) ? await s.db.user.findUnique({ where: { id } }) : null
+    const target = isRowId(id) ? await s.db.user.findUnique({ where: { id } }) : null
     if (!target) return void res.status(404).json({ error: 'No account with that id.' })
     if (target.allRoles) return void res.status(403).json({ error: 'The account that holds every role cannot be changed.' })
     const parsed = z.object({ active: z.boolean().optional(), unitIds: z.array(z.string()).optional(), teamIds: z.array(z.string()).optional() }).safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: 'Check the changes.' })
     if (target.id === userOf(req).id && parsed.data.active === false) return void res.status(400).json({ error: 'You cannot deactivate your own account.' })
-    const { active, unitIds, teamIds } = parsed.data
+    const { active } = parsed.data
+    // An id listed twice is linked once, as the Log form's teams are (write.ts), never a server error on the link's key
+    // (api-5).
+    const unitIds = parsed.data.unitIds && [...new Set(parsed.data.unitIds)]
+    const teamIds = parsed.data.teamIds && [...new Set(parsed.data.teamIds)]
     if (unitIds && target.role !== 'hrbp') return void res.status(400).json({ error: 'Only HR business partners are linked to units.' })
     if (teamIds && target.role !== 'manager') return void res.status(400).json({ error: 'Only managers are linked to teams.' })
     if (unitIds && !unitIds.length) return void res.status(400).json({ error: 'Give an HR business partner at least one unit.' })
@@ -56,7 +61,8 @@ export function adminRoutes(s: Services) {
         for (const teamId of teamIds) await tx.managerTeam.create({ data: { userId: id, teamId } })
       }
     })
-    await s.audit(userOf(req).id, 'update account', target.email, parsed.data)
+    // What was stored, each link once.
+    await s.audit(userOf(req).id, 'update account', target.email, { active, unitIds, teamIds })
     res.json({ ok: true })
   })
 
@@ -77,7 +83,10 @@ export function adminRoutes(s: Services) {
   })
 
   r.post('/admin/quarters/next', admin, async (req, res) => {
-    const result = await addNextQuarter(s, userOf(req).id)
+    // The quarter the confirmation named (govern-2): a tab opened before another add would otherwise load the one after it.
+    // A request that names none loads the next quarter, as before (D97 keeps requests without `from` too).
+    const quarterId = typeof req.body?.quarterId === 'string' ? req.body.quarterId : undefined
+    const result = await addNextQuarter(s, userOf(req).id, undefined, quarterId)
     if (!result.ok) return void res.status(result.status).json(result)
     res.json(result)
   })

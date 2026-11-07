@@ -29,16 +29,17 @@ export interface QuarterCell {
   engagement: number | null
 }
 
+/** One week of a team's operations for the trend charts. Every figure is null in a week below the privacy minimum. */
 export interface WeekPoint {
   weekStart: string
   quarterId: string
-  members: number
-  leavers: number
-  hires: number
-  absenteeism: number
-  productivity: number
+  members: number | null
+  leavers: number | null
+  hires: number | null
+  absenteeism: number | null
+  productivity: number | null
   csat: number | null
-  workCompleted: number
+  workCompleted: number | null
 }
 
 const DEFAULT_ITEM_SD = 0.8
@@ -135,27 +136,38 @@ export class Panel {
           ...s,
         })
       }
-      // Weekly points for trend charts (privacy-filtered, every week before the current date).
+      // Weekly points for trend charts, every week before the current date. A team below the minimum over its whole
+      // history has none (Team K). Otherwise a week with fewer than 4 members, or in a loaded quarter whose average
+      // members is under 4, keeps its date and shows no figure, so no week shows what its quarter hides (PRD Section 9,
+      // D26, teams-4). The rules never read these points: they use the quarter cells above.
       const own = weeksByTeam.get(team.id) ?? []
       const ref = PRODUCTIVITY_REFERENCE[team.function as FunctionName]
       const avgMembers = own.length ? mean(own.map((w) => w.headcount)) : 0
+      const hidden = (w: RawWeek) => {
+        const members = this.cells.get(`${team.id}|${w.quarterId}`)?.members
+        return w.headcount < PRIVACY_MIN || (members !== null && members !== undefined && members < PRIVACY_MIN)
+      }
       this.weekPoints.set(
         team.id,
         avgMembers < PRIVACY_MIN
           ? []
           : [...own]
               .sort((a, b) => a.weekStart.localeCompare(b.weekStart))
-              .map((w) => ({
-                weekStart: w.weekStart,
-                quarterId: w.quarterId,
-                members: w.headcount,
-                leavers: w.voluntaryLeavers,
-                hires: w.hires,
-                absenteeism: (100 * w.absenceHours) / w.scheduledHours,
-                productivity: (100 * w.contactsHandled) / w.paidHours / ref,
-                csat: w.csatScore,
-                workCompleted: w.contactsHandled,
-              })),
+              .map((w) =>
+                hidden(w)
+                  ? { weekStart: w.weekStart, quarterId: w.quarterId, members: null, leavers: null, hires: null, absenteeism: null, productivity: null, csat: null, workCompleted: null }
+                  : {
+                      weekStart: w.weekStart,
+                      quarterId: w.quarterId,
+                      members: w.headcount,
+                      leavers: w.voluntaryLeavers,
+                      hires: w.hires,
+                      absenteeism: (100 * w.absenceHours) / w.scheduledHours,
+                      productivity: (100 * w.contactsHandled) / w.paidHours / ref,
+                      csat: w.csatScore,
+                      workCompleted: w.contactsHandled,
+                    },
+              ),
       )
     }
   }

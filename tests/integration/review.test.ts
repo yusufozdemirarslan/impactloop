@@ -21,7 +21,7 @@ let hrbpC: Client
 const DUE = '2026-10-29'
 
 /** Armed only inside the flag race test: each flag's first review-item query waits here until the other flag's arrives. */
-let reviewItemQuery: ReturnType<typeof twoArrivals> | null = null
+let answerRead: ReturnType<typeof twoArrivals> | null = null
 
 /** Adds a one-role HR business partner to the test database and signs it in. */
 async function addHrbp(name: string, email: string) {
@@ -37,9 +37,11 @@ beforeAll(async () => {
     wrapDb: (db) =>
       db.$extends({
         query: {
-          reviewItem: {
-            async $allOperations({ args, query }) {
-              await reviewItemQuery?.arrive()
+          // A flag reads its answer before it takes the answer's row (review-3), so two flags held there both reach the
+          // lock, and the one that waits for it finds the answer already flagged.
+          agentQuery: {
+            async findUnique({ args, query }) {
+              await answerRead?.arrive()
               return query(args)
             },
           },
@@ -186,15 +188,15 @@ describe('FR-22 rate or flag answers', () => {
     const reviewers = (await app.services.roleHolders('reviewer')).length
     expect(reviewers).toBeGreaterThan(0)
     const flagNotices = () => app.db.notification.count({ where: { kind: 'flag', text: { contains: q } } })
-    // Both flags wait at their first review-item query until the other has arrived, so they run side by side from there:
-    // a check that reads the item and then writes it lets both find it unflagged.
+    // Both flags wait at their read of the answer until the other has arrived, so they run side by side from there: a
+    // check that reads the item and then writes it, with nothing to make them take turns, lets both find it unflagged.
     const barrier = twoArrivals()
-    reviewItemQuery = barrier
+    answerRead = barrier
     let both
     try {
       both = await Promise.all([hrbpC.post(`/api/answers/${a.id}/flag`, { reason: 'The comparison group looks too small.' }), hrbpC.post(`/api/answers/${a.id}/flag`, { reason: 'And the range is wide.' })])
     } finally {
-      reviewItemQuery = null
+      answerRead = null
     }
     expect(barrier.met).toBe(true)
     expect(both.map((r) => r.status)).toEqual([200, 200])

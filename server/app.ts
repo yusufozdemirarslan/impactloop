@@ -116,6 +116,12 @@ export async function createApp(opts: AppOptions) {
   // visitor's address for the sign-in limits. Elsewhere nothing is trusted, so a client cannot pick its own address.
   if (process.env.VERCEL) app.set('trust proxy', 1)
   app.use(helmet(securityHeaders(mode, https)))
+  // API responses hold team results, accounts and summaries, so the browser keeps no copy of any, as of pages (D105):
+  // errors and the summary download too (api-7).
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    next()
+  })
   // Healthy only while the database answers: deployments, monitors and the test servers' start-up wait on it. It comes
   // before the session, so a caller's cookie never changes the answer and a probe never reads or renews a session.
   app.get('/api/health', async (_req, res) => {
@@ -239,11 +245,15 @@ export async function createApp(opts: AppOptions) {
     }
   })
 
+  // The errors below 500 that reach this handler come from the body parser (unreadable JSON, size, charset, encoding) and
+  // from decoding the address. Their messages are technical and can quote the request ("Unexpected token '<', ..."), so
+  // each status gets a plain sentence instead, as validation messages do (D31, api-6).
+  const plain = (status: number) => (status === 413 ? 'The request is too large.' : 'The request could not be read.')
   app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
     const status = (err as { status?: number }).status ?? 500
     if (status >= 500) console.error(`[${new Date().toISOString()}] ${req.method} ${req.path}: ${(err as Error).message}`)
     if (res.headersSent) return
-    if (req.path.startsWith('/api') || req.accepts(['json', 'html']) === 'json') return void res.status(status).json({ error: status >= 500 ? 'Something went wrong on the server. Try again.' : (err as Error).message })
+    if (req.path.startsWith('/api') || req.accepts(['json', 'html']) === 'json') return void res.status(status).json({ error: status >= 500 ? 'Something went wrong on the server. Try again.' : plain(status) })
     res.status(status).type('text').send('Something went wrong on the server. Try again.')
   })
 

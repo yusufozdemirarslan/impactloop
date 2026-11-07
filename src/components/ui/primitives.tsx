@@ -68,8 +68,13 @@ export const TEXT_ACTION =
 /**
  * A chosen toggle (aria-pressed): the package's selected pair with an ink rule, so the choice shows by lightness as well as
  * by color (4.5:1 against an unchosen toggle's slate rule), and the rule turns teal under the pointer and when pressed.
+ * Forced colors drop the fill and paint both rules alike, so there it takes the system's selected pair, Highlight with
+ * HighlightText (a11y-1): with forced-color-adjust none, since Chromium otherwise paints Canvas behind the label; with the
+ * rule's ! so the hover's teal rule never shows unforced; and with a CanvasText focus ring, the system's own pair for the
+ * page the ring sits on.
  */
-export const TOGGLE_ON = 'border-ink bg-brand-tint text-on-brand-tint hover:border-on-brand-tint active:border-on-brand-tint'
+export const TOGGLE_ON =
+  'border-ink bg-brand-tint text-on-brand-tint hover:border-on-brand-tint active:border-on-brand-tint forced-colors:forced-color-adjust-none forced-colors:border-[Highlight]! forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:outline-[CanvasText]'
 
 /** A disabled button in the package's disabled pair (3.75:1), as the package's own button example draws it, instead of
  *  a fade; a text (ghost) button keeps no fill. Buttons only: a link drawn as a button is never disabled. */
@@ -461,7 +466,9 @@ export function Tabs<T extends string>({ value, onChange, options, label, panelI
           onClick={() => onChange(o.value)}
           className={cx(
             'shrink-0 whitespace-nowrap border-b-3 pb-3 pt-1 text-sm font-semibold transition-colors',
-            value === o.value ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink active:text-ink',
+            // Forced colors paint a transparent rule and both text colors alike, so there the chosen tab's rule takes the
+            // system's Highlight and the others' the page's Canvas (a11y-1).
+            value === o.value ? 'border-brand text-ink forced-colors:border-[Highlight]' : 'border-transparent text-muted hover:text-ink active:text-ink forced-colors:border-[Canvas]',
           )}
         >
           {o.label}

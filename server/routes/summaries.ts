@@ -14,11 +14,14 @@ import { summaryVersion } from '../../shared/summaries'
 import { requireRole } from '../auth'
 import { readSummaryFacts, storeSummaryFacts, summaryFacts, type SummaryFacts } from '../analysis/reports'
 import { overstates, teamsNamed, withoutDays } from '../agent/check'
+import { PAUSED_SUMMARY_NOTE } from '../agent/history'
 import { aiDeadline } from '../agent/llm'
+import { TEAMS } from '../data/org'
 import { aiLimited, aiRateLimits } from '../ratelimit'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { appNow, onAppDate } from '../services/clock'
+import { isRowId } from '../validation'
 
 export const WORDING_KEYS = ['intro', 'results', 'caveats', 'closing'] as const
 export type Wording = Record<(typeof WORDING_KEYS)[number], string>
@@ -35,6 +38,23 @@ export function templateWording(f: SummaryFacts): Wording {
   }
 }
 
+const TEAM_IDS = new Set(TEAMS.map((t) => t.id))
+
+/**
+ * Teams that summary wording names (FR-12): Ask's teamsNamed, plus ids in any letter case after "team" ("team cc", "TEAM
+ * CC", "Team-CC", "teams cc and dd") and before it ("The CC team"). teamsNamed itself stays as it is, since Ask withholds
+ * a whole answer on a match. A doubled-letter id counts in any case; a single letter only as a capital, and before "team"
+ * only after "the", so "each team a chance" and "A team that logged" name no team (govern-4).
+ */
+export function summaryTeamsNamed(text: string) {
+  const id = (t: string) => TEAM_IDS.has(t.toUpperCase()) && (t.length === 2 || t === t.toUpperCase())
+  const out = new Set(teamsNamed(text))
+  for (const m of text.matchAll(/\bteams?[\s-]+([a-z]{1,2}(?:(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or|&)\s+)[a-z]{1,2})*)\b/gi))
+    for (const t of m[1].split(/[^A-Za-z]+/)) if (t && id(t)) out.add(t.toUpperCase())
+  for (const m of text.matchAll(/\b(the\s+)?([a-z]{1,2})[\s-]+teams?\b/gi)) if (id(m[2]) && (m[2].length === 2 || m[1])) out.add(m[2].toUpperCase())
+  return [...out]
+}
+
 /** Rechecks connecting wording (FR-12): no team or person names, no money, no numbers outside the facts, no causal words. */
 export async function checkWording(s: Pick<Services, 'db'>, w: Wording, facts: SummaryFacts): Promise<string[]> {
   const problems: string[] = []
@@ -44,9 +64,11 @@ export async function checkWording(s: Pick<Services, 'db'>, w: Wording, facts: S
     const where = key.charAt(0).toUpperCase() + key.slice(1)
     if (text.trim().split(/\s+/).filter(Boolean).length < 3) problems.push(`${where}: write at least one short sentence.`)
     if (text.split(/\s+/).filter(Boolean).length > 90) problems.push(`${where}: keep it under 90 words.`)
-    if (teamsNamed(text).length) problems.push(`${where}: summaries never name a team.`)
-    for (const p of people) if (new RegExp(`\\b${p}\\b`).test(text)) problems.push(`${where}: summaries never name a person.`)
-    if (/[$€£]|\b(dollars?|usd|eur|cost|budget|roi|return on investment|savings?)\b/i.test(text)) problems.push(`${where}: summaries show no money figures.`)
+    if (summaryTeamsNamed(text).length) problems.push(`${where}: summaries never name a team.`)
+    // A name in any letter case ("priya raman", "PRIYA RAMAN"), read as written (govern-4).
+    for (const p of people) if (new RegExp(`\\b${escapeRe(p)}\\b`, 'i').test(text)) problems.push(`${where}: summaries never name a person.`)
+    // Any currency, by sign, code or word (govern-4).
+    if (/[$€£¥]|\b(dollars?|usd|eur|euros?|gbp|pounds?|sterling|yen|cents?|cost|budget|roi|return on investment|savings?)\b/i.test(text)) problems.push(`${where}: summaries show no money figures.`)
     for (const b of BANNED_PHRASES) if (new RegExp(`\\b${b}\\b`, 'i').test(text)) problems.push(`${where}: avoid causal wording ("${b}").`)
     if (overstates(text)) problems.push(`${where}: results are not proof.`)
     problems.push(...figureProblems(where, text, facts))
@@ -138,9 +160,24 @@ async function draftWording(s: Services, facts: SummaryFacts): Promise<Wording> 
         {
           role: 'system',
           content:
-            'You write the connecting sentences of a one-page leadership summary of engagement intervention results. Use only the facts given. Never name a team or person, never mention money, never use causal words (caused, proved, because of, due to, led to, drove, resulted in); say "coincided with". Each part is one or two plain sentences.',
+            'You write the connecting sentences of a one-page leadership summary of engagement intervention results. Use only the facts given. Never name a team or person, never mention money, never use causal words (caused, proved, because of, due to, led to, drove, resulted in); say "coincided with". Each part is one or two plain sentences. Use each number only as the facts give it, for what they say it counts; never add numbers together or work out a new one.',
         },
-        { role: 'user', content: JSON.stringify({ quarter: facts.quarterLabel, units: facts.units, verdictCounts: facts.verdictCounts, byType: facts.byType.map((t) => ({ type: t.type, recommendation: t.recommendation, verdictTeams: t.verdictTeams })), followThrough: facts.followThrough }) },
+        // The sheet header's figures too, so a team total never has to be worked out from the verdict counts (govern-12).
+        // The started totals count everything started by the quarter's end, and their names say so (as loopy-2 found, a
+        // bare "started" beside the quarter reads as started during it).
+        {
+          role: 'user',
+          content: JSON.stringify({
+            quarter: facts.quarterLabel,
+            units: facts.units,
+            teamsCovered: facts.teamsCovered,
+            interventionsStartedByQuarterEnd: facts.started,
+            teamsWithInterventionsStartedByQuarterEnd: facts.startedTeams,
+            verdictCounts: facts.verdictCounts,
+            byType: facts.byType.map((t) => ({ type: t.type, recommendation: t.recommendation, verdictTeams: t.verdictTeams })),
+            followThrough: facts.followThrough,
+          }),
+        },
       ],
       jsonSchema: { name: 'wording', schema: { type: 'object', properties: { intro: { type: 'string' }, results: { type: 'string' }, caveats: { type: 'string' }, closing: { type: 'string' } }, required: [...WORDING_KEYS], additionalProperties: false } },
       maxTokens: 1200,
@@ -175,10 +212,26 @@ export function summaryRoutes(s: Services) {
   /** The summaries a reader can see: an HR business partner's own requests, a leader's approved summaries. */
   const visibleTo = (user: ReturnType<typeof userOf>) => (user.role === 'hrbp' ? { requestedById: user.id } : { status: 'Approved' })
 
+  /**
+   * Which of those summaries the reader's units cover now. An HR business partner keeps reading their own only while
+   * their units still hold every unit it summarizes, as Ask hides a stored summary whose units left the scope (D49, D73,
+   * govern-11). A summary stores its units by name. A leader's scope holds every unit.
+   */
+  async function coveredFor(user: ReturnType<typeof userOf>) {
+    if (user.role !== 'hrbp') return () => true
+    const { unitIds } = await s.scope(user)
+    const names = new Set((await s.db.unit.findMany({ where: { id: { in: [...unitIds] } }, select: { name: true } })).map((u) => u.name))
+    return (x: { unitIds: string }) => (JSON.parse(x.unitIds) as string[]).every((n) => names.has(n))
+  }
+
+  /** While reviewers pause verdicts, summaries wait, as in Ask: their figures and wording give verdict counts (FR-24, govern-1). */
+  const paused = async () => (await s.data.state()).pauseVerdicts
+
   async function loadVisible(id: number, user: ReturnType<typeof userOf>) {
-    const x = Number.isInteger(id) ? await s.db.leadershipSummary.findUnique({ where: { id } }) : null
+    // An id past PostgreSQL's integer range finds nothing, as any unknown id does (api-4).
+    const x = isRowId(id) ? await s.db.leadershipSummary.findUnique({ where: { id } }) : null
     if (!x) return { status: 404 as const }
-    if (user.role === 'hrbp' && x.requestedById !== user.id) return { status: 403 as const }
+    if (user.role === 'hrbp' && (x.requestedById !== user.id || !(await coveredFor(user))(x))) return { status: 403 as const }
     if (user.role === 'leader' && x.status !== 'Approved') return { status: 403 as const }
     const approver = x.approvedById ? (await s.db.user.findUnique({ where: { id: x.approvedById } }))?.name : null
     return { status: 200 as const, x, approver }
@@ -188,10 +241,13 @@ export function summaryRoutes(s: Services) {
   // earlier time of day than the example summary's noon stamp (R-08).
   r.get('/summaries', requireRole('hrbp', 'leader'), async (req, res) => {
     const user = userOf(req)
-    const list = await s.db.leadershipSummary.findMany({ where: visibleTo(user), orderBy: { id: 'desc' } })
     const loaded = await s.db.quarter.findMany({ where: { loaded: true }, orderBy: { id: 'desc' } })
+    const quarters = loaded.map((q) => ({ id: q.id, label: q.label }))
+    if (await paused()) return void res.json({ summaries: [], quarters, paused: true })
+    const covered = await coveredFor(user)
+    const list = (await s.db.leadershipSummary.findMany({ where: visibleTo(user), orderBy: { id: 'desc' } })).filter(covered)
     const names = new Map((await s.db.user.findMany({ select: { id: true, name: true } })).map((u) => [u.id, u.name]))
-    res.json({ summaries: list.map((x) => view(x, x.approvedById ? names.get(x.approvedById) : null)), quarters: loaded.map((q) => ({ id: q.id, label: q.label })) })
+    res.json({ summaries: list.map((x) => view(x, x.approvedById ? names.get(x.approvedById) : null)), quarters, paused: false })
   })
 
   // A new summary's wording is an AI request: it counts toward the account's AI limits with Ask and the AI fill
@@ -201,7 +257,10 @@ export function summaryRoutes(s: Services) {
     const user = userOf(req)
     const st = await s.data.state()
     if (st.pauseVerdicts) return void res.status(409).json({ error: 'Reviewers have paused verdicts, so new leadership summaries wait until they resume.' })
-    const quarterId = typeof req.body?.quarterId === 'string' ? req.body.quarterId : st.loadedThrough
+    // No quarter means the latest; one that is sent but is not a quarter id is refused, never taken as the latest (api-8).
+    const sent = req.body?.quarterId
+    if (sent !== undefined && sent !== null && typeof sent !== 'string') return void res.status(400).json({ error: 'Choose a quarter whose data has arrived.' })
+    const quarterId: string = typeof sent === 'string' ? sent : st.loadedThrough
     const q = await s.db.quarter.findUnique({ where: { id: quarterId } })
     if (!q?.loaded) return void res.status(400).json({ error: 'Choose a quarter whose data has arrived.' })
     const scope = await s.scope(user)
@@ -217,12 +276,14 @@ export function summaryRoutes(s: Services) {
   r.get('/summaries/:id', requireRole('hrbp', 'leader'), async (req, res) => {
     const v = await loadVisible(Number(req.params.id), userOf(req))
     if (v.status !== 200) return void res.status(v.status).json({ error: v.status === 404 ? 'No summary with that id.' : 'You cannot open this summary.' })
+    if (await paused()) return void res.status(409).json({ error: PAUSED_SUMMARY_NOTE })
     res.json(view(v.x, v.approver))
   })
 
   r.patch('/summaries/:id', hrbp, async (req, res) => {
     const v = await loadVisible(Number(req.params.id), userOf(req))
     if (v.status !== 200) return void res.status(v.status).json({ error: v.status === 404 ? 'No summary with that id.' : 'You cannot edit this summary.' })
+    if (await paused()) return void res.status(409).json({ error: PAUSED_SUMMARY_NOTE })
     if (v.x.status === 'Approved') return void res.status(409).json({ error: 'Approved summaries are frozen.' })
     const parsed = z.object({ wording: z.object(Object.fromEntries(WORDING_KEYS.map((k) => [k, z.string().max(900)])) as Record<(typeof WORDING_KEYS)[number], z.ZodString>) }).safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: 'Only the connecting wording can be edited.' })
@@ -237,6 +298,8 @@ export function summaryRoutes(s: Services) {
     const user = userOf(req)
     const v = await loadVisible(Number(req.params.id), user)
     if (v.status !== 200) return void res.status(v.status).json({ error: v.status === 404 ? 'No summary with that id.' : 'You cannot approve this summary.' })
+    // Paused, nothing is approved, so no leader is told a summary is ready (govern-1).
+    if (await paused()) return void res.status(409).json({ error: PAUSED_SUMMARY_NOTE })
     if (v.x.status === 'Approved') return void res.status(409).json({ error: 'Already approved.' })
     const problems = await checkWording(s, JSON.parse(v.x.wording), readSummaryFacts(v.x.facts))
     if (problems.length) return void res.status(422).json({ error: 'Fix the wording before approving.', problems })
@@ -251,9 +314,12 @@ export function summaryRoutes(s: Services) {
     const user = userOf(req)
     const v = await loadVisible(Number(req.params.id), user)
     if (v.status !== 200) return void res.status(v.status).json({ error: v.status === 404 ? 'No summary with that id.' : 'You cannot open this summary.' })
+    if (await paused()) return void res.status(409).json({ error: PAUSED_SUMMARY_NOTE })
     const doc = view(v.x, v.approver)
-    // Which version it is, as the Summary list numbers it among the summaries this reader can see there (B10).
-    const visible = await s.db.leadershipSummary.findMany({ where: visibleTo(user), select: { id: true, quarterId: true, unitIds: true, status: true, approvedAt: true, createdAt: true } })
+    // Which version it is, as the Summary list numbers it among the summaries this reader can see there (B10), the
+    // reader's units included (govern-11).
+    const covered = await coveredFor(user)
+    const visible = (await s.db.leadershipSummary.findMany({ where: visibleTo(user), select: { id: true, quarterId: true, unitIds: true, status: true, approvedAt: true, createdAt: true } })).filter(covered)
     const version = summaryVersion(doc, visible.map((y) => ({ ...y, units: JSON.parse(y.unitIds) as string[] })))
     res.setHeader('Content-Type', 'text/html; charset=utf-8')
     res.setHeader('Content-Disposition', `attachment; filename="impactloop-summary-${doc.quarterId}.html"`)
@@ -452,10 +518,14 @@ function turnoverSvg(points: { label: string; value: number | null }[]) {
 export function renderSummaryHtml(doc: { quarterLabel: string; units: string[]; status: string; facts: SummaryFacts; wording: Wording; approvedAt: Date | string | null; approvedBy: string | null; createdAt: Date | string; version?: string | null }) {
   const f = doc.facts
   const q = esc(doc.quarterLabel)
+  // The totals are hidden beside a shown unit row when they would leave 1 to 3 teams for the hidden units (api-10); with
+  // every row hidden, fewer than 4 teams started at all.
   const started =
     f.started !== null && f.startedTeams !== null
       ? `${f.started} interventions started on ${f.startedTeams} teams by the end of ${doc.quarterLabel}`
-      : `Fewer than 4 teams started an intervention by the end of ${doc.quarterLabel}`
+      : f.followThrough.some((u) => u.teams !== null)
+        ? `Interventions started by the end of ${doc.quarterLabel} (totals hidden to protect small groups)`
+        : `Fewer than 4 teams started an intervention by the end of ${doc.quarterLabel}`
   const version = doc.version ? ` · ${esc(doc.version)}` : ''
   const status =
     doc.status === 'Approved'

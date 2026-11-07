@@ -206,8 +206,11 @@ function OpenItem({ item, onSaved }: { item: ReviewItemDto; onSaved: () => void 
               variant="secondary"
               aria-pressed={action === a}
               onClick={() => choose(a)}
-              // TOGGLE_ON, made to win over the secondary button's own colors.
-              className={cx(action === a && 'border-ink! bg-brand-tint! text-on-brand-tint! hover:border-on-brand-tint! active:border-on-brand-tint!')}
+              // TOGGLE_ON, made to win over the secondary button's own colors, under forced colors too (a11y-1).
+              className={cx(
+                action === a &&
+                  'border-ink! bg-brand-tint! text-on-brand-tint! hover:border-on-brand-tint! active:border-on-brand-tint! forced-colors:forced-color-adjust-none forced-colors:border-[Highlight]! forced-colors:hover:border-[Highlight]! forced-colors:active:border-[Highlight]! forced-colors:bg-[Highlight]! forced-colors:text-[HighlightText]! forced-colors:outline-[CanvasText]',
+              )}
             >
               {a === 'confirm' ? 'Confirm' : a === 'correct' ? 'Correct' : 'Retract'}
             </Button>
@@ -310,6 +313,12 @@ function ReviewForm({ item, action, onCancel, onSaved }: { item: ReviewItemDto; 
       if (correcting && err instanceof ApiError && err.status === 400) {
         setError(err.message)
         focusAfterRender(() => textField.current)
+      } else if (err instanceof ApiError && err.status === 409) {
+        // Reviewed meanwhile, in another tab or by someone else (govern-3): the answer leaves the open list once the queue
+        // loads again, and focus goes on to the next open answer, as after a review saved here.
+        toast(err.message, 'error')
+        setSent(true)
+        onSaved()
       } else toast(errorText(err, 'The review could not be saved. Try again.'), 'error')
     } finally {
       setBusy(false)
@@ -517,9 +526,19 @@ function ModeSwitch({
           aria-label={label}
           onClick={onToggle}
           disabled={busy}
-          className={cx('relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:cursor-wait disabled:opacity-60', on ? 'bg-brand not-disabled:hover:bg-primary-hover not-disabled:active:bg-primary-active' : 'bg-subtle not-disabled:hover:bg-muted not-disabled:active:bg-muted')}
+          // Forced colors drop the fills it shows itself and its state by, so there it takes an edge, and the system's
+          // selected color while on (a11y-1); the 3 px insets keep the thumb centred inside the 1 px edge.
+          className={cx(
+            'relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:cursor-wait disabled:opacity-60 forced-colors:border forced-colors:border-[ButtonText]',
+            on ? 'bg-brand not-disabled:hover:bg-primary-hover not-disabled:active:bg-primary-active forced-colors:bg-[Highlight]!' : 'bg-subtle not-disabled:hover:bg-muted not-disabled:active:bg-muted',
+          )}
         >
-          <span className={cx('absolute left-1 top-1 h-4 w-4 rounded-full bg-canvas transition-transform', on && 'translate-x-4')} />
+          <span
+            className={cx(
+              'absolute left-1 top-1 h-4 w-4 rounded-full bg-canvas transition-transform forced-colors:left-0.75 forced-colors:top-0.75',
+              on ? 'translate-x-4 forced-colors:bg-[HighlightText]' : 'forced-colors:bg-[ButtonText]',
+            )}
+          />
         </button>
       </div>
       {confirm && (
@@ -551,7 +570,10 @@ function Withdrawals() {
   const [reason, setReason] = useState('')
   // The type and function the form opened with: the last ones chosen stay chosen after a withdrawal, and are not a change.
   const [opened, setOpened] = useState({ type: '', fn: '' })
+  // A withdrawal being sent, and apart from it a restore: neither is sent while the other is, and a restore made while the
+  // form is open is not the form's own save, so the form neither reads "Saving…" nor takes focus after it (D180).
   const [busy, setBusy] = useState(false)
+  const [restoring, setRestoring] = useState(false)
   // A reason too short to send keeps its message until it is long enough (UX-06).
   const [checked, setChecked] = useState(false)
   const reasonProblem = checked && reason.trim().length < REASON_MIN ? `Give a reason of at least ${REASON_MIN} characters.` : null
@@ -560,9 +582,23 @@ function Withdrawals() {
   const focusAfterRender = useFocusAfterRender()
   const withdrawButton = useRef<HTMLButtonElement>(null)
   const submitButton = useRef<HTMLButtonElement>(null)
+  const form = useRef<HTMLFormElement>(null)
   // Withdraw an entry gives way to its form, whose Intervention type takes focus; Withdraw an entry gets it back on Cancel
   // or once the entry is withdrawn, and a withdrawal that fails returns it to Withdraw entry.
   useFocusHandoff(adding, { onClose: withdrawButton, busy, onFail: submitButton })
+  // The entries restored here, once the server confirms each or finds it restored already (D180), and the last one's
+  // place in the list. Each leaves the list once the playbook reloads, Restore with it, and its Restore stays disabled
+  // until then, so it is never sent twice (client-b-1). Focus then goes to the Restore of the entry now in that place (or
+  // the last one), or to Withdraw an entry once none is left (govern-8, as the queue does above), or while its form is
+  // open to the form's first field; a restore that fails otherwise gives focus back to its own Restore.
+  const list = useRef<HTMLUListElement>(null)
+  const [restored, setRestored] = useState<{ ids: number[]; at: number } | null>(null)
+  const remaining = pb.data?.withdrawals.length ?? 0
+  const restoreAt = (at: number) => list.current?.querySelectorAll(':scope > li')[at]?.querySelector('button')
+  useFocusHandoff(restored !== null && !!pb.data?.withdrawals.some((w) => w.id !== undefined && restored.ids.includes(w.id)), {
+    onClose: () => (restored ? restoreAt(Math.min(restored.at, remaining - 1)) : null),
+    fallback: () => withdrawButton.current ?? form.current?.querySelector('select'),
+  })
 
   const types = [...new Set(pb.data?.cells.map((c) => c.type) ?? [])]
   const functions = [...new Set(pb.data?.cells.map((c) => c.function) ?? [])]
@@ -581,7 +617,7 @@ function Withdrawals() {
 
   const withdraw = async (e: FormEvent) => {
     e.preventDefault()
-    if (busy || !pickedType || !pickedFn || !reason.trim()) return
+    if (busy || restoring || !pickedType || !pickedFn || !reason.trim()) return
     if (reason.trim().length < REASON_MIN) {
       setChecked(true)
       focusAfterRender(() => reasonField.current)
@@ -601,16 +637,27 @@ function Withdrawals() {
       setBusy(false)
     }
   }
-  const restore = async (id: number, label: string) => {
-    setBusy(true)
+  const restore = async (id: number, at: number, label: string) => {
+    // The entry is no longer withdrawn: it waits, its Restore disabled, until the playbook loads again without it.
+    const left = () => {
+      setRestored((r) => ({ ids: [...(r?.ids ?? []), id], at }))
+      pb.reload()
+    }
+    setRestoring(true)
     try {
       await api(`/playbook/withdrawals/${id}`, { method: 'DELETE' })
       toast(`${label} is back in the playbook.`)
-      pb.reload()
+      // Counted as restored only once the server confirms it, never before (client-b-1).
+      left()
     } catch (e) {
       toast(errorText(e, 'The entry could not be restored. Try again.'), 'error')
+      // A 404: restored meanwhile, in another tab or by someone else. The entry has left, so it goes as after a restore
+      // made here, and focus goes on with it (D180, as a review refused as made meanwhile does, govern-3).
+      if (e instanceof ApiError && e.status === 404) left()
+      // Focus that fell to the page while Restore was disabled goes back to it; focus put elsewhere stays (client-b-1).
+      else focusAfterRender(() => (document.activeElement === document.body ? restoreAt(at) : null))
     } finally {
-      setBusy(false)
+      setRestoring(false)
     }
   }
 
@@ -621,8 +668,8 @@ function Withdrawals() {
     body = (
       <>
         {pb.data.withdrawals.length > 0 ? (
-          <ul className="mt-3 space-y-2">
-            {pb.data.withdrawals.map((w) => (
+          <ul ref={list} className="mt-3 space-y-2">
+            {pb.data.withdrawals.map((w, i) => (
               <li key={`${w.type}|${w.function}`} className="flex items-start justify-between gap-3 bg-surface px-3 py-2">
                 <div className="min-w-0 text-sm">
                   <p className="font-semibold text-ink">
@@ -631,7 +678,7 @@ function Withdrawals() {
                   {w.reason && <p className="text-ink-soft">{w.reason}</p>}
                 </div>
                 {w.id !== undefined && (
-                  <Button size="sm" variant="ghost" onClick={() => restore(w.id!, `${w.type} for ${w.function.toLowerCase()} teams`)} disabled={busy}>
+                  <Button size="sm" variant="ghost" onClick={() => restore(w.id!, i, `${w.type} for ${w.function.toLowerCase()} teams`)} disabled={busy || restoring || !!restored?.ids.includes(w.id)}>
                     Restore
                   </Button>
                 )}
@@ -643,7 +690,7 @@ function Withdrawals() {
         )}
         {adding ? (
           // A form, so Enter in the reason withdraws the entry.
-          <form onSubmit={withdraw} noValidate className="mt-3 space-y-3 border-t border-line pt-3">
+          <form ref={form} onSubmit={withdraw} noValidate className="mt-3 space-y-3 border-t border-line pt-3">
             <Select label="Intervention type" value={pickedType} onChange={setType} options={types.map((t) => ({ value: t, label: t }))} autoFocus />
             <Select label="Function" value={pickedFn} onChange={setFn} options={functions.map((f) => ({ value: f, label: f }))} />
             <div>
@@ -664,7 +711,7 @@ function Withdrawals() {
             </div>
             <div className="flex flex-wrap gap-2">
               {/* Disabled only while sending or while the reason is empty; a short one is explained under it (UX-06). */}
-              <Button ref={submitButton} type="submit" size="sm" disabled={busy || !pickedType || !pickedFn || !reason.trim()}>
+              <Button ref={submitButton} type="submit" size="sm" disabled={busy || restoring || !pickedType || !pickedFn || !reason.trim()}>
                 {busy ? 'Saving…' : 'Withdraw entry'}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setAdding(false)} disabled={busy}>

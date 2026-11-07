@@ -89,7 +89,7 @@ function attentionItem(kind: AttentionKind, r: InterventionSummary, canCategoriz
     case 'completion-unknown':
       return { title: 'Completion unknown', text: `${r.typeLabel} on ${r.teamName}. Record the missing check-in.`, link: `/interventions/${r.id}` }
     case 'uncategorized':
-      return { title: 'Uncategorized "Other" entry', text: `${r.typeLabel} on ${r.teamName} can join the playbook once an HR business partner categorizes it.`, link: canCategorize ? `/menu?entry=${r.id}` : `/interventions/${r.id}` }
+      return { title: 'Uncategorized “Other” entry', text: `${r.typeLabel} on ${r.teamName} can join the playbook once an HR business partner categorizes it.`, link: canCategorize ? `/menu?entry=${r.id}` : `/interventions/${r.id}` }
   }
 }
 
@@ -172,14 +172,17 @@ export function unitFollowThrough(engine: Engine, unitId: string, quarterId: str
   }
 }
 
-/** Leader view: unit-level follow-through and results as of the latest loaded quarter, every figure covering at least 4 teams. */
+/**
+ * Leader view: unit-level follow-through as of the latest loaded quarter, every figure covering at least 4 teams. It
+ * gives no verdict count per unit: units split the teams, so a summary's headline count less the shown units' counts
+ * would give a hidden unit's count (api-1).
+ */
 export function leaderDashboard(engine: Engine, unitIds: Set<string>) {
   const quarterId = engine.panel.quarterIds[engine.panel.quarterIds.length - 1]
   return {
     latestQuarter: quarterById(quarterId)!.label,
     units: unitsOf(engine, unitIds).map(([unitId, unitName]) => {
       const f = unitFollowThrough(engine, unitId, quarterId)
-      const verdictTeams = (label: VerdictLabel) => new Set(f.rows.filter((r) => r.assessment.label === label).map((r) => r.teamId)).size
       return {
         unitId,
         unitName,
@@ -187,7 +190,6 @@ export function leaderDashboard(engine: Engine, unitIds: Set<string>) {
         teamsWithInterventions: f.teams,
         onTimeShare: f.onTimeShare,
         carriedOutShare: f.carriedOutShare,
-        improvementTeams: f.teams !== null && verdictTeams('Meaningful improvement') >= PLAYBOOK_MIN ? verdictTeams('Meaningful improvement') : null,
       }
     }),
   }
@@ -289,6 +291,12 @@ function shownOutcomes(inCell: PlaybookRecord[]) {
 /** Menu types in menu order, then any other categories found in the records. */
 const rowTypes = (types: readonly string[], found: string[]) => [...types, ...[...new Set(found)].filter((t) => !types.includes(t)).sort()]
 
+/**
+ * The playbook's row types (FR-11): menu types in menu order, retired ones included, then any other category found in
+ * the records. A reviewer's withdrawal must name one of them (api-9).
+ */
+export const playbookTypes = (engine: Engine, types: readonly string[] = MENU_TYPES) => rowTypes(types, playbookRecords(engine).map((r) => r.type))
+
 export function playbook(engine: Engine, outcome: string | undefined, withdrawn: { type: string; function: string }[], types: readonly string[] = MENU_TYPES) {
   const all = playbookRecords(engine)
   const filtered = !!outcome && outcome !== 'all'
@@ -319,6 +327,9 @@ export function playbook(engine: Engine, outcome: string | undefined, withdrawn:
 
 // ---------------------------------------------------------------- leadership summary facts (FR-12)
 export type Recommendation = 'Consider expanding' | 'Review or retire' | 'Keep testing'
+
+/** The teams a summary's started total counts beyond its shown follow-through rows: the hidden units' teams (api-10). */
+const unitRest = (startedTeams: number, followThrough: { teams: number | null }[]) => startedTeams - followThrough.reduce((n, u) => n + (u.teams ?? 0), 0)
 
 export function summaryFacts(engine: Engine, unitIds: Set<string>, quarterId: string, types: readonly string[] = MENU_TYPES) {
   const q = quarterById(quarterId)!
@@ -412,6 +423,10 @@ export function summaryFacts(engine: Engine, unitIds: Set<string>, quarterId: st
     const { teams, onTimeShare, carriedOutShare } = unitFollowThrough(engine, unitId, quarterId)
     return { unit: unitName, teams, onTimeShare, carriedOutShare }
   })
+  // Units split the teams, so the teams that started anything, less the shown units' teams, are the hidden units' teams:
+  // the started totals show only when that rest is none or at least 4 teams (PRD Section 9, api-10).
+  const startedAll = teamsWith(() => true)
+  const startedShown = startedAll >= PLAYBOOK_MIN && !smallGroup(unitRest(startedAll, followThrough))
 
   const turnoverByQuarter = engine.panel.quarterIds
     .filter((qid) => qid <= quarterId)
@@ -425,8 +440,8 @@ export function summaryFacts(engine: Engine, unitIds: Set<string>, quarterId: st
     quarterLabel: q.label,
     units: units.map(([, n]) => n),
     teamsCovered: teamIds.size,
-    started: teamsWith(() => true) >= PLAYBOOK_MIN ? rows.length : null,
-    startedTeams: fig(teamsWith(() => true)),
+    started: startedShown ? rows.length : null,
+    startedTeams: startedShown ? startedAll : null,
     verdictCounts,
     completion,
     byType,
@@ -460,10 +475,23 @@ export const storeSummaryFacts = (f: SummaryFacts) => JSON.stringify({ ...f, cou
  * where they add up to the type's teams with a verdict. So they keep a type's counts only where that proves each count
  * none or at least 4 teams, and for each verdict label whose headline count shows, the teams no shown type covers
  * provably none or at least 4 (no subtraction reveals fewer); otherwise no type keeps its counts or its total (D127).
+ * Facts of either kind stored before api-10 may show the started totals beside a hidden unit's row with 1 to 3 teams
+ * left over; read back, they lose both totals, as summaryFacts now leaves them out.
  */
 export function readSummaryFacts(stored: string): SummaryFacts {
   const { countsRule, ...facts } = JSON.parse(stored) as SummaryFacts & { countsRule?: number }
-  if (countsRule === COUNTS_RULE) return facts
+  return withoutSmallRest(countsRule === COUNTS_RULE ? facts : underB04(facts))
+}
+
+/** The started totals go when, less the shown follow-through rows, they leave 1 to 3 teams: a hidden unit's (api-10). */
+function withoutSmallRest(f: SummaryFacts): SummaryFacts {
+  if (f.startedTeams === null) return f
+  const rest = unitRest(f.startedTeams, f.followThrough)
+  return rest > 0 && rest < PLAYBOOK_MIN ? { ...f, started: null, startedTeams: null } : f
+}
+
+/** Facts stored before B04, with each type's counts and total kept only as far as B04's rule allows (D127). */
+function underB04(facts: SummaryFacts): SummaryFacts {
   const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0)
   const shown = facts.byType.flatMap((t) => (t.counts ? [{ counts: t.counts, teams: t.verdictTeams }] : []))
   const teamCounts = shown.every((t) => t.teams !== null && sum(VERDICT_LABELS.map((l) => t.counts[l])) === t.teams && VERDICT_LABELS.every((l) => t.counts[l] === 0 || t.counts[l] >= PLAYBOOK_MIN))

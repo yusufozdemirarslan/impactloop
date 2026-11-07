@@ -134,7 +134,8 @@ function UtilityBar({ hideRef, onHide }: { hideRef: RefObject<HTMLButtonElement 
             // On phones the hide arrow takes the first row's end, beside Help (max-sm:mr-10), so the role switch's second row
             // keeps its room for Switch.
             'ml-auto inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 no-underline hover:text-brand-strong hover:no-underline active:text-brand-strong max-sm:mr-10',
-            helpCurrent ? 'text-brand-strong' : 'text-ink',
+            // Forced colors paint every link one color, so there the current page is underlined instead (a11y-1).
+            helpCurrent ? 'text-brand-strong forced-colors:underline' : 'text-ink',
           )}
         >
           <CircleHelp className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Help</span>
@@ -274,12 +275,12 @@ function Notices() {
                       <Link
                         to={to}
                         onClick={() => setOpen(false)}
-                        className="block w-full px-4 py-3 text-left text-sm leading-snug text-ink-soft no-underline hover:bg-surface hover:no-underline focus-visible:-outline-offset-2 active:bg-surface"
+                        className="block w-full break-words px-4 py-3 text-left text-sm leading-snug text-ink-soft no-underline hover:bg-surface hover:no-underline focus-visible:-outline-offset-2 active:bg-surface"
                       >
                         {body}
                       </Link>
                     ) : (
-                      <p className="px-4 py-3 text-sm leading-snug text-ink-soft">{body}</p>
+                      <p className="break-words px-4 py-3 text-sm leading-snug text-ink-soft">{body}</p>
                     )}
                   </li>
                 )
@@ -395,9 +396,16 @@ function TopNav() {
               key={n.key}
               to={n.to}
               end={n.to === HOME_PATH}
+              // In its letter case, as the routes match (App.tsx): /INTERVENTIONS is Page not found, not the current item (auth-4).
+              caseSensitive
               className={({ isActive }) =>
-                // At least 24 px wide, so a short name such as "Home" is a full-size target too (E2E-14).
-                cx('flex h-full min-w-6 shrink-0 items-center justify-center whitespace-nowrap border-b-3 pt-0.75 text-sm text-ink no-underline transition-colors hover:no-underline focus-visible:-outline-offset-2', isActive ? 'border-brand' : 'border-transparent hover:border-line-strong active:border-line-strong')
+                // At least 24 px wide, so a short name such as "Home" is a full-size target too (E2E-14). Forced colors paint
+                // a transparent rule too, so there the current item's rule takes the system's Highlight and the others' the
+                // page's Canvas; hover still shows a LinkText rule, apart from Highlight (a11y-1).
+                cx(
+                  'flex h-full min-w-6 shrink-0 items-center justify-center whitespace-nowrap border-b-3 pt-0.75 text-sm text-ink no-underline transition-colors hover:no-underline focus-visible:-outline-offset-2',
+                  isActive ? 'border-brand forced-colors:border-[Highlight]' : 'border-transparent hover:border-line-strong active:border-line-strong forced-colors:border-[Canvas]',
+                )
               }
             >
               {SCREEN_NAMES[n.key]}
@@ -412,6 +420,7 @@ function TopNav() {
             <NavLink
               to="/log"
               title="Log intervention"
+              caseSensitive
               className={cx(
                 'ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-sm border px-2.5 text-xs font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline xl:px-3.5',
                 buttonColors('primary'),

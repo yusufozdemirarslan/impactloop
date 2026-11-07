@@ -74,7 +74,7 @@ describe('Ask facts and prompt: which way a number went, and what that meant for
     expect(line).toContain('for_the_team: improved or got worse; lower turnover and absenteeism are better')
     expect(line).toContain('Word them that way: the number rose or fell; the result improved or got worse for the team. Never say a number that rose "declined".')
     // What the model reads changed, so answers stored under the last version are not served again (FR-19).
-    expect(PROMPT_VERSION).toBe('agent-v8')
+    expect(PROMPT_VERSION).toBe('agent-v9')
   })
 })
 
@@ -89,11 +89,12 @@ describe('Loopy: its name, its first decision, and conversations that stand alon
     expect(prompt).not.toMatch(/You are ImpactLoop/)
   })
 
-  it('decides first, before the tools, whether a question needs ImpactLoop’s data: a greeting, thanks or a question about Loopy is answered at once, and an unrelated request is still declined (D173)', () => {
+  it('decides first, before the tools, whether a question needs ImpactLoop’s data: a greeting, thanks or a question about Loopy is answered at once, and an unrelated request is declined, never answered as general (D173, D177)', () => {
     const decide = at("First decide whether the question needs ImpactLoop's data:")
     expect(decide).toBeGreaterThan(0)
-    expect(lines.slice(decide + 1, decide + 3)).toEqual([
-      '- A greeting, thanks, or a question about you (Loopy) or what you can do needs none: call final_answer straight away, with answer_type general, a short friendly explanation of what you can help with, an empty restatement for a greeting or thanks, and no numbers, team names or results. A request unrelated to ImpactLoop (a joke, another subject) needs no data either, but it is still a decline, as below.',
+    expect(lines.slice(decide + 1, decide + 4)).toEqual([
+      '- A greeting, thanks, or a question about you (Loopy) or what you can do needs none: call final_answer straight away, with answer_type general, a short friendly explanation of what you can help with, an empty restatement for a greeting or thanks, and no numbers, team names or results.',
+      '- A request unrelated to ImpactLoop (a joke, another subject) needs no data either, but it is never general, even when you reply with what you can help with: call final_answer straight away with answer_type decline, a decline_reason and an alternative the user can ask instead.',
       '- Every question about teams, interventions, results, completion, trends, the playbook, leadership summaries, Gallup items, measures or the method needs data: use the tools, as below.',
     ])
     // The decision comes first; the rules for using the tools follow it.

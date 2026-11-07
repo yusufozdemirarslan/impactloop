@@ -75,14 +75,16 @@
     background: var(--color-selection);
     color: var(--color-on-selection);
   }
-  /* Motion only ever explains a change; with reduced motion it stops altogether. */
+  /* Motion only ever explains a change; with reduced motion it stops altogether. Transitions take no time at all: any
+     duration, however short, turns every change of a property into a transition, whose first frame still shows the old
+     value to a layout measured as it changes, such as Ask's placements (D182). */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      transition-duration: 0s !important;
       scroll-behavior: auto !important;
     }
   }

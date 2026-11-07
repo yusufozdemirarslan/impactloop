@@ -9,6 +9,7 @@ import { useWide } from '../lib/media'
 import { useTrack } from '../lib/metrics'
 import { useUnsavedChanges } from '../lib/unsaved'
 import { useUrlChoice } from '../lib/urlState'
+import { wholeDates } from '../lib/wholeDates'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
@@ -59,9 +60,13 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
   const loggable = iv.type === 'Other' || meta.menu.some((m) => m.type === iv.type && m.status === 'Active')
   const expand = a.expansionQualifies && loggable && user.screens.includes('log') && meta.teams.length > 1
   const [panel, setPanel] = useState<'correct' | 'stop' | null>(null)
-  const active = iv.status === 'Active'
+  // Check-ins end at a stop or when the fourth after quarter arrives (FR-03, D22), and the server then refuses a stop
+  // (home-4). A correction is offered while check-ins are open, and while one can still change what is assessed: within
+  // 14 days of logging, as for an entry logged after its fourth after quarter had arrived.
+  const stoppable = iv.status === 'Active' && iv.checkInsOpen
+  const correctable = iv.status === 'Active' && (iv.checkInsOpen || daysBetween(iv.loggedDate, meta.currentDate) <= LOCK_DAYS)
   // The panels act on an active intervention: a confirmed stop closes its panel once the page shows the stopped result.
-  const shown = active ? panel : null
+  const shown = (panel === 'correct' && correctable) || (panel === 'stop' && stoppable) ? panel : null
   // Correct's and Stop intervention's buttons, the panel last opened, and the result.
   const panelButtons = { correct: useRef<HTMLButtonElement>(null), stop: useRef<HTMLButtonElement>(null) }
   const opened = useRef<'correct' | 'stop'>('correct')
@@ -150,14 +155,16 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
             <strong className="font-semibold text-ink">{measureName(iv.outcome).toLowerCase()}</strong> · Started {formatDate(iv.startDate)}
           </p>
         </div>
-        {active && (
+        {correctable && (
           <div className="no-print flex flex-wrap items-center gap-3">
             <Button ref={panelButtons.correct} variant="secondary" onClick={() => toggle('correct')} aria-expanded={shown === 'correct'} className="aria-expanded:bg-brand-tint">
               Correct
             </Button>
-            <Button ref={panelButtons.stop} variant="secondary" onClick={() => toggle('stop')} aria-expanded={shown === 'stop'} className="aria-expanded:bg-brand-tint">
-              Stop intervention
-            </Button>
+            {stoppable && (
+              <Button ref={panelButtons.stop} variant="secondary" onClick={() => toggle('stop')} aria-expanded={shown === 'stop'} className="aria-expanded:bg-brand-tint">
+                Stop intervention
+              </Button>
+            )}
           </div>
         )}
       </header>
@@ -262,7 +269,7 @@ function HeadlineChart({ d }: { d: InterventionDetailDto }) {
   // The measure lives in the address (UX-07), so a reload, Back and a shared link keep the chart the reader chose.
   const [measure, setMeasure] = useUrlChoice<string>('measure', d.charts[0]?.measure ?? '', d.charts.map((c) => c.measure))
   const panelId = useId()
-  if (a.state === 'not-reportable') return <NotReportable a={a} teamName={d.team.name} />
+  if (a.state === 'not-reportable') return <NotReportable a={a} teamName={d.team.name} checkInsOpen={d.intervention.checkInsOpen} />
   const chart = d.charts.find((c) => c.measure === measure) ?? d.charts[0]
   // The server draws no chart for a team below the privacy minimum (server/routes/read.ts), and a result that is still
   // reportable there is a stopped intervention, so the privacy minimum is the only reason a chart is missing (UX-14).
@@ -302,12 +309,28 @@ function chartNote(a: ShownAssessment, hasComparison: boolean) {
       : 'No baseline quarter before the start.',
   ]
   if (hasComparison && a.comparison) parts.push(`Dashed line: ${a.comparison.description}, shown as one combined average.`)
-  parts.push(a.plan.after.length ? `Shaded: after quarters used (${a.plan.after.length} of 4).` : 'No after quarter has arrived yet.')
+  // The shaded quarters are those that arrived: the result uses only those reportable for its measures, and a stopped one
+  // uses none (home-5). Both headline lines use the same quarters.
+  const arrived = a.plan.after.length
+  const used = a.lines[0]?.quartersUsed
+  parts.push(
+    !arrived
+      ? 'No after quarter has arrived yet.'
+      : used === undefined
+        ? `Shaded: after quarters (${arrived} of 4).`
+        : used === arrived
+          ? `Shaded: after quarters used (${arrived} of 4).`
+          : `Shaded: after quarters (${arrived} of 4); the result uses ${used} of them.`,
+  )
   return parts.join(' ')
 }
 
-/** Results below the privacy minimum show no numbers or charts. The panel states the privacy reason once; the verdict card leaves it out, as on Ask. */
-function NotReportable({ a, teamName }: { a: ShownAssessment; teamName: string }) {
+/**
+ * Results below the privacy minimum show no numbers or charts. The panel states the privacy reason once; the verdict card
+ * leaves it out, as on Ask. It says check-ins can still be recorded only while they can be: they end at a stop or as the
+ * fourth after quarter arrives, as the check-in list beside it says (client-a-1).
+ */
+function NotReportable({ a, teamName, checkInsOpen }: { a: ShownAssessment; teamName: string; checkInsOpen: boolean }) {
   if (a.missing.some((m) => m.includes(`fewer than ${PRIVACY_MIN} members`))) return <SuppressedPanel teamName={teamName} />
   return (
     <div className="flex items-start gap-3 bg-surface p-6">
@@ -315,7 +338,8 @@ function NotReportable({ a, teamName }: { a: ShownAssessment; teamName: string }
       <div>
         <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
         <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-          {a.missing[0] ?? 'Too few survey quarters before the start meet the privacy minimum.'} This result shows no numbers or charts. Check-ins can still be recorded.
+          {a.missing[0] ?? 'Too few survey quarters before the start meet the privacy minimum.'} This result shows no numbers or charts.
+          {checkInsOpen && ' Check-ins can still be recorded.'}
         </p>
       </div>
     </div>
@@ -327,7 +351,8 @@ function NotReportable({ a, teamName }: { a: ShownAssessment; teamName: string }
 function checkInSummary(d: InterventionDetailDto): ReactNode {
   if (!d.checkIns.length) return 'None scheduled'
   const recorded = d.checkIns.filter((c) => c.recordedDate).length
-  if (d.intervention.status !== 'Active') return `${recorded} recorded, check-ins ended`
+  // An active intervention's check-ins end too once its fourth after quarter arrives, as the server reports (home-3).
+  if (!d.intervention.checkInsOpen) return `${recorded} recorded, check-ins ended`
   const next = d.checkIns.find((c) => !c.recordedDate && !c.overdue)
   const overdue = d.checkIns.filter((c) => c.overdue).length
   // The title breaks before the date, never inside it (narrow phones split "Nov 2," from "2026").
@@ -346,21 +371,29 @@ function checkInSummary(d: InterventionDetailDto): ReactNode {
 
 function CheckInList({ d }: { d: InterventionDetailDto }) {
   const { user, meta } = useAuth()
-  const active = d.intervention.status === 'Active'
+  // Closed check-ins list what was recorded, with nothing upcoming and nothing to record (home-3).
+  const active = d.intervention.checkInsOpen
+  // None at all: while check-ins run, none remain. Once they have ended, none was ever due: a schedule holds only the
+  // dates before the fourth after quarter arrives, and a stop removes the unrecorded ones due after it (client-a-3).
   if (!d.checkIns.length)
     return (
       <div className="p-6">
-        <EmptyState title="No check-ins scheduled" text="Check-ins run from the start date until a stop or the final verdict, and none remain for this intervention." />
+        <EmptyState
+          title="No check-ins scheduled"
+          text={active ? 'Check-ins run from the start date until a stop or the final verdict, and none remain for this intervention.' : 'Check-ins ended before any was due, so there is nothing to record.'}
+        />
       </div>
     )
   const next = active ? d.checkIns.find((c) => !c.recordedDate && !c.overdue) : undefined
   const rows = d.checkIns.filter((c) => c.recordedDate || c.overdue || c === next).sort((x, y) => y.dueDate.localeCompare(x.dueDate))
   const later = next ? d.checkIns.filter((c) => !c.recordedDate && !c.overdue && c !== next) : []
   const recordable = active && user.screens.includes('checkins') && (rows.some((c) => c.overdue) || (!!next && daysBetween(meta.currentDate, next.dueDate) <= 14))
+  // An open list always shows the next or an overdue check-in, so no row means check-ins have ended with none recorded,
+  // and each one left came due before they ended (client-a-3, cross-2).
   if (!rows.length)
     return (
       <div className="p-6">
-        <EmptyState title="No check-ins recorded" text="Check-ins ended before any was due, so there is nothing to record." />
+        <EmptyState title="No check-ins recorded" text="None was recorded before check-ins ended, and none can be recorded now." />
       </div>
     )
   return (
@@ -448,8 +481,9 @@ function HistoryList({ history }: { history: HistoryEntry[] }) {
     <ol className="divide-y divide-line">
       {history.map((h, i) => (
         <li key={`${h.at}-${h.field}-${i}`} className="py-3 first:pt-0 last:pb-0">
-          <p className="text-sm text-ink">{describeChange(h)}</p>
-          <p className="mt-0.5 text-xs text-muted">{[KIND_LABELS[h.kind] ?? h.kind, asDate(h.at), assessmentNote(h)].filter(Boolean).join(' · ')}</p>
+          {/* Each date stays on one line, as in the server's text elsewhere (CNT-16, home-7). */}
+          <p className="text-sm text-ink">{wholeDates(describeChange(h))}</p>
+          <p className="mt-0.5 text-xs text-muted">{wholeDates([KIND_LABELS[h.kind] ?? h.kind, asDate(h.at), assessmentNote(h)].filter(Boolean).join(' · '))}</p>
         </li>
       ))}
     </ol>

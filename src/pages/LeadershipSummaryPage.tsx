@@ -1,7 +1,7 @@
 // Leadership summary (FR-12). Every figure comes from the fixed rules on the server. HR business
 // partners request a draft, edit only its connecting wording (rechecked on save) and approve it,
 // which freezes it for leaders. Leaders read approved summaries only.
-import { Fragment, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { AlertCircle, CheckCircle2, Download, FilePlus2, PenLine, Printer } from 'lucide-react'
 import type { Confidence, SummariesDto, SummaryDto, VerdictLabel, Wording } from '../types'
 import { outcomeDef, VERDICT_LABELS } from '../types'
@@ -75,6 +75,11 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
   // New summary gives way to the request form, whose Quarter takes focus; New summary gets it back on Cancel, or once the
   // requested summary shows.
   useFocusHandoff(requesting || pending, { onClose: newSummary })
+  // While reviewers pause verdicts, summaries wait, as in Ask: their figures and wording give verdict counts (govern-1). A
+  // summary that was open when the pause began (a save or an approval refused, which loads the list again) gives focus to
+  // the note that takes its place.
+  const pausedNote = useRef<HTMLDivElement>(null)
+  useFocusHandoff(!data.paused, { onClose: () => pausedNote.current?.querySelector('p') })
 
   const onCreated = (x: SummaryDto) => {
     setSelectedId(x.id)
@@ -82,7 +87,7 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
     reload()
   }
 
-  if (!current) {
+  if (data.paused || !current) {
     return (
       <Container>
         <PageHeader
@@ -94,11 +99,25 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
               : 'One page per quarter on what was tried and what followed, approved by an HR business partner.'
           }
         />
-        {isHrbp ? (
+        {data.paused ? (
+          <div ref={pausedNote}>
+            <EmptyState
+              title="Verdicts are paused by reviewers"
+              text="Reviewers have paused verdicts, so leadership summaries wait until they resume."
+              action={
+                isHrbp ? undefined : (
+                  <ButtonLink to={user.home} variant="secondary" size="sm">
+                    Open the unit dashboard
+                  </ButtonLink>
+                )
+              }
+            />
+          </div>
+        ) : isHrbp ? (
           <EmptyState
             title="No summary requested yet"
             text="Choose a quarter whose data has arrived. ImpactLoop fills in every figure and drafts the connecting wording for you to check."
-            action={<RequestForm quarters={data.quarters} onCreated={onCreated} />}
+            action={<RequestForm quarters={data.quarters} onCreated={onCreated} onRefused={reload} />}
           />
         ) : (
           <EmptyState
@@ -164,7 +183,7 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
       <p className="text-sm font-semibold text-ink">Request a summary</p>
       <p className="mt-1 text-sm text-ink-soft">Figures come from the fixed rules as of the quarter you choose. The connecting wording is drafted for you to check.</p>
       <div className="mt-4">
-        <RequestForm quarters={data.quarters} onCreated={onCreated} onCancel={() => setRequesting(false)} autoFocus={quarterFocus} />
+        <RequestForm quarters={data.quarters} onCreated={onCreated} onRefused={reload} onCancel={() => setRequesting(false)} autoFocus={quarterFocus} />
       </div>
     </div>
   ) : null
@@ -177,8 +196,11 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
   )
 }
 
-/** autoFocus: the form has just opened from New summary, so its Quarter takes focus. */
-function RequestForm({ quarters, onCreated, onCancel, autoFocus = false }: { quarters: SummariesDto['quarters']; onCreated: (s: SummaryDto) => void; onCancel?: () => void; autoFocus?: boolean }) {
+/**
+ * autoFocus: the form has just opened from New summary, so its Quarter takes focus. onRefused: a request refused while
+ * reviewers pause verdicts loads the list again, into the paused note (govern-1, client-b-2).
+ */
+function RequestForm({ quarters, onCreated, onRefused, onCancel, autoFocus = false }: { quarters: SummariesDto['quarters']; onCreated: (s: SummaryDto) => void; onRefused: () => void; onCancel?: () => void; autoFocus?: boolean }) {
   const toast = useToast()
   const [quarterId, setQuarterId] = useState(quarters[0]?.id ?? '')
   const [busy, setBusy] = useState(false)
@@ -194,6 +216,8 @@ function RequestForm({ quarters, onCreated, onCancel, autoFocus = false }: { qua
       onCreated(s)
     } catch (e) {
       toast(errorText(e, 'The summary could not be requested. Try again.'), 'error')
+      // The server refuses a request only while reviewers pause verdicts (client-b-2).
+      if (e instanceof ApiError && e.status === 409) onRefused()
     } finally {
       setBusy(false)
     }
@@ -259,6 +283,9 @@ function SummaryView({ summary, summaries, canManage, left, extra, onChanged }: 
       setProblems(list)
       setFailure(errorText(e, fallback))
     } else toast(errorText(e, fallback), 'error')
+    // Refused as changed meanwhile, as when reviewers have paused verdicts since the page opened or the summary was
+    // approved in another tab: the list loads again and shows the summaries as they are now (govern-1).
+    if (e instanceof ApiError && e.status === 409) onChanged()
   }
   const clearProblems = () => {
     setProblems([])
@@ -308,6 +335,24 @@ function SummaryView({ summary, summaries, canManage, left, extra, onChanged }: 
     }
   }
 
+  // The server refuses a download while reviewers pause verdicts, which a plain link never shows, so Download asks for the
+  // summary first: a refusal is said, and a pause loads the list again into its note (govern-1, client-b-2). Once the
+  // summary may be read, the same link is clicked again, and the flag lets that click's own download go ahead.
+  const passing = useRef(false)
+  const startDownload = async (e: MouseEvent<HTMLAnchorElement>) => {
+    if (passing.current) return
+    e.preventDefault()
+    try {
+      await api(`/summaries/${s.id}`)
+      passing.current = true
+      download.current?.click()
+    } catch (err) {
+      fail(err, 'The summary could not be downloaded. Try again.')
+    } finally {
+      passing.current = false
+    }
+  }
+
   const unplaced = problems.filter((p) => !PARTS.some((k) => p.startsWith(`${partName(k)}:`)))
 
   return (
@@ -339,7 +384,7 @@ function SummaryView({ summary, summaries, canManage, left, extra, onChanged }: 
                   <CheckCircle2 className="h-4 w-4" aria-hidden /> Approve for leaders
                 </Button>
               )}
-              <a ref={download} href={`/api/summaries/${s.id}/download`} download className={LINK_BUTTON}>
+              <a ref={download} href={`/api/summaries/${s.id}/download`} download onClick={startDownload} className={LINK_BUTTON}>
                 <Download className="h-4 w-4" aria-hidden /> Download
               </a>
               <Button variant="secondary" onClick={() => window.print()}>
@@ -402,10 +447,14 @@ function SummaryView({ summary, summaries, canManage, left, extra, onChanged }: 
 function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; version: string | null; draft: Wording | null; onChange: (part: Part, value: string) => void; problems: string[] }) {
   const f = s.facts
   const words = (part: Part, quiet = false) => <Words part={part} text={s.wording[part]} draft={draft} onChange={onChange} problems={problems} quiet={quiet} />
+  // The totals are hidden beside a shown unit row when they would leave 1 to 3 teams for the hidden units, as in the
+  // download (api-10); with every row hidden, fewer than 4 teams started at all.
   const started =
     f.started !== null && f.startedTeams !== null
       ? `${f.started} interventions started on ${f.startedTeams} teams by the end of ${s.quarterLabel}`
-      : `Fewer than 4 teams started an intervention by the end of ${s.quarterLabel}`
+      : f.followThrough.some((u) => u.teams !== null)
+        ? `Interventions started by the end of ${s.quarterLabel} (totals hidden to protect small groups)`
+        : `Fewer than 4 teams started an intervention by the end of ${s.quarterLabel}`
   // Kept while the wording is edited, so the memoized charts are not drawn again on each keystroke (UX-16).
   const bars = useMemo(() => f.byType.flatMap((t) => (t.counts ? [{ name: t.type, ...t.counts }] : [])), [f])
   const turnover = useMemo(() => f.turnoverByQuarter.map((q) => ({ label: q.label, value: q.value })), [f])

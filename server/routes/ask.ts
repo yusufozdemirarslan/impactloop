@@ -183,8 +183,11 @@ export function askRoutes(s: Services) {
         maxTokens: 800,
         reasoningEffort: 'low',
       })
+      // A check-in interval the form does not offer (2 to 8 weeks), as "weekly" or "every 10 weeks" gives, is left unfilled,
+      // so the form keeps its default, as a Log link ignores any value it cannot use (D48); only a reply that is not the
+      // form fails the fill (D85, log-1).
       const parsed = z
-        .object({ type: z.string().nullable(), other_name: z.string().nullable(), team_ids: z.array(z.string()), start_date: z.string().nullable(), focus_item: z.string().nullable(), intended_outcome: z.string().nullable(), owner: z.string().nullable(), check_in_weeks: z.number().int().min(2).max(8).nullable() })
+        .object({ type: z.string().nullable(), other_name: z.string().nullable(), team_ids: z.array(z.string()), start_date: z.string().nullable(), focus_item: z.string().nullable(), intended_outcome: z.string().nullable(), owner: z.string().nullable(), check_in_weeks: z.number().int().min(2).max(8).nullable().catch(null) })
         .safeParse(JSON.parse(out.content ?? '{}'))
       if (!parsed.success) return void res.status(502).json({ error: 'The AI could not fill the form. Fill it in directly.' })
       await s.audit(user.id, 'ai form fill', undefined, { fields: Object.entries(parsed.data).filter(([, v]) => v !== null).map(([k]) => k) })

@@ -365,9 +365,15 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
   // Focus: into the widget once it shows (the question box, or on touch screens the dialog itself); back to the launcher
   // when the reader closes it. A close or collapse that comes with a page change never moves focus (A11Y-01 places it).
   const shownBefore = useRef<Shown>('closed')
+  // Whether the open widget read as a chat: the full screen changes between the chat and the Ask page's layout as the
+  // window crosses 640 px wide (a phone turned), a change of view all the same (D182).
+  const chatBefore = useRef<boolean | null>(null)
   useLayoutEffect(() => {
     const was = shownBefore.current
     shownBefore.current = shown
+    const chatNow = shown === 'closed' ? null : isChat(shown, phone)
+    const relaid = chatNow !== chatBefore.current
+    chatBefore.current = chatNow
     if (shown !== 'closed' && focusNext.current) {
       const target = focusNext.current
       focusNext.current = null
@@ -382,7 +388,7 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
     } else if (shown === 'closed' && was !== 'closed' && focusTitleNext.current) {
       focusTitleNext.current = false
       focusPageTitle()
-    } else if (shown !== was && shown !== 'closed' && was !== 'closed') {
+    } else if ((shown !== was || relaid) && shown !== 'closed' && was !== 'closed') {
       const box = scrollerRef.current
       const place = anchor.current
       if (box && place?.el.isConnected) box.scrollTop += place.el.getBoundingClientRect().top - box.getBoundingClientRect().top - place.offset
@@ -399,8 +405,16 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
         const fallback = dialog.querySelector<HTMLElement>('#ask-question')
         ;(twin ?? fallback)?.focus({ preventScroll: true })
       }
-      if (dialog?.contains(document.activeElement)) document.activeElement?.scrollIntoView({ block: 'nearest' })
-      else if (covering) dialog?.focus({ preventScroll: true })
+      const focused = document.activeElement
+      if (focused && dialog?.contains(focused)) {
+        // A control the switch moved comes into view, clear of the docked question box. The box itself, docked in view at
+        // the window's foot, needs no scrolling: brought "into view" all the same, it could only move the conversation off
+        // the place just put back (client-a-4).
+        const form = focused.closest('form')
+        const docked = form?.querySelector('#ask-question') ? form.getBoundingClientRect() : null
+        const frame = box?.getBoundingClientRect()
+        if (!(docked && frame && docked.top >= frame.top && docked.bottom <= frame.bottom + 1)) focused.scrollIntoView({ block: 'nearest' })
+      } else if (covering) dialog?.focus({ preventScroll: true })
     }
   })
 
@@ -755,6 +769,11 @@ function Panel() {
               onScroll={w.noteScroll}
               className={cx(
                 'min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] pointer-fine:[scrollbar-width:thin] pointer-fine:[scrollbar-color:var(--color-line-strong)_transparent] print:overflow-visible',
+                // The docked question box's room as scroll padding (AskChat measures it), so a control brought into focus
+                // clears the box (WCAG 2.4.11); none while focus is in the box itself, which the padding would count as
+                // hidden under itself, so that Tab or a script's focus scrolled the conversation, by up to half the window
+                // in Chromium (D182).
+                'scroll-pb-[var(--ask-dock)] has-[form:focus-within_#ask-question]:scroll-pb-0',
                 // A chat keeps its turns in place itself while the starters above them load (AskChat).
                 chat && '[overflow-anchor:none]',
               )}

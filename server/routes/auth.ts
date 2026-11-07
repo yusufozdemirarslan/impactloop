@@ -2,11 +2,17 @@
 // demo account is seeded and no account can be added (D35).
 import { Router, type Request } from 'express'
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
-import { ROLE_LABELS } from '../../shared/domain'
+import { ROLE_LABELS, type Role } from '../../shared/domain'
 import { loadAuthUser, sessionUser, type AppPassport, type AuthUser } from '../auth'
 import type { Services } from '../services'
 import { appNow } from '../services/clock'
 import { startVisit } from '../services/metrics'
+
+/**
+ * One of the five role names, as ROLE_LABELS' own key: `in` also finds the names every object inherits ("constructor",
+ * "toString") and reads ["admin"] as "admin", which then got 403 instead of 400 (auth-5).
+ */
+const isRole = (value: unknown): value is Role => typeof value === 'string' && Object.hasOwn(ROLE_LABELS, value)
 
 export function authRoutes(s: Services, passport: AppPassport) {
   const r = Router()
@@ -56,8 +62,8 @@ export function authRoutes(s: Services, passport: AppPassport) {
   // The all-roles account switches the role it acts in (D35); every request then gets that role's limits.
   r.post('/role', async (req, res) => {
     if (!req.user) return void res.status(401).json({ error: 'Please sign in.' })
-    const role = req.body?.role
-    if (!(role in ROLE_LABELS)) return void res.status(400).json({ error: 'Choose one of the five roles.' })
+    const role: unknown = req.body?.role
+    if (!isRole(role)) return void res.status(400).json({ error: 'Choose one of the five roles.' })
     if (!req.user.roles.includes(role)) return void res.status(403).json({ error: 'This account cannot switch to that role.' })
     req.session.activeRole = role
     const user = await loadAuthUser(s.db, req.user.id, role)

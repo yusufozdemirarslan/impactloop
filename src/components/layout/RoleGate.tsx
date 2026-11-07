@@ -1,12 +1,18 @@
 import { useEffect, type ReactNode } from 'react'
-import { NOT_AVAILABLE_TITLE } from '../../../shared/access'
+import { useLocation } from 'react-router'
+import { NOT_AVAILABLE_TITLE, screenForPath } from '../../../shared/access'
 import { useAuth } from './AuthContext'
 import { midSentence } from '../../lib/format'
+import NotFoundPage from '../../pages/NotFoundPage'
 import { ButtonLink, Container } from '../ui/primitives'
 
 /** Shows a screen only to roles allowed to open it (PRD Section 4). The server enforces the same rule. */
 export function RoleGate({ screen, children }: { screen: string; children: ReactNode }) {
   const { user } = useAuth()
+  const { pathname } = useLocation()
+  // As the server answers the address (D108): one it does not know, such as /interventions/IL-abc, is Page not found for
+  // every role, before the role is checked (home-9).
+  if (!screenForPath(pathname)) return <NotFoundPage />
   if (user.screens.includes(screen)) return <>{children}</>
   return <NotAvailable />
 }

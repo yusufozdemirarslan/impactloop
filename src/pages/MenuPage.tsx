@@ -676,8 +676,8 @@ function EntryRow({
     >
       <p className="text-sm font-semibold">
         {/* 2 px of padding, as a TextLink has, so the name is a target at least 24 px tall (E2E-14); the negative margin
-            keeps the lines where they were. */}
-        <Link to={`/interventions/${entry.id}`} className="-my-0.5 inline-block py-0.5">
+            keeps the lines where they were. A one-word name wider than the row breaks inside the word (log-4). */}
+        <Link to={`/interventions/${entry.id}`} className="-my-0.5 inline-block py-0.5 wrap-anywhere">
           {name}
         </Link>
       </p>

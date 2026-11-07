@@ -83,6 +83,9 @@ export function explanationSourceLabel(source: AnswerDto['explanationSource']) {
 
 export function VerdictCard({ a, source = 'rule-based', ref }: { a: ShownAssessment; source?: AnswerDto['explanationSource']; ref?: Ref<HTMLDivElement> }) {
   const descriptive = a.state !== 'verdict' || !!a.paused
+  // A focus item or outcome corrected more than 14 days after logging is shown beside the assessed ones, as exploratory:
+  // its range, no label (FR-03, home-6). The engagement score and Q00, exploratory for most results, stay on Team results.
+  const corrected = (a.exploratory ?? []).filter((l) => l.measure !== 'engagement' && l.measure !== 'Q00')
   return (
     // In Ask's narrow window the card opens onto the chat column, under the 3 px rule its result block starts with, never a
     // box inside the window's frame (D168); everywhere else it is the bordered card.
@@ -101,10 +104,13 @@ export function VerdictCard({ a, source = 'rule-based', ref }: { a: ShownAssessm
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{wholeDates(a.explanation)}</p>
         <p className="mt-2 text-xs text-muted">{explanationSourceLabel(source)}</p>
       </div>
-      {a.lines.length > 0 && (
+      {(a.lines.length > 0 || corrected.length > 0) && (
         <div className="divide-y divide-line border-t border-line px-6 @max-[40rem]/ask:mt-3 @max-[40rem]/ask:px-0">
           {a.lines.map((l) => (
             <ResultLineRow key={l.measure} line={l} tier={a.tier} descriptive={descriptive} />
+          ))}
+          {corrected.map((l) => (
+            <ResultLineRow key={`exploratory-${l.measure}`} line={l} tier={a.tier} descriptive />
           ))}
         </div>
       )}
@@ -340,7 +346,9 @@ export function ShowYourWork({ a }: { a: ShownAssessment }) {
     ['Confidence reasons', w.confidenceReasons.length ? w.confidenceReasons.join('; ') : a.confidence ? 'No caution flags' : 'Not applicable'],
     ['Overlaps', w.overlaps.length ? w.overlaps.join('; ') : 'None'],
     ['Rule version', w.ruleVersion],
-    ['What would change the result', w.whatWouldChange.join(' ') || 'This is the final verdict; it changes only if the underlying data is corrected.'],
+    // The rules give no sentence for a result that can never get a verdict (stopped, not reportable, dates unreliable), so
+    // the fallback names the final verdict only for one (home-2).
+    ['What would change the result', w.whatWouldChange.join(' ') || (a.isFinal ? 'This is the final verdict; it changes only if the underlying data is corrected.' : 'Nothing: no verdict is possible for this result.')],
   ]
   return (
     <dl className="divide-y divide-line text-sm">

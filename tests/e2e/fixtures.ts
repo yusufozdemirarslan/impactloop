@@ -25,13 +25,17 @@ export const test = base.extend<{ guard: void }>({
         const status = /Failed to load resource: the server responded with a status of (\d{3})/.exec(m.text())?.[1]
         const url = m.location().url
         if (status && url && expected(`${status} ${new URL(url).pathname}`)) return
+        // Firefox also reports a font download that a navigation cut off (NS_BINDING_ABORTED, 2152398850): the request
+        // the rule below already lets go (D176).
+        if (/downloadable font: download failed \(.*\): status=2152398850 source: /.test(m.text())) return
         problems.push(`console error: ${m.text()}`)
       })
       page.on('pageerror', (e) => problems.push(`page error: ${e.message}`))
       page.on('requestfailed', (r) => {
         const why = r.failure()?.errorText ?? ''
-        // Navigations away from a page abort in-flight requests; that is not a failure.
-        if (!/ERR_ABORTED|NS_BINDING_ABORTED|cancelled/i.test(why)) problems.push(`request failed: ${r.method()} ${r.url()} ${why}`)
+        // Navigations away from a page abort in-flight requests; that is not a failure. Nor is a route a test aborts
+        // ('aborted'): ERR_ABORTED in Chromium, NS_ERROR_ABORT in Firefox (D176).
+        if (!/ERR_ABORTED|NS_BINDING_ABORTED|NS_ERROR_ABORT\b|cancelled/i.test(why)) problems.push(`request failed: ${r.method()} ${r.url()} ${why}`)
       })
       page.on('response', (r) => {
         const key = `${r.status()} ${new URL(r.url()).pathname}`

@@ -358,7 +358,8 @@ describe('FR-13 leaders see units only (PRD Section 4)', () => {
     expect(keys.filter((k) => /^team(Id|Ids|Name)?$|^interventions?$|^rows$/.test(k))).toEqual([])
     expect(strings.filter((s) => ALL_TEAMS.has(s) || /\bTeams? [A-Z]{1,2}\b|\bIL-\d{4}\b/.test(s))).toEqual([])
     for (const u of r.json.units) {
-      for (const k of ['teamsWithInterventions', 'improvementTeams'] as const) if (u[k] !== null) expect(u[k], `${u.unitId} ${k}`).toBeGreaterThanOrEqual(4)
+      // The unit's only count (api-1: no verdict count per unit).
+      if (u.teamsWithInterventions !== null) expect(u.teamsWithInterventions, `${u.unitId} teamsWithInterventions`).toBeGreaterThanOrEqual(4)
     }
     const meta = (await leader.get('/api/meta')).json
     expect(meta.teams).toEqual([])

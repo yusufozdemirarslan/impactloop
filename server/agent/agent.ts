@@ -17,7 +17,7 @@ import { askerView, CLARIFY_DEFAULT, correctionsFor, currentAnswer, DECLINE_DEFA
 import { MeteredLlm } from './metered'
 import { LlmError, type ChatMessage } from './llm'
 import { PROMPT_VERSION, REVIEW_PROMPT, REWRITE_PROMPT, systemPrompt } from './prompt'
-import { ANSWER_TYPES, FINAL_ANSWER, TOOL_DEFS, impactFacts, runTool, type ToolContext } from './tools'
+import { ANSWER_TYPES, FINAL_ANSWER, TOOL_DEFS, impactFacts, runTool, startedCounts, summaryForModel, type ToolContext } from './tools'
 
 export type AnswerType = (typeof ANSWER_TYPES)[number]
 
@@ -48,9 +48,12 @@ export class AskError extends Error {
 
 const MAX_ROUNDS = 6
 
-/** What the browser gets: the stored answer without the answer check's internal lists (kept for reviewers). */
-export function publicAnswer<T extends object>(answer: T): Omit<T, 'allowedNumbers' | 'allowedTeams'> {
-  const { allowedNumbers: _numbers, allowedTeams: _teams, ...rest } = answer as T & { allowedNumbers?: unknown; allowedTeams?: unknown }
+/**
+ * What the browser gets: the stored answer without the answer check's internal lists, kept for reviewers' corrections,
+ * the started counts of the summaries it read among them (review-2).
+ */
+export function publicAnswer<T extends object>(answer: T): Omit<T, 'allowedNumbers' | 'allowedTeams' | 'summaryCounts'> {
+  const { allowedNumbers: _numbers, allowedTeams: _teams, summaryCounts: _summaries, ...rest } = answer as T & { allowedNumbers?: unknown; allowedTeams?: unknown; summaryCounts?: unknown }
   return rest
 }
 export const normalizeQuestion = (q: string) => q.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
@@ -180,8 +183,12 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // outside the scope that the asker did not name is still a privacy problem, and the answer is withheld (FR-21).
   const showsNoResults = final.answer_type === 'decline' || final.answer_type === 'clarify'
   const allowedTeams = [...new Set([...assembled.teamIds, ...assembled.verdicts.map((v) => v.teamId), ...[...scope.teamIds].filter((t) => showsNoResults || named.includes(t))]), ...named.filter((t) => !scope.teamIds.has(t))]
-  // A verdict's label, tier, confidence and the direction of each change (FR-21).
-  const facts = answerFacts(final.answer_type, assembled.verdicts)
+  // A verdict's label, tier, confidence and the direction of each change (FR-21), and the started counts of each
+  // leadership summary the tools gave, which run to the quarter's end (FR-12, loopy-2). toolsCalled and toolResults share
+  // an index.
+  const summaries = toolsCalled.flatMap((t, i) => (t.name === 'get_leadership_summary' && !(toolResults[i] as { error?: string }).error ? [startedCounts(toolResults[i] as ReturnType<typeof summaryForModel>)] : []))
+  const verdictFacts = answerFacts(final.answer_type, assembled.verdicts)
+  const facts = summaries.length ? { ...verdictFacts, summaries } : verdictFacts
   // The model's other words that Ask shows: the restatement, and a decline's reason and alternative or a clarifying
   // question. They state no results, so they may name the asker's own teams and any team the asker named, but a team
   // outside the scope that the asker did not name is a privacy problem there too, and the answer is withheld (FR-21, K10).
@@ -195,7 +202,9 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     const factsText = JSON.stringify(assembled.verdicts.map((v) => impactFacts(engine, v.interventionId, modes)))
     if (!problems.length && assembled.verdicts.length) problems = await aiReview(s, factsText, explanation)
     if (problems.length) {
-      const rewritten = await rewrite(s, factsText || JSON.stringify(toolResults).slice(0, 6000), explanation, problems)
+      // An answer with no results is rewritten from the tools' results: factsText is then "[]", which is never empty, so
+      // the rewrite was sent no facts at all (loopy-2).
+      const rewritten = await rewrite(s, assembled.verdicts.length ? factsText : JSON.stringify(toolResults).slice(0, 6000), explanation, problems)
       const again = rewritten ? checkExplanation(rewritten, allowedNumbers, allowedTeams, facts) : ['No rewrite returned.']
       const review = !again.length && assembled.verdicts.length && rewritten ? await aiReview(s, factsText, rewritten) : []
       if (rewritten && !again.length && !review.length) {
@@ -244,6 +253,8 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     synthetic: true,
     allowedNumbers: [...new Set(allowedNumbers.map((n) => Math.round(n * 1000) / 1000))].slice(0, 400),
     allowedTeams,
+    // The summaries the wording was checked against, whatever their quarter, so a reviewer's correction is too (review-2).
+    summaryCounts: summaries,
   }
   const row = await s.db.agentQuery.create({
     data: {

@@ -25,7 +25,9 @@ export default function TeamsPage() {
 
 function TeamsView({ d }: { d: TeamsDto }) {
   const { user } = useAuth()
-  const units = [...new Map(d.teams.map((t) => [t.team.unitId, t.team.unitName])).entries()]
+  // Units by name, as on Interventions: the teams come in name order, which reaches Team AA (Carrow) before Team N
+  // (Bellmont) (teams-3).
+  const units = [...new Map(d.teams.map((t) => [t.team.unitId, t.team.unitName])).entries()].sort((a, b) => a[1].localeCompare(b[1]))
   const unitFilter = user.role === 'hrbp' && units.length > 1
   const searchable = d.teams.length > TEAM_SEARCH_ABOVE
   // The unit, the function and the team search live in the address, as on Interventions (UX-07), so Back from a team, a

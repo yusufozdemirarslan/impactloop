@@ -102,6 +102,8 @@ export interface LineFacts {
   comparisonChange: number | null
   broaderTrendChange?: number | null
   decimals: number
+  /** The line's own result, as its card prints it: improved, declined or no meaningful change (govern-7). */
+  direction?: string
 }
 
 /** One result in an answer: its team, its verdict label (none below a verdict) and its two headline lines. */
@@ -111,12 +113,22 @@ export interface VerdictFacts {
   lines: LineFacts[]
 }
 
+/** A leadership summary's started counts, as the model read them, with its quarter (loopy-2). */
+export interface SummaryCounts {
+  quarterLabel: string
+  counts: number[]
+}
+
 /** What an explanation is checked against beyond its numbers and teams: the label, tier, confidence and direction of each result. */
 export interface CheckFacts {
   labels?: string[]
   confidences?: string[]
   tiers?: number[]
   verdicts?: VerdictFacts[]
+  /** A verdict answer, whose explanation never opens with a yes or a no (loopy-3). */
+  verdictAnswer?: boolean
+  /** The leadership summaries the answer read, whose started counts run to each quarter's end (FR-12, loopy-2). */
+  summaries?: SummaryCounts[]
 }
 
 type AnswerVerdictLike = {
@@ -134,8 +146,11 @@ export function answerFacts(answerType: string, verdicts: AnswerVerdictLike[]): 
     verdicts: verdicts.map((v) => ({
       teamId: v.teamId,
       label: v.assessment.label ?? null,
-      lines: (v.assessment.lines ?? []).map((l) => ({ measure: l.measure, estimate: l.estimate, beforeAfter: l.beforeAfter, comparisonChange: l.comparisonChange, broaderTrendChange: l.broaderTrendChange ?? null, decimals: l.decimals })),
+      lines: (v.assessment.lines ?? []).map((l) => ({ measure: l.measure, estimate: l.estimate, beforeAfter: l.beforeAfter, comparisonChange: l.comparisonChange, broaderTrendChange: l.broaderTrendChange ?? null, decimals: l.decimals, direction: l.direction })),
     })),
+    // Only a verdict answers whether an intervention worked: a completion answer may say "Yes, check-ins show it was
+    // carried out" (loopy-3).
+    verdictAnswer: answerType === 'verdict',
   }
 }
 
@@ -369,10 +384,124 @@ export function directionProblems(text: string, verdicts: VerdictFacts[]): strin
       }
     })
   }
+  // Each note once, though a measure is named twice with the same claim: the review queue lists them as they come (govern-10).
+  return [...new Set(problems)]
+}
+
+/**
+ * The words of a verdict label that say one measure's own result, as its card prints it (verdict.tsx): "voluntary turnover
+ * showed no meaningful change" when that line has no meaningful change, "Q06 showed a meaningful improvement" when it
+ * improved (govern-7).
+ */
+const LINE_RESULT_WORDS: Record<string, string> = { 'no meaningful change': 'no meaningful change', improved: 'meaningful improvement' }
+
+/**
+ * A measure's own result in a label's words, said right after it, with nothing between but a colon, comma or dash, a verb
+ * and "a": "voluntary turnover showed no meaningful change", "voluntary turnover: no meaningful change" (govern-7, agent-1).
+ */
+const LINE_RESULT_AT = (words: string) => new RegExp(`^(\\s*[:,(–—-]?\\s*(?:(?:showed|shows|show|showing|had|has|have|saw|sees|was|is|with|registered|recorded)\\s+)?(?:an?\\s+)?)(${words})\\b`, 'i')
+/**
+ * Words after a measure's own result that carry it over to something else ("…, and so did customer satisfaction", "…,
+ * like the result overall"), and words before the measure that set it apart from what is said ("Apart from voluntary
+ * turnover, no meaningful change"): the label's words then speak of more than the measure (govern-7, D177).
+ */
+const CARRIED_OVER = /\b(?:so|neither|nor)\s+(?:did|does|do|was|were|is|are|had|has|have)\b|\bas\s+(?:did|does|do|was|were|had|has)\b|\b(?:likewise|too|as well|like)\b/i
+const SET_APART = /\b(?:apart from|aside from|except(?:\s+for)?|other than|besides|beyond)\s*$/i
+
+/**
+ * Text with each measure's own result left out where it is written in a verdict label's words right after the measure
+ * (LINE_RESULT_AT), and that measure's line has that result in a result with a label, so the label check reads only what
+ * is said of a result (govern-7). A negated result ("Q06 showed no meaningful improvement"), the words said later in the
+ * clause of a team or the whole result ("…, so the result was no meaningful change"), the words said after measures listed
+ * together when one of their lines has another result ("Q03 and voluntary turnover showed no meaningful change"), a team's
+ * result in those words ("Workload rebalancing on Team PP showed no meaningful change"), the words before a measure ("no
+ * meaningful change in Q03") and any of them under a reviewer mode (moded results have no label) are still read as the
+ * result's label (agent-1).
+ */
+export function withoutLineLabels(text: string, verdicts: VerdictFacts[]) {
+  return text
+    .split(/(?<=[.!?;])\s+/)
+    .map((sentence) => {
+      // As the direction check reads a measure: the teams the sentence names, or every result when it names none.
+      const named = teamsNamed(sentence).filter((t) => verdicts.some((v) => v.teamId === t))
+      const labelled = verdicts.filter((v) => v.label && (!named.length || named.includes(v.teamId)))
+      const mentions = measureMentions(sentence)
+      const hasResult = (measure: string, words?: string) => labelled.some((v) => v.lines.some((x) => x.measure === measure && !!x.direction && LINE_RESULT_WORDS[x.direction] === words))
+      let out = sentence
+      mentions.forEach((m, i) => {
+        let rest = sentence.slice(m.end, mentions[i + 1]?.start ?? sentence.length)
+        const cut = rest.search(CLAUSE_END)
+        if (cut >= 0) rest = rest.slice(0, cut)
+        // The measures listed with it share what is said after it ("Q03 and voluntary turnover showed no meaningful
+        // change"), so the words are its own result only when each of their lines has that result too (agent-1).
+        let first = i
+        while (first > 0 && LISTED_WITH.test(sentence.slice(mentions[first - 1].end, mentions[first].start))) first--
+        const listed = mentions.slice(first, i)
+        for (const l of labelled.flatMap((v) => v.lines.filter((x) => x.measure === m.measure))) {
+          const words = l.direction ? LINE_RESULT_WORDS[l.direction] : undefined
+          // Only right after the measure, once: never negated ("showed no meaningful improvement"), never a team's or the
+          // whole result's words later in the clause (agent-1).
+          const at = words ? LINE_RESULT_AT(words).exec(rest) : null
+          // Nor when it is carried over to something else, or the measure is set apart from it (D177).
+          const ownOnly = !!at && !CARRIED_OVER.test(rest.slice(at[0].length)) && !SET_APART.test(sentence.slice(0, mentions[first].start))
+          // Blanked with spaces, so every place in the sentence stays where it was.
+          if (at && ownOnly && listed.every((x) => hasResult(x.measure, words))) out = out.slice(0, m.end + at[1].length) + ' '.repeat(at[2].length) + out.slice(m.end + at[1].length + at[2].length)
+        }
+      })
+      return out
+    })
+    .join(' ')
+}
+
+/** An explanation that opens with a yes or a no ("Yes. Team C's…"); a label such as "No meaningful change: …" is neither (loopy-3). */
+export const answersYesOrNo = (text: string) => /^[\s"'“‘]*(?:yes|no)\s*[,.;:!—–-]/i.test(text)
+
+/** The check's note on a verdict explanation that answers "did it work?" with a yes or a no (PRD Section 2, FR-07, loopy-3). */
+export const YES_OR_NO = 'Opens with a yes or a no, which reads as saying the intervention made the difference; say what coincided with it instead.'
+
+/** A sentence about the summary's quarter ("In Q3 2026", "last quarter") that says how many started. */
+const QUARTER_WORDS = /\b(?:this|last|that|the)\s+quarter\b/i
+const STARTED_WORDS = /\b(?:start(?:ed|ing)?|began|begun|launched)\b/i
+/**
+ * Words that put the count at the quarter's end, or over a longer stretch: "by the end of Q3 2026", "at Q3 2026's end",
+ * "before the close of", "quarter-end", "Q3 2026 closed with", "through", "so far" (agent-3).
+ */
+const UP_TO_THE_END = /\b(?:by|at|before)\s+(?:the\s+|its\s+|that\s+|this\s+)?(?:quarter['’]s\s+|Q[1-4]\s+\d{4}['’]s\s+)?(?:end|close)\b|\bquarter[\s-]end\b|\b(?:closed|ended)\s+(?:out\s+)?with\b|\b(?:through|up to|as of|to date|so far|in total|since|cumulative(?:ly)?)\b/i
+/** A started word in a relative clause: "teams that started an intervention", "interventions which had begun" (agent-3). */
+const STARTED_RELATIVE = /\b(?:that|which|who)\s+(?:had\s+|have\s+|has\s+)?(?:start(?:ed|ing)?|began|begun|launched)\b/gi
+/**
+ * Whether the words right after a started word, or after its object, put the start inside the quarter: "in Q3 2026",
+ * "interventions during the quarter", "this quarter" (agent-3).
+ */
+const inTheQuarter = (after: string, quarterLabel: string) =>
+  new RegExp(`^\\s+(?:(?:(?:an?|their|its)\\s+)?(?:interventions?|them|one)\\s+)?(?:(?:in|during|within)\\s+(?:the\\s+)?(?:quarter|${escapeRe(quarterLabel)})\\b|(?:this|last|that|the)\\s+quarter\\b)`, 'i').test(after)
+
+/** The check's note on a summary count said to have started during its quarter (FR-12, loopy-2). */
+export const startedInQuarterNote = (n: number, quarterLabel: string) => `Says ${n} started in ${quarterLabel}, but the summary counts every intervention started by the end of ${quarterLabel}.`
+
+/**
+ * Sentences that put a leadership summary's started counts inside its quarter ("In Q3 2026, 85 interventions started on
+ * 47 teams"): the summary counts every intervention started by the quarter's end (FR-12, B02, B13), as its page and the
+ * download say; of the 85 started by the end of Q3 2026, 11 started during it (loopy-2).
+ */
+export function startedInQuarter(text: string, s: SummaryCounts): string[] {
+  const problems: string[] = []
+  for (const sentence of text.split(/(?<=[.!?;])\s+/)) {
+    // A started word in a relative clause says which teams ("teams that started an intervention"), not how many started,
+    // unless the quarter comes right after it or its object ("the 85 interventions that started in Q3 2026") (agent-3).
+    const said = sentence.replace(STARTED_RELATIVE, (w, at: number) => (inTheQuarter(sentence.slice(at + w.length), s.quarterLabel) ? w : ' '))
+    if (!(sentence.includes(s.quarterLabel) || QUARTER_WORDS.test(sentence)) || !STARTED_WORDS.test(said) || UP_TO_THE_END.test(sentence)) continue
+    const n = numbersWritten(sentence).find((x) => s.counts.includes(x))
+    if (n !== undefined) problems.push(startedInQuarterNote(n, s.quarterLabel))
+  }
   return problems
 }
 
-/** Fixed checks: banned causal wording, numbers not from the analysis, teams outside scope, length, label, tier, confidence and direction. */
+/**
+ * Fixed checks: banned causal wording, numbers not from the analysis, teams outside scope, length, label, tier, confidence
+ * and direction, a verdict answered with a yes or a no (loopy-3), and a summary's started counts placed inside its
+ * quarter (loopy-2).
+ */
 export function checkExplanation(text: string, allowedNumbers: number[], allowedTeams: string[], facts?: CheckFacts): string[] {
   const problems: string[] = []
   const lower = text.toLowerCase()
@@ -392,8 +521,11 @@ export function checkExplanation(text: string, allowedNumbers: number[], allowed
   if (facts?.tiers?.length) {
     for (const m of text.matchAll(/\bTier\s+([1-3])\b/gi)) if (!facts.tiers.includes(Number(m[1]))) problems.push(`Says Tier ${m[1]}, which the analysis does not give.`)
   }
-  if (facts?.labels) for (const l of labelsNamed(text)) if (!facts.labels.includes(l)) problems.push(`Says "${l}", which the analysis does not give.`)
+  // A measure's own result in a label's words is what its card prints for that line, not a label (govern-7).
+  if (facts?.labels) for (const l of labelsNamed(withoutLineLabels(text, facts.verdicts ?? []))) if (!facts.labels.includes(l)) problems.push(`Says "${l}", which the analysis does not give.`)
   if (facts?.verdicts?.length) problems.push(...directionProblems(text, facts.verdicts))
+  if (facts?.verdictAnswer && answersYesOrNo(text)) problems.push(YES_OR_NO)
+  for (const s of facts?.summaries ?? []) problems.push(...startedInQuarter(text, s))
   return [...new Set(problems)]
 }
 

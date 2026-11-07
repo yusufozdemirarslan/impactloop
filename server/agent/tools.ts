@@ -5,9 +5,11 @@ import { ITEM_IDS, OUTCOME_IDS, measureMeta, measureName, type MeasureId } from 
 import type { Assessment } from '../../shared/types'
 import type { AuthUser } from '../auth'
 import type { Engine } from '../analysis/engine'
-import { interventionSummary, playbook, quarterTrend, summaryFacts, teamSummary, weekTrend } from '../analysis/reports'
+import { interventionSummary, playbook, quarterTrend, summaryFacts, teamSummary, weekTrend, type SummaryFacts } from '../analysis/reports'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
+import type { SummaryCounts } from './check'
+import { moded } from './history'
 import type { ToolDef } from './llm'
 
 export interface ToolContext {
@@ -85,6 +87,8 @@ export function impactFacts(engine: Engine, id: string, modes: ToolContext['mode
   const s = interventionSummary(engine, iv)
   const a: Assessment = s.assessment
   const descriptive = modes.pauseVerdicts || modes.limitToDescriptions
+  // The result and next step in the words of the card beside the answer, which name the mode in force (govern-5).
+  const shown = moded(a, modes)
   return {
     intervention_id: id,
     team_id: iv.teamId,
@@ -95,7 +99,7 @@ export function impactFacts(engine: Engine, id: string, modes: ToolContext['mode
     start_date: iv.startDate,
     status: s.status,
     completion: a.completion,
-    result: descriptive && a.state === 'verdict' ? 'Descriptive only (reviewers limited answers to descriptions)' : a.stateLabel,
+    result: shown.stateLabel,
     label: descriptive ? null : (a.label ?? null),
     tier: descriptive ? 1 : a.tier,
     tier_name: descriptive ? 'Descriptive' : a.tierName,
@@ -120,16 +124,42 @@ export function impactFacts(engine: Engine, id: string, modes: ToolContext['mode
         matched_broader_trend: descriptive ? null : l.matchedBroaderTrend,
       }
     }),
-    after_quarters_used: a.plan.after.length,
+    // The after quarters the result uses: one that under half the team answered is left out, and a stopped result uses
+    // none (home-5). Both headline lines use the same quarters.
+    after_quarters_used: a.lines[0]?.quartersUsed ?? 0,
     comparison: descriptive ? null : (a.comparison?.description ?? 'No comparison group'),
     caveats: descriptive ? a.caveats.filter((c) => !/^Change matched/.test(c)) : a.caveats,
     what_is_missing: a.missing,
-    next_step: descriptive ? 'Continue; reviewers limited answers to descriptions' : a.nextStep,
+    next_step: shown.nextStep,
     next_step_reason: descriptive ? '' : a.nextStepReason,
     earliest_verdict_date: a.earliestVerdictDate ?? null,
     final_verdict_date: a.finalVerdictDate ?? null,
   }
 }
+
+/**
+ * A leadership summary's facts as the model reads them. Its started counts cover every intervention started by the
+ * quarter's end (FR-12, B02, B13), as the summary page and the download say, so they are named and noted that way: beside
+ * the quarter's label, a plain "started" was read as started during it (loopy-2). The answer's card, stored summaries, the
+ * page and the download keep summaryFacts as it is.
+ */
+export function summaryForModel(f: SummaryFacts) {
+  const { started, startedTeams, byType, ...facts } = f
+  return {
+    // First, so a rewrite, which reads the tools' first 6000 characters (agent.ts), always has it.
+    note: `Every figure covers the interventions started by the end of ${f.quarterLabel}, not only those started during it, with verdicts as of then. Say "by the end of ${f.quarterLabel}" whenever you give how many interventions or teams started.`,
+    ...facts,
+    interventionsStartedByQuarterEnd: started,
+    teamsWithInterventionsStartedByQuarterEnd: startedTeams,
+    byType: byType.map(({ started: teams, ...t }) => ({ ...t, teamsStartedByQuarterEnd: teams })),
+  }
+}
+
+/** The started counts of a leadership summary the model read, for the answer check (loopy-2). */
+export const startedCounts = (m: ReturnType<typeof summaryForModel>): SummaryCounts => ({
+  quarterLabel: m.quarterLabel,
+  counts: [m.interventionsStartedByQuarterEnd, m.teamsWithInterventionsStartedByQuarterEnd, ...m.byType.map((t) => t.teamsStartedByQuarterEnd)].filter((n): n is number => typeof n === 'number'),
+})
 
 const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
@@ -225,7 +255,7 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
       const latest = engine.panel.quarterIds[engine.panel.quarterIds.length - 1]
       const q = typeof args.quarter === 'string' && engine.panel.quarterIds.includes(args.quarter) ? args.quarter : latest
       const e = await ctx.s.data.engineAsOf(q)
-      return summaryFacts(e, scope.unitIds, q, await ctx.s.menuTypes())
+      return summaryForModel(summaryFacts(e, scope.unitIds, q, await ctx.s.menuTypes()))
     }
     case 'search_library': {
       const words = norm(String(args.query ?? '')).split(' ').filter((w) => w.length > 2)

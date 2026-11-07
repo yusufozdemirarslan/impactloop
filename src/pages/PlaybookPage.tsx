@@ -104,10 +104,12 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
         ) : (
           !shown.length && (
             <div className="border-b border-line px-6 py-5">
+              {/* A type can be hidden for too few teams, by the subtraction rule or by a reviewers' withdrawal, so the note
+                  claims no team count; each row still reads Too few teams or Withdrawn by reviewers (teams-2, D93). */}
               <p ref={noneShown} className="text-sm text-ink-soft">
                 {filtered
-                  ? `No intervention type aimed at ${outcomeLabel.toLowerCase()} has verdicts from at least ${PLAYBOOK_MIN} teams in this function yet. Try another function or outcome.`
-                  : `No intervention type has verdicts from at least ${PLAYBOOK_MIN} teams in this function yet. Try another function.`}
+                  ? `No intervention type aimed at ${outcomeLabel.toLowerCase()} can be shown in this function yet. Try another function or outcome.`
+                  : 'No intervention type can be shown in this function yet. Try another function.'}
               </p>
               {filtered && (
                 <Button variant="secondary" size="sm" className="mt-3" onClick={onShowAll}>
@@ -151,7 +153,7 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
             // Axis plus a fixed band per type, so one bar is as thick as five.
             <VerdictBars data={bars} height={34 + bars.length * 37} label={`Verdict counts by type · ${fn}`} />
           ) : (
-            <p className="text-sm text-ink-soft">{p.paused ? 'No counts while verdicts are paused.' : `No type has verdicts from at least ${PLAYBOOK_MIN} teams in this function yet.`}</p>
+            <p className="text-sm text-ink-soft">{p.paused ? 'No counts while verdicts are paused.' : 'No type can be shown in this function yet.'}</p>
           )}
         </Card>
         {/* While verdicts are paused every cell is hidden, so the overview has nothing to show. */}

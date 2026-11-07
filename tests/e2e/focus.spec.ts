@@ -482,7 +482,8 @@ test('Show all interventions, Show all teams and Show all intended outcomes hand
   await showAll('Show all teams')
   await expect(page.locator('main a[href^="/teams/"]').first()).toBeFocused()
 
-  // No type aimed at customer satisfaction has verdicts from 4 customer service teams; across every outcome, some do.
+  // No type aimed at customer satisfaction can be shown for customer service teams, as the subtraction rule hides
+  // coaching's 5 teams (teams-2); across every outcome, some can.
   await page.goto('/playbook?outcome=csat')
   await showAll('Show all intended outcomes')
   await expect(page).toHaveURL(/\/playbook$/)

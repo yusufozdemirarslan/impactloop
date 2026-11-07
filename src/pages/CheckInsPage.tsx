@@ -219,7 +219,7 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
             </div>
           </details>
         </div>
-        <History rows={data.history} />
+        <History rows={data.history} total={data.historyTotal} />
       </div>
     </Container>
   )
@@ -323,7 +323,8 @@ function DueRow({
   )
 }
 
-function History({ rows }: { rows: CheckInRowDto[] }) {
+/** `total`: every check-in recorded on the user's teams, of which the server sends only the newest 40 (log-2). */
+function History({ rows, total }: { rows: CheckInRowDto[]; total: number }) {
   return (
     <Card>
       <CardHeader eyebrow="History" title="Recently recorded" />
@@ -354,9 +355,9 @@ function History({ rows }: { rows: CheckInRowDto[] }) {
               </li>
             ))}
           </ul>
-          {rows.length > HISTORY_ROWS && (
+          {total > HISTORY_ROWS && (
             <p className="border-t border-line px-6 py-3 text-xs text-muted">
-              The {HISTORY_ROWS} most recent of {rows.length}. Each intervention’s page lists all of its check-ins.
+              The {HISTORY_ROWS} most recent of {total}. Each intervention’s page lists all of its check-ins.
             </p>
           )}
         </>

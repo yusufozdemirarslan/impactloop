@@ -103,7 +103,14 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
   const { user: me } = useAuth()
   const toast = useToast()
   const [linking, setLinking] = useState<number | null>(null)
-  const [busyId, setBusyId] = useState<number | null>(null)
+  // Set while an account is deactivated or reactivated: a second press meanwhile is ignored, and the button stays enabled,
+  // so it keeps focus and reads the other change once the list reloads (govern-9, as the thumbs do, D52).
+  const changing = useRef(false)
+  // Each account's Edit units or Edit teams by account id, and the account whose editor opened last: Cancel and Save links
+  // close the editor, and that button gets focus back (A11Y-01, govern-9).
+  const editButtons = useRef(new Map<number, HTMLButtonElement>())
+  const lastLinked = useRef<number | null>(null)
+  useFocusHandoff(linking !== null, { onClose: () => (lastLinked.current === null ? null : editButtons.current.get(lastLinked.current)) })
   const accounts = [...u.users].sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role))
   const seats = managerSeats(u.users)
 
@@ -131,7 +138,8 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
   }
 
   const setActive = async (x: Account, active: boolean) => {
-    setBusyId(x.id)
+    if (changing.current) return
+    changing.current = true
     try {
       await api(`/admin/users/${x.id}`, { method: 'PATCH', body: { active } })
       toast(active ? `${x.name} can sign in again.` : `${x.name} is deactivated and signed out.`)
@@ -140,7 +148,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
     } catch (e) {
       toast(errorText(e, 'The account could not be changed. Try again.'), 'error')
     } finally {
-      setBusyId(null)
+      changing.current = false
     }
   }
 
@@ -185,12 +193,25 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
                   <td className="py-3 pl-3 pr-6 max-sm:py-0 max-sm:pl-0 max-sm:pr-3">
                     <div className="flex flex-col items-end gap-1 max-sm:py-3 max-sm:pl-3 max-sm:pr-3 max-sm:empty:hidden">
                       {x.active && !x.allRoles && (x.role === 'hrbp' || x.role === 'manager') && (
-                        <Button size="sm" variant="secondary" onClick={() => setLinking(linking === x.id ? null : x.id)} aria-expanded={linking === x.id} className="aria-expanded:bg-brand-tint">
+                        <Button
+                          ref={(el) => {
+                            if (el) editButtons.current.set(x.id, el)
+                            else editButtons.current.delete(x.id)
+                          }}
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            lastLinked.current = x.id
+                            setLinking(linking === x.id ? null : x.id)
+                          }}
+                          aria-expanded={linking === x.id}
+                          className="aria-expanded:bg-brand-tint"
+                        >
                           {x.role === 'hrbp' ? 'Edit units' : 'Edit teams'}
                         </Button>
                       )}
                       {x.id !== me.id && !x.allRoles && (
-                        <Button size="sm" variant="ghost" onClick={() => setActive(x, !x.active)} disabled={busyId === x.id}>
+                        <Button size="sm" variant="ghost" onClick={() => setActive(x, !x.active)}>
                           {x.active ? 'Deactivate' : 'Reactivate'}
                         </Button>
                       )}
@@ -385,7 +406,9 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
   const addQuarter = async () => {
     setBusy('add')
     try {
-      const r = await api<{ ok: true; quarter: string; label: string; currentDate: string; checks: LoadCheck[] }>('/admin/quarters/next', { method: 'POST' })
+      // The quarter the confirmation names: once another tab or administrator has added it, the server refuses instead of
+      // loading the one after it (govern-2), and the status below reloads.
+      const r = await api<{ ok: true; quarter: string; label: string; currentDate: string; checks: LoadCheck[] }>('/admin/quarters/next', { method: 'POST', body: { quarterId: d.next?.id } })
       setAttempt({ id: 0, quarterId: r.quarter, action: 'add', status: 'loaded', checks: r.checks, errors: null, createdAt: r.currentDate })
       toast(`${r.label} added. The current date is now ${formatDate(r.currentDate)}, and every intervention was reassessed.`)
       reloadMeta()

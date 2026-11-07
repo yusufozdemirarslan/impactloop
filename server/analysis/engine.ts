@@ -136,11 +136,12 @@ export class Engine {
     return this.checkInsByIv.get(id) ?? []
   }
 
-  /** When an intervention stops being active: its stop date, else when its final verdict arrives. */
+  /** When an intervention stops being active: its stop date or when its final verdict arrives, whichever comes first.
+   * A stop saved after the final verdict (possible before home-4) never stretches it into later quarters (FR-03). */
   endDate(iv: RawIntervention) {
-    if (iv.stoppedDate) return iv.stoppedDate
     const plan = planQuarters(iv.assessedStartDate, this.loaded)
-    return plan.allAfter[3] ? quarterById(plan.allAfter[3])!.arrives : '9999-12-31'
+    const final = plan.allAfter[3] ? quarterById(plan.allAfter[3])!.arrives : '9999-12-31'
+    return iv.stoppedDate && iv.stoppedDate < final ? iv.stoppedDate : final
   }
 
   /** Active on some day in [from, to]; an intervention ending on `from` (stopped or final) no longer counts. */
@@ -429,7 +430,8 @@ export class Engine {
     const confidenceReasons: string[] = []
     let confidence: Confidence | undefined
     if (state === 'verdict') {
-      if (afterUsed.length < 4) confidenceReasons.push(`Fewer than four after quarters (${COUNT_WORDS[afterUsed.length]} of four so far)`)
+      // Once the fourth has arrived no more will count, so the reason says how many were reportable, not "so far" (home-5).
+      if (afterUsed.length < 4) confidenceReasons.push(`Fewer than four after quarters (${COUNT_WORDS[afterUsed.length]} of four ${plan.after.length < 4 ? 'so far' : 'reportable'})`)
       if (completion === 'Partly carried out') confidenceReasons.push('Partly carried out')
       if (overlaps.length) confidenceReasons.push(`Overlaps with ${overlaps.map((o) => `${typeLabel(o)} (${o.id})`).join(' and ')}, which shares the ${overlaps[0].assessedOutcome === outcome ? 'intended outcome' : 'focus item'}`)
       const lowQ = [...baselineUsed, ...afterUsed].find((q) => (this.panel.cell(team.id, q)?.responseRate ?? 1) < LOW_RESPONSE_RATE)
@@ -467,9 +469,12 @@ export class Engine {
     }
     if (state === 'unreliable') missing.push(resized && loggedDelay <= LOG_LIMIT_DAYS ? `${team.name} changed size by more than half, so its history is unreliable and the result stays descriptive.` : `Logged ${loggedDelay} days after the start date. Verdicts need logging within ${LOG_LIMIT_DAYS} days, so this result stays descriptive permanently.`)
     if (state === 'not-carried-out') missing.push('More than half of the check-ins in after quarters were Not done.')
+    // Once check-ins have ended, nothing more can be recorded (the check-in routes refuse it), so completion stays
+    // unknown for good and the result never says a verdict comes once the check-in is recorded (home-3, D95).
+    const checkInsEnded = this.endDate(iv) <= this.currentDate
     if (state === 'completion-unknown') {
       const gaps = plan.after.filter((q) => !ivCheckIns.some((c) => c.recordedDate && c.response && c.recordedDate <= this.currentDate && quarterOf(c.dueDate) === q))
-      missing.push(`No check-in recorded in ${gaps.map(qLabel).join(', ')}. A verdict is possible once it is recorded.`)
+      missing.push(`No check-in recorded in ${gaps.map(qLabel).join(', ')}. ${checkInsEnded ? 'Check-ins have ended, so no verdict will be reached.' : 'A verdict is possible once it is recorded.'}`)
     }
     if (state === 'descriptive') missing.push(`${need === 4 ? 'Four' : 'Two'} reportable after quarters are needed (${afterUsed.length} of ${need} so far).`)
 
@@ -563,7 +568,9 @@ export class Engine {
       nextStepReason,
       expansionQualifies: nextStep.startsWith('Expand'),
       overlapIds: overlaps.map((o) => o.id),
-      isFinal: state === 'verdict' && afterUsed.length >= 4,
+      // The fourth after quarter gives the final verdict once it arrives, reportable or not (PRD Section 7): plan.after
+      // holds only the first four, and check-ins end then (home-5).
+      isFinal: state === 'verdict' && plan.after.length >= 4,
       explanation: '',
       showYourWork: {
         data: [
@@ -589,8 +596,10 @@ export class Engine {
         whatWouldChange: [],
       },
     }
-    a.showYourWork.whatWouldChange = whatWouldChange(a, need)
-    a.explanation = explain(team.name, typeLabel(iv), a)
+    a.showYourWork.whatWouldChange = whatWouldChange(a, need, checkInsEnded)
+    // The after quarters the headline lines use, as the chart note and Ask count them: a reportable after quarter whose
+    // same-season baseline quarter is not reportable has no pair, so it is left out (engine-1).
+    a.explanation = explain(team.name, typeLabel(iv), a, lines[0]?.quartersUsed ?? afterUsed.length, checkInsEnded)
     return a
   }
 
@@ -627,22 +636,27 @@ export class Engine {
   }
 }
 
-function whatWouldChange(a: Assessment, need: number): string[] {
+function whatWouldChange(a: Assessment, need: number, checkInsEnded: boolean): string[] {
   const out: string[] = []
   if (a.state === 'descriptive') out.push(a.earliestVerdictDate ? `${need === 4 ? 'Four' : 'Two'} reportable after quarters; the earliest verdict date is ${formatDate(a.earliestVerdictDate)}.` : 'More reportable after quarters.')
-  if (a.state === 'completion-unknown') out.push('Recording the missing check-ins.')
-  if (a.state === 'not-carried-out') out.push('Completing the intervention as planned and recording check-ins.')
+  // Once check-ins have ended nothing more can be recorded, so recording is never offered as a change (home-3, engine-2).
+  if (a.state === 'completion-unknown' && !checkInsEnded) out.push('Recording the missing check-ins.')
+  if (a.state === 'not-carried-out' && !checkInsEnded) out.push('Completing the intervention as planned and recording check-ins.')
   if (a.state === 'verdict' && !a.isFinal && a.finalVerdictDate) out.push(`The fourth after quarter, which gives the final verdict on ${formatDate(a.finalVerdictDate)}.`)
   if (a.state === 'verdict' && a.tier === 2) out.push('A defensible comparison group of at least 5 similar teams that moved in step before the start would allow Tier 3.')
   if (a.state === 'verdict') out.push('A likely range that includes zero, or an estimate below the meaningful-change threshold, would change a label.')
   return out
 }
 
-/** Plain-language explanation of at most 80 words, written only from the fixed facts. */
-function explain(team: string, type: string, a: Assessment): string {
+/** Plain-language explanation of at most 80 words, written only from the fixed facts. `used`: the after quarters the
+ * verdict's lines use, which can be fewer than those that arrived or were reportable (home-5, engine-1);
+ * `checkInsEnded`: no more can be recorded (home-3). */
+function explain(team: string, type: string, a: Assessment, used: number, checkInsEnded: boolean): string {
   const t = lower(type)
   const [f, o] = a.lines
   const nAfter = COUNT_WORDS[a.plan.after.length] ?? String(a.plan.after.length)
+  // A verdict can rest on one season pair, which reads in the singular (engine-1).
+  const overUsed = `over ${COUNT_WORDS[used] ?? String(used)} after quarter${used === 1 ? '' : 's'}`
   const conf = a.confidence ? ` Confidence is ${a.confidence}${a.confidenceReasons.length ? `: ${a.confidenceReasons.map(lower).join('; ')}` : ''}.` : ''
   const n = a.comparison?.teams ?? 0
   const nameOf = (l?: ResultLine) => (l ? (l.role === 'Intended outcome' ? lower(l.measureName) : l.measureName) : '')
@@ -651,11 +665,11 @@ function explain(team: string, type: string, a: Assessment): string {
       if (a.label === 'Meaningful improvement') {
         const which = a.lines.filter((l) => l.direction === 'improved').map(nameOf)
         return a.tier === 3
-          ? `${team}'s ${which.join(' and ')} improved more than at ${n} similar teams over ${nAfter} after quarters, consistent with ${t} contributing. This does not prove the intervention made the difference.${conf}`
+          ? `${team}'s ${which.join(' and ')} improved more than at ${n} similar teams ${overUsed}, consistent with ${t} contributing. This does not prove the intervention made the difference.${conf}`
           : `${team}'s improvement in ${which.join(' and ')} coincided with ${t}. Too few similar teams qualified for a fair comparison, so the team is compared with its own baseline only.${conf}`
       }
       if (a.label === 'No meaningful change')
-        return `${team}'s ${nameOf(f)}${o ? ` and ${nameOf(o)}` : ''} moved no more than ${a.tier === 3 ? `at ${n} similar teams` : a.matchedBroaderTrend ? 'the broader trend in its function' : 'normal variation'} over ${nAfter} after quarters.${a.matchedSimilarTeams ? ' Before/after alone shows an improvement, but the change matched similar teams.' : a.matchedBroaderTrend ? ' Before/after alone shows a change, but other teams moved the same way.' : ''}${conf}`
+        return `${team}'s ${nameOf(f)}${o ? ` and ${nameOf(o)}` : ''} moved no more than ${a.tier === 3 ? `at ${n} similar teams` : a.matchedBroaderTrend ? 'the broader trend in its function' : 'normal variation'} ${overUsed}.${a.matchedSimilarTeams ? ' Before/after alone shows an improvement, but the change matched similar teams.' : a.matchedBroaderTrend ? ' Before/after alone shows a change, but other teams moved the same way.' : ''}${conf}`
       if (a.label === 'Mixed result') {
         const up = a.lines.find((l) => l.direction === 'improved')
         const down = a.lines.find((l) => l.direction === 'declined')
@@ -677,7 +691,9 @@ function explain(team: string, type: string, a: Assessment): string {
     case 'not-carried-out':
       return `Check-ins show ${t} was mostly Not done, so ImpactLoop cannot assess whether it made a difference. Completing or re-planning it comes first.`
     case 'completion-unknown':
-      return 'A check-in is missing for an after quarter, so completion is unknown. Once it is recorded, ImpactLoop reassesses this intervention.'
+      return checkInsEnded
+        ? 'A check-in is missing for an after quarter, so completion is unknown. Check-ins have ended, so no verdict will be reached.'
+        : 'A check-in is missing for an after quarter, so completion is unknown. Once it is recorded, ImpactLoop reassesses this intervention.'
     case 'stopped':
       return `The team stopped ${t}. Check-ins ended at the stop and no verdict will be reached.`
   }

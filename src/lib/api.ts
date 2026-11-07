@@ -16,6 +16,13 @@ function redirect(path: string) {
   if (!window.location.pathname.startsWith(path)) window.location.assign(`${path}?next=${encodeURIComponent(here)}`)
 }
 
+/** Told when the server refuses a request with 403: the session may have changed role or account in another tab (AuthContext.tsx, auth-3). */
+const refused = new Set<() => void>()
+export function onForbidden(listener: () => void) {
+  refused.add(listener)
+  return () => void refused.delete(listener)
+}
+
 export async function api<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method: opts.method ?? (opts.body === undefined ? 'GET' : 'POST'),
@@ -33,11 +40,12 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     if (res.ok) throw new ApiError(0, 'The server could not be reached. Check your connection and try again.')
   }
   if (!res.ok) {
-    // Signed out: a request goes to sign in, and back here after. The auth steps say why on their own page (a wrong
-    // password, say), except who is signed in, which every app screen asks first: a page that opens without a session,
-    // as Back after Sign out can reopen one, goes to sign in too instead of waiting on it (E2E-03).
-    if (res.status === 401 && (path === '/auth/me' || !path.startsWith('/auth/'))) redirect('/login')
+    // Signed out: a request goes to sign in, and back here after, a role switch and the notice's agreement included, as
+    // when the session ended in another tab (auth-6), and a page that opens without a session, as Back after Sign out can
+    // reopen one (E2E-03). Only the sign-in form's own refusal ("The email or password is incorrect.") stays on its page.
+    if (res.status === 401 && path !== '/auth/login') redirect('/login')
     if (res.status === 428) redirect('/welcome')
+    if (res.status === 403) for (const listener of refused) listener()
     throw new ApiError(res.status, typeof json.error === 'string' ? json.error : 'Something went wrong. Try again.', json)
   }
   return json as T

@@ -176,6 +176,10 @@ export function AskChat({
   // Where a smooth scroll placing an answer is going, until it ends (scrollend, or a second later where browsers lack it).
   const smoothTo = useRef<number | null>(null)
   const smoothEnds = useRef(0)
+  // The suggestions and earlier conversations above the turns in a chat (see the observer below), and their height when
+  // the conversation's place was last set: null while nothing is laid out, as in the closed window (loopy-1).
+  const startersRef = useRef<HTMLDivElement>(null)
+  const startersAt = useRef<number | null>(null)
   /** Scrolls the widget's box to `top`, smoothly unless the reader asked for reduced motion. */
   const scrollBoxTo = (box: HTMLElement, top: number, smooth: boolean) => {
     const animate = smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -183,6 +187,9 @@ export function AskChat({
     smoothTo.current = animate ? Math.max(0, top) : null
     if (animate) smoothEnds.current = window.setTimeout(() => (smoothTo.current = null), 1000)
     box.scrollTo({ top: Math.max(0, top), behavior: animate ? 'smooth' : 'auto' })
+    // Every placement measures the layout as it is now, so a change of the starters' height not yet reported is already in
+    // it: the observer counts only what changes after this.
+    startersAt.current = startersRef.current && box.getClientRects().length ? startersRef.current.offsetHeight : null
   }
 
   /** Scrolls the widget's box so `el` shows: its top under the box's top, or its bottom at the box's bottom. */
@@ -223,19 +230,21 @@ export function AskChat({
   }))
 
   // The question box stays at the bottom of every view while the conversation scrolls, as in any chat, so the box's scroll
-  // padding keeps a control brought into focus clear of it (WCAG 2.4.11). A passive effect: on the first opening the
-  // widget's scroll box mounts with this chat and gets its ref only after the chat's layout effects have run.
+  // padding keeps a control brought into focus clear of it (WCAG 2.4.11). The widget's scroll box takes the room measured
+  // here (--ask-dock) as its scroll padding while focus is outside the box (AskWidget, D182). A passive effect: on the
+  // first opening the widget's scroll box mounts with this chat and gets its ref only after the chat's layout effects have
+  // run.
   useEffect(() => {
     const box = scroller.current
     const form = formRef.current
     if (!box || !form) return
-    const pad = () => (box.style.scrollPaddingBottom = `${form.offsetHeight + 12}px`)
+    const pad = () => box.style.setProperty('--ask-dock', `${form.offsetHeight + 12}px`)
     pad()
     const resized = new ResizeObserver(pad)
     resized.observe(form)
     return () => {
       resized.disconnect()
-      box.style.scrollPaddingBottom = ''
+      box.style.removeProperty('--ask-dock')
     }
   }, [scroller])
 
@@ -271,8 +280,9 @@ export function AskChat({
   // answer, the suggestions as Ask opens): while the reader is looking at the conversation, its turns keep their place on
   // screen, so an answer placed whole above the docked box stays there (D168). A smooth scroll still placing one has its end
   // moved with them. The browser's own scroll anchoring is off in these views (AskWidget): it would anchor on a suggestion
-  // above the change, and on nothing at the top or in Safari.
-  const startersRef = useRef<HTMLDivElement>(null)
+  // above the change, and on nothing at the top or in Safari. Closing and opening the window are neither a load nor a
+  // growth: the opening places the conversation itself (D165), so only a change after a placement moves the turns, never
+  // one the placement already measured (loopy-1).
   // The reader's own edit of Your conversations is not a load (D171): a confirmation opens in place of its row and closes
   // there, its message shows in it, and a deletion takes the row, all where the reader is working, so the turns under the
   // edit move instead. The deletion's handlers mark it (editList, below), and the observer lets its change of height go by
@@ -283,15 +293,20 @@ export function AskChat({
     const starters = startersRef.current
     const box = scroller.current
     if (!chat || !starters || !box) return
-    let last = starters.offsetHeight
+    startersAt.current = box.getClientRects().length ? starters.offsetHeight : null
     const settled = () => {
       smoothTo.current = null
     }
     box.addEventListener('scrollend', settled)
     const resized = new ResizeObserver(() => {
+      // The closed window lays nothing out; the opening's placement sets the mark again.
+      if (!box.getClientRects().length) {
+        startersAt.current = null
+        return
+      }
       const now = starters.offsetHeight
-      const change = now - last
-      last = now
+      const change = startersAt.current === null ? 0 : now - startersAt.current
+      startersAt.current = now
       if (!change) return
       if (listEdit.current) {
         listEdit.current = false
@@ -311,6 +326,14 @@ export function AskChat({
       box.removeEventListener('scrollend', settled)
     }
   }, [chat, scroller])
+  // A change of view between two chats (the small window and a phone's full screen) lays the starters out afresh, and the
+  // widget puts the reader's place back itself (AskWidget's anchor), measuring that layout: the mark is set from it in the
+  // same commit, ahead of the widget, so the observer counts only what changes after it (loopy-1, client-a-4).
+  useLayoutEffect(() => {
+    const box = scroller.current
+    const starters = startersRef.current
+    if (chat && box && starters) startersAt.current = box.getClientRects().length ? starters.offsetHeight : null
+  }, [view])
 
   const ask = async (text: string) => {
     const question = text.trim()
@@ -1325,7 +1348,9 @@ function PlaybookBlock({ pb, focusChoice }: { pb: NonNullable<AnswerDto['playboo
           <VerdictBars data={bars} height={Math.max(140, bars.length * 52)} label={`Playbook verdict counts by type · ${outcome}`} />
         </div>
       ) : (
-        <p className="mt-2 text-sm text-ink-soft">No intervention type has verdicts from at least {pb.minimumTeams} teams for this outcome yet.</p>
+        // A cell is hidden for too few teams, by the subtraction rule, when withdrawn or while verdicts are paused, so the
+        // sentence claims no team count (teams-2, D93).
+        <p className="mt-2 text-sm text-ink-soft">No intervention type can be shown for this outcome yet.</p>
       )}
       <p className="mt-3 text-xs leading-relaxed text-muted">Cells with fewer than {pb.minimumTeams} teams are hidden. Unsuccessful results are included.</p>
       <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">

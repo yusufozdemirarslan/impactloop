@@ -215,14 +215,15 @@ describe('FR-13 intervention dashboard', () => {
     const all = [...mine, ...theirs].filter((iv) => !iv.loggedDuringUse && iv.startDate <= lastDay)
     const teamOf = new Map(all.map((iv) => [iv.id as string, iv.teamId as string]))
     for (const u of d.units) {
+      // Follow-through only: no verdict count per unit, which a summary's headline count would give back by
+      // subtraction (api-1). A new per-unit figure means revisiting this list.
+      expect(Object.keys(u).sort(), u.unitName).toEqual(['carriedOutShare', 'onTimeShare', 'teams', 'teamsWithInterventions', 'unitId', 'unitName'])
       const unitTeams = new Set(teams.filter((t) => t.unitId === u.unitId).map((t) => t.id))
       expect(u.teams, u.unitName).toBe(unitTeams.size)
       const ivs = all.filter((iv) => unitTeams.has(iv.teamId))
       const withIv = new Set(ivs.map((iv) => iv.teamId)).size
       const ok = withIv >= MIN_TEAMS
       expect(u.teamsWithInterventions, u.unitName).toBe(ok ? withIv : null)
-      const improved = new Set(ivs.filter((iv) => iv.assessment.label === 'Meaningful improvement').map((iv) => iv.teamId)).size
-      expect(u.improvementTeams, u.unitName).toBe(ok && improved >= MIN_TEAMS ? improved : null)
 
       const rec = recordedFor(new Set(ivs.map((iv) => iv.id))).filter((c) => c.recordedDate! <= lastDay)
       if (u.onTimeShare !== null) {
@@ -235,9 +236,6 @@ describe('FR-13 intervention dashboard', () => {
         expect(u.carriedOutShare, u.unitName).toBeCloseTo(assessed.filter((iv) => iv.assessment.completion === 'Carried out').length / assessed.length, 10)
       }
     }
-    // The minimum is exercised: Ashford has a meaningful improvement on fewer than 4 teams.
-    expect(d.units.find((u: any) => u.unitId === 'ashford').improvementTeams).toBeNull()
-    expect(d.units.some((u: any) => u.improvementTeams !== null)).toBe(true)
     // The same units in the latest quarter's leadership summary read the same (B02): check-ins recorded after the
     // quarter's end count toward neither.
     expect(checkIns.some((c) => c.recordedDate !== null && c.recordedDate > lastDay && c.recordedDate <= currentDate)).toBe(true)

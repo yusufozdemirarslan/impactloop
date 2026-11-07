@@ -6,19 +6,29 @@ import type { AnswerDto, ShownAssessment } from '../../shared/api'
 import type { AuthUser } from '../auth'
 import type { Engine } from '../analysis/engine'
 import type { PlaybookCell } from '../analysis/reports'
-import { applyModes } from '../routes/read'
+import { applyModes, PAUSED_STATE_LABEL } from '../routes/read'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
-import { answerFacts, collectNumbers, directionProblems, labelsNamed, numbersWritten, teamsNamed, unlistedNumbers } from './check'
+import { answerFacts, answersYesOrNo, collectNumbers, directionProblems, labelsNamed, numbersWritten, teamsNamed, unlistedNumbers, YES_OR_NO } from './check'
+import type { SummaryCounts } from './check'
 
-/** An answer as the query log stores it: the public answer plus the answer check's internal lists. */
-export type StoredAnswer = Omit<AnswerDto, 'id' | 'conversationId' | 'question' | 'fromCache' | 'latencyMs' | 'retracted' | 'rating' | 'flagged' | 'review'> & { allowedNumbers?: number[]; allowedTeams?: string[] }
+/**
+ * An answer as the query log stores it: the public answer plus the answer check's internal lists, including the started
+ * counts of the leadership summaries the answer read, which a reviewer's correction is checked against too (review-2).
+ */
+export type StoredAnswer = Omit<AnswerDto, 'id' | 'conversationId' | 'question' | 'fromCache' | 'latencyMs' | 'retracted' | 'rating' | 'flagged' | 'review'> & { allowedNumbers?: number[]; allowedTeams?: string[]; summaryCounts?: SummaryCounts[] }
 
 export type Modes = { pauseVerdicts: boolean; limitToDescriptions: boolean }
 
 export const LIMITED_NOTE = 'Reviewers have limited answers to descriptions: changes are shown with their ranges and no verdict.'
 export const PAUSED_PLAYBOOK_NOTE = 'Reviewers have paused verdicts, so the playbook shows no counts for now.'
 export const PAUSED_SUMMARY_NOTE = 'Reviewers have paused verdicts, so leadership summaries wait until they resume.'
+/**
+ * In place of a mode's note on an answer given while it was on, once it is off (govern-6). The answer keeps what it showed
+ * then; asked again, it is answered afresh, since setting a mode moves the data revision (FR-19).
+ */
+export const LIMITED_ENDED_NOTE = 'Reviewers had limited answers to descriptions when this answer was given. Ask again for the current result.'
+export const PAUSED_ENDED_NOTE = 'Reviewers had paused verdicts when this answer was given. Ask again for the current result.'
 /** Said wherever the rule-based explanation stands in for an AI-written one that failed the answer check (FR-21). */
 export const RULE_BASED_NOTE = 'The AI explanation did not pass the answer check, so the rule-based explanation is shown. A reviewer will look at it.'
 /** A decline's words when the model gives none, or gives ones that fail the answer check (RV-06 b). */
@@ -26,10 +36,22 @@ export const DECLINE_DEFAULTS = { reason: 'ImpactLoop cannot answer that.', alte
 /** A clarifying question when neither the model's question nor its explanation can be shown (RV-06 b). */
 export const CLARIFY_DEFAULT = 'Which team and intervention do you mean?'
 
-/** A result under the reviewer modes (FR-24): paused, or limited to descriptions, it has no label, tier or confidence. */
+/** A verdict's words while reviewers limit answers to descriptions and verdicts are not paused (govern-5). */
+const LIMITED_WORDS = {
+  stateLabel: 'Descriptive only: reviewers limited answers to descriptions',
+  nextStep: 'Continue; reviewers limited answers to descriptions',
+  nextStepReason: 'Reviewers limited answers to descriptions while they check answers. Changes are shown with their ranges only.',
+  explanation: 'Reviewers have limited answers to descriptions. Here is what has changed so far, shown with likely ranges and no label.',
+}
+
+/**
+ * A result under the reviewer modes (FR-24): paused, or limited to descriptions, it has no label, tier or confidence, and
+ * its words name the mode in force (govern-5). With both on, the limit's state label goes with the pause's wording.
+ */
 export function moded(a: ShownAssessment, modes: Modes): ShownAssessment {
   const shown = applyModes(a, { pauseVerdicts: modes.pauseVerdicts || modes.limitToDescriptions })
-  return modes.limitToDescriptions && a.state === 'verdict' ? { ...shown, stateLabel: 'Descriptive only: reviewers limited answers to descriptions' } : shown
+  if (!modes.limitToDescriptions || a.state !== 'verdict') return shown
+  return modes.pauseVerdicts ? { ...shown, stateLabel: LIMITED_WORDS.stateLabel } : { ...shown, ...LIMITED_WORDS }
 }
 
 /** Playbook cells with every count hidden: while reviewers pause verdicts, no verdict counts show anywhere (FR-24). */
@@ -119,15 +141,18 @@ export function currentAnswer(row: { answer: string; cacheKey: string; corrected
 
 /**
  * Where a stored AI-written explanation says a result moved against the answer's own results, by today's direction check
- * (FR-21, D82, D123), as the check's notes. Answers with no results, and explanations a reviewer or the rules wrote, have
- * none to fail.
+ * (FR-21, D82, D123), or a verdict's explanation opens with a yes or a no (loopy-3), as the check's notes. Answers with no
+ * results, and explanations a reviewer or the rules wrote, have none to fail.
  */
 export function directionNotes(a: StoredAnswer) {
   const facts = a.explanationSource === 'ai' && a.explanation ? answerFacts(a.answerType, a.verdicts ?? []) : undefined
-  return facts?.verdicts?.length ? directionProblems(a.explanation!, facts.verdicts) : []
+  if (!facts?.verdicts?.length) return []
+  const notes = directionProblems(a.explanation!, facts.verdicts)
+  // One stored before the check read a yes or a no is never served again, and reopens rule-based (loopy-3).
+  return facts.verdictAnswer && answersYesOrNo(a.explanation!) ? [...notes, YES_OR_NO] : notes
 }
 
-/** Whether a stored AI-written explanation fails today's direction check (directionNotes). */
+/** Whether a stored AI-written explanation fails today's direction check, or opens a verdict with a yes or a no (directionNotes). */
 export const directionFails = (a: StoredAnswer) => directionNotes(a).length > 0
 
 /**
@@ -190,12 +215,32 @@ export function retractedTurn(q: { answerType: string; checkStatus: string }): S
 }
 
 /**
+ * A stored answer given under a reviewer mode that is off now: the mode's notes, which say it is on, give way to one note
+ * saying it was on when the answer was given (govern-6). Everything else stays as stored, as the rules' results without
+ * the mode are not stored; asking again gives them, since setting a mode moves the data revision (FR-19).
+ */
+function endedModes(a: StoredAnswer, modes: Modes): StoredAnswer {
+  const notes = a.notes ?? []
+  const limitEnded = !modes.limitToDescriptions && notes.includes(LIMITED_NOTE)
+  const isPausedNote = (n: string) => n === PAUSED_PLAYBOOK_NOTE || n === PAUSED_SUMMARY_NOTE
+  // A result given while only the pause was on has no note, only the pause's state label on its card (agent.ts assemble).
+  // Only the pause alone gives that label, now and before this release: an answer given under the limit, alone or with
+  // the pause, has the pause's next step too, and says only that the limit has ended (agent-2).
+  const pausedCard = (a.verdicts ?? []).some((v) => v.assessment.stateLabel === PAUSED_STATE_LABEL)
+  const pauseEnded = !modes.pauseVerdicts && (notes.some(isPausedNote) || pausedCard)
+  if (!limitEnded && !pauseEnded) return a
+  const shown = notes.map((n) => (limitEnded && n === LIMITED_NOTE ? LIMITED_ENDED_NOTE : pauseEnded && isPausedNote(n) ? PAUSED_ENDED_NOTE : n))
+  return { ...a, notes: [...new Set(pauseEnded ? [...shown, PAUSED_ENDED_NOTE] : shown)] }
+}
+
+/**
  * A stored answer under the reviewer modes in force now, as a new answer would show it (FR-24): results without a
  * label, tier or confidence, no explanation written before the mode that may state a verdict (one beside a verdict, a
  * playbook or a summary, or any other that names a verdict label), and no playbook counts or summary while verdicts are
- * paused. With no mode on, the answer is as stored.
+ * paused. An answer given under a mode that is off now says so (endedModes); with no mode on, it is otherwise as stored.
  */
-export function withModes(a: StoredAnswer, modes: Modes): StoredAnswer {
+export function withModes(stored: StoredAnswer, modes: Modes): StoredAnswer {
+  const a = endedModes(stored, modes)
   if (!modes.pauseVerdicts && !modes.limitToDescriptions) return a
   const verdicts = a.verdicts ?? []
   const pausePlaybook = modes.pauseVerdicts && !!a.playbook

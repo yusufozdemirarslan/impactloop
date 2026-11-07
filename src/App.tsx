@@ -37,22 +37,24 @@ function SignedIn() {
   return (
     <AuthProvider>
       <AppShell>
+        {/* Matched in their letter case, as the server matches addresses: /APP or /Teams/C is Page not found there, and so
+            here too, instead of a screen under that title (auth-4). */}
         <Routes>
-          <Route path={HOME_PATH} element={gate('home', <HomePage />)} />
-          <Route path="/ask" element={gate('ask', <AskPage />)} />
-          <Route path="/interventions" element={gate('interventions', <InterventionsPage />)} />
-          <Route path="/interventions/:id" element={gate('interventions', <InterventionDetailPage />)} />
-          <Route path="/log" element={gate('log', <LogInterventionPage />)} />
-          <Route path="/check-ins" element={gate('checkins', <CheckInsPage />)} />
-          <Route path="/teams" element={gate('teams', <TeamsPage />)} />
-          <Route path="/teams/:id" element={gate('teams', <TeamResultsPage />)} />
-          <Route path="/playbook" element={gate('playbook', <PlaybookPage />)} />
-          <Route path="/summary" element={gate('summary', <LeadershipSummaryPage />)} />
-          <Route path="/review" element={gate('review', <ReviewQueuePage />)} />
-          <Route path="/data-guide" element={gate('dataguide', <DataGuidePage />)} />
-          <Route path="/library" element={gate('library', <LibraryPage />)} />
-          <Route path="/menu" element={gate('menu', <MenuPage />)} />
-          <Route path="/admin" element={gate('admin', <AdminPage />)} />
+          <Route caseSensitive path={HOME_PATH} element={gate('home', <HomePage />)} />
+          <Route caseSensitive path="/ask" element={gate('ask', <AskPage />)} />
+          <Route caseSensitive path="/interventions" element={gate('interventions', <InterventionsPage />)} />
+          <Route caseSensitive path="/interventions/:id" element={gate('interventions', <InterventionDetailPage />)} />
+          <Route caseSensitive path="/log" element={gate('log', <LogInterventionPage />)} />
+          <Route caseSensitive path="/check-ins" element={gate('checkins', <CheckInsPage />)} />
+          <Route caseSensitive path="/teams" element={gate('teams', <TeamsPage />)} />
+          <Route caseSensitive path="/teams/:id" element={gate('teams', <TeamResultsPage />)} />
+          <Route caseSensitive path="/playbook" element={gate('playbook', <PlaybookPage />)} />
+          <Route caseSensitive path="/summary" element={gate('summary', <LeadershipSummaryPage />)} />
+          <Route caseSensitive path="/review" element={gate('review', <ReviewQueuePage />)} />
+          <Route caseSensitive path="/data-guide" element={gate('dataguide', <DataGuidePage />)} />
+          <Route caseSensitive path="/library" element={gate('library', <LibraryPage />)} />
+          <Route caseSensitive path="/menu" element={gate('menu', <MenuPage />)} />
+          <Route caseSensitive path="/admin" element={gate('admin', <AdminPage />)} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </AppShell>
@@ -70,8 +72,8 @@ export default function App() {
         <ScrollRestoration />
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/welcome" element={<WelcomePage />} />
+          <Route caseSensitive path="/login" element={<LoginPage />} />
+          <Route caseSensitive path="/welcome" element={<WelcomePage />} />
           <Route path="*" element={<SignedIn />} />
         </Routes>
       </UnsavedChangesProvider>

@@ -16,6 +16,9 @@ import { WORKSPACE } from '../data/org'
 import type { Services } from '../services'
 import { hiddenNoticeKinds, userOf } from '../services'
 
+/** A result's state label while reviewers pause verdicts (FR-24); history.ts reads it from stored answers (agent-2). */
+export const PAUSED_STATE_LABEL = 'Verdicts paused by reviewers'
+
 /** Reviewer mode "pause verdicts" (FR-24): results stay descriptive, with no label, tier or confidence. */
 export function applyModes(a: Assessment, modes: { pauseVerdicts: boolean }): Assessment & { paused?: boolean } {
   if (!modes.pauseVerdicts || a.state !== 'verdict') return a
@@ -27,7 +30,7 @@ export function applyModes(a: Assessment, modes: { pauseVerdicts: boolean }): As
     tierName: 'Descriptive',
     confidence: undefined,
     confidenceReasons: [],
-    stateLabel: 'Verdicts paused by reviewers',
+    stateLabel: PAUSED_STATE_LABEL,
     direction: 'no verdict',
     lines: a.lines.map((l) => ({ ...l, meaningful: false, direction: 'no meaningful change', matchedSimilarTeams: false, matchedBroaderTrend: false })),
     nextStep: 'Continue; reviewers have paused verdicts',
@@ -147,11 +150,9 @@ export function readRoutes(s: Services) {
     const user = userOf(req)
     const engine = await s.data.engine()
     const scope = await s.scope(user)
+    // Follow-through only, with no verdict count, so nothing here changes while reviewers pause verdicts (api-1).
+    if (user.role === 'leader') return void res.json({ kind: 'units', ...leaderDashboard(engine, scope.unitIds) })
     const modes = await modesOf(s)
-    if (user.role === 'leader') {
-      const l = leaderDashboard(engine, scope.unitIds)
-      return void res.json({ kind: 'units', ...l, units: modes.pauseVerdicts ? l.units.map((u) => ({ ...u, improvementTeams: null })) : l.units })
-    }
     const d = dashboard(engine, scope.teamIds, user.role === 'hrbp')
     // Home's Start here card leads with a verdict, so it waits while reviewers pause verdicts (FR-24).
     if (!modes.pauseVerdicts) return void res.json({ kind: 'teams', ...d, startHere: startHere(engine, scope.teamIds) })
@@ -161,7 +162,7 @@ export function readRoutes(s: Services) {
       startHere: null,
       kpis: { ...d.kpis, verdicts: null, improvements: null },
       recent: d.recent.map((x) => ({ ...x, assessment: applyModes(x.assessment, modes) })),
-      rows: d.rows.map((row) => ({ ...row, latest: row.latest && { ...row.latest, label: null, tier: row.latest.state === 'verdict' ? 1 : row.latest.tier, stateLabel: row.latest.state === 'verdict' ? 'Verdicts paused by reviewers' : row.latest.stateLabel } })),
+      rows: d.rows.map((row) => ({ ...row, latest: row.latest && { ...row.latest, label: null, tier: row.latest.state === 'verdict' ? 1 : row.latest.tier, stateLabel: row.latest.state === 'verdict' ? PAUSED_STATE_LABEL : row.latest.stateLabel } })),
     })
   })
 
@@ -245,15 +246,17 @@ export function readRoutes(s: Services) {
       }
     }
     const active = db.filter((c) => byIv.get(c.interventionId)!.checkInsOpen)
+    const recordedAll = db.filter((c) => c.recordedDate && c.recordedDate <= engine.currentDate)
     res.json({
       currentDate: engine.currentDate,
       reviewQuestions: REVIEW_QUESTIONS,
       due: active.filter((c) => !(c.recordedDate && c.recordedDate <= engine.currentDate) && c.dueDate <= addDays(engine.currentDate, 14)).map(dto),
-      history: db
-        .filter((c) => c.recordedDate && c.recordedDate <= engine.currentDate)
+      history: recordedAll
         .sort((a, b) => b.recordedDate!.localeCompare(a.recordedDate!))
         .slice(0, 40)
         .map(dto),
+      // Every check-in recorded on the user's teams: the history holds only the newest 40, and its note gives the total (log-2).
+      historyTotal: recordedAll.length,
     })
   })
 

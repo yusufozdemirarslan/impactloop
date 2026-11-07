@@ -72,8 +72,22 @@ export async function checkBundle(s: Services, dir: string, quarterId: string) {
   return { results: [...results.values()], tables }
 }
 
-export async function addNextQuarter(s: Services, userId: number, dirOverride?: string) {
+/**
+ * Said when the quarter an add names is no longer the next one, or another add loaded it meanwhile (govern-2), in D97's
+ * words for a stale tab.
+ */
+export const QUARTER_CHANGED = 'The quarterly data changed meanwhile, in another tab or by someone else. Reload the page to see it as it is now.'
+
+/** Thrown inside the load's transaction when another add has claimed the quarter first, which undoes the load. */
+class QuarterTaken extends Error {}
+
+/**
+ * Loads the next prepared quarter. `expected` is the quarter the confirmation named (govern-2): when it is no longer the
+ * next one, nothing is loaded. Without it, whatever quarter is next is loaded, as the scripts and tests ask.
+ */
+export async function addNextQuarter(s: Services, userId: number, dirOverride?: string, expected?: string) {
   const next = await nextPreparedQuarter(s)
+  if (expected !== undefined && next?.id !== expected) return { ok: false as const, status: 409, error: QUARTER_CHANGED }
   if (!next) return { ok: false as const, status: 409, error: 'There is no prepared quarter left to add.' }
   const dir = dirOverride ?? join(BUNDLE_DIR, next.id)
   const { results, tables } = await checkBundle(s, dir, next.id)
@@ -81,22 +95,34 @@ export async function addNextQuarter(s: Services, userId: number, dirOverride?: 
   // Administration's load history shows each load on the app's clock (UX-04): a rejected load leaves the date where it
   // is, an added quarter is stamped on the date it moves to.
   if (failed.length || !tables) {
+    // An add that loaded this quarter while its bundle was checked fails the order check here; that is no rejection of the
+    // bundle, so none is recorded (govern-2).
+    if (await s.db.quarter.count({ where: { id: next.id, loaded: true } })) return { ok: false as const, status: 409, error: QUARTER_CHANGED }
     await s.db.dataLoad.create({ data: { quarterId: next.id, action: 'add', status: 'rejected', checks: JSON.stringify(results), errors: failed.flatMap((f) => f.errors).join('\n'), userId, createdAt: await appNow(s.db) } })
     return { ok: false as const, status: 422, error: `${next.label} was not loaded. Fix the problems below and try again.`, checks: results }
   }
   const q = quarterById(next.id)!
   const loadedAt = onAppDate(q.arrives)
-  await s.db.$transaction(async (tx) => {
-    await tx.teamWeek.createMany({ data: tables.team_weeks.rows.map(weekRecord) })
-    await tx.teamQuarter.createMany({ data: tables.team_quarter_surveys.rows.map(surveyRecord) as never })
-    for (const r of tables.check_ins.rows) {
-      if (!r.recorded_date) continue
-      await tx.checkIn.updateMany({ where: { interventionId: r.intervention_id, dueDate: r.due_date, recordedDate: null }, data: { recordedDate: r.recorded_date, response: r.response || null } })
-    }
-    await tx.quarter.update({ where: { id: next.id }, data: { loaded: true, loadedAt } })
-    await tx.appState.update({ where: { id: 1 }, data: { loadedThrough: next.id, currentDate: q.arrives, dataRevision: { increment: 1 } } })
-    await tx.dataLoad.create({ data: { quarterId: next.id, action: 'add', status: 'loaded', checks: JSON.stringify(results), userId, createdAt: loadedAt } })
-  })
+  try {
+    await s.db.$transaction(async (tx) => {
+      // The first write decides, never the read above: of two adds of one quarter sent at once, only one finds it not yet
+      // loaded; the other waits for it, then finds the quarter loaded and loads nothing (govern-2).
+      const claimed = await tx.quarter.updateMany({ where: { id: next.id, loaded: false }, data: { loaded: true, loadedAt } })
+      if (!claimed.count) throw new QuarterTaken()
+      await tx.teamWeek.createMany({ data: tables.team_weeks.rows.map(weekRecord) })
+      await tx.teamQuarter.createMany({ data: tables.team_quarter_surveys.rows.map(surveyRecord) as never })
+      for (const r of tables.check_ins.rows) {
+        if (!r.recorded_date) continue
+        await tx.checkIn.updateMany({ where: { interventionId: r.intervention_id, dueDate: r.due_date, recordedDate: null }, data: { recordedDate: r.recorded_date, response: r.response || null } })
+      }
+      await tx.appState.update({ where: { id: 1 }, data: { loadedThrough: next.id, currentDate: q.arrives, dataRevision: { increment: 1 } } })
+      await tx.dataLoad.create({ data: { quarterId: next.id, action: 'add', status: 'loaded', checks: JSON.stringify(results), userId, createdAt: loadedAt } })
+    })
+  } catch (e) {
+    // A quarter's weeks already stored (P2002) mean another add got there first, as the claim does.
+    if (e instanceof QuarterTaken || (e as { code?: string }).code === 'P2002') return { ok: false as const, status: 409, error: QUARTER_CHANGED }
+    throw e
+  }
   await s.notifyEveryone('quarter', `${q.label} results arrived. Every intervention was reassessed; check-ins due now count as on time if recorded before the next quarter is added.`)
   await s.audit(userId, 'add quarter', next.id)
   return { ok: true as const, quarter: next.id, label: q.label, currentDate: q.arrives, checks: results }

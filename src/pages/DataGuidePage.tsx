@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, EyeOff } from 'lucide-react'
 import { measureMeta, WORK_ROLES, type DataGuideDto, type FirstRunStep, type MetaDto, type SuccessMetricsDto, type WorkRole } from '../types'
 import { useApi } from '../lib/api'
 import { andList, formatChange, formatDate, formatRange, midSentence, plural, quarterLabel } from '../lib/format'
+import { evaluationFacts, SAID_ELSEWHERE, type EvaluationFacts } from '../lib/testReports'
 import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
 import { Card, CardHeader, Chip, Container, cx, PageHeader, ScrollRegion, tabPanelProps, Tabs } from '../components/ui/primitives'
@@ -155,8 +156,6 @@ function levelsByMeasure(levels: Record<string, number>) {
 const LOGGED_DURING_USE = /logged (during|while)/i
 /** PRD Section 8 wording for the FR-26 statement, shown in place of the ground truth's paraphrase. */
 const LOGGED_DURING_USE_NOTE = 'Interventions logged during use show no planted effect and affect no playbook, summary, or comparison group.'
-/** The page header and the footer already say all data is synthetic, so that limitation is not repeated here. */
-const SAID_ELSEWHERE = /^all data\b[^.]*\bsynthetic\b/i
 
 function Organization({ truth, contract, meta }: { truth: Truth; contract: Contract; meta: MetaDto }) {
   const lines: { key: string; text: ReactNode }[] = []
@@ -609,7 +608,10 @@ function Reports({ reports, falseStart }: { reports: Report[]; falseStart: Truth
 }
 
 function ReportRow({ r, open }: { r: Report; open: boolean }) {
-  const facts = reportFacts(r.summary ?? {})
+  const summary = r.summary ?? {}
+  // The evaluation suite's report reads target by target (teams-1); a report of any other shape, as figures.
+  const evaluation = evaluationFacts(summary)
+  const facts = reportFacts(summary)
   return (
     <Disclosure
       open={open}
@@ -624,21 +626,80 @@ function ReportRow({ r, open }: { r: Report; open: boolean }) {
         </span>
       }
     >
-      {facts.headline && <p className="mb-3 max-w-3xl text-sm leading-relaxed text-ink">{facts.headline}</p>}
-      {facts.rows.length ? (
-        <dl className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-          {facts.rows.map((row) => (
-            <div key={row.label} className="flex items-baseline justify-between gap-4 border-b border-line py-2 text-sm">
-              <dt className="text-ink-soft">{row.label}</dt>
-              <dd className="tabular text-right font-semibold text-ink">{row.value}</dd>
-            </div>
-          ))}
-        </dl>
+      {evaluation ? (
+        <EvaluationReport e={evaluation} seconds={summary.durationSeconds} />
       ) : (
-        !facts.headline && <p className="text-sm text-ink-soft">This report has no summary figures.</p>
+        <>
+          {facts.headline && <p className="mb-3 max-w-3xl text-sm leading-relaxed text-ink">{facts.headline}</p>}
+          {facts.rows.length ? (
+            <dl className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+              {facts.rows.map((row) => (
+                <div key={row.label} className="flex items-baseline justify-between gap-4 border-b border-line py-2 text-sm">
+                  <dt className="text-ink-soft">{row.label}</dt>
+                  <dd className="tabular text-right font-semibold text-ink">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            !facts.headline && <p className="text-sm text-ink-soft">This report has no summary figures.</p>
+          )}
+          {facts.more > 0 && <p className="mt-2 text-xs text-muted">{facts.more} more figures are in the full report.</p>}
+        </>
       )}
-      {facts.more > 0 && <p className="mt-2 text-xs text-muted">{facts.more} more figures are in the full report.</p>}
     </Disclosure>
+  )
+}
+
+/** One row of an evaluation report: a long name wraps, and its value then keeps to the right on the line below it (320 px). */
+const EVALUATION_ROW = 'flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-line py-2 text-sm'
+
+/**
+ * The evaluation suite's report (FR-25, teams-1): its duration, every target with its value and result, the routing and
+ * answer-check counts and the test questions it missed, then what was not met and its limitations, all in one column.
+ */
+function EvaluationReport({ e, seconds }: { e: EvaluationFacts; seconds: unknown }) {
+  const row = (label: string, value: string) => (
+    <div className={EVALUATION_ROW}>
+      <dt className="min-w-0 text-ink-soft">{label}</dt>
+      <dd className="tabular ml-auto text-right font-semibold text-ink">{value}</dd>
+    </div>
+  )
+  return (
+    <>
+      <dl className="max-w-3xl">
+        {typeof seconds === 'number' && row('Duration', duration(seconds))}
+        {e.targets.map((t) => (
+          <div key={t.name} className={EVALUATION_ROW}>
+            <dt className="min-w-0 text-ink-soft">{t.name}</dt>
+            <dd className="ml-auto flex items-baseline gap-2">
+              <span className="tabular font-semibold text-ink">{t.value}</span>
+              <PassChip passed={t.passed} />
+            </dd>
+          </div>
+        ))}
+        {e.routing && row('Routing questions by answer type', e.routing)}
+        {e.answerCheck && row('Answer check', e.answerCheck)}
+        <div className={EVALUATION_ROW}>
+          <dt className="min-w-0 text-ink-soft">Missed test questions</dt>
+          <dd className="tabular ml-auto font-semibold text-ink">{e.missed.length || 'None'}</dd>
+          {e.missed.length > 0 && (
+            <dd className="basis-full">
+              <ul className="list-disc space-y-1 pl-5 leading-relaxed text-ink-soft">
+                {e.missed.map((m, i) => (
+                  <li key={i}>{m}</li>
+                ))}
+              </ul>
+            </dd>
+          )}
+        </div>
+      </dl>
+      {e.notMet.map((s) => (
+        <p key={s} className="mt-3 max-w-3xl text-sm leading-relaxed text-ink">
+          {s}
+        </p>
+      ))}
+      {e.limitations.length > 0 && <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted">Limitations: {e.limitations.join(' ')}</p>}
+    </>
   )
 }
 

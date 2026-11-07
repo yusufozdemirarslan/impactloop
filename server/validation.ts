@@ -22,6 +22,11 @@ const FIELD: Record<string, string> = {
 
 const TECHNICAL = /^(Invalid|Too (small|big)|Expected|Required|Unrecognized)/i
 
+/** PostgreSQL integer columns hold ids up to 2147483647; a larger one in an address finds nothing (404), never a 500. */
+export const MAX_ROW_ID = 2_147_483_647
+/** Whether `n` can be a row id: a whole number from 1 to MAX_ROW_ID. */
+export const isRowId = (n: number) => Number.isInteger(n) && n >= 1 && n <= MAX_ROW_ID
+
 /** The first problem in plain words: a message written for the rule, else one for the field, else the fallback. */
 export function plainError(error: ZodError, fallback: string, fields: Record<string, string> = {}) {
   const issue = error.issues[0]

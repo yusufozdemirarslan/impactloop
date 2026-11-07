@@ -758,7 +758,9 @@ function LoggedPanel({ logged, teams, onAnother, titleRef }: { logged: Logged; t
       <ul className="mt-6 divide-y divide-line border-y border-line">
         {rows.map((c) => (
           <li key={c.id} className="py-3">
-            <TextLink to={`/interventions/${c.id}`} className="break-words">
+            {/* Breaks inside a word only when the word alone is wider than the card, as a long one-word "Other" name on a
+                phone: an inline-block's width never drops below its longest word otherwise (log-4). */}
+            <TextLink to={`/interventions/${c.id}`} className="wrap-anywhere">
               {teamName(c.teamId)} · {typeLabel}
             </TextLink>
           </li>

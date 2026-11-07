@@ -87,7 +87,10 @@ export interface CheckInsDto {
   currentDate: string
   reviewQuestions: string[]
   due: CheckInRowDto[]
+  /** The newest 40 check-ins recorded on the user's teams, newest first. */
   history: CheckInRowDto[]
+  /** How many check-ins are recorded on the user's teams in all, so the history can say how many it leaves out (log-2). */
+  historyTotal: number
 }
 
 export interface PlaybookDto {
@@ -134,8 +137,11 @@ export interface SummaryDto {
 }
 
 export interface SummariesDto {
+  /** Empty while reviewers pause verdicts (govern-1). */
   summaries: SummaryDto[]
   quarters: { id: string; label: string }[]
+  /** Reviewers have paused verdicts: summaries are held back, and opening, editing, approving or downloading one answers 409 (FR-24, govern-1). */
+  paused: boolean
 }
 
 export interface AnswerVerdict {

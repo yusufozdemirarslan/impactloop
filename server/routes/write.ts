@@ -13,7 +13,7 @@ import type { Services } from '../services'
 import { userOf } from '../services'
 import { onAppDate } from '../services/clock'
 import { changeSession, deviceOf, recordMetric } from '../services/metrics'
-import { plainError } from '../validation'
+import { isRowId, plainError } from '../validation'
 import { scopedIntervention, teamInScope } from './read'
 
 const focusItem = z.enum(ITEM_IDS.filter((i) => i !== 'Q00') as [string, ...string[]])
@@ -162,7 +162,11 @@ export function writeRoutes(s: Services) {
       try {
         created = await s.db.$transaction(async (tx) => {
           // One intervention per team, type, start, focus item and outcome: a double submit or a second entry for the same plan is refused.
-          const same = await tx.intervention.findFirst({ where: { teamId: { in: b.teamIds }, type: b.type, otherName: b.type === 'Other' ? b.otherName! : null, startDate: b.startDate, focusItem: b.focusItem, outcome: b.outcome, stoppedDate: null }, orderBy: [{ teamId: 'asc' }, { id: 'asc' }] })
+          // An "Other" entry's name is the same plan whatever its case or spacing, as menu option names are (log-3); names
+          // stay stored as typed. Menu types have no name. The first match by team and id is the one named (D153).
+          const nameKey = (n: string | null) => (n ?? '').toLowerCase().replace(/ +/g, ' ')
+          const candidates = await tx.intervention.findMany({ where: { teamId: { in: b.teamIds }, type: b.type, startDate: b.startDate, focusItem: b.focusItem, outcome: b.outcome, stoppedDate: null }, orderBy: [{ teamId: 'asc' }, { id: 'asc' }] })
+          const same = candidates.find((x) => b.type !== 'Other' || nameKey(x.otherName) === nameKey(b.otherName!))
           if (same) throw new Duplicate(same.id, same.teamId)
           const max = Math.max(1100, ...(await tx.intervention.findMany({ select: { id: true } })).map((x) => Number(x.id.slice(3))))
           const out: typeof created = []
@@ -252,29 +256,43 @@ export function writeRoutes(s: Services) {
       changes.push({ field, oldValue: String(iv[field as keyof typeof iv]), newValue: String(next), affectsAssessment: affects })
     }
     if (!changes.length) return void res.json({ changed: 0 })
+    // A result that is not reportable shows no measures, exploratory ones included (engine.ts), and a locked correction
+    // never changes what is assessed, so it stays not reportable: its note promises no exploratory measures (D178).
+    const measureKept = locked && changes.some((c) => c.field === 'focusItem' || c.field === 'outcome')
+    const showsExploratory = measureKept && (await s.data.engine()).assess(iv.id).state !== 'not-reportable'
     // The change history shows its dates beside the app's date, so each step is stamped on the app's clock (UX-04).
     const changedAt = onAppDate(st.currentDate)
     await s.db.$transaction(async (tx) => {
       await tx.intervention.update({ where: { id: iv.id }, data })
       await tx.interventionChange.createMany({ data: changes.map((c) => ({ interventionId: iv.id, changedById: user.id, kind: 'correct', changedAt, ...c })) })
-      // The schedule follows the start date that is assessed, so a correction after the lock never moves it (FR-03).
+      // A correction re-plans only check-ins not yet due: those due before the app's date stay as they are, recorded,
+      // late or missed (FR-03), and the new schedule starts no earlier than that date, so a correction never makes a
+      // check-in overdue at once (home-1). It still follows the start date that is assessed, so a correction after the
+      // lock never moves it.
       if (b.checkInWeeks !== undefined || (b.startDate !== undefined && !locked)) {
         const loaded = new Set((await tx.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
-        const recorded = await tx.checkIn.findMany({ where: { interventionId: iv.id, recordedDate: { not: null } }, orderBy: { number: 'asc' } })
-        await tx.checkIn.deleteMany({ where: { interventionId: iv.id, recordedDate: null } })
-        const lastDone = recorded[recorded.length - 1]
+        await tx.checkIn.deleteMany({ where: { interventionId: iv.id, recordedDate: null, dueDate: { gte: st.currentDate } } })
+        const kept = await tx.checkIn.findMany({ where: { interventionId: iv.id }, select: { number: true, dueDate: true } })
+        const lastDue = kept.reduce((last, c) => (c.dueDate > last ? c.dueDate : last), '')
+        const lastNumber = Math.max(0, ...kept.map((c) => c.number))
         const scheduleStart = locked ? iv.assessedStartDate : (b.startDate ?? iv.startDate)
-        const dues = checkInSchedule(scheduleStart, iv.loggedDate, b.checkInWeeks ?? iv.checkInWeeks, loaded).filter((d) => !lastDone || d > lastDone.dueDate)
-        await tx.checkIn.createMany({ data: dues.map((dueDate, k) => ({ interventionId: iv.id, number: (lastDone?.number ?? 0) + k + 1, dueDate })) })
+        const dues = checkInSchedule(scheduleStart, iv.loggedDate, b.checkInWeeks ?? iv.checkInWeeks, loaded).filter((d) => d >= st.currentDate && d > lastDue)
+        await tx.checkIn.createMany({ data: dues.map((dueDate, k) => ({ interventionId: iv.id, number: lastNumber + k + 1, dueDate })) })
       }
       await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
     })
     await s.audit(user.id, 'correct intervention', iv.id, changes)
+    // The note names only what the assessment keeps (a check-in interval, owner or name is never assessed), and promises
+    // exploratory measures only for a focus item or outcome, the only changes shown as exploratory (client-a-5, FR-03).
+    // It names the assessed value, which an earlier locked correction may have left behind, and a change back to that
+    // value keeps nothing apart from the entry (client-a-5 check).
+    const assessed: Record<string, string> = { focusItem: iv.assessedFocusItem, outcome: iv.assessedOutcome, startDate: iv.assessedStartDate }
+    const notAssessed = changes.filter((c) => !c.affectsAssessment && ['focusItem', 'outcome', 'startDate'].includes(c.field) && c.newValue !== assessed[c.field])
     res.json({
       changed: changes.length,
       locked,
-      note: locked && changes.some((c) => ['focusItem', 'outcome', 'startDate'].includes(c.field))
-        ? `Logged more than ${LOCK_DAYS} days ago, so the assessment still uses the original ${changes.filter((c) => !c.affectsAssessment && c.field !== 'owner').map((c) => (c.field === 'focusItem' || c.field === 'outcome' ? measureName(String(c.oldValue)) : 'start date')).join(' and ')}; the new measures appear as exploratory.`
+      note: locked && notAssessed.length
+        ? `Logged more than ${LOCK_DAYS} days ago, so the assessment still uses the original ${notAssessed.map((c) => (c.field === 'startDate' ? 'start date' : measureName(assessed[c.field]))).join(' and ')}${showsExploratory && notAssessed.some((c) => c.field !== 'startDate') ? '; the new measures appear as exploratory' : ''}.`
         : null,
     })
   })
@@ -285,7 +303,15 @@ export function writeRoutes(s: Services) {
     if (!iv) return
     if (iv.stoppedDate) return void res.status(409).json({ error: 'This intervention is already stopped.' })
     const st = await s.data.state()
-    const date = typeof req.body?.stoppedDate === 'string' && isIsoDate(req.body.stoppedDate) ? req.body.stoppedDate : st.currentDate
+    // Check-ins end at a stop or when the final verdict's quarter arrives, whichever comes first (FR-03, D22), as the
+    // check-in routes check: a later stop would take back a final verdict and change other results (home-4).
+    const engine = await s.data.engine()
+    const raw = engine.interventions.get(iv.id)
+    if (raw && engine.endDate(raw) <= st.currentDate) return void res.status(409).json({ error: 'Check-ins ended when the fourth after quarter arrived, so this intervention can no longer be stopped.' })
+    // No date means today; a date that is sent but cannot be read is refused, never taken as today (api-8).
+    const sent = req.body?.stoppedDate
+    if (sent !== undefined && sent !== null && !isIsoDate(sent)) return void res.status(400).json({ error: 'Choose a stop date.' })
+    const date: string = typeof sent === 'string' ? sent : st.currentDate
     if (date > st.currentDate || date < iv.startDate) return void res.status(400).json({ error: 'The stop date must be between the start date and today.' })
     await s.db.$transaction(async (tx) => {
       await tx.intervention.update({ where: { id: iv.id }, data: { stoppedDate: date } })
@@ -370,7 +396,7 @@ export function writeRoutes(s: Services) {
     const id = Number(req.params.id)
     const response = req.body?.response
     if (!CHECK_IN_RESPONSES.includes(response)) return void res.status(400).json({ error: 'Choose Done as planned, Partly done or Not done.' })
-    const c = Number.isInteger(id) ? await s.db.checkIn.findUnique({ where: { id }, include: { intervention: { include: { team: true } } } }) : null
+    const c = isRowId(id) ? await s.db.checkIn.findUnique({ where: { id }, include: { intervention: { include: { team: true } } } }) : null
     if (!c) return void res.status(404).json({ error: 'No check-in with that id.' })
     if (!(await teamInScope(s, user, c.intervention.teamId))) return void res.status(403).json({ error: 'This check-in is outside your teams.' })
     const st = await s.data.state()
@@ -399,7 +425,7 @@ export function writeRoutes(s: Services) {
   r.post('/check-ins/:id/undo', work, async (req, res) => {
     const user = userOf(req)
     const id = Number(req.params.id)
-    const c = Number.isInteger(id) ? await s.db.checkIn.findUnique({ where: { id }, include: { intervention: { include: { team: true } } } }) : null
+    const c = isRowId(id) ? await s.db.checkIn.findUnique({ where: { id }, include: { intervention: { include: { team: true } } } }) : null
     if (!c) return void res.status(404).json({ error: 'No check-in with that id.' })
     if (!(await teamInScope(s, user, c.intervention.teamId))) return void res.status(403).json({ error: 'This check-in is outside your teams.' })
     const st = await s.data.state()
@@ -447,7 +473,7 @@ export function writeRoutes(s: Services) {
 
   r.patch('/menu/:id', requireRole('hrbp'), async (req, res) => {
     const id = Number(req.params.id)
-    const existing = Number.isInteger(id) ? await s.db.menuOption.findUnique({ where: { id } }) : null
+    const existing = isRowId(id) ? await s.db.menuOption.findUnique({ where: { id } }) : null
     if (!existing) return void res.status(404).json({ error: 'No menu option with that id.' })
     // `from`: the fields a change edits as the screen showed them. A screen from before sends none, and its change is saved
     // over whatever the option holds.

@@ -15,6 +15,7 @@
       "Read(./design-review/gallup-ref/**)",
       "Read(./design-review/website/**)",
       "Read(./design-review/landing-research/**)",
+      "Read(./_cache/**)",
       "Read(./**/*.tsbuildinfo)",
       "Read(./**/*.min.js)",
       "Read(./**/*.min.css)",

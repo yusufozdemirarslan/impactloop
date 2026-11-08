@@ -103,7 +103,7 @@ const RESULT_TONES: [RegExp, 'brand' | 'neutral' | 'caution' | 'danger' | 'outli
 function ResultChip({ label }: { label: string }) {
   const tone = RESULT_TONES.find(([re]) => re.test(label))?.[1]
   return (
-    <Chip tone={tone ?? 'outline'} className="whitespace-normal!">
+    <Chip tone={tone ?? 'outline'} className="whitespace-normal! lg:whitespace-nowrap!">
       {label}
     </Chip>
   )
@@ -217,7 +217,7 @@ function Organization({ truth, contract, meta }: { truth: Truth; contract: Contr
   return (
     <Card className="p-6">
       <h2 className="font-serif text-xl leading-tight">The synthetic organization</h2>
-      <ul className="mt-3 text-sm leading-relaxed text-ink lg:columns-2 lg:gap-x-12">
+      <ul className="mt-3 text-sm leading-relaxed text-ink md:columns-2 md:gap-x-8 lg:gap-x-12">
         {lines.map((l) => (
           <li key={l.key} className="break-inside-avoid pb-2 last:pb-0">
             {l.text}
@@ -257,16 +257,19 @@ function PlantedResults({ truth }: { truth: Truth }) {
           <tbody className="block divide-y divide-line lg:table-row-group">
             {decisions.map((d) => (
               <tr key={d.decision} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-6 py-4 lg:table-row lg:p-0">
-                <td className="block basis-full font-semibold lg:table-cell lg:px-6 lg:py-3">{d.team}</td>
-                <td className="block basis-full text-ink-soft lg:table-cell lg:px-3 lg:py-3">{d.intervention}</td>
-                <td className="block lg:table-cell lg:px-3 lg:py-3">
+                <td className="block basis-full font-semibold sm:basis-auto lg:table-cell lg:whitespace-nowrap lg:px-6 lg:py-3">{d.team}</td>
+                <td className="block basis-full text-ink-soft sm:basis-0 sm:grow lg:table-cell lg:px-3 lg:py-3">{d.intervention}</td>
+                {/* At 1024 px and up the chip's column takes only the chip's width, so the columns that wrap (Intervention and Next
+                    step) share the rest. */}
+                <td className="block lg:table-cell lg:w-px lg:whitespace-nowrap lg:px-3 lg:py-3">
                   <ResultChip label={d.expected_verdict} />
                 </td>
-                <td className="block text-ink-soft lg:table-cell lg:px-3 lg:py-3">
+                {/* From 640 px to lg the tier takes a fixed width at the row's end, so the chips beside it line up. */}
+                <td className="block text-ink-soft sm:max-lg:min-w-28 lg:table-cell lg:whitespace-nowrap lg:px-3 lg:py-3">
                   Tier {d.expected_tier}
                   {d.expected_confidence ? ` · ${d.expected_confidence}` : ''}
                 </td>
-                <td className="block basis-full text-ink-soft lg:table-cell lg:px-6 lg:py-3">{d.expected_next_step}</td>
+                <td className="block basis-full text-pretty text-ink-soft lg:table-cell lg:px-6 lg:py-3">{d.expected_next_step}</td>
               </tr>
             ))}
           </tbody>
@@ -276,8 +279,11 @@ function PlantedResults({ truth }: { truth: Truth }) {
           <EmptyState title="No planted stories" text="The ground truth has no planted decisions. Regenerate the synthetic data to restore them." />
         </div>
       )}
+      {/* The measure goes on an inner block, so the rule above the note still spans the card. */}
       <p className="border-t border-line px-6 py-3 text-xs text-muted">
-        Intended results under {truth.generated_with.rules.toLowerCase()}. Planted sizes and the results after each added quarter are in the Planted stories tab.
+        <span className="block max-w-md">
+          Intended results under {truth.generated_with.rules.toLowerCase()}. Planted sizes and the results after each added quarter are in the Planted stories tab.
+        </span>
       </p>
     </Card>
   )
@@ -360,9 +366,9 @@ function StoryMetrics({ d }: { d: Decision }) {
         <thead className="border-b border-ink">
           <tr>
             <th className={th}>Metric</th>
-            <th className={th}>Approximate size</th>
-            <th className={th}>Likely range</th>
-            <th className={th}>Size to normal variation</th>
+            <th className={cx(th, 'text-right')}>Approximate size</th>
+            <th className={cx(th, 'text-right')}>Likely range</th>
+            <th className={cx(th, 'text-right')}>Size to normal variation</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
@@ -371,9 +377,9 @@ function StoryMetrics({ d }: { d: Decision }) {
             return (
               <tr key={m.metric}>
                 <td className={cx(td, 'font-semibold text-ink')}>{m.metric_name}</td>
-                <td className={cx(td, 'tabular text-ink')}>{m.approximate_size === null ? '—' : formatChange(m.approximate_size, decimals, unit)}</td>
-                <td className={cx(td, 'tabular text-ink-soft')}>{m.likely_range ? formatRange(m.likely_range[0], m.likely_range[1], decimals) : '—'}</td>
-                <td className={cx(td, 'tabular text-ink-soft')}>{m.size_to_variation_ratio === null ? '—' : `${m.size_to_variation_ratio.toFixed(1)}×`}</td>
+                <td className={cx(td, 'tabular text-right text-ink')}>{m.approximate_size === null ? '—' : formatChange(m.approximate_size, decimals, unit)}</td>
+                <td className={cx(td, 'tabular text-right text-ink-soft')}>{m.likely_range ? formatRange(m.likely_range[0], m.likely_range[1], decimals) : '—'}</td>
+                <td className={cx(td, 'tabular text-right text-ink-soft')}>{m.size_to_variation_ratio === null ? '—' : `${m.size_to_variation_ratio.toFixed(1)}×`}</td>
               </tr>
             )
           })}
@@ -578,9 +584,9 @@ function Reports({ reports, falseStart }: { reports: Report[]; falseStart: Truth
               <thead className="border-b border-ink">
                 <tr>
                   <th className={th}>Team size</th>
-                  <th className={th}>Assessed</th>
-                  <th className={th}>False improvements</th>
-                  <th className={th}>Rate</th>
+                  <th className={cx(th, 'text-right')}>Assessed</th>
+                  <th className={cx(th, 'text-right')}>False improvements</th>
+                  <th className={cx(th, 'text-right')}>Rate</th>
                   <th className={th}>Result</th>
                 </tr>
               </thead>
@@ -588,9 +594,9 @@ function Reports({ reports, falseStart }: { reports: Report[]; falseStart: Truth
                 {falseStart.groups.map((grp) => (
                   <tr key={grp.group}>
                     <td className={cx(td, 'font-semibold text-ink')}>{grp.group}</td>
-                    <td className={cx(td, 'tabular text-ink-soft')}>{grp.assessed}</td>
-                    <td className={cx(td, 'tabular text-ink-soft')}>{grp.improvements}</td>
-                    <td className={cx(td, 'tabular text-ink')}>{(grp.rate * 100).toFixed(1)}%</td>
+                    <td className={cx(td, 'tabular text-right text-ink-soft')}>{grp.assessed}</td>
+                    <td className={cx(td, 'tabular text-right text-ink-soft')}>{grp.improvements}</td>
+                    <td className={cx(td, 'tabular text-right text-ink')}>{(grp.rate * 100).toFixed(1)}%</td>
                     <td className={td}>
                       <PassChip passed={grp.passed} />
                     </td>

@@ -35,12 +35,10 @@ Branch `ui-polish-2026-11-07`, from `chore/token-optimization` at `d9f4ebd` (tag
 | 6 Fixes | done | global (rail, measures, loading skeleton, compact tile), shell, landing, every flagged screen; then a second batch from the code review and visual round 1 (below) |
 | 7 Verify | done | Session 2, 2026-11-07 to 08 (the owner's re-sent brief taken as the go-ahead): after shots at all four widths, one width at a time; code review (5 dimensions with verifiers) and three visual rounds (7, 7 and 4 reviewers with verifiers); every High and Medium fixed; final scores 8 or more on every dimension except those held by locked choices (AUDIT.md, Scores). Inventories and axe of all 200 shots identical to the untouched app |
 | 8 Final polish | done | web-design-guidelines review on the changed files (in the code review); one-word last lines, measures and consistency sweep (rounds 1 to 3); Lighthouse: mobile 95/100/100/100, desktop 100/100/100/100; landing pictures re-shot from the current app |
-| 9 Local production QA | **blocked on the last run** | `design-review/QA.md`: tsc, content check, build, unit 450, integration 609 pass on the final code; crawl clean (84 screens, 130 toggles, 189 links, 29 assets); end-to-end 323/323 and parity 102/102 passed on the round-2 state, but the final `npm test` lost its browser steps to low memory (0xC0000142), and Claude Code then reaped it. Waiting for the owner's OK to rerun |
-| 10 Vercel | not started | logged in (CLI 65.12.1), project linked; every variable the code reads is already set in Vercel, none to add. Needs: final `npm test` green, then commits, then preview and production deploys |
-| Report | | |
+| 9 Local production QA | done | `QA.md`: on the final code, type check, content check, build, unit 450, integration 609, end-to-end 323 and parity 102 pass (only "Live model" fails, by design, with the model blocked). The crawl was clean. The pinned-column test was proven with a switch-off run. One rerun waited for the owner's OK after a low-memory stop |
+| 10 Vercel | done | 2026-11-08: preview `dpl_5ZqLSNBCBG773D4G57nT1AVa9WiK` (behind Vercel's login; health and landing 200 through `vercel curl`); production `dpl_79HZZ4yxdbpRqg7y2PjKXF8Cn9ju` on https://impactloop-app.vercel.app from `30c724d`; production check 26 of 26 plus one real question; landing smoke 25 of 25; no error logs or 5xx. No variable added. Rollback steps in ROLLBACK.md |
+| Report | done | `REPORT.md` |
 
-## Next steps (to resume)
+## Left for the owner
 
-1. With the owner's OK and at least 4 GB free, close other apps if needed, then run `AZURE_OPENAI_ENDPOINT=http://127.0.0.1:9 npm test` (only "Live model" may fail).
-2. Commit in groups: shared components and shell, then each screen, then landing (page, pictures, `scripts/landing-shots.ts`), then tests, then docs. No parity re-record is needed: records are unchanged.
-3. Phase 10: `npx vercel deploy` (preview), then `npx vercel deploy --prod --yes`; production check on https://impactloop-app.vercel.app (read-only, demo account, at most one real question); `vercel inspect` and `vercel logs`; Vercel steps in ROLLBACK.md; REPORT.md.
+See REPORT.md, "Your next steps": merging, the Vercel bypass secret `vercel curl` added, the deferred items, and the stray `probe` project.

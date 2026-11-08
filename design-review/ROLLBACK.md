@@ -27,7 +27,14 @@ git revert <commit>
 
 A reverted commit that changed a screen's parity records needs its records commit (`test(parity): re-record ...`) reverted with it.
 
-The Vercel steps for this pass's deployment are in the section below once it is deployed.
+**Vercel.** The pass went live on November 8, 2026 as deployment `dpl_79HZZ4yxdbpRqg7y2PjKXF8Cn9ju` (https://impactloop-app.vercel.app). Built from commit `30c724d` with no migration, by CLI deploy: the project has no Git connection, so no push redeploys anything. The previous production deployment is `dpl_7Kof1ejKND2kAe1dktRwmmSZpxTA` (branch `qa-fixes` at `7e7e842`).
+
+```bash
+npx vercel rollback                    # restores the previous production deployment
+npx vercel promote <deployment-url>    # after a rollback, new deploys stay out of production until one is promoted
+```
+
+After `vercel rollback`, Vercel stops assigning the production domain to new deployments automatically. The next `vercel deploy --prod` builds but does not go live until `npx vercel promote <its URL>` runs.
 
 ## Rolling back the Gallup UI redesign
 

@@ -32,9 +32,15 @@ Branch `ui-polish-2026-11-07`, from `chore/token-optimization` at `d9f4ebd` (tag
 | 3 Safety net | done | already in place: every e2e and parity test fails on a console error, page error, failed request or 4xx/5xx (`tests/e2e/fixtures.ts`); parity holds ARIA snapshots, control inventories and axe for all 44 screens at 1440 and 390; Ask replays stored answers, so no test calls the model. Added: inventories and axe at 1024 and 768 through `design:shoot --inventory`, compared before and after |
 | 4 References | done | hero: Attio (supahero.io); header: Tabs (navbar.gallery, Simple). `refs/REFERENCES.md` |
 | 5 Audit | done | four blind design reviews (A) and the detector (B) over 50 shots × 4 widths; `AUDIT.md` lists every finding, fix and status |
-| 6 Fixes | done, uncommitted | global (rail, measures, loading skeleton, compact tile), shell, landing, every flagged screen; typecheck, content lint and 450 unit tests pass |
-| 7 Verify | **blocked** | the after-shot run was reaped for low memory on 2026-11-07 at about 20:40 (Chromium crashed: "Target crashed"); 390 and 768 finished and were reviewed; 1024 and 1440 still to shoot; inventory diff, parity, `npm test` not yet run. Waiting for the owner's OK to rerun browser work (the reap rule) |
-| 8 Final polish | | |
-| 9 Local production QA | | |
-| 10 Vercel | | |
+| 6 Fixes | done | global (rail, measures, loading skeleton, compact tile), shell, landing, every flagged screen; then a second batch from the code review and visual round 1 (below) |
+| 7 Verify | done | Session 2, 2026-11-07 to 08 (the owner's re-sent brief taken as the go-ahead): after shots at all four widths, one width at a time; code review (5 dimensions with verifiers) and three visual rounds (7, 7 and 4 reviewers with verifiers); every High and Medium fixed; final scores 8 or more on every dimension except those held by locked choices (AUDIT.md, Scores). Inventories and axe of all 200 shots identical to the untouched app |
+| 8 Final polish | done | web-design-guidelines review on the changed files (in the code review); one-word last lines, measures and consistency sweep (rounds 1 to 3); Lighthouse: mobile 95/100/100/100, desktop 100/100/100/100; landing pictures re-shot from the current app |
+| 9 Local production QA | **blocked on the last run** | `design-review/QA.md`: tsc, content check, build, unit 450, integration 609 pass on the final code; crawl clean (84 screens, 130 toggles, 189 links, 29 assets); end-to-end 323/323 and parity 102/102 passed on the round-2 state, but the final `npm test` lost its browser steps to low memory (0xC0000142), and Claude Code then reaped it. Waiting for the owner's OK to rerun |
+| 10 Vercel | not started | logged in (CLI 65.12.1), project linked; every variable the code reads is already set in Vercel, none to add. Needs: final `npm test` green, then commits, then preview and production deploys |
 | Report | | |
+
+## Next steps (to resume)
+
+1. With the owner's OK and at least 4 GB free, close other apps if needed, then run `AZURE_OPENAI_ENDPOINT=http://127.0.0.1:9 npm test` (only "Live model" may fail).
+2. Commit in groups: shared components and shell, then each screen, then landing (page, pictures, `scripts/landing-shots.ts`), then tests, then docs. No parity re-record is needed: records are unchanged.
+3. Phase 10: `npx vercel deploy` (preview), then `npx vercel deploy --prod --yes`; production check on https://impactloop-app.vercel.app (read-only, demo account, at most one real question); `vercel inspect` and `vercel logs`; Vercel steps in ROLLBACK.md; REPORT.md.

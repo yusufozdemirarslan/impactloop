@@ -62,7 +62,8 @@ ImpactLoop keeps Gallup's design language (type, sizes, spacing, components, str
 - **Shape and depth:** `rounded-sm` (2 px) for controls and chips. Cards are square. `shadow-pop` only on the sticky nav, menus and popovers, and `shadow-float` only on the small Ask window (D168), both in the brand's ink through `--il-text-rgb` (no `rgba(0, 0, 0, …)`: `tests/unit/brand.test.ts` refuses any rgb() or hsl() literal outside the token files, D169). `shadow-edge-l` and `shadow-edge-r` are the hairline edges of table columns pinned on phones (a sticky cell's own border does not move with it).
 - **Tracking:** `tracking-kicker` (0.1em), for capitals only.
 - **Leading and rules:** `leading-display` (1.1) for page titles and display figures; Gallup's 3 px rules are `border-l-3`, `border-t-3` and `border-b-3`; `highlight` is the pale teal band (`brand-tint`) under key figures. Never write `[3px]`-style arbitrary values for these.
-- **Layout:** `max-w-page` 1232 px; 52 px nav; 4 px spacing grid.
+- **Layout:** `max-w-page` 1232 px; 52 px nav; 4 px spacing grid; a side column takes `RAIL_GRID` (`primitives.tsx`: 320 px from lg, 380 px from xl), never its own width, except Playbook's 420 px chart column, Check-ins' 400 px History column from xl, and Menu's rail from xl only (D184).
+- **Measure:** ledes `max-w-2xl text-balance`, 16 px reading paragraphs and 14 px notes `max-w-xl`, 12 px notes `max-w-md`, paragraphs `text-pretty` (D184).
 
 ## 3. Component recipes
 

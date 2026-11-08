@@ -112,7 +112,7 @@ These rules apply to type throughout:
 - Headings `h1` to `h3` are serif at weight 600, with balanced line breaks. Page titles and display figures use `leading-display` (1.1). Reading text of 18 px and up may be light (300), as on Gallup. Interface text is 400 to 600.
 - Numbers in tables and lists use the sans with `tabular-nums`. Display numbers are serif, at 600.
 - Kickers are `text-2xs`, weight 600, `tracking-kicker` (0.1em), in capitals.
-- Keep line length under about 80 characters (`max-w-3xl` for prose).
+- Keep line length under about 80 characters: page ledes (18 px) `max-w-2xl`, reading paragraphs at 16 px `max-w-xl`, quiet notes and empty states (14 px) `max-w-xl`, 12 px notes `max-w-md`, the footer statement `max-w-xl`, page ledes balanced from 640 px (`sm:text-balance`; on phones balancing leaves ragged lines), with `text-pretty` so no paragraph ends on one word (D184).
 
 ### Spacing, shape, depth, layout
 
@@ -122,6 +122,7 @@ These rules apply to type throughout:
 - **Edges:** `shadow-edge-l` and `shadow-edge-r` are inset 1 px `line` hairlines for table columns pinned on phones. A sticky cell's own border stays where the cell started, so the edge is drawn inside the cell.
 - **Rules and highlight:** Gallup's 3 px rules are `border-l-3`, `border-t-3` and `border-b-3`. `highlight` is the pale teal band (`brand-tint`) under the lower half of a key figure, one solid color, so every PDF viewer prints it as it is.
 - **Container:** `max-w-page` 1232 px, as on gallup.com. Side padding is 24 px, and none from 1280 px.
+- **Side column:** a screen with a main column and a side column uses `RAIL_GRID` (`primitives.tsx`): 320 px from lg and 380 px from xl, with a 32 px gap, so the column's edge stays put from screen to screen. Playbook's, which holds a chart, is 420 px; Check-ins' History column is 400 px and starts at xl, where its answer rows keep their width; Menu's side column starts at xl too (380 px), since its options table needs the full width at 1024 (D184).
 - **Header:** a 36 px utility bar (the demo bar, which the reader may hide, D167), then a 52 px nav, as on gallup.com. The page's scroll padding clears the sticky header, so a jump to a field or section lands below it; on phones it follows the header's measured height, which takes a second row where the actions wrap (below 352 px with Log, and below 304 px without). Its bottom padding (160 px on phones, 120 px from 640 px) keeps a control that takes focus above the toast, which sits fixed at the bottom of the window (WCAG 2.4.11).
 - **Motion:** color and background transitions of 150 ms with `ease-standard`. Nothing slides, fades in on load or lifts on hover. The one movement is the Ask launcher's: let go after a drag, it slides in 150 ms from where it was dropped to the side it settles on, which shows where it went (D165). `prefers-reduced-motion` turns all transitions and animations off (`base.css`, which the app and the landing page share): transitions take no time at all, since any duration still shows a changed property's old value for a frame to a layout measured as it changes (D182).
 - **Press:** touch screens never hover (Tailwind applies `hover:` only on devices that can), so every hover style has an `active:` twin that shows while a finger is down. Most repeat the hover's fill, rule or color; toggles and cards add a gray fill to their hover rule, and a primary button is white with its teal rule and label on hover and while pressed (D166). Hover and press never touch a disabled button: browsers match `:hover` and `:active` on one too, so the button recipes guard both with `not-disabled:`. A unit test holds every class list in `src` to this (`tests/unit/press-states.test.ts`).
@@ -141,11 +142,11 @@ These rules apply to type throughout:
 | Tabs | 14 px semibold. The current tab is ink with a 3 px teal underline; the others are muted. |
 | Card | White and square, with a 1 px `line` border and no shadow. Use it only where content really is a card. The title is 20 px serif; a pre-title label is a quiet sentence-case line, not a kicker. |
 | Page header | A teal kicker, a 39 px serif title (31 px on phones), and an 18 px light lede in ink. |
-| Key number (stat tile) | A 3 px ink top rule, a kicker label, and a 52 px serif number on the pale teal highlight. |
+| Key number (stat tile) | A 3 px ink top rule, a kicker label, and a 52 px serif number on the pale teal highlight. A `compact` tile (a leader's unit figures) sits three to a row on every screen, on a subgrid so labels, figures and captions share their lines, with a 31 px figure on phones (D184). |
 | Chip | Square-cornered and 12 px semibold, in a tinted fill with dark text in the matching tone (`on-brand-tint` on the teal tint). Words only: verdict and state chips carry no icon, wherever they appear. |
 | Callout | The teal tint with a 3 px teal left rule, as in Gallup's "Trending Insights". |
 | Table | Column headers are 12 px semibold sentence case, bottom-aligned over a 1 px ink rule. Rows are separated by 1 px `line` rules, and numbers use the sans with tabular figures. On phones a wide table scrolls inside its card, and its identifying column, its row actions or the column its readers came for (the leadership summary's Recommendation) stay pinned, with an edge hairline. A table that can hold nothing to focus scrolls in a `ScrollRegion`, whose box, while it scrolls, is a region named for the table, with a tab stop, so the keyboard can scroll it; a table with links or buttons is scrolled with the arrow keys from them. While a `ScrollRegion` scrolls, its edges fade where columns wait out of view, as the tab rows do; beside a pinned column the fade falls just inside it, and none crosses an editor kept in view (the Menu's option editor). Its focus ring, the global 2 px of `focus` inside its edge, is drawn by a frame above the fade and the pinned columns, so neither fades nor covers it. Two tables only a little wider than a narrow phone, Team results' items and Administration's accounts, pack closer as their card narrows (a container query on the card: 8 px between columns, and in the narrowest card 12 px edges, hyphenated headers and a mark or role that may wrap), so they fit a 320 px phone with the same words and type. The item table of a team whose latest survey is below the privacy minimum, whose "Not reportable" is wider than the column's words, still scrolls there (D137). |
-| Quiet note, empty, loading | A plain `surface` panel with one icon in `muted`, and no rule. |
+| Quiet note, empty, loading | A plain `surface` panel with one icon in `muted`, and no rule. A page that loads its data first shows a still page-header skeleton (plain `surface` blocks at the kicker's, title's and lede's sizes, hidden from screen readers) over the loading note, so the page's start does not jump (D184). |
 | Error | `danger` text with a 3 px `danger` left rule and one alert icon, on white, with no tint. The spinner stops with reduced motion. |
 | Icons | Only where they carry meaning or mark a control: chevrons, the bell, search, alerts, the empty-state glyph, and one leading icon on a page's main actions (Log, Download, Print). No decorative glyphs beside labels, chips or list items, and none repeated down a list or table; the trash can on each row of Ask's Your conversations is that row's Delete button, a control rather than a glyph (D171). |
 | Footer | White under a full-width 4 px teal rule, with the logo and 14 px text, as on gallup.com. The text ends with Gallup's notice on every app screen. Gallup content (the Library's Q12 items, Team results' item table, Discussion questions) repeats the notice beside it, by design (FR-14, FR-20; D67). |
@@ -201,7 +202,9 @@ first (D162), drawn with this same system, so it and the app read as one product
   - The app's sticky header: the wordmark; from 64rem the section links How it works, Privacy and Pricing, below that
     Pricing alone; and the quiet header button, Sign in or Open app.
   - The hero: the page's one kicker and a centered serif title; from 80rem the copy on the left and a real verdict card
-    on the right, below that the card between the title and the copy, as Gallup's pages stack on a phone.
+    on the right, ending on the page's right edge. Below that the copy and its buttons come first and the card after them,
+    so a phone's first screen holds the title, the lede and Sign in (D184, after the reference hero in
+    `design-review/refs/REFERENCES.md`; it was the card first, between the title and the copy, from D162).
   - Two navy bands (How It Works, and the AI) between white sections, with a 1 px `line` hairline between white
     sections.
   - The page ends on the gray (`surface`) Pricing band, its title and lede above the price card (as Gallup's closing
@@ -233,7 +236,7 @@ first (D162), drawn with this same system, so it and the app read as one product
 - **Pictures:**
   - Real screens on the synthetic data (`npm run landing:shots`). Each crop is found from the screen's own content and
     never includes the app's header.
-  - Each screen is taken at the width the page shows it at, so it appears at its real size: 1131 px for the hero's
+  - Each screen is taken at the width the page shows it at, so it appears at its real size: 1091 px for the hero's
     verdict card and Show your work, 560 px for the Ask answer (342 px on a phone), and 390 px phone screens for the
     roles.
   - Each crop ends on the card's own edge or rule. `npm run landing:shots` fails if a picture's alt text names a number
@@ -292,7 +295,9 @@ These follow Gallup News:
 
 ## How the design was checked
 
-The redesign was checked with custom reviews instead of the Impeccable skill's own flow (init, then critique, audit and polish for each screen): eight critique reviews of the screens, then six visual reviews and three Web Interface Guidelines reviews of the result, alongside the parity suite and its axe runs. Impeccable's detector ran only in regex mode, through its edit and Stop hooks and once by hand over all of `src`. Its page-level detector, which checks rendered pages for problems such as tiny text and low contrast, never ran, and there is no `PRODUCT.md`. Run that detector on the key screens (Home, Ask, Intervention detail, Playbook, Leadership summary and Log, at 1440 and 390 px) at the start of the next visual phase, and fix what it finds as looks-only changes (D69).
+The redesign was checked with custom reviews instead of the Impeccable skill's own flow (init, then critique, audit and polish for each screen): eight critique reviews of the screens, then six visual reviews and three Web Interface Guidelines reviews of the result, alongside the parity suite and its axe runs. Impeccable's detector ran only in regex mode, through its edit and Stop hooks and once by hand over all of `src`, and there is no `PRODUCT.md`.
+
+The UI pass of November 7, 2026 (D184) ran Impeccable's critique in its two isolated parts over all 50 shots at 1440, 1024, 768 and 390 px (`design-review/AUDIT.md`), including the page-level detector that D69 asked for: on the landing and sign-in pages by URL and on Home, Ask, Intervention detail, Playbook, the leadership summary, Log, Interventions, the Review queue and Administration through a DevTools port, at 1440 and 390 px. It found no contrast, tiny-text, overflow, occlusion or broken-image problem; its real findings, lines over about 90 characters and one-word last lines, were fixed as looks-only changes.
 
 ## Looks-only rules
 

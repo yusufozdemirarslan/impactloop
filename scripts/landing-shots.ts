@@ -92,21 +92,21 @@ const work = (last: string) => async (find: Find): Promise<Rect> => {
   return [card.x, from.y, card.width, to.bottom - from.y]
 }
 
-/** A question on Ask and its answer, down to the rule under the AI's explanation, which closes the picture's card. */
-const askAnswer = (width: number) => async (find: Find) => span(width, (await find('Absenteeism fell on Team H', 'bubble')).y - 24, (await find('AI-written explanation', 'parent')).bottom + 1)
+/** A question on Ask and its answer, down to the rule 12 px under the AI's explanation label (the chat's result lines start there), which closes the picture. */
+const askAnswer = (width: number) => async (find: Find) => span(width, (await find('Absenteeism fell on Team H', 'bubble')).y - 24, (await find('AI-written explanation', 'parent')).bottom + 13)
 
 /** The screens the landing page shows, each in the role that uses it. */
 const SHOTS: Shot[] = [
   // The hero: the final verdict on a work-schedule redesign for Team V (IL-0961): Meaningful improvement, Tier 3, High
-  // confidence against 25 similar teams, and its two measures. At 1131 px the card is as wide as the hero's picture
-  // column (about 690 px); on a phone, the card down to the rule under its explanation, which the hero shows between
-  // title and text.
+  // confidence against 25 similar teams, and its two measures. At 1091 px the card is as wide as the hero's picture
+  // column (691 px: 1091 less the gutters, the 32 px gap and the 320 px side rail, D184); on a phone, the card down to
+  // the rule under its explanation, which the hero shows after its text and buttons.
   {
     name: 'hero-verdict',
     role: 'hrbp',
     path: '/interventions/IL-0961',
     captures: [
-      ...both(1131, async (find) => {
+      ...both(1091, async (find) => {
         const card = await find('Meaningful improvement', 'card')
         return [card.x, card.y, card.width, card.height]
       }),
@@ -146,7 +146,7 @@ const SHOTS: Shot[] = [
       await page.getByText('Data, method and rules behind this result').click()
       await page.getByText('What would change the result').waitFor()
     },
-    captures: [...both(1131, work('A likely range that includes zero')), { suffix: 'phone', width: 390, rect: work('Season-paired difference-in-differences') }],
+    captures: [...both(1091, work('A likely range that includes zero')), { suffix: 'phone', width: 390, rect: work('Season-paired difference-in-differences') }],
   },
   // The AI band: a question in plain words, its restatement, and the answer No meaningful change (the fall matched
   // similar teams) with the AI's explanation, which passed the answer check. At 560 px it fits the band's picture
@@ -233,7 +233,9 @@ function finder(page: Page): Find {
         const owns = (e: Element) => [...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim().startsWith(text))
         // Visible text only: never a screen reader's copy (a chart's table) or the inside of a closed disclosure.
         const shown = (e: Element) => e.getClientRects().length > 0 && !e.closest('.sr-only') && e.checkVisibility()
-        const start = [...document.body.querySelectorAll('*')].find((e) => owns(e) && shown(e))
+        // A chat bubble is a question in one of the conversation's turns (its articles), never the same words in the list
+        // of past conversations that the full-screen view shows above them.
+        const start = [...document.body.querySelectorAll(kind === 'bubble' ? 'article *' : '*')].find((e) => owns(e) && shown(e))
         const fits = (e: Element) => {
           const s = getComputedStyle(e)
           if (kind === 'card') return s.borderTopWidth === '1px' && s.borderLeftWidth === '1px' && s.borderTopStyle === 'solid'

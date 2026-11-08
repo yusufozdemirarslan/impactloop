@@ -54,41 +54,30 @@
             <a href="#how-it-works" class="hidden h-full min-w-6 items-center whitespace-nowrap border-b-3 border-transparent pt-0.75 text-sm text-ink no-underline transition-colors hover:border-line-strong hover:no-underline active:border-line-strong focus-visible:-outline-offset-2 lg:flex">How it works</a>
             <a href="#privacy" class="hidden h-full min-w-6 items-center whitespace-nowrap border-b-3 border-transparent pt-0.75 text-sm text-ink no-underline transition-colors hover:border-line-strong hover:no-underline active:border-line-strong focus-visible:-outline-offset-2 lg:flex">Privacy</a>
             <a href="#pricing" class="flex h-full min-w-6 items-center whitespace-nowrap border-b-3 border-transparent pt-0.75 text-sm text-ink no-underline transition-colors hover:border-line-strong hover:no-underline active:border-line-strong focus-visible:-outline-offset-2">Pricing</a>
-            <!-- Sign in, or Open app for a visitor who is signed in: the app's outline button at the header's size, which takes the pale teal tint under the pointer (D166). -->
-            <a href="{{accountHref}}" class="inline-flex h-9 items-center whitespace-nowrap rounded-sm border border-brand bg-canvas px-2.5 text-xs font-medium uppercase tracking-kicker text-ink no-underline transition-colors hover:bg-brand-tint hover:no-underline active:bg-brand-tint xl:px-3.5">{{accountLabel}}</a>
+            <!-- Sign in, or Open app for a visitor who is signed in: the app's outline button at the header's size, which takes the pale teal tint under the pointer (D166).
+                 From 40rem it sits 16 px further from the links (sm:ml-4), so it reads as its own group. -->
+            <a href="{{accountHref}}" class="inline-flex h-9 items-center whitespace-nowrap rounded-sm border border-brand bg-canvas px-2.5 text-xs font-medium uppercase tracking-kicker text-ink no-underline transition-colors hover:bg-brand-tint hover:no-underline active:bg-brand-tint sm:ml-4 xl:px-3.5">{{accountLabel}}</a>
           </nav>
         </div>
       </header>
 
       <main id="main" class="flex-1">
-        <!-- Gallup's product hero: the page's one kicker and a centered title, then the copy beside a real screen from 80rem,
-             and below that the screen between the title and the copy, as Gallup's pages stack on a phone. -->
+        <!-- Gallup's product hero: the page's one kicker and a title, centered from 40rem and on a phone at the copy's left
+             edge, then the copy beside a real screen from 80rem.
+             Below that the copy and its buttons come first and the screen after them, so a phone's first screen holds the
+             title, the lede and Sign in (the 2026-11-07 UI pass, after the reference hero in design-review/refs).
+             From 80rem the copy starts on the screen's top edge (items-start), 40 px under the title, not centered on it. -->
         <section aria-labelledby="hero-title" class="pb-16 pt-12 sm:pt-16 lg:pb-20">
-          <div class="mx-auto grid w-full max-w-page items-center gap-x-12 gap-y-10 px-6 xl:grid-cols-12 xl:px-0">
-            <div class="text-center xl:col-span-12">
+          <div class="mx-auto grid w-full max-w-page items-center gap-x-12 gap-y-10 px-6 xl:grid-cols-12 xl:items-start xl:px-0">
+            <div class="sm:text-center xl:col-span-12">
               <p class="eyebrow !text-brand-strong">Engagement action tracking</p>
-              <h1 id="hero-title" class="mx-auto mt-3 max-w-4xl font-serif text-3xl leading-display sm:text-4xl lg:text-5xl">ImpactLoop: See What Changed After Your Teams’ Engagement Actions</h1>
+              <h1 id="hero-title" class="mx-auto mt-3 max-w-4xl text-balance font-serif text-3xl leading-display sm:text-4xl lg:text-5xl">ImpactLoop: See What Changed After Your Teams’ Engagement Actions</h1>
             </div>
-            <!-- Below 80rem the picture and the copy share one left edge (this wrapper); from 80rem it steps aside (contents). -->
+            <!-- Below 80rem the copy, then the picture, share one left edge (this wrapper); from 80rem it steps aside (contents)
+                 and the picture ends on the page's right edge. -->
             <div class="mx-auto w-fit max-w-full xl:contents">
-              <figure class="w-fit max-w-full xl:col-span-7 xl:col-start-6 xl:row-start-2">
-                <picture>
-                  <source media="(max-width: 47.99rem)" srcset="/src/landing/img/hero-verdict-phone.webp 2x" width="342" height="407" />
-                  <img
-                    src="/src/landing/img/hero-verdict-1x.webp"
-                    srcset="/src/landing/img/hero-verdict-1x.webp 1x, /src/landing/img/hero-verdict-2x.webp 2x"
-                    width="691"
-                    height="408"
-                    fetchpriority="high"
-                    decoding="async"
-                    alt="ImpactLoop’s verdict on Team V’s work-schedule redesign: Meaningful improvement, Tier 3, compared with similar teams, with High confidence. Q02 Materials and Equipment and absenteeism improved more than at 25 similar teams over four after quarters, consistent with the redesign contributing; this does not prove the intervention made the difference."
-                    class="block h-auto max-w-full"
-                  />
-                </picture>
-                <figcaption class="mt-3 text-xs text-muted">Synthetic sample data: a fictional bank’s contact centers with no real employees.</figcaption>
-              </figure>
-              <div class="mt-10 max-w-2xl xl:col-span-5 xl:col-start-1 xl:row-start-2 xl:mt-0">
-                <p class="text-pretty text-lg font-light text-ink">For people managers and HR business partners. ImpactLoop compares a team’s survey results and outcomes before and after each action it commits to, and with similar teams where enough exist, then reports what changed and, once the evidence allows, a verdict with its confidence and a next step for the team to decide on.</p>
+              <div class="max-w-xl xl:col-span-5 xl:col-start-1 xl:row-start-2">
+                <p class="text-pretty text-lg font-light text-ink">For people managers and HR business partners. ImpactLoop compares a team’s survey results and outcomes before and after each action it commits to, and with similar teams where enough exist. It then reports what changed and, once the evidence allows, a verdict with its confidence and a next step for the team to decide on.</p>
                 <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
                   <!-- Sign in, or Open app for a visitor who is signed in, as in the header. -->
                   <a href="{{accountHref}}" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline h-10 px-4 text-xs border-brand bg-brand text-on-primary not-disabled:hover:bg-canvas not-disabled:hover:text-brand-strong not-disabled:active:bg-canvas not-disabled:active:text-brand-strong">{{accountLabel}}</a>
@@ -97,6 +86,22 @@
                 </div>
                 <p class="mt-4 text-pretty text-sm text-muted">All data in this release is synthetic, and there is no <span class="whitespace-nowrap">sign-up.</span></p>
               </div>
+              <figure class="mt-12 w-fit max-w-full xl:col-span-7 xl:col-start-6 xl:row-start-2 xl:mt-0 xl:justify-self-end">
+                <picture>
+                  <source media="(max-width: 47.99rem)" srcset="/src/landing/img/hero-verdict-phone.webp 2x" width="342" height="407" />
+                  <img
+                    src="/src/landing/img/hero-verdict-1x.webp"
+                    srcset="/src/landing/img/hero-verdict-1x.webp 1x, /src/landing/img/hero-verdict-2x.webp 2x"
+                    width="691"
+                    height="434"
+                    fetchpriority="high"
+                    decoding="async"
+                    alt="ImpactLoop’s verdict on Team V’s work-schedule redesign: Meaningful improvement, Tier 3, compared with similar teams, with High confidence. Q02 Materials and Equipment and absenteeism improved more than at 25 similar teams over four after quarters, consistent with the redesign contributing; this does not prove the intervention made the difference."
+                    class="block h-auto max-w-full"
+                  />
+                </picture>
+                <figcaption class="mt-3 text-xs text-muted">Synthetic sample data: a fictional bank’s contact centers with no real employees.</figcaption>
+              </figure>
             </div>
           </div>
         </section>
@@ -105,8 +110,8 @@
              sequence, so numbered. -->
         <section id="how-it-works" aria-labelledby="how-title" class="bg-brand-deep py-16 text-on-dark lg:py-20">
           <div class="mx-auto w-full max-w-page px-6 xl:px-0">
-            <h2 id="how-title" class="text-center font-serif text-3xl leading-display !text-on-dark lg:text-4xl">How ImpactLoop Works</h2>
-            <p class="mx-auto mt-5 max-w-3xl text-pretty text-center text-lg font-light">After an engagement survey, each team commits to three or four actions, which ImpactLoop calls interventions. It works from quarterly team results: the 12&nbsp;items of the Q12 survey and four outcomes (voluntary turnover, absenteeism, productivity and customer satisfaction).</p>
+            <h2 id="how-title" class="text-balance font-serif text-3xl leading-display !text-on-dark sm:text-center lg:text-4xl">How ImpactLoop Works</h2>
+            <p class="mx-auto mt-5 max-w-xl text-pretty text-lg font-light sm:text-center">After an engagement survey, each team commits to three or four actions, which ImpactLoop calls interventions. It works from quarterly team results: the 12&nbsp;items of the Q12 survey and four outcomes (voluntary turnover, absenteeism, productivity and customer satisfaction).</p>
             <ol role="list" class="mt-12 grid gap-10 sm:grid-cols-2 lg:mt-14 lg:gap-8 xl:grid-cols-4">
               <li class="border-t-3 border-accent-on-dark pt-5">
                 <span aria-hidden="true" class="font-serif text-3xl font-semibold leading-none">1</span>
@@ -133,13 +138,14 @@
         </section>
 
         <!-- One real screen per role, each a phone screen at its real size on a gray panel: a row each up to 80rem, then three
-             columns whose panels share one height (a subgrid, so the role titles line up too). -->
+             columns whose panels share one height (a subgrid, so the role titles line up too), each screen at its panel's
+             top with its caption just under it; from 40rem the caption takes its screen's left edge and width (390 px at most). -->
         <section id="roles" aria-labelledby="roles-title" class="py-16 lg:py-20">
           <div class="mx-auto w-full max-w-page px-6 xl:px-0">
-            <h2 id="roles-title" class="font-serif text-3xl leading-display lg:text-4xl">What Each Role Does in ImpactLoop</h2>
+            <h2 id="roles-title" class="text-balance font-serif text-3xl leading-display lg:text-4xl">What Each Role Does in ImpactLoop</h2>
             <ul role="list" class="mt-10 grid gap-12 lg:mt-12 xl:grid-cols-3 xl:gap-8">
               <li class="grid content-start gap-6 lg:grid-cols-2 lg:gap-8 xl:row-span-2 xl:grid-cols-1 xl:grid-rows-subgrid">
-                <figure class="-mx-6 flex flex-col justify-center bg-surface py-4 sm:mx-0 sm:p-6">
+                <figure class="-mx-6 flex flex-col bg-surface py-4 sm:mx-0 sm:p-6">
                   <img
                     src="/src/landing/img/role-manager-1x.webp"
                     srcset="/src/landing/img/role-manager-1x.webp 1x, /src/landing/img/role-manager-2x.webp 2x"
@@ -150,15 +156,15 @@
                     alt="ImpactLoop’s Log intervention form on a phone, with its offer to fill in the form from a sentence you write, then the menu of interventions, starting with Weekly one-on-ones and Recognition routine."
                     class="mx-auto block h-auto max-w-full outline-1 -outline-offset-1 outline-line"
                   />
-                  <figcaption class="mt-3 px-6 text-xs text-muted sm:px-0">Synthetic sample data.</figcaption>
+                  <figcaption class="mt-3 px-6 text-xs text-muted sm:mx-auto sm:w-full sm:max-w-97.5 sm:px-0">Synthetic sample data.</figcaption>
                 </figure>
                 <div>
                   <h3 class="font-sans text-lg font-semibold">People managers</h3>
-                  <p class="mt-2 text-pretty text-lg font-light text-ink">Log what your team committed to, from a phone or a computer. Record check-ins, ask about your own teams, and take each verdict and its discussion questions to the next team review.</p>
+                  <p class="mt-2 max-w-xl text-pretty text-lg font-light text-ink">Log what your team committed to, from a phone or a computer. Record check-ins, ask about your own teams, and take each verdict and its discussion questions to the next team review.</p>
                 </div>
               </li>
               <li class="grid content-start gap-6 lg:grid-cols-2 lg:gap-8 xl:row-span-2 xl:grid-cols-1 xl:grid-rows-subgrid">
-                <figure class="-mx-6 flex flex-col justify-center bg-surface py-4 sm:mx-0 sm:p-6">
+                <figure class="-mx-6 flex flex-col bg-surface py-4 sm:mx-0 sm:p-6">
                   <img
                     src="/src/landing/img/role-hrbp-1x.webp"
                     srcset="/src/landing/img/role-hrbp-1x.webp 1x, /src/landing/img/role-hrbp-2x.webp 2x"
@@ -169,15 +175,15 @@
                     alt="ImpactLoop’s Home for an HR business partner on a phone: Interventions across your units, verdicts and follow-through as of the Q3 2026 results for 48 teams, and the first key figure: 53 verdicts available, 18 with a meaningful improvement, from 85 interventions logged."
                     class="mx-auto block h-auto max-w-full outline-1 -outline-offset-1 outline-line"
                   />
-                  <figcaption class="mt-3 px-6 text-xs text-muted sm:px-0">Synthetic sample data.</figcaption>
+                  <figcaption class="mt-3 px-6 text-xs text-muted sm:mx-auto sm:w-full sm:max-w-97.5 sm:px-0">Synthetic sample data.</figcaption>
                 </figure>
                 <div>
                   <h3 class="font-sans text-lg font-semibold">HR business partners</h3>
-                  <p class="mt-2 text-pretty text-lg font-light text-ink">See every team in your units, the groups of teams you support: interventions, follow-through and the latest verdicts, listed alphabetically and never ranked. Keep the intervention menu current, and request a quarter’s leadership summary, edit its connecting wording (the figures stay fixed) and approve it for leaders.</p>
+                  <p class="mt-2 max-w-xl text-pretty text-lg font-light text-ink">See every team in your units, the groups of teams you support: interventions, follow-through and the latest verdicts, listed alphabetically and never ranked. Keep the intervention menu current, and request a quarter’s leadership summary, edit its connecting wording (the figures stay fixed) and approve it for leaders.</p>
                 </div>
               </li>
               <li class="grid content-start gap-6 lg:grid-cols-2 lg:gap-8 xl:row-span-2 xl:grid-cols-1 xl:grid-rows-subgrid">
-                <figure class="-mx-6 flex flex-col justify-center bg-surface py-4 sm:mx-0 sm:p-6">
+                <figure class="-mx-6 flex flex-col bg-surface py-4 sm:mx-0 sm:p-6">
                   <img
                     src="/src/landing/img/role-leader-1x.webp"
                     srcset="/src/landing/img/role-leader-1x.webp 1x, /src/landing/img/role-leader-2x.webp 2x"
@@ -188,15 +194,15 @@
                     alt="An approved leadership summary on a phone: Engagement interventions: what was tried and what followed, Q3 2026, frozen on approval; 15 teams with a meaningful improvement and 24 teams with no meaningful change."
                     class="mx-auto block h-auto max-w-full outline-1 -outline-offset-1 outline-line"
                   />
-                  <figcaption class="mt-3 px-6 text-xs text-muted sm:px-0">Synthetic sample data.</figcaption>
+                  <figcaption class="mt-3 px-6 text-xs text-muted sm:mx-auto sm:w-full sm:max-w-97.5 sm:px-0">Synthetic sample data.</figcaption>
                 </figure>
                 <div>
                   <h3 class="font-sans text-lg font-semibold">Leaders</h3>
-                  <p class="mt-2 text-pretty text-lg font-light text-ink">Read every approved one-page leadership summary: what was tried, what improved and what did not, and the main caveats, naming no team or manager and showing no money figures. Your dashboard shows results by unit, never by team.</p>
+                  <p class="mt-2 max-w-xl text-pretty text-lg font-light text-ink">Read every approved one-page leadership summary: what was tried, what improved and what did not, and the main caveats, naming no team or manager and showing no money figures. Your dashboard shows results by unit, never by team.</p>
                 </div>
               </li>
             </ul>
-            <p class="mt-12 max-w-3xl text-pretty text-lg font-light text-ink">Reviewers check flagged and sampled answers, and administrators add each prepared quarter of synthetic data and maintain the reference library.</p>
+            <p class="mt-12 max-w-xl text-pretty text-lg font-light text-ink">Reviewers check flagged and sampled answers, and administrators add each prepared quarter of synthetic data and maintain the reference library.</p>
           </div>
         </section>
 
@@ -206,8 +212,8 @@
           <!-- The hairline above spans the content, as Gallup's do, not the window. -->
           <div class="mx-auto w-full max-w-page px-6 xl:px-0">
             <div class="border-t border-line pt-16 lg:pt-20">
-              <h2 id="rules-title" class="font-serif text-3xl leading-display lg:text-4xl">Fixed Rules Behind Every Verdict</h2>
-              <p class="mt-5 max-w-3xl text-pretty text-lg font-light text-ink">Fixed, tested rules compute every number, label, tier and confidence level. ImpactLoop never reports below team level, never claims proof of causation, and leaves decisions to people.</p>
+              <h2 id="rules-title" class="text-balance font-serif text-3xl leading-display lg:text-4xl">Fixed Rules Behind Every Verdict</h2>
+              <p class="mt-5 max-w-xl text-pretty text-lg font-light text-ink">Fixed, tested rules compute every number, label, tier and confidence level. ImpactLoop never reports below team level, never claims proof of causation, and leaves decisions to people.</p>
 
               <h3 class="mt-14 font-serif text-2xl lg:text-3xl">A verdict waits for enough evidence.</h3>
               <p class="mt-3 font-semibold text-ink">A result gets a verdict only when it meets the evidence minimum:</p>
@@ -229,8 +235,8 @@
                   <p class="mt-3 text-pretty text-base text-ink">days at most between the start and logging it</p>
                 </li>
               </ul>
-              <p class="mt-8 max-w-3xl text-pretty text-base text-ink">Check-ins must also show it was carried out, at least in part. While after quarters or check-ins are still to come, ImpactLoop shows what has changed so far and what is still missing. An intervention logged more than {{logLimitDays}}&nbsp;days after its start, or with results in fewer than {{minBaselineQuarters}} of the {{baselineQuarters}} quarters before it, never gets a verdict.</p>
-              <p class="mt-4 max-w-lg text-pretty text-xs leading-relaxed text-muted">What counts as meaningful: a change whose likely range excludes zero and that reaches {{itemThreshold}}&nbsp;points on a survey item, {{turnoverThreshold}}&nbsp;percentage points of annual turnover, {{absenteeismThreshold}}&nbsp;percentage point of absenteeism, {{productivityThreshold}}&nbsp;productivity index points or {{csatThreshold}}&nbsp;customer satisfaction points.</p>
+              <p class="mt-8 max-w-lg text-pretty text-base text-ink">Check-ins must also show it was carried out, at least in part. While after quarters or check-ins are still to come, ImpactLoop shows what has changed so far and what is still missing. An intervention logged more than {{logLimitDays}}&nbsp;days after its start, or with results in fewer than {{minBaselineQuarters}} of the {{baselineQuarters}} quarters before it, never gets a verdict.</p>
+              <p class="mt-4 max-w-sm text-pretty text-xs leading-relaxed text-muted">What counts as meaningful: a change whose likely range excludes zero and that reaches {{itemThreshold}}&nbsp;points on a survey item, {{turnoverThreshold}}&nbsp;percentage points of annual turnover, {{absenteeismThreshold}}&nbsp;percentage point of absenteeism, {{productivityThreshold}}&nbsp;productivity index points or {{csatThreshold}}&nbsp;customer satisfaction points.</p>
 
               <div class="mt-14 grid items-start gap-12 border-t border-line pt-14 xl:grid-cols-12">
                 <div class="max-w-3xl xl:col-span-5 xl:max-w-none">
@@ -238,22 +244,23 @@
                   <ul role="list" class="mt-8 grid gap-8">
                     <li class="border-t-3 border-ink pt-4">
                       <h4 class="text-balance text-lg font-semibold">Tier 1 · Descriptive</h4>
-                      <p class="mt-1 text-pretty text-base text-ink">The evidence minimum is not met.</p>
-                      <p class="mt-2 text-pretty text-base text-ink-soft">“Here is what has changed so far.”</p>
+                      <p class="mt-1 max-w-xl text-pretty text-base text-ink">The evidence minimum is not met.</p>
+                      <p class="mt-2 max-w-xl text-pretty text-base text-ink-soft">“Here is what has changed so far.”</p>
                     </li>
                     <li class="border-t-3 border-ink pt-4">
                       <h4 class="text-balance text-lg font-semibold">Tier 2 · Before/after</h4>
-                      <p class="mt-1 text-pretty text-base text-ink">Minimum met, with no defensible comparison group.</p>
-                      <p class="mt-2 text-pretty text-base text-ink-soft">“The improvement coincided with the intervention.”</p>
+                      <p class="mt-1 max-w-xl text-pretty text-base text-ink">Minimum met, with no defensible comparison group.</p>
+                      <p class="mt-2 max-w-xl text-pretty text-base text-ink-soft">“The improvement coincided with the intervention.”</p>
                     </li>
                     <li class="border-t-3 border-ink pt-4">
                       <h4 class="text-balance text-lg font-semibold">Tier 3 · Compared with similar teams</h4>
-                      <p class="mt-1 text-pretty text-base text-ink">Minimum met, and a defensible group: at least {{comparisonMin}}&nbsp;similar teams in the same function, starting within {{similarBand}}&nbsp;points on the focus item, running nothing aimed at the same item or outcome, and moving in step before the start.</p>
-                      <p class="mt-2 text-pretty text-base text-ink-soft">“Team C improved more than similar teams, consistent with the intervention contributing.”</p>
+                      <p class="mt-1 max-w-xl text-pretty text-base text-ink">Minimum met, and a defensible group: at least {{comparisonMin}}&nbsp;similar teams in the same function, starting within {{similarBand}}&nbsp;points on the focus item, running nothing aimed at the same item or outcome, and moving in step before the start.</p>
+                      <p class="mt-2 max-w-xl text-pretty text-base text-ink-soft">“Team C improved more than similar teams, consistent with the intervention contributing.”</p>
                     </li>
                   </ul>
                 </div>
-                <figure class="xl:col-span-7">
+                <!-- From 80rem the figure takes its screen's width and ends on the page's right edge, as the hero's does. -->
+                <figure class="xl:col-span-7 xl:w-fit xl:justify-self-end">
                   <p class="max-w-2xl text-pretty text-lg font-light text-ink">Every verdict has a Show your work view: its data, baseline, comparison group, method, rule version and what would change the result.</p>
                   <picture>
                     <source media="(max-width: 47.99rem)" srcset="/src/landing/img/rules-work-phone.webp 2x" width="342" height="407" />
@@ -271,7 +278,7 @@
                   <figcaption class="mt-3 text-xs text-muted">Synthetic sample data: a fictional bank’s contact centers with no real employees.</figcaption>
                 </figure>
               </div>
-              <p class="mt-14 max-w-3xl text-pretty text-lg font-light text-ink">Before each release, a false-start test runs ImpactLoop on made-up start dates and counts false improvements, separately for teams under 10&nbsp;members and larger teams.</p>
+              <p class="mt-14 max-w-xl text-pretty text-lg font-light text-ink">Before each release, a false-start test runs ImpactLoop on made-up start dates and counts false improvements, separately for teams under 10&nbsp;members and larger teams.</p>
             </div>
           </div>
         </section>
@@ -281,17 +288,17 @@
         <section aria-labelledby="ai-title" class="bg-brand-deep py-16 text-on-dark lg:py-20">
           <div class="mx-auto grid w-full max-w-page items-start gap-x-12 gap-y-10 px-6 lg:grid-cols-12 xl:px-0">
             <div class="lg:col-span-12">
-              <h2 id="ai-title" class="font-serif text-3xl leading-display !text-on-dark lg:text-4xl">Fixed Rules Decide. The AI Explains.</h2>
-              <p class="mt-5 max-w-3xl text-pretty text-lg font-light">An AI model reads your question and writes a short explanation of the result. It receives only the team-level results your role may see, after the privacy minimum is applied, and it never computes a number, a label or a confidence level.</p>
+              <h2 id="ai-title" class="text-balance font-serif text-3xl leading-display !text-on-dark lg:text-4xl">Fixed Rules Decide. The AI Explains.</h2>
+              <p class="mt-5 max-w-xl text-pretty text-lg font-light">An AI model reads your question and writes a short explanation of the result. It receives only the team-level results your role may see, after the privacy minimum is applied, and it never computes a number, a label or a confidence level.</p>
             </div>
             <figure class="lg:col-span-7 xl:col-span-6">
               <picture>
-                <source media="(max-width: 47.99rem)" srcset="/src/landing/img/ai-ask-phone.webp 2x" width="342" height="859" />
+                <source media="(max-width: 47.99rem)" srcset="/src/landing/img/ai-ask-phone.webp 2x" width="342" height="605" />
                 <img
                   src="/src/landing/img/ai-ask-1x.webp"
                   srcset="/src/landing/img/ai-ask-1x.webp 1x, /src/landing/img/ai-ask-2x.webp 2x"
                   width="560"
-                  height="575"
+                  height="448"
                   loading="lazy"
                   decoding="async"
                   alt="ImpactLoop’s Ask screen. Asked “Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?”, it restates the question, then answers: No meaningful change, Tier 3, Moderate confidence, and “Change matched similar teams.” Absenteeism fell 2.4 percentage points, but it fell 2.3 at 22 similar teams too. The AI-written explanation passed the answer check."
@@ -302,14 +309,14 @@
             </figure>
             <div class="lg:col-span-5 xl:col-span-6">
               <h3 class="font-serif text-2xl !text-on-dark lg:text-3xl">What the AI does</h3>
-              <ul role="list" class="mt-5 list-disc space-y-3 text-pretty pl-6 text-lg font-light marker:text-accent-on-dark">
+              <ul role="list" class="mt-5 max-w-2xl list-disc space-y-3 text-pretty pl-6 text-lg font-light marker:text-accent-on-dark">
                 <li>Identifies the team, intervention and measure your question is about, and asks one clarifying question when it is unclear</li>
                 <li>Fills in the logging form from a sentence for you to confirm; the sentence is then discarded</li>
                 <li>In Ask, explains each verdict in at most 80&nbsp;words, using only the fixed results; intervention pages show the rules’ own explanation</li>
                 <li>Answers general questions from the reference library</li>
               </ul>
               <h3 class="mt-12 font-serif text-2xl !text-on-dark lg:text-3xl">How answers are checked</h3>
-              <ul role="list" class="mt-5 list-disc space-y-3 text-pretty pl-6 text-lg font-light marker:text-accent-on-dark">
+              <ul role="list" class="mt-5 max-w-2xl list-disc space-y-3 text-pretty pl-6 text-lg font-light marker:text-accent-on-dark">
                 <li>Every explanation is checked against the results, and for causal wording, before you see it</li>
                 <li>One that fails is rewritten once, then dropped for the rule-based result, with a notice</li>
                 <li>One that might show data outside your access is withheld</li>
@@ -322,8 +329,8 @@
         <!-- Gallup's ruled groups, here the privacy rules: a 3 px teal rule beside each, no fill. -->
         <section id="privacy" aria-labelledby="privacy-title" class="py-16 lg:py-20">
           <div class="mx-auto w-full max-w-page px-6 xl:px-0">
-            <h2 id="privacy-title" class="font-serif text-3xl leading-display lg:text-4xl">How ImpactLoop Protects Employee Privacy</h2>
-            <p class="mt-5 max-w-3xl text-pretty text-lg font-light text-ink">Employees need to answer surveys honestly, without repercussions, so ImpactLoop reports on teams and never on people.</p>
+            <h2 id="privacy-title" class="text-balance font-serif text-3xl leading-display lg:text-4xl">How ImpactLoop Protects Employee Privacy</h2>
+            <p class="mt-5 max-w-xl text-pretty text-lg font-light text-ink">Employees need to answer surveys honestly, without repercussions, so ImpactLoop reports on teams and never on people.</p>
             <ul role="list" class="mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
               <li class="border-l-3 border-brand pl-5">
                 <h3 class="font-sans text-lg font-semibold">No result for fewer than {{privacyMin}}&nbsp;people</h3>
@@ -356,9 +363,10 @@
         <!-- The page ends as Gallup Access does: the gray band holding its one action, then the footer's teal rule. -->
         <section id="pricing" aria-labelledby="pricing-title" class="bg-surface py-16 lg:py-20">
           <div class="mx-auto w-full max-w-page px-6 xl:px-0">
-            <h2 id="pricing-title" class="font-serif text-3xl leading-display lg:text-4xl">Pricing</h2>
-            <p class="mt-5 max-w-3xl text-pretty text-lg font-light text-ink">One plan with every feature, priced for each people manager.</p>
-            <div class="mt-10 max-w-3xl border border-line bg-canvas p-6 sm:p-8">
+            <h2 id="pricing-title" class="text-balance font-serif text-3xl leading-display lg:text-4xl">Pricing</h2>
+            <p class="mt-5 max-w-xl text-pretty text-lg font-light text-ink">One plan with every feature, priced for each people manager.</p>
+            <!-- The card sets the measure (max-w-2xl), so the Included list's rules run from padding to padding. -->
+            <div class="mt-10 max-w-2xl border border-line bg-canvas p-6 sm:p-8">
               <p class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span class="tabular w-fit highlight font-serif text-5xl font-semibold leading-none text-ink">{{price}}</span>
                 <span class="text-base text-ink">{{priceUnit}}</span>
@@ -381,7 +389,7 @@
                 <li class="py-3">Every role: managers, HR business partners, leaders, reviewers and administrators</li>
               </ul>
               <a href="{{accountHref}}" class="mt-8 inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-sm border font-medium uppercase tracking-kicker no-underline transition-colors hover:no-underline h-10 px-4 text-xs border-brand bg-brand text-on-primary not-disabled:hover:bg-canvas not-disabled:hover:text-brand-strong not-disabled:active:bg-canvas not-disabled:active:text-brand-strong sm:w-auto">{{accountLabel}}</a>
-              <p class="mt-4 text-pretty text-xs leading-relaxed text-muted">Shown for reference: nothing is billed. There is no <span class="whitespace-nowrap">sign-up,</span> trial or checkout: this release runs with one demo account, and no new accounts can be added.</p>
+              <p class="mt-4 max-w-sm text-pretty text-xs leading-relaxed text-muted">Shown for reference: nothing is billed. There is no <span class="whitespace-nowrap">sign-up,</span> trial or checkout: this release runs with one demo account, and no new accounts can be added.</p>
             </div>
           </div>
         </section>
@@ -404,9 +412,9 @@
             </nav>
           </div>
           <div class="mt-6 border-t border-line pt-6 text-sm leading-relaxed">
-            <p class="max-w-4xl text-pretty font-semibold text-ink">© {{year}} ImpactLoop. All data in this release is synthetic: a fictional bank’s contact centers with no real&nbsp;employees.</p>
-            <p class="mt-1 max-w-4xl text-pretty">ImpactLoop is not a Gallup product and is not endorsed by Gallup.</p>
-            <p class="mt-1 max-w-4xl">{{gallupNotice}}</p>
+            <p class="max-w-xl text-pretty font-semibold text-ink">© {{year}} ImpactLoop. All data in this release is synthetic: a fictional bank’s contact centers with no real&nbsp;employees.</p>
+            <p class="mt-1 max-w-xl text-pretty">ImpactLoop is not a Gallup product and is not endorsed by Gallup.</p>
+            <p class="mt-1 max-w-xl text-pretty">{{gallupNotice}}</p>
           </div>
         </div>
       </footer>

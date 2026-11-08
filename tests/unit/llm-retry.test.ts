@@ -46,4 +46,11 @@ describe('AzureLlm retries', () => {
     expect((e as LlmError).kind).toBe('auth')
     expect(seen).toEqual(['primary-model'])
   })
+
+  it('reports the prompt tokens served from the cache, when the service gives them', async () => {
+    stub(() => new Response(JSON.stringify({ choices: [{ message: { content: 'Hello.' } }], usage: { prompt_tokens: 10, completion_tokens: 2, prompt_tokens_details: { cached_tokens: 4 } } }), { status: 200 }))
+    expect((await new AzureLlm(cfg).chat({ messages: [] })).usage).toEqual({ input: 10, output: 2, cached: 4 })
+    stub(ok)
+    expect((await new AzureLlm(cfg).chat({ messages: [] })).usage).toEqual({ input: 10, output: 2, cached: 0 })
+  })
 })

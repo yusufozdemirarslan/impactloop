@@ -62,7 +62,8 @@ export interface LlmResponse {
   content: string | null
   toolCalls: ToolCall[]
   latencyMs: number
-  usage?: { input: number; output: number }
+  /** `cached`: the input tokens the service read from its prompt cache, reported for the baseline runs only (scripts/eval-loopy.ts). */
+  usage?: { input: number; output: number; cached?: number }
 }
 
 export type LlmErrorKind = 'config' | 'auth' | 'rate' | 'timeout' | 'server' | 'bad_request' | 'filtered' | 'empty' | 'network' | 'limit'
@@ -168,8 +169,8 @@ export class AzureLlm implements LlmClient {
     const content = choice?.message?.content ?? null
     const toolCalls = choice?.message?.tool_calls ?? []
     if (!toolCalls.length && !content?.trim()) throw new LlmError('empty', 'The AI service returned no text.')
-    const usage = json.usage as { prompt_tokens?: number; completion_tokens?: number } | undefined
-    return { model, content, toolCalls, latencyMs: Date.now() - started, usage: usage ? { input: usage.prompt_tokens ?? 0, output: usage.completion_tokens ?? 0 } : undefined }
+    const usage = json.usage as { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } | undefined
+    return { model, content, toolCalls, latencyMs: Date.now() - started, usage: usage ? { input: usage.prompt_tokens ?? 0, output: usage.completion_tokens ?? 0, cached: usage.prompt_tokens_details?.cached_tokens ?? 0 } : undefined }
   }
 
   private async callResponses(model: string, req: LlmRequest, maxTokens: number, started: number, budgetMs: number): Promise<LlmResponse> {

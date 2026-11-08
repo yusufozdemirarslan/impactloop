@@ -1,0 +1,222 @@
+{
+  "generatedAt": "2026-11-08T21:48:01.043Z",
+  "commit": "9c43fcb",
+  "repeats": 10,
+  "loopyQuestion": "Did adding weekly one-on-ones reduce turnover on Team C?",
+  "loopyModel": "stub (the integration tests' script, instant)",
+  "roles": {
+    "hrbp": {
+      "pages": {
+        "/app": {
+          "medianMs": 89,
+          "p95Ms": 102
+        },
+        "/interventions": {
+          "medianMs": 87,
+          "p95Ms": 99
+        },
+        "/check-ins": {
+          "medianMs": 64,
+          "p95Ms": 67
+        },
+        "/teams": {
+          "medianMs": 71,
+          "p95Ms": 75
+        },
+        "/playbook": {
+          "medianMs": 61,
+          "p95Ms": 71
+        },
+        "/summary": {
+          "medianMs": 56,
+          "p95Ms": 58
+        }
+      },
+      "api": {
+        "/api/meta": {
+          "medianMs": 17,
+          "p95Ms": 20
+        },
+        "/api/dashboard": {
+          "medianMs": 16,
+          "p95Ms": 44
+        },
+        "/api/interventions": {
+          "medianMs": 17,
+          "p95Ms": 26
+        },
+        "/api/check-ins": {
+          "medianMs": 16,
+          "p95Ms": 24
+        },
+        "/api/teams": {
+          "medianMs": 16,
+          "p95Ms": 19
+        },
+        "/api/playbook": {
+          "medianMs": 17,
+          "p95Ms": 20
+        },
+        "/api/summaries": {
+          "medianMs": 16,
+          "p95Ms": 23
+        }
+      },
+      "loopy": {
+        "medianMs": 64,
+        "p95Ms": 66
+      }
+    },
+    "manager": {
+      "pages": {
+        "/app": {
+          "medianMs": 67,
+          "p95Ms": 78
+        },
+        "/interventions": {
+          "medianMs": 53,
+          "p95Ms": 189
+        },
+        "/check-ins": {
+          "medianMs": 56,
+          "p95Ms": 62
+        },
+        "/teams": {
+          "medianMs": 51,
+          "p95Ms": 54
+        },
+        "/playbook": {
+          "medianMs": 60,
+          "p95Ms": 89
+        }
+      },
+      "api": {
+        "/api/meta": {
+          "medianMs": 14,
+          "p95Ms": 20
+        },
+        "/api/dashboard": {
+          "medianMs": 17,
+          "p95Ms": 19
+        },
+        "/api/interventions": {
+          "medianMs": 15,
+          "p95Ms": 19
+        },
+        "/api/check-ins": {
+          "medianMs": 16,
+          "p95Ms": 18
+        },
+        "/api/teams": {
+          "medianMs": 16,
+          "p95Ms": 22
+        },
+        "/api/playbook": {
+          "medianMs": 16,
+          "p95Ms": 19
+        }
+      },
+      "loopy": {
+        "medianMs": 65,
+        "p95Ms": 71
+      }
+    },
+    "leader": {
+      "pages": {
+        "/app": {
+          "medianMs": 51,
+          "p95Ms": 59
+        },
+        "/summary": {
+          "medianMs": 48,
+          "p95Ms": 63
+        }
+      },
+      "api": {
+        "/api/meta": {
+          "medianMs": 16,
+          "p95Ms": 24
+        },
+        "/api/dashboard": {
+          "medianMs": 16,
+          "p95Ms": 19
+        },
+        "/api/summaries": {
+          "medianMs": 16,
+          "p95Ms": 20
+        }
+      },
+      "loopy": null
+    },
+    "reviewer": {
+      "pages": {
+        "/review": {
+          "medianMs": 59,
+          "p95Ms": 92
+        },
+        "/data-guide": {
+          "medianMs": 52,
+          "p95Ms": 64
+        },
+        "/playbook": {
+          "medianMs": 54,
+          "p95Ms": 57
+        }
+      },
+      "api": {
+        "/api/meta": {
+          "medianMs": 16,
+          "p95Ms": 19
+        },
+        "/api/review": {
+          "medianMs": 15,
+          "p95Ms": 19
+        },
+        "/api/risks": {
+          "medianMs": 16,
+          "p95Ms": 18
+        },
+        "/api/data-guide": {
+          "medianMs": 9,
+          "p95Ms": 19
+        },
+        "/api/playbook": {
+          "medianMs": 14,
+          "p95Ms": 19
+        }
+      },
+      "loopy": null
+    },
+    "admin": {
+      "pages": {
+        "/admin": {
+          "medianMs": 59,
+          "p95Ms": 88
+        },
+        "/menu": {
+          "medianMs": 50,
+          "p95Ms": 52
+        }
+      },
+      "api": {
+        "/api/meta": {
+          "medianMs": 16,
+          "p95Ms": 19
+        },
+        "/api/admin/data": {
+          "medianMs": 17,
+          "p95Ms": 25
+        },
+        "/api/admin/users": {
+          "medianMs": 16,
+          "p95Ms": 18
+        },
+        "/api/menu": {
+          "medianMs": 16,
+          "p95Ms": 20
+        }
+      },
+      "loopy": null
+    }
+  }
+}

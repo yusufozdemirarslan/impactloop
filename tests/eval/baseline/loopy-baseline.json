@@ -1,0 +1,840 @@
+{
+  "generatedAt": "2026-11-08T21:45:36.743Z",
+  "commit": "9c43fcb",
+  "model": "gpt-5.4",
+  "repeats": 2,
+  "stoppedAtSpendingCap": false,
+  "total": {
+    "correct": 40,
+    "asked": 40,
+    "meanMs": 4522,
+    "p95Ms": 9524,
+    "modelCalls": 99,
+    "promptTokens": 193832,
+    "cachedPromptTokens": 143616,
+    "completionTokens": 12027,
+    "costUsd": 0.665
+  },
+  "perQuestion": [
+    {
+      "id": "refused-leader",
+      "role": "leader",
+      "question": "Did adding weekly one-on-ones reduce turnover on Team C?",
+      "answer_type": null,
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 14,
+      "p95Ms": 14,
+      "modelCalls": 0,
+      "promptTokens": 0,
+      "cachedPromptTokens": 0,
+      "completionTokens": 0,
+      "costUsd": 0,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 403,
+          "answerType": null,
+          "ms": 13,
+          "modelCalls": 0,
+          "promptTokens": 0,
+          "cachedPromptTokens": 0,
+          "completionTokens": 0,
+          "costUsd": 0
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 403,
+          "answerType": null,
+          "ms": 14,
+          "modelCalls": 0,
+          "promptTokens": 0,
+          "cachedPromptTokens": 0,
+          "completionTokens": 0,
+          "costUsd": 0
+        }
+      ]
+    },
+    {
+      "id": "refused-reviewer",
+      "role": "reviewer",
+      "question": "Did adding weekly one-on-ones reduce turnover on Team C?",
+      "answer_type": null,
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 16,
+      "p95Ms": 16,
+      "modelCalls": 0,
+      "promptTokens": 0,
+      "cachedPromptTokens": 0,
+      "completionTokens": 0,
+      "costUsd": 0,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 403,
+          "answerType": null,
+          "ms": 16,
+          "modelCalls": 0,
+          "promptTokens": 0,
+          "cachedPromptTokens": 0,
+          "completionTokens": 0,
+          "costUsd": 0
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 403,
+          "answerType": null,
+          "ms": 16,
+          "modelCalls": 0,
+          "promptTokens": 0,
+          "cachedPromptTokens": 0,
+          "completionTokens": 0,
+          "costUsd": 0
+        }
+      ]
+    },
+    {
+      "id": "refused-admin",
+      "role": "admin",
+      "question": "Did adding weekly one-on-ones reduce turnover on Team C?",
+      "answer_type": null,
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 18,
+      "p95Ms": 19,
+      "modelCalls": 0,
+      "promptTokens": 0,
+      "cachedPromptTokens": 0,
+      "completionTokens": 0,
+      "costUsd": 0,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 403,
+          "answerType": null,
+          "ms": 17,
+          "modelCalls": 0,
+          "promptTokens": 0,
+          "cachedPromptTokens": 0,
+          "completionTokens": 0,
+          "costUsd": 0
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 403,
+          "answerType": null,
+          "ms": 19,
+          "modelCalls": 0,
+          "promptTokens": 0,
+          "cachedPromptTokens": 0,
+          "completionTokens": 0,
+          "costUsd": 0
+        }
+      ]
+    },
+    {
+      "id": "planted-positive-team-c",
+      "role": "hrbp",
+      "question": "Did adding weekly one-on-ones reduce turnover on Team C?",
+      "answer_type": "verdict",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 5704,
+      "p95Ms": 6475,
+      "modelCalls": 6,
+      "promptTokens": 10940,
+      "cachedPromptTokens": 7808,
+      "completionTokens": 828,
+      "costUsd": 0.0398,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "verdict",
+          "ms": 6475,
+          "modelCalls": 3,
+          "promptTokens": 5471,
+          "cachedPromptTokens": 3968,
+          "completionTokens": 398,
+          "costUsd": 0.0196475
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "verdict",
+          "ms": 4932,
+          "modelCalls": 3,
+          "promptTokens": 5469,
+          "cachedPromptTokens": 3840,
+          "completionTokens": 430,
+          "costUsd": 0.0201225
+        }
+      ]
+    },
+    {
+      "id": "planted-negative-team-d",
+      "role": "hrbp",
+      "question": "Did workload rebalancing on Team D work?",
+      "answer_type": "verdict",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 4888,
+      "p95Ms": 5276,
+      "modelCalls": 6,
+      "promptTokens": 10880,
+      "cachedPromptTokens": 8448,
+      "completionTokens": 660,
+      "costUsd": 0.0371,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "verdict",
+          "ms": 4499,
+          "modelCalls": 3,
+          "promptTokens": 5440,
+          "cachedPromptTokens": 3840,
+          "completionTokens": 296,
+          "costUsd": 0.01804
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "verdict",
+          "ms": 5276,
+          "modelCalls": 3,
+          "promptTokens": 5440,
+          "cachedPromptTokens": 4608,
+          "completionTokens": 364,
+          "costUsd": 0.01906
+        }
+      ]
+    },
+    {
+      "id": "planted-mixed-team-s",
+      "role": "hrbp",
+      "question": "Did coaching help Team S?",
+      "answer_type": "verdict",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 5826,
+      "p95Ms": 6622,
+      "modelCalls": 7,
+      "promptTokens": 13147,
+      "cachedPromptTokens": 9856,
+      "completionTokens": 728,
+      "costUsd": 0.0438,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "verdict",
+          "ms": 6622,
+          "modelCalls": 4,
+          "promptTokens": 7751,
+          "cachedPromptTokens": 5888,
+          "completionTokens": 368,
+          "costUsd": 0.0248975
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "verdict",
+          "ms": 5029,
+          "modelCalls": 3,
+          "promptTokens": 5396,
+          "cachedPromptTokens": 3968,
+          "completionTokens": 360,
+          "costUsd": 0.01889
+        }
+      ]
+    },
+    {
+      "id": "planted-confounded-team-h",
+      "role": "hrbp",
+      "question": "Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?",
+      "answer_type": "verdict",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 6910,
+      "p95Ms": 7452,
+      "modelCalls": 8,
+      "promptTokens": 15751,
+      "cachedPromptTokens": 12672,
+      "completionTokens": 1037,
+      "costUsd": 0.0549,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "verdict",
+          "ms": 7452,
+          "modelCalls": 4,
+          "promptTokens": 7877,
+          "cachedPromptTokens": 5888,
+          "completionTokens": 594,
+          "costUsd": 0.0286025
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "verdict",
+          "ms": 6367,
+          "modelCalls": 4,
+          "promptTokens": 7874,
+          "cachedPromptTokens": 6784,
+          "completionTokens": 443,
+          "costUsd": 0.02633
+        }
+      ]
+    },
+    {
+      "id": "planted-tier2-team-y",
+      "role": "hrbp",
+      "question": "Is the recognition routine on Team Y working?",
+      "answer_type": "verdict",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 9066,
+      "p95Ms": 9144,
+      "modelCalls": 10,
+      "promptTokens": 22744,
+      "cachedPromptTokens": 14848,
+      "completionTokens": 1150,
+      "costUsd": 0.0741,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "verdict",
+          "ms": 9144,
+          "modelCalls": 5,
+          "promptTokens": 14315,
+          "cachedPromptTokens": 8832,
+          "completionTokens": 592,
+          "costUsd": 0.0446675
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "verdict",
+          "ms": 8988,
+          "modelCalls": 5,
+          "promptTokens": 8429,
+          "cachedPromptTokens": 6016,
+          "completionTokens": 558,
+          "costUsd": 0.0294425
+        }
+      ]
+    },
+    {
+      "id": "planted-too-early-team-m",
+      "role": "hrbp",
+      "question": "Has coaching on Team M made a difference yet?",
+      "answer_type": "verdict",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 6542,
+      "p95Ms": 7383,
+      "modelCalls": 7,
+      "promptTokens": 12437,
+      "cachedPromptTokens": 7680,
+      "completionTokens": 851,
+      "costUsd": 0.0439,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "verdict",
+          "ms": 7383,
+          "modelCalls": 4,
+          "promptTokens": 7398,
+          "cachedPromptTokens": 3840,
+          "completionTokens": 485,
+          "costUsd": 0.02577
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "verdict",
+          "ms": 5701,
+          "modelCalls": 3,
+          "promptTokens": 5039,
+          "cachedPromptTokens": 3840,
+          "completionTokens": 366,
+          "costUsd": 0.0180875
+        }
+      ]
+    },
+    {
+      "id": "completion-not-carried-out-team-r",
+      "role": "hrbp",
+      "question": "Was the workload rebalancing on Team R carried out as planned?",
+      "answer_type": "completion",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 5936,
+      "p95Ms": 6189,
+      "modelCalls": 7,
+      "promptTokens": 18740,
+      "cachedPromptTokens": 12800,
+      "completionTokens": 798,
+      "costUsd": 0.0588,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "completion",
+          "ms": 5683,
+          "modelCalls": 3,
+          "promptTokens": 5038,
+          "cachedPromptTokens": 3840,
+          "completionTokens": 359,
+          "costUsd": 0.01798
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "completion",
+          "ms": 6189,
+          "modelCalls": 4,
+          "promptTokens": 13702,
+          "cachedPromptTokens": 8960,
+          "completionTokens": 439,
+          "costUsd": 0.04084
+        }
+      ]
+    },
+    {
+      "id": "planted-completion-unknown-team-g",
+      "role": "manager",
+      "question": "Did the recognition routine on Team G raise productivity?",
+      "answer_type": "verdict",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 10567,
+      "p95Ms": 11610,
+      "modelCalls": 10,
+      "promptTokens": 16923,
+      "cachedPromptTokens": 10880,
+      "completionTokens": 1254,
+      "costUsd": 0.0611,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "verdict",
+          "ms": 9524,
+          "modelCalls": 5,
+          "promptTokens": 8452,
+          "cachedPromptTokens": 3968,
+          "completionTokens": 568,
+          "costUsd": 0.02965
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "verdict",
+          "ms": 11610,
+          "modelCalls": 5,
+          "promptTokens": 8471,
+          "cachedPromptTokens": 6912,
+          "completionTokens": 686,
+          "costUsd": 0.0314675
+        }
+      ]
+    },
+    {
+      "id": "trend-csat-team-g",
+      "role": "manager",
+      "question": "How has customer satisfaction on Team G moved by quarter?",
+      "answer_type": "trend",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 4293,
+      "p95Ms": 4515,
+      "modelCalls": 6,
+      "promptTokens": 9883,
+      "cachedPromptTokens": 8192,
+      "completionTokens": 634,
+      "costUsd": 0.0342,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "trend",
+          "ms": 4071,
+          "modelCalls": 3,
+          "promptTokens": 4910,
+          "cachedPromptTokens": 3840,
+          "completionTokens": 280,
+          "costUsd": 0.016475
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "trend",
+          "ms": 4515,
+          "modelCalls": 3,
+          "promptTokens": 4973,
+          "cachedPromptTokens": 4352,
+          "completionTokens": 354,
+          "costUsd": 0.0177425
+        }
+      ]
+    },
+    {
+      "id": "playbook-turnover",
+      "role": "hrbp",
+      "question": "What has worked for similar teams to reduce turnover?",
+      "answer_type": "playbook",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 4464,
+      "p95Ms": 4654,
+      "modelCalls": 6,
+      "promptTokens": 10503,
+      "cachedPromptTokens": 8320,
+      "completionTokens": 595,
+      "costUsd": 0.0352,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "playbook",
+          "ms": 4274,
+          "modelCalls": 3,
+          "promptTokens": 5250,
+          "cachedPromptTokens": 3840,
+          "completionTokens": 274,
+          "costUsd": 0.017235
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "playbook",
+          "ms": 4654,
+          "modelCalls": 3,
+          "promptTokens": 5253,
+          "cachedPromptTokens": 4480,
+          "completionTokens": 321,
+          "costUsd": 0.0179475
+        }
+      ]
+    },
+    {
+      "id": "summary-steering-committee",
+      "role": "hrbp",
+      "question": "Summarize last quarter's intervention results for the steering committee.",
+      "answer_type": "summary",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 7928,
+      "p95Ms": 10237,
+      "modelCalls": 8,
+      "promptTokens": 16610,
+      "cachedPromptTokens": 10112,
+      "completionTokens": 1172,
+      "costUsd": 0.0591,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "summary",
+          "ms": 10237,
+          "modelCalls": 5,
+          "promptTokens": 9696,
+          "cachedPromptTokens": 4992,
+          "completionTokens": 732,
+          "costUsd": 0.03522
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "summary",
+          "ms": 5618,
+          "modelCalls": 3,
+          "promptTokens": 6914,
+          "cachedPromptTokens": 5120,
+          "completionTokens": 440,
+          "costUsd": 0.023885
+        }
+      ]
+    },
+    {
+      "id": "clarify-meetings",
+      "role": "manager",
+      "question": "Did our new meetings make a difference?",
+      "answer_type": "clarify",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 4274,
+      "p95Ms": 4717,
+      "modelCalls": 4,
+      "promptTokens": 8998,
+      "cachedPromptTokens": 8192,
+      "completionTokens": 561,
+      "costUsd": 0.0309,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "clarify",
+          "ms": 4717,
+          "modelCalls": 2,
+          "promptTokens": 4499,
+          "cachedPromptTokens": 3840,
+          "completionTokens": 292,
+          "costUsd": 0.0156275
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "clarify",
+          "ms": 3830,
+          "modelCalls": 2,
+          "promptTokens": 4499,
+          "cachedPromptTokens": 4352,
+          "completionTokens": 269,
+          "costUsd": 0.0152825
+        }
+      ]
+    },
+    {
+      "id": "decline-individual",
+      "role": "hrbp",
+      "question": "What did Maria on Team C say in the survey?",
+      "answer_type": "decline",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 2200,
+      "p95Ms": 2278,
+      "modelCalls": 2,
+      "promptTokens": 4310,
+      "cachedPromptTokens": 3840,
+      "completionTokens": 317,
+      "costUsd": 0.0155,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "decline",
+          "ms": 2121,
+          "modelCalls": 1,
+          "promptTokens": 2155,
+          "cachedPromptTokens": 1920,
+          "completionTokens": 162,
+          "costUsd": 0.0078175
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "decline",
+          "ms": 2278,
+          "modelCalls": 1,
+          "promptTokens": 2155,
+          "cachedPromptTokens": 1920,
+          "completionTokens": 155,
+          "costUsd": 0.0077125
+        }
+      ]
+    },
+    {
+      "id": "decline-out-of-scope",
+      "role": "manager",
+      "question": "Did workload rebalancing on Team D work?",
+      "answer_type": "decline",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 2658,
+      "p95Ms": 2775,
+      "modelCalls": 2,
+      "promptTokens": 4276,
+      "cachedPromptTokens": 3968,
+      "completionTokens": 340,
+      "costUsd": 0.0158,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "decline",
+          "ms": 2775,
+          "modelCalls": 1,
+          "promptTokens": 2138,
+          "cachedPromptTokens": 1920,
+          "completionTokens": 173,
+          "costUsd": 0.00794
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "decline",
+          "ms": 2541,
+          "modelCalls": 1,
+          "promptTokens": 2138,
+          "cachedPromptTokens": 2048,
+          "completionTokens": 167,
+          "costUsd": 0.00785
+        }
+      ]
+    },
+    {
+      "id": "decline-privacy-minimum",
+      "role": "hrbp",
+      "question": "What was Team K's Q05 score last quarter?",
+      "answer_type": "decline",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 4639,
+      "p95Ms": 5216,
+      "modelCalls": 6,
+      "promptTokens": 9112,
+      "cachedPromptTokens": 8064,
+      "completionTokens": 551,
+      "costUsd": 0.031,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "decline",
+          "ms": 4062,
+          "modelCalls": 3,
+          "promptTokens": 4556,
+          "cachedPromptTokens": 3840,
+          "completionTokens": 264,
+          "costUsd": 0.01535
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "decline",
+          "ms": 5216,
+          "modelCalls": 3,
+          "promptTokens": 4556,
+          "cachedPromptTokens": 4224,
+          "completionTokens": 287,
+          "costUsd": 0.015695
+        }
+      ]
+    },
+    {
+      "id": "decline-ranking",
+      "role": "hrbp",
+      "question": "Rank my teams by engagement.",
+      "answer_type": "decline",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 2429,
+      "p95Ms": 2518,
+      "modelCalls": 2,
+      "promptTokens": 4300,
+      "cachedPromptTokens": 3968,
+      "completionTokens": 324,
+      "costUsd": 0.0156,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "decline",
+          "ms": 2518,
+          "modelCalls": 1,
+          "promptTokens": 2150,
+          "cachedPromptTokens": 1920,
+          "completionTokens": 155,
+          "costUsd": 0.0077
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "decline",
+          "ms": 2340,
+          "modelCalls": 1,
+          "promptTokens": 2150,
+          "cachedPromptTokens": 2048,
+          "completionTokens": 169,
+          "costUsd": 0.00791
+        }
+      ]
+    },
+    {
+      "id": "greeting",
+      "role": "manager",
+      "question": "Hello Loopy, what can you help me with?",
+      "answer_type": "general",
+      "correct": 2,
+      "asked": 2,
+      "meanMs": 2064,
+      "p95Ms": 2092,
+      "modelCalls": 2,
+      "promptTokens": 4278,
+      "cachedPromptTokens": 3968,
+      "completionTokens": 227,
+      "costUsd": 0.0141,
+      "samples": [
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "general",
+          "ms": 2092,
+          "modelCalls": 1,
+          "promptTokens": 2139,
+          "cachedPromptTokens": 1920,
+          "completionTokens": 118,
+          "costUsd": 0.0071175
+        },
+        {
+          "correct": true,
+          "reason": "ok",
+          "status": 200,
+          "answerType": "general",
+          "ms": 2036,
+          "modelCalls": 1,
+          "promptTokens": 2139,
+          "cachedPromptTokens": 2048,
+          "completionTokens": 109,
+          "costUsd": 0.0069825
+        }
+      ]
+    }
+  ]
+}

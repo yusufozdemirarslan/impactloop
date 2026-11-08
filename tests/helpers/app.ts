@@ -19,8 +19,8 @@ export const TEMPLATE_DB = TEMPLATE_URL
  * A private copy of the seeded template, for a test that works on a database of its own: its URL, and drop() to remove
  * it once every client on it has disconnected.
  */
-export async function templateCopy() {
-  const url = await copyTemplate(testCopyName())
+export async function templateCopy(name = testCopyName()) {
+  const url = await copyTemplate(name)
   return { url, drop: () => dropDatabase(url) }
 }
 
@@ -28,10 +28,10 @@ export async function templateCopy() {
  * `wrapDb` lets a test wrap the database client the app uses, for example with a query hook that holds two requests at
  * a barrier so they overlap (tests/integration/menu.test.ts). `cfg` overrides settings, for example low AI request
  * limits; by default the app runs as tests do (APP_ENV and SEED_PROFILE test), with the default AI request limits and no
- * request deadline, whatever the shell sets.
+ * request deadline, whatever the shell sets. `copyName` names the database copy (scripts/eval-loopy.ts).
  */
-export async function startApp(opts: { llm?: LlmClient; wrapDb?: (db: Db) => Db; cfg?: Partial<Config> } = {}) {
-  const copy = await templateCopy()
+export async function startApp(opts: { llm?: LlmClient; wrapDb?: (db: Db) => Db; cfg?: Partial<Config>; copyName?: string } = {}) {
+  const copy = await templateCopy(opts.copyName)
   const raw = createDb(copy.url)
   const db = opts.wrapDb ? opts.wrapDb(raw) : raw
   let started

@@ -10,6 +10,35 @@ its tokens in `src/styles/impactloop.css`, named for Tailwind in `src/styles/the
 Runs on Node.js 24 (`engines` in package.json, `.nvmrc`). Run in PowerShell from the repo root. Deployed on Vercel with a
 Neon Postgres database: [DEPLOYMENT.md](DEPLOYMENT.md) (production: https://impactloop-app.vercel.app).
 
+## Project structure
+
+```text
+src/            React 19 app (Vite, Tailwind CSS v4): pages/, components/ (ui, layout, charts, ask), lib/, styles/, landing/
+server/         Express 5 API in TypeScript: app.ts, auth.ts, scope.ts, routes/, services/, agent/ (Loopy, the Ask agent),
+                analysis/ (the rules engine: every number, verdict, tier and confidence), data/ (synthetic data generator)
+shared/         Domain constants, API types and calendar shared by server and client
+db/             Prisma schema and migrations (PostgreSQL)
+data/           Generated synthetic data (csv/), prepared quarters, ground_truth.json and reference content
+public/         Static files: the ImpactLoop brand package (logos, icons), favicons
+tests/          unit/, integration/, live/ (real model), e2e/ (Playwright), parity/ (ARIA, controls and axe records)
+scripts/        Setup, local database, data, verification, evaluation, deployment build and landing-page tooling
+design-review/  Design passes: screenshot scripts, audits, results, QA and rollback notes
+docs/           PRD, audits and reports
+index.html      The app's entry; landing.html is the public landing page at /
+```
+
+## Documentation
+
+| Document | What it holds |
+|---|---|
+| [docs/PRD.md](docs/PRD.md) | The product requirements: the source of truth |
+| [EXECUTION_PLAN.md](EXECUTION_PLAN.md) | Every decision (D1 to D185), with the owner's approvals |
+| [CHANGELOG.md](CHANGELOG.md) | Each production release and what it changed |
+| [DESIGN.md](DESIGN.md) | The design system: Gallup's design language in the ImpactLoop brand |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Vercel and Neon: layout, environment variables, commands, rollback |
+| [design-review/REPORT.md](design-review/REPORT.md) | The latest design pass: changes, scores, QA and deployment |
+| [docs/ai/audit-report.md](docs/ai/audit-report.md) | The latest code audit and its findings |
+
 ## Set up
 
 ```powershell

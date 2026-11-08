@@ -1,21 +1,50 @@
 # ImpactLoop audit report
 
+## November 8, 2026: whole-repo audit, all 18 findings fixed (D185)
+
+Four read-only reviewers, one per area (access control, write paths, the Ask agent, the rules engine with the front end and lean). Each finding was checked against the code before it was reported. Expected load: a handful of concurrent demo users on one shared account, on a Vercel function that can run as several instances. Everything is fixed on branch `audit-fixes`; the tests named here fail with their fix switched off.
+
+| # | Severity | Where | Finding | Fix |
+|---|---|---|---|---|
+| 1 | Must | `server/routes/auth.ts` | A database error after a correct password was an unhandled rejection that ended the process | try/catch to the error handler |
+| 2 | Must | `server/services/quarters.ts` | Reset deleted in one transaction and reseeded outside it; two resets at once mixed rows | One transaction that locks `AppState` first; adds lock it too (`quarters.test.ts`) |
+| 3 | Must | `server/agent/agent.ts` | The restatement, decline and clarifying words skipped the causal-word and proof checks | Same word rules, defaults in place, `agent-v10` (`agent.test.ts`) |
+| 4 | Should | `server/routes/summaries.ts` | Edit and approve wrote without the Draft condition they checked | Conditional `updateMany`, 409 |
+| 5 | Should | `server/routes/write.ts` | Stop and correct wrote without the not-stopped condition | Conditional `updateMany`, 409 |
+| 6 | Should | `admin.ts`, `write.ts` | Library edits and new menu options kept Loopy's stored answers | Bump the data revision (`library.test.ts`) |
+| 7 | Should | `server/routes/read.ts` | Paused verdicts still showed comparison conclusions and confidence reasons | Cleared in `applyModes` (`hardening.test.ts`) |
+| 8 | Should | `server/analysis/engine.ts` | A chart's similar-teams point could average one or two teams | `COMPARISON_MIN` per point |
+| 9 | Should | `server/services/data.ts` | A slow build of an old revision could be cached as current | Promises keyed by revision and quarter (`data-cache.test.ts`) |
+| 10 | Should | `server/agent/check.ts`, `agent.ts` | Any small value passed as a percentage; small figures with a unit were never checked; data answers without cards had no AI review | Share/Rate keys only; unit-aware exemption; review for data tools (`answer-check.test.ts`) |
+| 11 | Should | engine, write, generator | The final-verdict date was computed five ways; late starts ran past the calendar | `finalVerdictDate`; calendar to 2029Q1 |
+| 12 | Should | detail page, Ask, engine | The privacy panel depended on matching a sentence | `Assessment.belowPrivacyMinimum` |
+| 13 | Should | four files | The causal-word regex was written four times | `causalPhrasesIn` in `shared/domain.ts` |
+| 14 | Nice | `server/agent/history.ts` | A general answer from a wider role's scope stayed visible after a role switch | `scopeTeams` stored and checked (`ask-history.test.ts`) |
+| 15 | Nice | `server/auth.ts`, `app.ts` | A session write and a scope read on every request | Touch at most every 5 minutes; scope only for detail pages |
+| 16 | Nice | `auth.ts`, `ratelimit.ts` | A failed sweep failed the request that triggered it | Sweeps caught |
+| 17 | Nice | `review.ts`, `write.ts` | Double restores and menu adds answered 500 | 404 and 409 |
+| 18 | Nice | several | Dead exports, an unused script, an unlisted dependency | Removed; `axe-core` listed |
+
+Left as they were (smaller, logged by the reviewers): the unbounded `/success-metrics` read, `/data-guide`'s synchronous file read, `/meta`'s sequential queries, the conversation list's re-checks, the AI fill's error mapping, tool calls per round, the spending limit's in-flight overshoot, a retraction racing a cache copy, a correction creating a duplicate, revision bumps outside their write, and repeated small constants.
+
+## November 7, 2026
+
 Report only, November 7, 2026, branch `chore/token-optimization`. No code changed. Scope: `server/` (auth, scope, routes, services, agent, analysis), `shared/` and the client's data handling in `src/`. Every finding below was checked by reading the cited lines. Items fixed in the QA pass (D176-D183) and items decided by design (for example per-instance sign-in limits, D154; one shared demo account, D35) are left out.
 
 Format: severity · location · why it matters · suggested fix.
 
-## Critical bugs
+### Critical bugs
 
 No Critical or High bug found. One Medium:
 
 - **Medium** · `server/routes/auth.ts:33-40` · `req.login(user, async (e) => …)`: Passport ignores the callback's promise, and its three awaits (`user.update`, `audit`, `scope`) have no try/catch. A database error after the password check becomes an unhandled rejection. No `unhandledRejection` handler exists (`server/index.ts`), so Node 25 ends the process for every user of `npm run dev` / `npm start`, and the sign-in request never gets a reply.
   Fix: wrap the callback body in try/catch and pass errors to `next(e)`, as `server/auth.ts:120-128` does for the strategy.
 
-## Security
+### Security
 
 None found. Checked: `requireRole` on every route in `server/routes/*.ts`; scope checks for team, intervention, check-in, answer and summary ids; scope checks in every agent tool (`server/agent/tools.ts:166-284`); Ask cache key includes scope, role and data revision (`server/agent/agent.ts:94-96`); session fixation (Passport 0.7 regenerates on login); CSRF (`server/app.ts:77-92` plus SameSite=Strict); open redirect (`src/lib/safeNext.ts`); HTML escaping in the landing fill and the summary download; no `dangerouslySetInnerHTML` in `src/`.
 
-## Data integrity
+### Data integrity
 
 - **Medium** · `server/services/quarters.ts:143-160` · `resetData` deletes everything inside one transaction (144-156), then reseeds outside it (`seedMenu`, `seedOriginalData`, `seedExampleSummary`, 157-159). If the reseed fails or the function stops partway (Vercel `maxDuration` 300), the workspace is left with no menu, weeks, surveys or interventions until someone resets again. Requests made during the reseed read a partial dataset (the comment at 139-141 says so).
   Fix: pass the transaction client to the seed functions and reseed inside the same transaction, with a raised `timeout`.
@@ -24,7 +53,7 @@ None found. Checked: `requireRole` on every route in `server/routes/*.ts`; scope
 - **Low** · `server/routes/write.ts:237,265-281` · A correction checks `stoppedDate` before its transaction, and the transaction's writes have no `stoppedDate: null` condition. If a stop lands in between, the stopped intervention is corrected and gets a new future check-in schedule, which the stop had just deleted (`write.ts:318`).
   Fix: start the transaction with `updateMany({ where: { id, stoppedDate: null } })` and answer 409 on count 0.
 
-## Performance
+### Performance
 
 - **Medium** · `server/auth.ts:57-91,99-100` with `server/app.ts:143-156` · Every signed-in request reads its session, loads the user with units and teams (`deserializeUser`), and writes the session back: express-session calls `touch` → `updateMany` on every unmodified session. Most routes then call `scopeFor` (`server/scope.ts:17-18`, which loads all units and all teams) and `s.data.state()`. That is five or more sequential Neon round trips before the route's own queries.
   Fix: skip `touch` when `expiresAt` was renewed in the last few minutes, and compute the scope once per request (`res.locals`).
@@ -39,14 +68,14 @@ None found. Checked: `requireRole` on every route in `server/routes/*.ts`; scope
 - **Low** · `server/routes/read.ts:320` · `/data-guide` reads and parses the 59 KB `data/ground_truth.json` synchronously on every request.
   Fix: read it once at module load; the file ships with the build (`scripts/vercel-build.ts:90`).
 
-## Error handling
+### Error handling
 
 - **Low** · `server/routes/ask.ts:176-202` · The AI-fill `try` also wraps `s.audit` and `changeSession`. A database error there gets the reply "The AI could not fill the form" (502) and is never logged.
   Fix: narrow the `try` to the model call and the parse, or `next(e)` for anything that is not an `LlmError`.
 - **Low** · `server/routes/review.ts:240-242` · Restoring a playbook withdrawal reads the row, then calls `delete`. When two restores are sent at once, the second `delete` throws P2025 and the user gets a 500.
   Fix: `deleteMany({ where: { id } })`, and answer 404 when the count is 0.
 
-## Dead code and duplication left in place
+### Dead code and duplication left in place
 
 - **Low** · Exports with no reference anywhere in `server/`, `shared/`, `src/`, `tests/` or `scripts/`: `server/auth.ts:177` `requireUser`, `shared/domain.ts:76` `isOutcome`, `shared/dates.ts:34` `mondayOf`, `src/components/charts/charts.tsx:275` `VERDICT_COLORS`, `server/data/generator.ts:17` `LAST_BASE_WEEK`.
   Fix: delete them.
@@ -61,14 +90,14 @@ None found. Checked: `requireRole` on every route in `server/routes/*.ts`; scope
   Fix: move the masters out of `public/` if the owner agrees.
 - **Info** · `public/favicon.ico` and `public/apple-touch-icon.png` duplicate the files in `public/brand/icons/`. They are root fallbacks that browsers request by fixed path; keep them. `docs/api/GW_Azure_AI_Foundry_Student_Sandbox_Access_Guide.docx` (22.5 KB) is named nowhere.
 
-## Unused dependencies (from knip, not removed)
+### Unused dependencies (from knip, not removed)
 
 - **Low** · `axe-core` is unlisted but imported at `tests/parity/support.ts:11`. It resolves only as a dependency of `@axe-core/playwright` (4.14.0).
   Fix: add `axe-core` to `devDependencies` at the same version.
 - **Info** · `@prisma/client` is flagged unused. That is a false positive: the generated client in `generated/prisma/` imports its runtime. Keep it.
 - **Info** · `embedded-postgres` is flagged unused. Nothing imports it, but it installs the `@embedded-postgres/<platform>-<arch>` binaries that `scripts/local-db.ts:32` imports dynamically. Keep it.
 
-## Token hotspots
+### Token hotspots
 
 - `EXECUTION_PLAN.md`: 325 lines but 226 KB (longest line 8,935 characters), with one decision per line. A single grep hit returns kilobytes, and reading the whole file costs about 55k tokens.
   Use: `grep -o '.\{0,200\}D154.\{0,300\}'`, or split the decisions into an index plus files by range.

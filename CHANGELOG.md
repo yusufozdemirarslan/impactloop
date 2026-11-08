@@ -1,0 +1,57 @@
+# Changelog
+
+Production releases of ImpactLoop at https://impactloop-app.vercel.app, newest first. Each names its decision record in
+[EXECUTION_PLAN.md](EXECUTION_PLAN.md), the commit it was built from and its Vercel deployment. Rolling back:
+[DEPLOYMENT.md](DEPLOYMENT.md) and [design-review/ROLLBACK.md](design-review/ROLLBACK.md).
+
+## Unreleased: audit fixes (D185)
+
+The 18 findings of the code audit of November 8, 2026, fixed with a test for each piece of new logic.
+
+- **Fixed:**
+  - Sign-in can no longer crash the server on a database error.
+  - Reset is one locked transaction, so two resets at once, or a failure halfway, leave the data whole.
+  - Loopy's restatement, declines and clarifying questions keep the causal-word and proof rules.
+  - Summary edits and approvals, and intervention stops and corrections, write only while their state still holds, and answer 409 otherwise.
+  - Library edits and new menu options refresh Loopy's stored answers.
+  - Paused verdicts hide every comparison conclusion and confidence reason.
+  - A chart's similar-teams point needs at least 5 teams.
+  - The engine cache never serves an older revision's build.
+- **Checks:**
+  - Loopy's figure checks only let shares and rates be written as percentages, and check small figures written with a unit.
+  - Answers from data tools get the AI review too.
+- **Rules:**
+  - One final-verdict-date rule, with the calendar extended to Q1 2029.
+  - A privacy-minimum flag in place of matching the wording.
+  - One causal-word check for Ask, summaries and the scripts.
+  - A general answer from a wider role's scope stays hidden after a role switch.
+- **Housekeeping:**
+  - Fewer session writes.
+  - Cleanups that never fail a request.
+  - Double clicks answer 404 or 409, not 500.
+  - Dead code removed, and `axe-core` listed.
+
+## 2026-11-08: UI/UX quality pass (D184)
+
+Commit `30c724d`, deployment `dpl_79HZZ4yxdbpRqg7y2PjKXF8Cn9ju`.
+
+- **Scope:** a design pass over the landing page and every app screen, keeping the palette, fonts, scheme, copy and controls.
+- **Changes:** one side-column width, reading measures, page skeletons, Home's pinned team column, tablet layouts, re-shot landing pictures.
+- **Report:** [design-review/REPORT.md](design-review/REPORT.md).
+
+## 2026-11-07: QA pass (D176 to D183)
+
+Commit `7e7e842`, deployment `dpl_7Kof1ejKND2kAe1dktRwmmSZpxTA`.
+
+47 fixes from a full QA pass and two review rounds, each proven by a test that fails without it.
+
+## 2026-11-06: Loopy (D170 to D175)
+
+Commit `bffd347`, deployment `dpl_DoU6Aej79ATygoGGiwpw9jgxDcJk`.
+
+- **Loopy:** the Ask agent is named Loopy and decides first whether a question needs data. Conversations can be deleted.
+- **Shipped alongside:** the public landing page (D159 to D162), the ImpactLoop brand package (D163, D164), the floating Ask widget (D165) and the UI polish (D166 to D169).
+
+## 2026-11-04: first deployment (D158)
+
+From branch `deploy/vercel` at `36db870`: Vercel (Build Output API, the Express app as one function) and a Neon PostgreSQL database.

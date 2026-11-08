@@ -31,3 +31,14 @@ Every one of the 733 tracked files was committed in the last 14 days (the first 
 | `design-review/ROLLBACK.md`, `ROLLBACK-landing.md`, `ROLLBACK-brand.md` | Their rollback steps point at earlier branches (`deploy/vercel`, October 31 to November 1) | Under 14 days old; named from `EXECUTION_PLAN.md` and `DESIGN.md` |
 | 51 of the 63 files in `public/brand/` (about 3.4 MB, with the 2048 and 4096 px PNG masters) | Named nowhere, yet shipped in the static output | `public/` is never moved; `DESIGN.md:176` keeps them on purpose |
 | `db/*.db` (6 SQLite files from before PostgreSQL) and `db/pgdata.log` | Leftovers on disk | Not tracked (gitignored), so not part of this procedure; delete by hand if unwanted |
+
+## Moves on 2026-11-08 (audit fixes, branch `audit-fixes`)
+
+- Pre-move commit: `b320d48` (branch `ui-polish-2026-11-07`)
+- Restore: `p="scripts/db-check.ts"; mkdir -p "$(dirname "$p")" && mv "_cache/$p" "$p" && git add -- "$p"`, or `git checkout b320d48 -- scripts/db-check.ts`
+
+| Original path | Category | Evidence |
+|---|---|---|
+| `scripts/db-check.ts` | Unused code | No npm script, test or doc runs it (the 2026-11-07 audit and the 2026-11-08 audit, finding 18); only old proofs in `EXECUTION_PLAN.md` name it. Moved at the owner's request ("fix all") |
+| `.impeccable/critique/2026-11-05T02-49-07Z__landing-html.md`, `.impeccable/critique/2026-11-06T02-57-34Z__src-components-ask-askwidget-tsx.md` | Stale doc | One-off design critiques whose fixes were applied; nothing links them (listed under "Needs my review" on 2026-11-07). Moved at the owner's request to tidy the repo |
+

@@ -150,6 +150,9 @@ vercel deploy --prod   # production: migrates the database, then serves https://
   rm ../impactloop-prod.env
   ```
 
+- **Reference data that changes** after a database is seeded, such as new calendar quarters, ships as a data migration
+  that fills only a database already seeded (`20261108120000_calendar_to_2029q1`, D186), so production gets it on its
+  next deployment and a new database still gets every row from the seed.
 - **Seeding** (`npm run db:seed`, `scripts/seed.ts`) fills only empty tables and changes nothing in a database that is
   already seeded, so running it again is safe. Production was seeded with `SEED_PROFILE=development`: the synthetic
   data, the reference content, the demo account and the approved example summary, as a local install has. Seed by hand

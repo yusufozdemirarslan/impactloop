@@ -51,7 +51,7 @@ const problemsOf = (e: unknown): string[] => (e instanceof ApiError && Array.isA
 export default function LeadershipSummaryPage() {
   const state = useApi<SummariesDto>('/summaries')
   return (
-    <Loadable state={state} label="Loading leadership summaries">
+    <Loadable state={state} skeleton label="Loading leadership summaries">
       {(data) => <Summaries data={data} reload={state.reload} />}
     </Loadable>
   )
@@ -358,10 +358,10 @@ function SummaryView({ summary, summaries, canManage, left, extra, onChanged }: 
   return (
     <>
       <div className="no-print mx-auto mb-6 flex max-w-240 flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 flex-wrap items-end gap-3">
+        <div className="flex min-w-0 flex-wrap items-end gap-3 empty:hidden">
           {draft ? <p className="max-w-xl text-sm text-ink-soft">Only the connecting wording can change. Figures stay fixed, and your edits are rechecked when you save.</p> : left}
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3 sm:ml-auto sm:justify-end">
           {/* Keyed, so the swap replaces the buttons: a reused one would keep focus under another name (Edit wording as Cancel). */}
           {draft ? (
             <Fragment key="editing">
@@ -451,7 +451,7 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
   // download (api-10); with every row hidden, fewer than 4 teams started at all.
   const started =
     f.started !== null && f.startedTeams !== null
-      ? `${f.started} interventions started on ${f.startedTeams} teams by the end of ${s.quarterLabel}`
+      ? <><span className="whitespace-nowrap">{f.started} interventions</span> started on {f.startedTeams} teams by the end of {s.quarterLabel}</>
       : f.followThrough.some((u) => u.teams !== null)
         ? `Interventions started by the end of ${s.quarterLabel} (totals hidden to protect small groups)`
         : `Fewer than 4 teams started an intervention by the end of ${s.quarterLabel}`
@@ -475,7 +475,8 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
           <span className="hidden rounded-sm border border-line-strong px-1.5 py-px text-2xs font-semibold uppercase tracking-kicker text-muted print:inline-block">Synthetic data</span>
         </div>
         <h1 className="mt-2 font-serif text-3xl leading-display sm:text-4xl">Engagement interventions: what was tried and what followed</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-soft">
+        {/* A reading measure on screen; the printed sheet keeps its width (D74). */}
+        <p className="mt-2 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft print:max-w-3xl">
           {andList(s.units)} · {f.teamsCovered} teams · {started}, with verdicts as of that quarter
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-soft">
@@ -551,7 +552,7 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
           <h2 className="font-serif text-2xl">Verdicts by intervention type</h2>
           {bars.length > 0 ? (
             <div className="mt-4">
-              <VerdictBars data={bars} height={bars.length * 40 + 40} label="Verdicts by intervention type" />
+              <VerdictBars data={bars} height={34 + bars.length * 37} label="Verdicts by intervention type" />
             </div>
           ) : (
             <p className="mt-4 text-sm text-ink-soft">No intervention type has verdict counts of at least 4 teams each yet.</p>
@@ -568,24 +569,24 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
             that edge (UX-02): its own right padding takes the place of the box's, so nothing shows beside it, and the
             column before it keeps a gap from its rule. A wider Verdicts column keeps its counts to three lines. */}
         <ScrollRegion label="Results by intervention type" frame="-mx-6 mt-5 sm:mx-0" className="pl-6 sm:pl-0">
-          <table className="w-full min-w-160 text-left text-sm">
+          <table className="w-full min-w-200 text-left text-sm sm:min-w-160">
             <thead className="border-b border-ink align-bottom text-xs text-ink">
               <tr>
-                <th className="py-2 pr-4 font-semibold">Intervention type</th>
-                <th className="py-2 pr-4 font-semibold">Verdicts</th>
-                <th className="py-2 pr-4 font-semibold">Tiers · confidence</th>
-                <th className="py-2 text-right font-semibold max-sm:pr-4">Outcome change vs similar teams</th>
-                <th className="py-2 pl-6 font-semibold max-sm:sticky max-sm:right-0 max-sm:bg-canvas max-sm:pr-6 max-sm:shadow-edge-l">Recommendation</th>
+                <th className="text-balance py-2 pr-4 font-semibold print:text-wrap">Intervention type</th>
+                <th className="text-balance py-2 pr-4 font-semibold print:text-wrap">Verdicts</th>
+                <th className="text-balance py-2 pr-4 font-semibold print:text-wrap">Tiers · confidence</th>
+                <th className="text-balance py-2 text-right font-semibold max-sm:pr-4 print:text-wrap">Outcome change vs similar teams</th>
+                <th className="text-balance py-2 pl-6 font-semibold max-sm:sticky max-sm:right-0 max-sm:bg-canvas max-sm:pr-6 max-sm:shadow-edge-l print:text-wrap">Recommendation</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line print:[&_td]:py-1.5">
+            <tbody className="divide-y divide-line text-pretty print:text-wrap print:[&_td]:py-1.5">
               {f.byType.map((t) => (
                 <ResultRow key={t.type} t={t} />
               ))}
             </tbody>
           </table>
         </ScrollRegion>
-        <p className="mt-3 max-w-3xl text-xs leading-relaxed text-muted">
+        <p className="mt-3 max-w-md text-pretty text-xs leading-relaxed text-muted print:max-w-3xl">
           Tier 2 Before/after uses the team&rsquo;s own baseline; Tier 3 Compared with similar teams. Outcome change is the average intended-outcome result of Tier 3 verdicts.
         </p>
       </section>
@@ -650,7 +651,7 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
       <section className="border-t border-line py-8 print:break-inside-avoid print:py-4">
         <h2 className="font-serif text-2xl">Main caveats</h2>
         <div className="mt-3">{words('caveats', true)}</div>
-        <ul className="mt-4 grid list-disc grid-cols-1 gap-x-10 gap-y-2 pl-5 text-sm leading-relaxed text-ink-soft marker:text-subtle md:grid-cols-2 print:grid-cols-2">
+        <ul className="mt-4 grid list-disc grid-cols-1 gap-x-10 gap-y-2 text-pretty pl-5 text-sm leading-relaxed text-ink-soft marker:text-subtle md:grid-cols-2 print:grid-cols-2">
           {f.caveats.map((c) => (
             <li key={c}>{c}</li>
           ))}
@@ -659,7 +660,7 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
 
       <section className="border-t border-line pt-8 print:break-inside-avoid print:pt-4">
         {words('closing')}
-        <p className="mt-6 text-xs leading-relaxed text-muted">
+        <p className="mt-6 max-w-md text-pretty text-xs leading-relaxed text-muted print:max-w-none">
           ImpactLoop · Figures come from fixed rules, each covers at least 4 teams, and no team is named. Only the connecting wording is written or edited.
         </p>
       </section>
@@ -719,7 +720,8 @@ function ResultRow({ t }: { t: TypeFacts }) {
             <span className="block text-xs text-muted">{oc.name.toLowerCase()}</span>
           </>
         ) : (
-          <span className="text-xs text-muted">Fewer than 4 Tier 3 teams</span>
+          // inline-block so text-balance applies: it wraps as "Fewer than 4 / Tier 3 teams", never splitting "Tier 3".
+          <span className="inline-block text-balance text-xs text-muted">Fewer than 4 Tier 3 teams</span>
         )}
       </td>
       <td className="py-3 pl-6 max-sm:sticky max-sm:right-0 max-sm:bg-canvas max-sm:pr-6 max-sm:shadow-edge-l">{recommendation}</td>
@@ -729,7 +731,7 @@ function ResultRow({ t }: { t: TypeFacts }) {
 
 /** One part of the connecting wording: a paragraph, or a rechecked text box while editing. */
 function Words({ part, text, draft, onChange, problems, quiet }: { part: Part; text: string; draft: Wording | null; onChange: (part: Part, value: string) => void; problems: string[]; quiet: boolean }) {
-  if (!draft) return text ? <p className={quiet ? 'max-w-2xl text-sm leading-relaxed text-ink-soft' : 'max-w-2xl text-base leading-relaxed text-ink'}>{text}</p> : null
+  if (!draft) return text ? <p className={quiet ? 'max-w-xl text-pretty text-sm leading-relaxed text-ink-soft print:max-w-2xl' : 'max-w-xl text-pretty text-base leading-relaxed text-ink print:max-w-2xl'}>{text}</p> : null
   const prefix = `${partName(part)}:`
   const own = problems.filter((p) => p.startsWith(prefix)).map((p) => capitalize(p.slice(prefix.length).trim()))
   const count = countWords(draft[part])

@@ -8,7 +8,7 @@ import { api, ApiError, useApi } from '../lib/api'
 import { andList, formatDate, plural, quarterLabel, shortDay } from '../lib/format'
 import { useUnsavedChanges } from '../lib/unsaved'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, ScrollRegion, useFocusHandoff } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, RAIL_GRID, ScrollRegion, useFocusHandoff } from '../components/ui/primitives'
 import { ErrorState, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 import { formatUsd, managerSeats, monthlyTotalUsd, PRICE, PRICE_LABEL } from '../../shared/pricing'
@@ -62,7 +62,7 @@ export default function AdminPage() {
         title="Keep ImpactLoop running"
         description="One account holds every role, and no account can be added. Administrators manage data loads but do not see results."
       />
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className={cx('grid grid-cols-1 gap-8', RAIL_GRID)}>
         <div className="min-w-0 space-y-8">
           <Pane state={users} label="Loading accounts">
             {(u) => (
@@ -156,7 +156,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
     // A container: below 288 px of card (a 320 px phone) the Name and Role columns sit 8 px apart, and a role may take two
     // lines ("Every role"), so the demo's one account fits there too (K14).
     <Card className="@container">
-      <CardHeader eyebrow="Accounts" title={plural(u.users.length, 'account')} />
+      <CardHeader eyebrow="Accounts" title={plural(u.users.length, 'account')} className="border-b-0" />
       {/* Relative, so the screen-reader-only header stays inside the scroll area on a phone. Phones show what an account
           is linked to under its name instead of in a column, and the table takes only the width it needs, so the actions
           stay in view on a 390 px screen (UX-02). There the columns sit 16 px apart, and the actions column keeps only the
@@ -188,7 +188,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
                     <span className="mt-1.5 block text-sm text-ink-soft sm:hidden">{linkedTo(x)}</span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-3 text-ink-soft max-sm:pl-2 @max-2xs:whitespace-normal @max-2xs:pl-1">{x.roleLabel}</td>
-                  <td className="px-3 py-3 text-ink-soft max-sm:hidden">{linkedTo(x)}</td>
+                  <td className="px-3 py-3 text-pretty text-ink-soft max-sm:hidden">{linkedTo(x)}</td>
                   {/* On a phone the actions' own box holds the rest of the column's padding, and leaves with them. */}
                   <td className="py-3 pl-3 pr-6 max-sm:py-0 max-sm:pl-0 max-sm:pr-3">
                     <div className="flex flex-col items-end gap-1 max-sm:py-3 max-sm:pl-3 max-sm:pr-3 max-sm:empty:hidden">
@@ -239,9 +239,12 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
         </table>
       </ScrollRegion>
       {/* The price, from its one config (shared/pricing.ts), as the landing page shows it, and what these accounts' seats
-          come to. Shown only: ImpactLoop has no payment provider and bills nothing. */}
-      <p className="border-t border-line px-6 py-3 text-xs leading-relaxed text-muted">
-        Price: {PRICE_LABEL}. {plural(seats, 'manager seat')} × {PRICE} = {formatUsd(monthlyTotalUsd(seats))} per month, shown for reference: nothing is billed.
+          come to. Shown only: ImpactLoop has no payment provider and bills nothing. The measure goes on the inner span, so
+          the divider still spans the card. */}
+      <p className="border-t border-line px-6 py-3 text-xs leading-relaxed text-pretty text-muted">
+        <span className="block max-w-md">
+          Price: {PRICE_LABEL}. {plural(seats, 'manager seat')} × {PRICE} = {formatUsd(monthlyTotalUsd(seats))} per month, shown for reference: nothing is billed.
+        </span>
       </p>
     </Card>
   )
@@ -448,12 +451,13 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
       <Card>
         <div className="px-6 pb-6 pt-4">
           <p className="text-xs font-semibold text-muted">Quarterly data</p>
-          <h2 className="mt-1 text-balance font-serif text-2xl font-semibold leading-tight text-ink">Current date: {formatDate(d.currentDate)}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+          <h2 className="mt-1 text-balance font-serif text-xl font-semibold leading-tight text-ink">Current date: {formatDate(d.currentDate)}</h2>
+          <p className="mt-2 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft">
             Data loaded through {loadedLabel}. {nextText}
           </p>
-          {/* A wrapped button fills its row, so the pair reads as a deliberate stack. */}
-          <div className="mt-5 flex flex-wrap gap-3 *:grow">
+          {/* A wrapped button fills its row, so the pair reads as a deliberate stack; on the wide card from 640 to 1023 px
+              the pair keeps its own widths. */}
+          <div className="mt-5 flex flex-wrap gap-3 *:grow sm:max-lg:*:grow-0">
             {canAdd && (
               <Button ref={addButton} onClick={() => setConfirmAdd(true)} disabled={busy !== null || confirmAdd || confirmReset}>
                 Add next quarter
@@ -503,9 +507,11 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
           )}
         </div>
         {d.ai && (
-          <p className={cx('border-t border-line px-6 py-3 text-xs leading-relaxed', d.ai.paused ? 'font-semibold text-danger' : 'text-muted')}>
-            AI spending this month: about US${d.ai.spentUsd.toFixed(2)} of the US${d.ai.limitUsd} limit, estimated from token counts.{' '}
-            {d.ai.paused ? 'The limit is reached, so Ask is paused until next month.' : 'You get a notice at 50% and 80%.'}
+          <p className={cx('border-t border-line px-6 py-3 text-xs leading-relaxed text-pretty', d.ai.paused ? 'font-semibold text-danger' : 'text-muted')}>
+            <span className="block max-w-md">
+              AI spending this month: about US${d.ai.spentUsd.toFixed(2)} of the US${d.ai.limitUsd} limit, estimated from token counts.{' '}
+              {d.ai.paused ? 'The limit is reached, so Ask is paused until next month.' : 'You get a notice at 50% and 80%.'}
+            </span>
           </p>
         )}
       </Card>
@@ -532,7 +538,7 @@ function LoadChecks({ d, load }: { d: AdminDataDto; load: Load | undefined }) {
         {rows.map(({ label, result }) => (
           <li key={label} className="px-6 py-2.5 text-sm">
             <div className="flex min-h-6 items-center justify-between gap-3">
-              <span className={result && !result.passed ? 'font-semibold text-ink' : 'text-ink-soft'}>{label}</span>
+              <span className={cx('text-pretty', result && !result.passed ? 'font-semibold text-ink' : 'text-ink-soft')}>{label}</span>
               {result && <Chip tone={result.passed ? 'brand' : 'danger'}>{result.passed ? 'Passed' : 'Failed'}</Chip>}
             </div>
             {result && !result.passed && result.errors.length > 0 && (
@@ -545,14 +551,16 @@ function LoadChecks({ d, load }: { d: AdminDataDto; load: Load | undefined }) {
           </li>
         ))}
       </ul>
-      <p className="border-t border-line px-6 py-3 text-xs leading-relaxed text-muted">
-        {!run && (load ? `No quarter added since the reset on ${when}. ${ahead}` : `No quarter added since the original data. ${ahead}`)}
-        {run?.status === 'loaded' && `Last load: ${quarter} bundle, ${when}. Failures are rejected with plain errors.`}
-        {run && run.status !== 'loaded' && (
-          <>
-            <span className="font-semibold text-danger">{quarter} was not loaded</span> ({when}). Fix the failed checks in the bundle, then add the quarter again.
-          </>
-        )}
+      <p className="border-t border-line px-6 py-3 text-xs leading-relaxed text-pretty text-muted">
+        <span className="block max-w-md">
+          {!run && (load ? `No quarter added since the reset on ${when}. ${ahead}` : `No quarter added since the original data. ${ahead}`)}
+          {run?.status === 'loaded' && `Last load: ${quarter} bundle, ${when}. Failures are rejected with plain errors.`}
+          {run && run.status !== 'loaded' && (
+            <>
+              <span className="font-semibold text-danger">{quarter} was not loaded</span> ({when}). Fix the failed checks in the bundle, then add the quarter again.
+            </>
+          )}
+        </span>
       </p>
       <LoadHistory d={d} />
     </Card>

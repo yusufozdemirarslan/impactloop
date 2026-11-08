@@ -4,7 +4,11 @@ Production releases of ImpactLoop at https://impactloop-app.vercel.app, newest f
 [EXECUTION_PLAN.md](EXECUTION_PLAN.md), the commit it was built from and its Vercel deployment. Rolling back:
 [DEPLOYMENT.md](DEPLOYMENT.md) and [design-review/ROLLBACK.md](design-review/ROLLBACK.md).
 
-## Unreleased: audit fixes (D185)
+## 2026-11-08: audit fixes (D185)
+
+Commit `c00afba`, deployment `dpl_ETibVeLQKw9kNwQS3DkFwnrnQm3p` (previous: `dpl_79HZZ4yxdbpRqg7y2PjKXF8Cn9ju`); no migration.
+Before release, `npm run verify:full` passed: Chromium and Firefox, every live-model question, parity and the evaluation,
+with every FR-25 target met. The production check passed 28 of 28, with one real question.
 
 The 18 findings of the code audit of November 8, 2026, fixed with a test for each piece of new logic.
 

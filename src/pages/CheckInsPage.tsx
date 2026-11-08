@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { CheckCircle2, Loader2 } from 'lucide-react'
+import { CheckCircle2, ChevronDown, Loader2 } from 'lucide-react'
 import { daysBetween } from '../../shared/dates'
 import { CHECK_IN_RESPONSES, LATE_DAYS, type CheckInResponse, type CheckInRowDto, type CheckInsDto } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
@@ -142,8 +142,10 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
 
   return (
     <Container>
-      <section aria-label="Review questions" className="grid grid-cols-1 gap-5 bg-surface px-5 py-5 sm:px-8 sm:py-6 md:grid-cols-3 md:gap-6">
-        <div className="md:col-span-2">
+      {/* The band's text starts where the cards' text does (24 px in); from xl its answer list starts where the History
+          card's text does: the page's 400 px column less this band's and that card's 24 px insets (352 px). */}
+      <section aria-label="Review questions" className="grid grid-cols-1 gap-5 bg-surface px-6 py-5 sm:py-6 md:grid-cols-3 md:gap-6 xl:grid-cols-[minmax(0,1fr)_352px] xl:gap-x-8">
+        <div className="md:col-span-2 xl:col-span-1">
           <p className="mb-2 text-xs font-semibold text-muted">The two review questions</p>
           <ol className="space-y-1 font-serif text-lg italic leading-snug text-ink sm:text-xl">
             {data.reviewQuestions.map((q, i) => (
@@ -156,13 +158,13 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
         <dl className="space-y-2 text-sm text-ink-soft">
           {CHECK_IN_RESPONSES.map((r) => (
             <div key={r}>
-              <dt className="inline font-semibold text-ink">{r}</dt> <dd className="inline">{MEANING[r]}</dd>
+              <dt className="inline font-semibold text-ink">{r}</dt> <dd className="inline whitespace-nowrap">{MEANING[r]}</dd>
             </div>
           ))}
         </dl>
       </section>
 
-      <div className="mt-10 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="mt-8 grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_400px]">
         <div ref={list} className="space-y-8">
           <Card>
             <CardHeader eyebrow="Overdue" title={overdueLeft ? `${plural(overdueLeft, 'check-in')} to catch up on` : 'Nothing overdue'} />
@@ -179,15 +181,18 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
               the summary, whose content is read as one button, so heading navigation still finds the list. */}
           <h2 className="sr-only">Next check-ins</h2>
           <details open={overdueLeft === 0 || upcoming.some(isMarked)} className="group border border-line bg-canvas">
-            <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface active:bg-surface max-sm:relative [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">
-                <span className="mb-1 block text-xs font-semibold text-muted">Upcoming</span>
+                {/* On a phone the toggle sits in the corner beside this line only, as on Home, so the text takes the full width. */}
+                <span className="mb-1 block text-xs font-semibold text-muted max-sm:pr-20">Upcoming</span>
                 <span className="block font-serif text-xl font-semibold leading-tight text-ink">Next check-ins</span>
-                <span className="mt-1 block text-sm text-muted">{upcoming.length ? `${plural(upcoming.length, 'check-in')} due in the next two weeks` : 'None due in the next two weeks'}</span>
+                <span className="mt-1 block text-pretty text-sm text-muted">{upcoming.length ? `${plural(upcoming.length, 'check-in')} due in the next two weeks` : 'None due in the next two weeks'}</span>
               </span>
-              <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-2xs font-medium uppercase tracking-kicker text-brand-strong">
+              {/* The chevron turns as Home's does, so the two disclosures read alike. */}
+              <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-2xs font-medium uppercase tracking-kicker text-brand-strong max-sm:absolute max-sm:right-6 max-sm:top-4">
                 <span className="group-open:hidden">Show</span>
                 <span className="hidden group-open:inline">Hide</span>
+                <ChevronDown className="h-4 w-4 group-open:rotate-180" aria-hidden />
               </span>
             </summary>
             <div className="border-t border-line">
@@ -338,9 +343,14 @@ function History({ rows, total }: { rows: CheckInRowDto[]; total: number }) {
                     <span className="block text-balance font-semibold text-ink">
                       {h.intervention.teamName} · {h.intervention.typeLabel}
                     </span>
-                    <span className="block text-balance text-xs text-muted">
-                      Due {formatShortDate(h.dueDate)}
-                      {h.recordedDate && ` · recorded ${formatShortDate(h.recordedDate)}`}
+                    <span className="block text-xs text-muted">
+                      <span className="whitespace-nowrap">Due {formatShortDate(h.dueDate)}</span>
+                      {h.recordedDate && (
+                        <>
+                          {' '}
+                          <span className="whitespace-nowrap">· recorded {formatShortDate(h.recordedDate)}</span>
+                        </>
+                      )}
                     </span>
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-1 max-sm:flex-row max-sm:items-center max-sm:gap-2">
@@ -356,7 +366,7 @@ function History({ rows, total }: { rows: CheckInRowDto[]; total: number }) {
             ))}
           </ul>
           {total > HISTORY_ROWS && (
-            <p className="border-t border-line px-6 py-3 text-xs text-muted">
+            <p className="text-balance border-t border-line px-6 py-3 text-xs text-muted">
               The {HISTORY_ROWS} most recent of {total}. Each intervention’s page lists all of its check-ins.
             </p>
           )}

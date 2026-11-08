@@ -13,7 +13,7 @@ import { FILL_PAUSED } from '../../shared/ai'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { describedByProps, FieldError, goToField, invalidProps, useFocusAfterRender } from '../components/ui/fields'
-import { Button, Card, Container, cx, PageHeader, TextLink, TOGGLE_ON, useFocusHandoff } from '../components/ui/primitives'
+import { Button, Card, Container, cx, PageHeader, RAIL_GRID, TextLink, TOGGLE_ON, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -61,16 +61,16 @@ const control = 'mt-1 h-11 w-full rounded-t-sm border-0 border-b-2 bg-surface px
 /** A control's classes; while its field has a problem it keeps a danger rule, focused or not (R-05). */
 const controlCls = (invalid: boolean) => cx(control, invalid ? 'border-danger' : 'border-line-strong focus:border-focus')
 const summaryCls = 'cursor-pointer list-none [&::-webkit-details-marker]:hidden'
-const legendCls = 'font-serif text-2xl font-semibold text-ink'
+const legendCls = 'text-balance font-serif text-2xl font-semibold text-ink'
 
 const byName = (a: Team, b: Team) => a.name.localeCompare(b.name, 'en', { numeric: true })
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 const joinWords = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 
-/** The summary by Save. One that holds the server's answer can take focus (`focusable`), as after a refused save. */
+/** The summary by Save, kept to about 80 characters a line. One that holds the server's answer can take focus (`focusable`), as after a refused save. */
 function Alert({ children, focusable = false, ref }: { children: ReactNode; focusable?: boolean; ref?: Ref<HTMLParagraphElement> }) {
   return (
-    <p ref={ref} role="alert" tabIndex={focusable ? -1 : undefined} className="flex items-start gap-2 border-l-3 border-danger px-4 py-3 text-sm text-danger">
+    <p ref={ref} role="alert" tabIndex={focusable ? -1 : undefined} className="flex max-w-xl items-start gap-2 text-pretty border-l-3 border-danger px-4 py-3 text-sm text-danger">
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       {children}
     </p>
@@ -378,17 +378,17 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
   const copy = previewCopy(preview, canPreview, type, focus)
 
   return (
-    <form ref={ref} onSubmit={submit} noValidate className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <form ref={ref} onSubmit={submit} noValidate className={cx('grid grid-cols-1 gap-8', RAIL_GRID)}>
       <div className="min-w-0 space-y-10">
         <details className="group border border-line bg-canvas">
-          <summary className={cx(summaryCls, 'flex items-center gap-3 px-5 py-4 transition-colors hover:bg-surface active:bg-surface')}>
+          <summary className={cx(summaryCls, 'flex items-center gap-3 px-6 py-4 transition-colors hover:bg-surface active:bg-surface')}>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold text-ink">Prefer to describe it?</span>
               <span className="block text-sm text-ink-soft">Write a sentence and ImpactLoop fills the form for you to check.</span>
             </span>
             <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
           </summary>
-          <div className="space-y-3 border-t border-line px-5 py-4">
+          <div className="space-y-3 border-t border-line px-6 py-4">
             <div>
               <label className="block">
                 <span className={labelCls}>Describe it in a sentence</span>
@@ -438,7 +438,8 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
               action={user.screens.includes('menu') ? <TextLink to="/menu">Open Menu</TextLink> : undefined}
             />
           )}
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {/* While it has a problem the option grid takes the Teams picker's danger rule in the gutter. */}
+          <div className={cx('mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2', errors.type && '-ml-3.75 border-l-3 border-danger pl-3')}>
             {[...menu.map((m) => ({ type: m.type, text: m.description })), { type: OTHER, text: 'Something not on the menu. Give it a short name.' }].map((o) => {
               const active = type === o.type
               return (
@@ -462,7 +463,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                   />
                   <span className="min-w-0">
                     <span className="block text-base font-semibold text-ink">{o.type}</span>
-                    <span className="mt-0.5 block text-sm leading-snug text-ink-soft">{o.text}</span>
+                    <span className="mt-0.5 block text-pretty text-sm leading-snug text-ink-soft">{o.text}</span>
                   </span>
                 </label>
               )
@@ -512,7 +513,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
               </p>
               {/* Under the label, not the picker: an HR business partner's picker is taller than a phone screen. */}
               <FieldError prefix={LOG} field="teams" message={errors.teams} />
-              <div className={cx('mt-1', errors.teams && 'border-l-3 border-danger pl-3')}>
+              <div className={cx('mt-1', errors.teams && '-ml-3.75 border-l-3 border-danger pl-3')}>
                 {teams.length > TEAM_SEARCH_ABOVE && (
                   <span className="relative mb-2 block">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -675,7 +676,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
               {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
               {teamIds.length > 1 ? `Save ${teamIds.length} interventions` : 'Save intervention'}
             </Button>
-            <span className="text-sm text-muted">After {LOCK_DAYS} days, changes to the start date, focus item, or outcome no longer alter what is assessed.</span>
+            <span className="text-pretty text-sm text-muted">After {LOCK_DAYS} days, changes to the start date, focus item, or outcome no longer alter what is assessed.</span>
           </div>
         </div>
       </div>
@@ -693,7 +694,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                   </p>
                 </div>
               ) : (
-                <p className="text-sm leading-relaxed text-ink-soft">{copy.note}</p>
+                <p className="text-pretty text-sm leading-relaxed text-ink-soft">{copy.note}</p>
               )}
             </div>
             {copy.date && (

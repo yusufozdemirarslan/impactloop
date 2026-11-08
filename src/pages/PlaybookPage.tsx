@@ -147,14 +147,18 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
       </Card>
 
       <div className="space-y-8">
-        <Card className="p-6">
-          <h2 className="mb-3 text-balance font-sans text-base font-bold text-ink">Verdict counts by type</h2>
-          {bars.length ? (
-            // Axis plus a fixed band per type, so one bar is as thick as five.
-            <VerdictBars data={bars} height={34 + bars.length * 37} label={`Verdict counts by type · ${fn}`} />
-          ) : (
-            <p className="text-sm text-ink-soft">{p.paused ? 'No counts while verdicts are paused.' : 'No type can be shown in this function yet.'}</p>
-          )}
+        {/* Headed as the card under it is (a serif CardHeader title, no rule), so the column's two cards read as one set. From
+            lg the top padding takes the eyebrow's place (18 px line plus 4 px), so its title lines up with the one beside it. */}
+        <Card>
+          <CardHeader title="Verdict counts by type" className="border-b-0 pb-0 lg:pt-9.5" />
+          <div className="px-6 pb-6 pt-4">
+            {bars.length ? (
+              // Axis plus a fixed band per type, so one bar is as thick as five.
+              <VerdictBars data={bars} height={34 + bars.length * 37} label={`Verdict counts by type · ${fn}`} />
+            ) : (
+              <p className="text-sm text-ink-soft">{p.paused ? 'No counts while verdicts are paused.' : 'No type can be shown in this function yet.'}</p>
+            )}
+          </div>
         </Card>
         {/* While verdicts are paused every cell is hidden, so the overview has nothing to show. */}
         {!p.paused && <AllCells types={types} cellOf={cellOf} />}
@@ -222,12 +226,24 @@ function Counts({ c }: { c: PlaybookCell }) {
   const labels = VERDICT_LABELS.filter((l) => c.counts[l] > 0)
   return (
     <>
-      <p className="mt-1 text-sm text-ink-soft">
-        <strong className="tabular font-semibold text-ink">
+      {/* Each count and phrase keeps to one line, with its separator, so the line breaks only between them; the first
+          phrase alone may wrap, as it is too long for a phone. */}
+      <p className="mt-1 max-w-xl text-pretty text-sm text-ink-soft">
+        <strong className="tabular whitespace-nowrap font-semibold text-ink">
           {c.counts['Meaningful improvement']} of {total}
         </strong>{' '}
-        verdicts showed a meaningful improvement · {c.teams} teams · {c.tier3} at Tier 3, {c.tier2} at Tier 2
-        {c.overlaps ? ` · ${c.overlaps} with overlapping interventions` : ''}
+        verdicts showed a meaningful <span className="whitespace-nowrap">improvement ·</span>{' '}
+        <span className="whitespace-nowrap">{c.teams} teams ·</span>{' '}
+        <span className="whitespace-nowrap">{c.tier3} at Tier 3,</span>{' '}
+        <span className="whitespace-nowrap">
+          {c.tier2} at Tier 2{c.overlaps ? ' ·' : ''}
+        </span>
+        {c.overlaps ? (
+          <>
+            {' '}
+            <span className="whitespace-nowrap">{c.overlaps} with overlapping interventions</span>
+          </>
+        ) : null}
       </p>
       {/* Each verdict's count as text; the chart beside the list draws them (CNT-01). */}
       <p className="tabular mt-1 text-xs text-muted">{labels.map((l) => `${c.counts[l]} ${l.toLowerCase()}`).join(' · ')}</p>
@@ -248,7 +264,7 @@ function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f
                 Type
               </th>
               {FUNCTIONS.map((f) => (
-                <th key={f} scope="col" className="px-2 py-2 font-semibold last:pr-6">
+                <th key={f} scope="col" className="px-2 py-2 text-right font-semibold last:pr-6">
                   <span aria-hidden>{SHORT_FUNCTION[f]}</span>
                   <span className="sr-only">{f}</span>
                 </th>
@@ -264,7 +280,7 @@ function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f
                 {FUNCTIONS.map((f) => {
                   const c = cellOf(type, f)
                   return (
-                    <td key={f} className="tabular whitespace-nowrap px-2 py-2.5 text-ink last:pr-6">
+                    <td key={f} className="tabular whitespace-nowrap px-2 py-2.5 text-right text-ink last:pr-6">
                       {c && !c.suppressed ? `${c.counts['Meaningful improvement']} of ${verdictsIn(c)}` : <span className="text-muted">{c?.withdrawn ? 'Withdrawn' : 'Too few teams'}</span>}
                     </td>
                   )

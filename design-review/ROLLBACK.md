@@ -1,4 +1,35 @@
-# Rolling back the Gallup UI redesign
+# Rolling back
+
+## The UI/UX quality pass of November 7, 2026
+
+The pass is on the branch `ui-polish-2026-11-07`. It starts from `chore/token-optimization` (the original branch) at `d9f4ebd`, the snapshot commit "chore: snapshot before UI polish". That commit is also saved as the annotated tag `pre-ui-polish-2026-11-07` and the branch `backup/pre-ui-polish-2026-11-07` (the undated names `pre-ui-polish` and `backup/pre-ui-polish` belong to the pass of November 5). The original branch gets no commits from this pass. The repo has no remote, so nothing was pushed.
+
+**Discard the whole pass:** switch back to the original branch. Nothing from the pass is on it.
+
+```bash
+git switch chore/token-optimization
+git branch -D ui-polish-2026-11-07   # optional
+```
+
+**Restore the exact snapshot anywhere:**
+
+```bash
+git switch -c restore-pre-ui-polish pre-ui-polish-2026-11-07
+```
+
+**Undo single commits** of the pass, newest first, without rewriting history:
+
+```bash
+git switch ui-polish-2026-11-07
+git log --oneline pre-ui-polish-2026-11-07..HEAD   # the pass's commits
+git revert <commit>
+```
+
+A reverted commit that changed a screen's parity records needs its records commit (`test(parity): re-record ...`) reverted with it.
+
+The Vercel steps for this pass's deployment are in the section below once it is deployed.
+
+## Rolling back the Gallup UI redesign
 
 The redesign is on the branch `gallup-ui-redesign`. It starts from `ux-audit-implementation` (the original branch) at `c2f70f9`. That commit is also saved as the tag `pre-gallup-ui`; the duplicate branch `backup/pre-gallup-ui` was deleted after the merge, once the new backup bundle held it (D71). The original branch has no redesign commits.
 

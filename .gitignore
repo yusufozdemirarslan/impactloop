@@ -43,6 +43,8 @@ reports/
 *.log
 design-review/before/
 design-review/after/
+design-review/refs/*
+!design-review/refs/REFERENCES.md
 design-review/gallup-ref/
 design-review/website/
 design-review/landing-research/

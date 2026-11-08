@@ -27,6 +27,11 @@ The folder map, entry points and data flow are in the `codebase-overview` skill;
 5. PRD wording exactly; never causal words (caused, proved, because of, due to, led to, drove, resulted in).
 6. Run the `verify` skill (`npm test`) before each commit; `full` before releases.
 
+## Local archive and new docs
+
+- `_cache/` is a local, gitignored archive (`_cache/INDEX.md` lists it for the owner). Never read, search, list or import from it; nothing the app, tests or build need lives there.
+- Don't create new docs or reports in the repo unless I ask; report in chat. A non-essential doc I ask for goes in `_cache/`.
+
 ## Token rules
 
 - Search (Grep, Glob) before reading; read only the line ranges you need of big files.

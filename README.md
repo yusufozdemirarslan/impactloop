@@ -10,6 +10,16 @@ its tokens in `src/styles/impactloop.css`, named for Tailwind in `src/styles/the
 Runs on Node.js 24 (`engines` in package.json, `.nvmrc`). Run in PowerShell from the repo root. Deployed on Vercel with a
 Neon Postgres database: [DEPLOYMENT.md](DEPLOYMENT.md) (production: https://impactloop-app.vercel.app).
 
+## Stack
+
+- **Front end:** Vite, React 19, TypeScript, Tailwind CSS v4, React Router (data router), Recharts.
+- **Server:** Express 5 in TypeScript (`tsx`), Passport local sign-in with sessions stored in the database, bcrypt.
+- **Data:** Prisma 7 on PostgreSQL: Neon in production, a local PostgreSQL 18 cluster for development and tests.
+- **AI:** Loopy, the Ask agent, on the group's Azure OpenAI sandbox (Chat Completions with tools; `gpt-5.4`, fallback
+  `gpt-5`). The rules engine computes every number, label, tier and confidence; the model only routes questions and
+  writes explanations that a code check must pass.
+- **Hosting:** one Vercel project (Hobby): the built app plus the Express API as one function.
+
 ## Project structure
 
 ```text
@@ -22,9 +32,10 @@ data/           Generated synthetic data (csv/), prepared quarters, ground_truth
 public/         Static files: the ImpactLoop brand package (logos, icons), favicons
 tests/          unit/, integration/, live/ (real model), e2e/ (Playwright), parity/ (ARIA, controls and axe records)
 scripts/        Setup, local database, data, verification, evaluation, deployment build and landing-page tooling
-design-review/  Design passes: screenshot scripts, audits, results, QA and rollback notes
-docs/           PRD, audits and reports
+design-review/  shoot.ts (npm run design:shoot) and the redesign's before and after record (BASELINE.md, RESULTS.md)
+docs/           PRD.md, the product requirements
 index.html      The app's entry; landing.html is the public landing page at /
+_cache/         Local archive, not in git (see "Local archive" below)
 ```
 
 ## Documentation
@@ -32,12 +43,14 @@ index.html      The app's entry; landing.html is the public landing page at /
 | Document | What it holds |
 |---|---|
 | [docs/PRD.md](docs/PRD.md) | The product requirements: the source of truth |
-| [EXECUTION_PLAN.md](EXECUTION_PLAN.md) | Every decision (D1 to D185), with the owner's approvals |
+| [EXECUTION_PLAN.md](EXECUTION_PLAN.md) | Every decision (D1 to D187), with the owner's approvals |
 | [CHANGELOG.md](CHANGELOG.md) | Each production release and what it changed |
 | [DESIGN.md](DESIGN.md) | The design system: Gallup's design language in the ImpactLoop brand |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Vercel and Neon: layout, environment variables, commands, rollback |
-| [design-review/REPORT.md](design-review/REPORT.md) | The latest design pass: changes, scores, QA and deployment |
-| [docs/ai/audit-report.md](docs/ai/audit-report.md) | The latest code audit and its findings |
+| [ACCOUNTS.md](ACCOUNTS.md) | The demo account and what each of its roles can see |
+
+Older reports, audits and design-pass notes were archived on November 8, 2026 (D187). The ones git tracked stay
+readable from the tag `v1-live`, for example `git show v1-live:design-review/REPORT.md`.
 
 ## Set up
 
@@ -53,6 +66,12 @@ Azure OpenAI key in `.env` as `GW_AZURE_OPENAI_KEY=...` and check it:
 ```powershell
 npm run llm:smoke
 ```
+
+**Environment variables.** `.env.example` lists every name with a one-line note and no values. Locally only
+`GW_AZURE_OPENAI_KEY` needs you (Ask, the Log form's AI fill and summary wording pause without it): setup fills
+`SESSION_SECRET` and `AZURE_OPENAI_ENDPOINT`, a blank `DATABASE_URL` means the local cluster, and every other name has a
+default in `server/env.ts`. On Vercel the same names are project environment variables
+([DEPLOYMENT.md](DEPLOYMENT.md#environment-variables-names-only-values-live-in-vercel)).
 
 Coming from the SQLite version? Setup stops if `.env` still says `DATABASE_URL=file:...`: leave `DATABASE_URL` blank (the
 local database), and to keep the old data run `npm run db:migrate` and `npx tsx scripts/import-sqlite.ts db/impactloop.db`
@@ -104,6 +123,26 @@ Before a long run (low memory stops the browser checks):
 2. Check free memory: `(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB` (GB). Under 4 GB, `npm test` warns. If a browser step stops with "worker process exited unexpectedly", wait a minute and run it again.
 3. Run one check at a time (never parity, end-to-end and the eval together), and keep the dev server stopped until you want to use the app.
 
+## Deploy
+
+Deploys run from this computer with the Vercel CLI (the project has no git connection). Run `npm test` first, and
+`npm run verify:full` before a release:
+
+```powershell
+vercel deploy          # preview: builds in the cloud; the URL needs a Vercel sign-in and uses the production database (never migrates it)
+vercel deploy --prod   # production: applies pending migrations, then serves https://impactloop-app.vercel.app
+```
+
+[DEPLOYMENT.md](DEPLOYMENT.md) has the layout, the variables, rollback and the checks after a release; each production
+release is in [CHANGELOG.md](CHANGELOG.md).
+
 ## Demo account
 
 The demo account, and what each of its roles can see, are in [ACCOUNTS.md](ACCOUNTS.md).
+
+## Local archive (`_cache/`)
+
+`_cache/` holds old docs, reports, screenshots, scripts and the brand package as delivered, on this computer only: git
+ignores it (`.gitignore`), Vercel never uploads it (`.vercelignore`), Vite's dev server doesn't watch it, and Claude Code
+is denied reading it (`.claude/settings.json`, CLAUDE.md). Nothing the app, tests or build need lives there.
+`_cache/INDEX.md` says what each file is and where it came from.

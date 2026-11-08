@@ -1,5 +1,7 @@
 # Results after the Gallup UI redesign
 
+The notes, registers and captures this file cites, other than `BASELINE.md`, were archived on November 8, 2026 (D187); the tracked ones stay readable with `git show v1-live:<path>`.
+
 `BASELINE.md` records the app before the redesign, on `c2f70f9` (tag `pre-gallup-ui`). This file records the results after it, at two points:
 
 - **After the redesign:** `b576bdd` (tag `pre-open-issues`), November 1, 2026, from the redesign's final report.

@@ -63,7 +63,7 @@ Five roles (`hrbp`, `manager`, `leader`, `reviewer`, `admin`) on one seeded demo
 - Dates: business dates are ISO strings on the app's clock (`AppState.currentDate`, `server/services/clock.ts`); helpers in `shared/dates.ts`.
 - Colors only as `--il-*` tokens in `src/styles/impactloop.css`, named in `src/styles/theme.css`; follow the `gallup-design-system` skill; parity records change only with an approved change (D62, D63).
 - PRD wording exactly; never the causal words in `BANNED_PHRASES` (`shared/domain.ts`), enforced by `npm run lint:content`.
-- Decisions are `Dnnn` entries in `EXECUTION_PLAN.md` (latest D185); comments cite them, PRD ids (FR-nn, R-nn, UX-nn) and QA ids (`auth-5`, `api-8`).
+- Decisions are `Dnnn` entries in `EXECUTION_PLAN.md` (latest D187); comments cite them, PRD ids (FR-nn, R-nn, UX-nn) and QA ids (`auth-5`, `api-8`).
 - Constants and API shapes shared by server and client live in `shared/` (`domain.ts`, `api.ts`, `types.ts`, `access.ts`).
 
 ## Check commands

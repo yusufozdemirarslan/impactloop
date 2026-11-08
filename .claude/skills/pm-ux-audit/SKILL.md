@@ -37,7 +37,7 @@ If the run instructions give a URL, audit that URL. If they name a focus area, g
 
 ## Report file
 
-Write to `docs/ux-audit/ux-audit-YYYY-MM-DD.md` using today's date (add `-2`, `-3` and so on if the name is taken). Use the Write tool and save three times so work survives a long session:
+The finished report goes to `_cache/reports/ux-audit/ux-audit-YYYY-MM-DD.md` (the local archive, CLAUDE.md), using today's date (add `-2`, `-3` and so on if the name is taken). Claude Code can't read `_cache/`, so keep the working copy under the same name in the session's scratchpad (or the OS temp folder). Use the Write tool and save three times so work survives a long session; at Save 3 also write the finished file to `_cache/reports/ux-audit/`:
 
 - **Save 1** after Phase 2: create the file with sections 1, 2, 5, 6 and 16 (section numbers from Phase 9).
 - **Save 2** after Phase 5: read the file, then rewrite it adding sections 7, 8, 9 and 11.

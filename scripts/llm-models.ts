@@ -1,5 +1,5 @@
 // Lists the chat deployments the key can use: npm run llm:models
-// Deployment names come from the access guide (docs/api); each is probed with a tiny request.
+// Deployment names come from the access guide (docs/api/ in tag v1-live); each is probed with a tiny request.
 import { AzureLlm } from '../server/agent/llm'
 import { config, loadEnv } from '../server/env'
 

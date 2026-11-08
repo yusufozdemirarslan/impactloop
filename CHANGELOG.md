@@ -2,7 +2,7 @@
 
 Production releases of ImpactLoop at https://impactloop-app.vercel.app, newest first. Each names its decision record in
 [EXECUTION_PLAN.md](EXECUTION_PLAN.md), the commit it was built from and its Vercel deployment. Rolling back:
-[DEPLOYMENT.md](DEPLOYMENT.md) and [design-review/ROLLBACK.md](design-review/ROLLBACK.md).
+[DEPLOYMENT.md](DEPLOYMENT.md) and `design-review/ROLLBACK.md` (archived; `git show v1-live:design-review/ROLLBACK.md`).
 
 ## 2026-11-08: database brought in line (D186)
 
@@ -54,7 +54,7 @@ Commit `30c724d`, deployment `dpl_79HZZ4yxdbpRqg7y2PjKXF8Cn9ju`.
 
 - **Scope:** a design pass over the landing page and every app screen, keeping the palette, fonts, scheme, copy and controls.
 - **Changes:** one side-column width, reading measures, page skeletons, Home's pinned team column, tablet layouts, re-shot landing pictures.
-- **Report:** [design-review/REPORT.md](design-review/REPORT.md).
+- **Report:** `design-review/REPORT.md` (archived; `git show v1-live:design-review/REPORT.md`).
 
 ## 2026-11-07: QA pass (D176 to D183)
 

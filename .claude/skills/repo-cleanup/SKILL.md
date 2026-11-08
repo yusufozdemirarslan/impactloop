@@ -12,10 +12,11 @@ disable-model-invocation: true
    - Not `npm test` or `npm run verify`: they reset a scratch database and ask the live model. Run them only if the user asks.
 2. Follow the procedure below, copied verbatim from the token-optimization prompt, with these repo notes. Where they conflict, the notes win:
    - Do not commit. The "Commit" step below is replaced by step 3.
-   - Stage only the paths you moved (`git add -A -- <path> ...`), never a bare `git add -A`: the working tree can hold the owner's untracked work, such as `docs/loopy-agent/`.
+   - Stage only the paths you moved (`git add -A -- <path> ...`), never a bare `git add -A`: the working tree can hold the owner's untracked work.
    - "typecheck and lint" means `npm run typecheck` and `npm run lint:content`; "every check" means the step 1 list.
    - Never read `.env*`, `ACCOUNTS.md` or `server/services/accounts.ts`, and keep them out of every search.
-   - `docs/ai/cache-manifest.md` already exists: add to it, keeping earlier entries.
+   - The manifest is a new `_cache/INDEX-YYYY-MM-DD.md`, written with the Write tool: one line per moved file (what it is, where it came from), the pre-move commit and how to restore. `_cache/INDEX.md` holds the November 8, 2026 cleanup (D187), and reading `_cache/` is denied, so never append to it; `docs/ai/cache-manifest.md` was archived.
+   - If the deny rule blocks a shell command that names `_cache/`, do the moves from one script that never prints file contents.
 3. Report what moved (path, category, evidence), the "Needs my review" list, and the checks before and after. Leave the changes uncommitted.
 
 ## Procedure (verbatim)

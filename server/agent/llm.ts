@@ -1,4 +1,4 @@
-// Azure OpenAI client (group sandbox; see docs/api). Chat Completions with tools for chat models,
+// Azure OpenAI client (group sandbox; access guide: git show v1-live:docs/api/). Chat Completions with tools for chat models,
 // the Responses API for gpt-5-pro. Timeouts, one retry, a fallback model and capped output tokens.
 // The key is sent only in the api-key header and never logged or returned.
 import { AsyncLocalStorage } from 'node:async_hooks'

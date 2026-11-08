@@ -1,5 +1,7 @@
 # ImpactLoop design system: Gallup's design language, in the ImpactLoop brand
 
+The design-review notes, scripts and captures cited below, other than `shoot.ts`, `BASELINE.md` and `RESULTS.md`, were archived on November 8, 2026 (D187); the tracked ones stay readable with `git show v1-live:<path>`.
+
 ImpactLoop keeps Gallup's design language (type, sizes, spacing, components, page structure) in the colors, logo and icons of its own brand package (D163). Use this file and the `gallup-design-system` skill for every visual change. Every color value is written once, in the brand package's tokens (`src/styles/impactloop.css`, the `--il-*` variables, with `shared/impactloop.tokens.ts` as their TypeScript twin for the server); `src/styles/theme.css` names them for the app, and holds every other token. Components use them through Tailwind utilities (`text-ink`, `bg-brand`, `text-sm`) or `var(--color-*)` in chart code. **Looks only:** a design change never changes what a screen contains or how it is used. The parity suite (`npm run test:parity`) enforces this.
 
 ## Sources

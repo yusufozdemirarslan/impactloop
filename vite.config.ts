@@ -7,6 +7,8 @@ const page = (file: string) => fileURLToPath(new URL(file, import.meta.url))
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // _cache/ is the local, gitignored archive: the dev server never watches it.
+  server: { watch: { ignored: ['**/_cache/**'] } },
   build: {
     chunkSizeWarningLimit: 1200,
     // Two pages: the app (index.html) and the public landing page (landing.html), which the server sends at / with its

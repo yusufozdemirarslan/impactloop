@@ -22,8 +22,9 @@ export class DataService {
     return this.db.appState.findUniqueOrThrow({ where: { id: 1 } })
   }
 
-  async bump() {
-    await this.db.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
+  /** Pass the transaction's client when the change is written in one, so the two commit or roll back together. */
+  async bump(db: Pick<Db, 'appState'> = this.db) {
+    await db.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
   }
 
   async raw(throughQuarter?: string): Promise<RawData> {

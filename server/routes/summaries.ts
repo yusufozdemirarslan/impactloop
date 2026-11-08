@@ -11,7 +11,7 @@ import { impactLoopTokens } from '../../shared/impactloop.tokens'
 import { VERDICT_PAINT } from '../../shared/verdictPaint'
 import { andList, formatChange } from '../../shared/format'
 import { summaryVersion } from '../../shared/summaries'
-import { requireRole } from '../auth'
+import { requireRole, type AuthUser } from '../auth'
 import { readSummaryFacts, storeSummaryFacts, summaryFacts, type SummaryFacts } from '../analysis/reports'
 import { overstates, teamsNamed, withoutDays } from '../agent/check'
 import { PAUSED_SUMMARY_NOTE } from '../agent/history'
@@ -22,6 +22,7 @@ import type { Services } from '../services'
 import { userOf } from '../services'
 import { appNow, onAppDate } from '../services/clock'
 import { isRowId } from '../validation'
+import { planned, refuse, type WriteOpts } from './read'
 
 export const WORDING_KEYS = ['intro', 'results', 'caveats', 'closing'] as const
 export type Wording = Record<(typeof WORDING_KEYS)[number], string>
@@ -190,11 +191,8 @@ async function draftWording(s: Services, facts: SummaryFacts): Promise<Wording> 
   }
 }
 
-export function summaryRoutes(s: Services) {
-  const r = Router()
-  const hrbp = requireRole('hrbp')
-
-  const view = (x: { id: number; quarterId: string; unitIds: string; status: string; facts: string; wording: string; approvedAt: Date | null; approvedById: number | null; createdAt: Date; updatedAt: Date }, approver?: string | null) => ({
+function view(x: { id: number; quarterId: string; unitIds: string; status: string; facts: string; wording: string; approvedAt: Date | null; approvedById: number | null; createdAt: Date; updatedAt: Date }, approver?: string | null) {
+  return {
     id: x.id,
     quarterId: x.quarterId,
     quarterLabel: quarterById(x.quarterId)!.label,
@@ -207,35 +205,94 @@ export function summaryRoutes(s: Services) {
     approvedBy: approver ?? null,
     createdAt: x.createdAt,
     updatedAt: x.updatedAt,
+  }
+}
+
+/** The summaries a reader can see: an HR business partner's own requests, a leader's approved summaries. */
+const visibleTo = (user: AuthUser) => (user.role === 'hrbp' ? { requestedById: user.id } : { status: 'Approved' })
+
+/**
+ * Which of those summaries the reader's units cover now. An HR business partner keeps reading their own only while
+ * their units still hold every unit it summarizes, as Ask hides a stored summary whose units left the scope (D49, D73,
+ * govern-11). A summary stores its units by name. A leader's scope holds every unit.
+ */
+async function coveredFor(s: Services, user: AuthUser) {
+  if (user.role !== 'hrbp') return () => true
+  const { unitIds } = await s.scope(user)
+  const names = new Set((await s.db.unit.findMany({ where: { id: { in: [...unitIds] } }, select: { name: true } })).map((u) => u.name))
+  return (x: { unitIds: string }) => (JSON.parse(x.unitIds) as string[]).every((n) => names.has(n))
+}
+
+/** While reviewers pause verdicts, summaries wait, as in Ask: their figures and wording give verdict counts (FR-24, govern-1). */
+const paused = async (s: Services) => (await s.data.state()).pauseVerdicts
+
+async function loadVisible(s: Services, id: number, user: AuthUser) {
+  // An id past PostgreSQL's integer range finds nothing, as any unknown id does (api-4).
+  const x = isRowId(id) ? await s.db.leadershipSummary.findUnique({ where: { id } }) : null
+  if (!x) return { status: 404 as const }
+  if (user.role === 'hrbp' && (x.requestedById !== user.id || !(await coveredFor(s, user))(x))) return { status: 403 as const }
+  if (user.role === 'leader' && x.status !== 'Approved') return { status: 403 as const }
+  const approver = x.approvedById ? (await s.db.user.findUnique({ where: { id: x.approvedById } }))?.name : null
+  return { status: 200 as const, x, approver }
+}
+
+/** `useAi` false gives the rule-based wording, as whenever the AI is not used; a dry run never calls the model. */
+export async function requestSummary(s: Services, user: AuthUser, input: unknown, useAi: boolean, opts: WriteOpts<null> = {}) {
+  const st = await s.data.state()
+  if (st.pauseVerdicts) return refuse(409, 'Reviewers have paused verdicts, so new leadership summaries wait until they resume.')
+  // No quarter means the latest; one that is sent but is not a quarter id is refused, never taken as the latest (api-8).
+  const sent = (input as { quarterId?: unknown } | null | undefined)?.quarterId
+  if (sent !== undefined && sent !== null && typeof sent !== 'string') return refuse(400, 'Choose a quarter whose data has arrived.')
+  const quarterId: string = typeof sent === 'string' ? sent : st.loadedThrough
+  const q = await s.db.quarter.findUnique({ where: { id: quarterId } })
+  if (!q?.loaded) return refuse(400, 'Choose a quarter whose data has arrived.')
+  const scope = await s.scope(user)
+  const engine = await s.data.engineAsOf(quarterId)
+  const facts = summaryFacts(engine, scope.unitIds, quarterId, await s.menuTypes())
+  if (opts.dryRun) return planned({}, { quarterId, units: facts.units })
+  const wording = useAi ? await draftWording(s, facts) : templateWording(facts)
+  // Requested and approved on the app's clock, as the sheet shows both dates beside the app's date (UX-04).
+  const x = await s.db.$transaction(async (tx) => {
+    const created = await tx.leadershipSummary.create({ data: { quarterId, unitIds: JSON.stringify(facts.units), status: 'Draft', facts: storeSummaryFacts(facts), wording: JSON.stringify(wording), requestedById: user.id, createdAt: onAppDate(st.currentDate) } })
+    await s.data.bump(tx)
+    return created
   })
+  await opts.committed?.(null)
+  await s.audit(user.id, 'request leadership summary', String(x.id), { quarterId })
+  return { ok: true as const, status: 201, body: view(x), undo: null }
+}
 
-  /** The summaries a reader can see: an HR business partner's own requests, a leader's approved summaries. */
-  const visibleTo = (user: ReturnType<typeof userOf>) => (user.role === 'hrbp' ? { requestedById: user.id } : { status: 'Approved' })
+type SummaryEditUndo = { id: number; input: { wording: Wording }; from: { wording: string } }
 
-  /**
-   * Which of those summaries the reader's units cover now. An HR business partner keeps reading their own only while
-   * their units still hold every unit it summarizes, as Ask hides a stored summary whose units left the scope (D49, D73,
-   * govern-11). A summary stores its units by name. A leader's scope holds every unit.
-   */
-  async function coveredFor(user: ReturnType<typeof userOf>) {
-    if (user.role !== 'hrbp') return () => true
-    const { unitIds } = await s.scope(user)
-    const names = new Set((await s.db.unit.findMany({ where: { id: { in: [...unitIds] } }, select: { name: true } })).map((u) => u.name))
-    return (x: { unitIds: string }) => (JSON.parse(x.unitIds) as string[]).every((n) => names.has(n))
-  }
+export async function editSummary(s: Services, user: AuthUser, id: number, input: unknown, opts: WriteOpts<SummaryEditUndo, { wording: string }> = {}) {
+  const v = await loadVisible(s, id, user)
+  if (v.status !== 200) return refuse(v.status, v.status === 404 ? 'No summary with that id.' : 'You cannot edit this summary.')
+  if (await paused(s)) return refuse(409, PAUSED_SUMMARY_NOTE)
+  if (v.x.status === 'Approved') return refuse(409, 'Approved summaries are frozen.')
+  const parsed = z.object({ wording: z.object(Object.fromEntries(WORDING_KEYS.map((k) => [k, z.string().max(900)])) as Record<(typeof WORDING_KEYS)[number], z.ZodString>) }).safeParse(input)
+  if (!parsed.success) return refuse(400, 'Only the connecting wording can be edited.')
+  const problems = await checkWording(s, parsed.data.wording, readSummaryFacts(v.x.facts))
+  if (problems.length) return refuse(422, 'The wording did not pass the check.', { problems })
+  const wording = JSON.stringify(parsed.data.wording)
+  if (opts.dryRun) return planned({ wording: v.x.wording }, { wording })
+  // Written only while still a draft: an approval that landed during the check above keeps the wording it froze.
+  const saved = await s.db.$transaction(async (tx) => {
+    const { count } = await tx.leadershipSummary.updateMany({ where: { ...opts.from, id: v.x.id, status: 'Draft' }, data: { wording } })
+    if (!count) return false
+    await s.data.bump(tx)
+    return true
+  })
+  if (!saved) return refuse(409, opts.from ? 'This summary changed while it was checked. Reload it and try again.' : 'Approved summaries are frozen.')
+  const undo = { id: v.x.id, input: { wording: JSON.parse(v.x.wording) as Wording }, from: { wording } }
+  await opts.committed?.(undo)
+  const x = await s.db.leadershipSummary.findUniqueOrThrow({ where: { id: v.x.id } })
+  await s.audit(user.id, 'edit leadership summary', String(x.id))
+  return { ok: true as const, status: 200, body: view(x), undo }
+}
 
-  /** While reviewers pause verdicts, summaries wait, as in Ask: their figures and wording give verdict counts (FR-24, govern-1). */
-  const paused = async () => (await s.data.state()).pauseVerdicts
-
-  async function loadVisible(id: number, user: ReturnType<typeof userOf>) {
-    // An id past PostgreSQL's integer range finds nothing, as any unknown id does (api-4).
-    const x = isRowId(id) ? await s.db.leadershipSummary.findUnique({ where: { id } }) : null
-    if (!x) return { status: 404 as const }
-    if (user.role === 'hrbp' && (x.requestedById !== user.id || !(await coveredFor(user))(x))) return { status: 403 as const }
-    if (user.role === 'leader' && x.status !== 'Approved') return { status: 403 as const }
-    const approver = x.approvedById ? (await s.db.user.findUnique({ where: { id: x.approvedById } }))?.name : null
-    return { status: 200 as const, x, approver }
-  }
+export function summaryRoutes(s: Services) {
+  const r = Router()
+  const hrbp = requireRole('hrbp')
 
   // Newest request first, by id: requests are dated on the app's clock (UX-04), where a request made today can carry an
   // earlier time of day than the example summary's noon stamp (R-08).
@@ -243,8 +300,8 @@ export function summaryRoutes(s: Services) {
     const user = userOf(req)
     const loaded = await s.db.quarter.findMany({ where: { loaded: true }, orderBy: { id: 'desc' } })
     const quarters = loaded.map((q) => ({ id: q.id, label: q.label }))
-    if (await paused()) return void res.json({ summaries: [], quarters, paused: true })
-    const covered = await coveredFor(user)
+    if (await paused(s)) return void res.json({ summaries: [], quarters, paused: true })
+    const covered = await coveredFor(s, user)
     const list = (await s.db.leadershipSummary.findMany({ where: visibleTo(user), orderBy: { id: 'desc' } })).filter(covered)
     const names = new Map((await s.db.user.findMany({ select: { id: true, name: true } })).map((u) => [u.id, u.name]))
     res.json({ summaries: list.map((x) => view(x, x.approvedById ? names.get(x.approvedById) : null)), quarters, paused: false })
@@ -254,64 +311,40 @@ export function summaryRoutes(s: Services) {
   // (server/ratelimit.ts), and its model call keeps to the deployment's time limit. Over a limit no model is called and
   // the summary gets its rule-based wording, as whenever the AI is not used, so requesting a summary always works.
   r.post('/summaries', hrbp, ...aiRateLimits(s.db, s.cfg, 'fallback', () => !s.llm.available()), aiDeadline(s.cfg.aiRequestDeadlineMs), async (req, res) => {
-    const user = userOf(req)
-    const st = await s.data.state()
-    if (st.pauseVerdicts) return void res.status(409).json({ error: 'Reviewers have paused verdicts, so new leadership summaries wait until they resume.' })
-    // No quarter means the latest; one that is sent but is not a quarter id is refused, never taken as the latest (api-8).
-    const sent = req.body?.quarterId
-    if (sent !== undefined && sent !== null && typeof sent !== 'string') return void res.status(400).json({ error: 'Choose a quarter whose data has arrived.' })
-    const quarterId: string = typeof sent === 'string' ? sent : st.loadedThrough
-    const q = await s.db.quarter.findUnique({ where: { id: quarterId } })
-    if (!q?.loaded) return void res.status(400).json({ error: 'Choose a quarter whose data has arrived.' })
-    const scope = await s.scope(user)
-    const engine = await s.data.engineAsOf(quarterId)
-    const facts = summaryFacts(engine, scope.unitIds, quarterId, await s.menuTypes())
-    const wording = aiLimited(res) ? templateWording(facts) : await draftWording(s, facts)
-    // Requested and approved on the app's clock, as the sheet shows both dates beside the app's date (UX-04).
-    const x = await s.db.leadershipSummary.create({ data: { quarterId, unitIds: JSON.stringify(facts.units), status: 'Draft', facts: storeSummaryFacts(facts), wording: JSON.stringify(wording), requestedById: user.id, createdAt: onAppDate(st.currentDate) } })
-    await s.audit(user.id, 'request leadership summary', String(x.id), { quarterId })
-    res.status(201).json(view(x))
+    const result = await requestSummary(s, userOf(req), req.body, !aiLimited(res))
+    res.status(result.status).json(result.body)
   })
 
   r.get('/summaries/:id', requireRole('hrbp', 'leader'), async (req, res) => {
-    const v = await loadVisible(Number(req.params.id), userOf(req))
+    const v = await loadVisible(s, Number(req.params.id), userOf(req))
     if (v.status !== 200) return void res.status(v.status).json({ error: v.status === 404 ? 'No summary with that id.' : 'You cannot open this summary.' })
-    if (await paused()) return void res.status(409).json({ error: PAUSED_SUMMARY_NOTE })
+    if (await paused(s)) return void res.status(409).json({ error: PAUSED_SUMMARY_NOTE })
     res.json(view(v.x, v.approver))
   })
 
   r.patch('/summaries/:id', hrbp, async (req, res) => {
-    const v = await loadVisible(Number(req.params.id), userOf(req))
-    if (v.status !== 200) return void res.status(v.status).json({ error: v.status === 404 ? 'No summary with that id.' : 'You cannot edit this summary.' })
-    if (await paused()) return void res.status(409).json({ error: PAUSED_SUMMARY_NOTE })
-    if (v.x.status === 'Approved') return void res.status(409).json({ error: 'Approved summaries are frozen.' })
-    const parsed = z.object({ wording: z.object(Object.fromEntries(WORDING_KEYS.map((k) => [k, z.string().max(900)])) as Record<(typeof WORDING_KEYS)[number], z.ZodString>) }).safeParse(req.body)
-    if (!parsed.success) return void res.status(400).json({ error: 'Only the connecting wording can be edited.' })
-    const problems = await checkWording(s, parsed.data.wording, readSummaryFacts(v.x.facts))
-    if (problems.length) return void res.status(422).json({ error: 'The wording did not pass the check.', problems })
-    // Written only while still a draft: an approval that landed during the check above keeps the wording it froze.
-    const { count } = await s.db.leadershipSummary.updateMany({ where: { id: v.x.id, status: 'Draft' }, data: { wording: JSON.stringify(parsed.data.wording) } })
-    if (!count) return void res.status(409).json({ error: 'Approved summaries are frozen.' })
-    const x = await s.db.leadershipSummary.findUniqueOrThrow({ where: { id: v.x.id } })
-    await s.audit(userOf(req).id, 'edit leadership summary', String(x.id))
-    res.json(view(x))
+    const result = await editSummary(s, userOf(req), Number(req.params.id), req.body)
+    res.status(result.status).json(result.body)
   })
 
   r.post('/summaries/:id/approve', hrbp, async (req, res) => {
     const user = userOf(req)
-    const v = await loadVisible(Number(req.params.id), user)
+    const v = await loadVisible(s, Number(req.params.id), user)
     if (v.status !== 200) return void res.status(v.status).json({ error: v.status === 404 ? 'No summary with that id.' : 'You cannot approve this summary.' })
     // Paused, nothing is approved, so no leader is told a summary is ready (govern-1).
-    if (await paused()) return void res.status(409).json({ error: PAUSED_SUMMARY_NOTE })
+    if (await paused(s)) return void res.status(409).json({ error: PAUSED_SUMMARY_NOTE })
     if (v.x.status === 'Approved') return void res.status(409).json({ error: 'Already approved.' })
     const problems = await checkWording(s, JSON.parse(v.x.wording), readSummaryFacts(v.x.facts))
     if (problems.length) return void res.status(422).json({ error: 'Fix the wording before approving.', problems })
     // Approved only as the draft that was checked: a second approval, or an edit since the read above, gets a 409.
-    const { count } = await s.db.leadershipSummary.updateMany({
-      where: { id: v.x.id, status: 'Draft', wording: v.x.wording },
-      data: { status: 'Approved', approvedById: user.id, approvedAt: await appNow(s.db) },
+    const approvedAt = await appNow(s.db)
+    const approved = await s.db.$transaction(async (tx) => {
+      const { count } = await tx.leadershipSummary.updateMany({ where: { id: v.x.id, status: 'Draft', wording: v.x.wording }, data: { status: 'Approved', approvedById: user.id, approvedAt } })
+      if (!count) return false
+      await s.data.bump(tx)
+      return true
     })
-    if (!count) return void res.status(409).json({ error: 'This summary changed while it was checked. Reload it and try again.' })
+    if (!approved) return void res.status(409).json({ error: 'This summary changed while it was checked. Reload it and try again.' })
     const x = await s.db.leadershipSummary.findUniqueOrThrow({ where: { id: v.x.id } })
     // Every account holding the leader role, the all-roles demo account too (D35), so "Leaders have a notice" holds.
     await s.notify(await s.roleHolders('leader'), 'summary', `The ${quarterById(x.quarterId)!.label} leadership summary is approved and ready to read.`, '/summary')
@@ -321,13 +354,13 @@ export function summaryRoutes(s: Services) {
 
   r.get('/summaries/:id/download', requireRole('hrbp', 'leader'), async (req, res) => {
     const user = userOf(req)
-    const v = await loadVisible(Number(req.params.id), user)
+    const v = await loadVisible(s, Number(req.params.id), user)
     if (v.status !== 200) return void res.status(v.status).json({ error: v.status === 404 ? 'No summary with that id.' : 'You cannot open this summary.' })
-    if (await paused()) return void res.status(409).json({ error: PAUSED_SUMMARY_NOTE })
+    if (await paused(s)) return void res.status(409).json({ error: PAUSED_SUMMARY_NOTE })
     const doc = view(v.x, v.approver)
     // Which version it is, as the Summary list numbers it among the summaries this reader can see there (B10), the
     // reader's units included (govern-11).
-    const covered = await coveredFor(user)
+    const covered = await coveredFor(s, user)
     const visible = (await s.db.leadershipSummary.findMany({ where: visibleTo(user), select: { id: true, quarterId: true, unitIds: true, status: true, approvedAt: true, createdAt: true } })).filter(covered)
     const version = summaryVersion(doc, visible.map((y) => ({ ...y, units: JSON.parse(y.unitIds) as string[] })))
     res.setHeader('Content-Type', 'text/html; charset=utf-8')

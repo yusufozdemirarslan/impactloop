@@ -55,12 +55,34 @@ export async function teamInScope(s: Services, user: AuthUser, teamId: string) {
   return (await s.scope(user)).teamIds.has(teamId)
 }
 
+/** A write service's refusal; the route sends `status` and `body` as they are. */
+export type Refused = { ok: false; status: number; body: { error: string; code?: string; interventionId?: string; problems?: string[] } }
+export const refuse = (status: number, error: string, extra?: Omit<Refused['body'], 'error'>): Refused => ({ ok: false, status, body: { error, ...extra } })
+
+/** What a dry run returns right before the first write: the values the write would change, as they stand and as it would leave them. */
+export type Planned = { ok: true; status: 200; body: null; plan: { before: Record<string, unknown>; after: Record<string, unknown> } }
+export const planned = (before: Record<string, unknown>, after: Record<string, unknown>): Planned => ({ ok: true, status: 200, body: null, plan: { before, after } })
+
+/**
+ * Options of a write service. `dryRun` runs every check and writes nothing. `committed` runs right after the transaction
+ * commits, before audit, notices or engine reads; every success fires it, a correction with nothing to change at once,
+ * with null. `from` holds the values the write must still find.
+ */
+export type WriteOpts<Undo, From = never> = { dryRun?: true; committed?: (undo: Undo) => Promise<void>; from?: From }
+
+/** Loads an intervention the user may see, or refuses 404/403. */
+export async function findScopedIntervention(s: Services, user: AuthUser, id: string) {
+  const iv = await s.db.intervention.findUnique({ where: { id } })
+  if (!iv) return refuse(404, 'No intervention with that id.')
+  if (!(await teamInScope(s, user, iv.teamId))) return refuse(403, 'This intervention is outside your teams.')
+  return { ok: true as const, iv }
+}
+
 /** Loads an intervention the user may see, or answers 404/403. */
 export async function scopedIntervention(s: Services, user: AuthUser, id: string, res: Response) {
-  const iv = await s.db.intervention.findUnique({ where: { id } })
-  if (!iv) return void res.status(404).json({ error: 'No intervention with that id.' })
-  if (!(await teamInScope(s, user, iv.teamId))) return void res.status(403).json({ error: 'This intervention is outside your teams.' })
-  return iv
+  const found = await findScopedIntervention(s, user, id)
+  if (!found.ok) return void res.status(found.status).json(found.body)
+  return found.iv
 }
 
 /**

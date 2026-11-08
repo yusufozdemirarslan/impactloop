@@ -104,6 +104,31 @@ for (const width of [540, 600]) {
   })
 }
 
+// From 640 px to lg the bar can wrap too, when the workspace name, Help and the role switch fill its row: the hide arrow
+// keeps the first row's end, beside Help, and never takes a row of its own (the 2026-11-07 UI pass).
+for (const width of [768, 900]) {
+  test.describe(`${width} px wide`, () => {
+    test.use({ viewport: { width, height: 800 } })
+    test('the hide arrow keeps the first row’s end, beside Help and clear of the role switch', async ({ page }) => {
+      await signIn(page, 'jordan')
+      await page.goto('/app')
+      const bar = page.locator('#demo-bar')
+      const arrow = (await bar.getByRole('button', { name: 'Hide demo bar' }).boundingBox())!
+      const help = (await bar.getByRole('link', { name: 'Help' }).boundingBox())!
+      const role = (await page.getByLabel('Demo role').boundingBox())!
+      const middle = (b: { y: number; height: number }) => b.y + b.height / 2
+      expect(Math.abs(middle(arrow) - middle(help)), 'the arrow sits on Help’s row').toBeLessThanOrEqual(2)
+      const edge = (await bar.boundingBox())!
+      expect(Math.abs(edge.x + edge.width - 24 - (arrow.x + arrow.width)), 'the arrow ends at the 24 px gutter').toBeLessThanOrEqual(1)
+      const apart = (a: typeof arrow, b: typeof arrow) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+      expect(apart(arrow, role), 'the arrow covers the Demo role select').toBe(true)
+      expect(apart(arrow, help), 'the arrow covers Help').toBe(true)
+      // With room for every item, the bar keeps its one 36 px row (at 768 its fit depends on the font's width).
+      if (width >= 900) expect(edge.height, 'the demo bar takes a second row').toBeLessThanOrEqual(37)
+    })
+  })
+}
+
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 } })
   test('the tab sits under the header’s right end and the page stays its width', async ({ page }) => {

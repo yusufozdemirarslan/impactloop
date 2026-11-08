@@ -189,7 +189,7 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
                 label={<AfterQuartersLabel start={chart.startQuarter} />}
               />
             )}
-            <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={{ stroke: C.grid }} />
+            <XAxis dataKey="label" tick={axisTick} tickMargin={8} tickLine={false} axisLine={{ stroke: C.grid }} />
             <YAxis
               // Every measure here is a rate, score or index, so the axis never runs below zero.
               domain={[ticks[0], ticks[ticks.length - 1]]}
@@ -245,8 +245,9 @@ export const TrendChart = memo(function TrendChart({
   const lo = Math.min(...vals)
   const hi = Math.max(...vals)
   const pad = (hi - lo) * 0.2 || 0.5
-  // A small tile has room for three to five gridlines.
-  const ticks = niceTicks(lo - pad, hi + pad, 3)
+  // A small tile has room for three to five gridlines. A share never runs past 100 %: its padding stops there, so a rate
+  // near 90 % tops out at 100, not 150.
+  const ticks = niceTicks(lo - pad, suffix === '%' && hi <= 100 ? Math.min(hi + pad, 100) : hi + pad, 3)
   const places = Math.max(...ticks.map(decimalsOf))
   const hasCompany = data.some((d) => typeof d.company === 'number')
   return (
@@ -327,7 +328,9 @@ const segmentLabel = (fill: string) =>
 
 export function VerdictKey({ labels }: { labels: VerdictLabel[] }) {
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-soft">
+    // In a chart narrower than 32rem (the summary's columns, Playbook's rail, Ask), at most about two labels a row, so
+    // four break two and two, never three and one; a wider chart keeps them on one row.
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-soft @max-lg:max-w-sm">
       {labels.map((l) => (
         <span key={l} className="inline-flex items-center gap-1.5">
           {/* The pale No meaningful change swatch takes its bar's slate edge; border-box keeps it 12 px, and a border prints. */}
@@ -352,7 +355,7 @@ export const VerdictBars = memo(function VerdictBars({ data, height = 220, label
   return (
     <div>
       {/* The key and the drawing are for sighted readers; the table gives the same counts, one row per bar (R-17). */}
-      <div aria-hidden className="tabular">
+      <div aria-hidden className="tabular @container">
         <VerdictKey labels={labels} />
         {/* Its height is fixed, as in BeforeAfterChart (B18). */}
         <div ref={box} className="mt-2">
@@ -363,7 +366,7 @@ export const VerdictBars = memo(function VerdictBars({ data, height = 220, label
               <YAxis type="category" dataKey="name" width={column} tick={<CategoryTick labelWidth={column - LABEL_INSET} />} tickLine={false} axisLine={false} />
               <Tooltip isAnimationActive={false} cursor={{ fill: C.tint }} {...TOOLTIP} />
               {labels.map((l) => (
-                <Bar key={l} dataKey={l} stackId="v" fill={PAINT[VERDICT_PAINT[l].fill]} stroke={PAINT[VERDICT_PAINT[l].edge]} strokeWidth={1} isAnimationActive={false}>
+                <Bar key={l} dataKey={l} stackId="v" maxBarSize={24} fill={PAINT[VERDICT_PAINT[l].fill]} stroke={PAINT[VERDICT_PAINT[l].edge]} strokeWidth={1} isAnimationActive={false}>
                   <LabelList dataKey={l} content={segmentLabel(PAINT[VERDICT_PAINT[l].label])} />
                 </Bar>
               ))}

@@ -54,7 +54,7 @@ export function ResultLineRow({ line, tier, descriptive }: { line: ResultLine; t
         <Eyebrow>{line.role}</Eyebrow>
         <p className="mt-0.5 text-base font-semibold text-ink @max-[40rem]/ask:text-sm">{line.measureName}</p>
         <p className="mt-0.5 text-sm text-ink-soft">
-          {descriptive ? 'Change since the baseline' : tier === 3 ? 'Change relative to similar teams' : 'Change against the baseline'} · likely range <span className="tabular">{formatRange(line.low, line.high, line.decimals)}</span>
+          {descriptive ? 'Change since the baseline' : tier === 3 ? 'Change relative to similar teams' : 'Change against the baseline'} · <span className="whitespace-nowrap">likely range <span className="tabular">{formatRange(line.low, line.high, line.decimals)}</span></span>
         </p>
         {(line.matchedSimilarTeams || line.matchedBroaderTrend) && (
           <p className="mt-1 text-sm text-caution">
@@ -101,7 +101,7 @@ export function VerdictCard({ a, source = 'rule-based', ref }: { a: ShownAssessm
         </div>
         {a.matchedSimilarTeams && <p className="mt-2 text-sm font-semibold text-caution">Change matched similar teams.</p>}
         {a.matchedBroaderTrend && <p className="mt-2 text-sm font-semibold text-caution">Change matched the broader trend.</p>}
-        <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{wholeDates(a.explanation)}</p>
+        <p className="mt-3 max-w-xl text-pretty text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{wholeDates(a.explanation)}</p>
         <p className="mt-2 text-xs text-muted">{explanationSourceLabel(source)}</p>
       </div>
       {(a.lines.length > 0 || corrected.length > 0) && (
@@ -114,10 +114,11 @@ export function VerdictCard({ a, source = 'rule-based', ref }: { a: ShownAssessm
           ))}
         </div>
       )}
+      {/* When both gray footers show, a 1 px white seam parts them: a rule between two panels, not a line on a filled one. */}
       {a.confidenceReasons.length > 0 && (
-        <div className="border-t border-line bg-surface px-6 py-4 @max-[40rem]/ask:mt-3 @max-[40rem]/ask:border-t-0 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3">
+        <div className="bg-surface px-6 py-4 [&+&]:border-t [&+&]:border-canvas @max-[40rem]/ask:mt-3 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3">
           <p className="mb-2 text-xs font-semibold text-muted">Why confidence was lowered</p>
-          <ul className="space-y-1 text-sm text-ink-soft">
+          <ul className="space-y-1 text-pretty text-sm text-ink-soft">
             {a.confidenceReasons.map((r) => (
               <li key={r}>{r}</li>
             ))}
@@ -125,9 +126,9 @@ export function VerdictCard({ a, source = 'rule-based', ref }: { a: ShownAssessm
         </div>
       )}
       {a.missing.length > 0 && (
-        <div className="border-t border-line bg-surface px-6 py-4 @max-[40rem]/ask:mt-3 @max-[40rem]/ask:border-t-0 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3">
+        <div className="bg-surface px-6 py-4 [&+&]:border-t [&+&]:border-canvas @max-[40rem]/ask:mt-3 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3">
           <p className="mb-2 text-xs font-semibold text-muted">What is missing</p>
-          <ul className="space-y-1 text-sm text-ink-soft">
+          <ul className="space-y-1 text-pretty text-sm text-ink-soft">
             {a.missing.map((m) => (
               <li key={m}>{wholeDates(m)}</li>
             ))}
@@ -149,7 +150,7 @@ export function NextStepCard({ a, action }: { a: ShownAssessment; action?: React
     <div className="border-l-3 border-brand bg-brand-tint px-5 py-4 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3">
       <p className="text-xs font-semibold text-muted">Recommended next step</p>
       <p className="mt-1 text-balance font-serif text-xl font-semibold leading-snug text-ink @max-[40rem]/ask:text-lg">{a.nextStep}</p>
-      <p className="mt-1 text-sm text-ink-soft">{wholeDates(a.nextStepReason)} The manager and team decide.</p>
+      <p className="mt-1 max-w-xl text-pretty text-sm text-ink-soft">{wholeDates(a.nextStepReason)} The manager and team decide.</p>
       {action && <div className="no-print mt-3">{action}</div>}
     </div>
   )

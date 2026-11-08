@@ -623,7 +623,7 @@ export function AskChat({
         <h1 className={cx('font-serif', chat ? 'text-lg leading-snug' : 'text-3xl leading-display @min-[40rem]/ask:text-4xl')}>Ask about your interventions</h1>
         {/* The widget's description too (aria-describedby), so a screen reader hears it, the request not to type names
             included, as focus enters Ask. */}
-        <p id="ask-lede" className={chat ? 'mt-1 text-xs leading-normal text-ink-soft' : 'mt-3 text-lg font-light text-ink'}>
+        <p id="ask-lede" className={chat ? 'mt-1 text-xs leading-normal text-ink-soft' : 'mt-3 max-w-2xl text-pretty text-lg font-light text-ink'}>
           Answers cover {user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Please don&rsquo;t type names.
         </p>
         {/* In the wide expanded view the button sits above the suggestions instead, which stay in view while the conversation scrolls. */}
@@ -639,7 +639,7 @@ export function AskChat({
         <div ref={listRef} className={cx('flex flex-col pb-6', chat ? 'gap-6' : 'gap-8')}>
           {/* The assistant introduces itself by name (D170). */}
           <AgentBubble>
-            <p className="max-w-2xl text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">
+            <p className="max-w-xl text-pretty text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">
               Hello {user.name.split(' ')[0]}, I&rsquo;m Loopy. I can tell you whether a meaningful improvement followed an intervention, how complete it was,{' '}
               {user.screens.includes('summary') ? 'what has worked for similar teams, and summarize results for leaders' : 'and what has worked for similar teams'}. Fixed, tested
               rules produce every number and verdict; I explain them.
@@ -673,13 +673,14 @@ export function AskChat({
         )}
 
         {/* In every view the box stays at the bottom while a long conversation scrolls above it, as in any chat; it still
-            follows the conversation in the reading and Tab order. In the expanded view it is indented by the marker gutter,
-            lining up with the conversation above it; in a chat it spans the window, at its foot from the first moment.
+            follows the conversation in the reading and Tab order. In the expanded view its rule spans the conversation
+            column and its box is indented by the marker gutter (w-12 plus gap-3), lining up with the answers above it, so an
+            answer scrolling under it never reads as a closed box; in a chat it spans the window, at its foot from the first moment.
             Printed, it follows the conversation. */}
         <form
           ref={formRef}
           onSubmit={submit}
-          className={cx('sticky bottom-0 z-10 border-t border-line bg-canvas print:static', chat ? cx('py-3', compact ? 'mt-auto -mx-4 px-4' : '-mx-6 px-6') : 'py-4 @min-[40rem]/ask:ml-11')}
+          className={cx('sticky bottom-0 z-10 border-t border-line bg-canvas print:static', chat ? cx('py-3', compact ? 'mt-auto -mx-4 px-4' : '-mx-6 px-6') : 'py-4 @min-[40rem]/ask:pl-15')}
         >
           <label htmlFor="ask-question" className="sr-only">
             Your question
@@ -1050,7 +1051,7 @@ const AnswerView = memo(function AnswerView({ answer }: { answer: AnswerDto }) {
   const withheld = answer.checkStatus === 'withheld'
   return (
     <div className="space-y-4">
-      {answer.restatement && <p className="break-words text-sm leading-snug text-muted @max-[40rem]/ask:text-xs @max-[40rem]/ask:leading-normal">{answer.restatement}</p>}
+      {answer.restatement && <p className="max-w-xl break-words text-pretty text-sm leading-snug text-muted @max-[40rem]/ask:text-xs @max-[40rem]/ask:leading-normal">{answer.restatement}</p>}
       {withheld ? (
         <WithheldNotice notes={notes} />
       ) : (
@@ -1107,7 +1108,7 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
     <>
       {showExplanation && (
         <div>
-          <p className="max-w-2xl break-words text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{wholeDates(answer.explanation ?? '')}</p>
+          <p className="max-w-xl break-words text-pretty text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{wholeDates(answer.explanation ?? '')}</p>
           {several && <p className="mt-1 text-xs text-muted">{explanationSourceLabel(answer.explanationSource)}</p>}
         </div>
       )}
@@ -1135,9 +1136,9 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
         // A rule-only note, so ImpactLoop's reply does not read like the asker's gray question.
         <div className="border-l-3 border-subtle py-1 pl-4 @min-[40rem]/ask:pl-5">
           <p className="text-base font-semibold text-ink @max-[40rem]/ask:text-sm">Why ImpactLoop does not answer this</p>
-          <p className="mt-1 max-w-2xl text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{answer.decline.reason}</p>
+          <p className="mt-1 max-w-xl text-pretty text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{answer.decline.reason}</p>
           <p className="mt-3 text-base font-semibold text-ink @max-[40rem]/ask:text-sm">What you can ask instead</p>
-          <p className="mt-1 max-w-2xl text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{answer.decline.alternative}</p>
+          <p className="mt-1 max-w-xl text-pretty text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{answer.decline.alternative}</p>
         </div>
       )}
     </>
@@ -1264,8 +1265,8 @@ function PrivacyPanel({ teamName, reason }: { teamName: string; reason?: string 
     <div className="flex items-start gap-3 bg-surface p-4">
       <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
-        <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
-        <p className="mt-1 text-sm leading-relaxed text-ink-soft">{reason} The team can still log interventions and record check-ins.</p>
+        <p className="text-balance text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
+        <p className="mt-1 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft">{reason} The team can still log interventions and record check-ins.</p>
       </div>
     </div>
   )

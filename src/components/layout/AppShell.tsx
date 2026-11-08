@@ -80,7 +80,7 @@ function RoleSwitch() {
           value={choice}
           disabled={busy}
           onChange={(e) => setChoice(e.target.value as Role)}
-          className="h-6 rounded-t-sm border-0 border-b-2 border-line-strong bg-surface px-1.5 text-xs font-semibold normal-case tracking-normal text-ink focus:border-focus max-sm:h-8 max-sm:text-base"
+          className="h-6 rounded-t-sm border-0 border-b-2 border-line-strong bg-surface px-1.5 text-xs font-semibold normal-case tracking-normal text-ink focus:border-focus max-sm:h-8 max-sm:text-base max-sm:font-medium"
         >
           {user.roles.map((r) => (
             <option key={r} value={r}>
@@ -121,8 +121,11 @@ function UtilityBar({ hideRef, onHide }: { hideRef: RefObject<HTMLButtonElement 
   return (
     // White, small tracked capitals, items set apart by thin rules from lg up.
     <div id="demo-bar" className="border-b border-line bg-canvas text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
-      {/* Below lg the bar wraps instead of overlapping: phones drop the workspace name, never the synthetic label. */}
-      <Container className="relative flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1.5 py-1.5 sm:gap-x-5 lg:flex-nowrap lg:py-0">
+      {/* Below lg the bar wraps instead of overlapping: phones drop the workspace name, never the synthetic label. From
+          640 px to lg the hide arrow keeps the first row's end in room the bar's right padding saves for it, so it never
+          wraps onto a row of its own; the role switch wraps whole when the row is full. From md to lg the gaps tighten, so
+          at 768 px the bar keeps one row. */}
+      <Container className="relative flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1.5 py-1.5 sm:gap-x-5 md:max-lg:gap-x-4 sm:max-lg:pr-14 lg:flex-nowrap lg:py-0">
         <div className="flex min-w-0 items-center gap-3">
           <span className="hidden truncate text-ink md:inline">{meta.workspace}</span>
           <span className="shrink-0 rounded-sm border border-ink-soft px-1.5 py-px text-ink">Synthetic data</span>
@@ -142,7 +145,7 @@ function UtilityBar({ hideRef, onHide }: { hideRef: RefObject<HTMLButtonElement 
         </Link>
         {/* A role chosen but not switched to is dropped when the page changes. */}
         {user.roles.length > 1 && <RoleSwitch key={pathname} />}
-        <span className="flex shrink-0 items-center max-sm:absolute max-sm:right-6 max-sm:top-1.5 lg:border-l lg:border-line lg:pl-3">
+        <span className="flex shrink-0 items-center max-lg:absolute max-lg:right-6 max-lg:top-1.5 lg:border-l lg:border-line lg:pl-3">
           <button ref={hideRef} type="button" onClick={onHide} aria-expanded aria-controls="demo-bar" aria-label="Hide demo bar" title="Hide demo bar" className={cx(demoBarToggle, 'size-6')}>
             <ChevronUp className="h-4 w-4" aria-hidden />
           </button>
@@ -303,25 +306,28 @@ function UserMenu() {
   const { user, signOut } = useAuth()
   const { open, setOpen, ref, button, onBlur } = useMenu()
   return (
-    <div ref={ref} onBlur={onBlur} className="relative">
+    // On phones the panel spans the header, as Notices' does, instead of hanging from the avatar near the screen's edge.
+    <div ref={ref} onBlur={onBlur} className="sm:relative">
       {/* The name starts with the initials the button shows, then the user's name and role ("JE, Jordan Ellery, HR business
           partner"), so voice control finds it by what is on screen (WCAG 2.5.3, A11Y-03); tests find it by its ", ". */}
       <button ref={button} onClick={() => setOpen((o) => !o)} className="flex items-center gap-1.5 rounded-sm py-1 pl-1 pr-1.5 transition-colors hover:bg-surface active:bg-surface aria-expanded:bg-surface" aria-expanded={open} aria-label={`${user.initials}, ${user.name}, ${user.roleLabel}`}>
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-deep text-xs font-bold text-on-dark">{user.initials}</span>
         <ChevronDown className="h-4 w-4 text-muted" aria-hidden />
       </button>
+      {/* From 640 px the panel hangs from this 40 px trigger, 2 px lower than the 36 px bell, so 6 px opens it on Notices' line. */}
       {open && (
-        <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-sm border border-line bg-canvas p-4 shadow-pop">
+        <div className="absolute inset-x-6 top-full z-40 mt-2 rounded-sm border border-line bg-canvas p-4 shadow-pop sm:inset-x-auto sm:right-0 sm:mt-1.5 sm:w-72">
           <p className="text-sm font-semibold text-ink">{user.name}</p>
           <p className="text-sm text-muted">{user.roleLabel}</p>
           <p className="mt-2 text-sm text-ink-soft">{user.scope}</p>
-          <p className="mt-4 text-sm text-ink-soft">ImpactLoop information never feeds ratings, rankings, or pay.</p>
+          {/* A hairline sets the account's facts apart from Sign out, the panel's one action. */}
+          <p className="mt-4 border-b border-line pb-4 text-sm text-ink-soft">ImpactLoop information never feeds ratings, rankings, or pay.</p>
           {/* Unsaved input on the page asks first, before the server signs out (UX-03). */}
           <button
             onClick={() => {
               if (confirmLeave()) void signOut()
             }}
-            className="mt-2 inline-flex min-h-6 items-center text-sm font-semibold text-brand-strong transition-colors hover:text-brand-hover hover:underline active:text-brand-hover active:underline"
+            className="mt-3 inline-flex min-h-6 items-center text-sm font-semibold text-brand-strong transition-colors hover:text-brand-hover hover:underline active:text-brand-hover active:underline max-sm:min-h-11"
           >
             Sign out
           </button>

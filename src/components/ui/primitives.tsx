@@ -166,6 +166,13 @@ export function Chip({ tone = 'neutral', children, className, icon }: { tone?: C
   )
 }
 
+/**
+ * The side column beside a page's main column, one width on every screen that has one (320 px from lg, 380 px from xl),
+ * so its left edge stays put from screen to screen. Playbook's, which holds a chart, and Check-ins' History column (400 px,
+ * from xl) are their own, and Menu's starts at xl, since its options table needs the full width at 1024.
+ */
+export const RAIL_GRID = 'lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]'
+
 export function PageHeader({ eyebrow, title, description, actions }: { eyebrow: string; title: string; description?: ReactNode; actions?: ReactNode }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-6 pb-8 pt-10">
@@ -174,20 +181,25 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow: 
           {eyebrow}
         </Eyebrow>
         <h1 className="font-serif text-3xl leading-display sm:text-4xl">{title}</h1>
-        {description && <p className="mt-3 text-pretty text-lg font-light text-ink">{description}</p>}
+        {/* About 75 characters a line at 18 px, under the title's wider measure. Balanced from 640 px, where a lede runs
+            about two lines; a phone's three to five lines keep text-pretty, as balancing them only makes the edge ragged. */}
+        {description && <p className="mt-3 max-w-2xl text-pretty text-lg font-light text-ink sm:text-balance">{description}</p>}
       </div>
       {actions && <div className="no-print flex flex-wrap items-center gap-3 max-sm:w-full">{actions}</div>}
     </header>
   )
 }
 
-export function StatTile({ label, value, sub, link, linkText }: { label: string; value: ReactNode; sub: ReactNode; link?: string; linkText?: string }) {
+export function StatTile({ label, value, sub, link, linkText, compact = false }: { label: string; value: ReactNode; sub: ReactNode; link?: string; linkText?: string; compact?: boolean }) {
   return (
-    <div className="flex flex-col border-t-3 border-ink pt-4">
-      <Eyebrow>{label}</Eyebrow>
-      {/* Gallup's key-number treatment: the serif figure on a pale teal highlight. */}
-      <p className="tabular mt-2 w-fit highlight font-serif text-5xl font-semibold leading-none text-ink">{value}</p>
-      <p className="my-2 text-pretty text-sm leading-snug text-ink-soft">{sub}</p>
+    // A compact tile sits in a row of three on every screen, its label, figure and caption on the row's shared lines
+    // (a subgrid of three rows), so the figures line up when one label wraps.
+    <div className={cx('border-t-3 border-ink pt-4', compact ? 'row-span-3 grid grid-rows-subgrid content-start' : 'flex flex-col')}>
+      <Eyebrow className={compact ? 'text-balance' : undefined}>{label}</Eyebrow>
+      {/* Gallup's key-number treatment: the serif figure on a pale teal highlight. A compact tile, three to a row on a
+          phone (a leader's unit figures), takes the page title's size there and the display size from 640 px. */}
+      <p className={cx('tabular mt-2 w-fit highlight font-serif font-semibold leading-none text-ink', compact ? 'text-3xl sm:text-5xl' : 'text-5xl')}>{value}</p>
+      <p className={cx('my-2 text-sm leading-snug text-ink-soft', compact ? 'text-balance' : 'text-pretty')}>{sub}</p>
       {link && linkText && (
         <TextLink to={link} className="mt-auto self-start">
           {linkText}
@@ -232,10 +244,23 @@ const scrollEdges = (el: HTMLElement) => ({ start: el.scrollLeft > 1, end: el.sc
 /**
  * Scrolls a row so a link or tab in it shows its whole ring (E1): the fade's width and the ring's reach inside the nearer
  * edge, or to the row's end, where nothing fades; one too wide for the space between the fades just inside the edge.
+ * Where the row's first column is pinned (`pin`, its width in px; that edge never fades), the item clears the pin
+ * instead and never scrolls under it, and a focused link in the pinned column itself never moves the table.
  */
-function bringClear(row: HTMLElement, item: Element) {
+function bringClear(row: HTMLElement, item: Element, pin?: number) {
   const edges = row.getBoundingClientRect()
   const at = item.getBoundingClientRect()
+  if (pin !== undefined) {
+    if (pinnedWidth(item.closest('th, td'))) return
+    const left = edges.left + pin
+    const margin = at.width + 2 * RING <= edges.right - left - FADE ? FADE : 0
+    const start = at.left - RING - left
+    const end = edges.right - at.right - RING - margin
+    if (start < 0) row.scrollLeft += start
+    // One wider than the room left beside the pin starts at the pin's edge.
+    else if (end < 0) row.scrollLeft += Math.min(-end, start)
+    return
+  }
   const margin = at.width + 2 * RING <= edges.width - 2 * FADE ? FADE : 0
   const start = at.left - RING - edges.left - margin
   const end = edges.right - at.right - RING - margin
@@ -247,14 +272,17 @@ function bringClear(row: HTMLElement, item: Element) {
  * Fades a sideways-scrolling row at each edge it can still scroll toward, so items out of view show they are there.
  * A link or tab that takes keyboard focus keeps its whole ring (E1): the browsers leave one that already shows, even in
  * part, where it is, under the fade or past the edge, so the row brings it clear (`bringClear`), and while one has focus
- * no fade reaches its ring. Returns the style and a function to re-check after the content changes.
+ * no fade reaches its ring. `ends` is 'end' where the start edge never fades, as for a table whose first column is
+ * pinned, so the fade shows only where columns wait to the right; 'both', the default, fades either edge. Returns the
+ * style and a function to re-check after the content changes.
  */
-export function useEdgeFade(ref: { current: HTMLElement | null }): [CSSProperties | undefined, () => void] {
+export function useEdgeFade(ref: { current: HTMLElement | null }, ends: 'both' | 'end' = 'both'): [CSSProperties | undefined, () => void] {
   const [edges, setEdges] = useState({ start: false, end: false })
   const update = useRef(() => {
     const el = ref.current
     if (!el) return
     let { start, end } = scrollEdges(el)
+    if (ends === 'end') start = false
     // No fade reaches the ring of a link or tab with keyboard focus.
     const focused = el.querySelector(':focus-visible')
     if (focused && focused === document.activeElement) {
@@ -271,7 +299,7 @@ export function useEdgeFade(ref: { current: HTMLElement | null }): [CSSPropertie
     // Only keyboard focus scrolls the row: a pointer's focus leaves it where it is, so a click lands on what it aimed at.
     const reveal = (e: FocusEvent) => {
       const item = e.target as HTMLElement
-      if (item !== el && item.matches(':focus-visible')) bringClear(el, item)
+      if (item !== el && item.matches(':focus-visible')) bringClear(el, item, ends === 'end' ? pinnedWidth(el.querySelector('tr')?.firstElementChild) : undefined)
       update()
     }
     update()
@@ -609,8 +637,8 @@ export function SuppressedPanel({ teamName, compact = false }: { teamName: strin
     <div className={cx('flex items-start gap-3 bg-surface', compact ? 'p-4' : 'p-6')}>
       <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div className="min-w-0 break-words">
-        <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
-        <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+        <p className="text-balance text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
+        <p className="mt-1 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft">
           {teamName} has fewer than 4 members, so its survey results, outcomes, and response rate are excluded from every view and calculation, including totals.
           The team can still log interventions and record check-ins.
         </p>

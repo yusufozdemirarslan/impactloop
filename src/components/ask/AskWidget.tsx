@@ -769,6 +769,10 @@ function Panel() {
               onScroll={w.noteScroll}
               className={cx(
                 'min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] pointer-fine:[scrollbar-width:thin] pointer-fine:[scrollbar-color:var(--color-line-strong)_transparent] print:overflow-visible',
+                // The scrollbar's room is kept on one side, where the compact window's and the narrower expanded view's
+                // insets line up with the bar; from xl the expanded view's column is centered, so the room is kept on both
+                // sides and the column lines up with the bar's (D184).
+                shown === 'expanded' && 'xl:[scrollbar-gutter:stable_both-edges]',
                 // The docked question box's room as scroll padding (AskChat measures it), so a control brought into focus
                 // clears the box (WCAG 2.4.11); none while focus is in the box itself, which the padding would count as
                 // hidden under itself, so that Tab or a script's focus scrolled the conversation, by up to half the window

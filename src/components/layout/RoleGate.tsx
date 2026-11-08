@@ -30,7 +30,11 @@ export function NotAvailable({ reason }: { reason?: string }) {
   return (
     <Container className="py-24">
       <div className="mx-auto max-w-xl text-center">
-        <h1 className="text-balance font-serif text-3xl leading-display sm:text-4xl">Not available for the {midSentence(user.roleLabel)} role</h1>
+        {/* The role name stays on one line from 640 px; on a phone "HR business partner role" is wider than the column. */}
+        <h1 className="text-balance font-serif text-3xl leading-display sm:text-4xl">
+          Not available for the <span className="sm:whitespace-nowrap">{midSentence(user.roleLabel)}</span> role
+        </h1>
+        {/* Centered, so balanced at every width (PageHeader's left-aligned ledes stay text-pretty on a phone). */}
         <p className="mt-3 text-balance text-lg font-light text-ink">
           {reason && `${reason} `}
           {user.roles.length > 1 ? 'Each role sees only what it needs. Choose another demo role at the top of the screen.' : 'Each account has one role, and each role sees only what it needs.'}

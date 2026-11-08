@@ -11,7 +11,7 @@ import { Button, Container, cx } from './primitives'
 export function LoadingState({ label = 'Loading', className = 'py-16' }: { label?: string; className?: string }) {
   return (
     <div role="status" aria-live="polite" className={cx('flex items-center gap-3 text-sm text-muted', className)}>
-      <Loader2 className="h-5 w-5 animate-spin text-brand-strong" aria-hidden />
+      <Loader2 className="h-5 w-5 animate-spin text-muted" aria-hidden />
       {label}…
     </div>
   )
@@ -41,26 +41,57 @@ export function EmptyState({ title, text, action, className }: { title: string; 
     <div className={cx('flex items-start gap-3 bg-surface p-6', className)}>
       <Inbox className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div className="min-w-0 break-words">
-        <p className="text-sm font-semibold text-ink">{title}</p>
-        <p className="mt-1 text-sm leading-relaxed text-ink-soft">{text}</p>
+        <p className="text-balance text-sm font-semibold text-ink">{title}</p>
+        <p className="mt-1 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft">{text}</p>
         {action && <div className="mt-3">{action}</div>}
       </div>
     </div>
   )
 }
 
-/** Renders loading and error states for a useApi result, then the page. */
-export function Loadable<T>({ state, label, children }: { state: { data?: T; error?: ApiError; loading: boolean; reload: () => void }; label?: string; children: (data: T) => ReactNode }) {
+/**
+ * The page header's shape while a page loads: a kicker, a title and a lede, in plain gray blocks at their real sizes
+ * and places (PageHeader's spacing), so the page's start does not jump when its content arrives; the title and lede
+ * blocks are two lines tall on a phone, one from 640 px. A detail page (`crumb`: Team results, an intervention) starts
+ * with its breadcrumb row, then its header 16 px lower. Still, never pulsing, and hidden from screen readers, which
+ * hear the loading state's status line instead. Only for a page whose header is part of what loads (Loadable's
+ * skeleton); a page that draws its header first keeps the plain loading note under it.
+ */
+function PageSkeleton({ crumb }: { crumb: boolean }) {
+  return (
+    <div aria-hidden className={cx('pb-8', crumb ? 'pt-8' : 'pt-10')}>
+      {crumb && (
+        <div className="mb-4 flex h-6 items-center">
+          <div className="h-3 w-40 bg-surface" />
+        </div>
+      )}
+      <div className="h-3 w-24 bg-surface" />
+      <div className={cx('h-17 w-3/4 max-w-xl bg-surface sm:h-10', crumb ? 'mt-2' : 'mt-3')} />
+      <div className="mt-4 h-14 w-2/3 max-w-lg bg-surface sm:h-5" />
+    </div>
+  )
+}
+
+/**
+ * Renders loading and error states for a useApi result, then the page. A page-level load (with a skeleton) holds 60% of
+ * the screen's height, so the footer sits low on the screen, not mid-screen, until the page arrives; an inline one, such
+ * as a tab's, does not.
+ */
+export function Loadable<T>({ state, label, skeleton = false, children }: { state: { data?: T; error?: ApiError; loading: boolean; reload: () => void }; label?: string; skeleton?: boolean | 'crumb'; children: (data: T) => ReactNode }) {
+  const page = skeleton && 'min-h-[60vh]'
   if (state.error)
     return (
-      <Container className="py-10">
-        <ErrorState error={state.error} onRetry={state.reload} />
+      <Container className={cx('py-10', page)}>
+        <ErrorState error={state.error} onRetry={state.reload} className="max-w-2xl" />
       </Container>
     )
   if (state.loading && !state.data)
     return (
-      <Container>
-        <LoadingState label={label} />
+      <Container className={cx(page)}>
+        {skeleton && <PageSkeleton crumb={skeleton === 'crumb'} />}
+        {/* DESIGN's quiet note: a gray panel with one muted icon, as wide as the error state's box. Without a skeleton it
+            keeps 32 px from what is above it, such as a row of tabs. */}
+        <LoadingState label={label} className={cx('max-w-2xl bg-surface p-4', !skeleton && 'mt-8')} />
       </Container>
     )
   if (!state.data) return null

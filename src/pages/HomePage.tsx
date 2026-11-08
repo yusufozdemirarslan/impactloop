@@ -9,7 +9,7 @@ import { formatShortDate, pct, plural } from '../lib/format'
 import { track, useTrack } from '../lib/metrics'
 import { wholeDates } from '../lib/wholeDates'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Card, CardHeader, Chip, Container, Eyebrow, PageHeader, StatTile, TextLink } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, CardHeader, Chip, Container, cx, Eyebrow, PageHeader, RAIL_GRID, StatTile, TextLink, useEdgeFade } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { ConfidenceMeter, TierBadge, VerdictBadge } from '../components/ui/verdict'
 
@@ -22,17 +22,20 @@ type Unit = UnitDashboardDto['units'][number]
 export default function HomePage() {
   const state = useApi<DashboardDto>('/dashboard')
   return (
-    <Loadable state={state} label="Loading your home">
+    <Loadable state={state} skeleton label="Loading your home">
       {(d) => (d.kind === 'units' ? <LeaderHome d={d} /> : <WorkHome d={d} />)}
     </Loadable>
   )
 }
 
-/** A compact dark band: the heading on the left and its action on the right (stacked on phones). */
+/**
+ * A compact dark band: the heading on the left and its action on the right, stacked below 1024 px, so on a tablet held
+ * upright the fixed Ask launcher in the screen's bottom-right corner does not cover the action.
+ */
 function Band({ label, title, to, cta }: { label: string; title: string; to: string; cta: string }) {
   return (
     <section aria-label={label} className="mt-14 bg-brand-deep text-on-dark">
-      <Container className="grid grid-cols-1 items-center gap-x-10 gap-y-4 py-7 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <Container className="grid grid-cols-1 items-center gap-x-10 gap-y-4 py-7 lg:grid-cols-[minmax(0,1fr)_auto]">
         <h2 className="max-w-3xl text-balance font-serif text-2xl font-semibold leading-snug !text-on-dark sm:text-3xl">{title}</h2>
         <ButtonLink to={to} variant="inverse" className="justify-self-start">
           {cta} <ChevronRight className="h-4 w-4" aria-hidden />
@@ -57,8 +60,9 @@ function WorkHome({ d }: { d: TeamDashboardDto }) {
           title={isHrbp ? 'Interventions across your units' : 'Your teams’ interventions'}
           description={
             <>
-              Verdicts and follow-through as of the {d.latestQuarter} results.
-              <span className="mt-1 block text-sm font-normal text-muted">{user.scope}</span>
+              Verdicts and follow-through as of the <span className="whitespace-nowrap">{d.latestQuarter}</span> results.
+              {/* text-pretty even where the lede is balanced (640 px up): balancing this list of units split a name. */}
+              <span className="mt-1 block text-pretty text-sm font-normal text-muted">{user.scope}</span>
             </>
           }
         />
@@ -67,7 +71,8 @@ function WorkHome({ d }: { d: TeamDashboardDto }) {
       </Container>
       {/* The band names the assistant it opens (D170). */}
       {user.canAsk && <Band label="Ask Loopy" title="Did your last intervention make a difference?" to="/ask" cta="Ask a question" />}
-      <Container className="grid grid-cols-1 gap-8 pt-14 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
+      {/* Needs attention takes the shared side column (D184). */}
+      <Container className={cx('grid grid-cols-1 gap-8 pt-14 lg:items-start', RAIL_GRID)}>
         <LatestResults recent={d.recent} />
         <NeedsAttention notices={d.notices} />
       </Container>
@@ -119,13 +124,15 @@ function StartHere({ example }: { example: StartHereDto }) {
     }
   }
   return (
-    <section ref={ref} aria-label="Start here" className="mb-10 border-l-3 border-l-brand bg-brand-tint px-5 py-5 sm:px-6">
+    <section ref={ref} aria-label="Start here" className="mb-14 border-l-3 border-l-brand bg-brand-tint px-5 py-5 sm:px-6">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-muted">Start here</p>
           <h2 className="mt-1 font-serif text-xl leading-tight text-ink">Follow one example through ImpactLoop</h2>
         </div>
-        <Button variant="ghost" size="sm" onClick={dismiss} className="shrink-0">
+        {/* Pulled out by its 12 px side padding and up 8 px, so its label ends on the content edge, level with the Start
+            here line, as the other cards' top-right controls sit; the target stays 32 px. */}
+        <Button variant="ghost" size="sm" onClick={dismiss} className="-mr-3 -mt-2 shrink-0">
           <X className="h-4 w-4" aria-hidden /> <span className="sr-only sm:not-sr-only">Dismiss</span>
         </Button>
       </div>
@@ -244,13 +251,14 @@ function ResultRow({ iv }: { iv: ShownIntervention }) {
     <li>
       <Link
         to={`/interventions/${iv.id}`}
-        className="grid gap-2 px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline active:bg-surface sm:grid-cols-[1fr_auto] sm:items-center sm:gap-4"
+        className="grid gap-2 px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline active:bg-surface sm:grid-cols-[1fr_auto] sm:items-start sm:gap-4"
       >
         <div className="min-w-0">
           <Eyebrow className="break-words">
             {iv.typeLabel} · {iv.teamName}
           </Eyebrow>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {/* On a phone the tier always sits under the verdict, so short and long tiers give every row one shape. */}
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 max-sm:flex-col max-sm:items-start">
             <VerdictBadge a={a} />
             <TierBadge a={a} />
           </div>
@@ -300,7 +308,11 @@ function KpiTiles({ d, paused }: { d: TeamDashboardDto; paused: boolean }) {
             <span className="text-3xl text-muted"> / {k.teams}</span>
           </>
         }
-        sub={`Teams with an intervention logged since the ${d.latestAnnualSurvey} survey`}
+        sub={
+          <>
+            Teams with an intervention logged since the <span className="whitespace-nowrap">{d.latestAnnualSurvey}</span> survey
+          </>
+        }
         // The dashboard below shows which teams these are, in its Logging column (R-03).
         link={`#${DASHBOARD_ID}`}
         linkText="See logging by team"
@@ -324,33 +336,44 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
     table.scrollIntoView({ block: 'start' })
     table.querySelector('summary')?.focus({ preventScroll: true })
   }, [hash, key])
+  const boxRef = useRef<HTMLDivElement>(null)
+  const [fade] = useEdgeFade(boxRef, 'end')
   return (
     <>
       {/* The dashboard's heading sits outside the summary, whose content is read as one button, so heading navigation
           still finds the table (A11Y-05). */}
       <h2 className="sr-only">Intervention dashboard</h2>
       <details ref={ref} id={DASHBOARD_ID} open={rows.length <= 6} className="group mt-14 border border-line bg-canvas">
-        <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface active:bg-surface max-sm:relative [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">
-            <span className="mb-1 block text-xs font-semibold text-muted">Intervention dashboard</span>
-            <span className="block font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
-            <span className="mt-1 block text-sm text-muted">
+            {/* On a phone the control sits in the corner beside this line only, so the title and note take the full width. */}
+            <span className="mb-1 block text-xs font-semibold text-muted max-sm:pr-20">Intervention dashboard</span>
+            <span className="block text-balance font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
+            <span className="mt-1 block text-pretty text-sm text-muted">
               {plural(rows.length, 'team')} · Listed alphabetically. Teams cannot be sorted, ranked, or scored.
             </span>
           </span>
-          <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-2xs font-medium uppercase tracking-kicker text-brand-strong">
+          {/* The chevron turns as Needs attention's "Show more" does, so the two disclosures read alike. */}
+          <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-2xs font-medium uppercase tracking-kicker text-brand-strong max-sm:absolute max-sm:right-6 max-sm:top-4">
             <span className="group-open:hidden">Show</span>
             <span className="hidden group-open:inline">Hide</span>
+            <ChevronDown className="h-4 w-4 group-open:rotate-180" aria-hidden />
           </span>
         </summary>
         {rows.length === 0 ? (
           <EmptyState className="m-6" title="No teams in your scope" text="Your account has no teams assigned yet. Ask an administrator to assign your teams." />
         ) : (
-          <div className="overflow-x-auto">
+          // While more columns wait out of view, the box's right edge fades, the cue DESIGN's table recipe gives a table
+          // that scrolls; only that edge fades, as the pinned Team column holds the left. Print runs no script, so the fade
+          // the screen last showed is dropped there.
+          <div ref={boxRef} style={fade} className="overflow-x-auto max-[60rem]:scroll-pl-36 print:mask-none!">
             <table className="w-full min-w-4xl text-left text-sm">
               <thead className="border-b border-ink text-xs text-ink">
                 <tr>
-                  <th scope="col" className="px-6 py-3 font-semibold">
+                  {/* Where the table scrolls (below about 946 px: its 896 px minimum, the gutters and the frame), the
+                      Team column stays pinned at 144 px with an edge hairline, as DESIGN's table recipe has it, so a row
+                      never loses its name; a link that takes keyboard focus scrolls clear of it (useEdgeFade), never under it. */}
+                  <th scope="col" className="px-6 py-3 font-semibold max-[60rem]:sticky max-[60rem]:left-0 max-[60rem]:z-1 max-[60rem]:w-36 max-[60rem]:bg-canvas max-[60rem]:shadow-edge-r">
                     Team
                   </th>
                   <th scope="col" className="px-3 py-3 font-semibold">
@@ -386,8 +409,8 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
 function TeamRowView({ row, annual }: { row: TeamRow; annual: string }) {
   const { team, latest } = row
   return (
-    <tr className="align-top hover:bg-surface active:bg-surface">
-      <th scope="row" className="px-6 py-3 text-left font-normal">
+    <tr className="group/row align-top hover:bg-surface active:bg-surface">
+      <th scope="row" className="px-6 py-3 text-left font-normal max-[60rem]:sticky max-[60rem]:left-0 max-[60rem]:z-1 max-[60rem]:w-36 max-[60rem]:bg-canvas max-[60rem]:shadow-edge-r max-[60rem]:group-hover/row:bg-surface max-[60rem]:group-active/row:bg-surface">
         <Link to={`/teams/${team.id}`} className="font-semibold">
           {team.name}
         </Link>
@@ -404,12 +427,15 @@ function TeamRowView({ row, annual }: { row: TeamRow; annual: string }) {
         <>
           <td className="px-3 py-3">
             {row.interventions.map((iv) => (
-              <Link key={iv.id} to={`/interventions/${iv.id}`} className="block py-0.5 text-sm">
+              // The first link's text starts on the row's first line (pulled up by its own 4 px padding, so every link keeps
+              // a 28 px target, WCAG 2.5.8); stacked links keep 8 px between them, so a name that wraps still reads as one.
+              <Link key={iv.id} to={`/interventions/${iv.id}`} className="block py-1 text-sm first:-mt-1">
                 {iv.typeLabel}
               </Link>
             ))}
           </td>
-          <td className="px-3 py-3 text-ink">{latest.status === 'Stopped' ? 'Stopped' : latest.completion}</td>
+          {/* Short values stay on one line, as on the Data guide (G3): the table scrolls below about 946 px anyway. */}
+          <td className="whitespace-nowrap px-3 py-3 text-ink">{latest.status === 'Stopped' ? 'Stopped' : latest.completion}</td>
           <td className="px-3 py-3">
             <LatestBadge latest={latest} />
           </td>
@@ -420,7 +446,7 @@ function TeamRowView({ row, annual }: { row: TeamRow; annual: string }) {
         </td>
       )}
       <td className="px-3 py-3">
-        <span className="block text-ink">{row.loggedSinceAnnual ? `Logged since ${annual} survey` : `None since ${annual} survey`}</span>
+        <span className="block whitespace-nowrap text-ink">{row.loggedSinceAnnual ? `Logged since ${annual} survey` : `None since ${annual} survey`}</span>
         <span className="block text-xs text-muted">{row.onTimeShare === null ? 'No check-ins recorded yet' : `${pct(row.onTimeShare)} of check-ins on time`}</span>
       </td>
       <td className="tabular px-6 py-3 text-right">{row.overdue > 0 ? <Chip tone="caution">{row.overdue}</Chip> : <span className="text-muted">0</span>}</td>
@@ -444,7 +470,11 @@ function LeaderHome({ d }: { d: UnitDashboardDto }) {
         <PageHeader
           eyebrow="Home · Dashboard by unit"
           title="Engagement interventions by unit"
-          description={`Follow-through and results by unit as of ${d.latestQuarter}; each figure covers at least 4 teams.`}
+          description={
+            <>
+              Follow-through and results by unit as of <span className="whitespace-nowrap">{d.latestQuarter}</span>; each figure covers <span className="whitespace-nowrap">at least 4 teams</span>.
+            </>
+          }
         />
         {d.units.length === 0 ? (
           <EmptyState title="No units to show" text="No units are assigned to your account yet. Ask an administrator to add them." />
@@ -462,7 +492,7 @@ function LeaderHome({ d }: { d: UnitDashboardDto }) {
 }
 
 function UnitCard({ u }: { u: Unit }) {
-  const noneYet = <span className="text-3xl text-muted">None yet</span>
+  const noneYet = <span className="whitespace-nowrap text-lg text-muted sm:text-3xl">None yet</span>
   return (
     // An open section under a thin rule, as Gallup Access sets its key numbers: no box around ruled numbers.
     <section>
@@ -477,10 +507,13 @@ function UnitCard({ u }: { u: Unit }) {
           </p>
         </div>
       ) : (
-        <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-3">
-          <StatTile label="Teams" value={u.teamsWithInterventions} sub={`of ${u.teams} with an intervention logged`} />
-          <StatTile label="Check-ins on time" value={u.onTimeShare === null ? noneYet : pct(u.onTimeShare)} sub={u.onTimeShare === null ? 'No check-ins recorded yet' : 'of recorded check-ins'} />
+        // Three figures a unit, side by side on every screen, so a phone reads each unit as one row rather than a column
+        // of twelve display numbers.
+        <div className="mt-6 grid grid-cols-3 gap-x-4 sm:gap-x-6">
+          <StatTile compact label="Teams" value={u.teamsWithInterventions} sub={`of ${u.teams} with an intervention logged`} />
+          <StatTile compact label="Check-ins on time" value={u.onTimeShare === null ? noneYet : pct(u.onTimeShare)} sub={u.onTimeShare === null ? 'No check-ins recorded yet' : 'of recorded check-ins'} />
           <StatTile
+            compact
             label="Carried out"
             value={u.carriedOutShare === null ? noneYet : pct(u.carriedOutShare)}
             sub={u.carriedOutShare === null ? 'No interventions assessed yet' : 'of assessed interventions'}

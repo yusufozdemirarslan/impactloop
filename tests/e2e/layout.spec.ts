@@ -139,6 +139,24 @@ test('a wide table focused from the keyboard keeps its whole focus ring, over it
   }
 })
 
+test('a link in Home’s table that takes keyboard focus clears the pinned Team column, never scrolling under it (H1, the 2026-11-07 UI pass)', async ({ page }) => {
+  // The manager's table opens on its own (six teams or fewer). At 320 px only about 80 px are left beside the 144 px pin.
+  await signIn(page, 'sam')
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto('/app')
+  const table = page.locator('details').filter({ hasText: 'Intervention dashboard' }).locator('table')
+  const team = table.getByRole('rowheader').first()
+  await team.getByRole('link').focus()
+  // The next stop is the row's first intervention, a link wider than the room beside the pin.
+  await page.keyboard.press('Tab')
+  const link = table.locator('tbody tr').first().locator('td').first().getByRole('link').first()
+  await expect(link).toBeFocused()
+  await page.evaluate(() => new Promise(requestAnimationFrame))
+  const [pin, at] = await Promise.all([team.evaluate((el) => el.getBoundingClientRect().right), link.evaluate((el) => el.getBoundingClientRect().left)])
+  expect(at - 4, 'the focused link, ring included, starts clear of the pinned column').toBeGreaterThanOrEqual(pin - 0.5)
+  await expect(link).toBeInViewport()
+})
+
 test('a table box a pixel too narrow for a tab stop, which Tab still reaches, shows the same focus ring (OBS-1)', async ({ page }) => {
   await signIn(page, 'jordan')
   await page.goto('about:blank')

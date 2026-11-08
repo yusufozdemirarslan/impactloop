@@ -12,7 +12,7 @@ import { useUrlChoice } from '../lib/urlState'
 import { wholeDates } from '../lib/wholeDates'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
-import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, Select, tabPanelProps, Tabs, TEXT_ACTION, useFocusHandoff } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, RAIL_GRID, Select, tabPanelProps, Tabs, TEXT_ACTION, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -71,7 +71,11 @@ export default function ReviewQueuePage() {
       <PageHeader
         eyebrow="Review queue · all units"
         title="Keep answers accurate and safe"
-        description="Flagged, withheld and rule-based-only answers, plus a random 1 in 10 of the others, are reviewed within three working days. Askers see the outcome in their notices."
+        description={
+          <>
+            Flagged, withheld and <span className="whitespace-nowrap">rule-based-only</span> answers, plus a random 1 in 10 of the others, are reviewed within three working days. Askers see the outcome in their notices.
+          </>
+        }
       />
       <Tabs
         label="Review sections"
@@ -85,8 +89,8 @@ export default function ReviewQueuePage() {
       />
       {/* One panel at a time, named by the chosen tab. */}
       {tab === 'queue' ? (
-        <div {...tabPanelProps(panelId, tab)} className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="min-w-0">
+        <div {...tabPanelProps(panelId, tab)} className={cx('mt-8 grid grid-cols-1 items-start gap-8', RAIL_GRID)}>
+          <div className="min-w-0 [&>.max-w-page]:px-0">
             <Loadable state={review} label="Loading the review queue">
               {(d) => <Queue items={d.items} reload={review.reload} onOpenRisks={() => setTab('risks')} />}
             </Loadable>
@@ -94,7 +98,7 @@ export default function ReviewQueuePage() {
           <ModesCard />
         </div>
       ) : (
-        <div {...tabPanelProps(panelId, tab)} className="mt-8">
+        <div {...tabPanelProps(panelId, tab)} className="mt-8 [&>.max-w-page]:px-0">
           <Loadable state={risks} label="Loading the risk register">
             {(d) => <RiskRegister risks={d.risks} reload={risks.reload} />}
           </Loadable>
@@ -141,7 +145,11 @@ function Queue({ items, reload, onOpenRisks }: { items: ReviewItemDto[]; reload:
       ) : (
         <EmptyState
           title="No answers need review"
-          text="Flagged, withheld and rule-based-only answers, plus 1 in 10 of the others, appear here."
+          text={
+            <>
+              Flagged, withheld and <span className="whitespace-nowrap">rule-based-only</span> answers, plus 1 in 10 of the others, appear here.
+            </>
+          }
           action={
             <Button ref={emptyAction} variant="secondary" size="sm" onClick={onOpenRisks}>
               Check the risk register
@@ -512,10 +520,11 @@ function ModeSwitch({
   }
   return (
     <li className="px-6 py-4">
-      <div className="flex items-start justify-between gap-4">
+      {/* Capped, so on the wide card below 1024 px the switch stays beside its label's text, not at the far edge. */}
+      <div className="flex max-w-xl items-start justify-between gap-4">
         <div>
           <p className="text-sm font-semibold text-ink">{label}</p>
-          <p className="mt-0.5 text-sm leading-relaxed text-ink-soft">{text}</p>
+          <p className="mt-0.5 text-pretty text-sm leading-relaxed text-ink-soft">{text}</p>
         </div>
         {/* The switch shows the mode in force: it changes only once the confirmed change is saved. */}
         <button

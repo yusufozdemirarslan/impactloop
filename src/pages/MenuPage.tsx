@@ -37,6 +37,9 @@ const control = 'mt-1.5 w-full rounded-t-sm border-0 border-b-2 border-line-stro
 const rowAction = cx('inline-flex min-h-6 min-w-6 items-center disabled:cursor-not-allowed disabled:text-on-disabled', TEXT_ACTION)
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
+/** The Status column, pinned at the right on phones where it holds Edit and Retire. */
+const PINNED_STATUS = 'max-sm:sticky max-sm:right-0 max-sm:shadow-edge-l max-sm:bg-canvas'
+
 function Alert({ children }: { children: ReactNode }) {
   return (
     <p role="alert" className="flex items-start gap-2 border-l-3 border-danger px-3 py-2.5 text-sm text-danger">
@@ -82,7 +85,9 @@ export default function MenuPage() {
       </Container>
       <Loadable state={state} label="Loading the menu">
         {(data) => (
-          <Container className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
+          // The side column starts at xl, at the shared rail's 380 px: beside a 320 px rail the four-column table is
+          // cramped, so 1024 px stacks as 768 does.
+          <Container className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
             <div className="min-w-0 space-y-8">
               {canEdit && adding && (
                 <Card>
@@ -195,8 +200,9 @@ function Options({ menu, canEdit, onChanged, onStale, onAdd }: { menu: Option[];
               <th scope="col" className="whitespace-nowrap px-3 py-3 font-semibold">
                 Suggested focus · outcome
               </th>
-              {/* On phones Status and its row actions stay pinned at the right while the middle columns scroll. */}
-              <th scope="col" className="px-6 py-3 font-semibold max-sm:sticky max-sm:right-0 max-sm:shadow-edge-l max-sm:bg-canvas">
+              {/* On phones Status and its row actions stay pinned at the right while the middle columns scroll; read-only, the
+                  column holds only a chip, so it scrolls with the rest. */}
+              <th scope="col" className={cx('px-6 py-3 font-semibold', canEdit && PINNED_STATUS)}>
                 Status
               </th>
             </tr>
@@ -227,14 +233,16 @@ function Options({ menu, canEdit, onChanged, onStale, onAdd }: { menu: Option[];
                     <span className="block text-sm text-ink-soft">{m.description}</span>
                   </td>
                   <td className="px-3 py-4 text-sm text-ink-soft">{m.definitionOfDone}</td>
-                  <td className="px-3 py-4 text-sm text-ink-soft">
+                  {/* The focus item in ink, its outcome under it in the softer gray, as the interventions list sets them. */}
+                  <td className="px-3 py-4 text-sm text-pretty text-ink">
                     {measureName(m.focusItem)}
-                    <span className="mt-1 block">{outcomeName(m.outcome)}</span>
+                    <span className="mt-0.5 block text-ink-soft">{outcomeName(m.outcome)}</span>
                   </td>
-                  <td className="px-6 py-4 max-sm:sticky max-sm:right-0 max-sm:shadow-edge-l max-sm:bg-canvas">
+                  <td className={cx('px-6 py-4', canEdit && PINNED_STATUS)}>
                     <Chip tone={m.status === 'Retired' ? 'outline' : 'neutral'}>{m.status}</Chip>
+                    {/* The row actions stack on a phone and sit side by side from 640 px. */}
                     {canEdit && (
-                      <div className="mt-2 flex flex-col items-start gap-1">
+                      <div className="mt-2 flex flex-col items-start gap-1 sm:flex-row sm:gap-4">
                         <button
                           ref={(el) => {
                             if (el) editButtons.current.set(m.id, el)
@@ -580,7 +588,10 @@ function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[];
           None are waiting in your units. New ones appear here when teams log them.
         </p>
       )}
-      <p className="border-t border-line px-6 py-3 text-xs text-muted">&ldquo;Other&rdquo; entries can receive verdicts but join the playbook only after they are categorized.</p>
+      {/* The measure goes on the inner span, so the divider still spans the card. */}
+      <p className="border-t border-line px-6 py-3 text-xs text-muted">
+        <span className="block max-w-md">&ldquo;Other&rdquo; entries can receive verdicts but join the playbook only after they are categorized.</span>
+      </p>
     </Card>
   )
 }
@@ -681,8 +692,9 @@ function EntryRow({
           {name}
         </Link>
       </p>
-      <p className="mt-0.5 text-sm text-ink-soft">
-        {entry.teamName} · started {formatShortDate(entry.startDate)} · {measureName(entry.focusItem)}
+      {/* The focus item's name stays on one line, as Admin's names do; the longest fits the narrowest row. */}
+      <p className="mt-0.5 text-sm text-pretty text-ink-soft">
+        {entry.teamName} · started {formatShortDate(entry.startDate)} · <span className="whitespace-nowrap">{measureName(entry.focusItem)}</span>
       </p>
       {savedAs ? (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -724,7 +736,7 @@ function EntryRow({
             aria-label={`Category for ${which}`}
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="h-10 min-w-0 grow basis-39 rounded-t-sm border-0 border-b-2 border-line-strong bg-surface px-3 text-base text-ink transition-colors focus:border-focus sm:text-sm"
+            className="h-10 min-w-0 max-w-sm grow basis-39 rounded-t-sm border-0 border-b-2 border-line-strong bg-surface px-3 text-base text-ink transition-colors focus:border-focus sm:text-sm"
           >
             <option value="">Categorize as…</option>
             {menu.map((m) => (

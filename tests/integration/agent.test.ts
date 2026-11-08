@@ -582,6 +582,25 @@ describe('FR-21 automated answer check', () => {
     expect(general.json).toMatchObject({ answerType: 'clarify', checkStatus: 'rule-based-only', clarifyingQuestion: 'Which team and intervention do you mean?' })
     expect(JSON.parse((await storedQuery(general.json.id)).checkNotes!)).toContain('The clarifying question mentions a number (14) that is not in the analysis or the question.')
   })
+
+  it('never shows causal wording or a claim of proof in the restatement or a decline, whose defaults show instead (hard rule 5, audit 3)', async () => {
+    const causal = {
+      answer_type: 'decline',
+      restatement: 'You asked whether the one-on-ones caused turnover to fall on every team.',
+      explanation: 'ImpactLoop never ranks teams.',
+      decline_reason: 'Rankings are not shown due to the privacy rules.',
+      alternative: 'This will definitely work better: ask about one team.',
+    }
+    script = scripted({ answer: causal })
+    const { json } = await ask(c.hrbp2, 'Did the one-on-ones cause turnover to drop on every team?')
+    expect(json).toMatchObject({ answerType: 'decline', restatement: '', decline: { reason: 'ImpactLoop cannot answer that.' } })
+    expect(json.decline.alternative).not.toBe(causal.alternative)
+    expect(JSON.parse((await storedQuery(json.id)).checkNotes!)).toEqual([
+      'The restatement uses causal wording ("caused").',
+      'The decline reason uses causal wording ("due to").',
+      'The alternative overstates certainty.',
+    ])
+  })
 })
 
 // ---------------------------------------------------------------- outages

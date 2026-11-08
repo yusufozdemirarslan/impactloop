@@ -120,13 +120,13 @@ export async function seedReference(db: Db) {
   await db.appState.create({ data: { id: 1, currentDate: CURRENT_DATE, loadedThrough: '2026Q3', ruleVersion: RULE_VERSION } })
 }
 
-export async function seedMenu(db: Db) {
+export async function seedMenu(db: Pick<Db, 'menuOption'>) {
   const menu = JSON.parse(read('reference/menu.json')) as { type: string; description: string; definitionOfDone: string; focusItem: string; outcome: string }[]
   await db.menuOption.createMany({ data: menu.map((m, i) => ({ ...m, status: 'Active', sortOrder: i })) })
 }
 
 /** The original synthetic data: weekly metrics, surveys, interventions and check-ins. */
-export async function seedOriginalData(db: Db) {
+export async function seedOriginalData(db: Pick<Db, 'team' | 'teamWeek' | 'teamQuarter' | 'intervention' | 'checkIn'>) {
   const teamIds = new Set((await db.team.findMany({ select: { id: true } })).map((t) => t.id))
   const weeks = readTable('team_weeks')
   const surveys = readTable('team_quarter_surveys')

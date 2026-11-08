@@ -55,6 +55,13 @@ export function planQuarters(startDate: string, loaded: Set<string>): FullPlan {
   return { baseline, skipped, after: loadedAfter.slice(0, 4), later: loadedAfter.slice(4), allAfter, pairs }
 }
 
+/**
+ * When the final verdict arrives: the fourth after quarter's results (FR-03, D22). The one rule for the engine, the Log
+ * form's preview, the check-in schedule and the generator (audit 11). The calendar runs far enough that every start the
+ * app accepts has one, so undefined only means a start past the calendar.
+ */
+export const finalVerdictDate = (plan: Pick<FullPlan, 'allAfter'>) => (plan.allAfter[3] ? quarterById(plan.allAfter[3])!.arrives : undefined)
+
 export const requiredAfter = (focus: string) => (focus === 'Q12' ? MIN_AFTER_QUARTERS_Q12 : MIN_AFTER_QUARTERS)
 
 /** An earliest verdict date, or, when none applies, why (null when it is simply not known yet). */
@@ -140,7 +147,7 @@ export class Engine {
    * A stop saved after the final verdict (possible before home-4) never stretches it into later quarters (FR-03). */
   endDate(iv: RawIntervention) {
     const plan = planQuarters(iv.assessedStartDate, this.loaded)
-    const final = plan.allAfter[3] ? quarterById(plan.allAfter[3])!.arrives : '9999-12-31'
+    const final = finalVerdictDate(plan) ?? '9999-12-31'
     return iv.stoppedDate && iv.stoppedDate < final ? iv.stoppedDate : final
   }
 
@@ -457,7 +464,7 @@ export class Engine {
     const allAfterNeeded = plan.allAfter[need - 1]
     const earliestRaw = allAfterNeeded ? quarterById(allAfterNeeded)!.arrives : undefined
     const earliest = state === 'descriptive' && earliestRaw && earliestRaw > this.currentDate ? earliestRaw : undefined
-    const finalVerdictDate = plan.allAfter[3] ? quarterById(plan.allAfter[3])!.arrives : undefined
+    const finalDate = finalVerdictDate(plan)
 
     const missing: string[] = []
     if (state === 'not-reportable') {
@@ -562,8 +569,9 @@ export class Engine {
       matchedBroaderTrend,
       caveats,
       missing,
+      belowPrivacyMinimum: privacyBlocked,
       earliestVerdictDate: earliest,
-      finalVerdictDate,
+      finalVerdictDate: finalDate,
       nextStep,
       nextStepReason,
       expansionQualifies: nextStep.startsWith('Expand'),
@@ -617,7 +625,9 @@ export class Engine {
     const points: ChartPoint[] = ids.map((q) => {
       const v = this.panel.measure(iv.teamId, q, measure)?.value ?? null
       const cv = comp?.defensible ? comp.teamIds.map((t) => this.panel.measure(t, q, measure)?.value).filter((x): x is number => x !== undefined) : []
-      return { quarter: q, label: quarterById(q)!.short, phase: phase(q), team: v, comparison: cv.length && comp ? mean(cv) : null }
+      // A quarter the verdict does not use can have fewer comparison teams reporting: under the minimum, no point, so the
+      // line never shows one or two teams' own values (PRD Section 9, audit 8).
+      return { quarter: q, label: quarterById(q)!.short, phase: phase(q), team: v, comparison: cv.length >= COMPARISON_MIN ? mean(cv) : null }
     })
     const base = a.plan.baseline.map((q) => this.panel.measure(iv.teamId, q, measure)?.value).filter((x): x is number => x !== undefined)
     const meta = measureMeta(measure)
@@ -683,7 +693,7 @@ function explain(team: string, type: string, a: Assessment, used: number, checkI
         ? `Here is what has changed so far. ${team} has ${nAfter} after quarter${a.plan.after.length === 1 ? '' : 's'}; a verdict needs more. Changes are shown with their ranges and no label.`
         : `Here is what has changed so far: no after quarter has arrived yet.${a.earliestVerdictDate ? ` The earliest verdict date is ${formatDate(a.earliestVerdictDate)}.` : ''}`
     case 'not-reportable':
-      return a.missing.some((m) => m.includes('fewer than'))
+      return a.belowPrivacyMinimum
         ? `${team}'s results are not reportable because the team is below the privacy minimum. ImpactLoop shows no numbers for this team, but it can keep logging interventions and check-ins.`
         : `This intervention cannot be assessed: too few of ${team}'s baseline quarters met the privacy minimum. Its other results stay visible where they meet the minimum.`
     case 'unreliable':

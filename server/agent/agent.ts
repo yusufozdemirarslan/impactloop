@@ -2,7 +2,7 @@
 // assembled on the server from the rules' results, checked, cached and logged.
 import { createHash, randomUUID } from 'node:crypto'
 import { ASK_PAUSED } from '../../shared/ai'
-import { PLAYBOOK_MIN, measureName, type MeasureId } from '../../shared/domain'
+import { causalPhrasesIn, PLAYBOOK_MIN, measureName, type MeasureId } from '../../shared/domain'
 import type { AnswerDto } from '../../shared/api'
 import type { InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
@@ -12,7 +12,7 @@ import { modesOf, startHere } from '../routes/read'
 import { dueBy, onAppDate } from '../routes/review'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
-import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, numbersWritten, outsideScope, teamsNamed, unlistedNumbers } from './check'
+import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, numbersWritten, outsideScope, overstates, teamsNamed, unlistedNumbers } from './check'
 import { askerView, CLARIFY_DEFAULT, correctionsFor, currentAnswer, DECLINE_DEFAULTS, directionFails, earlierQuestions, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, rechecked, RULE_BASED_NOTE, visibleTurn, withModes, wordsFail } from './history'
 import { MeteredLlm } from './metered'
 import { LlmError, type ChatMessage } from './llm'
@@ -52,8 +52,8 @@ const MAX_ROUNDS = 6
  * What the browser gets: the stored answer without the answer check's internal lists, kept for reviewers' corrections,
  * the started counts of the summaries it read among them (review-2).
  */
-export function publicAnswer<T extends object>(answer: T): Omit<T, 'allowedNumbers' | 'allowedTeams' | 'summaryCounts'> {
-  const { allowedNumbers: _numbers, allowedTeams: _teams, summaryCounts: _summaries, ...rest } = answer as T & { allowedNumbers?: unknown; allowedTeams?: unknown; summaryCounts?: unknown }
+export function publicAnswer<T extends object>(answer: T): Omit<T, 'allowedNumbers' | 'allowedTeams' | 'summaryCounts' | 'scopeTeams'> {
+  const { allowedNumbers: _numbers, allowedTeams: _teams, summaryCounts: _summaries, scopeTeams: _scope, ...rest } = answer as T & { allowedNumbers?: unknown; allowedTeams?: unknown; summaryCounts?: unknown; scopeTeams?: unknown }
   return rest
 }
 export const normalizeQuestion = (q: string) => q.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
@@ -200,13 +200,17 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     notes.push('This answer was withheld because it may have shown information outside your scope or below the privacy minimum. A reviewer will check it.')
   } else {
     const factsText = JSON.stringify(assembled.verdicts.map((v) => impactFacts(engine, v.interventionId, modes)))
-    if (!problems.length && assembled.verdicts.length) problems = await aiReview(s, factsText, explanation)
+    // An answer built from a data tool with no result card (a trend, the playbook, a summary, a general reading of
+    // results) is reviewed against those tools' results, so a trend told the wrong way round is caught too (audit 10).
+    const reviewed = assembled.verdicts.length > 0 || toolsCalled.some((t) => DATA_TOOLS.has(t.name))
+    const reviewFacts = assembled.verdicts.length ? factsText : JSON.stringify(toolResults).slice(0, 6000)
+    if (!problems.length && reviewed) problems = await aiReview(s, reviewFacts, explanation)
     if (problems.length) {
       // An answer with no results is rewritten from the tools' results: factsText is then "[]", which is never empty, so
       // the rewrite was sent no facts at all (loopy-2).
-      const rewritten = await rewrite(s, assembled.verdicts.length ? factsText : JSON.stringify(toolResults).slice(0, 6000), explanation, problems)
+      const rewritten = await rewrite(s, reviewFacts, explanation, problems)
       const again = rewritten ? checkExplanation(rewritten, allowedNumbers, allowedTeams, facts) : ['No rewrite returned.']
-      const review = !again.length && assembled.verdicts.length && rewritten ? await aiReview(s, factsText, rewritten) : []
+      const review = !again.length && reviewed && rewritten ? await aiReview(s, reviewFacts, rewritten) : []
       if (rewritten && !again.length && !review.length) {
         explanation = rewritten
         checkStatus = 'rewritten'
@@ -225,11 +229,18 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // wording instead, the answer keeps its type, and the check notes say why (RV-06 b).
   const figures = [...allowedNumbers, ...[...history.map((h) => h.question), q].flatMap(numbersWritten)]
   const wordProblems: string[] = []
+  // They are shown as written, so they keep the explanation's word rules too: no causal wording, no claim of proof (hard
+  // rule 5); one that breaks them shows its default instead (audit 3).
   const figuresChecked = (field: string, text: string | null) => {
-    const unlisted = text ? unlistedNumbers(text, figures) : []
+    if (!text) return text
+    const unlisted = unlistedNumbers(text, figures)
+    const causal = causalPhrasesIn(text)[0]
     wordProblems.push(...unlisted.map((n) => `The ${field} mentions a number (${n}) that is not in the analysis or the question.`))
-    return unlisted.length ? null : text
+    if (causal) wordProblems.push(`The ${field} uses causal wording ("${causal}").`)
+    if (overstates(text)) wordProblems.push(`The ${field} overstates certainty.`)
+    return unlisted.length || causal || overstates(text) ? null : text
   }
+  const restatement = figuresChecked('restatement', final.restatement) ?? ''
   const decline = !withheld && final.answer_type === 'decline' ? { reason: figuresChecked('decline reason', final.decline_reason) ?? DECLINE_DEFAULTS.reason, alternative: figuresChecked('alternative', final.alternative) ?? DECLINE_DEFAULTS.alternative } : null
   // With no clarifying question to show, the explanation asks it if it passed the check, else one general question.
   const clarifyingQuestion = !withheld && final.answer_type === 'clarify' ? (figuresChecked('clarifying question', final.clarifying_question) ?? ((checkStatus !== 'rule-based-only' && explanation) || CLARIFY_DEFAULT)) : null
@@ -237,7 +248,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const answer = {
     answerType: final.answer_type,
     // A withheld answer keeps only a restatement that names no team outside the scope, and none of the model's other words.
-    restatement: withheld && outside(final.restatement).length ? '' : final.restatement,
+    restatement: withheld && outside(restatement).length ? '' : restatement,
     explanation: withheld ? null : explanation,
     explanationSource: (checkStatus === 'rule-based-only' ? 'rule-based' : 'ai') as 'ai' | 'rule-based',
     verdicts: withheld ? [] : assembled.verdicts,
@@ -255,6 +266,9 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     allowedTeams,
     // The summaries the wording was checked against, whatever their quarter, so a reviewer's correction is too (review-2).
     summaryCounts: summaries,
+    // An answer read from the data may state results across the asker's teams without naming them ("21 of your 24
+    // teams"): it is shown again only to a role that sees all of them (visibleTurn, audit 14).
+    scopeTeams: toolsCalled.some((t) => t.name !== 'search_library') ? [...scope.teamIds].sort() : undefined,
   }
   const row = await s.db.agentQuery.create({
     data: {
@@ -423,6 +437,9 @@ async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scop
   const library = f.library_ids.length ? (await s.db.libraryEntry.findMany({ where: { id: { in: f.library_ids } }, orderBy: { id: 'asc' } })).map((e) => ({ id: e.id, title: e.title, body: e.body, source: e.source })) : []
   return { verdicts, trend, playbook: pb, summary, library, notes, privacyBreach, teamIds: [...new Set([...f.team_ids.filter((t) => scope.teamIds.has(t)), ...verdicts.map((v) => v.teamId)])] }
 }
+
+/** The tools whose results state figures or results an explanation can get wrong. */
+const DATA_TOOLS = new Set(['compute_impact', 'get_metric_trend', 'get_playbook', 'get_leadership_summary'])
 
 async function aiReview(s: Services, factsText: string, explanation: string): Promise<string[]> {
   try {

@@ -335,7 +335,7 @@ function chartNote(a: ShownAssessment, hasComparison: boolean) {
  * fourth after quarter arrives, as the check-in list beside it says (client-a-1).
  */
 function NotReportable({ a, teamName, checkInsOpen }: { a: ShownAssessment; teamName: string; checkInsOpen: boolean }) {
-  if (a.missing.some((m) => m.includes(`fewer than ${PRIVACY_MIN} members`))) return <SuppressedPanel teamName={teamName} />
+  if (a.belowPrivacyMinimum) return <SuppressedPanel teamName={teamName} />
   return (
     <div className="flex items-start gap-3 bg-surface p-6">
       <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />

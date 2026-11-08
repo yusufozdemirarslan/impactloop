@@ -112,8 +112,12 @@ describe('FR-20 reference library', () => {
   })
 
   it('lets the administrator edit an ImpactLoop entry’s title or body, and no other role', async () => {
+    const revision = async () => (await app.db.appState.findUniqueOrThrow({ where: { id: 1 } })).dataRevision
+    const before = await revision()
     const title = await admin.patch('/api/library/L-01', { title: 'Engagement score (ImpactLoop measure)' })
     expect(title.status).toBe(200)
+    // Ask's stored answers quote entries and are keyed by the revision, so an edit moves it (audit 6).
+    expect(await revision()).toBeGreaterThan(before)
     expect(title.json).toMatchObject({ id: 'L-01', title: 'Engagement score (ImpactLoop measure)', source: 'ImpactLoop explanation' })
     const body = 'Voluntary leavers per person-year of average headcount, annualized and shown as a percentage.'
     expect((await admin.patch('/api/library/L-02', { body })).status).toBe(200)

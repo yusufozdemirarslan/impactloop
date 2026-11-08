@@ -51,6 +51,8 @@ declare module 'express-session' {
 /** express-session store backed by the Session table. */
 export class PrismaSessionStore extends session.Store {
   private lastSweep = 0
+  /** When this instance last wrote each session's expiry: a rolling session's is moved at most every 5 minutes (audit 15). */
+  private touched = new Map<string, number>()
   constructor(private db: Db) {
     super()
   }
@@ -72,17 +74,25 @@ export class PrismaSessionStore extends session.Store {
     const data = JSON.stringify(sess)
     this.db.session
       .upsert({ where: { sid }, update: { data, expiresAt }, create: { sid, data, expiresAt } })
-      .then(() => this.sweep())
+      .then(() => this.touched.set(sid, Date.now()))
+      // The sweep is housekeeping: its failure never fails the request whose session was just saved (audit 16).
+      .then(() => this.sweep().catch(() => undefined))
       .then(() => cb?.())
       .catch((e) => cb?.(e))
   }
   destroy(sid: string, cb?: (err?: unknown) => void) {
+    this.touched.delete(sid)
     this.db.session
       .deleteMany({ where: { sid } })
       .then(() => cb?.())
       .catch((e) => cb?.(e))
   }
   touch(sid: string, sess: session.SessionData, cb?: (err?: unknown) => void) {
+    // Sessions last hours, so an expiry up to 5 minutes behind the cookie's costs nothing and saves a write per request.
+    if (Date.now() - (this.touched.get(sid) ?? 0) < 5 * 60_000) return void cb?.()
+    // shortcut: forgets every touch time past 10,000 sessions at once, harmless (one extra write each); a demo has a handful.
+    if (this.touched.size > 10_000) this.touched.clear()
+    this.touched.set(sid, Date.now())
     const expiresAt = sess.cookie?.expires ? new Date(sess.cookie.expires) : new Date(Date.now() + SESSION_HOURS * 3600_000)
     this.db.session
       .updateMany({ where: { sid }, data: { expiresAt } })
@@ -172,9 +182,4 @@ export function requireRole(...roles: Role[]): RequestHandler {
     if (roles.length && !roles.includes(req.user.role)) return void res.status(403).json({ error: 'Your role cannot use this.' })
     next()
   }
-}
-
-export const requireUser: RequestHandler = (req, res, next) => {
-  if (!req.user) return void res.status(401).json({ error: 'Please sign in.' })
-  next()
 }

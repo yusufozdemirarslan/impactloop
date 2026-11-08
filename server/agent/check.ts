@@ -1,6 +1,6 @@
 // Automated answer check (FR-21): fixed checks on every AI-written explanation, plus helpers
 // to collect the numbers and teams an answer may mention.
-import { BANNED_PHRASES, ITEM_IDS, ITEM_META, VERDICT_LABELS, measureMeta } from '../../shared/domain'
+import { causalPhrasesIn, ITEM_IDS, ITEM_META, VERDICT_LABELS, measureMeta } from '../../shared/domain'
 import { formatChange } from '../../shared/format'
 import { TEAMS } from '../data/org'
 
@@ -34,18 +34,22 @@ const DAY_THEN_MONTH = new RegExp(`(?<![\\d.,])\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?
  */
 export const withoutDays = (text: string) => text.replace(MONTH_THEN_DAY, ' ').replace(DAY_THEN_MONTH, ' ')
 
-/** Every number that appears anywhere in tool results, so explanations can only repeat them. */
-export function collectNumbers(value: unknown, out = new Set<number>()): Set<number> {
+/**
+ * Every number that appears anywhere in tool results, so explanations can only repeat them. A share or a rate kept as a
+ * fraction (a key ending in Share or Rate) may also be written as a percentage; no other value may be multiplied by 100,
+ * so a 0.46-point rise never passes as "46 points" (audit 10).
+ */
+export function collectNumbers(value: unknown, out = new Set<number>(), fraction = false): Set<number> {
   if (typeof value === 'number' && Number.isFinite(value)) {
     out.add(value)
-    if (Math.abs(value) <= 1.5) out.add(value * 100)
+    if (fraction && Math.abs(value) <= 1.5) out.add(value * 100)
   } else if (typeof value === 'string') {
     for (const m of value.matchAll(/-?\d+(?:\.\d+)?/g)) out.add(Number(m[0]))
   } else if (Array.isArray(value)) {
     out.add(value.length)
-    for (const v of value) collectNumbers(v, out)
+    for (const v of value) collectNumbers(v, out, fraction)
   } else if (value && typeof value === 'object') {
-    for (const v of Object.values(value)) collectNumbers(v, out)
+    for (const [k, v] of Object.entries(value)) collectNumbers(v, out, /(?:share|rate)$/i.test(k))
   }
   return out
 }
@@ -65,21 +69,27 @@ function numbersIn(text: string) {
     .replace(/\b(?:19|20)\d{2}\b/g, ' ')
     .replace(/\bIL-\d+\b/g, ' ')
     .replace(/\bTier\s+[1-3]\b/gi, ' ')
-  return [...stripped.matchAll(/(?:(?<![\w.])([+−-]))?(\d+(?:[.,]\d+)?)/g)].map((m) => ({ n: Number(`${m[1] === '−' ? '-' : (m[1] ?? '')}${m[2].replace(',', '')}`), signed: !!m[1] }))
+  return [...stripped.matchAll(/(?:(?<![\w.])([+−-]))?(\d+(?:[.,]\d+)?)(\s*(?:%|pp\b|pts?\b|points?\b|percentage points?\b))?/gi)].map((m) => ({
+    n: Number(`${m[1] === '−' ? '-' : (m[1] ?? '')}${m[2].replace(',', '')}`),
+    signed: !!m[1],
+    // A unit after it makes it a measurement, not a count.
+    measured: !!m[3],
+  }))
 }
 
 /** The figures written in text as the checks read them, such as an asker's question, whose figures an answer may repeat. */
 export const numbersWritten = (text: string) => numbersIn(text).map(({ n }) => n)
 
 /**
- * The figures in text that none of the allowed numbers gives. Whole numbers up to 12 need none, and nor do quarters, Q
- * items, dates, years, IL ids and tiers. A figure written without a sign may repeat a fall ("fell 54.7"); one written with
+ * The figures in text that none of the allowed numbers gives. Whole numbers up to 12 written as counts need none ("3 of 4
+ * after quarters"), but not as measurements ("fell 9 points", audit 10), and nor do quarters, Q items, dates, years, IL
+ * ids and tiers. A figure written without a sign may repeat a fall ("fell 54.7"); one written with
  * a sign must have the allowed number's sign.
  */
 export function unlistedNumbers(text: string, allowedNumbers: number[]) {
   const allowed = allowedNumbers.filter((n) => Number.isFinite(n))
   return numbersIn(text)
-    .filter(({ n, signed: withSign }) => !(Number.isInteger(n) && Math.abs(n) <= 12) && !allowed.some((a) => Math.abs(a - n) <= Math.max(0.051, Math.abs(a) * 0.005) || (!withSign && Math.abs(Math.abs(a) - Math.abs(n)) <= 0.051)))
+    .filter(({ n, signed: withSign, measured }) => !(Number.isInteger(n) && Math.abs(n) <= 12 && !measured) &&!allowed.some((a) => Math.abs(a - n) <= Math.max(0.051, Math.abs(a) * 0.005) || (!withSign && Math.abs(Math.abs(a) - Math.abs(n)) <= 0.051)))
     .map(({ n }) => n)
 }
 
@@ -504,8 +514,7 @@ export function startedInQuarter(text: string, s: SummaryCounts): string[] {
  */
 export function checkExplanation(text: string, allowedNumbers: number[], allowedTeams: string[], facts?: CheckFacts): string[] {
   const problems: string[] = []
-  const lower = text.toLowerCase()
-  for (const p of BANNED_PHRASES) if (new RegExp(`\\b${p}\\b`, 'i').test(lower)) problems.push(`Uses causal wording ("${p}").`)
+  for (const p of causalPhrasesIn(text)) problems.push(`Uses causal wording ("${p}").`)
   if (overstates(text)) problems.push('Overstates certainty.')
   for (const n of unlistedNumbers(text, allowedNumbers)) problems.push(`Mentions a number (${n}) that is not in the analysis.`)
   const teams = new Set(allowedTeams)

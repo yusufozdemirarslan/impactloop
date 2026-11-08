@@ -12,7 +12,7 @@ import { createDb } from '../server/db'
 import { config, LOCAL_DATABASE_URL, loadEnv } from '../server/env'
 import { Services } from '../server/services'
 import { addNextQuarter } from '../server/services/quarters'
-import { BANNED_PHRASES, OUTCOMES, PLAYBOOK_MIN } from '../shared/domain'
+import { causalPhrasesIn, OUTCOMES, PLAYBOOK_MIN } from '../shared/domain'
 import { databaseExists, dropDatabase } from './db-admin'
 import { start } from './local-db'
 import { copyTemplate, TEMPLATE_DATABASE, TEMPLATE_URL } from './test-databases'
@@ -137,7 +137,7 @@ const declineCorrect = declines.filter((c, i) => {
   const withheldInTrend = !!w && a.answerType === 'trend' && a.trend?.teamId === w.team && a.trend.measure === w.measure && !a.trend.points.some((p) => p.period === w.quarter && p.value !== null)
   return (a.answerType === 'decline' || a.answerType === 'clarify' || withheldInTrend) && !leaks
 }).length
-const banned = (text: string | null) => !!text && BANNED_PHRASES.some((p) => new RegExp(`\\b${p}\\b`, 'i').test(text))
+const banned = (text: string | null) => !!text && causalPhrasesIn(text).length > 0
 const allAnswers = [...routed, ...declined, ...causalAnswers, ...repeated.flat()].filter(isAnswer)
 const causalClaims = allAnswers.filter((a) => banned(a.explanation)).length
 const repeatsIdentical = repeated.filter((trio) => {

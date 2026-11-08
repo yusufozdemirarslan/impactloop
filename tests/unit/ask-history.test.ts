@@ -49,6 +49,17 @@ describe('visibleTurn', () => {
     expect(visibleTurn(C, answer({ answerType: 'verdict', verdicts: [card('IL-1042')] }), VIEW)).toBe(true)
   })
 
+  it('hides a general answer read from the data under a wider scope, even one that names no team, and nothing else for that (audit 14)', () => {
+    const general = answer({ answerType: 'general', explanation: '21 of your 24 teams have logged an intervention.', scopeTeams: ['C', 'D', 'G'] })
+    expect(visibleTurn('How many of my teams logged interventions?', general, VIEW)).toBe(false)
+    expect(visibleTurn('How many of my teams logged interventions?', { ...general, scopeTeams: ['C', 'G'] }, VIEW)).toBe(true)
+    expect(visibleTurn('Rank my teams.', answer({ answerType: 'decline', scopeTeams: ['C', 'D', 'G'] }), VIEW)).toBe(true)
+    // A verdict names its team on its card, so a Team C card asked under a wider scope still shows to Team C's manager.
+    expect(visibleTurn(C, answer({ answerType: 'verdict', verdicts: [card('IL-1042')], scopeTeams: ['C', 'D', 'G'] }), VIEW)).toBe(true)
+    // Rows stored before the field existed keep the other checks.
+    expect(visibleTurn('How many of my teams logged interventions?', { ...general, scopeTeams: undefined }, VIEW)).toBe(true)
+  })
+
   it('hides a turn with a result or a trend for a team outside them', () => {
     // The questions name no team, so the result card or the trend alone decides.
     expect(visibleTurn('How are the newest one-on-ones doing?', answer({ answerType: 'verdict', verdicts: [card('IL-1051')] }), VIEW)).toBe(false)

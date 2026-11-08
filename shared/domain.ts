@@ -73,7 +73,6 @@ export const OUTCOMES: OutcomeDef[] = [
 ]
 export const outcomeDef = (id: string) => OUTCOMES.find((o) => o.id === id)
 export const isItem = (m: string): m is ItemId => /^Q(0\d|1[0-2])$/.test(m)
-export const isOutcome = (m: string): m is OutcomeId => (OUTCOME_IDS as readonly string[]).includes(m)
 
 /** Item short names and levels (PRD glossary). Full Gallup wording lives in the database. */
 export const ITEM_META: Record<ItemId, { name: string; level: string; foundation: boolean }> = {
@@ -107,8 +106,6 @@ export function measureMeta(m: MeasureId | string) {
 }
 
 export const MENU_TYPES = ['Weekly one-on-ones', 'Recognition routine', 'Coaching', 'Workload rebalancing', 'Work-schedule redesign'] as const
-export type MenuType = (typeof MENU_TYPES)[number]
-export type InterventionType = MenuType | 'Other'
 
 export const CHECK_IN_RESPONSES = ['Done as planned', 'Partly done', 'Not done'] as const
 export type CheckInResponse = (typeof CHECK_IN_RESPONSES)[number]
@@ -130,6 +127,9 @@ export const REVIEW_QUESTIONS = ['Did we complete the actions we said we would?'
 
 /** One banned-phrase list feeds prompts, checks and tests (PRD appendix). */
 export const BANNED_PHRASES = ['caused', 'proved', 'because of', 'due to', 'led to', 'drove', 'resulted in']
+const CAUSAL = new RegExp(`\\b(${BANNED_PHRASES.join('|')})\\b`, 'gi')
+/** The causal phrases a text uses (whole words, any case), each once: the one rule for Ask, summaries and the checks. */
+export const causalPhrasesIn = (text: string) => [...new Set([...text.matchAll(CAUSAL)].map((m) => m[1].toLowerCase()))]
 
 export const SYNTHETIC_NOTICE = 'Synthetic data: a fictional bank’s contact centers with no real employees.'
 

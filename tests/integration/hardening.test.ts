@@ -10,6 +10,7 @@ import helmet from 'helmet'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { impactFacts } from '../../server/agent/tools'
 import { securityHeaders, type Mode } from '../../server/app'
+import { applyModes } from '../../server/routes/read'
 import { parseCsv } from '../../server/data/csv'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 import { FakeLlm, defaultScript, final, reply, toolCall, type Script } from '../helpers/fake-llm'
@@ -222,6 +223,15 @@ describe('corrections and entries (code review)', () => {
     for (const l of paused.result_lines) expect(l).toMatchObject({ matched_similar_teams: null, matched_broader_trend: null, similar_teams_change: null, compared_with: null })
     expect(paused.caveats.some((c) => /^Change matched/.test(c))).toBe(false)
     expect(paused.comparison).toBeNull()
+  })
+
+  it('shows people no comparison conclusion or confidence reason while verdicts are paused either (audit 7)', async () => {
+    const open = (await app.services.data.engine()).assess('IL-1044')
+    expect(open.matchedSimilarTeams).toBe(true)
+    const a = applyModes(open, { pauseVerdicts: true })
+    expect(a).toMatchObject({ matchedSimilarTeams: false, matchedBroaderTrend: false })
+    for (const texts of [a.caveats, a.showYourWork.limitations]) expect(texts.some((c) => c.startsWith('Change matched'))).toBe(false)
+    expect(a.showYourWork.confidenceReasons).toEqual([])
   })
 })
 

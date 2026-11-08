@@ -239,7 +239,8 @@ export function reviewRoutes(s: Services) {
     const id = Number(req.params.id)
     const w = isRowId(id) ? await s.db.playbookWithdrawal.findUnique({ where: { id } }) : null
     if (!w) return void res.status(404).json({ error: 'No withdrawal with that id.' })
-    await s.db.playbookWithdrawal.delete({ where: { id } })
+    // Of two restores sent at once, the second finds nothing left to delete: the same 404, not a 500.
+    if (!(await s.db.playbookWithdrawal.deleteMany({ where: { id } })).count) return void res.status(404).json({ error: 'No withdrawal with that id.' })
     await s.data.bump()
     await s.audit(userOf(req).id, 'restore playbook entry', `${w.type} / ${w.function}`)
     res.status(204).end()

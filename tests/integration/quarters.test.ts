@@ -317,6 +317,12 @@ describe('FR-16 reset', () => {
     }
   })
 
+  it('runs two resets sent at once one after the other: both succeed and the original data is back whole (audit 2)', async () => {
+    const [a, b] = await Promise.all([c.admin.post('/api/admin/reset'), c.admin.post('/api/admin/reset')])
+    expect([a.status, b.status]).toEqual([200, 200])
+    expect(await snapshot()).toEqual(original)
+  })
+
   it('can add the prepared quarters again after a reset, with the same recorded results', async () => {
     const r = await c.admin.post('/api/admin/quarters/next')
     expect(r.status).toBe(200)

@@ -6,7 +6,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { quarterById } from '../../shared/calendar'
 import { formatDate } from '../../shared/dates'
-import { BANNED_PHRASES, outcomeDef, PLAYBOOK_MIN, SYNTHETIC_NOTICE, VERDICT_LABELS, type Confidence, type VerdictLabel } from '../../shared/domain'
+import { causalPhrasesIn, outcomeDef, PLAYBOOK_MIN, SYNTHETIC_NOTICE, VERDICT_LABELS, type Confidence, type VerdictLabel } from '../../shared/domain'
 import { impactLoopTokens } from '../../shared/impactloop.tokens'
 import { VERDICT_PAINT } from '../../shared/verdictPaint'
 import { andList, formatChange } from '../../shared/format'
@@ -69,7 +69,7 @@ export async function checkWording(s: Pick<Services, 'db'>, w: Wording, facts: S
     for (const p of people) if (new RegExp(`\\b${escapeRe(p)}\\b`, 'i').test(text)) problems.push(`${where}: summaries never name a person.`)
     // Any currency, by sign, code or word (govern-4).
     if (/[$€£¥]|\b(dollars?|usd|eur|euros?|gbp|pounds?|sterling|yen|cents?|cost|budget|roi|return on investment|savings?)\b/i.test(text)) problems.push(`${where}: summaries show no money figures.`)
-    for (const b of BANNED_PHRASES) if (new RegExp(`\\b${b}\\b`, 'i').test(text)) problems.push(`${where}: avoid causal wording ("${b}").`)
+    for (const p of causalPhrasesIn(text)) problems.push(`${where}: avoid causal wording ("${p}").`)
     if (overstates(text)) problems.push(`${where}: results are not proof.`)
     problems.push(...figureProblems(where, text, facts))
   }
@@ -289,7 +289,10 @@ export function summaryRoutes(s: Services) {
     if (!parsed.success) return void res.status(400).json({ error: 'Only the connecting wording can be edited.' })
     const problems = await checkWording(s, parsed.data.wording, readSummaryFacts(v.x.facts))
     if (problems.length) return void res.status(422).json({ error: 'The wording did not pass the check.', problems })
-    const x = await s.db.leadershipSummary.update({ where: { id: v.x.id }, data: { wording: JSON.stringify(parsed.data.wording) } })
+    // Written only while still a draft: an approval that landed during the check above keeps the wording it froze.
+    const { count } = await s.db.leadershipSummary.updateMany({ where: { id: v.x.id, status: 'Draft' }, data: { wording: JSON.stringify(parsed.data.wording) } })
+    if (!count) return void res.status(409).json({ error: 'Approved summaries are frozen.' })
+    const x = await s.db.leadershipSummary.findUniqueOrThrow({ where: { id: v.x.id } })
     await s.audit(userOf(req).id, 'edit leadership summary', String(x.id))
     res.json(view(x))
   })
@@ -303,7 +306,13 @@ export function summaryRoutes(s: Services) {
     if (v.x.status === 'Approved') return void res.status(409).json({ error: 'Already approved.' })
     const problems = await checkWording(s, JSON.parse(v.x.wording), readSummaryFacts(v.x.facts))
     if (problems.length) return void res.status(422).json({ error: 'Fix the wording before approving.', problems })
-    const x = await s.db.leadershipSummary.update({ where: { id: v.x.id }, data: { status: 'Approved', approvedById: user.id, approvedAt: await appNow(s.db) } })
+    // Approved only as the draft that was checked: a second approval, or an edit since the read above, gets a 409.
+    const { count } = await s.db.leadershipSummary.updateMany({
+      where: { id: v.x.id, status: 'Draft', wording: v.x.wording },
+      data: { status: 'Approved', approvedById: user.id, approvedAt: await appNow(s.db) },
+    })
+    if (!count) return void res.status(409).json({ error: 'This summary changed while it was checked. Reload it and try again.' })
+    const x = await s.db.leadershipSummary.findUniqueOrThrow({ where: { id: v.x.id } })
     // Every account holding the leader role, the all-roles demo account too (D35), so "Leaders have a notice" holds.
     await s.notify(await s.roleHolders('leader'), 'summary', `The ${quarterById(x.quarterId)!.label} leadership summary is approved and ready to read.`, '/summary')
     await s.audit(user.id, 'approve leadership summary', String(x.id))

@@ -1228,7 +1228,7 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
       )}
 
       {hidden ? (
-        <PrivacyPanel teamName={v.teamName} reason={v.assessment.missing[0]} />
+        <PrivacyPanel teamName={v.teamName} reason={v.assessment.missing[0]} belowMinimum={v.assessment.belowPrivacyMinimum} />
       ) : (
         v.charts.length > 0 && (
           // Charts sit on open white, as on Gallup News, not in another box.
@@ -1259,8 +1259,9 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
  * Privacy panel for a not-reportable result. The shared panel's wording assumes the team has fewer than
  * 4 members; when the server gives another privacy reason (too few survey responses), that reason is shown.
  */
-function PrivacyPanel({ teamName, reason }: { teamName: string; reason?: string }) {
-  if (!reason || /members/i.test(reason)) return <SuppressedPanel teamName={teamName} compact />
+function PrivacyPanel({ teamName, reason, belowMinimum }: { teamName: string; reason?: string; belowMinimum?: boolean }) {
+  // Answers stored before the flag existed (audit 12) still carry only the reason's words.
+  if (!reason || (belowMinimum ?? /members/i.test(reason))) return <SuppressedPanel teamName={teamName} compact />
   return (
     <div className="flex items-start gap-3 bg-surface p-4">
       <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />

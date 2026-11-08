@@ -93,6 +93,15 @@ describe('FR-21 numbers match the analysis', () => {
     expect(check(text, [])).toEqual([])
   })
 
+  it('lets only a share or a rate be written as a percentage, and checks small whole numbers written as measurements (audit 10)', () => {
+    const allowed = [...collectNumbers({ change: 0.46, onTimeShare: 0.82 })]
+    expect(check('Q05 rose 46 points.', allowed)).toHaveLength(1)
+    expect(check('82% of check-ins were on time and Q05 rose 0.46 points.', allowed)).toEqual([])
+    expect(check('Voluntary turnover fell 9 points.', [54.7])).toHaveLength(1)
+    expect(check('Voluntary turnover fell 9 pp.', [-9])).toEqual([])
+    expect(check('3 of 4 after quarters are in, against 7 similar teams.', [])).toEqual([])
+  })
+
   it('still checks whole numbers above 12 and every decimal', () => {
     expect(check('Turnover fell 13 points.', [])).toHaveLength(1)
     expect(check('Q05 rose 2.5 points.', [])).toHaveLength(1)
@@ -362,7 +371,9 @@ describe('FR-21 collectNumbers gathers every number an answer may repeat', () =>
         },
       ],
     })
-    for (const n of [0.46, 46, 0.23, 0.69, 60, 52, 77, 0.964, 96.4, -54.7, -7.1, 1, 2]) expect(hasNumber(set, n), String(n)).toBe(true)
+    for (const n of [0.46, 0.23, 0.69, 60, 52, 77, 0.964, 96.4, -54.7, -7.1, 1, 2]) expect(hasNumber(set, n), String(n)).toBe(true)
+    // Only a share or a rate may be written as a percentage, not a change (audit 10).
+    expect(hasNumber(set, 46)).toBe(false)
     expect([...set].every(Number.isFinite)).toBe(true)
   })
 

@@ -226,18 +226,18 @@ export async function createApp(opts: AppOptions) {
       const screen = screenForPath(path)
       if (!screen) return page(res, req.originalUrl, 404)
       if (!canOpen(user.role, screen)) return page(res, req.originalUrl, 403)
-      // Detail pages are checked against the user's data scope too.
-      const scope = await services.scope(user)
+      // Detail pages are checked against the user's data scope too; other pages need no scope read (audit 15).
+      const inScope = async (teamId: string) => (await services.scope(user)).teamIds.has(teamId)
       const team = /^\/teams\/([A-Z]{1,2})$/.exec(path)?.[1]
       if (team) {
         if (!(await db.team.findUnique({ where: { id: team } }))) return page(res, req.originalUrl, 404)
-        if (!scope.teamIds.has(team)) return page(res, req.originalUrl, 403)
+        if (!(await inScope(team))) return page(res, req.originalUrl, 403)
       }
       const ivId = /^\/interventions\/(IL-\d+)$/.exec(path)?.[1]
       if (ivId) {
         const iv = await db.intervention.findUnique({ where: { id: ivId } })
         if (!iv) return page(res, req.originalUrl, 404)
-        if (!scope.teamIds.has(iv.teamId)) return page(res, req.originalUrl, 403)
+        if (!(await inScope(iv.teamId))) return page(res, req.originalUrl, 403)
       }
       return page(res, req.originalUrl)
     } catch (e) {

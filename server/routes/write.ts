@@ -7,7 +7,7 @@ import { addDays, daysBetween, formatDate, isIsoDate } from '../../shared/dates'
 import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, measureName, type ItemId } from '../../shared/domain'
 import { requireRole, type AuthUser } from '../auth'
 import { isLate } from '../analysis/checkins'
-import { combineVerdictDates, NO_VERDICT_DATE, planQuarters, requiredAfter, typeLabel } from '../analysis/engine'
+import { combineVerdictDates, finalVerdictDate, NO_VERDICT_DATE, planQuarters, requiredAfter, typeLabel } from '../analysis/engine'
 import type { RawIntervention } from '../analysis/types'
 import type { Services } from '../services'
 import { userOf } from '../services'
@@ -80,7 +80,7 @@ function previewIntervention(teamId: string, focus: string, outcome: string, sta
 /** Check-in schedule from the start, every interval, until the final verdict date. */
 export function checkInSchedule(startDate: string, loggedDate: string, weeks: number, loaded: Set<string>) {
   const plan = planQuarters(startDate, loaded)
-  const end = plan.allAfter[3] ? quarterById(plan.allAfter[3])!.arrives : addDays(startDate, 730)
+  const end = finalVerdictDate(plan) ?? addDays(startDate, 730)
   const dues: string[] = []
   for (let due = addDays(startDate, weeks * 7); due < end; due = addDays(due, weeks * 7)) if (due >= loggedDate) dues.push(due)
   return dues
@@ -88,6 +88,9 @@ export function checkInSchedule(startDate: string, loggedDate: string, weeks: nu
 
 /** On the menu form, "type" is the option's own name. */
 const MENU_FIELDS = { type: 'Give the option a name of 3 to 60 characters.' }
+
+/** A stop landed between a route's read and its write, so the write would act on a stopped intervention (audit 5). */
+class AlreadyStopped extends Error {}
 
 /** An identical intervention already exists (same team, type, start, focus item and outcome). */
 class Duplicate extends Error {
@@ -134,7 +137,7 @@ export function writeRoutes(s: Services) {
       skipped: plan.skipped.map((q) => quarterById(q)!.label),
       firstAfter: plan.allAfter[0] ? quarterById(plan.allAfter[0])!.label : null,
       earliestVerdictDate: date,
-      finalVerdictDate: plan.allAfter[3] ? quarterById(plan.allAfter[3])!.arrives : null,
+      finalVerdictDate: finalVerdictDate(plan) ?? null,
       currentDate: st.currentDate,
     })
   })
@@ -262,25 +265,31 @@ export function writeRoutes(s: Services) {
     const showsExploratory = measureKept && (await s.data.engine()).assess(iv.id).state !== 'not-reportable'
     // The change history shows its dates beside the app's date, so each step is stamped on the app's clock (UX-04).
     const changedAt = onAppDate(st.currentDate)
-    await s.db.$transaction(async (tx) => {
-      await tx.intervention.update({ where: { id: iv.id }, data })
-      await tx.interventionChange.createMany({ data: changes.map((c) => ({ interventionId: iv.id, changedById: user.id, kind: 'correct', changedAt, ...c })) })
-      // A correction re-plans only check-ins not yet due: those due before the app's date stay as they are, recorded,
-      // late or missed (FR-03), and the new schedule starts no earlier than that date, so a correction never makes a
-      // check-in overdue at once (home-1). It still follows the start date that is assessed, so a correction after the
-      // lock never moves it.
-      if (b.checkInWeeks !== undefined || (b.startDate !== undefined && !locked)) {
-        const loaded = new Set((await tx.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
-        await tx.checkIn.deleteMany({ where: { interventionId: iv.id, recordedDate: null, dueDate: { gte: st.currentDate } } })
-        const kept = await tx.checkIn.findMany({ where: { interventionId: iv.id }, select: { number: true, dueDate: true } })
-        const lastDue = kept.reduce((last, c) => (c.dueDate > last ? c.dueDate : last), '')
-        const lastNumber = Math.max(0, ...kept.map((c) => c.number))
-        const scheduleStart = locked ? iv.assessedStartDate : (b.startDate ?? iv.startDate)
-        const dues = checkInSchedule(scheduleStart, iv.loggedDate, b.checkInWeeks ?? iv.checkInWeeks, loaded).filter((d) => d >= st.currentDate && d > lastDue)
-        await tx.checkIn.createMany({ data: dues.map((dueDate, k) => ({ interventionId: iv.id, number: lastNumber + k + 1, dueDate })) })
-      }
-      await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
-    })
+    try {
+      await s.db.$transaction(async (tx) => {
+        // Only while it is running: a stop since the read above wins, and no schedule is rebuilt for it.
+        if (!(await tx.intervention.updateMany({ where: { id: iv.id, stoppedDate: null }, data })).count) throw new AlreadyStopped()
+        await tx.interventionChange.createMany({ data: changes.map((c) => ({ interventionId: iv.id, changedById: user.id, kind: 'correct', changedAt, ...c })) })
+        // A correction re-plans only check-ins not yet due: those due before the app's date stay as they are, recorded,
+        // late or missed (FR-03), and the new schedule starts no earlier than that date, so a correction never makes a
+        // check-in overdue at once (home-1). It still follows the start date that is assessed, so a correction after the
+        // lock never moves it.
+        if (b.checkInWeeks !== undefined || (b.startDate !== undefined && !locked)) {
+          const loaded = new Set((await tx.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
+          await tx.checkIn.deleteMany({ where: { interventionId: iv.id, recordedDate: null, dueDate: { gte: st.currentDate } } })
+          const kept = await tx.checkIn.findMany({ where: { interventionId: iv.id }, select: { number: true, dueDate: true } })
+          const lastDue = kept.reduce((last, c) => (c.dueDate > last ? c.dueDate : last), '')
+          const lastNumber = Math.max(0, ...kept.map((c) => c.number))
+          const scheduleStart = locked ? iv.assessedStartDate : (b.startDate ?? iv.startDate)
+          const dues = checkInSchedule(scheduleStart, iv.loggedDate, b.checkInWeeks ?? iv.checkInWeeks, loaded).filter((d) => d >= st.currentDate && d > lastDue)
+          await tx.checkIn.createMany({ data: dues.map((dueDate, k) => ({ interventionId: iv.id, number: lastNumber + k + 1, dueDate })) })
+        }
+        await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
+      })
+    } catch (e) {
+      if (e instanceof AlreadyStopped) return void res.status(409).json({ error: 'A stopped intervention cannot be corrected.' })
+      throw e
+    }
     await s.audit(user.id, 'correct intervention', iv.id, changes)
     // The note names only what the assessment keeps (a check-in interval, owner or name is never assessed), and promises
     // exploratory measures only for a focus item or outcome, the only changes shown as exploratory (client-a-5, FR-03).
@@ -313,12 +322,18 @@ export function writeRoutes(s: Services) {
     if (sent !== undefined && sent !== null && !isIsoDate(sent)) return void res.status(400).json({ error: 'Choose a stop date.' })
     const date: string = typeof sent === 'string' ? sent : st.currentDate
     if (date > st.currentDate || date < iv.startDate) return void res.status(400).json({ error: 'The stop date must be between the start date and today.' })
-    await s.db.$transaction(async (tx) => {
-      await tx.intervention.update({ where: { id: iv.id }, data: { stoppedDate: date } })
-      await tx.checkIn.deleteMany({ where: { interventionId: iv.id, recordedDate: null, dueDate: { gt: date } } })
-      await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'stop', field: 'stoppedDate', oldValue: null, newValue: date, affectsAssessment: true, changedAt: onAppDate(st.currentDate) } })
-      await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
-    })
+    try {
+      await s.db.$transaction(async (tx) => {
+        // Only a running intervention whose start (perhaps corrected since the read above) is not after the stop date.
+        if (!(await tx.intervention.updateMany({ where: { id: iv.id, stoppedDate: null, startDate: { lte: date } }, data: { stoppedDate: date } })).count) throw new AlreadyStopped()
+        await tx.checkIn.deleteMany({ where: { interventionId: iv.id, recordedDate: null, dueDate: { gt: date } } })
+        await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'stop', field: 'stoppedDate', oldValue: null, newValue: date, affectsAssessment: true, changedAt: onAppDate(st.currentDate) } })
+        await tx.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
+      })
+    } catch (e) {
+      if (e instanceof AlreadyStopped) return void res.status(409).json({ error: 'This intervention is already stopped, or its start date changed. Reload it and try again.' })
+      throw e
+    }
     await s.audit(user.id, 'stop intervention', iv.id, { date })
     res.json({ stoppedDate: date, message: `Stopped on ${formatDate(date)}. Check-ins end here.` })
   })
@@ -466,7 +481,14 @@ export function writeRoutes(s: Services) {
     const names = (await s.db.menuOption.findMany({ select: { type: true } })).map((m) => m.type.toLowerCase())
     if (names.includes(parsed.data.type.toLowerCase())) return void res.status(409).json({ error: 'A menu option with that name exists.' })
     const max = await s.db.menuOption.aggregate({ _max: { sortOrder: true } })
-    const m = await s.db.menuOption.create({ data: { ...parsed.data, status: 'Active', sortOrder: (max._max.sortOrder ?? 0) + 1, updatedById: userOf(req).id } })
+    // Two adds of one name at once: the database's unique name decides, and the second gets the same 409 as above.
+    const m = await s.db.menuOption.create({ data: { ...parsed.data, status: 'Active', sortOrder: (max._max.sortOrder ?? 0) + 1, updatedById: userOf(req).id } }).catch((e: { code?: string }) => {
+      if (e.code === 'P2002') return null
+      throw e
+    })
+    if (!m) return void res.status(409).json({ error: 'A menu option with that name exists.' })
+    // The playbook lists every menu type, so Ask's stored playbook answers (keyed by the data revision) are out of date.
+    await s.data.bump()
     await s.audit(userOf(req).id, 'add menu option', m.type)
     res.status(201).json(m)
   })

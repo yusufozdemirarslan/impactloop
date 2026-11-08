@@ -59,8 +59,11 @@ export function quarterRange(from: string, to: string): QuarterDef[] {
   return out
 }
 
-/** Every quarter the app knows: history from Q4 2023, prepared quarters and date arithmetic to Q3 2028. */
+/**
+ * Every quarter the app knows: history from Q4 2023, prepared quarters and date arithmetic to Q1 2029, far enough that the
+ * latest start the app accepts (90 days after the last prepared quarter's date) has its four after quarters (audit 11).
+ */
 export const CALENDAR_FIRST = '2023Q4'
-export const CALENDAR_LAST = '2028Q3'
+export const CALENDAR_LAST = '2029Q1'
 export const ALL_QUARTERS = quarterRange(CALENDAR_FIRST, CALENDAR_LAST)
 export const quarterById = (id: string) => ALL_QUARTERS.find((q) => q.id === id)

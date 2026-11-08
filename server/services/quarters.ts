@@ -105,6 +105,8 @@ export async function addNextQuarter(s: Services, userId: number, dirOverride?: 
   const loadedAt = onAppDate(q.arrives)
   try {
     await s.db.$transaction(async (tx) => {
+      // Waits for a reset in progress (it holds this row), so an add never lands between a reset's delete and its reseed.
+      await tx.$queryRaw`SELECT id FROM "AppState" WHERE id = 1 FOR UPDATE`
       // The first write decides, never the read above: of two adds of one quarter sent at once, only one finds it not yet
       // loaded; the other waits for it, then finds the quarter loaded and loads nothing (govern-2).
       const claimed = await tx.quarter.updateMany({ where: { id: next.id, loaded: false }, data: { loaded: true, loadedAt } })
@@ -137,25 +139,32 @@ export const RESET_REMOVES = ['quarter', 'logged', 'summary'] as const satisfies
 
 /**
  * Restores the original data, with the example leadership summary where the seed profile has it (R-08; SEED_PROFILE,
- * server/env.ts). Keeps accounts, the risk register, test reports and audit logs. The revision moves again once the data
- * is back, so a server instance that read the tables halfway through the reseed rebuilds its engine.
+ * server/env.ts). Keeps accounts, the risk register, test reports and audit logs. The delete and the reseed are one
+ * transaction, so a failure leaves the data as it was; it starts by locking the app state row, so two resets (or a reset
+ * and a quarter add) run one after the other instead of mixing their rows. The revision moves again once the example
+ * summary is in.
  */
 export async function resetData(s: Services, userId: number) {
-  await s.db.$transaction(async (tx) => {
-    await tx.checkIn.deleteMany()
-    await tx.interventionChange.deleteMany()
-    await tx.intervention.deleteMany()
-    await tx.teamWeek.deleteMany()
-    await tx.teamQuarter.deleteMany()
-    await tx.leadershipSummary.deleteMany()
-    await tx.menuOption.deleteMany()
-    await tx.notification.deleteMany({ where: { kind: { in: [...RESET_REMOVES] } } })
-    await tx.quarter.updateMany({ data: { loaded: false, loadedAt: null } })
-    await tx.quarter.updateMany({ where: { id: { lte: '2026Q3' } }, data: { loaded: true } })
-    await tx.appState.update({ where: { id: 1 }, data: { currentDate: CURRENT_DATE, loadedThrough: '2026Q3', dataRevision: { increment: 1 } } })
-  })
-  await seedMenu(s.db)
-  await seedOriginalData(s.db)
+  await s.db.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "AppState" WHERE id = 1 FOR UPDATE`
+      await tx.checkIn.deleteMany()
+      await tx.interventionChange.deleteMany()
+      await tx.intervention.deleteMany()
+      await tx.teamWeek.deleteMany()
+      await tx.teamQuarter.deleteMany()
+      await tx.leadershipSummary.deleteMany()
+      await tx.menuOption.deleteMany()
+      await tx.notification.deleteMany({ where: { kind: { in: [...RESET_REMOVES] } } })
+      await tx.quarter.updateMany({ data: { loaded: false, loadedAt: null } })
+      await tx.quarter.updateMany({ where: { id: { lte: '2026Q3' } }, data: { loaded: true } })
+      await tx.appState.update({ where: { id: 1 }, data: { currentDate: CURRENT_DATE, loadedThrough: '2026Q3', dataRevision: { increment: 1 } } })
+      await seedMenu(tx)
+      await seedOriginalData(tx)
+    },
+    // About 10,000 rows go back in: far more than an ordinary write's 20 s budget on a waking Neon compute.
+    { timeout: 120_000 },
+  )
   await seedExampleSummary(s.db, s.cfg.seedProfile)
   await s.data.bump()
   await s.db.dataLoad.create({ data: { action: 'reset', status: 'loaded', checks: '[]', userId, createdAt: onAppDate(CURRENT_DATE) } })

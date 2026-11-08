@@ -3,10 +3,9 @@
 // interventions).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { BANNED_PHRASES } from '../shared/domain'
+import { causalPhrasesIn } from '../shared/domain'
 
 const MARKERS = /\b(TODO|FIXME|XXX|HACK|TBD|lorem ipsum|coming soon|demo only|not implemented)\b/i
-const CAUSAL = new RegExp(`\\b(${BANNED_PHRASES.join('|')})\\b`, 'i')
 /** This file names the markers it looks for; only that line is skipped. */
 const SELF = join('scripts', 'lint-content.ts')
 const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : /\.(ts|tsx|mjs|css|html)$/.test(f) ? [join(dir, f)] : []))
@@ -23,7 +22,7 @@ for (const f of [...files('src'), ...files('server'), ...files('shared'), ...fil
       if (MARKERS.test(line)) problems.push(`${f}:${i + 1}: ${line.trim().slice(0, 100)}`)
       if (!PRODUCT_TEXT(f)) return
       if (/\bmock(ed|s)?\b/i.test(line)) problems.push(`${f}:${i + 1}: mock data reference`)
-      const causal = CAUSAL.exec(line)?.[1]
+      const causal = causalPhrasesIn(line)[0]
       if (causal) problems.push(`${f}:${i + 1}: causal wording "${causal}": say what coincided with what`)
     })
 }

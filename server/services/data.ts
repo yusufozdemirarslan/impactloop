@@ -10,9 +10,11 @@ import type { RawData } from '../analysis/types'
 import type { Db } from '../db'
 
 export class DataService {
-  private cached?: { revision: number; engine: Engine }
-  private asOf = new Map<string, Engine>()
-  private asOfRevision = -1
+  /**
+   * Engines by data revision and quarter ('' for the current data), held as promises: requests at the same time share one
+   * build, and a slow build of an older revision is stored under its own revision, never as the current one (audit 9).
+   */
+  private engines = new Map<string, Promise<Engine>>()
 
   constructor(private db: Db) {}
 
@@ -37,7 +39,7 @@ export class DataService {
     const teams = await this.db.team.findMany({ include: { unit: true, department: true }, orderBy: { id: 'asc' } })
     const weeks = await this.db.teamWeek.findMany({ where: { weekStart: { lt: currentDate } }, orderBy: [{ weekStart: 'asc' }, { teamId: 'asc' }] })
     const surveys = await this.db.teamQuarter.findMany({ where: { quarterId: { in: loaded } }, orderBy: [{ quarterId: 'asc' }, { teamId: 'asc' }] })
-    const ivs = await this.db.intervention.findMany({ where: { createdAt: { lte: new Date() } }, orderBy: { id: 'asc' } })
+    const ivs = await this.db.intervention.findMany({ orderBy: { id: 'asc' } })
     const checkIns = await this.db.checkIn.findMany()
     return {
       teams: teams.map((t) => ({
@@ -98,25 +100,28 @@ export class DataService {
     }
   }
 
+  private build(revision: number, quarterId: string): Promise<Engine> {
+    const key = `${revision}|${quarterId}`
+    let engine = this.engines.get(key)
+    if (!engine) {
+      for (const k of this.engines.keys()) if (Number(k.split('|')[0]) < revision) this.engines.delete(k)
+      engine = this.raw(quarterId || undefined).then((raw) => new Engine(raw))
+      // A failed read is not kept: the next request tries again.
+      engine.catch(() => this.engines.delete(key))
+      this.engines.set(key, engine)
+    }
+    return engine
+  }
+
   /** The engine for the current data, rebuilt only when the data revision changes. */
   async engine(): Promise<Engine> {
-    const { dataRevision } = await this.state()
-    if (this.cached?.revision === dataRevision) return this.cached.engine
-    const engine = new Engine(await this.raw())
-    this.cached = { revision: dataRevision, engine }
-    return engine
+    return this.build((await this.state()).dataRevision, '')
   }
 
   /** The engine as of an earlier loaded quarter (leadership summaries "as of that quarter"). */
   async engineAsOf(quarterId: string): Promise<Engine> {
     const { dataRevision, loadedThrough } = await this.state()
-    if (quarterId === loadedThrough) return this.engine()
-    if (this.asOfRevision !== dataRevision) {
-      this.asOf.clear()
-      this.asOfRevision = dataRevision
-    }
-    if (!this.asOf.has(quarterId)) this.asOf.set(quarterId, new Engine(await this.raw(quarterId)))
-    return this.asOf.get(quarterId)!
+    return quarterId === loadedThrough ? this.engine() : this.build(dataRevision, quarterId)
   }
 
   async revision() {

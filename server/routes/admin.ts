@@ -102,6 +102,8 @@ export function adminRoutes(s: Services) {
     const parsed = z.object({ title: z.string().trim().min(3).max(80).optional(), body: z.string().trim().min(10).max(800).optional() }).safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: 'Check the entry.' })
     const updated = await s.db.libraryEntry.update({ where: { id: entry.id }, data: { ...parsed.data, updatedById: userOf(req).id } })
+    // Ask's stored answers quote library entries and are keyed by the data revision: an edit must not be answered from them.
+    await s.data.bump()
     await s.audit(userOf(req).id, 'edit library entry', entry.id)
     res.json(updated)
   })

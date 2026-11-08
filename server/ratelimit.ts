@@ -43,7 +43,8 @@ export class DbRateLimitStore implements Store {
         "hits" = CASE WHEN "RateLimit"."resetAt" <= ${now} THEN 1 ELSE "RateLimit"."hits" + 1 END,
         "resetAt" = CASE WHEN "RateLimit"."resetAt" <= ${now} THEN ${reset} ELSE "RateLimit"."resetAt" END
       RETURNING "hits", "resetAt"`
-    await this.sweep(now)
+    // Housekeeping: a failed sweep never fails the request it counted (audit 16).
+    await this.sweep(now).catch(() => undefined)
     return { totalHits: Number(rows[0].hits), resetTime: new Date(rows[0].resetAt) }
   }
 

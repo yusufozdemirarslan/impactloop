@@ -16,7 +16,7 @@ import type { SummaryCounts } from './check'
  * An answer as the query log stores it: the public answer plus the answer check's internal lists, including the started
  * counts of the leadership summaries the answer read, which a reviewer's correction is checked against too (review-2).
  */
-export type StoredAnswer = Omit<AnswerDto, 'id' | 'conversationId' | 'question' | 'fromCache' | 'latencyMs' | 'retracted' | 'rating' | 'flagged' | 'review'> & { allowedNumbers?: number[]; allowedTeams?: string[]; summaryCounts?: SummaryCounts[] }
+export type StoredAnswer = Omit<AnswerDto, 'id' | 'conversationId' | 'question' | 'fromCache' | 'latencyMs' | 'retracted' | 'rating' | 'flagged' | 'review'> & { allowedNumbers?: number[]; allowedTeams?: string[]; summaryCounts?: SummaryCounts[]; scopeTeams?: string[] }
 
 export type Modes = { pauseVerdicts: boolean; limitToDescriptions: boolean }
 
@@ -90,6 +90,10 @@ export function visibleTurn(question: string, a: StoredAnswer, view: AskerView, 
   const text = [a.restatement, a.explanation, a.clarifyingQuestion, a.decline?.reason, a.decline?.alternative, ...(a.notes ?? [])].filter(Boolean).join(' ')
   const teams = [...(a.verdicts ?? []).map((v) => v.teamId), ...(a.trend ? [a.trend.teamId] : []), ...[...named, ...teamsNamed(text)].filter((t) => !own.has(t))]
   if (teams.some((t) => !view.teamIds.has(t))) return false
+  // A general answer read from the data under a wider scope may state results across teams it never names ("21 of your
+  // 24 teams"); answers with result cards or a trend name every team they show above (audit 14). Rows stored before
+  // scopeTeams existed keep the checks above.
+  if (a.answerType === 'general' && a.scopeTeams?.some((t) => !view.teamIds.has(t))) return false
   return !a.summary || (view.summaries && a.summary.facts.units.every((u) => view.unitNames.has(u)))
 }
 

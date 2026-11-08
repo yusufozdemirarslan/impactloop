@@ -189,7 +189,7 @@ describe('loopy-3: no yes or no to whether an intervention worked (PRD Section 2
     const lines = systemPrompt(manager, scope, '2026-10-15', OFF).split('\n')
     const never = lines.findIndex((l) => l.startsWith('- Never say: '))
     expect(lines[never + 1]).toBe('- Never answer "yes" or "no" to whether an intervention worked or changed a result: say what changed and that it coincided with the intervention.')
-    expect(PROMPT_VERSION).toBe('agent-v9')
+    expect(PROMPT_VERSION).toBe('agent-v10')
   })
 })
 

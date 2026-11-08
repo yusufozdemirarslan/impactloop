@@ -86,6 +86,8 @@ export interface Assessment {
   matchedBroaderTrend: boolean
   caveats: string[]
   missing: string[]
+  /** The team is below the privacy minimum (fewer than 4 members): screens show the privacy panel, never a number. */
+  belowPrivacyMinimum: boolean
   earliestVerdictDate?: string
   finalVerdictDate?: string
   nextStep: string

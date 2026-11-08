@@ -22,8 +22,14 @@ export const PAUSED_STATE_LABEL = 'Verdicts paused by reviewers'
 /** Reviewer mode "pause verdicts" (FR-24): results stay descriptive, with no label, tier or confidence. */
 export function applyModes(a: Assessment, modes: { pauseVerdicts: boolean }): Assessment & { paused?: boolean } {
   if (!modes.pauseVerdicts || a.state !== 'verdict') return a
+  // Nothing that hints at the verdict held back: no comparison conclusion and no reason confidence was lowered (audit 7).
+  const unmatched = (texts: string[]) => texts.filter((t) => !t.startsWith('Change matched'))
   return {
     ...a,
+    matchedSimilarTeams: false,
+    matchedBroaderTrend: false,
+    caveats: unmatched(a.caveats),
+    showYourWork: { ...a.showYourWork, confidenceReasons: [], limitations: unmatched(a.showYourWork.limitations) },
     paused: true,
     label: undefined,
     tier: 1,

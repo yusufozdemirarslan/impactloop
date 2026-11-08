@@ -5,7 +5,7 @@
 import { quarterById, quarterRange } from '../../shared/calendar'
 import { addDays, daysBetween, weekQuarter } from '../../shared/dates'
 import { ITEM_IDS, PRODUCTIVITY_REFERENCE, type CheckInResponse, type FunctionName, type ItemId, type OutcomeId } from '../../shared/domain'
-import { Engine, planQuarters } from '../analysis/engine'
+import { Engine, finalVerdictDate, planQuarters } from '../analysis/engine'
 import { mean, sum } from '../analysis/stats'
 import type { RawCheckIn, RawData, RawIntervention, RawSurvey, RawWeek } from '../analysis/types'
 import { TEAMS, type TeamDef } from './org'
@@ -14,7 +14,6 @@ import { PLANTED, type InterventionSpec } from './planted'
 export const SEED = 20261026
 export const CURRENT_DATE = '2026-10-26'
 export const FIRST_WEEK = '2023-10-02'
-export const LAST_BASE_WEEK = '2026-10-19'
 export const LAST_WEEK = '2027-09-27'
 export const BASE_QUARTERS = quarterRange('2023Q4', '2026Q3').map((q) => q.id)
 export const PREPARED_QUARTERS = ['2026Q4', '2027Q1', '2027Q2', '2027Q3']
@@ -151,8 +150,7 @@ function storyWindow(p: InterventionSpec) {
 
 function endOf(start: string, stopped: string | null | undefined) {
   if (stopped) return stopped
-  const plan = planQuarters(start, new Set())
-  return plan.allAfter[3] ? quarterById(plan.allAfter[3])!.arrives : '2028-12-31'
+  return finalVerdictDate(planQuarters(start, new Set())) ?? '2028-12-31'
 }
 
 function ordinaryInterventions(): InterventionSpec[] {

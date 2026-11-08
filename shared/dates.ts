@@ -30,12 +30,6 @@ export function quarterOf(iso: string) {
   return `${d.getUTCFullYear()}Q${Math.floor(d.getUTCMonth() / 3) + 1}`
 }
 
-/** Monday of the week containing a date. */
-export function mondayOf(iso: string) {
-  const dow = (toDate(iso).getUTCDay() + 6) % 7
-  return addDays(iso, -dow)
-}
-
 /** A week belongs to the quarter that contains its Thursday. */
 export const weekQuarter = (weekStart: string) => quarterOf(addDays(weekStart, 3))
 

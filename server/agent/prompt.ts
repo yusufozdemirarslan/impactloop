@@ -6,8 +6,9 @@ import type { Scope } from '../scope'
 // agent-v9: what the model reads changed, so answers stored under agent-v8 are not served again (FR-19): no yes or no to
 // whether an intervention worked (loopy-3), a summary's started counts named as by the quarter's end (loopy-2), the line
 // for paused verdicts and the mode's own words in the facts (govern-5), the after quarters a result uses (home-5), and
-// an unrelated request's own line: a decline, never general (D177).
-export const PROMPT_VERSION = 'agent-v9'
+// an unrelated request's own line: a decline, never general (D177). agent-v10: the restatement and a decline's or a
+// clarifying question's words keep the explanation's word rules, so answers stored before may not be served again (D185).
+export const PROMPT_VERSION = 'agent-v10'
 
 export function systemPrompt(user: AuthUser, scope: Scope, currentDate: string, modes: { limitToDescriptions: boolean; pauseVerdicts?: boolean }) {
   return `You are Loopy, ImpactLoop's assistant. You help ${ROLE_LABELS[user.role]}s learn whether engagement interventions coincided with meaningful change.

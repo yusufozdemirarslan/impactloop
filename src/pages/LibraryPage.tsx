@@ -10,7 +10,7 @@ import { useUnsavedChanges } from '../lib/unsaved'
 import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
-import { Button, ButtonLink, Card, CardHeader, Container, cx, Eyebrow, KeyValue, PageHeader, tabPanelProps, Tabs, TEXT_ACTION, useFocusHandoff } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, CardHeader, Container, cx, Eyebrow, KeyValue, PageHeader, RAIL_GRID, tabPanelProps, Tabs, TEXT_ACTION, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -49,7 +49,7 @@ export default function LibraryPage() {
             <>
               {tab === 'items' && (
                 // The Q12 list leads; the review questions sit in the right column (below it on phones).
-                <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+                <div className={cx('grid grid-cols-1 gap-8 lg:items-start', RAIL_GRID)}>
                   <Items d={d} />
                   <ReviewQuestions d={d} />
                 </div>
@@ -77,7 +77,7 @@ function Items({ d }: { d: LibraryDto }) {
               <div>
                 <p className="text-base font-semibold text-ink">{i.name}</p>
                 {detail && <p className="text-xs text-muted">{detail}</p>}
-                {i.wording && <p className="mt-2 font-serif text-lg italic leading-snug text-ink">&ldquo;{i.wording}&rdquo;</p>}
+                {i.wording && <p className="mt-2 font-serif text-lg italic leading-snug text-pretty text-ink">&ldquo;{i.wording}&rdquo;</p>}
                 {i.discussion.length > 0 && (
                   <details className="group mt-3">
                     <InlineSummary>
@@ -96,8 +96,8 @@ function Items({ d }: { d: LibraryDto }) {
         })}
       </ul>
       <div className="space-y-1 border-t border-line px-0 py-4 text-xs leading-relaxed text-muted sm:px-6">
-        <p>Q01 to Q12 are rated from 1 (strongly disagree) to 5 (strongly agree); Q00 from 1 (extremely dissatisfied) to 5 (extremely satisfied).</p>
-        <p>
+        <p className="max-w-md text-pretty">Q01 to Q12 are rated from 1 (strongly disagree) to 5 (strongly agree); Q00 from 1 (extremely dissatisfied) to 5 (extremely satisfied).</p>
+        <p className="max-w-md text-pretty">
           {d.gallupSource} {d.gallupNotice}
         </p>
       </div>
@@ -110,21 +110,21 @@ function ReviewQuestions({ d }: { d: LibraryDto }) {
   return (
     // Stays in view beside the long item list on wide screens.
     <aside aria-labelledby="library-review-questions" className="lg:sticky lg:top-19">
-      <Card as="div" className="p-6 max-sm:border-x-0 max-sm:border-t-0 max-sm:px-0 max-sm:pt-0">
+      <Card as="div" className="p-6 max-sm:border-0 max-sm:px-0 max-sm:pt-0">
         <h2 id="library-review-questions" className="mb-4 font-serif text-xl leading-tight text-ink">
           Review questions
         </h2>
-        <ol className="space-y-2 font-serif text-lg italic text-ink">
+        <ol className="space-y-2 font-serif text-lg italic text-pretty text-ink">
           {d.reviewQuestions.map((q) => (
             <li key={q}>&ldquo;{q}&rdquo;</li>
           ))}
         </ol>
-        <p className="mt-4 text-sm leading-relaxed text-ink-soft">
+        <p className="mt-4 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft">
           Teams ask these in later reviews. Each item&rsquo;s discussion questions, as shown on verdicts and team results, are listed with that item.
         </p>
         {/* The items card carries the Gallup notice; without it, attribute the questions here. */}
         {!d.items.length && (
-          <p className="mt-3 text-xs leading-relaxed text-muted">
+          <p className="mt-3 max-w-md text-xs leading-relaxed text-pretty text-muted">
             {d.gallupSource} {d.gallupNotice}
           </p>
         )}

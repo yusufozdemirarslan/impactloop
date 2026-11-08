@@ -51,7 +51,7 @@ export default function WelcomePage() {
               'Fixed rules produce every number and verdict; the AI only explains them, and people decide what to do next.',
               'All data in this release is synthetic: a fictional bank’s contact centers with no real employees.',
             ].map((t) => (
-              <li key={t} className="py-3">
+              <li key={t} className="py-3 text-pretty">
                 {t}
               </li>
             ))}

@@ -4,6 +4,22 @@ Production releases of ImpactLoop at https://impactloop-app.vercel.app, newest f
 [EXECUTION_PLAN.md](EXECUTION_PLAN.md), the commit it was built from and its Vercel deployment. Rolling back:
 [DEPLOYMENT.md](DEPLOYMENT.md) and `design-review/ROLLBACK.md` (archived; `git show v1-live:design-review/ROLLBACK.md`).
 
+## 2026-11-08: repo cleanup (D187)
+
+Commit `4ca0218`, deployment `dpl_23tAtUESCPGeqHGCKYK1UeBU1ju9` (previous: `dpl_HShxaFNWj7Su3S3FHC2se7CtiwiT`); no migration.
+The app's code is the same as in D186: this release moved docs and leftovers out of the repo.
+
+- **Changed:**
+  - old docs, reports, screenshots and tools moved to the local, gitignored `_cache/` (the commit before is tagged `v1-live`);
+  - the README now covers the stack, environment variables, deploy steps and the folder map;
+  - a CLAUDE.md rule keeps Claude Code out of `_cache/`, and Vite's dev server no longer watches it.
+- **Checks:**
+  - `npm test` passed all 10 steps; `npm run verify:full` was not run, since the app code matches D186;
+  - the build found no pending migrations;
+  - on production, sign-in, Home and the Data guide passed, and 24 of 25 landing smoke tests passed. The 25th
+    (Administration's price line) switches to admin while Home is still loading, so Home's dashboard request gets the
+    admin's 403; with Home loaded first, the same steps pass. No server errors.
+
 ## 2026-11-08: database brought in line (D186)
 
 Commit `6ddae87`, deployment `dpl_HShxaFNWj7Su3S3FHC2se7CtiwiT` (previous: `dpl_ETibVeLQKw9kNwQS3DkFwnrnQm3p`).

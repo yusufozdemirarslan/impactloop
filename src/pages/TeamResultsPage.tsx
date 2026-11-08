@@ -8,7 +8,7 @@ import { logLink } from '../lib/logLink'
 import { useWide } from '../lib/media'
 import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
-import { ButtonLink, Card, CardHeader, Container, Eyebrow, ScrollRegion, SuppressedPanel, Tabs, TextLink, tabPanelProps } from '../components/ui/primitives'
+import { ButtonLink, Card, CardHeader, Container, cx, Eyebrow, RAIL_GRID, ScrollRegion, SuppressedPanel, Tabs, TextLink, tabPanelProps } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 import { NotAvailable } from '../components/layout/RoleGate'
 import NotFoundPage from './NotFoundPage'
@@ -32,7 +32,7 @@ function TeamLoader({ id }: { id: string }) {
   if (state.error?.status === 404) return <NotFoundPage />
   if (state.error?.status === 403) return <NotAvailable reason={state.error.message} />
   return (
-    <Loadable state={state} label="Loading team results">
+    <Loadable state={state} skeleton="crumb" label="Loading team results">
       {(r) => <TeamResults r={r} />}
     </Loadable>
   )
@@ -58,7 +58,7 @@ function TeamResults({ r }: { r: TeamResultsDto }) {
         <Eyebrow tone="brand">{t.suppressed ? t.function : `${t.function} · ${t.members} members`}</Eyebrow>
         <h1 className="mt-2 font-serif text-3xl leading-display sm:text-4xl">{t.name}</h1>
         {!t.suppressed && (
-          <p className="mt-3 max-w-3xl text-pretty text-lg font-light text-ink">
+          <p className="mt-3 max-w-2xl text-pretty text-lg font-light text-ink sm:text-balance">
             {r.latestQuarter} results for the State of the Team conversation. Descriptive only: no rankings, strength labels, percentiles or recommendations.
           </p>
         )}
@@ -73,12 +73,12 @@ function TeamResults({ r }: { r: TeamResultsDto }) {
       ) : wide ? (
         // Wider screens keep the two columns: the items and trends, and beside them the key numbers, interventions and
         // discussion questions.
-        <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+        <div className={cx('flex flex-col gap-8 lg:grid lg:items-start', RAIL_GRID)}>
           <div className="space-y-8">
             <ItemsCard r={r} focusIv={focusIv} />
             <Trends r={r} />
           </div>
-          <div className="space-y-6">
+          <div className="space-y-8">
             <OutcomesCard r={r} />
             <InterventionList r={r} />
             {focusIv && <TeamDiscussion iv={focusIv} />}
@@ -123,7 +123,7 @@ function Disclosure({ eyebrow, title, children, onOpen, lazy = false, defaultOpe
             <span className="block text-xs font-semibold text-muted">{eyebrow}</span>
             <span className="mt-1 block text-balance font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
           </span>
-          <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+          <ChevronDown className="h-4 w-4 shrink-0 self-center text-muted transition-transform group-open:rotate-180" aria-hidden />
         </summary>
         <div className="border-t border-line px-6 py-4">{!lazy || open ? children : null}</div>
       </details>
@@ -140,15 +140,16 @@ function OutcomesCard({ r }: { r: TeamResultsDto }) {
   return (
     // The team's key numbers in the key-number style: a 3 px ink rule over open white, no box.
     <Card className="border-x-0 border-b-0 border-t-3 border-t-ink pt-4">
-      <Eyebrow className="mb-3">Engagement and outcomes · {r.latestQuarter}</Eyebrow>
-      <dl className="divide-y divide-line">
+      <p className="mb-3 text-xs font-semibold text-muted">Engagement and outcomes · {r.latestQuarter}</p>
+      {/* From 768 px to lg the card spans the page, so its rows pair up in two columns, each label near its value. */}
+      <dl className="divide-y divide-line md:max-lg:grid md:max-lg:grid-cols-2 md:max-lg:gap-x-10 md:max-lg:divide-y-0">
         <Metric label="Engagement score" value={fixed(r.engagement.value, 2)} company={fixed(r.engagement.company, 2)} />
         <Metric label={measureName('Q00')} sub={`${r.q00.quarter} annual survey`} value={fixed(r.q00.value, 2)} company={fixed(r.q00.company, 2)} />
         {r.outcomes.map((o) => (
           <Metric key={o.id} label={o.name} value={fixed(o.latest, o.decimals, unitSuffix(o.unit))} company={fixed(o.company, o.decimals, unitSuffix(o.unit))} />
         ))}
       </dl>
-      <p className="mt-1 border-t border-line pt-3 text-sm text-ink-soft">
+      <p className="mt-1 border-t border-line pt-3 text-sm text-ink-soft md:max-lg:mt-0 md:max-lg:border-t-0">
         Response rate <span className="tabular font-semibold text-ink">{r.responseRate === null ? 'not reportable' : `${Math.round(r.responseRate)}%`}</span>, a data-quality signal only.
       </p>
     </Card>
@@ -157,7 +158,7 @@ function OutcomesCard({ r }: { r: TeamResultsDto }) {
 
 function Metric({ label, sub, value, company }: { label: string; sub?: string; value: string | null; company: string | null }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 py-3">
+    <div className="flex items-baseline justify-between gap-4 py-3 md:max-lg:border-b md:max-lg:border-line">
       <dt className="text-sm text-ink-soft">
         {label}
         {sub && <span className="block text-xs text-muted">{sub}</span>}
@@ -177,7 +178,7 @@ function ItemsCard({ r, focusIv }: { r: TeamResultsDto; focusIv?: ShownIntervent
   const { meta } = useAuth()
   const levels = [...new Set(r.items.map((i) => i.level))]
   return (
-    // The card's width, not the window's, sets how closely the table packs (K14): below 320 px (a 360 px phone) its columns
+    // The card's width, not the window's, sets how closely the table packs (K14): below 384 px (a 390 px phone) its columns
     // sit 8 px apart instead of 16, and below 288 px (a 320 px phone) its edges are 12 px instead of 16, its headers may
     // hyphenate ("Team aver-age") and a foundation mark may take the next line, so all four columns fit with the same
     // words and type. Where they still do not fit, the box scrolls, takes a tab stop and fades at the edge where Company
@@ -200,18 +201,20 @@ function ItemsCard({ r, focusIv }: { r: TeamResultsDto; focusIv?: ShownIntervent
         <table className="w-full text-left text-sm">
           <thead className="border-b border-ink text-xs text-ink @max-2xs:hyphens-auto">
             <tr>
-              <th scope="col" className="py-2.5 pl-4 pr-2 font-semibold sm:px-6 @max-xs:pr-1 @max-2xs:pl-3">
+              <th scope="col" className="py-2.5 pl-4 pr-2 font-semibold sm:pl-6 sm:pr-3 @max-sm:pr-1 @max-2xs:pl-3">
                 Item
               </th>
-              <th scope="col" className="px-2 py-2.5 text-right font-semibold sm:whitespace-nowrap sm:px-3 @max-xs:px-1">
+              {/* From lg to xl the card shares the row with the rail, so the two average headers may take two lines and
+                  leave the item names room; the Change header keeps its one line. */}
+              <th scope="col" className="px-2 py-2.5 text-right font-semibold sm:max-lg:whitespace-nowrap xl:whitespace-nowrap sm:px-3 @max-sm:px-1">
                 Team average
               </th>
               {/* Phones show "Change since" and the quarter alone, a line shorter in this narrow column; the column's name
                   keeps "(last quarter)" for screen readers (UX-02). */}
-              <th scope="col" className="px-2 py-2.5 text-right font-semibold sm:whitespace-nowrap sm:px-3 @max-xs:px-1">
+              <th scope="col" className="px-2 py-2.5 text-right font-semibold sm:whitespace-nowrap sm:px-3 @max-sm:px-1">
                 Change since {r.previousQuarter} <span className="block max-sm:sr-only">(last quarter)</span>
               </th>
-              <th scope="col" className="py-2.5 pl-2 pr-4 text-right font-semibold sm:whitespace-nowrap sm:px-6 @max-xs:pl-1 @max-2xs:pr-3">
+              <th scope="col" className="py-2.5 pl-2 pr-4 text-right font-semibold sm:max-lg:whitespace-nowrap xl:whitespace-nowrap sm:pl-3 sm:pr-6 @max-sm:pl-1 @max-2xs:pr-3">
                 Company average
               </th>
             </tr>
@@ -230,7 +233,7 @@ function ItemsCard({ r, focusIv }: { r: TeamResultsDto; focusIv?: ShownIntervent
                   const wording = focus ? meta.items.find((m) => m.id === i.id)?.wording : undefined
                   return (
                     <tr key={i.id} className="border-t border-line">
-                      <th scope="row" className="py-2.5 pl-4 pr-2 text-left font-normal sm:px-6 @max-xs:pr-1 @max-2xs:pl-3">
+                      <th scope="row" className="py-2.5 pl-4 pr-2 text-left font-normal sm:pl-6 sm:pr-3 @max-sm:pr-1 @max-2xs:pl-3">
                         <span className="font-semibold text-ink">
                           <span translate="no">{i.id}</span> {i.name}
                         </span>
@@ -243,21 +246,21 @@ function ItemsCard({ r, focusIv }: { r: TeamResultsDto; focusIv?: ShownIntervent
                         )}
                         {/* On its own line, like the item's wording below, so it never splits the item name. */}
                         {focus && <span className="block text-xs text-muted">Current focus item</span>}
-                        {wording && <span className="block text-xs italic text-muted">&ldquo;{wording}&rdquo;</span>}
+                        {wording && <span className="block text-pretty text-xs italic text-muted">&ldquo;{wording}&rdquo;</span>}
                         {/* The focus item links to its intervention's result, so the change column and the verdict read side by side (R-07). */}
                         {focus && focusIv && (
-                          <Link to={`/interventions/${focusIv.id}`} className="mt-1 flex min-h-6 w-fit items-center text-xs font-semibold">
+                          <Link to={`/interventions/${focusIv.id}`} className="mt-1 flex min-h-6 w-fit items-center text-xs font-semibold sm:text-balance">
                             {focusIv.typeLabel} · {focusIv.assessment.stateLabel}
                           </Link>
                         )}
                       </th>
-                      <td className="tabular px-2 py-2.5 text-right font-semibold text-ink sm:px-3 @max-xs:px-1">
+                      <td className="tabular px-2 py-2.5 text-right font-semibold text-ink sm:px-3 @max-sm:px-1">
                         {i.latest === null ? <span className="text-xs font-normal text-muted">Not reportable</span> : i.latest.toFixed(2)}
                       </td>
-                      <td className="tabular px-2 py-2.5 text-right sm:px-3 @max-xs:px-1">
+                      <td className="tabular px-2 py-2.5 text-right sm:px-3 @max-sm:px-1">
                         <ItemChange value={i.change} />
                       </td>
-                      <td className="tabular py-2.5 pl-2 pr-4 text-right text-ink-soft sm:px-6 @max-xs:pl-1 @max-2xs:pr-3">{i.company === null ? '—' : i.company.toFixed(2)}</td>
+                      <td className="tabular py-2.5 pl-2 pr-4 text-right text-ink-soft sm:pl-3 sm:pr-6 @max-sm:pl-1 @max-2xs:pr-3">{i.company === null ? '—' : i.company.toFixed(2)}</td>
                     </tr>
                   )
                 })}
@@ -294,7 +297,7 @@ function InterventionList({ r }: { r: TeamResultsDto }) {
       {/* One "Log intervention" per card: with no interventions yet, the empty state carries it. */}
       <CardHeader eyebrow="Results" title="Interventions on this team" action={canLog && rows.length > 0 ? <TextLink to={logTo}>Log intervention</TextLink> : undefined} />
       {rows.length ? (
-        <ul className="divide-y divide-line">
+        <ul className="@container divide-y divide-line">
           {rows.map((iv) => (
             <li key={iv.id}>
               <Link to={`/interventions/${iv.id}`} className="block break-words px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline active:bg-surface">
@@ -302,7 +305,9 @@ function InterventionList({ r }: { r: TeamResultsDto }) {
                 <p className="text-xs text-muted">
                   Started {formatShortDate(iv.startDate)} · {iv.status}
                 </p>
-                <div className="mt-2 flex flex-wrap items-center gap-3">
+                {/* The tier sits under the chip, so every row in the narrow rail and on phones has one layout; side by side only
+                    where the list is wide (32rem and up: the card spanning the page, or a team with no rail). */}
+                <div className="mt-2 flex flex-col flex-wrap items-start gap-2 @lg:flex-row @lg:items-center @lg:gap-3">
                   <VerdictBadge a={iv.assessment} size="sm" />
                   <TierBadge a={iv.assessment} />
                 </div>
@@ -427,8 +432,8 @@ function TrendTile({ s, team, period }: { s: Series; team: string; period: strin
   const hasValues = data.some((p) => p.value !== null)
   return (
     <figure className="min-w-0">
-      <figcaption className="sm:min-h-10">
-        <span className="block text-sm font-semibold text-ink">{s.label}</span>
+      <figcaption className="mb-2 sm:min-h-10.5">
+        <span className="block text-base font-bold text-ink">{s.label}</span>
         {s.note && <span className="block text-xs text-muted">{s.note}</span>}
       </figcaption>
       {hasValues ? (

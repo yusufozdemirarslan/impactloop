@@ -17,7 +17,7 @@ type TeamCardData = TeamsDto['teams'][number]
 export default function TeamsPage() {
   const state = useApi<TeamsDto>('/teams')
   return (
-    <Loadable state={state} label="Loading teams">
+    <Loadable state={state} skeleton label="Loading teams">
       {(d) => <TeamsView d={d} />}
     </Loadable>
   )
@@ -57,9 +57,9 @@ function TeamsView({ d }: { d: TeamsDto }) {
           d.teams.length > 0 && (
             // On phones the filters stack at full width.
             <div className="flex w-full flex-wrap gap-4 sm:w-auto">
-              {searchable && <SearchField label="Team" value={search.text} onChange={narrow(search.type)} onBlur={search.flush} placeholder="For example, Team C" className="w-full sm:w-52" />}
+              {searchable && <SearchField label="Team" value={search.text} onChange={narrow(search.type)} onBlur={search.flush} placeholder="For example, Team C" className="w-full sm:w-56" />}
               {unitFilter && (
-                <Select label="Unit" value={unit} onChange={narrow(setUnit)} options={[{ value: 'all', label: 'All units' }, ...units.map(([id, name]) => ({ value: id, label: name }))]} className="w-full sm:w-44" inAddress />
+                <Select label="Unit" value={unit} onChange={narrow(setUnit)} options={[{ value: 'all', label: 'All units' }, ...units.map(([id, name]) => ({ value: id, label: name }))]} className="w-full sm:w-56" inAddress />
               )}
               <Select label="Function" value={fn} onChange={narrow(setFn)} options={[{ value: 'all', label: 'All functions' }, ...FUNCTIONS.map((f) => ({ value: f, label: f }))]} className="w-full sm:w-56" inAddress />
             </div>
@@ -88,7 +88,7 @@ function TeamsView({ d }: { d: TeamsDto }) {
           }
         />
       ) : (
-        <div ref={grid} className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div ref={grid} className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
           {shown.map((t) => (
             <TeamCard key={t.team.id} t={t} />
           ))}
@@ -103,25 +103,26 @@ function TeamCard({ t }: { t: TeamCardData }) {
   return (
     <Link
       to={`/teams/${team.id}`}
-      className="group flex flex-col border border-line bg-canvas p-5 text-ink no-underline transition-colors hover:border-ink-soft hover:no-underline active:border-ink-soft active:bg-surface"
+      className="group flex flex-col border border-line bg-canvas p-4 text-ink sm:p-5 no-underline transition-colors hover:border-ink-soft hover:no-underline active:border-ink-soft active:bg-surface"
     >
       <Eyebrow>{team.function}</Eyebrow>
       <div className="mt-1">
         <h2 className="font-serif text-xl leading-tight">{team.name}</h2>
       </div>
       {team.suppressed ? (
-        // Below the privacy minimum: no numbers of any kind, including headcount.
-        <div className="mt-4 flex items-start gap-3 bg-surface p-4">
+        // Below the privacy minimum: no numbers of any kind, including headcount. Open on the card, like the other cards'
+        // rows, not a box in a box.
+        <div className="mt-4 flex items-start gap-3">
           <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
           <div>
-            <p className="text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
+            <p className="text-balance text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
             <p className="mt-1 text-xs leading-snug text-ink-soft">Fewer than 4 members, so no results are shown or used in any total.</p>
           </div>
         </div>
       ) : (
         <>
           {team.members !== null && <p className="text-sm text-muted">{team.members} members</p>}
-          <dl className="mt-4 grid grid-cols-2 gap-x-4">
+          <dl className="mt-4 grid grid-cols-2 grid-rows-[auto_auto] gap-x-4">
             <Figure label="Engagement score" value={t.engagement === null ? null : t.engagement.toFixed(2)} />
             <Figure label="Response rate" value={t.responseRate === null ? null : `${Math.round(t.responseRate)}%`} />
           </dl>
@@ -142,12 +143,13 @@ function TeamCard({ t }: { t: TeamCardData }) {
 }
 
 function Figure({ label, value }: { label: string; value: string | null }) {
-  // The two figures share a line even when one label wraps.
+  // The two labels share a row and the two values the next (a subgrid), so the values line up when a label wraps, and a
+  // value that takes two lines ("Not reportable this quarter") never pushes its neighbor down.
   return (
-    <div className="flex flex-col">
-      <dt className="text-xs font-semibold text-muted">{label}</dt>
-      <dd className="tabular mt-auto pt-1">
-        {value === null ? <span className="text-sm leading-snug text-ink-soft">Not reportable this quarter</span> : <span className="font-serif text-2xl font-semibold leading-none">{value}</span>}
+    <div className="row-span-2 grid grid-rows-subgrid">
+      <dt className="self-end text-xs font-semibold text-muted">{label}</dt>
+      <dd className="tabular self-start pt-1">
+        {value === null ? <span className="block text-sm leading-snug text-ink-soft">Not reportable this quarter</span> : <span className="font-serif text-2xl font-semibold leading-none">{value}</span>}
       </dd>
     </div>
   )

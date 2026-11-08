@@ -4,6 +4,19 @@ Production releases of ImpactLoop at https://impactloop-app.vercel.app, newest f
 [EXECUTION_PLAN.md](EXECUTION_PLAN.md), the commit it was built from and its Vercel deployment. Rolling back:
 [DEPLOYMENT.md](DEPLOYMENT.md) and [design-review/ROLLBACK.md](design-review/ROLLBACK.md).
 
+## 2026-11-08: database brought in line (D186)
+
+Commit `6ddae87`, deployment `dpl_HShxaFNWj7Su3S3FHC2se7CtiwiT` (previous: `dpl_ETibVeLQKw9kNwQS3DkFwnrnQm3p`).
+
+- **Comparison:** a read-only comparison of the production database with the committed data found it consistent, apart from the two calendar quarters D185 added.
+- **Migration:** the data migration `20261108120000_calendar_to_2029q1` adds them to any database already seeded. Production now has 4 of 4 migrations and all 22 quarters, each identical to `data/csv/quarters.csv`.
+- **Maintenance:**
+  - the app's own session and rate-limit sweeps ran: 9 expired sessions and 1 ended window removed;
+  - `VACUUM (ANALYZE)` ran, so every table has planner statistics and no dead row versions.
+- **Checks:**
+  - `npm test` passed;
+  - the production check passed 28 of 28, with one real question.
+
 ## 2026-11-08: audit fixes (D185)
 
 Commit `c00afba`, deployment `dpl_ETibVeLQKw9kNwQS3DkFwnrnQm3p` (previous: `dpl_79HZZ4yxdbpRqg7y2PjKXF8Cn9ju`); no migration.

@@ -162,6 +162,22 @@ test.describe('phone width', () => {
     }
   })
 
+  test('on a tablet the interventions table fits its box, with each result under its intervention as on a phone (UX-02, the 2026-11-07 UI pass)', async ({ page }) => {
+    await signIn(page, 'jordan')
+    // 640 px is the narrowest tablet width, where the columns' minimums leave the least room.
+    for (const width of [640, 768]) {
+      await page.setViewportSize({ width, height: 1024 })
+      await page.goto('/interventions')
+      const table = page.locator('main table')
+      await expect(table.locator('tbody tr').first()).toBeVisible()
+      await expect(page.getByRole('columnheader', { name: 'Current result' })).toHaveCount(0)
+      const spill = await table.evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth)
+      expect(spill, `at ${width} px the table is wider than its box`).toBeLessThanOrEqual(1)
+      const tiers = table.locator('tbody tr').getByText(/^Tier \d/).filter({ visible: true })
+      expect(await tiers.count()).toBe(await table.locator('tbody tr').count())
+    }
+  })
+
   test('/ask docks the question box at the foot of the first screen, under the greeting and the suggested questions (D168)', async ({ page }) => {
     await signIn(page, 'sam')
     await expectScreen(page, '/ask')

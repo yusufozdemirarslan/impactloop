@@ -13,7 +13,7 @@ import { wholeDates } from '../lib/wholeDates'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
-import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, Select, SuppressedPanel, Tabs, TextLink, cx, tabPanelProps, useFocusHandoff } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, RAIL_GRID, Select, SuppressedPanel, Tabs, TextLink, cx, tabPanelProps, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { NotAvailable } from '../components/layout/RoleGate'
 import NotFoundPage from './NotFoundPage'
@@ -45,7 +45,7 @@ function InterventionLoader({ id }: { id: string }) {
   if (state.error?.status === 404) return <NotFoundPage />
   if (state.error?.status === 403) return <NotAvailable reason={state.error.message} />
   return (
-    <Loadable state={state} label="Loading intervention">
+    <Loadable state={state} skeleton="crumb" label="Loading intervention">
       {(d) => <InterventionDetail d={d} reload={state.reload} />}
     </Loadable>
   )
@@ -96,7 +96,7 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
         expand ? (
           // An "Other" entry's short name goes in router state, out of the address (UX-23). With two teams, the
           // intervention's own and one more, there is one other team to log it for.
-          <TextLink to={logLink({ type: iv.type, focus: iv.focusItem, outcome: iv.outcome })} state={iv.otherName ? ({ name: iv.otherName } satisfies LogLinkState) : undefined}>
+          <TextLink to={logLink({ type: iv.type, focus: iv.focusItem, outcome: iv.outcome })} state={iv.otherName ? ({ name: iv.otherName } satisfies LogLinkState) : undefined} className="text-balance">
             {meta.teams.length === 2 ? 'Log the same intervention for another team' : 'Log the same intervention for more teams'}
           </TextLink>
         ) : undefined
@@ -134,7 +134,7 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
   )
 
   return (
-    <Container className="pb-16">
+    <Container>
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 pt-8 text-sm text-muted">
         <Link to="/interventions" className="inline-flex min-h-6 items-center">
           Interventions
@@ -147,12 +147,16 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
           <Eyebrow tone="brand">
             {d.team.function} · {d.team.unitName}
           </Eyebrow>
-          <h1 className="mt-2 break-words font-serif text-3xl leading-display sm:text-4xl">
+          <h1 className="mt-2 break-words text-pretty font-serif text-3xl leading-display sm:text-4xl">
             {iv.typeLabel} on {d.team.name}
           </h1>
-          <p className="mt-3 text-balance text-lg font-light text-ink">
-            Focus item <strong className="font-semibold text-ink">{measureName(iv.focusItem)}</strong> · Intended outcome{' '}
-            <strong className="font-semibold text-ink">{measureName(iv.outcome).toLowerCase()}</strong> · Started {formatDate(iv.startDate)}
+          <p className="mt-3 text-pretty text-lg font-light text-ink">
+            {/* Each "·" stays on the line of the phrase before it, so no line starts with one. The outcome and "Started" with
+                its date never break, and from 640 px the focus item does not either; on a phone a long focus item may wrap,
+                and its "·" with it. */}
+            Focus item <span className="sm:whitespace-nowrap"><strong className="font-semibold text-ink">{measureName(iv.focusItem)}</strong> ·</span>{' '}
+            Intended outcome <span className="whitespace-nowrap"><strong className="font-semibold text-ink">{measureName(iv.outcome).toLowerCase()}</strong> ·</span>{' '}
+            <span className="whitespace-nowrap">Started {formatDate(iv.startDate)}</span>
           </p>
         </div>
         {correctable && (
@@ -175,7 +179,7 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
 
       {wide ? (
         // Wider screens keep the approved two columns.
-        <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+        <div className={cx('flex flex-col gap-8 lg:grid lg:items-start', RAIL_GRID)}>
           <div className="space-y-8">
             {verdict}
             {chart}
@@ -212,9 +216,9 @@ function DetailsCard({ d }: { d: InterventionDetailDto }) {
   const loggedAfter = daysBetween(iv.startDate, iv.loggedDate)
   return (
     // Open, not boxed: a serif title over its key-value grid, between the callout and the ruled list.
-    <Card className="!border-0 p-6">
+    <Card className="!border-0 px-6 py-0">
       <h2 className="mb-4 font-serif text-xl font-semibold leading-tight text-ink">Intervention details</h2>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-4 md:max-lg:grid-cols-3">
         {/* The link takes 2 px of padding, as a TextLink does, so its target is at least 24 px tall (E2E-14); the negative
             margin keeps its text in line with the Owner beside it. */}
         <KeyValue label="Team">
@@ -254,7 +258,7 @@ function Disclosure({ eyebrow, title, children, flush = false }: { eyebrow: stri
             <span className="block text-xs font-semibold text-muted">{eyebrow}</span>
             <span className="mt-1 block text-balance font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
           </span>
-          <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+          <ChevronDown className="h-4 w-4 shrink-0 self-center text-muted transition-transform group-open:rotate-180" aria-hidden />
         </summary>
         <div className={cx('border-t border-line', !flush && 'px-6 py-4')}>{children}</div>
       </details>
@@ -296,7 +300,7 @@ function HeadlineChart({ d }: { d: InterventionDetailDto }) {
       )}
       <div {...tabPanelProps(panelId, chart.measure as string, d.charts.length > 1)} className="px-6 py-5">
         <BeforeAfterChart chart={chart} teamLabel={d.team.name} />
-        <p className="mt-3 text-xs leading-relaxed text-muted">{chartNote(a, chart.hasComparison)}</p>
+        <p className="mt-3 max-w-md text-pretty text-xs leading-relaxed text-muted">{chartNote(a, chart.hasComparison)}</p>
       </div>
     </Card>
   )
@@ -364,7 +368,7 @@ function checkInSummary(d: InterventionDetailDto): ReactNode {
           , next due <span className="whitespace-nowrap">{formatShortDate(next.dueDate)}</span>
         </>
       )}
-      {overdue > 0 && ` · ${overdue} overdue`}
+      {overdue > 0 && <span className="text-caution">{` · ${overdue} overdue`}</span>}
     </>
   )
 }

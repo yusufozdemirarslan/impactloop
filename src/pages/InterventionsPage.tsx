@@ -27,7 +27,7 @@ const VIEWS: { value: View; label: string; empty: { title: string; text: string 
 export default function InterventionsPage() {
   const state = useApi<InterventionsDto>('/interventions')
   return (
-    <Loadable state={state} label="Loading interventions">
+    <Loadable state={state} skeleton label="Loading interventions">
       {(d) => <InterventionsView rows={d.interventions} />}
     </Loadable>
   )
@@ -142,28 +142,29 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                 panelId={panelId}
               />
             </div>
-            {/* On phones the filters stack at full width. */}
-            <div className="flex w-full flex-wrap gap-4 sm:w-auto">
-              {searchable && <SearchField label="Team" value={team} onChange={searchTeam} onBlur={search.flush} placeholder="For example, Team C" className="w-full sm:w-52" />}
+            {/* On phones the filters stack at full width; from 640 px to lg they fill two columns, so four make two rows
+                of two instead of three and one. */}
+            <div className="flex w-full flex-wrap gap-4 sm:max-lg:grid sm:max-lg:grid-cols-2 lg:w-auto">
+              {searchable && <SearchField label="Team" value={team} onChange={searchTeam} onBlur={search.flush} placeholder="For example, Team C" className="w-full lg:w-56" />}
               {!paused && (
                 <Select
                   label="Result"
                   value={result}
                   onChange={(v) => filter('result', v)}
                   options={[{ value: 'all', label: 'All results' }, ...VERDICT_LABELS.map((l) => ({ value: l, label: l }))]}
-                  className="w-full sm:w-56"
+                  className="w-full lg:w-56"
                   inAddress
                 />
               )}
               {isHrbp && (
-                <Select label="Unit" value={unit} onChange={(v) => filter('unit', v)} options={[{ value: 'all', label: 'All units' }, ...units.map((u) => ({ value: u, label: u }))]} className="w-full sm:w-48" inAddress />
+                <Select label="Unit" value={unit} onChange={(v) => filter('unit', v)} options={[{ value: 'all', label: 'All units' }, ...units.map((u) => ({ value: u, label: u }))]} className="w-full lg:w-56" inAddress />
               )}
               <Select
                 label="Intervention type"
                 value={type}
                 onChange={(v) => filter('type', v)}
                 options={[{ value: 'all', label: 'All types' }, ...types.map((t) => ({ value: t, label: t }))]}
-                className="w-full sm:w-56"
+                className="w-full lg:w-56"
                 inAddress
               />
             </div>
@@ -186,30 +187,34 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
               // An open table under the header rule, as on Gallup News: no frame, only rules between rows.
               <Card className="mt-6 border-0">
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-240 text-left text-sm">
+                  <table className="w-full min-w-240 text-left text-sm sm:max-lg:min-w-0">
                     <thead className="border-b border-ink align-bottom text-xs text-ink">
                       <tr>
                         {/* On phones the pinned Team column takes only its names' width and the Intervention column the rest
                             of the screen, so each intervention, and the result under it, stays in view at any phone width
                             (9rem: the page's gutters and the widest Team column, less the cell's right padding, with a few
-                            pixels to spare); the other columns take the rest of the table's width. */}
+                            pixels to spare); the other columns take the rest of the table's width. From 640 px to lg
+                            the table drops its minimum width and fits the screen, with each result under its intervention:
+                            the Intervention column prefers 256 px, room for its result block, and the Focus column takes at
+                            least 128 px, low enough that the columns' minimums still fit at 640 px. */}
                         <th scope="col" className="sticky left-0 z-10 bg-canvas py-3 pl-0 pr-3 font-semibold max-sm:w-px max-sm:shadow-edge-r">
                           Team
                         </th>
-                        <th scope="col" className="px-3 py-3 font-semibold max-sm:w-[calc(100vw-9rem)]">
+                        <th scope="col" className="px-3 py-3 font-semibold max-sm:w-[calc(100vw-9rem)] sm:max-lg:w-64">
                           Intervention
                         </th>
-                        <th scope="col" className="px-3 py-3 font-semibold">
+                        <th scope="col" className="px-3 py-3 font-semibold sm:max-lg:min-w-32">
                           Focus item · intended outcome
                         </th>
                         <th scope="col" className="px-3 py-3 font-semibold">
                           Started
                         </th>
-                        <th scope="col" className="px-3 py-3 font-semibold">
+                        {/* 96 px below lg, so a filtered list with no long label never squeezes "Carried out" onto two lines. */}
+                        <th scope="col" className="px-3 py-3 font-semibold sm:max-lg:min-w-24">
                           Carried out?
                         </th>
-                        {/* Phones show the result under the intervention's name instead (UX-02). */}
-                        <th scope="col" className="px-3 py-3 font-semibold max-sm:hidden">
+                        {/* Below lg (phones and tablets) the result sits under the intervention's name instead (UX-02). */}
+                        <th scope="col" className="px-3 py-3 font-semibold max-lg:hidden">
                           Current result
                         </th>
                         <th scope="col" className="hidden py-3 pl-3 pr-0 font-semibold xl:table-cell">
@@ -225,7 +230,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                             <span className="whitespace-nowrap font-semibold text-ink">{iv.teamName}</span>
                             <div className="whitespace-nowrap text-xs text-muted">{iv.unitName}</div>
                           </th>
-                          <td className="px-3 py-4">
+                          <td className="text-pretty px-3 py-4">
                             <Link to={`/interventions/${iv.id}`} className="font-semibold">
                               {iv.typeLabel}
                             </Link>
@@ -237,29 +242,31 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                                 {iv.loggedDuringUse ? `Categorized as ${iv.playbookCategory}; logged during use, so not in the playbook` : `In the playbook as ${iv.playbookCategory}`}
                               </div>
                             )}
-                            {/* Phones show the result here, under the name, instead of in its own column far off-screen (UX-02).
+                            {/* Below lg the result shows here, under the name, instead of in its own column off-screen (UX-02).
                                 Its labels wrap, as on Ask, so it never needs more width than the screen leaves it. */}
-                            <div className="mt-2 sm:hidden [&_span]:whitespace-normal">
+                            <div className="mt-2 lg:hidden [&_span]:whitespace-normal">
                               <ResultBlock a={iv.assessment} />
                             </div>
                           </td>
-                          <td className="px-3 py-4 text-ink">
+                          <td className="text-pretty px-3 py-4 text-ink">
                             {measureName(iv.focusItem)}
-                            <div className="mt-1.5 text-sm text-ink-soft">{measureName(iv.outcome)}</div>
+                            <div className="mt-0.5 text-sm text-ink-soft">{measureName(iv.outcome)}</div>
                           </td>
                           <td className="tabular px-3 py-4 text-ink">
                             <span className="whitespace-nowrap">{formatShortDate(iv.startDate)}</span>
                             {iv.loggedDate !== iv.startDate && <div className="whitespace-nowrap text-xs text-muted">Logged {formatShortDate(iv.loggedDate)}</div>}
                           </td>
-                          <td className="px-3 py-4 text-ink">
-                            {iv.status === 'Stopped' ? 'Stopped by the team' : iv.assessment.completion}
+                          {/* The overdue line wraps below xl, so this column's minimum stays narrow and the table fits from 640 px;
+                              from xl there is room, so the labels keep one line instead of leaving a lone word. */}
+                          <td className="text-pretty px-3 py-4 text-ink xl:whitespace-nowrap">
+                            {completionLabel(iv.status === 'Stopped' ? 'Stopped by the team' : iv.assessment.completion)}
                             {iv.overdue > 0 && (
                               <div className="text-xs font-semibold text-caution">
                                 {plural(iv.overdue, 'check-in')} overdue
                               </div>
                             )}
                           </td>
-                          <td className="px-3 py-4 max-sm:hidden">
+                          <td className="px-3 py-4 max-lg:hidden">
                             <ResultBlock a={iv.assessment} />
                           </td>
                           <td className="hidden py-4 pl-3 pr-0 xl:table-cell">
@@ -279,19 +286,33 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   )
 }
 
+/** A completion label for the table: "carried out" never splits ("Partly / carried out", not "Partly carried / out"). */
+function completionLabel(label: string) {
+  const tail = ' carried out'
+  return label.endsWith(tail) ? (
+    <>
+      {label.slice(0, -tail.length)} <span className="whitespace-nowrap">carried out</span>
+    </>
+  ) : (
+    label
+  )
+}
+
 /**
  * A row's current result: its verdict or state, tier, next step and confidence. The Current result column shows it from
- * 640 px; phones show it under the intervention's name (UX-02).
+ * lg (1024 px); below that it sits under the intervention's name (UX-02).
  */
 function ResultBlock({ a }: { a: ShownAssessment }) {
   return (
     <>
       <VerdictBadge a={a} size="sm" />
-      <div className="mt-1">
+      {/* Set at the tier's own size and leading (its badge's own text-xs leading too), so a wrapped tier line keeps the
+          next step's leading. */}
+      <div className="mt-1 text-xs leading-snug [&>span]:leading-snug">
         <TierBadge a={a} />
       </div>
       {/* A verdict's next step, as on Home, so the list shows what to expand or stop without opening each row (F-05). */}
-      {a.state === 'verdict' && <div className="mt-1.5 max-w-56 text-xs leading-snug text-ink-soft">Next step: {a.nextStep}</div>}
+      {a.state === 'verdict' && <div className="mt-1.5 max-w-56 text-pretty text-xs leading-snug text-ink-soft">Next step: {a.nextStep}</div>}
       {/* Narrower screens fold the confidence column in here, so it always shows with the verdict. */}
       {a.confidence && (
         <div className="mt-1.5 xl:hidden">

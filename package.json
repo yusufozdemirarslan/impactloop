@@ -29,6 +29,7 @@
     "llm:choose": "tsx scripts/choose-model.ts",
     "eval": "tsx scripts/eval.ts",
     "eval:loopy": "tsx scripts/eval-loopy.ts",
+    "eval:log-fill": "tsx scripts/eval-log-fill.ts",
     "benchmark": "tsx scripts/benchmark.ts",
     "ai:spend": "tsx scripts/ai-spend.ts",
     "test": "tsx scripts/verify.ts",

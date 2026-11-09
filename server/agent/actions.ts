@@ -1,14 +1,17 @@
 // The changes Loopy can offer (F4, contract section A), keyed by kind. An entry only calls services: every check and
 // write stays in the service the page's own route uses. How a card is stored and confirmed is in pending.ts.
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { CHECK_IN_RESPONSES, type Role } from '../../shared/domain'
-import type { ActionPreview } from '../../shared/api'
+import { formatLongDate } from '../../shared/dates'
+import { CHECK_IN_RESPONSES, LOCK_DAYS, measureName, NAME_REFUSALS, type Role } from '../../shared/domain'
+import type { ActionPreview, LogFormState } from '../../shared/api'
 import type { AuthUser } from '../auth'
 import type { Services } from '../services'
 import type { MetricDetail } from '../services/metrics'
 import type { MetricEvent } from '../../shared/metrics'
-import type { Planned, Refused } from '../routes/read'
-import { recordCheckIn, undoCheckIn } from '../routes/write'
+import { planned, refuse, type Planned, type Refused } from '../routes/read'
+import { peoplePatterns } from '../routes/summaries'
+import { logIntervention, logSchema, previewLog, recordCheckIn, removeLoggedIntervention, undoCheckIn } from '../routes/write'
 
 type Committed = (undo: unknown) => Promise<void>
 type Done = { ok: true; status: number; body: { message?: string } & Record<string, unknown>; undo?: unknown }
@@ -27,16 +30,35 @@ export interface ActionKind {
   input: z.ZodType
   /** The service in dryRun: every check it makes, and the plan, with no write. `payload` passed `input` at creation. */
   validate(s: Services, user: AuthUser, payload: any): Promise<Refused | Planned>
-  preview(plan: Planned, payload: any): ActionPreview
+  /** `gate` says where each field came from (contract section A), so a default can say it is one. */
+  preview(plan: Planned, payload: any, gate?: Record<string, string>): ActionPreview
   /** `epoch` goes to the service, whose write then lands only under the epoch the card was claimed in. */
   execute(s: Services, user: AuthUser, payload: any, opts: { from: ActionPreview['rows']; committed: Committed; epoch: number }): Promise<ServiceResult>
   undo?(s: Services, user: AuthUser, action: { payload: any; undo: any }, opts: { committed: Committed; epoch: number }): Promise<ServiceResult>
   /** Where a refusal sends the person next (F19). */
   nextStep: string
+  /** Where a refused Undo sends the person next, when it is not `nextStep`. */
+  undoNextStep?: string
   /** R-11 events, always with source 'loopy'. */
   metricDone?(payload: any, body: Record<string, unknown>): Metric
   metricUndone?(payload: any): Metric
+  /** Parts of the service's reply a receipt needs, added to Confirm's reply (a log's new ids and verdict dates). */
+  receipt?(body: Record<string, unknown>): Record<string, unknown>
 }
+
+type LogInput = z.infer<typeof logSchema>
+type LogPlan = LogInput & { teams: string[]; definitionOfDone: string | null; earliestVerdictDate: string | null; verdictReason: string | null }
+
+/** The Log form with a log's fields (F9, D48): menu fields in the address, the rest in router state, never the "Other" name in a link. */
+export function logFormLink(p: Partial<LogInput>): { form: string; formState: LogFormState } {
+  const q = new URLSearchParams([...(p.teamIds ?? []).map((t) => ['team', t]), ...(p.type ? [['type', p.type]] : []), ...(p.focusItem ? [['focus', p.focusItem]] : []), ...(p.outcome ? [['outcome', p.outcome]] : [])])
+  return { form: `${q}` ? `/log?${q}` : '/log', formState: { startDate: p.startDate, owner: p.owner, checkInWeeks: p.checkInWeeks, name: p.otherName } }
+}
+
+/** How a card says a field was not in the asker's words (B1: "Defaults are labeled"). */
+const DEFAULTED: Record<string, string> = { menu: ' (menu default)', default: ' (default)' }
+/** The Log form's own sentence (LogInterventionPage). */
+const LOCK_NOTE = `After ${LOCK_DAYS} days, changes to the start date, focus item, or outcome no longer alter what is assessed.`
 
 export const ACTIONS = new Map<string, ActionKind>([
   [
@@ -55,6 +77,67 @@ export const ACTIONS = new Map<string, ActionKind>([
       nextStep: 'Open the check-in to see it as it is now.',
       metricDone: (p, body) => ['checkin_recorded', { response: p.response, late: body.late as boolean, device: null, source: 'loopy' }],
       metricUndone: (p) => ['checkin_undone', { response: p.response, device: null, source: 'loopy' }],
+    },
+  ],
+  [
+    // B1: a log filled from the asker's sentence, 1 to 30 teams, all or none, a manager one team per save, as
+    // POST /interventions saves it. Its Undo is H3's same-day removal. A tap makes one too: B1's "Same for another team"
+    // sends a done card's fields with another team, which the checks below take as they take a form's save.
+    'log',
+    {
+      roles: ['hrbp', 'manager'],
+      tier: 'confirm',
+      whenModes: 'unchanged',
+      fromTap: true,
+      input: logSchema,
+      validate: async (s, user, p: LogInput) => {
+        // An "Other" name on a card is a name, never a person's (contract section A), whichever way the card was made.
+        if (p.type === 'Other' && p.otherName && (await peoplePatterns(s)).some((x) => x.test(p.otherName!))) return refuse(400, NAME_REFUSALS.person)
+        const plan = (await logIntervention(s, user, p, { dryRun: true })) as Refused | Planned
+        if (!plan.ok) return plan
+        const b = plan.plan.after as LogInput & { definitionOfDone: string | null }
+        const engine = await s.data.engine()
+        const preview = await previewLog(s, user, { startDate: b.startDate, focusItem: b.focusItem, outcome: b.outcome, teamIds: b.teamIds, type: b.type, otherName: b.otherName })
+        const teams = b.teamIds.map((t) => engine.teams.get(t)!).sort((x, y) => x.name.localeCompare(y.name, 'en', { numeric: true }))
+        // The other teams' own lines, by name; a reason none of them gets a date is said once, under the date.
+        const own = preview.teams.flatMap((t) => [...(t.reason && t.reason !== preview.reason ? [t.reason] : []), ...t.warnings].map((w) => `${t.teamName}: ${w}`))
+        const after: LogPlan = { ...b, teams: teams.map((t) => `${t.name} (${t.unitName}, ${t.function})`), earliestVerdictDate: preview.earliestVerdictDate, verdictReason: preview.reason }
+        // A name is a value, so it stays out of the title (contract section A).
+        const title = `${b.type === 'Other' ? 'Other entry' : b.type} for ${teams.length === 1 ? teams[0].name : `${teams.length} teams`}`
+        // Each log card is a record of its own, so a second log for the same team never stands in the way of the first's Undo.
+        return planned({}, after, { target: `log:${[...b.teamIds].sort().join(',')}:${randomUUID()}`, teams: b.teamIds, title, notes: [...preview.warnings, ...own, LOCK_NOTE] })
+      },
+      preview: (plan, p: LogInput, gate = {}) => {
+        const a = plan.plan.after as LogPlan
+        const tag = (field: string) => DEFAULTED[gate[field]] ?? ''
+        const row = (label: string, after: string) => ({ label, before: null, after })
+        return {
+          title: plan.about!.title,
+          question: 'Log this intervention?',
+          ...logFormLink(p),
+          rows: [
+            row('Intervention', p.type),
+            ...(p.type === 'Other' ? [row('Name', p.otherName!)] : []),
+            row(a.teams.length === 1 ? 'Team' : 'Teams', a.teams.join('; ')),
+            row('Start date', formatLongDate(p.startDate) + tag('startDate')),
+            row('Focus item', measureName(p.focusItem) + tag('focusItem')),
+            row('Intended outcome', measureName(p.outcome) + tag('outcome')),
+            row('Owner', p.owner + tag('owner')),
+            row('Check-ins', `Every ${p.checkInWeeks} weeks${tag('checkInWeeks')}`),
+            ...(a.definitionOfDone ? [row('Done means', a.definitionOfDone)] : []),
+            // The Log page's words for a date, none, or one not yet known (LoggedPanel).
+            row('Earliest verdict date', a.earliestVerdictDate ? formatLongDate(a.earliestVerdictDate) : a.verdictReason ? `None: ${a.verdictReason}` : 'Not yet known'),
+          ],
+          notes: plan.about!.notes ?? [],
+        }
+      },
+      execute: (s, user, p, { committed, epoch }) => logIntervention(s, user, p, { committed, epoch }),
+      undo: (s, user, a, { committed, epoch }) => removeLoggedIntervention(s, user, { ids: a.undo.ids }, { committed, epoch }),
+      nextStep: 'Open the Log form to check the fields and save from there.',
+      undoNextStep: 'Open the entry to see it as it is now.',
+      metricDone: (_p, body) => ['log_saved', { durationSeconds: null, teamCount: (body.created as unknown[]).length, device: null, aiFillUsed: true, source: 'loopy' }],
+      metricUndone: (p) => ['log_removed', { teamCount: p.teamIds.length, device: null, source: 'loopy' }],
+      receipt: (body) => ({ created: body.created, reason: body.reason }),
     },
   ],
 ])

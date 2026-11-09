@@ -370,9 +370,27 @@ export interface ActionPreview {
   question: string
   /** The page where the same change can be made by hand, or null where no form exists (Q4a). */
   form: string | null
+  /** The Log form's fields kept out of `form`'s address, for its router state (F9, UX-23): a log card's start, owner, interval and "Other" name. */
+  formState?: LogFormState
   rows: { label: string; before: string | null; after: string | null }[]
   notes: string[]
 }
+export interface LogFormState {
+  startDate?: string
+  owner?: string
+  checkInWeeks?: number
+  name?: string
+}
+
+/**
+ * POST /api/ask/log-request (B1, F15): a sentence goes to the no-store fill (FR-02) and comes back as a card, a pick
+ * between the readings of an unclear start date, or a refusal (4xx: the service's `error`, `code` and `interventionId`,
+ * plus `form`, `formState` and `note`). Sending `{pick, startDate}` with one of the choices makes the card. The fill's own
+ * failures answer as POST /api/interventions/parse does. The sentence itself is never stored or sent back.
+ */
+export type LogRequestDto =
+  | { kind: 'card'; action: PendingActionDto; note: string }
+  | { kind: 'clarify'; question: string; choices: { startDate: string; label: string }[]; pick: string; note: string }
 /** POST and GET /api/ask/actions: never the payload, the undo snapshot or the stored result. */
 export interface PendingActionDto {
   id: string

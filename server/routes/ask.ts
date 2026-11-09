@@ -2,18 +2,15 @@
 // fill (FR-02), whose description is used once and never stored, and whether the AI is paused before either is tried.
 import { Router, type Response } from 'express'
 import rateLimit from 'express-rate-limit'
-import { z } from 'zod'
-import { FILL_PAUSED } from '../../shared/ai'
 import type { AgendaDto, AiStatusDto, AskStreamEvent, DeletedConversationDto, ReviewOutcome } from '../../shared/api'
-import { ITEM_IDS, OUTCOME_IDS, OWNERS } from '../../shared/domain'
 import { requireRole } from '../auth'
 import { agenda } from '../analysis/briefing'
 import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
 import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, rechecked, resultChanged, retractedTurn, visibleTurn, withModes } from '../agent/history'
-import { aiDeadline, LlmError } from '../agent/llm'
+import { aiDeadline } from '../agent/llm'
+import { FILL_NOTE, fillLogForm, formWeeks, logRequest } from '../agent/logFill'
 import { MeteredLlm } from '../agent/metered'
 import { cancelAction, cardOutcomes, confirmAction, createAction, listActions, undoAction } from '../agent/pending'
-import { STORED_TEXT_RULE } from '../agent/prompt'
 import { aiRateLimits, dayLimitReached } from '../ratelimit'
 import type { Services } from '../services'
 import { userOf } from '../services'
@@ -206,59 +203,22 @@ export function askRoutes(s: Services) {
 
   // Plain-language logging (FR-02): the AI fills the form for confirmation; the text is discarded.
   r.post('/interventions/parse', askers, ...perUser, async (req, res) => {
-    const description = typeof req.body?.description === 'string' ? req.body.description.trim() : ''
-    if (description.length < 10 || description.length > 600) return void res.status(400).json({ error: 'Describe the intervention in a sentence or two.' })
-    // This month's spending limit before the configuration, in the order the AI's status gives them, as Ask meets them (B17).
-    if (s.llm instanceof MeteredLlm && (await s.llm.status()).paused) return void res.status(503).json({ error: FILL_PAUSED.limit, code: 'AI_UNAVAILABLE' })
-    if (!s.llm.available()) return void res.status(503).json({ error: FILL_PAUSED.config, code: 'AI_UNAVAILABLE' })
     const user = userOf(req)
-    const scope = await s.scope(user)
-    const menu = await s.db.menuOption.findMany({ where: { status: 'Active' }, orderBy: { id: 'asc' } })
-    const st = await s.data.state()
-    const schema = {
-      type: 'object',
-      additionalProperties: false,
-      required: ['type', 'other_name', 'team_ids', 'start_date', 'focus_item', 'intended_outcome', 'owner', 'check_in_weeks'],
-      properties: {
-        type: { type: ['string', 'null'], enum: [...menu.map((m) => m.type), 'Other', null] },
-        other_name: { type: ['string', 'null'] },
-        team_ids: { type: 'array', items: { type: 'string', enum: [...scope.teamIds] } },
-        start_date: { type: ['string', 'null'], description: 'YYYY-MM-DD' },
-        focus_item: { type: ['string', 'null'], enum: [...ITEM_IDS.filter((i) => i !== 'Q00'), null] },
-        intended_outcome: { type: ['string', 'null'], enum: [...OUTCOME_IDS, null] },
-        owner: { type: ['string', 'null'], enum: [...OWNERS, null] },
-        check_in_weeks: { type: ['integer', 'null'] },
-      },
-    }
-    try {
-      const out = await s.llm.chat({
-        messages: [
-          { role: 'system', content: `Fill an intervention-logging form from a manager's description. Today is ${st.currentDate}. Menu: ${JSON.stringify(menu.map((m) => ({ stored_name: m.type, focus: m.focusItem, outcome: m.outcome })))}. Use null when the description does not say. Never copy people's names. ${STORED_TEXT_RULE}` },
-          { role: 'user', content: description },
-        ],
-        jsonSchema: { name: 'log_form', schema },
-        maxTokens: 800,
-        reasoningEffort: 'low',
-      })
-      // A check-in interval the form does not offer (2 to 8 weeks), as "weekly" or "every 10 weeks" gives, is left unfilled,
-      // so the form keeps its default, as a Log link ignores any value it cannot use (D48); only a reply that is not the
-      // form fails the fill (D85, log-1).
-      const parsed = z
-        .object({ type: z.string().nullable(), other_name: z.string().nullable(), team_ids: z.array(z.string()), start_date: z.string().nullable(), focus_item: z.string().nullable(), intended_outcome: z.string().nullable(), owner: z.string().nullable(), check_in_weeks: z.number().int().min(2).max(8).nullable().catch(null) })
-        .safeParse(JSON.parse(out.content ?? '{}'))
-      if (!parsed.success) return void res.status(502).json({ error: 'The AI could not fill the form. Fill it in directly.' })
-      await s.audit(user.id, 'ai form fill', undefined, { fields: Object.entries(parsed.data).filter(([, v]) => v !== null).map(([k]) => k) })
-      // R-11: the save that follows counts as filled from a description.
-      await changeSession(req, () => {
-        if (req.session.logForm) req.session.logForm.aiFill = true
-      })
-      res.json({ fields: { ...parsed.data, team_ids: parsed.data.team_ids.filter((t) => scope.teamIds.has(t)) }, note: 'Check each field before saving. Your description was not stored.' })
-    } catch (e) {
-      // The service's safety filter, or a reply that is not the form, is this description's problem, not an outage.
-      if (!(e instanceof LlmError) || e.kind === 'filtered') return void res.status(502).json({ error: 'The AI could not fill the form. Fill it in directly.' })
-      res.status(503).json({ error: e.kind === 'limit' ? FILL_PAUSED.limit : e.kind === 'auth' ? FILL_PAUSED.auth : e.kind === 'config' ? FILL_PAUSED.config : FILL_PAUSED.down, code: 'AI_UNAVAILABLE' })
-    }
+    const fill = await fillLogForm(s, user, req.body?.description)
+    if (!fill.ok) return void res.status(fill.status).json(fill.body)
+    const fields = { ...fill.fields, check_in_weeks: formWeeks(fill.fields.check_in_weeks) }
+    await s.audit(user.id, 'ai form fill', undefined, { fields: Object.entries(fields).filter(([, v]) => v !== null).map(([k]) => k) })
+    // R-11: the save that follows counts as filled from a description.
+    await changeSession(req, () => {
+      if (req.session.logForm) req.session.logForm.aiFill = true
+    })
+    res.json({ fields, note: FILL_NOTE })
   })
+
+  // Logging by telling Loopy (B1): the fill's limits, counted with Ask's, and its deadline. A date pick calls no model, so
+  // it is not counted. Nothing of the sentence is stored (FR-02); only Confirm saves the card (contract section A).
+  const logRequests = [...aiRateLimits(s.db, s.cfg, 'refuse', (req) => typeof req.body?.pick === 'string'), aiDeadline(s.cfg.aiRequestDeadlineMs)]
+  r.post('/ask/log-request', askers, ...logRequests, async (req, res) => send(res, await logRequest(s, req)))
 
   return r
 }

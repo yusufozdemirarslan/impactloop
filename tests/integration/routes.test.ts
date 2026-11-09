@@ -59,6 +59,7 @@ const ROUTES: RouteCase[] = [
   { method: 'POST', route: '/api/interventions/:id/categorize', path: '/api/interventions/IL-0995/categorize', roles: ['hrbp'], body: { category: 'Not a menu type' }, admit: 400 },
   // IL-0995 is not categorized, so there is nothing to undo.
   { method: 'POST', route: '/api/interventions/:id/categorize/undo', path: '/api/interventions/IL-0995/categorize/undo', roles: ['hrbp'], admit: 409 },
+  { method: 'POST', route: '/api/interventions/remove', path: '/api/interventions/remove', roles: WORK, body: {}, admit: 400 },
   { method: 'POST', route: '/api/check-ins/:id', path: '/api/check-ins/{checkIn}', roles: WORK, body: { response: 'Maybe' }, admit: 400 },
   // {checkIn} is not recorded, so there is nothing to undo.
   { method: 'POST', route: '/api/check-ins/:id/undo', path: '/api/check-ins/{checkIn}/undo', roles: WORK, admit: 409 },
@@ -105,6 +106,7 @@ const ROUTES: RouteCase[] = [
   { method: 'POST', route: '/api/ask/actions/:id/cancel', path: '/api/ask/actions/00000000-0000-4000-8000-000000000000/cancel', roles: WORK, admit: 404 },
   { method: 'POST', route: '/api/ask/actions/:id/undo', path: '/api/ask/actions/00000000-0000-4000-8000-000000000000/undo', roles: WORK, admit: 404 },
   { method: 'POST', route: '/api/interventions/parse', path: '/api/interventions/parse', roles: WORK, body: { description: 'short' }, admit: 400 },
+  { method: 'POST', route: '/api/ask/log-request', path: '/api/ask/log-request', roles: WORK, body: { text: 'short' }, admit: 400 },
   { method: 'GET', route: '/api/ai/status', path: '/api/ai/status', roles: ALL, admit: 200 },
   // metrics.ts
   { method: 'POST', route: '/api/events', path: '/api/events', roles: WORK, body: {}, admit: 400 },

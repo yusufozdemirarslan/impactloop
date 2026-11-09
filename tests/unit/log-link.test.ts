@@ -2,7 +2,7 @@
 // values this user could log, falling back to the usual defaults without a message. An "Other" entry's short name
 // travels in router state rather than the address, and older links' ?name= still works (UX-23).
 import { describe, expect, it } from 'vitest'
-import { logLink, logPrefill } from '../../src/lib/logLink'
+import { logLink, logPrefill, logStatePrefill } from '../../src/lib/logLink'
 
 const MENU = [
   { type: 'Weekly one-on-ones', focusItem: 'Q05', outcome: 'turnover', status: 'Active' },
@@ -99,5 +99,14 @@ describe('logPrefill', () => {
     expect(read('type=Coaching&name=Huddle')).toEqual({ ...BLANK, type: 'Coaching', focus: 'Q06', outcome: 'csat' })
     expect(read('type=Coaching', HRBP, { name: 'Huddle' })).toEqual({ ...BLANK, type: 'Coaching', focus: 'Q06', outcome: 'csat' })
     expect(read('name=Huddle')).toEqual(BLANK)
+  })
+})
+
+describe('logStatePrefill', () => {
+  it('takes a start date, an owner and an interval from router state only as the form offers them (F9)', () => {
+    expect(logStatePrefill({ startDate: '2026-11-02', owner: 'Team member', checkInWeeks: 2, name: 'Huddle' })).toEqual({ start: '2026-11-02', owner: 'Team member', weeks: 2 })
+    expect(logStatePrefill({ name: 'Huddle' })).toEqual({ start: null, owner: null, weeks: null })
+    for (const state of [null, undefined, 'x', { startDate: '2026-02-30', owner: 'Priya', checkInWeeks: 9 }, { startDate: 20261102, owner: 'manager', checkInWeeks: 2.5 }, { checkInWeeks: 1 }])
+      expect(logStatePrefill(state), JSON.stringify(state)).toEqual({ start: null, owner: null, weeks: null })
   })
 })

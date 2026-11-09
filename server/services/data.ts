@@ -49,7 +49,8 @@ export class DataService {
     const teams = await this.db.team.findMany({ include: { unit: true, department: true }, orderBy: { id: 'asc' } })
     const weeks = await this.db.teamWeek.findMany({ where: { weekStart: { lt: currentDate } }, orderBy: [{ weekStart: 'asc' }, { teamId: 'asc' }] })
     const surveys = await this.db.teamQuarter.findMany({ where: { quarterId: { in: loaded } }, orderBy: [{ quarterId: 'asc' }, { teamId: 'asc' }] })
-    const ivs = await this.db.intervention.findMany({ orderBy: { id: 'asc' } })
+    // An entry removed the day it was logged (H3) is in no list, result or tool; its check-ins left with it.
+    const ivs = await this.db.intervention.findMany({ where: { removedDate: null }, orderBy: { id: 'asc' } })
     const checkIns = await this.db.checkIn.findMany()
     return {
       teams: teams.map((t) => ({

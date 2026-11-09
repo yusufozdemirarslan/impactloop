@@ -91,10 +91,11 @@ window.addEventListener('pageshow', (e) => {
 
 /**
  * A page change inside the app asks only while a page's editor holds unsaved input, and only when the next address is
- * another page. An address that only filters what a page shows (a filter, a tab, a search) stays on the page and never
+ * another page, or the same page with fields in router state, which open its form afresh (Loopy's Edit in the form on the
+ * Log page, F9). An address that only filters what a page shows (a filter, a tab, a search) stays on the page and never
  * asks, and the Ask widget's editors stay open across page changes, so they never make a page change ask.
  */
-const leavesUnsaved: BlockerFunction = ({ currentLocation, nextLocation }) => held.page > 0 && currentLocation.pathname !== nextLocation.pathname
+const leavesUnsaved: BlockerFunction = ({ currentLocation, nextLocation }) => held.page > 0 && (currentLocation.pathname !== nextLocation.pathname || nextLocation.state != null)
 
 /**
  * The app's one navigation blocker (the router supports one at a time). A link, Back or Forward away from unsaved input

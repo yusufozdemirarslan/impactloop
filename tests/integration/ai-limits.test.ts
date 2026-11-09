@@ -67,6 +67,20 @@ describe('the minute limit', () => {
     expect((await askProbe(hrbp)).json).toEqual(MINUTE_QUESTIONS)
   })
 
+  it('counts a Loopy logging description with Ask, and never a date pick, which calls no model (B1)', async () => {
+    const logProbe = () => hrbp.post('/api/ask/log-request', { text: 'short' })
+    const pickProbe = () => hrbp.post('/api/ask/log-request', { pick: '00000000-0000-4000-8000-000000000000', startDate: '2026-10-26' })
+    passed(await askProbe(hrbp))
+    passed(await logProbe())
+    // A pick past its time is 410 whatever the count, and adds nothing to it.
+    for (let i = 0; i < 3; i++) expect((await pickProbe()).status).toBe(410)
+    passed(await askProbe(hrbp))
+    const refused = await logProbe()
+    expect(refused.status).toBe(429)
+    expect(refused.json).toEqual(MINUTE_QUESTIONS)
+    expect((await pickProbe()).status).toBe(410)
+  })
+
   it('counts a leadership summary’s request too, and over the limit makes the summary with its rule-based wording and no model call', async () => {
     const summary = await hrbp.post('/api/summaries', {})
     expect(summary.status, summary.text).toBe(201)

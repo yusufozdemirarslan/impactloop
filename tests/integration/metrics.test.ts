@@ -162,6 +162,14 @@ describe('R-11 time to log', () => {
     expect(detail(await latest('log_saved'))).toMatchObject({ teamCount: 2, device: 'desktop', aiFillUsed: false, role: 'hrbp', visit: visit.hrbp })
   })
 
+  it('records a same-day removal with its team count and device, never the entry (H3)', async () => {
+    const saved = await c.manager.post('/api/interventions', { ...COACHING_G, startDate: '2026-10-13' })
+    expect(saved.status).toBe(201)
+    const removed = await c.manager.post('/api/interventions/remove', { ids: [saved.json.created[0].id], device: 'phone' })
+    expect(removed.status, removed.text).toBe(200)
+    expect(detail(await latest('log_removed'))).toEqual({ teamCount: 1, device: 'phone', source: 'form', role: 'manager', visit: visit.manager })
+  })
+
   it('never undoes a role switch or sign-out made while the AI fill waits on the model', async () => {
     const jordan = await app.as(EMAIL.hrbp)
     const sid = sidOf(jordan)

@@ -3,7 +3,7 @@
 import type { Role, VerdictLabel } from './domain'
 
 /** Event names, as written to the audit log's action column. */
-export const METRIC_EVENTS = ['verdict_viewed', 'log_form_opened', 'log_saved', 'checkin_recorded', 'checkin_undone', 'interventions_filtered', 'first_run_step'] as const
+export const METRIC_EVENTS = ['verdict_viewed', 'log_form_opened', 'log_saved', 'log_removed', 'checkin_recorded', 'checkin_undone', 'interventions_filtered', 'first_run_step'] as const
 export type MetricEvent = (typeof METRIC_EVENTS)[number]
 
 /** Where a measured change came from (F12): the form, the form after an AI fill, or a confirmed Loopy action. */

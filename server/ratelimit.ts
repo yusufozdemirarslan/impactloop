@@ -81,9 +81,10 @@ export const aiLimited = (res: Response) => res.locals.aiLimited === true
  * - 'refuse' (Ask, the AI fill): a request over a limit gets 429 and a message on screen, before any model call.
  * - 'fallback' (a summary's wording, which has its rule-based template whenever the AI is not used): a request over a
  *   limit goes on without a model call (aiLimited), so the summary is still made, as when the AI is paused. `skip`
- *   leaves requests uncounted while no model could be called anyway (no AI configured).
+ *   leaves requests uncounted while no model could be called anyway (no AI configured), or that never call one (a
+ *   logging request's date pick, B1).
  */
-export function aiRateLimits(db: Db, cfg: Config, mode: 'refuse' | 'fallback' = 'refuse', skip?: () => boolean): RequestHandler[] {
+export function aiRateLimits(db: Db, cfg: Config, mode: 'refuse' | 'fallback' = 'refuse', skip?: (req: Request) => boolean): RequestHandler[] {
   const key = (req: Request) => userKey(req.user?.id ?? 0)
   const common = {
     standardHeaders: 'draft-8',

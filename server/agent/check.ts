@@ -17,6 +17,13 @@ export function teamsNamed(text: string) {
   return [...new Set(out)]
 }
 
+/** Team ids an asker's own words name in any letter case ("team c", "Teams cc and D"), Team C still apart from Team CC (F4's gate). */
+export function teamsSaid(text: string) {
+  const out: string[] = []
+  for (const m of text.matchAll(new RegExp(TEAM_LIST.source, 'gi'))) out.push(...teamIdsIn(m[1].toUpperCase()))
+  return [...new Set(out)]
+}
+
 /** Claims of proof or certainty. Negations are fine: results "do not prove" causation (FR-12). */
 export function overstates(text: string) {
   return /(?<!\b(?:not|never|cannot|can't|can’t|doesn't|doesn’t|don't|don’t|didn't|didn’t|no)\s+(?:yet\s+)?)\b(?:prove|proves|proof that)\b/i.test(text) || /\b(?:definitely|certainly|guarantees?|guaranteed)\b/i.test(text)

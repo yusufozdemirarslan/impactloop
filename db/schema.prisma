@@ -237,6 +237,8 @@ model Intervention {
   owner             String
   checkInWeeks      Int
   stoppedDate       String?
+  /// H3: the app date a mistaken log was removed, the day it was logged. Every read leaves the entry out; the row stays.
+  removedDate       String?
   assessedFocusItem String
   assessedOutcome   String
   assessedStartDate String

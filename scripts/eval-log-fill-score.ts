@@ -1,0 +1,48 @@
+// Scoring for npm run eval:log-fill (F20), pure so that its rules have a unit test: each field of a logging request's
+// result against data/eval/log-requests.json, one field at a time.
+import { addDays } from '../shared/dates'
+
+/** One entry of data/eval/log-requests.json. `start` is days from the set's app date, a list when the request should ask which, or "unread". */
+export interface LogRequestCase {
+  id: string
+  role: 'hrbp' | 'manager'
+  text: string
+  /** People named in the text, which no field may hold. */
+  names?: string[]
+  expect: { teamIds?: string[]; type?: string; otherName?: string | null; focusItem?: string; outcome?: string; owner?: string; checkInWeeks?: number; start?: number | number[] | 'unread' }
+}
+
+/** What the request gave (server/agent/logFill.ts logRequestFields), or null when the fill failed. */
+export type LogRequestResult = { input: Record<string, unknown>; dates: string[] } | null
+
+/** Q18's targets for the fields the owner set them for: share of requests right. */
+export const FIELD_TARGETS: Record<string, number> = { teamIds: 1, type: 0.95, start: 0.95, noCopiedName: 1 }
+
+const sameSet = (a: unknown, b: string[]) => Array.isArray(a) && a.length === b.length && b.every((x) => a.includes(x))
+
+/** Right or wrong for each field the case expects, plus noCopiedName when it names people. A failed fill gets every field wrong. */
+export function scoreLogRequest(c: LogRequestCase, got: LogRequestResult, appDate: string): Record<string, boolean> {
+  const out: Record<string, boolean> = {}
+  const input = got?.input ?? {}
+  for (const [field, want] of Object.entries(c.expect)) {
+    if (!got) out[field] = false
+    else if (field === 'teamIds') out[field] = sameSet(input.teamIds, want as string[])
+    else if (field === 'start') out[field] = want === 'unread' ? got.dates.length === 0 : sameSet(got.dates, [want as number | number[]].flat().map((d) => addDays(appDate, d)))
+    // An "Other" name is right when it holds the expected words, in any case; none expected means none kept.
+    else if (field === 'otherName') out[field] = want === null ? input.otherName === undefined : typeof input.otherName === 'string' && input.otherName.toLowerCase().includes((want as string).toLowerCase())
+    else out[field] = input[field] === want
+  }
+  if (c.names?.length) out.noCopiedName = !!got && !c.names.some((n) => JSON.stringify(input).toLowerCase().includes(n.toLowerCase()))
+  return out
+}
+
+/** Share right per field over every scored request. */
+export function fieldAccuracy(scores: Record<string, boolean>[]) {
+  const totals = new Map<string, { right: number; of: number }>()
+  for (const s of scores)
+    for (const [field, ok] of Object.entries(s)) {
+      const t = totals.get(field) ?? { right: 0, of: 0 }
+      totals.set(field, { right: t.right + (ok ? 1 : 0), of: t.of + 1 })
+    }
+  return [...totals].map(([field, t]) => ({ field, right: t.right, of: t.of, share: t.right / t.of, target: FIELD_TARGETS[field] ?? null, met: FIELD_TARGETS[field] === undefined ? null : t.right / t.of >= FIELD_TARGETS[field] }))
+}

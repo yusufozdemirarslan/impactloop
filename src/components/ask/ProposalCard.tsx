@@ -2,10 +2,12 @@ import { useEffect, useId, useRef, useState, type Ref } from 'react'
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import type { ActionPreview, ActionStatus, AnswerProposal, PendingActionDto } from '../../types'
 import { api, ApiError, dataChanged, useApi } from '../../lib/api'
+import { joinWords } from '../../lib/format'
 import { refusalOf, type Refusal } from '../../lib/refusals'
 import { useAuth } from '../layout/AuthContext'
 import { Button, KeyValue, moveFocus, TextLink } from '../ui/primitives'
 import { ErrorState, LoadingState } from '../ui/states'
+import { LogReceipt, SameForAnotherTeam, type LogSaved } from './LogReceipt'
 
 // A change Loopy offers (F2, contract section A): only Confirm saves it, on the server, and the card shows what the
 // server says. Self-contained, as RateFlag is, so a memoized answer never needs to hear about it (F18 for its keyboard
@@ -27,7 +29,7 @@ const ENDED: Partial<Record<ActionStatus, string>> = {
 const endedText = (status: ActionStatus, message: string | null) => message ?? ENDED[status] ?? 'This card expired.'
 
 type Act = 'confirm' | 'cancel' | 'undo'
-interface ActionReply {
+interface ActionReply extends Partial<LogSaved> {
   action: PendingActionDto
   message?: string | null
 }
@@ -35,6 +37,8 @@ interface ActionReply {
 export function CardAlert({
   refusal,
   form,
+  formState,
+  entry,
   onRetry,
   onAgain,
   title,
@@ -42,13 +46,19 @@ export function CardAlert({
 }: {
   refusal: Refusal
   form: string | null
+  /** The form's fields the address must not hold (F9), as on the card's Edit in the form. */
+  formState?: ActionPreview['formState']
+  /** The entry a saved log card made, which a refused removal opens when the refusal names none. */
+  entry?: string
   onRetry?: () => void
   onAgain?: () => void
   title: string
   ref?: Ref<HTMLDivElement>
 }) {
   const { message, step } = refusal
-  const link = step.action === 'open' && form
+  // An entry named by the refusal (a duplicate, one the removal rules keep) is where to go, never the form (F19).
+  const record = refusal.record ?? entry
+  const link = step.action === 'open' && (record ? `/interventions/${record}` : form)
   const again = step.action === 'again' && onAgain
   const retry = step.action === 'retry' && onRetry
   // "Try again." is said by the Try again button; with no button, as a card with nothing to go back to, a new card is the step.
@@ -59,8 +69,8 @@ export function CardAlert({
       <div className="min-w-0 flex-1">
         <p>{message}</p>
         {link ? (
-          <TextLink to={form} className={LINK_TARGET}>
-            {step.text}
+          <TextLink to={link} state={record ? undefined : formState} className={LINK_TARGET}>
+            {record ? `Open ${record}` : step.text}
           </TextLink>
         ) : again ? null : (
           sentence && <p className="mt-1">{sentence}</p>
@@ -76,14 +86,22 @@ export function CardAlert({
 }
 
 function Rows({ rows }: { rows: ActionPreview['rows'] }) {
+  // A new record (a log, B1) has nothing to change from: each row says its value alone.
+  const fresh = rows.every((r) => r.before === null)
   return (
     <dl className="mt-2 space-y-1">
       {rows.map((r) => (
         <KeyValue key={r.label} label={r.label}>
-          {r.before ?? 'Not set'}
-          <span aria-hidden> → </span>
-          <span className="sr-only"> changes to </span>
-          <span className="font-semibold">{r.after ?? 'Not set'}</span>
+          {fresh ? (
+            <span className="wrap-anywhere">{r.after}</span>
+          ) : (
+            <>
+              {r.before ?? 'Not set'}
+              <span aria-hidden> → </span>
+              <span className="sr-only"> changes to </span>
+              <span className="font-semibold">{r.after ?? 'Not set'}</span>
+            </>
+          )}
         </KeyValue>
       ))}
     </dl>
@@ -104,12 +122,27 @@ function Ended({ status, message, ref }: { status: ActionStatus; message: string
  * arriving in an answer never takes focus, since the reader may be typing. `onDismiss` goes back to whatever the card
  * replaced (A1's three answers): `keep` after a cancel or undo, when a reload may still be on its way, and not from the
  * Choose again button once it has ended. `onSettled` hears every status the card moves to, so a later mount starts from it.
+ * `onMore` hears a new card that B1's "Same for another team" made from a saved log card.
  */
-export function ProposalCard({ action: initial, takeFocus = false, onDismiss, onSettled }: { action: PendingActionDto; takeFocus?: boolean; onDismiss?: (keep: boolean) => void; onSettled?: (action: PendingActionDto) => void }) {
+export function ProposalCard({
+  action: initial,
+  takeFocus = false,
+  onDismiss,
+  onSettled,
+  onMore,
+}: {
+  action: PendingActionDto
+  takeFocus?: boolean
+  onDismiss?: (keep: boolean) => void
+  onSettled?: (action: PendingActionDto) => void
+  onMore?: (made: PendingActionDto) => void
+}) {
   const { user } = useAuth()
   const id = useId()
   const [action, setAction] = useState(initial)
   const [message, setMessage] = useState<string | null>(null)
+  // A log card's receipt: the route's reply, which Confirm passes on (B1).
+  const [saved, setSaved] = useState<LogSaved | null>(null)
   const [refusal, setRefusal] = useState<Refusal | null>(null)
   const [sending, setSending] = useState<Act | null>(null)
   const [announced, setAnnounced] = useState('')
@@ -119,8 +152,16 @@ export function ProposalCard({ action: initial, takeFocus = false, onDismiss, on
   const group = useRef<HTMLDivElement>(null)
   const alertBox = useRef<HTMLDivElement>(null)
   const ending = useRef<HTMLParagraphElement>(null)
-  const focusNext = useRef<'alert' | 'end' | null>(null)
-  const { title, question, rows, notes, form } = action.preview
+  // H3: a log's Remove this log first asks, naming every entry; Keep it (or Escape) goes back to the button.
+  const [asking, setAsking] = useState(false)
+  const removeButton = useRef<HTMLButtonElement>(null)
+  const removeConfirm = useRef<HTMLButtonElement>(null)
+  const focusNext = useRef<'alert' | 'end' | 'confirm' | 'remove' | null>(null)
+  const { title, question, rows, notes, form, formState } = action.preview
+  // A log card names its Save, and its Undo is the same-day removal (B1, H3).
+  const log = action.kind === 'log'
+  /** The entries a saved log card's removal takes back. */
+  const removing = (saved?.created ?? []).map((c) => c.id).sort()
 
   useEffect(() => {
     if (initial.status === 'pending') setAnnounced(`Card ready: ${question} ${title}. Confirm or cancel it.`)
@@ -131,8 +172,12 @@ export function ProposalCard({ action: initial, takeFocus = false, onDismiss, on
   useEffect(() => {
     const to = focusNext.current
     focusNext.current = null
-    moveFocus(to === 'alert' ? alertBox.current : to === 'end' ? ending.current : null)
-  }, [action.status, refusal])
+    moveFocus(to === 'alert' ? alertBox.current : to === 'end' ? ending.current : to === 'confirm' ? removeConfirm.current : to === 'remove' ? removeButton.current : null)
+  }, [action.status, refusal, asking])
+  const ask = (open: boolean) => {
+    setAsking(open)
+    focusNext.current = open ? 'confirm' : 'remove'
+  }
 
   // Shown as expired when its time is up; the server refuses a late Confirm either way. Timed from the server's own
   // two stamps, so a browser clock that is wrong cannot expire a card early.
@@ -190,12 +235,14 @@ export function ProposalCard({ action: initial, takeFocus = false, onDismiss, on
       if (what !== 'confirm' && onDismiss) return onDismiss(true)
       setAction(res.action)
       setMessage(res.message ?? null)
+      if (what === 'confirm' && res.created) setSaved({ created: res.created, reason: res.reason ?? null })
       focusNext.current = 'end'
     } catch (e) {
       fail(what, e)
     } finally {
       running.current = null
       setSending(null)
+      if (what === 'undo') setAsking(false)
     }
   }
 
@@ -230,31 +277,64 @@ export function ProposalCard({ action: initial, takeFocus = false, onDismiss, on
           ))}
         </ul>
       )}
-      {!pending && <Ended ref={ending} status={action.status} message={message} />}
-      {refusal && <CardAlert ref={alertBox} refusal={refusal} form={form} title={title} onRetry={() => void run(lastAct.current)} onAgain={onDismiss && (() => onDismiss(false))} />}
+      {!pending && (action.status === 'done' && saved ? <LogReceipt ref={ending} action={action} saved={saved} /> : <Ended ref={ending} status={action.status} message={message} />)}
+      {refusal && <CardAlert ref={alertBox} refusal={refusal} form={form} formState={formState} entry={saved?.created[0]?.id} title={title} onRetry={() => void run(lastAct.current)} onAgain={onDismiss && (() => onDismiss(false))} />}
       {pending && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Button size="sm" className={TARGET} onClick={() => void run('confirm')} aria-label={`Confirm: ${title}`}>
+          {/* A log's Save names what it saves (B1), wrapping where the window is narrow. */}
+          <Button size="sm" className={log ? `${TARGET} h-auto! min-h-8 py-1.5 whitespace-normal! max-sm:min-h-11` : TARGET} onClick={() => void run('confirm')} aria-label={log ? undefined : `Confirm: ${title}`}>
             {spin('confirm')}
-            Confirm
+            {log ? `Save: ${title}` : 'Confirm'}
           </Button>
           <Button variant="secondary" size="sm" className={TARGET} onClick={() => void run('cancel')} aria-label={`Cancel: ${title}`}>
             {spin('cancel')}
             Cancel
           </Button>
           {form && (
-            <TextLink to={form} className={LINK_TARGET}>
+            // F9: what the address must not hold (start, owner, interval, an "Other" name) goes in router state.
+            <TextLink to={form} state={formState} className={LINK_TARGET}>
               Edit in the form
             </TextLink>
           )}
         </div>
       )}
-      {action.status === 'done' && action.canUndo && (
-        <Button variant="ghost" size="sm" className={`mt-2 ${TARGET}`} onClick={() => void run('undo')} aria-label={`Undo: ${title}`}>
+      {action.status === 'done' && action.canUndo && asking && (
+        // H3: one confirmation names every entry, as the Log page's LoggedPanel asks.
+        <div
+          role="group"
+          aria-labelledby={`${id}-remove`}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape' || e.nativeEvent.isComposing || sending) return
+            // The confirmation's own, so the widget stays open.
+            e.preventDefault()
+            ask(false)
+          }}
+          className="mt-3 border-l-3 border-caution bg-caution-tint px-4 py-3"
+        >
+          <p id={`${id}-remove`} className="break-words text-sm font-semibold text-ink">
+            Remove {joinWords(removing)}, {title}?
+          </p>
+          <p id={`${id}-means`} className="mt-1 text-pretty text-sm text-ink">
+            {removing.length > 1 ? 'They leave' : 'It leaves'} every list and result, and a record of the removal is kept. Removal is open until the next quarter is added.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <Button ref={removeConfirm} size="sm" className={TARGET} onClick={() => void run('undo')} aria-describedby={`${id}-means`}>
+              {spin('undo')}
+              {removing.length > 1 ? `Remove ${removing.length} logs` : `Remove ${removing[0]}`}
+            </Button>
+            <Button variant="secondary" size="sm" className={TARGET} onClick={() => ask(false)} disabled={sending === 'undo'}>
+              Keep it
+            </Button>
+          </div>
+        </div>
+      )}
+      {action.status === 'done' && action.canUndo && !asking && (
+        <Button ref={removeButton} variant="ghost" size="sm" className={`mt-2 ${TARGET}`} onClick={() => (removing.length ? ask(true) : void run('undo'))} aria-label={`${log ? 'Remove this log' : 'Undo'}: ${title}`}>
           {spin('undo')}
-          Undo
+          {log ? 'Remove this log' : 'Undo'}
         </Button>
       )}
+      {log && onMore && (action.status === 'done' || action.status === 'undone') && <SameForAnotherTeam action={action} onMore={onMore} />}
       {decided && onDismiss && (
         <Button variant="secondary" size="sm" className={`mt-3 ${TARGET}`} onClick={() => onDismiss(false)} aria-label={`Choose an answer again: ${title}`}>
           Choose an answer again

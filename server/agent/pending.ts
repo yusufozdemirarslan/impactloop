@@ -83,17 +83,27 @@ function auditRow(req: Request, a: PendingAction, event: string, reversed = fals
 
 /** A rules-built tap. */
 export async function createAction(s: Services, req: Request, body: unknown): Promise<Reply> {
-  const user = userOf(req)
   const { kind: name, input } = (body ?? {}) as { kind?: unknown; input?: unknown }
   const kind = typeof name === 'string' ? ACTIONS.get(name) : undefined
   if (!kind?.fromTap) return reply(400, ACTION_TEXT.unknownKind, 'ACTION_UNKNOWN_KIND')
-  if (!kind.roles.includes(user.role)) return reply(403, ACTION_TEXT.roleCreate, 'ACTION_ROLE')
+  if (!kind.roles.includes(userOf(req).role)) return reply(403, ACTION_TEXT.roleCreate, 'ACTION_ROLE')
   const parsed = kind.input.safeParse(input)
   if (!parsed.success) return reply(400, ACTION_TEXT.badInput, 'ACTION_BAD_INPUT')
+  return insertAction(s, req, name as string, parsed.data, 'rules')
+}
+
+/**
+ * The one insert every way of making a card ends in (contract section A): the role, the kind's dry run, the cap, the row
+ * and its audit entry. `payload` has passed the kind's input schema; `gate` says where each field came from.
+ */
+export async function insertAction(s: Services, req: Request, name: string, payload: unknown, source: 'rules' | 'fill', gate?: Record<string, string>): Promise<Reply> {
+  const user = userOf(req)
+  const kind = ACTIONS.get(name)!
+  if (!kind.roles.includes(user.role)) return reply(403, ACTION_TEXT.roleCreate, 'ACTION_ROLE')
   // Read before the dry run: a reset landing between the two leaves a card that is already void, never a live stale one.
   const st = await s.data.state()
   const epoch = st.actionEpoch
-  const plan = await kind.validate(s, user, parsed.data)
+  const plan = await kind.validate(s, user, payload)
   if (!plan.ok) return { status: plan.status, body: plan.body }
   if (isDeepStrictEqual(plan.plan.before, plan.plan.after)) return reply(400, ACTION_TEXT.noChange, 'ACTION_NO_CHANGE')
   const { target, teams } = plan.about!
@@ -103,7 +113,7 @@ export async function createAction(s: Services, req: Request, body: unknown): Pr
     // One creation at a time per session, so two at once cannot both pass the count.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${owner.sessionHash}))`
     if ((await tx.pendingAction.count({ where: { sessionHash: owner.sessionHash, status: 'pending', expiresAt: { gt: now }, epoch } })) >= MAX_OPEN) return null
-    const a = await tx.pendingAction.create({ data: { ...owner, activeRole: user.role, epoch, kind: name as string, target, targetTeams: teams, payload: parsed.data as Prisma.InputJsonValue, preview: kind.preview(plan, parsed.data) as unknown as Prisma.InputJsonValue, gate: { [target]: 'tap' }, source: 'rules', expiresAt: new Date(now.getTime() + OPEN_MS) } })
+    const a = await tx.pendingAction.create({ data: { ...owner, activeRole: user.role, epoch, kind: name, target, targetTeams: teams, payload: payload as Prisma.InputJsonValue, preview: kind.preview(plan, payload, gate) as unknown as Prisma.InputJsonValue, gate: gate ?? { [target]: 'tap' }, source, expiresAt: new Date(now.getTime() + OPEN_MS) } })
     await tx.auditLog.create({ data: auditRow(req, a, 'create') })
     return a
   })
@@ -218,7 +228,8 @@ export async function confirmAction(s: Services, req: Request, id: string): Prom
     return failed ? reply(500, ACTION_TEXT.failed, 'ACTION_FAILED') : reply(500, ACTION_TEXT.unknown, 'ACTION_UNKNOWN')
   }
   const { message, extra } = await followUps(s, req, a, 'done', outcome, kind.metricDone && ((body) => kind.metricDone!(a.payload, body)))
-  return { status: 200, body: { action: toDto({ ...a, status: 'done', decidedAt: now, undo: undo as Prisma.JsonValue }, st, now), message, ...extra } }
+  const receipt = outcome.kind === 'ok' && kind.receipt ? kind.receipt(outcome.body) : {}
+  return { status: 200, body: { action: toDto({ ...a, status: 'done', decidedAt: now, undo: undo as Prisma.JsonValue }, st, now), message, ...receipt, ...extra } }
 }
 
 export async function cancelAction(s: Services, req: Request, id: string): Promise<Reply> {
@@ -271,7 +282,8 @@ export async function undoAction(s: Services, req: Request, id: string): Promise
   const outcome = await runClaimed(s, id, epoch, () => ({ status: 'undone', undoneAt }), (committed) => kind.undo!(s, user, a, { committed, epoch }))
   if (outcome.kind === 'refused') {
     await putBack('undo refused')
-    return { status: 409, body: { error: outcome.body.error, code: 'ACTION_CHANGED', nextStep: kind.nextStep } }
+    const { error, interventionId } = outcome.body
+    return { status: 409, body: { error, code: 'ACTION_CHANGED', nextStep: kind.undoNextStep ?? kind.nextStep, ...(interventionId ? { interventionId } : {}) } }
   }
   if (outcome.kind === 'threw') {
     if (outcome.rolledBack) {

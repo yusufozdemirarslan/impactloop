@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
-import { useLocation, useSearchParams } from 'react-router'
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Info, Loader2, PauseCircle, Search } from 'lucide-react'
 import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OWNERS, type MetaDto, type PreviewDto } from '../types'
 import { useAiPause } from '../lib/aiPause'
-import { api, ApiError } from '../lib/api'
-import { formatDate, plural } from '../lib/format'
-import { logPrefill } from '../lib/logLink'
+import { api, ApiError, dataChanged } from '../lib/api'
+import { formatDate, joinWords, plural } from '../lib/format'
+import { logPrefill, logStatePrefill } from '../lib/logLink'
 import { deviceKind, useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { teamGroups, type TeamGroup } from '../lib/teamGroups'
@@ -15,7 +15,7 @@ import { loggedLateNote } from '../../shared/corrections'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { describedByProps, FieldError, goToField, invalidProps, useFocusAfterRender } from '../components/ui/fields'
-import { Button, Card, Container, cx, PageHeader, RAIL_GRID, TextLink, TOGGLE_ON, useFocusHandoff } from '../components/ui/primitives'
+import { Button, Card, Container, cx, moveFocus, PageHeader, RAIL_GRID, TextLink, TOGGLE_ON, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -60,7 +60,6 @@ const legendCls = 'text-balance font-serif text-2xl font-semibold text-ink'
 
 const byName = (a: Team, b: Team) => a.name.localeCompare(b.name, 'en', { numeric: true })
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
-const joinWords = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 
 /** The summary by Save, kept to about 80 characters a line. One that holds the server's answer can take focus (`focusable`), as after a refused save. */
 function Alert({ children, focusable = false, ref }: { children: ReactNode; focusable?: boolean; ref?: Ref<HTMLParagraphElement> }) {
@@ -98,6 +97,19 @@ export default function LogInterventionPage() {
   // A save replaces the form with what was logged, whose title takes focus; Log another intervention brings the form back,
   // and its first control takes focus (A11Y-01).
   useFocusHandoff(logged !== null, { onOpen: loggedTitle, onClose: () => form.current?.querySelector<HTMLElement>('summary, input, select, textarea, button') })
+  // F9: a link bringing fields in router state while the page is open (Loopy's Edit in the form) opens the form afresh with
+  // them, once the blocker has asked about unsaved input (unsaved.tsx). The form's own clearing of that state, and a link
+  // without any, leave the form as it is.
+  const { key, state } = useLocation()
+  const [seen, setSeen] = useState(key)
+  const [formKey, setFormKey] = useState(key)
+  if (key !== seen) {
+    setSeen(key)
+    if (state != null) {
+      setFormKey(key)
+      setLogged(null)
+    }
+  }
 
   return (
     <Container>
@@ -110,7 +122,7 @@ export default function LogInterventionPage() {
       ) : logged ? (
         <LoggedPanel logged={logged} teams={teams} onAnother={() => show(null)} titleRef={loggedTitle} />
       ) : (
-        <LogForm ref={form} teams={teams} multi={user.role === 'hrbp'} onLogged={show} />
+        <LogForm key={formKey} ref={form} teams={teams} multi={user.role === 'hrbp'} onLogged={show} />
       )}
     </Container>
   )
@@ -120,7 +132,8 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
   const { meta, user, reloadMeta } = useAuth()
   const toast = useToast()
   const [params] = useSearchParams()
-  const { state: linkState } = useLocation()
+  const { state: linkState, pathname, search } = useLocation()
+  const navigate = useNavigate()
   const menu = useMemo(() => meta.menu.filter((m) => m.status === 'Active'), [meta.menu])
   const items = useMemo(() => meta.items.filter((i) => i.id !== 'Q00'), [meta.items])
   const today = meta.currentDate
@@ -135,15 +148,24 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
   // so a later change of address never overwrites what the user chose. logPrefill gets the whole menu and keeps only
   // active options itself; an "Other" name comes in the link's router state (UX-23).
   const [prefill] = useState(() => logPrefill(params, { teams, menu: meta.menu, items, outcomes: meta.outcomes, multi }, linkState))
+  // Loopy's Edit in the form also fills the start date, owner and interval (F9), kept out of the address as the name is.
+  const [opened] = useState(() => {
+    const s = logStatePrefill(linkState)
+    return { start: s.start ?? today, owner: s.owner ?? DEFAULT_OWNER, weeks: s.weeks ?? DEFAULT_WEEKS }
+  })
+  // The router state fills the form once: Back, Forward, a reload and Log another intervention find it gone (F9).
+  useEffect(() => {
+    if (linkState != null) void navigate({ pathname, search }, { replace: true, state: null, preventScrollReset: true })
+  }, [])
   const [type, setType] = useState(prefill.type)
   const [otherName, setOtherName] = useState(prefill.otherName)
   const [teamIds, setTeamIds] = useState<string[]>(prefill.teamIds)
   const [teamQuery, setTeamQuery] = useState('')
-  const [start, setStart] = useState(today)
+  const [start, setStart] = useState(opened.start)
   const [focus, setFocus] = useState(prefill.focus)
   const [outcome, setOutcome] = useState(prefill.outcome)
-  const [owner, setOwner] = useState<Owner>(DEFAULT_OWNER)
-  const [weeks, setWeeks] = useState(DEFAULT_WEEKS)
+  const [owner, setOwner] = useState<Owner>(opened.owner)
+  const [weeks, setWeeks] = useState(opened.weeks)
   const [description, setDescription] = useState('')
   const [filling, setFilling] = useState(false)
   const [fillNote, setFillNote] = useState<string | null>(null)
@@ -182,11 +204,11 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
     type !== prefill.type ||
       otherName.trim() !== prefill.otherName ||
       [...teamIds].sort().join() !== [...prefill.teamIds].sort().join() ||
-      start !== today ||
+      start !== opened.start ||
       focus !== prefill.focus ||
       outcome !== prefill.outcome ||
-      owner !== DEFAULT_OWNER ||
-      weeks !== DEFAULT_WEEKS ||
+      owner !== opened.owner ||
+      weeks !== opened.weeks ||
       description.trim() !== '',
   )
 
@@ -780,6 +802,67 @@ function LoggedPanel({ logged, teams, onAnother, titleRef }: { logged: Logged; t
   const reason = date ? null : (logged.reason ?? null)
   const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? id
   const rows = [...created].sort((a, b) => teamName(a.teamId).localeCompare(teamName(b.teamId), 'en', { numeric: true }))
+  const ids = rows.map((c) => c.id)
+  const id = useId()
+  // H3: what this save logged can be removed on the same app date, after one confirmation naming every entry
+  // (POST /interventions/remove, every rule on the server). Open pages and Loopy follow the removal (F11).
+  const [asking, setAsking] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const [removeError, setRemoveError] = useState<string | null>(null)
+  const [removed, setRemoved] = useState<string | null>(null)
+  const removeButton = useRef<HTMLButtonElement>(null)
+  const confirmButton = useRef<HTMLButtonElement>(null)
+  const removedNote = useRef<HTMLParagraphElement>(null)
+  // The control a step takes away hands focus on, once the next render has drawn where it goes (A11Y-01).
+  const focusNext = useRef<'remove' | 'confirm' | 'removed' | null>(null)
+  useEffect(() => {
+    const to = focusNext.current
+    focusNext.current = null
+    moveFocus(to === 'remove' ? removeButton.current : to === 'confirm' ? confirmButton.current : to === 'removed' ? removedNote.current : null)
+  }, [asking, removing])
+  const ask = () => {
+    setAsking(true)
+    focusNext.current = 'confirm'
+  }
+  const keep = () => {
+    if (removing) return
+    setAsking(false)
+    setRemoveError(null)
+    focusNext.current = 'remove'
+  }
+  const remove = async () => {
+    if (removing) return
+    setRemoving(true)
+    setRemoveError(null)
+    try {
+      const res = await api<{ message: string }>('/interventions/remove', { body: { ids, device: deviceKind() } })
+      setRemoved(res.message)
+      dataChanged()
+      focusNext.current = 'removed'
+    } catch (e) {
+      setRemoveError(errorText(e, 'The server could not be reached. Check your connection and try again.'))
+      focusNext.current = 'confirm'
+    } finally {
+      setRemoving(false)
+    }
+  }
+  if (removed)
+    return (
+      <Card as="div" className="max-w-3xl p-6 sm:p-8">
+        <div role="status" className="flex items-start gap-3">
+          <CheckCircle2 className="mt-1.5 h-6 w-6 shrink-0 text-brand-strong" aria-hidden />
+          <div className="min-w-0">
+            <h2 className="font-serif text-3xl leading-tight">{ids.length === 1 ? 'Log removed' : `${ids.length} logs removed`}</h2>
+            <p ref={removedNote} className="mt-1 break-words text-base text-ink-soft">
+              {removed}
+            </p>
+          </div>
+        </div>
+        <Button className="mt-6 w-full sm:w-auto" onClick={onAnother}>
+          Log another intervention
+        </Button>
+      </Card>
+    )
   return (
     <Card as="div" className="max-w-3xl p-6 sm:p-8">
       <div role="status" className="flex items-start gap-3">
@@ -815,9 +898,49 @@ function LoggedPanel({ logged, teams, onAnother, titleRef }: { logged: Logged; t
           </li>
         ))}
       </ul>
-      <Button className="mt-6 w-full sm:w-auto" onClick={onAnother}>
-        Log another intervention
-      </Button>
+      {asking && (
+        <div
+          role="group"
+          aria-labelledby={`${id}-question`}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
+            e.preventDefault()
+            keep()
+          }}
+          className="mt-6 border-l-3 border-caution bg-caution-tint px-5 py-4"
+        >
+          <p id={`${id}-question`} className="break-words text-sm font-semibold text-ink">
+            {ids.length === 1 ? `Remove ${ids[0]}, ${typeLabel} on ${teamName(rows[0].teamId)}?` : `Remove ${joinWords(ids)}, ${typeLabel} on ${joinWords(rows.map((c) => teamName(c.teamId)))}?`}
+          </p>
+          <p id={`${id}-means`} className="mt-1 max-w-xl text-pretty text-sm leading-relaxed text-ink">
+            {ids.length === 1 ? 'It leaves' : 'They leave'} every list and result, and a record of the removal is kept. Removal is open until the next quarter is added.
+          </p>
+          {removeError && (
+            <p role="alert" className="mt-3 flex items-start gap-2 border-l-3 border-danger bg-canvas px-3 py-2.5 text-sm text-danger">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              {removeError}
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap gap-3">
+            <Button ref={confirmButton} size="sm" onClick={() => void remove()} disabled={removing} aria-describedby={`${id}-means`}>
+              {removing ? 'Removing…' : ids.length === 1 ? `Remove ${ids[0]}` : `Remove ${ids.length} logs`}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={keep} disabled={removing}>
+              Keep it
+            </Button>
+          </div>
+        </div>
+      )}
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Button className="w-full sm:w-auto" onClick={onAnother}>
+          Log another intervention
+        </Button>
+        {!asking && (
+          <Button ref={removeButton} variant="secondary" className="w-full sm:w-auto" onClick={ask}>
+            {ids.length === 1 ? 'Remove this log' : 'Remove these logs'}
+          </Button>
+        )}
+      </div>
     </Card>
   )
 }

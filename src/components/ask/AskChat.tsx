@@ -1,4 +1,4 @@
-import { createContext, memo, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
+import { createContext, Fragment, memo, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { Link, useLocation } from 'react-router'
 import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, ShieldAlert, Trash2, Undo2 } from 'lucide-react'
 import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AgendaDto, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type AskProgress, type ConversationsDto, type DeletedConversationDto, type InterventionChart, type ShownAssessment } from '../../types'
@@ -21,6 +21,7 @@ import { CaveatsList, ConfidenceMeter, DiscussionQuestions, explanationSourceLab
 import { BeforeAfterChart, TrendChart, VerdictBars } from '../charts/charts'
 import { CONVERSATION_ID, QUESTION_MAX } from './address'
 import { AGENDA_ROWS, CheckInRowsProvider, InlineCheckIns, useAgendaRowCount, useCheckInRows, WithoutCheckInRows } from './CheckInRows'
+import { DESCRIBE_MIN, LogReplyView, requestLog, type LogReply } from './LogRequest'
 import { AnswerCard } from './ProposalCard'
 
 // Ask's conversation, as the Ask widget shows it (D165): the Ask page's content and behavior, moved here when Ask left the
@@ -140,6 +141,12 @@ export function AskChat({
   const [superseded, setSuperseded] = useState<AskHistoryDto | undefined>(undefined)
 
   const [turns, setTurns] = useState<AnswerDto[]>([])
+  // B1: the box sends a description to the no-store AI fill instead of a question, until a card or a date question comes
+  // back. Its turns are local, never stored: each sits after the turn that was newest when it was sent (`after`, 0 for
+  // none), with a negative key of its own, and goes with the conversation on screen.
+  const [logging, setLogging] = useState(false)
+  const [logTurns, setLogTurns] = useState<{ key: number; after: number; text: string; reply: LogReply }[]>([])
+  const logKeys = useRef(0)
   // The answer on its way (S3): the step it has reached and, once the code check has passed, the rules-built card.
   const [pending, setPending] = useState<{ step: string; card: AnswerDto | null } | null>(null)
   // A question handed over in a link (?q=, from Home's Start here card) is typed in for the asker, never sent.
@@ -158,7 +165,8 @@ export function AskChat({
   const suggestionsOff = pauseReason === 'limit' || pauseReason === 'day'
   // A question too short to send keeps its message under the box until it is long enough, or until a question is sent.
   const [shortChecked, setShortChecked] = useState(false)
-  const tooShort = shortChecked && draft.trim().length < QUESTION_MIN
+  const shortest = logging ? DESCRIBE_MIN : QUESTION_MIN
+  const tooShort = shortChecked && draft.trim().length < shortest
   const focusAfterRender = useFocusAfterRender()
   const [latestId, setLatestId] = useState<number | null>(null)
   const boxRef = useRef<HTMLTextAreaElement>(null)
@@ -368,6 +376,7 @@ export function AskChat({
     // would leave its answer nowhere.
     if (busy || (deleting && confirming === current.current) || question.length < QUESTION_MIN) return
     setShortChecked(false)
+    setLogging(false)
     setDraft(question)
     setBusy(true)
     setError(null)
@@ -412,6 +421,44 @@ export function AskChat({
     }
   }
 
+  /**
+   * B1: a description goes to the no-store AI fill (POST /api/ask/log-request), never to Ask, and its reply becomes a
+   * local turn. A refusal keeps the box logging, so the description can be put another way.
+   */
+  const describe = async (text: string) => {
+    const sentence = text.trim()
+    if (busy || sentence.length < DESCRIBE_MIN) return
+    setShortChecked(false)
+    setDraft(sentence)
+    setBusy(true)
+    setError(null)
+    setPaused(null)
+    const sent = switches.current
+    const after = thread[thread.length - 1]?.id ?? 0
+    const reply = await requestLog({ text: sentence })
+    setBusy(false)
+    if (switches.current !== sent || closed.current) return
+    setDraft((d) => (d === sentence ? '' : d))
+    const key = -++logKeys.current
+    setLogTurns((l) => [...l, { key, after, text: sentence, reply }])
+    if (reply.kind !== 'refused') setLogging(false)
+    setLatestId(key)
+    onAnswer()
+  }
+  /** The "Log an intervention" starter: the box takes descriptions, and focus. Back to questions undoes it. */
+  const startLogging = () => {
+    setLogging(true)
+    setShortChecked(false)
+    boxRef.current?.focus({ preventScroll: true })
+    showNewest()
+  }
+  const stopLogging = () => {
+    setLogging(false)
+    setShortChecked(false)
+    // The button goes with the mode, so focus goes to the box it was about.
+    boxRef.current?.focus({ preventScroll: true })
+  }
+
   // The latest ask(), for A1's Ask again, reached through the check-in rows' context so an answer's memo holds (UX-16).
   const askRef = useRef(ask)
   askRef.current = ask
@@ -426,6 +473,7 @@ export function AskChat({
     setSuperseded(history.data)
     current.current = id
     setTurns([])
+    setLogTurns([])
     setConversationId(id)
     setOpened(id)
     setLatestId(null)
@@ -441,6 +489,7 @@ export function AskChat({
     scrollFor.current = null
     current.current = null
     setTurns([])
+    setLogTurns([])
     setConversationId(null)
     setOpened(null)
     setLatestId(null)
@@ -629,12 +678,12 @@ export function AskChat({
   const askDraft = () => {
     const length = draft.trim().length
     if (busy || !length) return
-    if (length < QUESTION_MIN) {
+    if (length < shortest) {
       setShortChecked(true)
       focusAfterRender(() => boxRef.current)
       return
     }
-    void ask(draft)
+    void (logging ? describe(draft) : ask(draft))
   }
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -655,6 +704,13 @@ export function AskChat({
   const [showAllAttention, setShowAllAttention] = useState(false)
   const starters = (asChat: boolean) => (
     <>
+      {user.screens.includes('log') && (
+        <div className={asChat ? undefined : 'mb-8'}>
+          <Button variant="secondary" size="sm" onClick={startLogging} disabled={busy}>
+            <Plus className="h-4 w-4" aria-hidden /> Log an intervention
+          </Button>
+        </div>
+      )}
       <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} chat={asChat} off={suggestionsOff} />
       <Agenda state={agenda} chat={asChat} shown={asChat === chat} open={agendaOpen} onOpen={setAgendaOpen} showAll={showAllAttention} onShowAll={setShowAllAttention} />
       <Conversations state={conversations} openId={conversationId} busy={busy} chat={asChat} showAll={showAllConversations} onShowAll={setShowAllConversations} deletion={deletion} />
@@ -663,6 +719,19 @@ export function AskChat({
   // A1's live rows load once an answer shows a result card, or once the agenda lets a manager answer check-ins here (C1),
   // due ones or not, so the list stays live after the last one is recorded.
   const needRows = thread.some((t) => !t.retracted && !!t.verdicts?.length) || !!agenda.data?.answerInLoopy
+  // B1's local turns, each after the turn it followed; one whose turn is no longer shown goes at the end.
+  const shownIds = new Set(thread.map((t) => t.id))
+  const logsAfter = (after: number | 'end') =>
+    logTurns
+      .filter((l) => (after === 'end' ? l.after !== 0 && !shownIds.has(l.after) : l.after === after))
+      .map((l) => (
+        <article key={l.key} ref={l.key === latestId ? latestRef : undefined} className="space-y-4 @max-[40rem]/ask:space-y-3">
+          <UserBubble text={l.text} />
+          <AgentBubble>
+            <LogReplyView reply={l.reply} />
+          </AgentBubble>
+        </article>
+      ))
   // The expanded view reads title, conversation and question box, then suggested questions and earlier conversations, so
   // in a narrow view the box comes first and reading and Tab order follow the screen (R-06, R-13); on a wide one the grid
   // puts the title and, under it, the suggestions in the left column, staying in view while the conversation scrolls.
@@ -717,12 +786,17 @@ export function AskChat({
               Answers your current role cannot see are not shown here.
             </p>
           )}
+          {logsAfter(0)}
           {thread.map((t) => (
-            <article key={t.id} ref={t.id === latestId ? latestRef : undefined} className="space-y-4 @max-[40rem]/ask:space-y-3">
-              <UserBubble text={t.question} />
-              <AgentBubble>{t.retracted ? <RetractedNotice onAskAgain={() => void ask(t.question)} busy={busy} /> : <AnswerView answer={t} />}</AgentBubble>
-            </article>
+            <Fragment key={t.id}>
+              <article ref={t.id === latestId ? latestRef : undefined} className="space-y-4 @max-[40rem]/ask:space-y-3">
+                <UserBubble text={t.question} />
+                <AgentBubble>{t.retracted ? <RetractedNotice onAskAgain={() => void ask(t.question)} busy={busy} /> : <AnswerView answer={t} />}</AgentBubble>
+              </article>
+              {logsAfter(t.id)}
+            </Fragment>
           ))}
+          {logsAfter('end')}
           {/* An article, as the turns are: showNewest and the widget's scroll anchor find the newest one by that tag. */}
           {pending && (
             <article className="space-y-4 @max-[40rem]/ask:space-y-3">
@@ -757,8 +831,19 @@ export function AskChat({
           onSubmit={submit}
           className={cx('sticky bottom-0 z-10 border-t border-line bg-canvas print:static', chat ? cx('py-3', compact ? 'mt-auto -mx-4 px-4' : '-mx-6 px-6') : 'py-4 @min-[40rem]/ask:pl-15')}
         >
+          {/* B1's logging mode says itself, before anything is sent, and the way back. */}
+          {logging && (
+            <div className="mb-2 flex items-start justify-between gap-3">
+              <p id="ask-logging" className="max-w-md text-pretty text-xs leading-snug text-ink-soft">
+                <span className="font-semibold text-ink">Logging an intervention.</span> Say the team, what it is and when it starts. Your description fills the fields once and is not stored.
+              </p>
+              <Button variant="ghost" size="sm" className="-mr-3 -mt-1.5 shrink-0" onClick={stopLogging}>
+                Back to questions
+              </Button>
+            </div>
+          )}
           <label htmlFor="ask-question" className="sr-only">
-            Your question
+            {logging ? 'Your description' : 'Your question'}
           </label>
           {/* Gallup's field, with the focus ring drawn around the whole field instead of the bare textarea; its rule is red
               while the question is too short. */}
@@ -773,9 +858,9 @@ export function AskChat({
               rows={1}
               maxLength={QUESTION_MAX}
               enterKeyHint="send"
-              placeholder={awaitingClarification ? 'Answer the question above' : 'Ask about an intervention, a team, or the playbook'}
+              placeholder={logging ? 'The team, the intervention and its start' : awaitingClarification ? 'Answer the question above' : 'Ask about an intervention, a team, or the playbook'}
               aria-invalid={tooShort || undefined}
-              aria-describedby={tooShort ? `${SHORT_ID} ask-hint` : 'ask-hint'}
+              aria-describedby={cx(tooShort && SHORT_ID, logging && 'ask-logging', 'ask-hint')}
               className={cx(
                 'field-sizing-content min-w-0 flex-1 resize-none bg-transparent text-ink outline-none placeholder:text-muted',
                 // Chat text in the small window, which only computers open; the full screen keeps 16 px, so iOS does not
@@ -795,7 +880,7 @@ export function AskChat({
             >
               {/* While Loopy answers, the spinner alone shows (D174), over the word it hides, so the button keeps its width;
                   its name says what is happening. */}
-              <span className={busy ? 'invisible' : undefined}>Ask</span>
+              <span className={busy ? 'invisible' : undefined}>{logging ? 'Send' : 'Ask'}</span>
               {busy && (
                 <>
                   <Loader2 className={cx('absolute inset-0 m-auto animate-spin', compact ? 'h-3.5 w-3.5' : 'h-4 w-4')} aria-hidden />
@@ -804,10 +889,10 @@ export function AskChat({
               )}
             </button>
           </div>
-          <FieldError prefix="ask" field="question" message={tooShort ? `Ask a question of at least ${QUESTION_MIN} characters.` : null} alert />
+          <FieldError prefix="ask" field="question" message={!tooShort ? null : logging ? 'Describe the intervention in a sentence or two.' : `Ask a question of at least ${QUESTION_MIN} characters.`} alert />
           {/* A keyboard's instruction, so it follows the device (a computer), not the widget's width. */}
           <p id="ask-hint" className={cx('hidden text-xs text-muted sm:block', chat ? 'mt-1.5' : 'mt-2')}>
-            Enter to ask · Shift+Enter for a new line
+            Enter to {logging ? 'send' : 'ask'} · Shift+Enter for a new line
           </p>
         </form>
         <p className="sr-only" aria-live="polite">

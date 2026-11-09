@@ -77,7 +77,7 @@ export function adminRoutes(s: Services) {
       quarters: loaded.map((q) => ({ id: q.id, label: q.label })),
       next: await nextPreparedQuarter(s),
       loads: loads.map((l) => ({ ...l, checks: JSON.parse(l.checks) })),
-      counts: { teams: await s.db.team.count(), weeks: await s.db.teamWeek.count(), interventions: await s.db.intervention.count(), users: await s.db.user.count() },
+      counts: { teams: await s.db.team.count(), weeks: await s.db.teamWeek.count(), interventions: await s.db.intervention.count({ where: { removedDate: null } }), users: await s.db.user.count() },
       ai: s.llm instanceof MeteredLlm ? await s.llm.status() : null,
     })
   })

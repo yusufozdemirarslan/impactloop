@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Router, type Response } from 'express'
 import { quarterById } from '../../shared/calendar'
-import { addDays } from '../../shared/dates'
+import { addDays, formatDate } from '../../shared/dates'
 import { OUTCOMES, REVIEW_QUESTIONS, SYNTHETIC_NOTICE, isItem, type MeasureId } from '../../shared/domain'
 import type { CheckInsDto } from '../../shared/api'
 import type { Assessment, InterventionChart } from '../../shared/types'
@@ -114,11 +114,15 @@ export async function dueCheckIns(s: Services, user: AuthUser): Promise<CheckIns
   }
 }
 
-/** Loads an intervention the user may see, or refuses 404/403. */
+/** What a removed entry's address says (H3): one plain line, and no page. */
+export const removedText = (id: string, date: string) => `${id} was removed on ${formatDate(date)}, the day it was logged.`
+
+/** Loads an intervention the user may see, or refuses 404/403; a removed one (H3) is no intervention. */
 export async function findScopedIntervention(s: Services, user: AuthUser, id: string) {
   const iv = await s.db.intervention.findUnique({ where: { id } })
   if (!iv) return refuse(404, 'No intervention with that id.')
   if (!(await teamInScope(s, user, iv.teamId))) return refuse(403, 'This intervention is outside your teams.')
+  if (iv.removedDate) return refuse(404, removedText(iv.id, iv.removedDate))
   return { ok: true as const, iv }
 }
 
@@ -150,8 +154,8 @@ async function visibleNotices(s: Services, user: AuthUser) {
   const conversations = [...new Set(all.flatMap((n) => askOf(n)?.conversationId ?? []))]
   if (!ids.length && !conversations.length) return all.slice(0, 30)
   const scope = await s.scope(user)
-  // An intervention removed by a reset has no team, so its notice is not listed either.
-  const teamOf = new Map((ids.length ? await s.db.intervention.findMany({ where: { id: { in: ids } }, select: { id: true, teamId: true } }) : []).map((x) => [x.id, x.teamId]))
+  // An intervention a reset deleted, or one removed the day it was logged (H3), has no team, so its notice is not listed either.
+  const teamOf = new Map((ids.length ? await s.db.intervention.findMany({ where: { id: { in: ids }, removedDate: null }, select: { id: true, teamId: true } }) : []).map((x) => [x.id, x.teamId]))
   // A review outcome quotes the question and the reviewer's note, so it follows Ask's own check (R-13): it shows only
   // while the active role may reopen the turn, or, for a notice from before notices named their turn, every turn of
   // its conversation. A turn that no longer exists, or whose conversation the asker deleted (D171), hides its notice.

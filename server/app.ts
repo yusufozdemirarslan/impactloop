@@ -238,6 +238,8 @@ export async function createApp(opts: AppOptions) {
         const iv = await db.intervention.findUnique({ where: { id: ivId } })
         if (!iv) return page(res, req.originalUrl, 404)
         if (!(await inScope(iv.teamId))) return page(res, req.originalUrl, 403)
+        // Removed the day it was logged (H3): no page, and the API's 404 says so in one line.
+        if (iv.removedDate) return page(res, req.originalUrl, 404)
       }
       return page(res, req.originalUrl)
     } catch (e) {

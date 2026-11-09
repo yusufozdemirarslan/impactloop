@@ -32,6 +32,8 @@ const STEPS: Record<string, NextStep> = {
 export interface Refusal {
   message: string
   step: NextStep
+  /** The entry the refusal names (a duplicate, or one the removal rules keep), which the step opens instead of the form (F19). */
+  record?: string
 }
 
 /** The server's sentence with the step taken out, where the sentence already ends with it. */
@@ -46,7 +48,9 @@ export function refusalOf(e: unknown, role: Role): Refusal {
   // A service's refusal at Confirm has already failed the row; any other 403 left it as it was.
   if (e.status === 403) return { message: e.message, step: { text: `An ${ROLE_LABELS.hrbp} or ${ROLE_LABELS.manager.toLowerCase()} who covers this team can act on it.`, action: null, ended: code === 'ACTION_REFUSED' ? 'failed' : undefined } }
   const step = STEPS[code] ?? (e.status >= 500 ? { text: 'Wait a moment, then try again.', action: 'retry' as const } : { text: 'Open the record to see it as it is now.', action: 'open' as const })
-  // The kind's own sentence, when the server sends one, is the better link text.
-  const named = kindStep ? { ...step, text: kindStep, action: 'open' as const } : step
-  return { message: said(e.message, named), step: named }
+  // The kind's own sentence, when the server sends one, is the better link text. It comes with a service's refusal, which
+  // fails a card at Confirm whatever its code (a log's DUPLICATE or OPTION_INACTIVE too), so Save is never offered again.
+  const named = kindStep ? { ...step, text: kindStep, action: 'open' as const, ended: step.ended ?? ('failed' as const) } : step
+  const record = typeof e.body.interventionId === 'string' ? e.body.interventionId : undefined
+  return { message: said(e.message, named), step: named, ...(record ? { record } : {}) }
 }

@@ -29,6 +29,9 @@ export const quarterLabel = (id: string) => id.replace(/^(\d{4})Q(\d)$/, 'Q$2 $1
 /** "1 team", "3 teams"; pass the plural when it is not the word plus "s". */
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
+/** "A", "A and B", "A, B and C". */
+export const joinWords = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+
 /**
  * A timestamp's day, short ("Oct 26, 2026"); empty when there is none. Its UTC day is the app day: the timestamps the
  * screens show are stamped on the app's clock (server/services/clock.ts, UX-04). Test reports keep the real clock, so

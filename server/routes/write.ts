@@ -3,7 +3,7 @@
 // so a confirmed Loopy action runs the same checks and writes as its route; the route adds only what needs the request.
 import { Router } from 'express'
 import { z } from 'zod'
-import type { Prisma } from '../../generated/prisma/client'
+import type { Intervention, Prisma } from '../../generated/prisma/client'
 import type { PreviewDto } from '../../shared/api'
 import { quarterById } from '../../shared/calendar'
 import { lockNote } from '../../shared/corrections'
@@ -13,7 +13,7 @@ import { requireRole, type AuthUser } from '../auth'
 import { isLate } from '../analysis/checkins'
 import { combineVerdictDates, finalVerdictDate, NO_VERDICT_DATE, planQuarters, requiredAfter, typeLabel } from '../analysis/engine'
 import type { RawIntervention } from '../analysis/types'
-import type { Services } from '../services'
+import type { NoticeKind, Services } from '../services'
 import { userOf } from '../services'
 import { onAppDate } from '../services/clock'
 import { changeSession, deviceOf, recordMetric } from '../services/metrics'
@@ -30,7 +30,8 @@ const otherName = z
   .max(60, 'Keep the "Other" name under 60 characters.')
   .regex(OTHER_NAME_PATTERN, 'Use letters, numbers and simple punctuation only.')
 
-const logSchema = z.object({
+/** The Log form's fields, as POST /interventions checks them; a log Loopy fills is checked by the same schema (B1). */
+export const logSchema = z.object({
   teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).min(1).max(MAX_LOG_TEAMS),
   type: z.string().min(1).max(60),
   otherName: otherName.optional(),
@@ -126,7 +127,7 @@ type Plan = { teamIds: string[]; type: string; otherName?: string | null; startD
  */
 async function findDuplicate(db: Prisma.TransactionClient, b: Plan) {
   const nameKey = (n: string | null | undefined) => (n ?? '').toLowerCase().replace(/ +/g, ' ')
-  const candidates = await db.intervention.findMany({ where: { teamId: { in: b.teamIds }, type: b.type, startDate: b.startDate, focusItem: b.focusItem, outcome: b.outcome, stoppedDate: null }, orderBy: [{ teamId: 'asc' }, { id: 'asc' }] })
+  const candidates = await db.intervention.findMany({ where: { teamId: { in: b.teamIds }, type: b.type, startDate: b.startDate, focusItem: b.focusItem, outcome: b.outcome, stoppedDate: null, removedDate: null }, orderBy: [{ teamId: 'asc' }, { id: 'asc' }] })
   return candidates.find((x) => b.type !== 'Other' || nameKey(x.otherName) === nameKey(b.otherName)) ?? null
 }
 
@@ -202,7 +203,8 @@ export async function logIntervention(s: Services, user: AuthUser, input: unknow
       throw e
     }
   }
-  if (!created) return planned({}, { ...b, dues })
+  // A Loopy card names the option's definition of done, as read here (contract section A: the registry reads no table).
+  if (!created) return planned({}, { ...b, dues, definitionOfDone: b.type === 'Other' ? null : (menu?.definitionOfDone ?? null) })
   const entries = created
   const undo = { ids: entries.map((c) => c.id), loggedDate: st.currentDate }
   await opts.committed?.(undo)
@@ -559,65 +561,137 @@ export async function editMenuOption(s: Services, user: AuthUser, id: number, in
   return { ok: true as const, status: 200, body: m, undo }
 }
 
+const previewBody = z.object({
+  startDate: z.string().refine(isIsoDate),
+  focusItem,
+  outcome: outcome.optional(),
+  teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).max(MAX_LOG_TEAMS).optional(),
+  // H1: with the type (and an Other entry's name), the save's own duplicate match runs before Save.
+  type: z.string().min(1).max(60).optional(),
+  otherName: z.string().max(60).optional(),
+})
+
+/** What a log of this plan would get (FR-02, F13, H1): the Log form's preview and Loopy's log card read the same one. */
+export async function previewLog(s: Services, user: AuthUser, body: z.infer<typeof previewBody>): Promise<PreviewDto> {
+  const { startDate, focusItem: focus } = body
+  const st = await s.data.state()
+  const loaded = new Set((await s.db.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
+  const plan = planQuarters(startDate, loaded)
+  const engine = await s.data.engine()
+  const scope = await s.scope(user)
+  const chosen = (body.teamIds ?? []).filter((t) => scope.teamIds.has(t) && engine.teams.has(t))
+  // With teams chosen, each is assessed as its saved entry will be, logged today (Engine.verdictDate), so the preview
+  // promises only a date the entries get, and says why when none does (B03). Until the outcome is chosen, the focus
+  // item stands in for it. With no team, the calendar gives the date, unless the start is too long ago.
+  const entry = (teamId: string) => previewIntervention(teamId, focus, body.outcome ?? focus, startDate, st.currentDate)
+  const perTeam = chosen
+    .map((teamId) => {
+      const iv = entry(teamId)
+      const d = engine.verdictDate(iv, engine.assessHypothetical(iv, []))
+      return { teamId, teamName: engine.teams.get(teamId)!.name, earliestVerdictDate: d.date, reason: d.reason, flags: engine.predictedFlags(iv).filter((f) => f !== d.reason) }
+    })
+    .sort((a, b) => a.teamName.localeCompare(b.teamName, 'en', { numeric: true }))
+  const { date, reason } = chosen.length
+    ? combineVerdictDates(perTeam.map((t) => ({ date: t.earliestVerdictDate, reason: t.reason })))
+    : daysBetween(startDate, st.currentDate) > LOG_LIMIT_DAYS
+      ? { date: null, reason: NO_VERDICT_DATE.late }
+      : { date: earliestVerdictDate(startDate, focus, loaded), reason: null }
+  // What the rules will flag (F13): once for what every chosen team shares, then each team's own, by team name; first, a
+  // running entry the save would refuse as the same plan, in the save's words (H1).
+  const { type, otherName } = body
+  const same = type && body.outcome && chosen.length ? await findDuplicate(s.db, { teamIds: chosen, type, otherName, startDate, focusItem: focus, outcome: body.outcome }) : null
+  const warnings = [
+    ...(same ? [duplicateText(same.teamId, startDate, same.id)] : []),
+    ...(perTeam.length ? perTeam[0].flags.filter((f) => perTeam.every((t) => t.flags.includes(f))) : engine.predictedFlags(entry(''))),
+  ]
+  return {
+    reason,
+    baseline: plan.baseline.map((q) => quarterById(q)!.label),
+    skipped: plan.skipped.map((q) => quarterById(q)!.label),
+    firstAfter: plan.allAfter[0] ? quarterById(plan.allAfter[0])!.label : null,
+    earliestVerdictDate: date,
+    finalVerdictDate: finalVerdictDate(plan) ?? null,
+    currentDate: st.currentDate,
+    warnings,
+    teams: perTeam.map(({ flags, ...t }) => ({ ...t, warnings: flags.filter((f) => !warnings.includes(f)) })),
+  }
+}
+
+/** H3's refusals (new copy, decisions.md S5a). */
+export const REMOVE_TEXT = {
+  choose: 'Choose the entries to remove.',
+  original: 'Entries from the original data cannot be removed.',
+  notYours: 'Only the person who logged this entry can remove it.',
+  stopped: 'A stopped intervention cannot be removed.',
+  recorded: 'This entry has a recorded check-in, so it can no longer be removed.',
+  changedSince: 'This entry was changed after it was logged, so it can no longer be removed.',
+  changed: 'This entry changed meanwhile. Reload the page to see it as it is now.',
+  notToday: (today: string) => `Only entries logged on the current date (${formatDate(today)}) can be removed.`,
+}
+
+/**
+ * Same-day removal of a mistaken log (H3): entries this user logged in ImpactLoop on the current app date, not
+ * stopped, with no recorded check-in and no change row (contract section A), so no verdict, playbook or summary rests on them (D27).
+ * All or none, in one conditional transaction: the entries are marked removed (never deleted), their open check-ins
+ * deleted, a "remove" step joins each history, and the "logged" notices make way for a short removal notice. Every read
+ * then leaves the entries out (services/data.ts, findScopedIntervention, the page guard, notices, counts, the duplicate
+ * match); new ids still count them, so an id is never used twice.
+ */
+export async function removeLoggedIntervention(s: Services, user: AuthUser, input: unknown, opts: WriteOpts<null> = {}) {
+  const parsed = z.object({ ids: z.array(z.string().regex(/^IL-\d+$/)).min(1).max(MAX_LOG_TEAMS) }).safeParse(input)
+  if (!parsed.success) return refuse(400, REMOVE_TEXT.choose)
+  const ids = [...new Set(parsed.data.ids)].sort()
+  const st = await s.data.state()
+  const today = st.currentDate
+  const entries: Intervention[] = []
+  for (const id of ids) {
+    const found = await findScopedIntervention(s, user, id)
+    if (!found.ok) return found
+    const { iv } = found
+    const no = (error: string) => refuse(409, error, { interventionId: id })
+    if (!iv.loggedDuringUse) return no(REMOVE_TEXT.original)
+    if (iv.loggedById !== user.id) return no(REMOVE_TEXT.notYours)
+    if (iv.loggedDate !== today) return no(REMOVE_TEXT.notToday(today))
+    if (iv.stoppedDate) return no(REMOVE_TEXT.stopped)
+    if (await s.db.checkIn.count({ where: { interventionId: id, recordedDate: { not: null } } })) return no(REMOVE_TEXT.recorded)
+    if (await s.db.interventionChange.count({ where: { interventionId: id } })) return no(REMOVE_TEXT.changedSince)
+    entries.push(iv)
+  }
+  if (opts.dryRun) return planned({ removedDate: null }, { removedDate: today })
+  const label = (iv: Intervention) => (iv.type === 'Other' ? `Other: ${iv.otherName}` : iv.type)
+  const notices: Prisma.NotificationCreateManyInput[] = []
+  for (const iv of entries) for (const userId of (await s.teamAudience(iv.teamId)).filter((id) => id !== user.id)) notices.push({ userId, kind: 'logged' satisfies NoticeKind, text: `${label(iv)}, logged for Team ${iv.teamId} on ${formatDate(today)}, was removed.`, link: null, createdAt: onAppDate(today) })
+  try {
+    await s.db.$transaction(async (tx) => {
+      // The open check-ins go first: the delete waits for a recording in flight and then skips it, so the check below,
+      // a statement later, sees it committed. A recording that comes after finds no open check-in.
+      await tx.checkIn.deleteMany({ where: { interventionId: { in: ids }, recordedDate: null } })
+      // Every check above again, in the write itself: a stop, check-in or change landing since the reads wins.
+      const where = { id: { in: ids }, removedDate: null, stoppedDate: null, loggedDuringUse: true, loggedById: user.id, loggedDate: today, checkIns: { none: { recordedDate: { not: null } } }, changes: { none: {} } }
+      if ((await tx.intervention.updateMany({ where, data: { removedDate: today } })).count !== ids.length) throw new AlreadyStopped()
+      await tx.interventionChange.createMany({ data: ids.map((interventionId) => ({ interventionId, changedById: user.id, kind: 'remove', field: 'removedDate', oldValue: null, newValue: today, affectsAssessment: true, changedAt: onAppDate(today) })) })
+      await tx.notification.deleteMany({ where: { kind: 'logged', link: { in: ids.map((id) => `/interventions/${id}`) } } })
+      await tx.notification.createMany({ data: notices })
+      await s.data.bump(tx, opts.epoch)
+    })
+  } catch (e) {
+    if (e instanceof AlreadyStopped) return refuse(409, REMOVE_TEXT.changed)
+    throw e
+  }
+  await opts.committed?.(null)
+  for (const iv of entries) await s.audit(user.id, 'remove intervention', iv.id, { teamId: iv.teamId, type: iv.type })
+  const list = entries.map((iv) => `${iv.id} (${label(iv)}, Team ${iv.teamId})`).join(', ')
+  return { ok: true as const, status: 200, body: { removed: ids, message: `Removed: ${list}. ${ids.length === 1 ? 'It no longer counts' : 'They no longer count'}, and a record of the removal is kept.` }, undo: null }
+}
+
 export function writeRoutes(s: Services) {
   const r = Router()
   const work = requireRole('hrbp', 'manager')
 
   r.post('/interventions/preview', work, async (req, res) => {
-    const parsed = z
-      .object({
-        startDate: z.string().refine(isIsoDate),
-        focusItem,
-        outcome: outcome.optional(),
-        teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).max(MAX_LOG_TEAMS).optional(),
-        // H1: with the type (and an Other entry's name), the save's own duplicate match runs before Save.
-        type: z.string().min(1).max(60).optional(),
-        otherName: z.string().max(60).optional(),
-      })
-      .safeParse(req.body)
+    const parsed = previewBody.safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: 'Choose a start date and a focus item.' })
-    const { startDate, focusItem: focus } = parsed.data
-    const st = await s.data.state()
-    const loaded = new Set((await s.db.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
-    const plan = planQuarters(startDate, loaded)
-    const engine = await s.data.engine()
-    const scope = await s.scope(userOf(req))
-    const chosen = (parsed.data.teamIds ?? []).filter((t) => scope.teamIds.has(t) && engine.teams.has(t))
-    // With teams chosen, each is assessed as its saved entry will be, logged today (Engine.verdictDate), so the preview
-    // promises only a date the entries get, and says why when none does (B03). Until the outcome is chosen, the focus
-    // item stands in for it. With no team, the calendar gives the date, unless the start is too long ago.
-    const entry = (teamId: string) => previewIntervention(teamId, focus, parsed.data.outcome ?? focus, startDate, st.currentDate)
-    const perTeam = chosen
-      .map((teamId) => {
-        const iv = entry(teamId)
-        const d = engine.verdictDate(iv, engine.assessHypothetical(iv, []))
-        return { teamId, teamName: engine.teams.get(teamId)!.name, earliestVerdictDate: d.date, reason: d.reason, flags: engine.predictedFlags(iv).filter((f) => f !== d.reason) }
-      })
-      .sort((a, b) => a.teamName.localeCompare(b.teamName, 'en', { numeric: true }))
-    const { date, reason } = chosen.length
-      ? combineVerdictDates(perTeam.map((t) => ({ date: t.earliestVerdictDate, reason: t.reason })))
-      : daysBetween(startDate, st.currentDate) > LOG_LIMIT_DAYS
-        ? { date: null, reason: NO_VERDICT_DATE.late }
-        : { date: earliestVerdictDate(startDate, focus, loaded), reason: null }
-    // What the rules will flag (F13): once for what every chosen team shares, then each team's own, by team name; first, a
-    // running entry the save would refuse as the same plan, in the save's words (H1).
-    const { type, otherName } = parsed.data
-    const same = type && parsed.data.outcome && chosen.length ? await findDuplicate(s.db, { teamIds: chosen, type, otherName, startDate, focusItem: focus, outcome: parsed.data.outcome }) : null
-    const warnings = [
-      ...(same ? [duplicateText(same.teamId, startDate, same.id)] : []),
-      ...(perTeam.length ? perTeam[0].flags.filter((f) => perTeam.every((t) => t.flags.includes(f))) : engine.predictedFlags(entry(''))),
-    ]
-    res.json({
-      reason,
-      baseline: plan.baseline.map((q) => quarterById(q)!.label),
-      skipped: plan.skipped.map((q) => quarterById(q)!.label),
-      firstAfter: plan.allAfter[0] ? quarterById(plan.allAfter[0])!.label : null,
-      earliestVerdictDate: date,
-      finalVerdictDate: finalVerdictDate(plan) ?? null,
-      currentDate: st.currentDate,
-      warnings,
-      teams: perTeam.map(({ flags, ...t }) => ({ ...t, warnings: flags.filter((f) => !warnings.includes(f)) })),
-    } satisfies PreviewDto)
+    res.json(await previewLog(s, userOf(req), parsed.data))
   })
 
   r.post('/interventions', work, async (req, res) => {
@@ -630,6 +704,13 @@ export function writeRoutes(s: Services) {
     await changeSession(req, () => {
       delete req.session.logForm
     })
+    res.status(result.status).json(result.body)
+  })
+
+  r.post('/interventions/remove', work, async (req, res) => {
+    const result = await removeLoggedIntervention(s, userOf(req), req.body)
+    if (!result.ok || 'plan' in result) return void res.status(result.status).json(result.body)
+    await recordMetric(s, req, 'log_removed', { teamCount: result.body.removed.length, device: deviceOf(req.body?.device), source: 'form' })
     res.status(result.status).json(result.body)
   })
 

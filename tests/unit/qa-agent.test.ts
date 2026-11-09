@@ -4,8 +4,8 @@
 // direction note once (govern-10), and the after quarters a result uses (home-5).
 import { describe, expect, it } from 'vitest'
 import { answerFacts, answersYesOrNo, checkExplanation, collectNumbers, directionProblems, labelsNamed, startedInQuarter, startedInQuarterNote, withoutLineLabels, YES_OR_NO } from '../../server/agent/check'
-import { directionFails, directionNotes, LIMITED_ENDED_NOTE, LIMITED_NOTE, moded, PAUSED_ENDED_NOTE, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, rechecked, RULE_BASED_NOTE, withModes, type StoredAnswer } from '../../server/agent/history'
-import { PROMPT_VERSION, systemPrompt } from '../../server/agent/prompt'
+import { directionFails, directionNotes, LIMITED_ENDED_NOTE, LIMITED_NOTE, moded, PAUSED_ENDED_NOTE, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, rechecked, RULE_BASED_NOTE, ruleBasedExplanation, withModes, type StoredAnswer } from '../../server/agent/history'
+import { FIXED_PROMPT, PROMPT_VERSION, requestContext } from '../../server/agent/prompt'
 import { impactFacts, startedCounts, summaryForModel } from '../../server/agent/tools'
 import type { AuthUser } from '../../server/auth'
 import { Engine } from '../../server/analysis/engine'
@@ -175,7 +175,7 @@ describe('loopy-3: no yes or no to whether an intervention worked (PRD Section 2
     const yes = answer({ answerType: 'verdict', explanation: flagship[0], verdicts: [card('IL-1042')] })
     expect(directionNotes(yes)).toEqual([YES_OR_NO])
     expect(directionFails(yes)).toBe(true)
-    expect(rechecked(yes, 'Did adding weekly one-on-ones reduce turnover on Team C?')).toEqual({ ...yes, explanation: card('IL-1042').assessment.explanation, explanationSource: 'rule-based', checkStatus: 'rule-based-only', notes: [RULE_BASED_NOTE] })
+    expect(rechecked(yes, 'Did adding weekly one-on-ones reduce turnover on Team C?')).toEqual({ ...yes, explanation: ruleBasedExplanation([card('IL-1042')]), explanationSource: 'rule-based', checkStatus: 'rule-based-only', notes: [RULE_BASED_NOTE] })
     // A reviewer's or the rules' explanation, and a completion answer's yes, are kept.
     for (const kept of [{ ...yes, explanationSource: 'reviewer' as const }, { ...yes, explanationSource: 'rule-based' as const }, { ...yes, answerType: 'completion' as const }]) {
       expect(directionFails(kept), `${kept.answerType} ${kept.explanationSource}`).toBe(false)
@@ -184,12 +184,10 @@ describe('loopy-3: no yes or no to whether an intervention worked (PRD Section 2
   })
 
   it('tells the model never to answer yes or no, right after the words it must never say, in a new prompt version', () => {
-    const manager: AuthUser = { id: 1, email: 'manager@example.com', name: 'Manager', role: 'manager', roles: ['manager'], unitIds: [], teamIds: ['C', 'G'], noticeAccepted: true }
-    const scope: Scope = { teamIds: new Set(['C', 'G']), unitIds: new Set(), teamLevel: true, label: 'Teams C and G' }
-    const lines = systemPrompt(manager, scope, '2026-10-15', OFF).split('\n')
+    const lines = FIXED_PROMPT.split('\n')
     const never = lines.findIndex((l) => l.startsWith('- Never say: '))
     expect(lines[never + 1]).toBe('- Never answer "yes" or "no" to whether an intervention worked or changed a result: say what changed and that it coincided with the intervention.')
-    expect(PROMPT_VERSION).toBe('agent-v11')
+    expect(PROMPT_VERSION).toBe('agent-v12')
   })
 })
 
@@ -243,14 +241,13 @@ describe('govern-5: each reviewer mode in its own words (FR-24)', () => {
   it('tells the model while verdicts are paused, as it does while answers are limited', () => {
     const manager: AuthUser = { id: 1, email: 'manager@example.com', name: 'Manager', role: 'manager', roles: ['manager'], unitIds: [], teamIds: ['C', 'G'], noticeAccepted: true }
     const scope: Scope = { teamIds: new Set(['C', 'G']), unitIds: new Set(), teamLevel: true, label: 'Teams C and G' }
-    const pausedLine = '- Reviewers have paused verdicts: describe what changed with ranges, give no verdict label, confidence or recommendation.'
-    const limitedLine = '- Reviewers have limited answers to descriptions: describe what changed with ranges, give no verdict label, confidence or recommendation.'
-    const prompt = (modes: typeof OFF) => systemPrompt(manager, scope, '2026-10-15', modes).split('\n')
-    expect(prompt(PAUSE)).toContain(pausedLine)
-    expect(prompt(PAUSE)).not.toContain(limitedLine)
-    expect(prompt(LIMIT)).not.toContain(pausedLine)
-    expect(prompt(BOTH)).toEqual(expect.arrayContaining([limitedLine, pausedLine]))
-    expect(prompt(OFF).join('\n')).not.toMatch(/Reviewers have/)
+    const said = (modes: typeof OFF) => JSON.parse(requestContext(manager, scope, '2026-10-15', modes, {}, [])).request_data.reviewer_modes
+    expect(said(PAUSE)).toEqual({ verdicts_paused: true, limited_to_descriptions: false })
+    expect(said(LIMIT)).toEqual({ verdicts_paused: false, limited_to_descriptions: true })
+    expect(said(BOTH)).toEqual({ verdicts_paused: true, limited_to_descriptions: true })
+    expect(said(OFF)).toEqual({ verdicts_paused: false, limited_to_descriptions: false })
+    // The rule itself is fixed: whichever mode the data says is on, the model describes and gives no verdict.
+    expect(FIXED_PROMPT).toContain('- While a reviewer mode in request_data is true: describe what changed with ranges, give no verdict label, confidence or recommendation.')
   })
 })
 

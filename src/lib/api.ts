@@ -1,5 +1,6 @@
 // The only way the UI talks to the server. Data never comes from the client bundle itself.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { AnswerDto, AskProgress, AskStreamEvent } from '../../shared/api'
 
 export class ApiError extends Error {
   constructor(
@@ -33,13 +34,18 @@ export function dataChanged() {
   for (const listener of changed) listener()
 }
 
-export async function api<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    method: opts.method ?? (opts.body === undefined ? 'GET' : 'POST'),
-    headers: opts.body === undefined ? undefined : { 'content-type': 'application/json' },
-    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
-    credentials: 'same-origin',
-  })
+/**
+ * Signed out: a request goes to sign in, and back here after, a role switch and the notice's agreement included, as when
+ * the session ended in another tab (auth-6), and a page that opens without a session, as Back after Sign out can reopen
+ * one (E2E-03). Only the sign-in form's own refusal ("The email or password is incorrect.") stays on its page.
+ */
+function onRefused(status: number, path: string) {
+  if (status === 401 && path !== '/auth/login') redirect('/login')
+  if (status === 428) redirect('/welcome')
+  if (status === 403) for (const listener of refused) listener()
+}
+
+async function readJson<T>(res: Response, path: string): Promise<T> {
   if (res.status === 204) return undefined as T
   let json: Record<string, unknown> = {}
   try {
@@ -50,15 +56,52 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     if (res.ok) throw new ApiError(0, 'The server could not be reached. Check your connection and try again.')
   }
   if (!res.ok) {
-    // Signed out: a request goes to sign in, and back here after, a role switch and the notice's agreement included, as
-    // when the session ended in another tab (auth-6), and a page that opens without a session, as Back after Sign out can
-    // reopen one (E2E-03). Only the sign-in form's own refusal ("The email or password is incorrect.") stays on its page.
-    if (res.status === 401 && path !== '/auth/login') redirect('/login')
-    if (res.status === 428) redirect('/welcome')
-    if (res.status === 403) for (const listener of refused) listener()
+    onRefused(res.status, path)
     throw new ApiError(res.status, typeof json.error === 'string' ? json.error : 'Something went wrong. Try again.', json)
   }
   return json as T
+}
+
+export async function api<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method: opts.method ?? (opts.body === undefined ? 'GET' : 'POST'),
+    headers: opts.body === undefined ? undefined : { 'content-type': 'application/json' },
+    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    credentials: 'same-origin',
+  })
+  return readJson<T>(res, path)
+}
+
+/**
+ * Asks with progress lines (S3): `onEvent` hears each step and the rules-built card, and this returns the answer. A reply
+ * that is not a stream (an error before its first line, a stored reply) reads as api() does; an error line is thrown as
+ * one, so a caller's catch cannot tell them apart. A stream that stops with no last line is a failed request.
+ */
+export async function apiStream(path: string, body: unknown, onEvent: (event: AskProgress) => void): Promise<AnswerDto> {
+  const res = await fetch(`/api${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/x-ndjson' },
+    body: JSON.stringify(body),
+    credentials: 'same-origin',
+  })
+  if (!res.headers.get('content-type')?.startsWith('application/x-ndjson')) return readJson<AnswerDto>(res, path)
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader()
+  let buffered = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) throw new ApiError(0, 'The server could not be reached. Check your connection and try again.')
+    const lines = (buffered + value).split('\n')
+    buffered = lines.pop()!
+    for (const line of lines) {
+      const event = JSON.parse(line) as AskStreamEvent
+      if (event.type === 'done') return event.answer
+      if (event.type === 'error') {
+        onRefused(event.status, path)
+        throw new ApiError(event.status, event.error, event)
+      }
+      onEvent(event)
+    }
+  }
 }
 
 /**

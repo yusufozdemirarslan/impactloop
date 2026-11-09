@@ -19,7 +19,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
 const called: string[] = []
 const llm = new FakeLlm((req) => {
   if (req.jsonSchema) return reply([], JSON.stringify({ pass: true, issues: [] }))
-  if (req.messages.some((m) => m.role === 'tool')) return reply([toolCall('final_answer', final({ answer_type: 'verdict', explanation: 'It coincided with a change.', intervention_ids: ['IL-1042'], team_ids: ['C'] }))])
+  if (req.messages.some((m) => m.role === 'tool')) return reply([toolCall('final_answer', final({ answer_type: 'verdict', explanation: 'It coincided with a change. Next step: Continue.', intervention_ids: ['IL-1042'], team_ids: ['C'] }))])
   const calls = TOOL_DEFS.map((t) => toolCall(t.function.name, ARGS[t.function.name]))
   called.push(...calls.map((c) => c.function.name))
   return reply(calls)

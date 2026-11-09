@@ -149,7 +149,7 @@ function reworded(sentence: string): Script {
       toolCalls: res.toolCalls.map((tc) => {
         if (tc.function.name !== 'final_answer') return tc
         const args = JSON.parse(tc.function.arguments)
-        return { ...tc, function: { ...tc.function, arguments: JSON.stringify({ ...args, explanation: `${args.explanation} ${sentence}` }) } }
+        return { ...tc, function: { ...tc.function, arguments: JSON.stringify({ ...args, explanation: `${sentence} ${args.explanation}` }) } }
       }),
     }
   }
@@ -270,7 +270,7 @@ describe('D171 deleting a conversation', () => {
     expect(again.answer.conversationId).toMatch(/^[a-f0-9-]{36}$/)
     expect(again.answer.conversationId).not.toBe(x)
     expect(again.answer.fromCache).toBe(false)
-    expect(contextOf(again.calls, follow).map((m) => m.role)).toEqual(['system', 'user'])
+    expect(contextOf(again.calls, follow).map((m) => m.role)).toEqual(['system', 'user', 'user'])
     const sent = sentToModel(again.calls)
     expect(sent).not.toContain(q)
     expect(sent).not.toContain(first.explanation)
@@ -395,7 +395,7 @@ describe('D171 a review of a deleted answer', () => {
     script = reworded(AFRESH)
     try {
       const fresh = (await ask(client, question)).answer
-      expect(fresh).toMatchObject({ fromCache: false, explanation: `${first.explanation} ${AFRESH}`, explanationSource: 'ai', checkStatus: 'passed' })
+      expect(fresh).toMatchObject({ fromCache: false, explanation: `${AFRESH} ${first.explanation}`, explanationSource: 'ai', checkStatus: 'passed' })
       const [was, now] = await Promise.all([first.id, fresh.id].map((id) => app.db.agentQuery.findUniqueOrThrow({ where: { id } })))
       expect(now.cacheKey).toBe(was.cacheKey)
       return fresh
@@ -440,8 +440,8 @@ describe('D171 a review of a deleted answer', () => {
     // Its follow-up gives Loopy the fresh answer as the AI wrote it.
     const follow = await ask(dana, 'And how complete was it?', fresh.conversationId)
     const context = contextOf(follow.calls, 'And how complete was it?')
-    expect(context.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user'])
-    expect(context[2].content).toContain(fresh.explanation)
+    expect(context.map((m) => m.role)).toEqual(['system', 'user', 'user', 'assistant', 'user'])
+    expect(context[3].content).toContain(fresh.explanation)
     expect(sentToModel(follow.calls)).not.toContain(CORRECTION)
   })
 
@@ -496,7 +496,7 @@ describe('D172 each conversation stands alone', () => {
     const a = (await ask(jordan, qa)).answer
     const fresh = await ask(jordan, 'What else should I know about it?')
     expect(fresh.answer.conversationId).not.toBe(a.conversationId)
-    expect(contextOf(fresh.calls, 'What else should I know about it?').map((m) => m.role)).toEqual(['system', 'user'])
+    expect(contextOf(fresh.calls, 'What else should I know about it?').map((m) => m.role)).toEqual(['system', 'user', 'user'])
     const everything = JSON.stringify(fresh.calls.map((r) => r.messages))
     expect(everything).not.toContain(qa)
     expect(everything).not.toContain(a.explanation)
@@ -504,9 +504,9 @@ describe('D172 each conversation stands alone', () => {
     const follow = await ask(jordan, 'What else should I know about that one?', a.conversationId)
     expect(follow.answer.conversationId).toBe(a.conversationId)
     const inA = contextOf(follow.calls, 'What else should I know about that one?')
-    expect(inA.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user'])
-    expect(inA[1].content).toBe(qa)
-    expect(inA[2].content).toContain(a.explanation)
+    expect(inA.map((m) => m.role)).toEqual(['system', 'user', 'user', 'assistant', 'user'])
+    expect(inA[2].content).toBe(qa)
+    expect(inA[3].content).toContain(a.explanation)
     expect(sentToModel(follow.calls)).not.toContain('What else should I know about it?')
   })
 

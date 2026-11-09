@@ -4,7 +4,7 @@ import { Router, type Response } from 'express'
 import rateLimit from 'express-rate-limit'
 import { z } from 'zod'
 import { FILL_PAUSED } from '../../shared/ai'
-import type { AiStatusDto, DeletedConversationDto, ReviewOutcome } from '../../shared/api'
+import type { AiStatusDto, AskStreamEvent, DeletedConversationDto, ReviewOutcome } from '../../shared/api'
 import { ITEM_IDS, OUTCOME_IDS, OWNERS } from '../../shared/domain'
 import { requireRole } from '../auth'
 import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
@@ -50,17 +50,37 @@ export function askRoutes(s: Services) {
   r.post('/ask', askers, ...perUser, async (req, res, next) => {
     const question = typeof req.body?.question === 'string' ? req.body.question : ''
     const conversationId = typeof req.body?.conversationId === 'string' ? req.body.conversationId : undefined
+    // One line per event for a client that asks for it (S3); anything else keeps the JSON answer. The first line sends the
+    // headers, so a failure before it keeps its status and JSON. A disconnected reader changes nothing: the turn is stored.
+    const streaming = req.accepts(['json', 'application/x-ndjson']) === 'application/x-ndjson'
+    let opened = false
+    const emit = (event: AskStreamEvent) => {
+      if (!opened) {
+        opened = true
+        res.status(200).type('application/x-ndjson').set('X-Accel-Buffering', 'no').flushHeaders()
+      }
+      res.write(`${JSON.stringify(event)}\n`)
+    }
     try {
-      const answer = await ask(s, userOf(req), question, conversationId)
+      const answer = await ask(s, userOf(req), question, conversationId, streaming ? emit : undefined)
       // R-11: an answer that shows a result card counts as a verdict view (its first labeled card, else its first card).
       // Only verdict and completion answers show cards (src/components/ask/AskChat.tsx); answers reopened from history are not counted.
       const cards = answer.answerType === 'verdict' || answer.answerType === 'completion' ? (answer.verdicts ?? []) : []
       const card = cards.find((v) => v.assessment.label) ?? cards[0]
       if (card) await recordMetric(s, req, 'verdict_viewed', verdictView(req, 'ask', card.assessment))
-      res.json(answer)
+      if (!streaming) return void res.json(answer)
+      emit({ type: 'done', answer })
+      res.end()
     } catch (e) {
-      if (e instanceof AskError) return void res.status(e.status).json({ error: e.message, code: e.code })
-      next(e)
+      const known = e instanceof AskError
+      if (!opened) {
+        if (known) return void res.status(e.status).json({ error: e.message, code: e.code })
+        return next(e)
+      }
+      // After the first line the status is sent, and app.ts's handler would leave the response hanging, so the last line says it.
+      if (!known) console.error(`[${new Date().toISOString()}] ${req.method} ${req.path}: ${(e as Error).message}`)
+      emit({ type: 'error', status: known ? e.status : 500, error: known ? e.message : 'Something went wrong on the server. Try again.', code: known ? e.code : 'SERVER_ERROR' })
+      res.end()
     }
   })
 

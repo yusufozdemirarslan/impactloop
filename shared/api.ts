@@ -190,6 +190,10 @@ export interface AnswerDto {
   proposal?: AnswerProposal | null
 }
 
+/** POST /api/ask with Accept: application/x-ndjson: progress lines, then done or error (S3). No model text is ever sent early. */
+export type AskProgress = { type: 'step'; label: string } | ({ type: 'card' } & Pick<AnswerDto, 'answerType' | 'verdicts' | 'trend' | 'playbook' | 'summary'>)
+export type AskStreamEvent = AskProgress | { type: 'done'; answer: AnswerDto } | { type: 'error'; status: number; error: string; code: string }
+
 /** A card stored with its answer; only its id can act, and Confirm looks the row up by owner on the server. */
 export interface AnswerProposal {
   actionId: string

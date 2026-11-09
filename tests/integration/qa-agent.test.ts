@@ -5,7 +5,7 @@
 // offer (log-1).
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { answersYesOrNo, startedInQuarterNote, YES_OR_NO } from '../../server/agent/check'
-import { LIMITED_ENDED_NOTE, LIMITED_NOTE, PAUSED_ENDED_NOTE, PAUSED_SUMMARY_NOTE, RULE_BASED_NOTE } from '../../server/agent/history'
+import { LIMITED_ENDED_NOTE, LIMITED_NOTE, PAUSED_ENDED_NOTE, PAUSED_SUMMARY_NOTE, RULE_BASED_NOTE, ruleBasedExplanation } from '../../server/agent/history'
 import type { LlmRequest } from '../../server/agent/llm'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 import { FakeLlm, defaultScript, final, reply, toolCall, type Script } from '../helpers/fake-llm'
@@ -104,8 +104,6 @@ const LIMITED = {
   nextStepReason: 'Reviewers limited answers to descriptions while they check answers. Changes are shown with their ranges only.',
   explanation: 'Reviewers have limited answers to descriptions. Here is what has changed so far, shown with likely ranges and no label.',
 }
-const LIMITED_LINE = '- Reviewers have limited answers to descriptions: describe what changed with ranges, give no verdict label, confidence or recommendation.'
-const PAUSED_LINE = '- Reviewers have paused verdicts: describe what changed with ranges, give no verdict label, confidence or recommendation.'
 
 // ---------------------------------------------------------------- loopy-2
 
@@ -163,7 +161,7 @@ describe('loopy-2: a leadership summary counts every intervention started by its
 // ---------------------------------------------------------------- loopy-3
 
 describe('loopy-3: no yes or no to whether an intervention worked (PRD Section 2, FR-07)', () => {
-  const right = 'Team C’s voluntary turnover fell 54.7 pp more than at 7 similar teams, which coincided with the weekly one-on-ones.'
+  const right = 'Team C’s voluntary turnover fell 54.7 pp more than at 7 similar teams, which coincided with the weekly one-on-ones. Next step: Expand to similar teams, or continue.'
 
   it('rewrites a verdict explanation that opens with "Yes."', async () => {
     script = scripted({ tools: [['compute_impact', IL1042]], answer: { answer_type: 'verdict', explanation: `Yes. ${right}`, intervention_ids: ['IL-1042'], team_ids: ['C'] }, rewrite: right })
@@ -189,11 +187,11 @@ describe('loopy-3: no yes or no to whether an intervention worked (PRD Section 2
     await app.db.agentQuery.update({ where: { id: row.id }, data: { answer: yes } })
 
     const turn = (await history(manager, first.json.conversationId)).turns[0]
-    expect(turn).toMatchObject({ explanation: first.json.verdicts[0].assessment.explanation, explanationSource: 'rule-based', checkStatus: 'rule-based-only', notes: [RULE_BASED_NOTE] })
+    expect(turn).toMatchObject({ explanation: ruleBasedExplanation(first.json.verdicts), explanationSource: 'rule-based', checkStatus: 'rule-based-only', notes: [RULE_BASED_NOTE] })
     expect((await storedQuery(first.json.id)).answer).toBe(yes)
     expect(await app.db.reviewItem.findUnique({ where: { queryId: first.json.id } })).toMatchObject({ reason: 'Rule-based only', status: 'Open' })
     const queued = (await reviewer.get('/api/review')).json.items.find((i: { query: { id: number } }) => i.query.id === first.json.id)
-    expect(queued.query).toMatchObject({ checkStatus: 'rule-based-only', explanation: first.json.verdicts[0].assessment.explanation })
+    expect(queued.query).toMatchObject({ checkStatus: 'rule-based-only', explanation: ruleBasedExplanation(first.json.verdicts) })
     expect(queued.query.checkNotes).toContain(YES_OR_NO)
 
     // Asked again, it is answered afresh instead of served from storage (FR-19).
@@ -206,7 +204,7 @@ describe('loopy-3: no yes or no to whether an intervention worked (PRD Section 2
 // ---------------------------------------------------------------- govern-5 and govern-6
 
 describe('govern-5 and govern-6: reviewer modes in their own words, and once they have ended (FR-24)', () => {
-  const verdict = () => scripted({ tools: [['compute_impact', IL1042]], answer: { answer_type: 'verdict', explanation: 'Team C’s voluntary turnover fell 54.7 pp.', intervention_ids: ['IL-1042'], team_ids: ['C'] } })
+  const verdict = () => scripted({ tools: [['compute_impact', IL1042]], answer: { answer_type: 'verdict', explanation: 'Team C’s voluntary turnover fell 54.7 pp. Next step: Continue.', intervention_ids: ['IL-1042'], team_ids: ['C'] } })
 
   it('names the mode in force in a new answer’s result, in the model’s facts and in its instructions', async () => {
     script = verdict()
@@ -218,9 +216,8 @@ describe('govern-5 and govern-6: reviewer modes in their own words, and once the
       expect(a.label).toBeUndefined()
       expect(JSON.stringify(json.verdicts)).not.toMatch(/paused verdicts|verdicts paused|Meaningful improvement|Expand to similar teams/i)
       expect(toolResults(calls)[0].result.assessments[0]).toMatchObject({ result: LIMITED.stateLabel, next_step: LIMITED.nextStep, next_step_reason: '' })
-      const system = calls.filter(isAgentTurn)[0].messages[0].content!
-      expect(system).toContain(LIMITED_LINE)
-      expect(system).not.toContain(PAUSED_LINE)
+      const data = JSON.parse(calls.filter(isAgentTurn)[0].messages[1].content!).request_data
+      expect(data.reviewer_modes).toEqual({ verdicts_paused: false, limited_to_descriptions: true })
     } finally {
       await modes({ limitToDescriptions: false })
     }
@@ -230,9 +227,8 @@ describe('govern-5 and govern-6: reviewer modes in their own words, and once the
       expect(json.verdicts[0].assessment).toMatchObject({ stateLabel: 'Verdicts paused by reviewers', nextStep: 'Continue; reviewers have paused verdicts' })
       expect(toolResults(calls)[0].result.assessments[0]).toMatchObject({ result: 'Verdicts paused by reviewers', next_step: 'Continue; reviewers have paused verdicts' })
       expect(JSON.stringify(toolResults(calls))).not.toMatch(/limited answers/)
-      const system = calls.filter(isAgentTurn)[0].messages[0].content!
-      expect(system).toContain(PAUSED_LINE)
-      expect(system).not.toContain(LIMITED_LINE)
+      const data = JSON.parse(calls.filter(isAgentTurn)[0].messages[1].content!).request_data
+      expect(data.reviewer_modes).toEqual({ verdicts_paused: true, limited_to_descriptions: false })
     } finally {
       await modes({ pauseVerdicts: false })
     }

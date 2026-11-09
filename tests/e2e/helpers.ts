@@ -7,6 +7,27 @@ import { E2E_DATABASE_URL } from '../../scripts/test-databases'
 import { ACCOUNT, expect } from './fixtures'
 
 /**
+ * Keeps the reply to the next POST /api/ask, called before the question goes, and returns how to read its last line: a
+ * real answer streams and ends with its done or error line; a routed answer, or a refusal, is one JSON body. Read in the
+ * page, since Chromium cannot give Playwright the body of a fetch that is read as a stream.
+ */
+export async function keepAskReply(page: Page) {
+  await page.evaluate(() => {
+    const real = window.fetch
+    ;(window as unknown as { askReply: Promise<string> }).askReply = new Promise((resolve) => {
+      window.fetch = async (input, init) => {
+        const res = await real(input, init)
+        if (input !== '/api/ask') return res
+        window.fetch = real
+        resolve(res.clone().text())
+        return res
+      }
+    })
+  })
+  return async (): Promise<Record<string, any>> => JSON.parse((await page.evaluate(() => (window as unknown as { askReply: Promise<string> }).askReply)).trim().split('\n').at(-1)!)
+}
+
+/**
  * Asks a question in the Ask widget (D165), opening it from its launcher when it is closed, and returns the newest answer
  * and the server's JSON. The widget asks in whichever view it is in: compact, expanded or full screen.
  */
@@ -15,9 +36,11 @@ export async function askQuestion(page: Page, question: string): Promise<{ answe
   if (!(await widget.isVisible())) await page.getByRole('button', { name: /^Open Loopy/ }).click()
   await widget.getByLabel('Your question').fill(question)
   const answered = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/ask' && r.request().method() === 'POST', { timeout: 150_000 })
+  const lastLine = await keepAskReply(page)
   await widget.getByRole('button', { name: 'Ask', exact: true }).click()
   const response = await answered
-  const json = await response.json()
+  const last = await lastLine()
+  const json = last.type === 'done' ? last.answer : last
   // The conversation reads in chat order (oldest first, question box at the bottom), so the newest answer is last.
   const answer = widget.getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
   await expect(answer.getByText(question, { exact: true })).toBeVisible()

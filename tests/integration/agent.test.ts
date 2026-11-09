@@ -2,7 +2,7 @@
 // and grounded answers and the query log (FR-19), the automated answer check (FR-21), AI outages
 // (PRD Section 9), suggested questions, and the plain-language logging fill (FR-02).
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { RULE_BASED_NOTE } from '../../server/agent/history'
+import { RULE_BASED_NOTE, ruleBasedExplanation } from '../../server/agent/history'
 import { LlmError, type LlmRequest } from '../../server/agent/llm'
 import { EMAIL, addAccount, startApp, type Client } from '../helpers/app'
 import { FakeLlm, defaultScript, final, reply, toolCall, unavailableLlm, type Script } from '../helpers/fake-llm'
@@ -347,14 +347,14 @@ describe('FR-19 consistent, grounded answers and the query log', () => {
 
   it('reopens, and never serves again, a stored answer whose AI-written explanation fails today’s direction check (D130, D82)', async () => {
     // After the query-log test, which counts this manager's questions. Team D's voluntary turnover rose 78 pp (IL-0984).
-    const right = 'Team D’s voluntary turnover rose 78 pp compared with 5 similar teams, a result that got worse for the team. Confidence is Moderate.'
+    const right = 'Team D’s voluntary turnover rose 78 pp compared with 5 similar teams, a result that got worse for the team. Confidence is Moderate. Next step: Adjust how it is done, and discuss with the team.'
     const wrong = right.replace('rose 78 pp', 'declined 78 pp')
     const verdict = scripted({ tools: [['compute_impact', { intervention_id: 'IL-0984', team_id: null, intervention_type: null }]], answer: { answer_type: 'verdict', explanation: right, intervention_ids: ['IL-0984'], team_ids: ['D'] } })
     script = verdict
     const q = 'Has workload rebalancing on Team D worked?'
     const first = await ask(c.managerD, q)
     expect(first.json).toMatchObject({ checkStatus: 'passed', explanation: right, explanationSource: 'ai' })
-    const ruleBased = first.json.verdicts[0].assessment.explanation
+    const ruleBased = ruleBasedExplanation(first.json.verdicts)
     // As an answer stored before the direction check read it (D82): its explanation says turnover fell.
     const row = await storedQuery(first.json.id)
     await app.db.agentQuery.update({ where: { id: row.id }, data: { answer: JSON.stringify({ ...JSON.parse(row.answer), explanation: wrong }) } })
@@ -419,7 +419,7 @@ describe('FR-19 consistent, grounded answers and the query log', () => {
 
 describe('FR-21 automated answer check', () => {
   const clean = "Team C's result is Meaningful improvement. Next step: Expand to similar teams, or continue."
-  const cleanRewrite = 'Team C’s Q05 and voluntary turnover improved more than at similar teams, consistent with the one-on-ones contributing. Confidence is Moderate.'
+  const cleanRewrite = 'Team C’s Q05 and voluntary turnover improved more than at similar teams, consistent with the one-on-ones contributing. Confidence is Moderate. Next step: Expand to similar teams, or continue.'
 
   it('drops an explanation that still says "caused" after one rewrite: the rule-based explanation, a notice and a Rule-based only review item', async () => {
     script = scripted({ tools: [['compute_impact', IL1042]], answer: { answer_type: 'verdict', explanation: 'Weekly one-on-ones caused the fall in turnover on Team C.', intervention_ids: ['IL-1042'], team_ids: ['C'] }, rewrite: "The one-on-ones caused Team C's lower turnover." })
@@ -427,7 +427,7 @@ describe('FR-21 automated answer check', () => {
     expect(status).toBe(200)
     expect(json.checkStatus).toBe('rule-based-only')
     expect(json.explanationSource).toBe('rule-based')
-    expect(json.explanation).toBe(json.verdicts.map((v: { assessment: { explanation: string } }) => v.assessment.explanation).join(' '))
+    expect(json.explanation).toBe(ruleBasedExplanation(json.verdicts))
     expect(json.explanation).not.toMatch(/\bcaused\b/i)
     expect(json.verdicts[0].assessment).toMatchObject({ label: 'Meaningful improvement', tier: 3, confidence: 'Moderate' })
     expect(json.notes.length).toBeGreaterThan(0)
@@ -518,15 +518,15 @@ describe('FR-21 automated answer check', () => {
     const { json, calls } = await ask(hrbpB, 'Did Team C gain from the one-on-ones?')
     expect(json.checkStatus).toBe('rule-based-only')
     expect(json.explanationSource).toBe('rule-based')
-    expect(json.explanation).toBe(json.verdicts[0].assessment.explanation)
+    expect(json.explanation).toBe(ruleBasedExplanation(json.verdicts))
     expect(calls.filter(isRewrite)).toHaveLength(1)
     expect(await reviewItemOf(json.id)).toMatchObject({ reason: 'Rule-based only' })
   })
 
   it('rewrites an explanation that says a change went the other way, even when the AI review would pass it (E2E-01)', async () => {
     // As a live run once answered: Team D's voluntary turnover rose 78 pp against similar teams, a Decline.
-    const wrong = 'Team D’s workload rebalancing is assessed as a Decline. Q03 Do What I Do Best declined 0.4 points and voluntary turnover declined 78 pp compared with 5 similar teams, consistent with the intervention not helping.'
-    const right = 'Team D’s workload rebalancing is assessed as a Decline. Q03 Do What I Do Best declined 0.4 points and voluntary turnover rose 78 pp compared with 5 similar teams. Confidence is Moderate.'
+    const wrong = 'Team D’s workload rebalancing is assessed as a Decline. Q03 Do What I Do Best declined 0.4 points and voluntary turnover declined 78 pp compared with 5 similar teams, consistent with the intervention not helping. Next step: Adjust how it is done, and discuss with the team.'
+    const right = 'Team D’s workload rebalancing is assessed as a Decline. Q03 Do What I Do Best declined 0.4 points and voluntary turnover rose 78 pp compared with 5 similar teams. Confidence is Moderate. Next step: Adjust how it is done, and discuss with the team.'
     const IL0984 = { intervention_id: 'IL-0984', team_id: null, intervention_type: null }
     const issue = 'Says voluntary turnover fell, but the analysis shows it rose (+78.0 pp).'
     script = scripted({ tools: [['compute_impact', IL0984]], answer: { answer_type: 'verdict', explanation: wrong, intervention_ids: ['IL-0984'], team_ids: ['D'] }, rewrite: right })
@@ -544,7 +544,7 @@ describe('FR-21 automated answer check', () => {
     script = scripted({ tools: [['compute_impact', IL0984]], answer: { answer_type: 'verdict', explanation: wrong, intervention_ids: ['IL-0984'], team_ids: ['D'] }, rewrite: wrong })
     const dropped = await ask(hrbpB, 'Has workload rebalancing on Team D helped turnover?')
     expect(dropped.json).toMatchObject({ checkStatus: 'rule-based-only', explanationSource: 'rule-based' })
-    expect(dropped.json.explanation).toBe(dropped.json.verdicts[0].assessment.explanation)
+    expect(dropped.json.explanation).toBe(ruleBasedExplanation(dropped.json.verdicts))
     expect(await reviewItemOf(dropped.json.id)).toMatchObject({ reason: 'Rule-based only' })
   })
 

@@ -1,9 +1,9 @@
 // The Ask agent (FR-04, FR-19, FR-21): tool calling over scoped, read-only tools; answers are
 // assembled on the server from the rules' results, checked, cached and logged.
 import { createHash, randomUUID } from 'node:crypto'
-import { ASK_PAUSED } from '../../shared/ai'
+import { ASK_PAUSED, ASK_STEPS } from '../../shared/ai'
 import { causalPhrasesIn, PLAYBOOK_MIN, measureName, type MeasureId } from '../../shared/domain'
-import type { AnswerDto } from '../../shared/api'
+import type { AnswerDto, AskProgress } from '../../shared/api'
 import type { InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
 import type { Engine } from '../analysis/engine'
@@ -12,12 +12,12 @@ import { modesOf, startHere } from '../routes/read'
 import { dueBy, onAppDate } from '../routes/review'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
-import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, numbersWritten, outsideScope, overstates, teamsNamed, unlistedNumbers } from './check'
-import { askerView, CLARIFY_DEFAULT, correctionsFor, currentAnswer, DECLINE_DEFAULTS, directionFails, earlierQuestions, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, rechecked, RULE_BASED_NOTE, visibleTurn, withModes, wordsFail } from './history'
+import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, labelsNamed, numbersWritten, outsideScope, overstates, teamsNamed, unlistedNumbers } from './check'
+import { askerView, CLARIFY_DEFAULT, correctionsFor, currentAnswer, DECLINE_DEFAULTS, directionFails, earlierQuestions, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, rechecked, RULE_BASED_NOTE, ruleBasedExplanation, visibleTurn, withModes, wordsFail } from './history'
 import { MeteredLlm } from './metered'
 import { LlmError, type ChatMessage } from './llm'
-import { PROMPT_VERSION, REVIEW_PROMPT, REWRITE_PROMPT, systemPrompt } from './prompt'
-import { ANSWER_TYPES, FINAL_ANSWER, TOOL_DEFS, impactFacts, runTool, startedCounts, summaryForModel, type ToolContext } from './tools'
+import { FIXED_PROMPT, PROMPT_VERSION, requestContext, REVIEW_PROMPT, REWRITE_PROMPT } from './prompt'
+import { ANSWER_TYPES, FINAL_ANSWER, TOOL_DEFS, entriesNamed, focusEntries, idsIn, impactFacts, runTool, scopeSummary, startedCounts, summaryForModel, type ToolContext } from './tools'
 
 export type AnswerType = (typeof ANSWER_TYPES)[number]
 
@@ -68,7 +68,11 @@ function parseArgs(raw: string): Record<string, unknown> {
   }
 }
 
-export async function ask(s: Services, user: AuthUser, question: string, conversationId?: string): Promise<AnswerDto> {
+/** One fixed list for every round and every request, so the provider's prompt cache holds it (S3). */
+const ROUND_TOOLS = [...TOOL_DEFS, FINAL_ANSWER]
+const FORCE_FINAL = { type: 'function', function: { name: 'final_answer' } } as const
+
+export async function ask(s: Services, user: AuthUser, question: string, conversationId?: string, onEvent?: (event: AskProgress) => void): Promise<AnswerDto> {
   const started = Date.now()
   const q = question.trim()
   if (q.length < 3 || q.length > 500) throw new AskError(400, 'Ask a question between 3 and 500 characters.', 'BAD_QUESTION')
@@ -127,7 +131,15 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   if (!s.llm.available()) throw new AskError(503, ASK_PAUSED.config, 'AI_UNAVAILABLE')
 
   const ctx: ToolContext = { s, user, scope, engine, modes }
-  const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt(user, scope, engine.currentDate, modes) }]
+  // The entries this question or the last turn names outright, facts already in hand for them: a question they answer
+  // needs no tool call. Their numbers are the only ones the data message makes allowable (FR-21).
+  const last = history.at(-1)
+  const focusIds = focusEntries(engine, scope, q, last ? [last.question, last.answer.explanation ?? '', ...(last.answer.verdicts ?? []).map((v) => v.interventionId)].join(' ') : '')
+  const focusFacts = focusIds.map((id) => impactFacts(engine, id, modes))
+  const messages: ChatMessage[] = [
+    { role: 'system', content: FIXED_PROMPT },
+    { role: 'user', content: requestContext(user, scope, engine.currentDate, modes, scopeSummary(engine, user, scope, modes), focusFacts) },
+  ]
   for (const h of history.slice(-3)) {
     // Under a reviewer mode, an explanation written before it (it may state a verdict) is left out, as on screen (FR-24).
     const a = withModes(h.answer, modes)
@@ -141,10 +153,12 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const toolResults: unknown[] = []
   let final: FinalArgs | null = null
   let model = ''
+  let lookedUp = false
   try {
+    onEvent?.({ type: 'step', label: ASK_STEPS.read })
     for (let round = 0; round < MAX_ROUNDS && !final; round++) {
       const lastRound = round === MAX_ROUNDS - 1
-      const res = await s.llm.chat({ messages, tools: lastRound ? [FINAL_ANSWER] : [...TOOL_DEFS, FINAL_ANSWER], toolChoice: 'required', reasoningEffort: 'low' })
+      const res = await s.llm.chat({ messages, tools: ROUND_TOOLS, toolChoice: lastRound ? FORCE_FINAL : 'required', reasoningEffort: 'low' })
       model = res.model
       if (!res.toolCalls.length) {
         messages.push({ role: 'assistant', content: res.content })
@@ -152,6 +166,10 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
         continue
       }
       messages.push({ role: 'assistant', content: res.content, tool_calls: res.toolCalls })
+      if (!lookedUp && res.toolCalls.some((tc) => tc.function.name !== 'final_answer')) {
+        lookedUp = true
+        onEvent?.({ type: 'step', label: ASK_STEPS.lookup })
+      }
       for (const tc of res.toolCalls) {
         const args = parseArgs(tc.function.arguments)
         if (tc.function.name === 'final_answer') {
@@ -176,25 +194,36 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   }
   if (!final) throw new AskError(502, NO_ANSWER, 'NO_ANSWER')
 
-  const assembled = await assemble(s, engine, user, scope, modes, final, toolResults)
+  onEvent?.({ type: 'step', label: ASK_STEPS.check })
+  // Cards from the focus facts: a question that names entries or teams of its own gets only its own, never the last turn's.
+  const cardIds = idsIn(q).length || teamsNamed(q).length ? entriesNamed(engine, scope, [q]).slice(0, 4) : focusIds
+  const assembled = await assemble(s, engine, user, scope, modes, final, toolResults, cardIds)
   const notes: string[] = [...assembled.notes]
   let checkStatus: 'passed' | 'rewritten' | 'rule-based-only' | 'withheld' = 'passed'
   let explanation = final.explanation.trim()
   // The rules' text and the answer's own words may quote an entry's name, so a digit in one is cut there, as in a marked
   // field (I2): 360 in "360 feedback" is neither allowed as a figure nor refused as one.
   const storedNames = [...new Set([...engine.interventions.values()].filter((iv) => scope.teamIds.has(iv.teamId)).map((iv) => iv.otherName ?? iv.type))].filter((n) => /\d/.test(n))
-  const allowedNumbers = [...collectNumbers(toolResults), ...collectNumbers(assembled.verdicts.map((v) => v.assessment), new Set(), false, storedNames)]
-  // A decline or a clarifying question shows no results, so it may name any of the asker's own teams, as when it offers
-  // them instead ("You can ask about Team C or Team G"). Any answer may name a team the asker named (`named`); a team
-  // outside the scope that the asker did not name is still a privacy problem, and the answer is withheld (FR-21).
-  const showsNoResults = final.answer_type === 'decline' || final.answer_type === 'clarify'
-  const allowedTeams = [...new Set([...assembled.teamIds, ...assembled.verdicts.map((v) => v.teamId), ...[...scope.teamIds].filter((t) => showsNoResults || named.includes(t))]), ...named.filter((t) => !scope.teamIds.has(t))]
+  // Never the summary's own digits (an IL id, a date), only tool results and the focus facts sent: the facts the words
+  // were read from (FR-21, hard rule 3).
+  const allowedNumbers = [...collectNumbers(toolResults), ...collectNumbers(focusFacts), ...collectNumbers(assembled.verdicts.map((v) => v.assessment), new Set(), false, storedNames)]
+  // A decline or a clarifying question shows no results and a general answer reads the scope list, so each may name any of
+  // the asker's own teams, as when it offers them instead ("You can ask about Team C or Team G"). Any answer may name a
+  // team the asker named (`named`); a team outside the scope that the asker did not name is still a privacy problem, and the
+  // answer is withheld (FR-21).
+  const statesNoResult = final.answer_type === 'decline' || final.answer_type === 'clarify'
+  const anyOwnTeam = statesNoResult || final.answer_type === 'general'
+  const allowedTeams = [...new Set([...assembled.teamIds, ...assembled.verdicts.map((v) => v.teamId), ...[...scope.teamIds].filter((t) => anyOwnTeam || named.includes(t))]), ...named.filter((t) => !scope.teamIds.has(t))]
   // A verdict's label, tier, confidence and the direction of each change (FR-21), and the started counts of each
   // leadership summary the tools gave, which run to the quarter's end (FR-12, loopy-2). toolsCalled and toolResults share
   // an index.
   const summaries = toolsCalled.flatMap((t, i) => (t.name === 'get_leadership_summary' && !(toolResults[i] as { error?: string }).error ? [startedCounts(toolResults[i] as ReturnType<typeof summaryForModel>)] : []))
-  const verdictFacts = answerFacts(final.answer_type, assembled.verdicts)
-  const facts = { ...verdictFacts, ...(summaries.length ? { summaries } : {}), names: storedNames }
+  // An answer that cites entries with no card (one read from the summary) is held to their labels and directions too,
+  // read now so the summary needs no lines; as a completion, so without the yes-or-no rule, which is a verdict's.
+  const citedIds = statesNoResult || ['verdict', 'completion'].includes(final.answer_type) ? [] : [...new Set([...final.intervention_ids, ...idsIn(final.explanation), ...(final.answer_type === 'general' ? entriesNamed(engine, scope, [final.explanation, final.team_ids.map((t) => `Team ${t}`).join(' ')]) : [])])].filter((id) => scope.teamIds.has(engine.interventions.get(id)?.teamId ?? ''))
+  const citedRows = citedIds.map((id) => ({ teamId: engine.interventions.get(id)!.teamId, assessment: moded(engine.assess(id), modes) }))
+  const verdictFacts = answerFacts(final.answer_type, assembled.verdicts) ?? (citedRows.length ? answerFacts('completion', citedRows) : undefined)
+  const facts = { ...verdictFacts, ...(summaries.length ? { summaries } : {}), names: storedNames, ...(['verdict', 'completion'].includes(final.answer_type) && assembled.verdicts.length ? { fixedFormat: true } : {}) }
   // The model's other words that Ask shows: the restatement, and a decline's reason and alternative or a clarifying
   // question. They state no results, so they may name the asker's own teams and any team the asker named, but a team
   // outside the scope that the asker did not name is a privacy problem there too, and the answer is withheld (FR-21, K10).
@@ -207,9 +236,13 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   } else {
     const factsText = JSON.stringify(assembled.verdicts.map((v) => impactFacts(engine, v.interventionId, modes)))
     // An answer built from a data tool with no result card (a trend, the playbook, a summary, a general reading of
-    // results) is reviewed against those tools' results, so a trend told the wrong way round is caught too (audit 10).
-    const reviewed = assembled.verdicts.length > 0 || toolsCalled.some((t) => DATA_TOOLS.has(t.name))
-    const reviewFacts = assembled.verdicts.length ? factsText : JSON.stringify(toolResults).slice(0, 6000)
+    // results) is reviewed against those tools' results, so a trend told the wrong way round is caught too (audit 10). So
+    // is an answer that states a team or a figure read from the data message; a decline or a clarifying question states no
+    // result, and the review would only find that the facts do not back it.
+    const reviewed = assembled.verdicts.length > 0 || toolsCalled.some((t) => DATA_TOOLS.has(t.name)) || (!statesNoResult && (teamsNamed(explanation).length > 0 || numbersWritten(explanation).length > 0))
+    const reviewFacts = assembled.verdicts.length ? factsText : JSON.stringify([...toolResults, ...focusFacts, ...citedIds.filter((id) => !focusIds.includes(id)).map((id) => impactFacts(engine, id, modes))]).slice(0, 6000)
+    // The rules' blocks, which no review can change, as soon as the code check has passed.
+    if (!problems.length && (assembled.verdicts.length || assembled.trend || assembled.playbook || assembled.summary)) onEvent?.({ type: 'card', answerType: final.answer_type, verdicts: assembled.verdicts, trend: assembled.trend, playbook: assembled.playbook, summary: assembled.summary })
     if (!problems.length && reviewed) problems = await aiReview(s, reviewFacts, explanation)
     if (problems.length) {
       // An answer with no results is rewritten from the tools' results: factsText is then "[]", which is never empty, so
@@ -222,7 +255,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
         checkStatus = 'rewritten'
       } else {
         checkStatus = 'rule-based-only'
-        explanation = assembled.verdicts.length ? assembled.verdicts.map((v) => v.assessment.explanation).join(' ') : 'ImpactLoop could not phrase this answer safely. The rule-based results below are unchanged.'
+        explanation = assembled.verdicts.length ? ruleBasedExplanation(assembled.verdicts) : 'ImpactLoop could not phrase this answer safely. The rule-based results below are unchanged.'
         notes.push(RULE_BASED_NOTE)
       }
     }
@@ -274,8 +307,10 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     summaryCounts: summaries,
     storedNames,
     // An answer read from the data may state results across the asker's teams without naming them ("21 of your 24
-    // teams"): it is shown again only to a role that sees all of them (visibleTurn, audit 14).
-    scopeTeams: toolsCalled.some((t) => t.name !== 'search_library') ? [...scope.teamIds].sort() : undefined,
+    // teams"): it is shown again only to a role that sees all of them (visibleTurn, audit 14). So may one read from the
+    // scope summary, which is sent on every request: its words naming a team, a figure, an entry or a result label say it
+    // was read.
+    scopeTeams: toolsCalled.some((t) => t.name !== 'search_library') || teamsNamed(explanation).length > 0 || numbersWritten(explanation).length > 0 || citedIds.length > 0 || idsIn(explanation).length > 0 || labelsNamed(explanation).length > 0 ? [...scope.teamIds].sort() : undefined,
   }
   const row = await s.db.agentQuery.create({
     data: {
@@ -374,12 +409,14 @@ function normalizeFinal(a: Record<string, unknown>): FinalArgs {
 }
 
 /** Builds everything the answer shows from the rules, never from the model's text. */
-async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scope, modes: Awaited<ReturnType<typeof modesOf>>, f: FinalArgs, toolResults: unknown[]) {
+async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scope, modes: Awaited<ReturnType<typeof modesOf>>, f: FinalArgs, toolResults: unknown[], focusIds: string[]) {
   const notes: string[] = []
   let privacyBreach = false
   const mentioned = [...f.intervention_ids]
   // Interventions assessed by tools count too, so a verdict answer always shows its result.
   for (const r of toolResults) for (const a of (r as { assessments?: { intervention_id: string }[] })?.assessments ?? []) if (!mentioned.includes(a.intervention_id)) mentioned.push(a.intervention_id)
+  // Answered from the focus facts with no tool call, it shows their cards.
+  if (!mentioned.length && ['verdict', 'completion'].includes(f.answer_type)) mentioned.push(...focusIds)
   const ids = [...new Set(mentioned)].filter((id) => {
     const iv = engine.interventions.get(id)
     if (!iv) return false

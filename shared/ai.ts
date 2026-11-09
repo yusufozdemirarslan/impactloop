@@ -9,6 +9,9 @@
 export const AI_PAUSE_REASONS = ['config', 'limit', 'auth', 'down'] as const
 export type AiPauseReason = (typeof AI_PAUSE_REASONS)[number]
 
+/** Ask's progress lines while an answer is being prepared: phases only, never the model's own words (S3, FR-21). */
+export const ASK_STEPS = { read: 'Reading your question', lookup: 'Looking up the results', check: 'Checking the answer' } as const
+
 /** Ask's words for each cause. */
 export const ASK_PAUSED: Record<AiPauseReason, string> = {
   config: 'Ask is paused because the AI service is not configured. Every other screen still shows rule-based results.',

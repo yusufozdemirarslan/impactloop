@@ -145,6 +145,8 @@ export interface CheckFacts {
   summaries?: SummaryCounts[]
   /** Stored names holding digits, which the text may quote without the digits counting as figures (I2). */
   names?: string[]
+  /** An answer with a result card follows the fixed format: its last sentence begins "Next step:" (S3). */
+  fixedFormat?: boolean
 }
 
 type AnswerVerdictLike = {
@@ -472,6 +474,10 @@ export function withoutLineLabels(text: string, verdicts: VerdictFacts[]) {
 /** An explanation that opens with a yes or a no ("Yes. Team C's…"); a label such as "No meaningful change: …" is neither (loopy-3). */
 export const answersYesOrNo = (text: string) => /^[\s"'“‘]*(?:yes|no)\s*[,.;:!—–-]/i.test(text)
 
+/** The fixed format's last sentence (S3): it begins a sentence, says something, and nothing follows it. */
+export const endsWithNextStep = (text: string) => /(?:^|[.!?]\s+)Next step:\s*\S(?:(?![.!?]\s+\S).)*$/s.test(text.trim())
+export const NO_NEXT_STEP = 'Does not end with one sentence that begins "Next step:".'
+
 /** The check's note on a verdict explanation that answers "did it work?" with a yes or a no (PRD Section 2, FR-07, loopy-3). */
 export const YES_OR_NO = 'Opens with a yes or a no, which reads as saying the intervention made the difference; say what coincided with it instead.'
 
@@ -540,6 +546,7 @@ export function checkExplanation(text: string, allowedNumbers: number[], allowed
   if (facts?.labels) for (const l of labelsNamed(withoutLineLabels(text, facts.verdicts ?? []))) if (!facts.labels.includes(l)) problems.push(`Says "${l}", which the analysis does not give.`)
   if (facts?.verdicts?.length) problems.push(...directionProblems(text, facts.verdicts))
   if (facts?.verdictAnswer && answersYesOrNo(text)) problems.push(YES_OR_NO)
+  if (facts?.fixedFormat && !endsWithNextStep(text)) problems.push(NO_NEXT_STEP)
   for (const s of facts?.summaries ?? []) problems.push(...startedInQuarter(text, s))
   return [...new Set(problems)]
 }

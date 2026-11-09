@@ -8,7 +8,7 @@ import { typeLabel, type Engine } from '../analysis/engine'
 import { interventionSummary, playbook, quarterTrend, summaryFacts, teamSummary, weekTrend, type SummaryFacts } from '../analysis/reports'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
-import type { SummaryCounts } from './check'
+import { teamsNamed, type SummaryCounts } from './check'
 import { moded } from './history'
 import type { ToolDef } from './llm'
 
@@ -60,7 +60,7 @@ export const FINAL_ANSWER: ToolDef = fn(
   obj({
     answer_type: { type: 'string', enum: [...ANSWER_TYPES] },
     restatement: { type: 'string', description: 'One sentence restating the question in neutral words; an empty string for a greeting or thanks' },
-    explanation: { type: 'string', description: 'At most 80 words, using only facts and numbers from tool results; "coincided with" or "consistent with", never causal words' },
+    explanation: { type: 'string', description: 'At most 80 words, using only facts and numbers from tool results or the facts sent; "coincided with" or "consistent with", never causal words' },
     intervention_ids: { type: 'array', items: { type: 'string' } },
     team_ids: { type: 'array', items: { type: 'string' } },
     trend_metric: nullable('string', { enum: [...METRICS, null] }),
@@ -170,6 +170,69 @@ export const startedCounts = (m: ReturnType<typeof summaryForModel>): SummaryCou
   quarterLabel: m.quarterLabel,
   counts: [m.interventionsStartedByQuarterEnd, m.teamsWithInterventionsStartedByQuarterEnd, ...m.byType.map((t) => t.teamsStartedByQuarterEnd)].filter((n): n is number => typeof n === 'number'),
 })
+
+/** Rows under their column names, given once: an HR business partner's summary at half the tokens of one object per row. */
+export type SummaryTable = { columns: string[]; rows: (string | boolean | null)[][] }
+type Summary = { teams: SummaryTable; interventions: SummaryTable }
+
+/** Everything a scope summary holds, by Engine, and an Engine is one data revision (DataService), so a change makes a new one. */
+const summaries = new WeakMap<Engine, Map<string, Summary>>()
+
+/**
+ * The teams and interventions in one scope, for the data message: the index a question is routed by, with no figures and no
+ * members (FR-21: figures come only from tool results or focus facts). Keyed by the sorted ids, since a scope's own order
+ * is not fixed and identical bytes are what the prompt cache needs. Tables, not objects: every prompt token counts against
+ * the AI service's rate limit, cached or not, and a 48-team scope's keys alone were about half its size.
+ */
+export function scopeSummary(engine: Engine, user: AuthUser, scope: Scope, modes: ToolContext['modes']) {
+  const teamIds = [...scope.teamIds].sort()
+  const key = `${user.role}|${teamIds.join(',')}|${+modes.pauseVerdicts}${+modes.limitToDescriptions}`
+  const memo = summaries.get(engine) ?? new Map<string, Summary>()
+  summaries.set(engine, memo)
+  let summary = memo.get(key)
+  if (!summary) {
+    summary = {
+      teams: {
+        columns: ['team_id', 'name', 'unit', 'function', 'below_privacy_minimum'],
+        rows: teamIds.map((id) => {
+          const t = teamSummary(engine, id)
+          return [id, t.name, t.unitName, t.function, t.suppressed]
+        }),
+      },
+      interventions: {
+        columns: ['intervention_id', 'team_id', 'kind', 'stored_name', 'focus_item', 'intended_outcome', 'start_date', 'status', 'result'],
+        rows: [...engine.interventions.values()]
+          .filter((iv) => scope.teamIds.has(iv.teamId))
+          .map((iv) => interventionSummary(engine, iv))
+          .map((x) => {
+            const n = named(x)
+            return [x.id, x.teamId, n.kind, n.stored_name, x.focusItem, x.outcome, x.startDate, x.status, moded(x.assessment, modes).stateLabel]
+          }),
+      },
+    }
+    memo.set(key, summary)
+  }
+  return summary
+}
+
+/** IL ids written in text, upper-cased. */
+export const idsIn = (text: string) => [...text.matchAll(/\bIL-\d+\b/gi)].map((m) => m[0].toUpperCase())
+
+/**
+ * The entries named outright in these texts, in the order the texts come: IL ids, then each named team's entries, newest
+ * first. Only the asker's own, checked before the cap so an id outside the scope never takes a place.
+ */
+export function entriesNamed(engine: Engine, scope: Scope, texts: string[]) {
+  const named = new Set<string>()
+  for (const text of texts) {
+    for (const id of idsIn(text)) named.add(id)
+    for (const team of teamsNamed(text)) for (const iv of [...engine.interventions.values()].filter((x) => x.teamId === team).sort((a, b) => b.startDate.localeCompare(a.startDate) || a.id.localeCompare(b.id))) named.add(iv.id)
+  }
+  return [...named].filter((id) => scope.teamIds.has(engine.interventions.get(id)?.teamId ?? ''))
+}
+
+/** The entries whose facts go with this question: what it names first, then the last turn's, at most 4 (S3). */
+export const focusEntries = (engine: Engine, scope: Scope, question: string, lastTurn: string) => entriesNamed(engine, scope, [question, lastTurn]).slice(0, 4)
 
 const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 

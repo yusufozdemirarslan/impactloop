@@ -44,7 +44,7 @@ export interface ToolDef {
 export interface LlmRequest {
   messages: ChatMessage[]
   tools?: ToolDef[]
-  toolChoice?: 'auto' | 'none' | 'required'
+  toolChoice?: 'auto' | 'none' | 'required' | { type: 'function'; function: { name: string } }
   jsonSchema?: { name: string; schema: Record<string, unknown> }
   maxTokens?: number
   reasoningEffort?: 'none' | 'minimal' | 'low' | 'medium' | 'high'
@@ -185,7 +185,7 @@ export class AzureLlm implements LlmClient {
     const body: Record<string, unknown> = { model, input, max_output_tokens: Math.max(maxTokens, 4000) }
     if (req.tools?.length) {
       body.tools = req.tools.map((t) => ({ type: 'function', name: t.function.name, description: t.function.description, parameters: t.function.parameters, strict: t.function.strict ?? false }))
-      body.tool_choice = req.toolChoice ?? 'auto'
+      body.tool_choice = typeof req.toolChoice === 'object' ? { type: 'function', name: req.toolChoice.function.name } : (req.toolChoice ?? 'auto')
     }
     if (req.jsonSchema) body.text = { format: { type: 'json_schema', name: req.jsonSchema.name, schema: req.jsonSchema.schema, strict: true } }
     const url = `${this.cfg.azureEndpoint}/openai/responses?api-version=${this.cfg.responsesApiVersion}`

@@ -1,13 +1,13 @@
 import { memo, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, ShieldAlert, Trash2, Undo2 } from 'lucide-react'
-import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type ConversationsDto, type DeletedConversationDto, type InterventionChart, type ShownAssessment } from '../../types'
+import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type AskProgress, type ConversationsDto, type DeletedConversationDto, type InterventionChart, type ShownAssessment } from '../../types'
 import { useAiPause } from '../../lib/aiPause'
-import { api, ApiError, useApi } from '../../lib/api'
+import { api, ApiError, apiStream, useApi } from '../../lib/api'
 import { formatDate, plural } from '../../lib/format'
 import { confirmWidgetDiscard } from '../../lib/unsaved'
 import { wholeDates } from '../../lib/wholeDates'
-import { ASK_PAUSED } from '../../../shared/ai'
+import { ASK_PAUSED, ASK_STEPS } from '../../../shared/ai'
 import { useAuth } from '../layout/AuthContext'
 import { FooterContent } from '../layout/FooterContent'
 import { LoopMark } from '../layout/Logo'
@@ -131,6 +131,8 @@ export function AskChat({
   const [superseded, setSuperseded] = useState<AskHistoryDto | undefined>(undefined)
 
   const [turns, setTurns] = useState<AnswerDto[]>([])
+  // The answer on its way (S3): the step it has reached and, once the code check has passed, the rules-built card.
+  const [pending, setPending] = useState<{ step: string; card: AnswerDto | null } | null>(null)
   // A question handed over in a link (?q=, from Home's Start here card) is typed in for the asker, never sent.
   const [draft, setDraft] = useState(() => request?.draft ?? '')
   const [busy, setBusy] = useState(false)
@@ -261,6 +263,12 @@ export function AskChat({
     return () => cancelAnimationFrame(frame)
   }, [loaded])
 
+  // The answer on its way comes into view as its stream starts; a later line never moves a reader who has scrolled up.
+  const answering = pending !== null
+  useEffect(() => {
+    if (answering) showNewest()
+  }, [answering])
+
   // A new answer comes into view whole, as in any chat: from its start when it is taller than the room above the docked
   // question box, otherwise ending just above the box. One already in full view stays where it is.
   useEffect(() => {
@@ -353,7 +361,11 @@ export function AskChat({
     // replaces only that, never a conversation opened since.
     const remembered = readConversation(key)
     try {
-      const answer = await api<AnswerDto>('/ask', { body: conversationId ? { question, conversationId } : { question } })
+      const answer = await apiStream('/ask', conversationId ? { question, conversationId } : { question }, (event: AskProgress) => {
+        // As for the answer below: a late line never lands in another conversation.
+        if (switches.current !== sent || closed.current) return
+        setPending((p) => (event.type === 'step' ? { step: event.label, card: p?.card ?? null } : { step: p?.step ?? ASK_STEPS.check, card: cardAnswer(event) }))
+      })
       // Only the question sent leaves the box: a question a link typed in meanwhile (Start here) stays.
       setDraft((d) => (d === question ? '' : d))
       // The list gains the new conversation, or this one moves to the top with one more question.
@@ -377,6 +389,7 @@ export function AskChat({
       else setError(e instanceof ApiError ? e.message : 'The server could not be reached. Check your connection and try again.')
     } finally {
       setBusy(false)
+      setPending(null)
     }
   }
 
@@ -399,6 +412,7 @@ export function AskChat({
     setLatestId(null)
     setError(null)
     setPaused(null)
+    setPending(null)
   }
 
   /** An empty conversation in place of the open one, whose next question starts a new one: New conversation's, and a
@@ -413,6 +427,7 @@ export function AskChat({
     setLatestId(null)
     setError(null)
     setPaused(null)
+    setPending(null)
     saveConversation(key, null)
     setDraft('')
     setShortChecked(false)
@@ -672,6 +687,17 @@ export function AskChat({
               </article>
             ))}
           </CheckInRowsProvider>
+          {/* An article, as the turns are: showNewest and the widget's scroll anchor find the newest one by that tag. */}
+          {pending && (
+            <article className="space-y-4 @max-[40rem]/ask:space-y-3">
+              <AgentBubble>
+                <div className="space-y-4">
+                  <p className="text-sm leading-snug text-muted">{pending.step}</p>
+                  {pending.card && <AnswerContent answer={pending.card} />}
+                </div>
+              </AgentBubble>
+            </article>
+          )}
           {pauseMessage && <PausedPanel message={pauseMessage} />}
           {error && <AskError message={error} />}
         </div>
@@ -745,7 +771,7 @@ export function AskChat({
           </p>
         </form>
         <p className="sr-only" aria-live="polite">
-          {busy ? 'Loopy is answering.' : latestId !== null ? 'Answer ready above the question box.' : ''}
+          {busy ? (pending?.step ?? 'Loopy is answering.') : latestId !== null ? 'Answer ready above the question box.' : ''}
         </p>
       </section>
 
@@ -1104,6 +1130,26 @@ function WithheldNotice({ notes }: { notes: string[] }) {
     </div>
   )
 }
+
+/** A streamed card as an answer to draw: the rules' blocks and none of the model's words, which wait for the check (S3). */
+const cardAnswer = (card: Extract<AskProgress, { type: 'card' }>): AnswerDto => ({
+  ...card,
+  id: 0,
+  conversationId: '',
+  question: '',
+  restatement: '',
+  explanation: null,
+  explanationSource: 'rule-based',
+  library: [],
+  decline: null,
+  clarifyingQuestion: null,
+  notes: [],
+  checkStatus: 'passed',
+  model: '',
+  synthetic: true,
+  fromCache: false,
+  latencyMs: 0,
+})
 
 function AnswerContent({ answer }: { answer: AnswerDto }) {
   const verdicts = answer.verdicts ?? []

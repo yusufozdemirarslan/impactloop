@@ -6,7 +6,7 @@ import type { Locator, Page } from '@playwright/test'
 import { AI_PAUSE_REASONS, ASK_PAUSED, FILL_PAUSED, type AiPauseReason } from '../../shared/ai'
 import type { AiStatusDto } from '../../shared/api'
 import { allowed, expect, signIn, test } from './fixtures'
-import { storeAnswer } from './helpers'
+import { keepAskReply, storeAnswer } from './helpers'
 
 test.use({ baseURL: 'http://localhost:3101' })
 
@@ -71,8 +71,10 @@ test('model unavailable: a failed question is remembered, so Ask and the Log for
   await page.goto('/ask')
   await page.getByLabel('Your question').fill(QUESTION)
   const asked = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/ask')
+  const lastLine = await keepAskReply(page)
   await page.getByRole('button', { name: 'Ask', exact: true }).click()
-  expect((await asked).status()).toBe(503)
+  // A 503 before the stream's first line (the pause already known), or the stream's last line after it (S3).
+  expect((await lastLine()).status ?? (await asked).status()).toBe(503)
   await expect(askPause(page)).toBeVisible()
   const failed = (await askPause(page).textContent())!
   // The server keeps why, and nothing else.

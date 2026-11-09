@@ -3,13 +3,14 @@
 // (FR-21). Ask's conversation list, a reopened conversation and the AI's follow-up context all go through these checks
 // (R-13).
 import type { ActionPreview, AnswerDto, ShownAssessment } from '../../shared/api'
+import { formatChange } from '../../shared/format'
 import type { AuthUser } from '../auth'
 import type { Engine } from '../analysis/engine'
 import type { PlaybookCell } from '../analysis/reports'
 import { applyModes, PAUSED_STATE_LABEL } from '../routes/read'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
-import { answerFacts, answersYesOrNo, collectNumbers, directionProblems, labelsNamed, numbersWritten, teamsNamed, unlistedNumbers, YES_OR_NO } from './check'
+import { answerFacts, answersYesOrNo, collectNumbers, directionProblems, labelsNamed, numbersWritten, teamsNamed, unlistedNumbers, wordCount, YES_OR_NO } from './check'
 import type { SummaryCounts } from './check'
 
 /**
@@ -57,6 +58,17 @@ export function moded(a: ShownAssessment, modes: Modes): ShownAssessment {
   if (!modes.limitToDescriptions || a.state !== 'verdict') return shown
   return modes.pauseVerdicts ? { ...shown, stateLabel: LIMITED_WORDS.stateLabel } : { ...shown, ...LIMITED_WORDS }
 }
+
+/** The rules' own explanation in the fixed format's order (S3): the result, its numbers, a caveat, the next step, within 80 words each; the caveat gives way first. */
+export const ruleBasedExplanation = (verdicts: { assessment: ShownAssessment }[]) =>
+  verdicts
+    .map(({ assessment: a }) => {
+      const result = [a.explanation, a.lines.length ? `${a.lines.map((l) => `${l.measureName} ${formatChange(l.estimate, l.decimals, l.unit)}`).join('; ')}.` : ''].filter(Boolean).join(' ')
+      const next = `Next step: ${a.nextStep}.`
+      const caveat = a.caveats[0] ?? ''
+      return [result, wordCount(`${result} ${caveat} ${next}`) <= 80 ? caveat : '', next].filter(Boolean).join(' ')
+    })
+    .join(' ')
 
 /** Playbook cells with every count hidden: while reviewers pause verdicts, no verdict counts show anywhere (FR-24). */
 export const pausedCells = (cells: PlaybookCell[]) =>
@@ -187,7 +199,7 @@ export function rechecked(a: StoredAnswer, question: string, earlier: readonly s
   const figures = figuresFor(a, question, earlier)
   const passes = (text: string | null | undefined) => !text || !unlistedNumbers(text, figures, a.storedNames).length
   let shown = a
-  if (directionFails(a)) shown = { ...shown, explanation: a.verdicts.map((v) => v.assessment.explanation).join(' '), explanationSource: 'rule-based', checkStatus: 'rule-based-only', notes: [...new Set([...(a.notes ?? []), RULE_BASED_NOTE])] }
+  if (directionFails(a)) shown = { ...shown, explanation: ruleBasedExplanation(a.verdicts), explanationSource: 'rule-based', checkStatus: 'rule-based-only', notes: [...new Set([...(a.notes ?? []), RULE_BASED_NOTE])] }
   if (a.decline && !(passes(a.decline.reason) && passes(a.decline.alternative))) {
     shown = { ...shown, decline: { reason: passes(a.decline.reason) ? a.decline.reason : DECLINE_DEFAULTS.reason, alternative: passes(a.decline.alternative) ? a.decline.alternative : DECLINE_DEFAULTS.alternative } }
   }

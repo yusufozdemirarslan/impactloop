@@ -58,13 +58,18 @@ describe('visibleTurn', () => {
     expect(visibleTurn(C, answer({ answerType: 'verdict', verdicts: [card('IL-1042')] }), VIEW)).toBe(true)
   })
 
-  it('hides a general answer read from the data under a wider scope, even one that names no team, and nothing else for that (audit 14)', () => {
+  it('hides any answer read from the data under a wider scope, even one that names no team (audit 14, S4)', () => {
     const general = answer({ answerType: 'general', explanation: '21 of your 24 teams have logged an intervention.', scopeTeams: ['C', 'D', 'G'] })
     expect(visibleTurn('How many of my teams logged interventions?', general, VIEW)).toBe(false)
     expect(visibleTurn('How many of my teams logged interventions?', { ...general, scopeTeams: ['C', 'G'] }, VIEW)).toBe(true)
-    expect(visibleTurn('Rank my teams.', answer({ answerType: 'decline', scopeTeams: ['C', 'D', 'G'] }), VIEW)).toBe(true)
-    // A verdict names its team on its card, so a Team C card asked under a wider scope still shows to Team C's manager.
-    expect(visibleTurn(C, answer({ answerType: 'verdict', verdicts: [card('IL-1042')], scopeTeams: ['C', 'D', 'G'] }), VIEW)).toBe(true)
+    // Every request carries the scope summary, so a trend, a playbook, a decline or a verdict on a Team C card may cite
+    // another team's entry by IL id and label in its words: each is hidden from a narrower role too.
+    const trend = { teamId: 'C', teamName: 'Team C', measure: 'engagement', measureName: 'Engagement', granularity: 'quarter' as const, suppressed: false, points: [] }
+    expect(visibleTurn('How is Team C doing?', answer({ answerType: 'trend', trend, explanation: 'IL-0984 was a Decline.', scopeTeams: ['C', 'D', 'G'] }), VIEW)).toBe(false)
+    expect(visibleTurn('What works for turnover?', answer({ answerType: 'playbook', scopeTeams: ['C', 'D', 'G'] }), VIEW)).toBe(false)
+    expect(visibleTurn('Rank my teams.', answer({ answerType: 'decline', scopeTeams: ['C', 'D', 'G'] }), VIEW)).toBe(false)
+    expect(visibleTurn(C, answer({ answerType: 'verdict', verdicts: [card('IL-1042')], scopeTeams: ['C', 'D', 'G'] }), VIEW)).toBe(false)
+    expect(visibleTurn(C, answer({ answerType: 'verdict', verdicts: [card('IL-1042')], scopeTeams: ['C', 'G'] }), VIEW)).toBe(true)
     // Rows stored before the field existed keep the other checks.
     expect(visibleTurn('How many of my teams logged interventions?', { ...general, scopeTeams: undefined }, VIEW)).toBe(true)
   })

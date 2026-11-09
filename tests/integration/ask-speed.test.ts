@@ -398,6 +398,54 @@ describe('the answer check on what was sent', () => {
     }
   })
 
+  it('hides a trend answer on a team still in scope whose words cite another entry by id and label, after a switch to a narrower role (S4)', async () => {
+    let outside = ''
+    script = scripted({
+      answer: (req) => {
+        const rows = dataOf(req).interventions as { intervention_id: string; team_id: string; result: string }[]
+        const far = rows.find((i) => !['C', 'G'].includes(i.team_id) && (VERDICT_LABELS as string[]).includes(i.result))!
+        outside = far.intervention_id
+        return { answer_type: 'trend', team_ids: ['C'], trend_metric: 'engagement', explanation: `Engagement on this team moved; ${far.intervention_id} was a ${far.result}.` }
+      },
+    })
+    const asked = await ask(c.hrbp, 'How has engagement moved on Team C this year?')
+    expect(asked.json).toMatchObject({ answerType: 'trend', checkStatus: 'passed', trend: { teamId: 'C' } })
+    expect(asked.json.explanation).toContain(outside)
+    expect((await c.hrbp.post('/api/auth/role', { role: 'manager' })).status).toBe(200)
+    try {
+      expect((await c.hrbp.get(`/api/ask/history?conversationId=${asked.json.conversationId}`)).json).toMatchObject({ turns: [], hidden: 1 })
+    } finally {
+      expect((await c.hrbp.post('/api/auth/role', { role: 'hrbp' })).status).toBe(200)
+    }
+  })
+
+  it('hides a decline or a clarifying question whose other words cite another entry by id and label, with no explanation, after a switch to a narrower role (S4)', async () => {
+    let outside = ''
+    const cite = (req: LlmRequest) => {
+      const rows = dataOf(req).interventions as { intervention_id: string; team_id: string; result: string }[]
+      const far = rows.find((i) => !['C', 'G'].includes(i.team_id) && (VERDICT_LABELS as string[]).includes(i.result))!
+      outside = far.intervention_id
+      return `${far.intervention_id} (${far.result})`
+    }
+    const turns = [
+      { question: 'Rank Team C against Team D', type: 'decline', field: 'decline', answer: (req: LlmRequest) => ({ answer_type: 'decline', explanation: '', decline_reason: 'Teams are never ranked.', alternative: `Ask about ${cite(req)} on its own.` }) },
+      { question: 'Which one on Team C?', type: 'clarify', field: 'clarifyingQuestion', answer: (req: LlmRequest) => ({ answer_type: 'clarify', explanation: '', clarifying_question: `Do you mean ${cite(req)}?` }) },
+    ]
+    for (const t of turns) {
+      script = scripted({ answer: t.answer })
+      const asked = await ask(c.hrbp, t.question)
+      expect(asked.json.answerType).toBe(t.type)
+      expect(JSON.stringify(asked.json[t.field]), t.field).toContain(outside)
+      expect(asked.json.explanation ?? '').toBe('')
+      expect((await c.hrbp.post('/api/auth/role', { role: 'manager' })).status).toBe(200)
+      try {
+        expect((await c.hrbp.get(`/api/ask/history?conversationId=${asked.json.conversationId}`)).json, t.question).toMatchObject({ turns: [], hidden: 1 })
+      } finally {
+        expect((await c.hrbp.post('/api/auth/role', { role: 'hrbp' })).status).toBe(200)
+      }
+    }
+  })
+
   it('holds a general answer that cites an entry to its label and direction', async () => {
     const NOTE = 'Says "Decline", which the analysis does not give.'
     const notesFor = async (q: string, answer: Plan['answer']) => {

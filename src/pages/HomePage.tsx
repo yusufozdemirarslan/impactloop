@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { AlertCircle, Ban, ChevronDown, ChevronRight, CircleHelp, ClipboardCheck, EyeOff, Tag, X } from 'lucide-react'
-import { screenForPath } from '../../shared/access'
-import { ATTENTION_KINDS } from '../../shared/attention'
+import { ATTENTION_KINDS, attentionLink } from '../../shared/attention'
 import type { DashboardDto, FirstRunStep, ShownAssessment, ShownIntervention, StartHereDto, TeamDashboardDto, UnitDashboardDto } from '../types'
 import { useApi } from '../lib/api'
 import { formatShortDate, pct, plural } from '../lib/format'
@@ -177,10 +176,7 @@ function NeedsAttention({ notices }: { notices: Notice[] }) {
   const sorted = [...notices].sort((a, b) => noticeRank(a.kind) - noticeRank(b.kind))
   const shown = showAll ? sorted : sorted.slice(0, NOTICE_LIMIT)
   // A notice whose screen this role cannot open (managers cannot open the menu) links to its intervention instead.
-  const href = (n: Notice) => {
-    const screen = screenForPath(n.link)
-    return screen && !user.screens.includes(screen) ? `/interventions/${n.interventionId}` : n.link
-  }
+  const href = (n: Notice) => attentionLink(n, user.screens)
   return (
     <Card>
       {/* "Notices" belongs to the bell; these are items, as on the Interventions "Needs attention" tab (R-04). */}
@@ -322,19 +318,29 @@ function KpiTiles({ d, paused }: { d: TeamDashboardDto; paused: boolean }) {
 }
 
 const DASHBOARD_ID = 'intervention-dashboard'
+/** A link to one team's row (P7), such as #team-C: exact, so Team CC is never marked with it. */
+const TEAM_HASH = /^#team-([A-Z]{1,2})$/
 
 /** FR-13 team dashboard: alphabetical, never sortable, ranked or scored. Open by default for small scopes. */
 function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
   const rows = d.rows
-  // A link to #intervention-dashboard (the "Logged since annual survey" tile) opens the table and brings it into view.
+  // A link to #intervention-dashboard (the "Logged since annual survey" tile) opens the table and brings it into view;
+  // one to #team-C also marks that team's row and puts focus on its link (P7), on every change of address.
   const ref = useRef<HTMLDetailsElement>(null)
-  const { hash, key } = useLocation()
+  const { hash, key, pathname, search } = useLocation()
+  const navigate = useNavigate()
+  const asked = TEAM_HASH.exec(hash)?.[1]
+  const marked = rows.some((r) => r.team.id === asked) ? asked : undefined
   useEffect(() => {
     const table = ref.current
-    if (hash !== `#${DASHBOARD_ID}` || !table) return
+    if (!table) return
+    // A team the dashboard does not list leaves the address, with no mark and no message (D77).
+    if (asked && !marked) return void navigate({ pathname, search }, { replace: true, preventScrollReset: true })
+    if (hash !== `#${DASHBOARD_ID}` && !marked) return
     table.open = true
-    table.scrollIntoView({ block: 'start' })
-    table.querySelector('summary')?.focus({ preventScroll: true })
+    const row = marked ? table.querySelector<HTMLElement>('tr[data-highlight]') : null
+    ;(row ?? table).scrollIntoView({ block: row ? 'center' : 'start' })
+    ;(row?.querySelector('a') ?? table.querySelector('summary'))?.focus({ preventScroll: true })
   }, [hash, key])
   const boxRef = useRef<HTMLDivElement>(null)
   const [fade] = useEdgeFade(boxRef, 'end')
@@ -395,7 +401,7 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
               </thead>
               <tbody className="divide-y divide-line">
                 {rows.map((row) => (
-                  <TeamRowView key={row.team.id} row={row} annual={d.latestAnnualSurvey} />
+                  <TeamRowView key={row.team.id} row={row} annual={d.latestAnnualSurvey} marked={row.team.id === marked} />
                 ))}
               </tbody>
             </table>
@@ -406,11 +412,18 @@ function TeamTable({ d, title }: { d: TeamDashboardDto; title: string }) {
   )
 }
 
-function TeamRowView({ row, annual }: { row: TeamRow; annual: string }) {
+function TeamRowView({ row, annual, marked }: { row: TeamRow; annual: string; marked: boolean }) {
   const { team, latest } = row
   return (
-    <tr className="group/row align-top hover:bg-surface active:bg-surface">
-      <th scope="row" className="px-6 py-3 text-left font-normal max-[60rem]:sticky max-[60rem]:left-0 max-[60rem]:z-1 max-[60rem]:w-36 max-[60rem]:bg-canvas max-[60rem]:shadow-edge-r max-[60rem]:group-hover/row:bg-surface max-[60rem]:group-active/row:bg-surface">
+    // A marked row (P7) takes the row marks of Check-ins and Menu (D39): the brand bar and the tint.
+    <tr data-highlight={marked || undefined} aria-current={marked || undefined} className={cx('group/row align-top', marked ? 'bg-brand-tint' : 'hover:bg-surface active:bg-surface')}>
+      <th
+        scope="row"
+        className={cx(
+          'py-3 text-left font-normal max-[60rem]:sticky max-[60rem]:left-0 max-[60rem]:z-1 max-[60rem]:w-36 max-[60rem]:shadow-edge-r',
+          marked ? 'border-l-3 border-l-brand pl-5.25 pr-6 max-[60rem]:bg-brand-tint' : 'px-6 max-[60rem]:bg-canvas max-[60rem]:group-hover/row:bg-surface max-[60rem]:group-active/row:bg-surface',
+        )}
+      >
         <Link to={`/teams/${team.id}`} className="font-semibold">
           {team.name}
         </Link>

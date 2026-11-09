@@ -6,6 +6,7 @@ import {
   BASELINE_QUARTERS,
   COMPARISON_MIN,
   INTERVAL_SCALE,
+  LOG_CAUTION_DAYS,
   LOG_LIMIT_DAYS,
   LOW_RESPONSE_RATE,
   MIN_AFTER_QUARTERS,
@@ -78,6 +79,16 @@ export const NO_VERDICT_DATE = {
   resized: 'The team changed size by more than half, so the result stays descriptive and no verdict date applies.',
   notReportable: 'Results are not reportable under the privacy minimum, so no verdict date applies.',
   none: 'No chosen team can get a verdict, so no verdict date applies.',
+} as const
+
+/**
+ * What the rules will flag on an entry before it is saved (F13), as the Log form's preview says it. An overlap is
+ * predicted from the other entry's plan, which a stop can still end, so its sentence says "if". Logging late is said after
+ * Save (H1, shared/corrections.ts).
+ */
+export const PREDICTED_FLAGS = {
+  overlap: (other: string, shared: 'focus item' | 'intended outcome') => `If ${other} is still running in this entry's after quarters, it shares the ${shared}, so if a verdict comes, its confidence is one level lower.`,
+  q12: 'Q12 needs four reportable after quarters for a verdict, where other focus items need two.',
 } as const
 
 /**
@@ -374,6 +385,23 @@ export class Engine {
     return { date: null, reason: null }
   }
 
+  /**
+   * What the rules will flag on an entry not saved yet (F13), about this entry only (D27): a team below the privacy
+   * minimum gets only that; otherwise a Q12 focus item's four after quarters, and each other entry on the team that
+   * shares the focus item or outcome and is planned to run in its after quarters. An entry with no team (`teamId`
+   * unknown) gets the first. Past LOG_LIMIT_DAYS no verdict comes at all, which the verdict date's reason says, so
+   * nothing else is flagged. Logging more than LOG_CAUTION_DAYS after the start is said after Save (H1).
+   */
+  predictedFlags(iv: RawIntervention): string[] {
+    if (this.teams.has(iv.teamId) && this.panel.belowMinimum(iv.teamId)) return [NO_VERDICT_DATE.privacy]
+    if (daysBetween(iv.assessedStartDate, iv.loggedDate) > LOG_LIMIT_DAYS) return []
+    const after = planQuarters(iv.assessedStartDate, this.loaded).allAfter.slice(0, 4)
+    return [
+      ...(requiredAfter(iv.assessedFocusItem) > MIN_AFTER_QUARTERS ? [PREDICTED_FLAGS.q12] : []),
+      ...this.overlapsOf(iv, after).map((o) => PREDICTED_FLAGS.overlap(`${typeLabel(o)} (${o.id})`, o.assessedOutcome === iv.assessedOutcome ? 'intended outcome' : 'focus item')),
+    ]
+  }
+
   private assessInternal(iv: RawIntervention, ivCheckIns: RawCheckIn[]): Assessment {
     const team = this.teams.get(iv.teamId)!
     const focus = iv.assessedFocusItem
@@ -443,7 +471,7 @@ export class Engine {
       if (overlaps.length) confidenceReasons.push(`Overlaps with ${overlaps.map((o) => `${typeLabel(o)} (${o.id})`).join(' and ')}, which shares the ${overlaps[0].assessedOutcome === outcome ? 'intended outcome' : 'focus item'}`)
       const lowQ = [...baselineUsed, ...afterUsed].find((q) => (this.panel.cell(team.id, q)?.responseRate ?? 1) < LOW_RESPONSE_RATE)
       if (lowQ) confidenceReasons.push(`A survey quarter used had a response rate below 60% (${qLabel(lowQ)}: ${Math.round((this.panel.cell(team.id, lowQ)!.responseRate ?? 0) * 100)}%)`)
-      if (loggedDelay > 7) confidenceReasons.push(`Logged ${loggedDelay} days after the start`)
+      if (loggedDelay > LOG_CAUTION_DAYS) confidenceReasons.push(`Logged ${loggedDelay} days after the start`)
       if (lines.length === 2 && lines[0].direction !== lines[1].direction) confidenceReasons.push('Headline measures show different results')
       const level = Math.min(2, (tier === 3 ? 0 : 1) + confidenceReasons.length)
       confidence = (['High', 'Moderate', 'Low'] as const)[level]

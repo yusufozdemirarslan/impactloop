@@ -4,7 +4,9 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import type { Prisma } from '../../generated/prisma/client'
+import type { PreviewDto } from '../../shared/api'
 import { quarterById } from '../../shared/calendar'
+import { lockNote } from '../../shared/corrections'
 import { addDays, daysBetween, formatDate, isIsoDate } from '../../shared/dates'
 import { CHECK_IN_RESPONSES, ITEM_IDS, LATE_DAYS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, NAME_REFUSALS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, measureName, type ItemId } from '../../shared/domain'
 import { requireRole, type AuthUser } from '../auth'
@@ -115,6 +117,22 @@ class Duplicate extends Error {
   }
 }
 
+type Plan = { teamIds: string[]; type: string; otherName?: string | null; startDate: string; focusItem: string; outcome: string }
+
+/**
+ * The running entry a log of this plan would repeat, shared by the save and the preview (H1): one per team, type, start,
+ * focus item and outcome. An "Other" entry's name is the same plan whatever its case or spacing, as menu option names are
+ * (log-3); names stay stored as typed. Menu types have no name. The first match by team and id is the one named (D153).
+ */
+async function findDuplicate(db: Prisma.TransactionClient, b: Plan) {
+  const nameKey = (n: string | null | undefined) => (n ?? '').toLowerCase().replace(/ +/g, ' ')
+  const candidates = await db.intervention.findMany({ where: { teamId: { in: b.teamIds }, type: b.type, startDate: b.startDate, focusItem: b.focusItem, outcome: b.outcome, stoppedDate: null }, orderBy: [{ teamId: 'asc' }, { id: 'asc' }] })
+  return candidates.find((x) => b.type !== 'Other' || nameKey(x.otherName) === nameKey(b.otherName)) ?? null
+}
+
+/** The save's refusal of a duplicate, which the preview says before Save (H1). */
+const duplicateText = (teamId: string, startDate: string, id: string) => `Team ${teamId} already has this intervention starting ${formatDate(startDate)} (${id}). Open it to correct it instead.`
+
 /** One field of an unchecked body, as `req.body?.name` reads it; each service checks what it reads. */
 const field = (input: unknown, name: string) => (input as Record<string, any> | null | undefined)?.[name]
 
@@ -142,11 +160,7 @@ export async function logIntervention(s: Services, user: AuthUser, input: unknow
     try {
       created = await s.db.$transaction(async (tx) => {
         // One intervention per team, type, start, focus item and outcome: a double submit or a second entry for the same plan is refused.
-        // An "Other" entry's name is the same plan whatever its case or spacing, as menu option names are (log-3); names
-        // stay stored as typed. Menu types have no name. The first match by team and id is the one named (D153).
-        const nameKey = (n: string | null) => (n ?? '').toLowerCase().replace(/ +/g, ' ')
-        const candidates = await tx.intervention.findMany({ where: { teamId: { in: b.teamIds }, type: b.type, startDate: b.startDate, focusItem: b.focusItem, outcome: b.outcome, stoppedDate: null }, orderBy: [{ teamId: 'asc' }, { id: 'asc' }] })
-        const same = candidates.find((x) => b.type !== 'Other' || nameKey(x.otherName) === nameKey(b.otherName!))
+        const same = await findDuplicate(tx, b)
         if (same) throw new Duplicate(same.id, same.teamId)
         if (opts.dryRun) return null
         const max = Math.max(1100, ...(await tx.intervention.findMany({ select: { id: true } })).map((x) => Number(x.id.slice(3))))
@@ -182,7 +196,7 @@ export async function logIntervention(s: Services, user: AuthUser, input: unknow
       break
     } catch (e) {
       // The entry's id comes apart from the sentence too, so the form can link to it (B22).
-      if (e instanceof Duplicate) return refuse(409, `Team ${e.teamId} already has this intervention starting ${formatDate(b.startDate)} (${e.id}). Open it to correct it instead.`, { code: 'DUPLICATE', interventionId: e.id })
+      if (e instanceof Duplicate) return refuse(409, duplicateText(e.teamId, b.startDate, e.id), { code: 'DUPLICATE', interventionId: e.id })
       // Two saves at the same moment can pick the same next id: try again, and the check above then sees the other save.
       if (attempt < 4 && (e as { code?: string }).code === 'P2002') continue
       throw e
@@ -300,7 +314,10 @@ export async function correctIntervention(s: Services, user: AuthUser, id: strin
       changed: changes.length,
       locked,
       note: locked && notAssessed.length
-        ? `Logged more than ${LOCK_DAYS} days ago, so the assessment still uses the original ${notAssessed.map((c) => (c.field === 'startDate' ? 'start date' : measureName(assessed[c.field]))).join(' and ')}${showsExploratory && notAssessed.some((c) => c.field !== 'startDate') ? '; the new measures appear as exploratory' : ''}.`
+        ? lockNote(
+            notAssessed.map((c) => (c.field === 'startDate' ? 'start date' : measureName(assessed[c.field]))),
+            showsExploratory && notAssessed.some((c) => c.field !== 'startDate'),
+          )
         : null,
     },
     undo,
@@ -548,7 +565,15 @@ export function writeRoutes(s: Services) {
 
   r.post('/interventions/preview', work, async (req, res) => {
     const parsed = z
-      .object({ startDate: z.string().refine(isIsoDate), focusItem, outcome: outcome.optional(), teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).max(MAX_LOG_TEAMS).optional() })
+      .object({
+        startDate: z.string().refine(isIsoDate),
+        focusItem,
+        outcome: outcome.optional(),
+        teamIds: z.array(z.string().regex(/^[A-Z]{1,2}$/)).max(MAX_LOG_TEAMS).optional(),
+        // H1: with the type (and an Other entry's name), the save's own duplicate match runs before Save.
+        type: z.string().min(1).max(60).optional(),
+        otherName: z.string().max(60).optional(),
+      })
       .safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: 'Choose a start date and a focus item.' })
     const { startDate, focusItem: focus } = parsed.data
@@ -561,16 +586,27 @@ export function writeRoutes(s: Services) {
     // With teams chosen, each is assessed as its saved entry will be, logged today (Engine.verdictDate), so the preview
     // promises only a date the entries get, and says why when none does (B03). Until the outcome is chosen, the focus
     // item stands in for it. With no team, the calendar gives the date, unless the start is too long ago.
+    const entry = (teamId: string) => previewIntervention(teamId, focus, parsed.data.outcome ?? focus, startDate, st.currentDate)
+    const perTeam = chosen
+      .map((teamId) => {
+        const iv = entry(teamId)
+        const d = engine.verdictDate(iv, engine.assessHypothetical(iv, []))
+        return { teamId, teamName: engine.teams.get(teamId)!.name, earliestVerdictDate: d.date, reason: d.reason, flags: engine.predictedFlags(iv).filter((f) => f !== d.reason) }
+      })
+      .sort((a, b) => a.teamName.localeCompare(b.teamName, 'en', { numeric: true }))
     const { date, reason } = chosen.length
-      ? combineVerdictDates(
-          chosen.map((teamId) => {
-            const iv = previewIntervention(teamId, focus, parsed.data.outcome ?? focus, startDate, st.currentDate)
-            return engine.verdictDate(iv, engine.assessHypothetical(iv, []))
-          }),
-        )
+      ? combineVerdictDates(perTeam.map((t) => ({ date: t.earliestVerdictDate, reason: t.reason })))
       : daysBetween(startDate, st.currentDate) > LOG_LIMIT_DAYS
         ? { date: null, reason: NO_VERDICT_DATE.late }
         : { date: earliestVerdictDate(startDate, focus, loaded), reason: null }
+    // What the rules will flag (F13): once for what every chosen team shares, then each team's own, by team name; first, a
+    // running entry the save would refuse as the same plan, in the save's words (H1).
+    const { type, otherName } = parsed.data
+    const same = type && parsed.data.outcome && chosen.length ? await findDuplicate(s.db, { teamIds: chosen, type, otherName, startDate, focusItem: focus, outcome: parsed.data.outcome }) : null
+    const warnings = [
+      ...(same ? [duplicateText(same.teamId, startDate, same.id)] : []),
+      ...(perTeam.length ? perTeam[0].flags.filter((f) => perTeam.every((t) => t.flags.includes(f))) : engine.predictedFlags(entry(''))),
+    ]
     res.json({
       reason,
       baseline: plan.baseline.map((q) => quarterById(q)!.label),
@@ -579,7 +615,9 @@ export function writeRoutes(s: Services) {
       earliestVerdictDate: date,
       finalVerdictDate: finalVerdictDate(plan) ?? null,
       currentDate: st.currentDate,
-    })
+      warnings,
+      teams: perTeam.map(({ flags, ...t }) => ({ ...t, warnings: flags.filter((f) => !warnings.includes(f)) })),
+    } satisfies PreviewDto)
   })
 
   r.post('/interventions', work, async (req, res) => {

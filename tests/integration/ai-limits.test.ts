@@ -178,7 +178,9 @@ describe('the day limit', () => {
   })
   afterAll(async () => app?.close())
 
-  const dayMessage = (hours: string) => ({ error: `This account has reached its limit of 2 AI requests a day. Try again in ${hours}.`, code: 'RATE_LIMITED' })
+  // The day's own code (N2): the message is unchanged.
+  const dayMessage = (hours: string) => ({ error: `This account has reached its limit of 2 AI requests a day. Try again in ${hours}.`, code: 'DAY_LIMIT' })
+  const dayHits = async () => (await app.db.rateLimit.findMany({ where: { key: { startsWith: 'ai-day:' } }, orderBy: { key: 'asc' } })).map((r) => r.hits)
   const dayEndsIn = (ms: number) => app.db.rateLimit.updateMany({ where: { key: { startsWith: 'ai-day:' } }, data: { resetAt: new Date(Date.now() + ms) } })
 
   it('refuses the third AI request of the day on every AI route, naming the limit and the hours left', async () => {
@@ -194,6 +196,14 @@ describe('the day limit', () => {
     expect((await askProbe(hrbp)).json).toEqual(dayMessage('about 24 hours'))
   })
 
+  it('pauses Ask as it opens once the day is used, read from the stored count without adding to it (N2)', async () => {
+    const before = await dayHits()
+    expect((await hrbp.get('/api/ai/status')).json).toEqual({ paused: true, reason: 'day' })
+    expect(await dayHits()).toEqual(before)
+    // Another account has its own day.
+    expect((await (await app.as(EMAIL.hrbp2)).get('/api/ai/status')).json).toEqual({ paused: false, reason: null })
+  })
+
   it('names the hours left as the day goes on, and counts afresh once it is over', async () => {
     await dayEndsIn(3.5 * 3_600_000)
     expect((await askProbe(hrbp)).json).toEqual(dayMessage('about 4 hours'))
@@ -203,6 +213,7 @@ describe('the day limit', () => {
     expect(retryAfter(soon)).toBeGreaterThan(29 * 60)
     expect(retryAfter(soon)).toBeLessThanOrEqual(30 * 60)
     await dayEndsIn(-1000)
+    expect((await hrbp.get('/api/ai/status')).json).toEqual({ paused: false, reason: null })
     passed(await askProbe(hrbp))
     expect((await app.db.rateLimit.findFirstOrThrow({ where: { key: { startsWith: 'ai-day:' } } })).hits).toBe(1)
   })

@@ -188,6 +188,11 @@ export interface AnswerDto {
   review?: { status: ReviewOutcome; note: string | null } | null
   /** The change this answer offers as a card (F2). Absent on every answer stored before cards existed. */
   proposal?: AnswerProposal | null
+  /**
+   * On a reopened answer only: the intervention ids of its result cards whose rules-based result has changed since
+   * (A5), worked out as it reopens. Absent when none has; the note is RESULT_CHANGED_NOTE (shared/briefing.ts).
+   */
+  resultChanged?: string[]
 }
 
 /** POST /api/ask with Accept: application/x-ndjson: progress lines, then done or error (S3). No model text is ever sent early. */
@@ -225,6 +230,35 @@ export interface ConversationsDto {
 export interface DeletedConversationDto {
   conversationId: string
   deleted: number
+}
+
+/** POST /api/interventions/preview: the plan's quarters and verdict date (FR-02), and what the rules will flag (F13). */
+export interface PreviewDto {
+  reason: string | null
+  baseline: string[]
+  skipped: string[]
+  firstAfter: string | null
+  earliestVerdictDate: string | null
+  finalVerdictDate: string | null
+  currentDate: string
+  /** A running entry the save would refuse as the same plan (H1), then the flags every chosen team shares, or, with no team chosen, those that need none. */
+  warnings: string[]
+  /** Each chosen team in the scope, by name, with its own date and the flags the others do not share. */
+  teams: { teamId: string; teamName: string; earliestVerdictDate: string | null; reason: string | null; warnings: string[] }[]
+}
+
+/** GET /api/ask/agenda (C1, F7): what needs the asker, built by rules from Home's own rule and the live check-ins. */
+export interface AgendaDto {
+  /** Home's "Needs attention" items, in Home's words and order: by reason, then team name. */
+  attention: TeamDashboardDto['notices']
+  reviewQuestions: string[]
+  answerInLoopy: boolean
+  /** Due check-in rows, overdue first, then by team name and due date. */
+  due: CheckInRowDto[]
+  /** HR business partners: Home's logging count, with its link. */
+  logging: { text: string; link: string } | null
+  /** HR business partners: the newest quarter has no leadership summary of theirs yet, unless reviewers pause verdicts. */
+  summary: { text: string; link: string } | null
 }
 
 /** Whether the AI is paused, and why, as far as the server knows without calling the model (B17); nothing else. */

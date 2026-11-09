@@ -1,6 +1,6 @@
-import { useId, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
-import { Plus } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
+import { Plus, X } from 'lucide-react'
 import { measureName, VERDICT_LABELS, type InterventionsDto, type InterventionView, type ShownAssessment, type ShownIntervention } from '../types'
 import { useApi } from '../lib/api'
 import { formatShortDate, plural } from '../lib/format'
@@ -9,7 +9,7 @@ import { useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { useDefaultsLeftOut, useUrlSearch, useWriteParams } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, ButtonLink, Card, Container, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs, useFocusHandoff } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, Container, cx, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs, TOGGLE_ON, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { ConfidenceMeter, TierBadge, VerdictBadge } from '../components/ui/verdict'
 
@@ -56,8 +56,12 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   // While reviewers pause verdicts there are no labels, so there is no result filter either.
   const paused = meta.modes.pauseVerdicts
   const result = (!paused && VERDICT_LABELS.find((l) => l === params.get('result'))) || 'all'
+  // Loopy's links (P7): ?teamId=C lists Team C only, never Team CC as the search's "c" would, behind a control that
+  // removes it; ?intervention=IL-1042 marks that row and puts focus on its link. Both follow every change of address.
+  const exact = meta.teams.find((t) => t.id === params.get('teamId'))
+  const marked = rows.find((iv) => iv.id === params.get('intervention'))?.id
   // A value the list does not offer, from an old or edited link, reads as all and leaves the address, as all does (B24).
-  useDefaultsLeftOut({ view: view.value === 'all', unit: unit === 'all', type: type === 'all', result: result === 'all' })
+  useDefaultsLeftOut({ view: view.value === 'all', unit: unit === 'all', type: type === 'all', result: result === 'all', teamId: !exact, intervention: !marked })
   const searchable = new Set(rows.map((iv) => iv.teamId)).size > TEAM_SEARCH_ABOVE
   // The box keeps its own text, which reaches ?team= once typing pauses (UX-16), or as the box loses focus, so a search
   // typed just before following a link is there on Back (UX-07); a link, Back or Forward that changes ?team= while the
@@ -66,7 +70,8 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   const team = search.text
   // R-11: how the list is narrowed, once when it opens and on each change; never the typed team, only whether a search is in use.
   // A view counts once it has held for 800 ms, so arrowing through the tabs counts only the one the list settles on (UX-21).
-  useTrack({ event: 'interventions_filtered', view: view.value, result, type, searched: team.trim() !== '' }, { settleMs: 800 })
+  // The exact team filter counts as a team search: a boolean, never the team (D47).
+  useTrack({ event: 'interventions_filtered', view: view.value, result, type, searched: team.trim() !== '' || !!exact }, { settleMs: 800 })
   // Each change replaces the history entry and leaves "all" out of the address (UX-07).
   const setParam = (key: 'view' | 'unit' | 'type' | 'result', value: string) => write({ [key]: value === 'all' ? null : value })
   // The reader's own changes to the filters and the search, which the status line under them reads out (A11Y-06). The
@@ -84,15 +89,29 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   const showAll = () => {
     edited()
     search.clear()
-    write({ view: null, unit: null, type: null, result: null, team: null })
+    write({ view: null, unit: null, type: null, result: null, team: null, teamId: null })
+  }
+  const showEveryTeam = () => {
+    edited()
+    write({ teamId: null })
   }
 
   // A menu type also takes in the "Other" entries categorized as it, as the playbook groups them (FR-01); entries logged
   // during use are listed too but stay out of the playbook (D27).
   const ofType = (iv: ShownIntervention) => type === 'all' || iv.type === type || iv.playbookCategory === type
-  const filtered = rows.filter((iv) => (unit === 'all' || iv.unitName === unit) && ofType(iv) && (result === 'all' || iv.assessment.label === result) && teamMatches(iv.teamName, team))
+  const filtered = rows.filter((iv) => (unit === 'all' || iv.unitName === unit) && ofType(iv) && (result === 'all' || iv.assessment.label === result) && teamMatches(iv.teamName, team) && (!exact || iv.teamId === exact.id))
   const shown = filtered.filter((iv) => inView(iv, view.value))
-  const filtering = unit !== 'all' || type !== 'all' || result !== 'all' || team.trim() !== ''
+  const filtering = unit !== 'all' || type !== 'all' || result !== 'all' || team.trim() !== '' || !!exact
+  const list = useRef<HTMLTableSectionElement>(null)
+  const { key } = useLocation()
+  const navigation = useNavigationType()
+  useEffect(() => {
+    // Only on arrival by a link, Back or Forward: the page's own changes of filters keep focus where the reader is.
+    const link = navigation === 'REPLACE' ? null : list.current?.querySelector<HTMLElement>('tr[data-highlight] a')
+    if (!link) return
+    link.focus({ preventScroll: true })
+    link.scrollIntoView({ block: 'center' })
+  }, [marked, key])
   const emptyText = filtering ? 'Change or clear the filters above, or show every intervention.' : view.empty.text
   // What the status line reads once the reader's changes settle: how many interventions show, or the empty state's title.
   const status = shown.length ? `${plural(shown.length, 'intervention')} shown` : view.empty.title
@@ -145,7 +164,14 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
             {/* On phones the filters stack at full width; from 640 px to lg they fill two columns, so four make two rows
                 of two instead of three and one. */}
             <div className="flex w-full flex-wrap gap-4 sm:max-lg:grid sm:max-lg:grid-cols-2 lg:w-auto">
-              {searchable && <SearchField label="Team" value={team} onChange={searchTeam} onBlur={search.flush} placeholder="For example, Team C" className="w-full lg:w-56" />}
+              {/* The exact team filter shows as a chosen toggle, so the narrowed list always says why; pressing it lists every team again. */}
+              {exact && (
+                <button type="button" aria-pressed onClick={showEveryTeam} className={cx('inline-flex h-11 w-full items-center justify-between gap-2 self-end rounded-sm border px-3 text-sm font-semibold transition-colors sm:h-10 lg:w-auto', TOGGLE_ON)}>
+                  {exact.name} only
+                  <X className="h-4 w-4 shrink-0" aria-hidden />
+                </button>
+              )}
+              {searchable &&<SearchField label="Team" value={team} onChange={searchTeam} onBlur={search.flush} placeholder="For example, Team C" className="w-full lg:w-56" />}
               {!paused && (
                 <Select
                   label="Result"
@@ -222,11 +248,12 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-line">
+                    <tbody ref={list} className="divide-y divide-line">
                       {shown.map((iv) => (
-                        <tr key={iv.id} className="align-top">
+                        // A marked row (P7) takes the row marks of Check-ins and Menu (D39): the brand bar and the tint.
+                        <tr key={iv.id} data-highlight={iv.id === marked || undefined} aria-current={iv.id === marked || undefined} className={cx('align-top', iv.id === marked && 'bg-brand-tint')}>
                           {/* The row's header (A11Y-05). On phones the table scrolls sideways under this pinned Team column. */}
-                          <th scope="row" className="sticky left-0 z-10 bg-canvas py-4 pl-0 pr-3 text-left font-normal max-sm:shadow-edge-r">
+                          <th scope="row" className={cx('sticky left-0 z-10 py-4 pr-3 text-left font-normal max-sm:shadow-edge-r', iv.id === marked ? 'border-l-3 border-l-brand bg-brand-tint pl-3' : 'bg-canvas pl-0')}>
                             <span className="whitespace-nowrap font-semibold text-ink">{iv.teamName}</span>
                             <div className="whitespace-nowrap text-xs text-muted">{iv.unitName}</div>
                           </th>

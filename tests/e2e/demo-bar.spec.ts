@@ -60,10 +60,14 @@ test('while the demo bar is hidden, the Ask window opens below its tab and the t
   await expect(ask).toBeVisible()
   // The window keeps its 24 px gap under the tab, as under the header (--chrome-top counts the tab).
   expect((await ask.boundingBox())!.y - (tab.y + tab.height), 'the gap between the tab and the Ask window').toBeGreaterThanOrEqual(24)
-  // The covering view's strip, the demo bar's copy, is hidden with it.
+  // The covering view's strip, the demo bar's copy, is hidden with it: its Help link, and any Synthetic data label but
+  // the one Loopy's "What needs you" block carries (C1).
   await ask.getByRole('button', { name: 'Expand' }).click()
   await expect(ask.getByRole('button', { name: 'Collapse' })).toBeVisible()
-  await expect(ask.getByText('Synthetic data', { exact: true })).toHaveCount(0)
+  const agenda = ask.getByRole('region', { name: 'What needs you', exact: true })
+  await expect(agenda.getByText('Synthetic data', { exact: true })).toBeVisible()
+  await expect(ask.getByRole('link', { name: 'Help' })).toHaveCount(0)
+  await expect(ask.getByText('Synthetic data', { exact: true }).filter({ visible: true })).toHaveCount(1)
   await ask.getByRole('button', { name: 'Close' }).click()
   await expect(ask).toBeHidden()
 
@@ -81,8 +85,10 @@ test('the covering Ask view shows the demo bar’s strip while the bar is shown'
   await page.goto('/ask')
   const ask = page.getByRole('dialog', { name: 'Loopy', exact: true })
   await expect(ask.getByRole('button', { name: 'Collapse' })).toBeVisible()
-  await expect(ask.getByText('Synthetic data', { exact: true })).toBeVisible()
-  await expect(ask.getByRole('link', { name: 'Help' })).toBeVisible()
+  // The strip's own label, beside its Help link: Loopy's "What needs you" block carries one too (C1).
+  const help = ask.getByRole('link', { name: 'Help' })
+  await expect(help).toBeVisible()
+  await expect(help.locator('..').getByText('Synthetic data', { exact: true })).toBeVisible()
 })
 
 for (const width of [540, 600]) {

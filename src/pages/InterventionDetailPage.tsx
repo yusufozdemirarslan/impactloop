@@ -10,6 +10,7 @@ import { useTrack } from '../lib/metrics'
 import { useUnsavedChanges } from '../lib/unsaved'
 import { useUrlChoice } from '../lib/urlState'
 import { wholeDates } from '../lib/wholeDates'
+import { correctionWarnings } from '../../shared/corrections'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
@@ -638,6 +639,13 @@ function CorrectForm({ iv: latest, onDone, onCancel }: { iv: ShownIntervention; 
             Logged more than {LOCK_DAYS} days ago: a new start date, focus item or outcome is recorded, but the assessment keeps the original and shows new measures as exploratory.
           </p>
         )}
+        {/* H1: what a new start does to the result, before Save and never blocking it. */}
+        {isIsoDate(startDate) &&
+          correctionWarnings(iv, startDate, meta.currentDate).map((w) => (
+            <p key={w} className="mt-4 max-w-3xl text-sm leading-relaxed text-ink-soft">
+              {w}
+            </p>
+          ))}
         <FormError ref={errorRef} message={formMessage} className="mt-4" />
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={busy}>

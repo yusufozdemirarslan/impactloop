@@ -9,6 +9,7 @@ import { formatDate } from '../../shared/dates'
 import { causalPhrasesIn, outcomeDef, PLAYBOOK_MIN, SYNTHETIC_NOTICE, VERDICT_LABELS, type Confidence, type VerdictLabel } from '../../shared/domain'
 import { impactLoopTokens } from '../../shared/impactloop.tokens'
 import { VERDICT_PAINT } from '../../shared/verdictPaint'
+import { summaryMissingText } from '../../shared/briefing'
 import { andList, formatChange } from '../../shared/format'
 import { summaryVersion } from '../../shared/summaries'
 import { requireRole, type AuthUser } from '../auth'
@@ -233,6 +234,18 @@ async function coveredFor(s: Services, user: AuthUser) {
 
 /** While reviewers pause verdicts, summaries wait, as in Ask: their figures and wording give verdict counts (FR-24, govern-1). */
 const paused = async (s: Services) => (await s.data.state()).pauseVerdicts
+
+/**
+ * Loopy's agenda line (C1): the newest quarter has no summary this HR business partner may open, by the rules above, so
+ * one is still to request. Nothing for other roles, or while summaries wait on paused verdicts.
+ */
+export async function summaryDue(s: Services, user: AuthUser) {
+  if (user.role !== 'hrbp' || (await paused(s))) return null
+  const { loadedThrough } = await s.data.state()
+  const covered = await coveredFor(s, user)
+  const mine = await s.db.leadershipSummary.findMany({ where: { ...visibleTo(user), quarterId: loadedThrough }, select: { unitIds: true } })
+  return mine.some(covered) ? null : { text: summaryMissingText(quarterById(loadedThrough)!.label), link: '/summary' }
+}
 
 async function loadVisible(s: Services, id: number, user: AuthUser) {
   // An id past PostgreSQL's integer range finds nothing, as any unknown id does (api-4).

@@ -109,12 +109,13 @@ describe('R-13 Ask conversations', () => {
     script = defaultScript
     expect((await jordan.post('/api/auth/role', { role: 'manager' })).status).toBe(200)
     try {
-      // As a manager of Teams C and G: Team F's follow-up and general answer, Team K and the leadership summary are left out.
-      expect(await list(jordan)).toEqual([{ id: c, title: C, questions: 1 }])
+      // As a manager of Teams C and G: every turn read from the data under the HR business partner's 48 teams is left out,
+      // Team C's verdict too, since its words could cite any of them (S4); so are Team F's follow-up and general answer,
+      // Team K and the leadership summary.
+      expect(await list(jordan)).toEqual([])
       const reopened = await history(jordan, c)
-      expect(questions(reopened)).toEqual([C])
-      expect(reopened.hidden).toBe(1)
-      expect(JSON.stringify(reopened)).not.toMatch(/Team F|Team K/)
+      expect(questions(reopened)).toEqual([])
+      expect(reopened.hidden).toBe(2)
       expect(await history(jordan, k)).toMatchObject({ turns: [], hidden: 1 })
       expect(await history(jordan, s)).toMatchObject({ turns: [], hidden: 1 })
       expect(await history(jordan, general)).toMatchObject({ turns: [], hidden: 1 })
@@ -122,16 +123,17 @@ describe('R-13 Ask conversations', () => {
       const from = llm.calls.length
       expect((await ask(jordan, G, c)).conversationId).toBe(c)
       const sent = JSON.stringify(llm.calls.slice(from).map((r) => r.messages.filter((m) => m.role !== 'system')))
-      expect(sent).toContain(C)
+      expect(sent).toContain(G)
+      expect(sent).not.toContain(C)
       expect(sent).not.toContain('Team F')
-      expect((await list(jordan))[0]).toEqual({ id: c, title: C, questions: 2 })
+      expect((await list(jordan))[0]).toEqual({ id: c, title: G, questions: 1 })
     } finally {
       expect((await jordan.post('/api/auth/role', { role: 'hrbp' })).status).toBe(200)
     }
     expect(questions(await history(jordan, c))).toEqual([C, F, G])
   })
 
-  it('checks the scope again on every read: a team removed from a manager hides its answers, and teams the asker named stay their own words', async () => {
+  it('checks the scope again on every read: a team removed from a manager hides the answers read while they had it (S4)', async () => {
     const added = await addAccount(app.db, { name: 'Casey Rowe', email: 'casey.rowe@example.com', role: 'manager', teamIds: ['C', 'G'] })
     const casey = app.client()
     await casey.login(added.email, added.password)
@@ -143,8 +145,11 @@ describe('R-13 Ask conversations', () => {
     expect((await list(casey)).map((x) => x.id)).toEqual([qq, g])
 
     await app.db.managerTeam.delete({ where: { userId_teamId: { userId: added.id, teamId: 'G' } } })
-    expect((await list(casey)).map((x) => x.id)).toEqual([qq])
+    // The decline named a team, so it was read under Teams C and G too, and goes with Team G; a decline read from no
+    // data keeps the teams the asker named as their own words (D129, tests/unit/ask-history.test.ts).
+    expect(await list(casey)).toEqual([])
     expect(await history(casey, g)).toMatchObject({ turns: [], hidden: 1 })
+    expect(await history(casey, qq)).toMatchObject({ turns: [], hidden: 1 })
   })
 
   it('reopens a reviewer’s correction and retraction as they are now, with the asker’s flag, and links the notice to the conversation (FR-22, FR-23)', async () => {

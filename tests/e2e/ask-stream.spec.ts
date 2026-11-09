@@ -4,7 +4,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { ASK_PAUSED, ASK_STEPS } from '../../shared/ai'
-import type { AnswerDto } from '../../shared/api'
+import type { AnswerDto, CheckInRowDto } from '../../shared/api'
 import { allowed, expect, signIn, test } from './fixtures'
 import { storeAnswer } from './helpers'
 
@@ -194,6 +194,25 @@ test('a line that arrives after another conversation opened never lands in it', 
   await expect(askButton(page)).toBeVisible()
   await expect(articles(page)).toHaveCount(1)
   await expect(newest(page).getByText(DECLINED, { exact: true })).toBeVisible()
+})
+
+test('a card still on its way offers no check-in answers, only the link, though the live rows have loaded (S4)', async ({ page }) => {
+  // A manager answers check-ins in Loopy, so the live rows load as it opens (C1), before any question.
+  await playServer(page)
+  await signIn(page, 'sam')
+  const row = ((await (await page.request.get('/api/check-ins')).json()).due as CheckInRowDto[]).find((r) => r.intervention.status !== 'Stopped')!
+  const { intervention } = await (await page.request.get(`/api/interventions/${row.intervention.id}`)).json()
+  const verdict = { interventionId: row.intervention.id, teamId: row.intervention.teamId, teamName: row.intervention.teamName, typeLabel: row.intervention.typeLabel, status: row.intervention.status, assessment: { ...intervention.assessment, state: 'completion-unknown', stateLabel: 'Completion unknown', label: undefined, confidence: undefined }, charts: [], discussion: null }
+  const rows = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/check-ins')
+  await ask(page)
+  await rows
+  await send(page, step(ASK_STEPS.check))
+  await send(page, { type: 'card', answerType: 'completion', verdicts: [verdict], trend: null, playbook: null, summary: null })
+  const pending = newest(page)
+  await expect(pending.getByRole('region', { name: `${verdict.typeLabel} on ${verdict.teamName}`, exact: true })).toBeVisible()
+  await expect(pending.getByRole('link', { name: 'Record check-ins', exact: true })).toBeVisible()
+  await expect(pending.getByRole('group', { name: /^Record the check-in due / })).toHaveCount(0)
+  await expect(pending.getByRole('button', { name: 'Done as planned', exact: true })).toHaveCount(0)
 })
 
 test('a reply that is one JSON body shows as before, with nothing pending', async ({ page }) => {

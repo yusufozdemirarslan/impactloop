@@ -8,6 +8,7 @@ import type { InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
 import type { Engine } from '../analysis/engine'
 import { interventionSummary, playbook, quarterTrend, summaryFacts, weekTrend } from '../analysis/reports'
+import type { RawIntervention } from '../analysis/types'
 import { modesOf, startHere } from '../routes/read'
 import { dueBy, onAppDate } from '../routes/review'
 import type { Scope } from '../scope'
@@ -16,6 +17,7 @@ import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, labels
 import { askerView, CLARIFY_DEFAULT, correctionsFor, currentAnswer, DECLINE_DEFAULTS, directionFails, earlierQuestions, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, rechecked, RULE_BASED_NOTE, ruleBasedExplanation, visibleTurn, withModes, wordsFail } from './history'
 import { MeteredLlm } from './metered'
 import { LlmError, type ChatMessage } from './llm'
+import { pageContext } from './pageContext'
 import { FIXED_PROMPT, PROMPT_VERSION, requestContext, REVIEW_PROMPT, REWRITE_PROMPT } from './prompt'
 import { ANSWER_TYPES, FINAL_ANSWER, TOOL_DEFS, entriesNamed, focusEntries, idsIn, impactFacts, runTool, scopeSummary, startedCounts, summaryForModel, type ToolContext } from './tools'
 
@@ -284,6 +286,8 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // With no clarifying question to show, the explanation asks it if it passed the check, else one general question.
   const clarifyingQuestion = !withheld && final.answer_type === 'clarify' ? (figuresChecked('clarifying question', final.clarifying_question) ?? ((checkStatus !== 'rule-based-only' && explanation) || CLARIFY_DEFAULT)) : null
   const checkNotes = [...new Set([...problems, ...wordProblems])]
+  // Every field of the model's words that visibleTurn reads: any of them may quote the scope summary sent on every request.
+  const said = [restatement, explanation, clarifyingQuestion, decline?.reason, decline?.alternative].filter(Boolean).join(' ')
   const answer = {
     answerType: final.answer_type,
     // A withheld answer keeps only a restatement that names no team outside the scope, and none of the model's other words.
@@ -308,9 +312,9 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     storedNames,
     // An answer read from the data may state results across the asker's teams without naming them ("21 of your 24
     // teams"): it is shown again only to a role that sees all of them (visibleTurn, audit 14). So may one read from the
-    // scope summary, which is sent on every request: its words naming a team, a figure, an entry or a result label say it
-    // was read.
-    scopeTeams: toolsCalled.some((t) => t.name !== 'search_library') || teamsNamed(explanation).length > 0 || numbersWritten(explanation).length > 0 || citedIds.length > 0 || idsIn(explanation).length > 0 || labelsNamed(explanation).length > 0 ? [...scope.teamIds].sort() : undefined,
+    // scope summary, which is sent on every request: words naming a team, a figure, an entry or a result label, in any
+    // field shown (a decline's alternative or a clarifying question too), say it was read.
+    scopeTeams: toolsCalled.some((t) => t.name !== 'search_library') || teamsNamed(said).length > 0 || numbersWritten(said).length > 0 || citedIds.length > 0 || idsIn(said).length > 0 || labelsNamed(said).length > 0 ? [...scope.teamIds].sort() : undefined,
   }
   const row = await s.db.agentQuery.create({
     data: {
@@ -536,12 +540,31 @@ async function rewrite(s: Services, factsText: string, explanation: string, issu
   }
 }
 
-/** Three or four suggested questions from the user's role and teams (Ask panel). */
-export async function suggestions(s: Services, user: AuthUser) {
+/** The playbook question for an outcome (FR-11). */
+const workedFor = (outcome: string) => `What has worked for similar teams to ${outcome === 'turnover' ? 'reduce turnover' : outcome === 'absenteeism' ? 'reduce absenteeism' : outcome === 'productivity' ? 'raise productivity' : 'raise customer satisfaction'}?`
+
+/**
+ * Questions about the intervention a page shows (P5): its completion, its result on its own outcome, what its own focus
+ * item means (never which item to choose next, FR-04) and the playbook for its outcome. Rules only, with no figures; an
+ * Other entry is named by its id, since its name is someone's typed text (I2).
+ */
+function interventionQuestions(engine: Engine, iv: RawIntervention) {
+  const on = `${iv.type === 'Other' ? iv.id : `the ${iv.type.toLowerCase()}`} on ${engine.teams.get(iv.teamId)!.name}`
+  return [`Was ${on} carried out as planned?`, `Did ${on} make a difference to ${measureName(iv.outcome as MeasureId).toLowerCase()}?`, `What does ${iv.focusItem} cover, and what are Gallup's discussion questions for it?`, workedFor(iv.outcome)]
+}
+
+/**
+ * Three or four suggested questions from the user's role and teams (Ask panel). With `at`, the page in view (P5): an
+ * intervention in scope gets its own questions, and a team in scope that meets the privacy minimum a trend question first.
+ */
+export async function suggestions(s: Services, user: AuthUser, at?: string) {
   const scope = await s.scope(user)
   const engine = await s.data.engine()
   const rows = [...engine.interventions.values()].filter((iv) => scope.teamIds.has(iv.teamId)).map((iv) => interventionSummary(engine, iv))
-  const out: string[] = []
+  const trendQuestion = (teamId: string) => `How has ${measureName(rows.find((r) => r.teamId === teamId)?.outcome ?? 'turnover').toLowerCase()} moved on ${engine.teams.get(teamId)!.name} over the past year?`
+  const page = pageContext(engine, scope, at)
+  if (page?.kind === 'intervention') return interventionQuestions(engine, page.iv)
+  const out: string[] = page?.kind === 'team' && !engine.panel.belowMinimum(page.teamId) ? [trendQuestion(page.teamId)] : []
   // Never an Other entry: its name is someone's typed text, and a suggested question puts it in the asker's own words (I2).
   const onMenu = rows.filter((r) => r.type !== 'Other')
   const verdict = onMenu.filter((r) => r.assessment.state === 'verdict').sort((a, b) => b.startDate.localeCompare(a.startDate))
@@ -556,11 +579,11 @@ export async function suggestions(s: Services, user: AuthUser) {
   if (pending) out.push(`How is ${pending.typeLabel.toLowerCase().replace(/^other: /, '')} on ${pending.teamName} going so far?`)
   const outcomes = rows.map((r) => r.outcome)
   const common = ['turnover', 'absenteeism', 'productivity', 'csat'].sort((a, b) => outcomes.filter((x) => x === b).length - outcomes.filter((x) => x === a).length)[0]
-  out.push(`What has worked for similar teams to ${common === 'turnover' ? 'reduce turnover' : common === 'absenteeism' ? 'reduce absenteeism' : common === 'productivity' ? 'raise productivity' : 'raise customer satisfaction'}?`)
+  out.push(workedFor(common))
   if (user.role === 'hrbp') out.push("Summarize last quarter's intervention results for the steering committee.")
   // Always offer at least three: a trend on a reportable team, then a general question for the library.
   const trendTeam = [...scope.teamIds].sort().find((t) => !engine.panel.belowMinimum(t))
-  if (out.length < 3 && trendTeam) out.push(`How has ${measureName(rows.find((r) => r.teamId === trendTeam)?.outcome ?? 'turnover').toLowerCase()} moved on ${engine.teams.get(trendTeam)!.name} over the past year?`)
+  if (out.length < 3 && trendTeam) out.push(trendQuestion(trendTeam))
   if (out.length < 3) out.push('What is the difference between Tier 2 and Tier 3 evidence?')
   return [...new Set(out)].slice(0, 4)
 }

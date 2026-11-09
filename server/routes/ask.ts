@@ -4,21 +4,23 @@ import { Router, type Response } from 'express'
 import rateLimit from 'express-rate-limit'
 import { z } from 'zod'
 import { FILL_PAUSED } from '../../shared/ai'
-import type { AiStatusDto, AskStreamEvent, DeletedConversationDto, ReviewOutcome } from '../../shared/api'
+import type { AgendaDto, AiStatusDto, AskStreamEvent, DeletedConversationDto, ReviewOutcome } from '../../shared/api'
 import { ITEM_IDS, OUTCOME_IDS, OWNERS } from '../../shared/domain'
 import { requireRole } from '../auth'
+import { agenda } from '../analysis/briefing'
 import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
-import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, rechecked, retractedTurn, visibleTurn, withModes } from '../agent/history'
+import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, rechecked, resultChanged, retractedTurn, visibleTurn, withModes } from '../agent/history'
 import { aiDeadline, LlmError } from '../agent/llm'
 import { MeteredLlm } from '../agent/metered'
 import { cancelAction, cardOutcomes, confirmAction, createAction, listActions, undoAction } from '../agent/pending'
 import { STORED_TEXT_RULE } from '../agent/prompt'
-import { aiRateLimits } from '../ratelimit'
+import { aiRateLimits, dayLimitReached } from '../ratelimit'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { changeSession, recordMetric, verdictView } from '../services/metrics'
-import { modesOf } from './read'
+import { dueCheckIns, modesOf } from './read'
 import { dueBy, onAppDate } from './review'
+import { summaryDue } from './summaries'
 
 export function askRoutes(s: Services) {
   const r = Router()
@@ -84,8 +86,23 @@ export function askRoutes(s: Services) {
     }
   })
 
+  // Suggested questions, for the page in view when `at` names one in the asker's scope (P5).
   r.get('/ask/suggestions', askers, reads, async (req, res) => {
-    res.json({ suggestions: await suggestions(s, userOf(req)) })
+    res.json({ suggestions: await suggestions(s, userOf(req), typeof req.query.at === 'string' ? req.query.at : undefined) })
+  })
+
+  // What needs the asker as Loopy opens (C1, F7): rules only, so no model call, spending or query-log row, and it answers
+  // while Ask is paused. Scope, role and reviewer modes come from the server, as on Home and Check-ins.
+  r.get('/ask/agenda', askers, reads, async (req, res) => {
+    const user = userOf(req)
+    const checkIns = await dueCheckIns(s, user)
+    const body: AgendaDto = {
+      ...agenda(await s.data.engine(), (await s.scope(user)).teamIds, user.role, checkIns.due),
+      reviewQuestions: checkIns.reviewQuestions,
+      answerInLoopy: checkIns.answerInLoopy,
+      summary: await summaryDue(s, user),
+    }
+    res.json(body)
   })
 
   // The asker's earlier conversations, newest first, counting only the turns the active role may see (PRD Section 4) and
@@ -152,10 +169,13 @@ export function askRoutes(s: Services) {
       await s.db.reviewItem.upsert({ where: { queryId: q.id }, update: {}, create: { queryId: q.id, reason: 'Rule-based only', dueBy: dueBy(engine.currentDate), receivedAt: onAppDate(engine.currentDate) } })
     }
     const outcomes = await cardOutcomes(s, user.id, shown.flatMap(({ a }) => (a.proposal ? [a.proposal.actionId] : [])))
+    // Cards whose result the rules have moved on since (A5), read live against today's results, never stored.
+    const changed = new Map(shown.map(({ q, a }) => [q.id, q.retracted ? [] : resultChanged(withModes(a, modes), engine, modes)]))
     res.json({
       conversationId,
       turns: shown.map(({ q, a }) => ({
         ...(q.retracted ? retractedTurn(q) : publicAnswer(withModes(a, modes))),
+        ...(changed.get(q.id)!.length ? { resultChanged: changed.get(q.id) } : {}),
         // A reopened card is inert (F18): it says how it ended, and a row that is gone reads as expired.
         ...(a.proposal && !q.retracted ? { proposal: { ...withModes(a, modes).proposal!, outcome: outcomes.get(a.proposal.actionId) ?? { status: 'expired' as const, message: null } } } : {}),
         id: q.id,
@@ -175,9 +195,12 @@ export function askRoutes(s: Services) {
 
   // Whether the AI is paused, and why, so Ask and the Log form can say so as they open (B17): what the meter knows without
   // calling the model, and nothing else, so no spending figure. Every signed-in role may read it.
-  r.get('/ai/status', requireRole(), statusReads, async (_req, res) => {
+  r.get('/ai/status', requireRole(), statusReads, async (req, res) => {
     // Every app meters its calls (server/app.ts); a client with no meter knows only whether it is configured.
     const status: AiStatusDto = s.llm instanceof MeteredLlm ? await s.llm.pause() : { paused: !s.llm.available(), reason: s.llm.available() ? null : 'config' }
+    // This account's day of AI requests used up refuses every question until it ends, stored answers too, as the month's
+    // spending limit does, so it comes after that limit and before the causes a stored answer survives (N2, D140).
+    if (status.reason !== 'limit' && (await dayLimitReached(s.db, s.cfg, userOf(req).id))) return void res.json({ paused: true, reason: 'day' } satisfies AiStatusDto)
     res.json(status)
   })
 

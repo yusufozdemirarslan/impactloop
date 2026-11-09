@@ -5,7 +5,7 @@
 import type { ActionPreview, AnswerDto, ShownAssessment } from '../../shared/api'
 import { formatChange } from '../../shared/format'
 import type { AuthUser } from '../auth'
-import type { Engine } from '../analysis/engine'
+import { typeLabel, type Engine } from '../analysis/engine'
 import type { PlaybookCell } from '../analysis/reports'
 import { applyModes, PAUSED_STATE_LABEL } from '../routes/read'
 import type { Scope } from '../scope'
@@ -106,10 +106,10 @@ export function visibleTurn(question: string, a: StoredAnswer, view: AskerView, 
   const text = [a.restatement, a.explanation, a.clarifyingQuestion, a.decline?.reason, a.decline?.alternative, ...(a.notes ?? [])].filter(Boolean).join(' ')
   const teams = [...(a.verdicts ?? []).map((v) => v.teamId), ...(a.trend ? [a.trend.teamId] : []), ...(a.proposal?.targetTeams ?? []), ...[...named, ...teamsNamed(text)].filter((t) => !own.has(t))]
   if (teams.some((t) => !view.teamIds.has(t))) return false
-  // A general answer read from the data under a wider scope may state results across teams it never names ("21 of your
-  // 24 teams"); answers with result cards or a trend name every team they show above (audit 14). Rows stored before
-  // scopeTeams existed keep the checks above.
-  if (a.answerType === 'general' && a.scopeTeams?.some((t) => !view.teamIds.has(t))) return false
+  // An answer read from the data under a wider scope may state results across teams it never names ("21 of your 24
+  // teams"), and since every request carries the scope summary, any answer type may cite another entry's IL id and label
+  // (audit 14, S4). Rows stored before scopeTeams existed keep the checks above.
+  if (a.scopeTeams?.some((t) => !view.teamIds.has(t))) return false
   return !a.summary || (view.summaries && a.summary.facts.units.every((u) => view.unitNames.has(u)))
 }
 
@@ -251,6 +251,28 @@ function endedModes(a: StoredAnswer, modes: Modes): StoredAnswer {
   if (!limitEnded && !pauseEnded) return a
   const shown = notes.map((n) => (limitEnded && n === LIMITED_NOTE ? LIMITED_ENDED_NOTE : pauseEnded && isPausedNote(n) ? PAUSED_ENDED_NOTE : n))
   return { ...a, notes: [...new Set(pauseEnded ? [...shown, PAUSED_ENDED_NOTE] : shown)] }
+}
+
+/** The rules' fields a result card is compared on (A5); a field an older answer lacks reads as empty. */
+const resultKey = (x: ShownAssessment) => JSON.stringify([x.state, x.label ?? null, x.tier ?? null, x.confidence ?? null, x.completion ?? null, !!x.isFinal, x.earliestVerdictDate ?? null, x.plan?.after ?? []])
+
+/**
+ * The result cards of a reopened verdict or completion answer, as withModes shows it, whose rules-based result has moved
+ * on since (A5): their intervention ids, worked out on every read and never stored. A card whose id is gone, or now
+ * names another team or type, is listed without reading the entry the id names now. Otherwise state, label, tier,
+ * confidence, completion, finality, earliest verdict date and the after quarters arrived are compared, today's result
+ * under the modes in force as the card is, so a pause never reads as a change. An answer that already says a mode has
+ * ended asks again in that note, so it gets none.
+ */
+export function resultChanged(a: StoredAnswer, engine: Engine, modes: Modes): string[] {
+  if ((a.answerType !== 'verdict' && a.answerType !== 'completion') || a.notes?.some((n) => n === LIMITED_ENDED_NOTE || n === PAUSED_ENDED_NOTE)) return []
+  return (a.verdicts ?? [])
+    .filter((v) => {
+      const iv = engine.interventions.get(v.interventionId)
+      if (!iv || iv.teamId !== v.teamId || typeLabel(iv) !== v.typeLabel) return true
+      return resultKey(v.assessment) !== resultKey(moded(engine.assess(iv.id), modes))
+    })
+    .map((v) => v.interventionId)
 }
 
 /**

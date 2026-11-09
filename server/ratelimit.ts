@@ -84,7 +84,7 @@ export const aiLimited = (res: Response) => res.locals.aiLimited === true
  *   leaves requests uncounted while no model could be called anyway (no AI configured).
  */
 export function aiRateLimits(db: Db, cfg: Config, mode: 'refuse' | 'fallback' = 'refuse', skip?: () => boolean): RequestHandler[] {
-  const key = (req: Request) => `user-${req.user?.id ?? 0}`
+  const key = (req: Request) => userKey(req.user?.id ?? 0)
   const common = {
     standardHeaders: 'draft-8',
     legacyHeaders: false,
@@ -108,8 +108,16 @@ export function aiRateLimits(db: Db, cfg: Config, mode: 'refuse' | 'fallback' = 
       store: new DbRateLimitStore(db, 'ai-day'),
       message: (req: Request) => {
         const hours = hoursLeft(req)
-        return { error: `This account has reached its limit of ${cfg.aiRateLimitPerDay} AI requests a day. Try again in ${hours === 1 ? 'about an hour' : `about ${hours} hours`}.`, code: 'RATE_LIMITED' }
+        // A code of its own (N2), so Ask can pause until the day is over instead of asking for a moment's wait.
+        return { error: `This account has reached its limit of ${cfg.aiRateLimitPerDay} AI requests a day. Try again in ${hours === 1 ? 'about an hour' : `about ${hours} hours`}.`, code: 'DAY_LIMIT' }
       },
     }),
   ]
+}
+
+const userKey = (userId: number) => `user-${userId}`
+
+/** Whether this account has used its AI requests for the day, read from the day's stored count without counting one (N2). */
+export async function dayLimitReached(db: Db, cfg: Config, userId: number) {
+  return ((await new DbRateLimitStore(db, 'ai-day').get(userKey(userId)))?.totalHits ?? 0) >= cfg.aiRateLimitPerDay
 }

@@ -1,13 +1,15 @@
-import { memo, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
-import { Link } from 'react-router'
+import { createContext, memo, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
+import { Link, useLocation } from 'react-router'
 import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, ShieldAlert, Trash2, Undo2 } from 'lucide-react'
-import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type AskProgress, type ConversationsDto, type DeletedConversationDto, type InterventionChart, type ShownAssessment } from '../../types'
+import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AgendaDto, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type AskProgress, type ConversationsDto, type DeletedConversationDto, type InterventionChart, type ShownAssessment } from '../../types'
 import { useAiPause } from '../../lib/aiPause'
 import { api, ApiError, apiStream, useApi } from '../../lib/api'
 import { formatDate, plural } from '../../lib/format'
 import { confirmWidgetDiscard } from '../../lib/unsaved'
 import { wholeDates } from '../../lib/wholeDates'
-import { ASK_PAUSED, ASK_STEPS } from '../../../shared/ai'
+import { AI_PAUSE_REASONS, ASK_PAUSED, ASK_STEPS } from '../../../shared/ai'
+import { attentionLink } from '../../../shared/attention'
+import { RESULT_CHANGED_NOTE } from '../../../shared/briefing'
 import { useAuth } from '../layout/AuthContext'
 import { FooterContent } from '../layout/FooterContent'
 import { LoopMark } from '../layout/Logo'
@@ -18,7 +20,7 @@ import { useToast } from '../ui/Toast'
 import { CaveatsList, ConfidenceMeter, DiscussionQuestions, explanationSourceLabel, NextStepCard, RateFlag, ResultLineRow, ShowYourWork, TierBadge, VerdictBadge, VerdictCard } from '../ui/verdict'
 import { BeforeAfterChart, TrendChart, VerdictBars } from '../charts/charts'
 import { CONVERSATION_ID, QUESTION_MAX } from './address'
-import { CheckInRowsProvider, InlineCheckIns, useCheckInRows } from './CheckInRows'
+import { AGENDA_ROWS, CheckInRowsProvider, InlineCheckIns, useAgendaRowCount, useCheckInRows, WithoutCheckInRows } from './CheckInRows'
 import { AnswerCard } from './ProposalCard'
 
 // Ask's conversation, as the Ask widget shows it (D165): the Ask page's content and behavior, moved here when Ask left the
@@ -39,6 +41,8 @@ const QUESTION_MIN = 3
 const SHORT_ID = fieldErrorId('ask', 'question')
 /** Your conversations, of which each layout keeps a copy (D168). */
 const LIST = 'section[aria-label="Your conversations"]'
+/** Ask again for an answer's question, from inside a memoized answer (A5), as A1's check-in rows reach it. */
+const AskAgain = createContext<(question: string) => void>(() => undefined)
 
 function readConversation(key: string): string | null {
   try {
@@ -124,7 +128,12 @@ export function AskChat({
   const [opened, setOpened] = useState<string | null>(initialId)
   // Opened without a change of address, so a response remembered for Back or Forward never stands in for a fresh one.
   const history = useApi<AskHistoryDto>(opened ? `/ask/history?conversationId=${encodeURIComponent(opened)}` : null, { recall: false })
-  const suggestions = useApi<{ suggestions: string[] }>('/ask/suggestions', { recall: false })
+  // P5: the suggestions follow the page in view, read as Loopy opens and, while it shows, on a page change (below).
+  const { pathname } = useLocation()
+  const [at, setAt] = useState(pathname)
+  const suggestions = useApi<{ suggestions: string[] }>(`/ask/suggestions?at=${encodeURIComponent(at)}`, { recall: false })
+  // C1: what needs the asker, built by rules; it loads again after a Loopy save, as the pages do (F11).
+  const agenda = useApi<AgendaDto>('/ask/agenda', { recall: false, live: true })
   const conversations = useApi<ConversationsDto>('/ask/conversations', { recall: false })
   // useApi keeps the last response while the next loads, so the one on screen when another conversation opened never
   // counts again: reopening a conversation waits for its turns as they are now.
@@ -143,6 +152,10 @@ export function AskChat({
   const pausedOnOpen = useAiPause(visit)
   const [askedHere, setAskedHere] = useState(false)
   const pauseMessage = paused ?? (pausedOnOpen && !askedHere ? ASK_PAUSED[pausedOnOpen] : null)
+  // N2: at the month's or the day's limit every question is refused, stored answers too, so a suggestion would surely fail;
+  // under the other pauses a stored answer still returns, so the suggestions stay (D140).
+  const pauseReason = AI_PAUSE_REASONS.find((r) => ASK_PAUSED[r] === pauseMessage)
+  const suggestionsOff = pauseReason === 'limit' || pauseReason === 'day'
   // A question too short to send keeps its message under the box until it is long enough, or until a question is sent.
   const [shortChecked, setShortChecked] = useState(false)
   const tooShort = shortChecked && draft.trim().length < QUESTION_MIN
@@ -322,13 +335,17 @@ export function AskChat({
         listEdit.current = false
         return
       }
-      const first = listRef.current?.querySelector('article')
-      // Only while the conversation showed: its first turn's top was above the box's bottom before the change.
-      if (!first || first.getBoundingClientRect().top - change >= box.getBoundingClientRect().bottom) return
+      // A smooth scroll still placing a turn has its end moved with them, wherever it has got to: it was measured before the
+      // change, and a tall agenda (C1) can keep the turn below the box's bottom for most of the way.
       if (smoothTo.current !== null) {
         smoothTo.current += change
         box.scrollTo({ top: smoothTo.current, behavior: 'smooth' })
-      } else box.scrollTop += change
+        return
+      }
+      const first = listRef.current?.querySelector('article')
+      // Only while the conversation showed: its first turn's top was above the box's bottom before the change.
+      if (!first || first.getBoundingClientRect().top - change >= box.getBoundingClientRect().bottom) return
+      box.scrollTop += change
     })
     resized.observe(starters)
     return () => {
@@ -386,6 +403,8 @@ export function AskChat({
     } catch (e) {
       if (switches.current !== sent) return
       if (e instanceof ApiError && e.body.code === 'AI_UNAVAILABLE') setPaused(e.message)
+      // This account's AI requests for the day are used up: Ask pauses until the day is over, never predicting when (N2).
+      else if (e instanceof ApiError && e.body.code === 'DAY_LIMIT') setPaused(ASK_PAUSED.day)
       else setError(e instanceof ApiError ? e.message : 'The server could not be reached. Check your connection and try again.')
     } finally {
       setBusy(false)
@@ -574,7 +593,9 @@ export function AskChat({
   useEffect(() => {
     if (visit === seenVisit.current) return
     seenVisit.current = visit
+    setAt(pathname)
     suggestions.reload()
+    agenda.reload()
     conversations.reload()
     const id = current.current
     if (id && opened !== id) {
@@ -593,6 +614,15 @@ export function AskChat({
       setDeleteError(null)
     }
   }, [visit])
+
+  // A page change while Loopy shows brings that page's suggestions, but never under a pointer or focus on the list, where a
+  // question would change under a finger about to tap it (D182); those wait for the next opening. Closed, the next opening
+  // reads them.
+  useEffect(() => {
+    const box = scroller.current
+    if (!box?.getClientRects().length || box.querySelector('section[aria-label="Suggested questions"]:is(:hover, :focus-within)')) return
+    setAt(pathname)
+  }, [pathname])
 
   // Ask is disabled only while the box is empty; a question of one or two characters is explained under the box, which
   // keeps focus (UX-06).
@@ -621,17 +651,25 @@ export function AskChat({
   // only hides one, so focus on a suggestion hands over to its twin (AskWidget) and nothing is drawn afresh, and the
   // list's Show more is the same in both.
   const [showAllConversations, setShowAllConversations] = useState(false)
+  const [agendaOpen, setAgendaOpen] = useState(true)
+  const [showAllAttention, setShowAllAttention] = useState(false)
   const starters = (asChat: boolean) => (
     <>
-      <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} chat={asChat} />
+      <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} chat={asChat} off={suggestionsOff} />
+      <Agenda state={agenda} chat={asChat} shown={asChat === chat} open={agendaOpen} onOpen={setAgendaOpen} showAll={showAllAttention} onShowAll={setShowAllAttention} />
       <Conversations state={conversations} openId={conversationId} busy={busy} chat={asChat} showAll={showAllConversations} onShowAll={setShowAllConversations} deletion={deletion} />
     </>
   )
+  // A1's live rows load once an answer shows a result card, or once the agenda lets a manager answer check-ins here (C1),
+  // due ones or not, so the list stays live after the last one is recorded.
+  const needRows = thread.some((t) => !t.retracted && !!t.verdicts?.length) || !!agenda.data?.answerInLoopy
+  // The expanded view reads title, conversation and question box, then suggested questions and earlier conversations, so
+  // in a narrow view the box comes first and reading and Tab order follow the screen (R-06, R-13); on a wide one the grid
+  // puts the title and, under it, the suggestions in the left column, staying in view while the conversation scrolls.
+  // The chat views fill the window, so the box sits at its foot even before the first question (D168).
   return (
-    // The expanded view reads title, conversation and question box, then suggested questions and earlier conversations, so
-    // in a narrow view the box comes first and reading and Tab order follow the screen (R-06, R-13); on a wide one the grid
-    // puts the title and, under it, the suggestions in the left column, staying in view while the conversation scrolls.
-    // The chat views fill the window, so the box sits at its foot even before the first question (D168).
+    <CheckInRowsProvider need={needRows} visit={visit} onAskAgain={askAgain}>
+    <AskAgain value={askAgain}>
     <div
       className={cx(
         'mx-auto w-full max-w-page',
@@ -679,26 +717,28 @@ export function AskChat({
               Answers your current role cannot see are not shown here.
             </p>
           )}
-          <CheckInRowsProvider need={thread.some((t) => !t.retracted && !!t.verdicts?.length)} visit={visit} onAskAgain={askAgain}>
-            {thread.map((t) => (
-              <article key={t.id} ref={t.id === latestId ? latestRef : undefined} className="space-y-4 @max-[40rem]/ask:space-y-3">
-                <UserBubble text={t.question} />
-                <AgentBubble>{t.retracted ? <RetractedNotice onAskAgain={() => void ask(t.question)} busy={busy} /> : <AnswerView answer={t} />}</AgentBubble>
-              </article>
-            ))}
-          </CheckInRowsProvider>
+          {thread.map((t) => (
+            <article key={t.id} ref={t.id === latestId ? latestRef : undefined} className="space-y-4 @max-[40rem]/ask:space-y-3">
+              <UserBubble text={t.question} />
+              <AgentBubble>{t.retracted ? <RetractedNotice onAskAgain={() => void ask(t.question)} busy={busy} /> : <AnswerView answer={t} />}</AgentBubble>
+            </article>
+          ))}
           {/* An article, as the turns are: showNewest and the widget's scroll anchor find the newest one by that tag. */}
           {pending && (
             <article className="space-y-4 @max-[40rem]/ask:space-y-3">
               <AgentBubble>
                 <div className="space-y-4">
                   <p className="text-sm leading-snug text-muted">{pending.step}</p>
-                  {pending.card && <AnswerContent answer={pending.card} />}
+                  {pending.card && (
+                    <WithoutCheckInRows>
+                      <AnswerContent answer={pending.card} />
+                    </WithoutCheckInRows>
+                  )}
                 </div>
               </AgentBubble>
             </article>
           )}
-          {pauseMessage && <PausedPanel message={pauseMessage} />}
+          {pauseMessage && <PausedPanel message={pauseMessage} overdue={agenda.data?.due.filter((r) => r.overdue).length} />}
           {error && <AskError message={error} />}
         </div>
         {phone && (
@@ -784,6 +824,8 @@ export function AskChat({
         {starters(false)}
       </div>
     </div>
+    </AskAgain>
+    </CheckInRowsProvider>
   )
 }
 
@@ -804,17 +846,25 @@ function Suggestions({
   onAsk,
   busy,
   chat,
+  off,
 }: {
   state: ReturnType<typeof useApi<{ suggestions: string[] }>>
   asked: Set<string>
   onAsk: (q: string) => void
   busy: boolean
   chat: boolean
+  /** At the month's or the day's limit a suggestion would surely fail, so none is offered (N2). */
+  off: boolean
 }) {
   return (
     <section aria-label="Suggested questions">
       <h2 className={chat ? 'mb-2 font-sans text-xs font-semibold text-muted' : 'mb-3 font-serif text-xl font-semibold leading-tight text-ink'}>Suggested questions</h2>
-      {state.error ? (
+      {off ? (
+        <p className="flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
+          <PauseCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
+          Suggested questions are unavailable until Ask resumes.
+        </p>
+      ) : state.error ? (
         <ErrorState error={state.error} onRetry={state.reload} />
       ) : state.loading && !state.data ? (
         <LoadingState label="Loading suggestions" className="py-3" />
@@ -996,22 +1046,161 @@ function DeleteConfirmation({ chat, busy, deletion }: { chat: boolean; busy: boo
   )
 }
 
-function PausedPanel({ message }: { message: string }) {
+/** Needs attention items listed before "Show more", as on Home. */
+const AGENDA_LIMIT = 5
+
+/**
+ * What needs the asker as Loopy opens (C1, F7): Home's "Needs attention" items in Home's words and order, the check-ins
+ * due, and for an HR business partner Home's logging count and a missing leadership summary. A manager answers the
+ * check-ins here (A1's rows, Q15b), in a closed section, so an answer's own rows never show twice on screen; an HR business
+ * partner gets a link. Built by rules with no model call, so it stays while Ask is paused (N2). It never takes focus: a
+ * polite line says it is there, and it can be hidden. Both layouts draw it, sharing its state, as Your conversations does,
+ * but only the one `shown` holds the check-in rows: each row's card keeps its own status and timer, so a hidden twin would
+ * offer Confirm on a card already decided and expire it.
+ */
+function Agenda({
+  state,
+  chat,
+  shown,
+  open,
+  onOpen,
+  showAll,
+  onShowAll,
+}: {
+  state: ReturnType<typeof useApi<AgendaDto>>
+  chat: boolean
+  shown: boolean
+  open: boolean
+  onOpen: (open: boolean) => void
+  showAll: boolean
+  onShowAll: (showAll: boolean) => void
+}) {
+  const { user } = useAuth()
+  const id = useId()
+  const d = state.data
+  // A manager's rows stay while one holds a card, so recording the last due one keeps its receipt and Undo (F2, F18).
+  const rowCount = useAgendaRowCount()
+  const hasDue = !!d && (d.due.length > 0 || (d.answerInLoopy && rowCount > 0))
+  const items = d ? d.attention.length + d.due.length : 0
+  const lines = d ? [d.logging, d.summary].flatMap((l) => (l ? [l] : [])) : []
+  const title = 'What needs you'
+  const heading = (
+    <h2 id={`${id}-title`} className={chat ? 'font-sans text-xs font-semibold text-muted' : 'font-serif text-xl font-semibold leading-tight text-ink'}>
+      {title}
+    </h2>
+  )
+  return (
+    <>
+      {/* Mounted empty first, so the line is heard once the block arrives. */}
+      <div className="sr-only" aria-live="polite">
+        {d && items + lines.length > 0 ? `${title}: ${plural(items, 'item')}` : ''}
+      </div>
+      {state.error ? (
+        <section aria-labelledby={`${id}-title`} className={chat ? undefined : 'mt-8'}>
+          <div className="mb-2">{heading}</div>
+          <ErrorState error={state.error} onRetry={state.reload} />
+        </section>
+      ) : (
+        d &&
+        (items + lines.length > 0 || hasDue) && (
+          <section aria-labelledby={`${id}-title`} className={chat ? undefined : 'mt-8'}>
+            <div className={cx('flex items-center justify-between gap-3', chat ? 'mb-1' : 'mb-2')}>
+              {heading}
+              <Button variant="ghost" size="sm" className="-mr-3" aria-expanded={open} aria-controls={`${id}-body`} aria-label={`${open ? 'Hide' : 'Show'} what needs you`} onClick={() => onOpen(!open)}>
+                {open ? 'Hide' : 'Show'}
+                <ChevronDown className={open ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
+              </Button>
+            </div>
+            <div id={`${id}-body`} hidden={!open} className="space-y-4">
+              {d.attention.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-muted">
+                    Needs attention <span className="font-normal">{d.attention.length}</span>
+                  </p>
+                  <ul className="mt-1 divide-y divide-line">
+                    {(showAll ? d.attention : d.attention.slice(0, AGENDA_LIMIT)).map((n) => (
+                      <li key={`${n.kind}-${n.interventionId}`}>
+                        <Link to={attentionLink(n, user.screens)} className="block border-l-3 border-line px-3 py-2.5 text-ink no-underline transition-colors hover:bg-surface hover:no-underline active:bg-surface">
+                          <span className="block text-sm font-semibold leading-snug">{n.title}</span>
+                          <span className="mt-0.5 block text-sm leading-snug text-ink-soft">{wholeDates(n.text)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {d.attention.length > AGENDA_LIMIT && (
+                    <Button variant="ghost" size="sm" className="mt-1" onClick={() => onShowAll(!showAll)} aria-expanded={showAll}>
+                      {showAll ? 'Show fewer' : `Show ${d.attention.length - AGENDA_LIMIT} more`}
+                      <ChevronDown className={showAll ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
+                    </Button>
+                  )}
+                </div>
+              )}
+              {hasDue &&
+                (d.answerInLoopy ? (
+                  <div className="border-y border-line">
+                    <Collapsible
+                      title={
+                        <>
+                          Check-ins due <span className="font-normal text-muted">{d.due.length}</span>
+                        </>
+                      }
+                    >
+                      {shown && <InlineCheckIns answerId={AGENDA_ROWS} />}
+                    </Collapsible>
+                  </div>
+                ) : (
+                  <div>
+                    <p className="text-xs font-semibold text-muted">
+                      Check-ins due <span className="font-normal">{d.due.length}</span>
+                    </p>
+                    <TextLink to="/check-ins" className="mt-1">
+                      Go to check-ins
+                    </TextLink>
+                  </div>
+                ))}
+              {lines.length > 0 && (
+                <ul className="space-y-2">
+                  {lines.map((l) => (
+                    <li key={l.link}>
+                      <TextLink to={l.link}>{l.text}</TextLink>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Chip tone="neutral">Synthetic data</Chip>
+            </div>
+          </section>
+        )
+      )}
+    </>
+  )
+}
+
+function PausedPanel({ message, overdue }: { message: string; overdue?: number }) {
+  const { user } = useAuth()
   // The server's message starts with "Ask is paused"; the heading already says so.
   const rest = message.replace(/^Ask is paused(?::|\s+because)?\s*/i, '')
   const detail = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : 'The AI service is unavailable right now.'
   return (
-    <div role="status" className="flex items-start gap-3 bg-surface p-4 @min-[40rem]/ask:p-5">
+    <div className="flex items-start gap-3 bg-surface p-4 @min-[40rem]/ask:p-5">
       <PauseCircle className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div>
-        <p className="text-sm font-semibold text-ink">Ask is paused</p>
-        <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-          {detail}
-          {/other screen/i.test(detail) ? '' : ' Every other screen still works.'}
-        </p>
-        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
-          <TextLink to="/interventions">Go to interventions</TextLink>
-          <TextLink to="/teams">Go to team results</TextLink>
+        <div role="status">
+          <p className="text-sm font-semibold text-ink">Ask is paused</p>
+          <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+            {detail}
+            {/other screen/i.test(detail) ? '' : ' Every other screen still works.'}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+            <TextLink to="/interventions">Go to interventions</TextLink>
+            <TextLink to="/teams">Go to team results</TextLink>
+          </div>
+        </div>
+        {/* N2: the work that never needed the AI stays one tap away, with Home's overdue count. Outside the status, so a
+            count that loads or changes later never reads the pause out again. */}
+        <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+          {user.screens.includes('log') && <TextLink to="/log">Log intervention</TextLink>}
+          {user.screens.includes('checkins') && <TextLink to="/check-ins">{overdue ? `Check-ins: ${overdue} overdue` : 'Go to check-ins'}</TextLink>}
         </div>
       </div>
     </div>
@@ -1244,8 +1433,23 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
       body: <InlineCheckIns v={v} answerId={answer.id} question={answer.question} />,
     })
 
+  // A5: on a reopened answer, a card whose rules-based result has moved on since says so first, with Ask again.
+  const askAgain = useContext(AskAgain)
+  const changed = !!answer.resultChanged?.includes(v.interventionId)
+
   return (
     <section aria-label={`${v.typeLabel} on ${v.teamName}`} className={cx('space-y-4', NARROW_RULE)}>
+      {changed && (
+        <div className="flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
+          <div className="min-w-0">
+            <p>{RESULT_CHANGED_NOTE}</p>
+            <Button variant="secondary" size="sm" className="mt-2 max-sm:h-11 max-sm:w-full" onClick={() => askAgain(answer.question)}>
+              Ask again
+            </Button>
+          </div>
+        </div>
+      )}
       {single ? (
         <>
           <p className="text-xs font-semibold text-muted">

@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
-import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Loader2, PauseCircle, Search } from 'lucide-react'
-import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OWNERS, type MetaDto } from '../types'
+import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Info, Loader2, PauseCircle, Search } from 'lucide-react'
+import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OWNERS, type MetaDto, type PreviewDto } from '../types'
 import { useAiPause } from '../lib/aiPause'
 import { api, ApiError } from '../lib/api'
-import { formatDate } from '../lib/format'
+import { formatDate, plural } from '../lib/format'
 import { logPrefill } from '../lib/logLink'
 import { deviceKind, useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
+import { teamGroups, type TeamGroup } from '../lib/teamGroups'
 import { useUnsavedChanges } from '../lib/unsaved'
 import { FILL_PAUSED } from '../../shared/ai'
+import { loggedLateNote } from '../../shared/corrections'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { describedByProps, FieldError, goToField, invalidProps, useFocusAfterRender } from '../components/ui/fields'
@@ -20,15 +22,7 @@ import { useToast } from '../components/ui/Toast'
 type Team = MetaDto['teams'][number]
 type Owner = (typeof OWNERS)[number]
 
-// Response shapes of the logging endpoints (server/routes/write.ts and ask.ts); not yet in shared/api.ts.
-interface PreviewDto {
-  reason: string | null
-  baseline: string[]
-  skipped: string[]
-  firstAfter: string | null
-  earliestVerdictDate: string | null
-  currentDate: string
-}
+// Response shapes of the logging endpoints (server/routes/write.ts and ask.ts) not yet in shared/api.ts.
 interface ParseDto {
   fields: {
     type: string
@@ -47,7 +41,8 @@ interface CreatedDto {
   /** Why no entry gets a verdict date, when none does and the rules say why (the preview's reason). */
   reason?: string | null
 }
-type Logged = CreatedDto & { typeLabel: string }
+/** `late`: the caution line for an entry logged more than a week after its start, said after Save (H1). */
+type Logged = CreatedDto & { typeLabel: string; late: string | null }
 type PreviewState = { data?: PreviewDto; loading: boolean; error?: string }
 
 const OTHER = 'Other'
@@ -88,7 +83,7 @@ const LOG = 'log'
 const DESCRIBE_MIN = 10
 
 /** The control a problem moves focus to: the first option, the team search (or else the first team), or the field itself. */
-const FOCUS: Record<Field, string> = { type: 'input[type="radio"]', other: 'input', teams: 'input[type="search"], [role="group"] button', start: 'input', focus: 'select', outcome: 'select' }
+const FOCUS: Record<Field, string> = { type: 'input[type="radio"]', other: 'input', teams: 'input[type="search"], [aria-labelledby="log-teams"] button', start: 'input', focus: 'select', outcome: 'select' }
 
 export default function LogInterventionPage() {
   const { user, meta } = useAuth()
@@ -210,7 +205,11 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
     setPreview((p) => ({ data: p.data, loading: true }))
     const timer = window.setTimeout(() => {
       // The server previews at most MAX_LOG_TEAMS teams; more is a problem Save reports at the team field.
-      api<PreviewDto>('/interventions/preview', { body: { startDate: start, focusItem: focus, ...(outcome ? { outcome } : {}), teamIds: teamIds.slice(0, MAX_LOG_TEAMS) } })
+      // The type and an Other entry's name let the save's duplicate check run before Save too (H1).
+      const named = type === OTHER ? otherName.trim() : ''
+      api<PreviewDto>('/interventions/preview', {
+        body: { startDate: start, focusItem: focus, ...(outcome ? { outcome } : {}), teamIds: teamIds.slice(0, MAX_LOG_TEAMS), ...(type && (type !== OTHER || named) ? { type, ...(named ? { otherName: named.slice(0, 60) } : {}) } : {}) },
+      })
         .then((data) => {
           if (live) setPreview({ data, loading: false })
         })
@@ -222,7 +221,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
       live = false
       window.clearTimeout(timer)
     }
-  }, [canPreview, start, focus, outcome, teamIds])
+  }, [canPreview, start, focus, outcome, teamIds, type, otherName])
 
   // Typing a name is the next step after tapping "Other", so move the cursor there.
   useEffect(() => {
@@ -255,6 +254,10 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
   }
 
   const toggleTeam = (id: string) => setTeamIds((ids) => (multi ? (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]) : [id]))
+  // B4: an HR business partner ticks a unit's teams in one function in one tap, or unticks them once all are ticked.
+  const groups = useMemo(() => (multi ? teamGroups(teams, meta.units) : []), [multi, teams, meta.units])
+  const toggleGroup = (g: TeamGroup) =>
+    setTeamIds((ids) => (g.teamIds.every((id) => ids.includes(id)) ? ids.filter((id) => !g.teamIds.includes(id)) : [...ids, ...g.teamIds.filter((id) => !ids.includes(id))]))
 
   const describeProblem = describeChecked && description.trim().length < DESCRIBE_MIN ? `Describe it in at least ${DESCRIBE_MIN} characters.` : null
 
@@ -360,7 +363,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
       const res = await api<CreatedDto>('/interventions', {
         body: { teamIds: ids, type, ...(type === OTHER ? { otherName: name } : {}), focusItem: focus, outcome, startDate: start, owner, checkInWeeks: weeks },
       })
-      onLogged({ created: res.created, reason: res.reason ?? null, typeLabel: type === OTHER ? `Other: ${name}` : type })
+      onLogged({ created: res.created, reason: res.reason ?? null, typeLabel: type === OTHER ? `Other: ${name}` : type, late: loggedLateNote(start, today) })
     } catch (err) {
       const body: Record<string, unknown> = err instanceof ApiError ? err.body : {}
       setSaveError({
@@ -376,6 +379,14 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
   }
 
   const copy = previewCopy(preview, canPreview, type, focus)
+  // H1: what the rules will flag on these entries (F13), in the server's fixed sentences, before Save and never blocking it:
+  // first what every chosen team shares, then each team's own, with the reason a team gets no verdict date when the others
+  // do. A sentence several teams have is said once, after their names in name order (the server lists teams by name).
+  const shared = canPreview ? preview.data : undefined
+  const teamsOf = new Map<string, string[]>()
+  for (const t of shared?.teams ?? [])
+    for (const w of [...(t.reason && t.reason !== shared!.reason ? [t.reason] : []), ...t.warnings]) teamsOf.set(w, [...(teamsOf.get(w) ?? []), t.teamName])
+  const warnings = shared ? [...shared.warnings, ...[...teamsOf].map(([w, names]) => `${joinWords(names)}: ${w}`)] : []
 
   return (
     <form ref={ref} onSubmit={submit} noValidate className={cx('grid grid-cols-1 gap-8', RAIL_GRID)}>
@@ -514,6 +525,29 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
               {/* Under the label, not the picker: an HR business partner's picker is taller than a phone screen. */}
               <FieldError prefix={LOG} field="teams" message={errors.teams} />
               <div className={cx('mt-1', errors.teams && '-ml-3.75 border-l-3 border-danger pl-3')}>
+                {groups.length > 0 && (
+                  <div role="group" aria-labelledby="log-groups" className="mb-3">
+                    <p id="log-groups" className="text-xs font-semibold text-muted">
+                      Groups
+                    </p>
+                    <div className="mt-1 flex flex-wrap gap-2">
+                      {groups.map((g) => {
+                        const on = g.teamIds.every((id) => teamIds.includes(id))
+                        return (
+                          <button
+                            key={g.key}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => toggleGroup(g)}
+                            className={cx('min-h-9 rounded-sm border px-3 py-1.5 text-left text-sm font-semibold leading-snug transition-colors sm:min-h-10', on ? TOGGLE_ON : 'border-line-strong text-ink hover:border-ink-soft active:border-ink-soft active:bg-surface')}
+                          >
+                            {g.label} <span className="font-normal">· {plural(g.teamIds.length, 'team')}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
                 {teams.length > TEAM_SEARCH_ABOVE && (
                   <span className="relative mb-2 block">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -659,6 +693,19 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
               )}
             </p>
           </div>
+          {warnings.length > 0 && (
+            <div className="flex max-w-xl items-start gap-3 bg-surface p-4">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-muted">Rule checks</p>
+                <ul className="mt-1 space-y-1 text-pretty text-sm leading-snug text-ink-soft">
+                  {warnings.map((w) => (
+                    <li key={w}>{w}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
           {summary && (
             <Alert ref={alertRef} focusable={!!saveError}>
               {duplicateOf ? (
@@ -754,6 +801,7 @@ function LoggedPanel({ logged, teams, onAnother, titleRef }: { logged: Logged; t
           <p className="text-sm text-ink-soft">
             Earliest verdict date{reason && ` · ${reason}`}
           </p>
+          {date && logged.late && <p className="mt-2 text-pretty text-sm text-ink-soft">{logged.late}</p>}
         </div>
       </div>
       <ul className="mt-6 divide-y divide-line border-y border-line">

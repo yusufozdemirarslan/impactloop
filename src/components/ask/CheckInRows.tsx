@@ -4,6 +4,7 @@ import { CHECK_IN_RESPONSES, type AnswerVerdict, type CheckInResponse, type Chec
 import { api, ApiError, useApi } from '../../lib/api'
 import { formatDate } from '../../lib/format'
 import { refusalOf, type Refusal } from '../../lib/refusals'
+import { byAgendaDue } from '../../../shared/briefing'
 import { DueRow, MEANING } from '../checkins/DueRow'
 import { useAuth } from '../layout/AuthContext'
 import { Button, moveFocus } from '../ui/primitives'
@@ -23,9 +24,22 @@ interface Slot {
   recorded?: boolean
 }
 
+/** Which rows a place shows: an answer's card, its own entry's (sameEntry); Loopy's agenda (C1), every due row. */
+type RowMatch = (row: CheckInRowDto) => boolean
+
+/** An answer card's own rows. Ids are reused after a reset, so a row must match the answer's intervention, team and type. */
+const sameEntry =
+  (v: AnswerVerdict): RowMatch =>
+  (r) =>
+    r.intervention.id === v.interventionId && r.intervention.teamId === v.teamId && r.intervention.typeLabel === v.typeLabel
+
+/** The slots of the agenda's rows (C1): an id no answer has, so its cards and notes stay its own. */
+export const AGENDA_ROWS = -1
+const everyRow: RowMatch = () => true
+
 interface RowsValue {
   data: CheckInsDto
-  rowsFor(v: AnswerVerdict, answerId: number): CheckInRowDto[]
+  rowsFor(match: RowMatch, answerId: number): CheckInRowDto[]
   slots: Record<string, Slot>
   madeNow(actionId: string): boolean
   tap(row: CheckInRowDto, response: CheckInResponse, answerId: number): void
@@ -73,15 +87,13 @@ export function CheckInRowsProvider({ need, visit, onAskAgain, children }: { nee
       data,
       slots,
       madeNow: (actionId) => justMade.current === actionId,
-      rowsFor(v, answerId) {
-        // Ids are reused after a reset, so a row must match the answer's intervention, team and type.
-        const same = (r: CheckInRowDto) => r.intervention.id === v.interventionId && r.intervention.teamId === v.teamId && r.intervention.typeLabel === v.typeLabel
+      rowsFor(same, answerId) {
         const byId = new Map<number, CheckInRowDto>()
         for (const s of Object.values(slots)) if (s.answerId === answerId && same(s.row)) byId.set(s.row.id, s.row)
         // A row recorded on this visit stays only under the answer that recorded it, even while the list still holds it.
         const recorded = new Set(Object.values(slots).filter((s) => s.recorded).map((s) => s.row.id))
         for (const r of data.due) if (same(r) && !recorded.has(r.id)) byId.set(r.id, r)
-        return [...byId.values()].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id - b.id)
+        return [...byId.values()].sort(answerId === AGENDA_ROWS ? byAgendaDue : (a, b) => a.dueDate.localeCompare(b.dueDate) || a.id - b.id)
       },
       tap(row, response, answerId) {
         const key = slotKey(answerId, row.id)
@@ -116,7 +128,18 @@ export function CheckInRowsProvider({ need, visit, onAskAgain, children }: { nee
 /** The live rows for one answer's result card, or null until the list has loaded (and whenever it could not). */
 export function useCheckInRows(v: AnswerVerdict, answerId: number) {
   const c = useContext(Ctx)
-  return c ? { answerable: c.data.answerInLoopy, rows: c.rowsFor(v, answerId) } : null
+  return c ? { answerable: c.data.answerInLoopy, rows: c.rowsFor(sameEntry(v), answerId) } : null
+}
+
+/** How many rows the agenda shows (C1): the due ones and any it has a card or note for, so the last one recorded keeps its receipt. */
+export function useAgendaRowCount() {
+  const c = useContext(Ctx)
+  return c ? c.rowsFor(everyRow, AGENDA_ROWS).length : 0
+}
+
+/** A card still on its way (S3) has no answer to keep a check-in's card under, so it shows no rows, only the link. */
+export function WithoutCheckInRows({ children }: { children: ReactNode }) {
+  return <Ctx.Provider value={null}>{children}</Ctx.Provider>
 }
 
 /** The refusal of a tap: no card exists, so it takes the row's place until the reader chooses again. */
@@ -133,10 +156,12 @@ function TapRefusal({ refusal, title, form, onRetry, onAgain }: { refusal: Refus
   )
 }
 
-export function InlineCheckIns({ v, answerId, question }: { v: AnswerVerdict; answerId: number; question: string }) {
+/** `v`: an answer card's own rows, with "Ask again" once one is recorded; none: every due row, as the agenda shows them (C1). */
+export function InlineCheckIns({ v, answerId, question }: { v?: AnswerVerdict; answerId: number; question?: string }) {
   const c = useContext(Ctx)
   const place = useRef<HTMLDivElement>(null)
-  const count = c ? c.rowsFor(v, answerId).length : 0
+  const match = v ? sameEntry(v) : everyRow
+  const count = c ? c.rowsFor(match, answerId).length : 0
   // A row that leaves the list with focus in it (recorded elsewhere) hands focus to this block, not the page.
   const lastCount = useRef(count)
   useEffect(() => {
@@ -144,8 +169,8 @@ export function InlineCheckIns({ v, answerId, question }: { v: AnswerVerdict; an
     lastCount.current = count
   }, [count])
   if (!c) return null
-  const rows = c.rowsFor(v, answerId)
-  const recordedHere = rows.some((r) => c.slots[slotKey(answerId, r.id)]?.recorded)
+  const rows = c.rowsFor(match, answerId)
+  const recordedHere = question !== undefined && rows.some((r) => c.slots[slotKey(answerId, r.id)]?.recorded)
   return (
     <div ref={place} className="space-y-3">
       {rows.length > 0 && (
@@ -196,7 +221,7 @@ export function InlineCheckIns({ v, answerId, question }: { v: AnswerVerdict; an
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
           <div className="min-w-0">
             <p>A check-in was recorded after this answer. Ask again for the current result.</p>
-            <Button variant="secondary" size="sm" className="mt-2 max-sm:h-11 max-sm:w-full" onClick={() => c.askAgain(question)}>
+            <Button variant="secondary" size="sm" className="mt-2 max-sm:h-11 max-sm:w-full" onClick={() => c.askAgain(question!)}>
               Ask again
             </Button>
           </div>

@@ -1,5 +1,6 @@
 // Home's "Needs attention" rule (FR-13), in one place: Home's list (server/analysis/reports.ts) and the Interventions
 // page's "Needs attention" tab both use it, so the same heading never counts by two rules (UX-13).
+import { screenForPath } from './access'
 import type { ResultState } from './domain'
 
 /** Why an intervention needs attention, in the order Home lists them. */
@@ -34,3 +35,12 @@ export function attentionReasons(iv: AttentionFacts): AttentionKind[] {
  * an overdue entry that is also an uncategorized "Other" is two items there.
  */
 export const needsAttention = (iv: AttentionFacts) => attentionReasons(iv).length > 0
+
+/** Home's order for its items: by reason, in ATTENTION_KINDS order. Sort stably, so the team-name order within a reason stays. */
+export const byAttentionKind = (a: { kind: AttentionKind }, b: { kind: AttentionKind }) => ATTENTION_KINDS.indexOf(a.kind) - ATTENTION_KINDS.indexOf(b.kind)
+
+/** Where an item opens for a role: its own screen, or its intervention when the role cannot open that screen (managers cannot open the menu). Home and Loopy's agenda (C1). */
+export function attentionLink(item: { link: string; interventionId: string }, screens: readonly string[]) {
+  const screen = screenForPath(item.link)
+  return screen && !screens.includes(screen) ? `/interventions/${item.interventionId}` : item.link
+}

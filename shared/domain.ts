@@ -13,6 +13,8 @@ export const INTERVAL_SCALE = 1.0
 export const LOW_RESPONSE_RATE = 0.6
 export const MIN_COUNTING_RESPONSE_RATE = 0.5
 export const LATE_DAYS = 7
+/** Logging more than this many days after the start lowers a verdict's confidence one level (PRD Section 7); LATE_DAYS is the check-in rule. */
+export const LOG_CAUTION_DAYS = 7
 export const LOG_LIMIT_DAYS = 30
 /** The baseline: the latest quarters whose surveys closed before the start (PRD Section 7). */
 export const BASELINE_QUARTERS = 4

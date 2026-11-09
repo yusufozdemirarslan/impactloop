@@ -470,3 +470,35 @@ model RateLimit {
 
   @@index([resetAt])
 }
+
+/// A change Loopy offered, kept on the server until a Confirm click runs it (contract section A). No foreign keys, so
+/// resets leave these rows alone: `epoch` against AppState.actionEpoch is what voids them.
+model PendingAction {
+  id             String    @id @default(uuid())
+  userId         Int
+  /// sha256 of the session id, never the id itself.
+  sessionHash    String
+  activeRole     String
+  epoch          Int
+  conversationId String?
+  agentQueryId   Int?
+  kind           String
+  target         String
+  targetTeams    Json
+  payload        Json
+  preview        Json
+  gate           Json
+  /// model, fill or rules
+  source         String
+  /// pending, running, done, failed, unknown, cancelled, expired, undoing or undone
+  status         String    @default("pending")
+  expiresAt      DateTime
+  createdAt      DateTime  @default(now())
+  decidedAt      DateTime?
+  result         Json?
+  undo           Json?
+  undoneAt       DateTime?
+
+  @@index([sessionHash, status])
+  @@index([expiresAt])
+}

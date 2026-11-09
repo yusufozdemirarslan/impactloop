@@ -143,7 +143,7 @@ const CASES: Case[] = [
     call: (c, opts) => recordCheckIn(s(), hrbp, c.checkIn.id, { response: 'Partly done' }, opts),
     before: () => ({ recordedDate: null, response: null, recordedById: null }),
     written: async (c) => (await app.db.checkIn.findUniqueOrThrow({ where: { id: c.checkIn.id } })).response === 'Partly done',
-    undo: (c) => ({ id: c.checkIn.id }),
+    undo: (c) => ({ id: c.checkIn.id, recordedById: hrbp.id }),
   },
   {
     name: 'undoCheckIn',

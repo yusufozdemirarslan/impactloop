@@ -60,8 +60,10 @@ export type Refused = { ok: false; status: number; body: { error: string; code?:
 export const refuse = (status: number, error: string, extra?: Omit<Refused['body'], 'error'>): Refused => ({ ok: false, status, body: { error, ...extra } })
 
 /** What a dry run returns right before the first write: the values the write would change, as they stand and as it would leave them. */
-export type Planned = { ok: true; status: 200; body: null; plan: { before: Record<string, unknown>; after: Record<string, unknown> } }
-export const planned = (before: Record<string, unknown>, after: Record<string, unknown>): Planned => ({ ok: true, status: 200, body: null, plan: { before, after } })
+export type Planned = { ok: true; status: 200; body: null; plan: { before: Record<string, unknown>; after: Record<string, unknown> }; about?: PlanAbout }
+/** What a confirmation card needs to name: the record, the teams it touches and a code-built title. */
+export type PlanAbout = { target: string; teams: string[]; title: string }
+export const planned = (before: Record<string, unknown>, after: Record<string, unknown>, about?: PlanAbout): Planned => ({ ok: true, status: 200, body: null, plan: { before, after }, ...(about ? { about } : {}) })
 
 /**
  * Options of a write service. `dryRun` runs every check and writes nothing. `committed` runs right after the transaction

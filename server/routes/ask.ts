@@ -1,6 +1,6 @@
 // Ask (FR-04): questions, suggestions, earlier conversations and their history; plus the plain-language logging
 // fill (FR-02), whose description is used once and never stored, and whether the AI is paused before either is tried.
-import { Router } from 'express'
+import { Router, type Response } from 'express'
 import rateLimit from 'express-rate-limit'
 import { z } from 'zod'
 import { FILL_PAUSED } from '../../shared/ai'
@@ -11,6 +11,7 @@ import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
 import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, rechecked, retractedTurn, visibleTurn, withModes } from '../agent/history'
 import { aiDeadline, LlmError } from '../agent/llm'
 import { MeteredLlm } from '../agent/metered'
+import { cancelAction, confirmAction, createAction, listActions, undoAction } from '../agent/pending'
 import { STORED_TEXT_RULE } from '../agent/prompt'
 import { aiRateLimits } from '../ratelimit'
 import type { Services } from '../services'
@@ -36,6 +37,15 @@ export function askRoutes(s: Services) {
   const statusReads = readsOf('ai-status')
   // Deleting conversations (D171) on the same terms, from a budget of its own.
   const deletes = readsOf('ask-deletes')
+  // Loopy's cards (contract section A), on the same terms, from a budget of their own.
+  const actions = readsOf('ask-actions')
+  const send = (res: Response, r: { status: number; body: unknown }) => void res.status(r.status).json(r.body)
+
+  r.post('/ask/actions', askers, actions, async (req, res) => send(res, await createAction(s, req, req.body)))
+  r.get('/ask/actions', askers, actions, async (req, res) => void res.json({ actions: await listActions(s, req) }))
+  r.post('/ask/actions/:id/confirm', askers, actions, async (req, res) => send(res, await confirmAction(s, req, String(req.params.id))))
+  r.post('/ask/actions/:id/cancel', askers, actions, async (req, res) => send(res, await cancelAction(s, req, String(req.params.id))))
+  r.post('/ask/actions/:id/undo', askers, actions, async (req, res) => send(res, await undoAction(s, req, String(req.params.id))))
 
   r.post('/ask', askers, ...perUser, async (req, res, next) => {
     const question = typeof req.body?.question === 'string' ? req.body.question : ''

@@ -37,7 +37,7 @@ export function metricRoutes(s: Services) {
       if (!iv) return
       await recordMetric(s, req, 'verdict_viewed', verdictView(req, 'detail', applyModes((await s.data.engine()).assess(iv.id), await modesOf(s))))
     } else if (e.event === 'log_form_opened') {
-      await recordMetric(s, req, 'log_form_opened', { device: e.device })
+      await recordMetric(s, req, 'log_form_opened', { device: e.device, source: 'form' })
       await changeSession(req, () => {
         req.session.logForm = { openedAt: Date.now(), device: e.device, aiFill: false }
       })

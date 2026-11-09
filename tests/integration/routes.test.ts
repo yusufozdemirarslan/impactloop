@@ -97,6 +97,12 @@ const ROUTES: RouteCase[] = [
   { method: 'GET', route: '/api/ask/conversations', path: '/api/ask/conversations', roles: WORK, admit: 200 },
   // An asker deletes only a conversation of their own (D171), so admitted roles are probed with one that does not exist.
   { method: 'DELETE', route: '/api/ask/conversations/:id', path: '/api/ask/conversations/{conversation}', roles: WORK, admit: 404, probePath: '/api/ask/conversations/00000000-0000-4000-8000-000000000000' },
+  { method: 'POST', route: '/api/ask/actions', path: '/api/ask/actions', roles: WORK, body: {}, admit: 400 },
+  { method: 'GET', route: '/api/ask/actions', path: '/api/ask/actions', roles: WORK, admit: 200 },
+  // A card belongs to one session, so admitted roles are probed with one that does not exist.
+  { method: 'POST', route: '/api/ask/actions/:id/confirm', path: '/api/ask/actions/00000000-0000-4000-8000-000000000000/confirm', roles: WORK, admit: 404 },
+  { method: 'POST', route: '/api/ask/actions/:id/cancel', path: '/api/ask/actions/00000000-0000-4000-8000-000000000000/cancel', roles: WORK, admit: 404 },
+  { method: 'POST', route: '/api/ask/actions/:id/undo', path: '/api/ask/actions/00000000-0000-4000-8000-000000000000/undo', roles: WORK, admit: 404 },
   { method: 'POST', route: '/api/interventions/parse', path: '/api/interventions/parse', roles: WORK, body: { description: 'short' }, admit: 400 },
   { method: 'GET', route: '/api/ai/status', path: '/api/ai/status', roles: ALL, admit: 200 },
   // metrics.ts

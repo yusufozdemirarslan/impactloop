@@ -418,7 +418,7 @@ export async function categorizeUndo(s: Services, user: AuthUser, id: string, in
   }
 }
 
-export async function recordCheckIn(s: Services, user: AuthUser, id: number, input: unknown, opts: WriteOpts<{ id: number }> = {}) {
+export async function recordCheckIn(s: Services, user: AuthUser, id: number, input: unknown, opts: WriteOpts<{ id: number; recordedById: number }> = {}) {
   const response = field(input, 'response')
   if (!CHECK_IN_RESPONSES.includes(response)) return refuse(400, 'Choose Done as planned, Partly done or Not done.')
   const c = isRowId(id) ? await s.db.checkIn.findUnique({ where: { id }, include: { intervention: { include: { team: true } } } }) : null
@@ -431,7 +431,7 @@ export async function recordCheckIn(s: Services, user: AuthUser, id: number, inp
   const raw = engine.interventions.get(c.interventionId)
   if (raw && engine.endDate(raw) <= st.currentDate) return refuse(409, 'Check-ins ended with the final verdict.')
   if (c.dueDate > addDays(st.currentDate, 14)) return refuse(400, 'This check-in is not due yet.')
-  if (opts.dryRun) return planned({ recordedDate: c.recordedDate, response: c.response, recordedById: c.recordedById }, { recordedDate: st.currentDate, response, recordedById: user.id })
+  if (opts.dryRun) return planned({ recordedDate: c.recordedDate, response: c.response, recordedById: c.recordedById }, { recordedDate: st.currentDate, response, recordedById: user.id }, { target: `check-in:${id}`, teams: [c.intervention.teamId], title: `Check-in ${c.number} for ${c.interventionId} on ${c.intervention.team.name}` })
   // Only while the check-in is still open, so of two answers sent at once (two tabs, a resent request) one is recorded.
   const open = { OR: [{ recordedDate: null }, { recordedDate: { gt: st.currentDate } }] }
   const recorded = await s.db.$transaction(async (tx) => {
@@ -441,17 +441,18 @@ export async function recordCheckIn(s: Services, user: AuthUser, id: number, inp
     return true
   })
   if (!recorded) return refuse(409, 'This check-in is already recorded.')
-  await opts.committed?.({ id })
+  const undo = { id, recordedById: user.id }
+  await opts.committed?.(undo)
   await s.audit(user.id, 'record check-in', c.interventionId, { number: c.number, response })
   const late = isLate(c.dueDate, st.currentDate, true)
   // The confirmation names what was recorded, so a tap on the wrong row is noticed (R-02).
   const what = `${response} for ${typeLabel(c.intervention)} on ${c.intervention.team.name}`
-  return { ok: true as const, status: 200, body: { recordedDate: st.currentDate, late, message: late ? `Recorded: ${what}. It counts, and is marked late because it is more than 7 days past due.` : `Recorded on time: ${what}.` }, undo: { id } }
+  return { ok: true as const, status: 200, body: { recordedDate: st.currentDate, late, message: late ? `Recorded: ${what}. It counts, and is marked late because it is more than 7 days past due.` : `Recorded on time: ${what}.` }, undo }
 }
 
 // A check-in recorded by mistake can be undone until the next quarter's results move the current date on;
 // the earlier answer stays in the intervention's change history (FR-03), and completion is reassessed.
-export async function undoCheckIn(s: Services, user: AuthUser, id: number, opts: WriteOpts<{ response: string | null }> = {}) {
+export async function undoCheckIn(s: Services, user: AuthUser, id: number, opts: WriteOpts<{ response: string | null }, { response: string | null; recordedById: number }> = {}) {
   const c = isRowId(id) ? await s.db.checkIn.findUnique({ where: { id }, include: { intervention: { include: { team: true } } } }) : null
   if (!c) return refuse(404, 'No check-in with that id.')
   if (!(await teamInScope(s, user, c.intervention.teamId))) return refuse(403, 'This check-in is outside your teams.')
@@ -466,8 +467,8 @@ export async function undoCheckIn(s: Services, user: AuthUser, id: number, opts:
   if (opts.dryRun) return planned({ recordedDate: c.recordedDate, response: c.response, recordedById: c.recordedById }, { recordedDate: null, response: null, recordedById: null })
   const undone = await s.db.$transaction(async (tx) => {
     // Only while the check-in still holds the answer being undone, so two undos sent at once take back one answer,
-    // and a late one never clears an answer recorded since.
-    const { count } = await tx.checkIn.updateMany({ where: { id, recordedDate: st.currentDate, response: c.response, recordedById: { not: null } }, data: { recordedDate: null, response: null, recordedById: null } })
+    // and a late one never clears a different answer. A confirmed Loopy action names the answer and recorder it wrote (`from`).
+    const { count } = await tx.checkIn.updateMany({ where: { id, recordedDate: st.currentDate, ...(opts.from ?? { response: c.response, recordedById: { not: null } }) }, data: { recordedDate: null, response: null, recordedById: null } })
     if (!count) return false
     await tx.interventionChange.create({ data: { interventionId: c.interventionId, changedById: user.id, kind: 'check-in', field: `Check-in ${c.number}`, oldValue: c.response, newValue: null, affectsAssessment: true, changedAt: onAppDate(st.currentDate) } })
     await s.data.bump(tx)
@@ -587,7 +588,7 @@ export function writeRoutes(s: Services) {
     // R-11: time to log, measured from the form opening this session last reported (log_form_opened); one event per save.
     // A refused save records nothing and keeps the opening, so a corrected save is timed from the first open.
     const form = req.session.logForm
-    await recordMetric(s, req, 'log_saved', { durationSeconds: form ? Math.round((Date.now() - form.openedAt) / 1000) : null, teamCount: result.body.created.length, device: form?.device ?? null, aiFillUsed: form?.aiFill ?? false })
+    await recordMetric(s, req, 'log_saved', { durationSeconds: form ? Math.round((Date.now() - form.openedAt) / 1000) : null, teamCount: result.body.created.length, device: form?.device ?? null, aiFillUsed: form?.aiFill ?? false, source: form?.aiFill ? 'ai-fill' : 'form' })
     await changeSession(req, () => {
       delete req.session.logForm
     })
@@ -618,7 +619,7 @@ export function writeRoutes(s: Services) {
     const result = await recordCheckIn(s, userOf(req), Number(req.params.id), req.body)
     if (!result.ok || 'plan' in result) return void res.status(result.status).json(result.body)
     // R-11: the answer mix, lateness and device; an unknown device is stored as null, never refused.
-    await recordMetric(s, req, 'checkin_recorded', { response: req.body.response, late: result.body.late, device: deviceOf(req.body?.device) })
+    await recordMetric(s, req, 'checkin_recorded', { response: req.body.response, late: result.body.late, device: deviceOf(req.body?.device), source: 'form' })
     res.status(result.status).json(result.body)
   })
 

@@ -6,6 +6,10 @@ import type { Role, VerdictLabel } from './domain'
 export const METRIC_EVENTS = ['verdict_viewed', 'log_form_opened', 'log_saved', 'checkin_recorded', 'checkin_undone', 'interventions_filtered', 'first_run_step'] as const
 export type MetricEvent = (typeof METRIC_EVENTS)[number]
 
+/** Where a measured change came from (F12): the form, the form after an AI fill, or a confirmed Loopy action. */
+export const METRIC_SOURCES = ['form', 'ai-fill', 'loopy'] as const
+export type MetricSource = (typeof METRIC_SOURCES)[number]
+
 /** The roles that open verdicts and narrow the interventions list, whose use the success metrics show apart (UX-21). */
 export const WORK_ROLES = ['hrbp', 'manager'] as const satisfies readonly Role[]
 export type WorkRole = (typeof WORK_ROLES)[number]

@@ -307,6 +307,26 @@ export interface DataGuideDto {
   reports: { id: number; kind: string; passed: boolean; createdAt: string; summary: Record<string, unknown> }[]
 }
 
+/** A change Loopy offered and what became of it (contract section A). Expired and the two-minute unknown are derived on read. */
+export type ActionStatus = 'pending' | 'running' | 'done' | 'failed' | 'unknown' | 'cancelled' | 'expired' | 'undoing' | 'undone'
+export interface ActionPreview {
+  title: string
+  rows: { label: string; before: string | null; after: string | null }[]
+  notes: string[]
+}
+/** POST and GET /api/ask/actions: never the payload, the undo snapshot or the stored result. */
+export interface PendingActionDto {
+  id: string
+  kind: string
+  status: ActionStatus
+  preview: ActionPreview
+  createdAt: string
+  expiresAt: string
+  decidedAt: string | null
+  undoneAt: string | null
+  canUndo: boolean
+}
+
 /** GET /api/success-metrics (reviewers, R-11): counts only, never shares. */
 export interface SuccessMetricsDto {
   /** Measured rows: sign-ins with a visit key, plus events. 0 until anything is measured. */

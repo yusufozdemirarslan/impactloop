@@ -5,7 +5,7 @@
 // (GET /api/success-metrics).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { CHECK_IN_RESPONSES, VERDICT_LABELS } from '../../shared/domain'
-import { FIRST_RUN_STEPS, INTERVENTION_VIEWS, METRIC_EVENTS, WORK_ROLES } from '../../shared/metrics'
+import { FIRST_RUN_STEPS, INTERVENTION_VIEWS, METRIC_EVENTS, METRIC_SOURCES, WORK_ROLES } from '../../shared/metrics'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 import { defaultScript, FakeLlm, final, reply, toolCall, type Script } from '../helpers/fake-llm'
 
@@ -137,7 +137,7 @@ describe('R-11 verdict views', () => {
 describe('R-11 time to log', () => {
   it('times a save from the Log form opening in the same visit, with its device and whether the AI fill was used', async () => {
     expect((await c.manager.post('/api/events', { event: 'log_form_opened', device: 'phone' })).status).toBe(204)
-    expect(detail(await latest('log_form_opened'))).toEqual({ device: 'phone', role: 'manager', visit: visit.manager })
+    expect(detail(await latest('log_form_opened'))).toEqual({ device: 'phone', source: 'form', role: 'manager', visit: visit.manager })
     expect((await c.manager.post('/api/interventions/parse', { description: 'Coaching on Team G from last Monday, checking in every four weeks.' })).status).toBe(200)
     // A refused save records nothing, and the corrected one is still timed from the opening.
     const saves = await count('log_saved')
@@ -147,14 +147,14 @@ describe('R-11 time to log', () => {
     const saved = await latest('log_saved')
     expect(saved.target).toBeNull()
     const { durationSeconds, ...rest } = detail(saved)
-    expect(rest).toEqual({ teamCount: 1, device: 'phone', aiFillUsed: true, role: 'manager', visit: visit.manager })
+    expect(rest).toEqual({ teamCount: 1, device: 'phone', aiFillUsed: true, source: 'ai-fill', role: 'manager', visit: visit.manager })
     expect(Number.isInteger(durationSeconds)).toBe(true)
     expect(durationSeconds).toBeGreaterThanOrEqual(0)
     expect(durationSeconds).toBeLessThanOrEqual(60)
 
     // A second save with no new opening is counted but not timed.
     expect((await c.manager.post('/api/interventions', { ...COACHING_G, startDate: '2026-10-12' })).status).toBe(201)
-    expect(detail(await latest('log_saved'))).toEqual({ durationSeconds: null, teamCount: 1, device: null, aiFillUsed: false, role: 'manager', visit: visit.manager })
+    expect(detail(await latest('log_saved'))).toEqual({ durationSeconds: null, teamCount: 1, device: null, aiFillUsed: false, source: 'form', role: 'manager', visit: visit.manager })
 
     // An HR business partner logging for two teams in one save, on a computer.
     expect((await c.hrbp.post('/api/events', { event: 'log_form_opened', device: 'desktop' })).status).toBe(204)
@@ -209,7 +209,7 @@ describe('R-11 check-ins', () => {
     expect(r.status).toBe(200)
     const recorded = await latest('checkin_recorded')
     expect(recorded.target).toBeNull()
-    expect(detail(recorded)).toEqual({ response: 'Partly done', late: r.json.late, device: 'phone', role: 'manager', visit: visit.manager })
+    expect(detail(recorded)).toEqual({ response: 'Partly done', late: r.json.late, device: 'phone', source: 'form', role: 'manager', visit: visit.manager })
     const undone = await c.manager.post(`/api/check-ins/${id}/undo`, { device: 'desktop' })
     expect(undone.status).toBe(200)
     const row = await latest('checkin_undone')
@@ -309,7 +309,7 @@ describe('R-11 what a page may send', () => {
 
   it('stores no names, ids or free text: only closed sets, numbers, booleans, the sending role and visit keys', async () => {
     const menuTypes = (await app.db.menuOption.findMany({ select: { type: true } })).map((m) => m.type)
-    const allowed = new Set<unknown>(['detail', 'ask', 'phone', 'desktop', 'all', 'Other', ...menuTypes, ...STATES, ...VERDICT_LABELS, ...CHECK_IN_RESPONSES, ...INTERVENTION_VIEWS, ...FIRST_RUN_STEPS])
+    const allowed = new Set<unknown>(['detail', 'ask', 'phone', 'desktop', 'all', 'Other', ...menuTypes, ...STATES, ...VERDICT_LABELS, ...CHECK_IN_RESPONSES, ...INTERVENTION_VIEWS, ...FIRST_RUN_STEPS, ...METRIC_SOURCES])
     const roles = new Set<unknown>(WORK_ROLES)
     const names = (await app.db.user.findMany({ select: { name: true } })).flatMap((u) => u.name.split(/\s+/))
     const rows = await app.db.auditLog.findMany({ where: { action: { in: [...METRIC_EVENTS] } } })

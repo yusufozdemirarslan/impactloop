@@ -55,7 +55,7 @@
   - 'heading "Current date: October 26, 2026" [level=2]'
   - paragraph: Data loaded through Q3 2026. Adding Q4 2026 moves the current date to January 1, 2027, reassesses every intervention, and notifies users.
   - button "Add next quarter"
-  - button "Reset data"
+  - button "Reset demo data"
   - paragraph: "AI spending this month: about US$0.00 of the US$100 limit, estimated from token counts. You get a notice at 50% and 80%."
   - paragraph: Load checks
   - heading "Every load is validated" [level=2]

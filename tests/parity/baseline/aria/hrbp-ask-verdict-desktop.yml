@@ -147,6 +147,36 @@
         - button "How is weekly one-on-ones on Team UU going so far?"
       - listitem:
         - button "What has worked for similar teams to reduce turnover?"
+  - text: "What needs you: 55 items"
+  - region "What needs you":
+    - heading "What needs you" [level=2]
+    - button "Hide what needs you" [expanded]: Hide
+    - paragraph: Needs attention 13
+    - list:
+      - listitem:
+        - link "1 overdue check-in Work-schedule redesign on Team DD, started Feb 2, 2026.":
+          - /url: /check-ins?intervention=IL-0985
+      - listitem:
+        - link "4 overdue check-ins Recognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.":
+          - /url: /check-ins?intervention=IL-1050
+      - listitem:
+        - link "1 overdue check-in Recognition routine on Team MM, started Jan 26, 2026.":
+          - /url: /check-ins?intervention=IL-0982
+      - listitem:
+        - link "1 overdue check-in Workload rebalancing on Team N, started Apr 13, 2026.":
+          - /url: /check-ins?intervention=IL-1000
+      - listitem:
+        - link "1 overdue check-in Coaching on Team YY, started Jul 13, 2026. Completion stays unknown until it is recorded.":
+          - /url: /check-ins?intervention=IL-1019
+    - button "Show 8 more"
+    - paragraph: Check-ins due 42
+    - link "Go to check-ins":
+      - /url: /check-ins
+    - list:
+      - listitem:
+        - link "36 / 48 teams with an intervention logged since the Q4 2025 survey":
+          - /url: /app#intervention-dashboard
+    - text: Synthetic data
   - region "Your conversations":
     - heading "Your conversations" [level=2]
     - list:

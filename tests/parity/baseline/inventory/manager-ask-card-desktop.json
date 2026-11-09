@@ -201,6 +201,41 @@
   }
  },
  {
+  "tag": "button",
+  "role": "button",
+  "name": "Hide what needs you",
+  "attributes": {
+   "type": "button",
+   "aria-expanded": "true",
+   "aria-controls": "_r_0_-body",
+   "aria-label": "Hide what needs you"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "4 overdue check-insRecognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Uncategorized “Other” entryOther: Weekly team huddle on Team G can join the playbook once an HR business partner categorizes it.",
+  "attributes": {
+   "href": "/interventions/IL-0995",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "Check-ins due 5",
+  "attributes": {}
+ },
+ {
   "tag": "a",
   "role": "link",
   "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",

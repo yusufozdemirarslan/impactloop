@@ -50,6 +50,20 @@
           - button "How is recognition routine on Team G going so far?"
         - listitem:
           - button "What has worked for similar teams to reduce turnover?"
+    - text: "What needs you: 7 items"
+    - region "What needs you":
+      - heading "What needs you" [level=2]
+      - button "Hide what needs you" [expanded]: Hide
+      - paragraph: Needs attention 2
+      - list:
+        - listitem:
+          - link "4 overdue check-ins Recognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.":
+            - /url: /check-ins?intervention=IL-1050
+        - listitem:
+          - 'link "Uncategorized “Other” entry Other: Weekly team huddle on Team G can join the playbook once an HR business partner categorizes it."':
+            - /url: /interventions/IL-0995
+      - group: Check-ins due 5
+      - text: Synthetic data
     - region "Your conversations":
       - heading "Your conversations" [level=2]
       - list:

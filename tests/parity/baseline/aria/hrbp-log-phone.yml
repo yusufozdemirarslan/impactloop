@@ -54,6 +54,16 @@
   - group "2. Team and timing":
     - text: 2. Team and timing
     - paragraph: Teams (each becomes a separate entry)
+    - group "Groups":
+      - paragraph: Groups
+      - button "Ashford Center · Card disputes and fraud · 2 teams"
+      - button "Ashford Center · Customer service · 10 teams"
+      - button "Bellmont Center · Card disputes and fraud · 4 teams"
+      - button "Bellmont Center · Customer service · 8 teams"
+      - button "Carrow Center · Card disputes and fraud · 3 teams"
+      - button "Carrow Center · Customer service · 9 teams"
+      - button "Dunmore Center · Card disputes and fraud · 3 teams"
+      - button "Dunmore Center · Customer service · 9 teams"
     - searchbox "Find a team"
     - group "Teams (each becomes a separate entry)":
       - button "Team A"

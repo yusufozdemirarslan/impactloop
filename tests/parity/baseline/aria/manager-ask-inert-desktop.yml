@@ -59,6 +59,7 @@
     - paragraph: Enter to ask · Shift+Enter for a new line
     - paragraph
   - button "New conversation"
+  - button "Log an intervention"
   - region "Suggested questions":
     - heading "Suggested questions" [level=2]
     - list:

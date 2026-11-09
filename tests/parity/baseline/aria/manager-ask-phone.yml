@@ -40,6 +40,7 @@
   - paragraph: Answers cover your teams and organization-wide playbook results. Please don’t type names.
   - region "Conversation":
     - paragraph: Hello Jordan, I’m Loopy. I can tell you whether a meaningful improvement followed an intervention, how complete it was, and what has worked for similar teams. Fixed, tested rules produce every number and verdict; I explain them.
+    - button "Log an intervention"
     - region "Suggested questions":
       - heading "Suggested questions" [level=2]
       - list:

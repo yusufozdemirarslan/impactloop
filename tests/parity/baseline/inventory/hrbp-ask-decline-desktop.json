@@ -246,6 +246,14 @@
  {
   "tag": "button",
   "role": "button",
+  "name": "Log an intervention",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
   "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
   "attributes": {
    "type": "button"

@@ -48,6 +48,7 @@
     - button "Ask" [disabled]
     - paragraph: Enter to ask · Shift+Enter for a new line
     - paragraph
+  - button "Log an intervention"
   - region "Suggested questions":
     - heading "Suggested questions" [level=2]
     - list:

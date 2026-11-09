@@ -11,6 +11,7 @@ import AxeBuilder from '@axe-core/playwright'
 import axe from 'axe-core'
 import { expect, type Page } from '@playwright/test'
 import { DEMO_ACCOUNTS } from '../../server/services/accounts'
+import type { CheckInsDto, InterventionDetailDto, PendingActionDto } from '../../shared/api'
 import type { Role } from '../../shared/domain'
 import { BELL } from '../e2e/fixtures'
 import { axeUpdate, fixedViolations, literalSignInDates, newViolations, recording, type Violation } from './records'
@@ -60,6 +61,52 @@ const openAsk = async (page: Page) => {
   await expect(ask.getByRole('region', { name: 'Conversation', exact: true }).locator('article').first()).toBeVisible()
 }
 
+// Loopy's check-in rows and cards (A1, F18), on the manager's first open check-in. The answer is built, as no stored turn
+// shows them; the rows and the card come from the server, except a Confirm, which is answered here so no data changes.
+const loopy = (page: Page) => page.getByRole('dialog', { name: 'Loopy', exact: true })
+const loopyCard = (page: Page) => loopy(page).getByRole('group', { name: 'Record this check-in?', exact: true })
+const CARD_CONVERSATION = '00000000-0000-4000-8000-000000000a01'
+
+const askAboutCheckIn = async (page: Page) => {
+  const { due } = (await (await page.request.get('/api/check-ins')).json()) as CheckInsDto
+  const row = due.find((r) => r.intervention.status !== 'Stopped')!
+  const { intervention } = (await (await page.request.get(`/api/interventions/${row.intervention.id}`)).json()) as InterventionDetailDto
+  const { id: interventionId, teamId, teamName, typeLabel, status } = row.intervention
+  const verdict = { interventionId, teamId, teamName, typeLabel, status, assessment: { ...intervention.assessment, state: 'completion-unknown', stateLabel: 'Completion unknown', label: undefined, confidence: undefined }, charts: [], discussion: null }
+  const answer = { id: 900_001, conversationId: CARD_CONVERSATION, question: 'Was this carried out?', answerType: 'completion', verdicts: [verdict], explanation: 'Completion is unknown.', explanationSource: 'rules', restatement: null, clarifyingQuestion: null, notes: [], decline: null, checkStatus: 'passed', fromCache: false, latencyMs: 1, retracted: false }
+  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: answer }))
+  await page.getByRole('button', { name: 'Open Loopy' }).click()
+  const box = loopy(page).getByLabel('Your question')
+  await box.fill(answer.question)
+  await box.press('Enter')
+  await expect(loopy(page).getByRole('group', { name: /^Record the check-in due / }).first()).toBeVisible()
+}
+/** The group's name comes from useId and its number from the mounts before it, so the record is taken with focus off it. */
+const blur = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+const tapAnswer = async (page: Page) => {
+  await askAboutCheckIn(page)
+  const made = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/ask/actions' && r.request().method() === 'POST')
+  await loopy(page).getByRole('group', { name: /^Record the check-in due / }).first().getByRole('button', { name: 'Done as planned', exact: true }).click()
+  const { action } = (await (await made).json()) as { action: PendingActionDto }
+  await expect(loopyCard(page)).toBeVisible()
+  await blur(page)
+  return action
+}
+const confirmAnswer = async (page: Page) => {
+  const action = await tapAnswer(page)
+  await page.route((url) => url.pathname.endsWith('/confirm'), (route) => route.fulfill({ json: { action: { ...action, status: 'done', canUndo: true }, message: 'Recorded on time: Done as planned.' } }))
+  await loopyCard(page).getByRole('button', { name: /^Confirm: / }).click()
+  await expect(loopyCard(page).getByText('Recorded on time: Done as planned.')).toBeVisible()
+  await blur(page)
+}
+const openInertCard = async (page: Page) => {
+  const preview = { title: 'Check-in 1 for IL-1050 on Team G', question: 'Record this check-in?', form: null, rows: [{ label: 'Answer', before: 'Not recorded', after: 'Done as planned' }], notes: [] }
+  const turn = { id: 900_002, conversationId: CARD_CONVERSATION, question: 'Record the check-in', answerType: 'general', explanation: 'Here is a card.', notes: [], checkStatus: 'passed', fromCache: false, latencyMs: 1, retracted: false, proposal: { actionId: '00000000-0000-4000-8000-000000000a02', kind: 'check-in.record', targetTeams: ['G'], preview, outcome: { status: 'done', message: 'Recorded on time: Done as planned.' } } }
+  await page.route((url) => url.pathname === '/api/ask/history', (route) => route.fulfill({ json: { conversationId: CARD_CONVERSATION, turns: [turn], hidden: 0 } }))
+  await page.goto(`/ask?c=${CARD_CONVERSATION}`)
+  await expect(loopyCard(page)).toBeVisible()
+}
+
 /** Every screen of every role the demo account holds, as the design review photographs them. */
 export const SCREENS: Screen[] = [
   { key: 'hrbp-home', role: 'hrbp', path: '/app' },
@@ -90,6 +137,10 @@ export const SCREENS: Screen[] = [
   { key: 'hrbp-not-available', role: 'hrbp', path: '/review', allow: ['403 /review'] },
   { key: 'manager-home', role: 'manager', path: '/app' },
   { key: 'manager-ask', role: 'manager', path: '/ask' },
+  { key: 'manager-ask-rows', role: 'manager', path: '/app', act: askAboutCheckIn },
+  { key: 'manager-ask-card', role: 'manager', path: '/app', act: async (page) => void (await tapAnswer(page)) },
+  { key: 'manager-ask-receipt', role: 'manager', path: '/app', act: confirmAnswer },
+  { key: 'manager-ask-inert', role: 'manager', path: '/app', act: openInertCard },
   { key: 'manager-interventions', role: 'manager', path: '/interventions' },
   { key: 'manager-intervention-IL-1050', role: 'manager', path: '/interventions/IL-1050' },
   { key: 'manager-log', role: 'manager', path: '/log' },

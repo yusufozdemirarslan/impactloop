@@ -123,7 +123,7 @@ export function reviewRoutes(s: Services) {
       // its card, the latest quarter's (review-2).
       const facts = answerFacts(answer.answerType, answer.verdicts ?? [])
       const summaries: SummaryCounts[] = Array.isArray(answer.summaryCounts) ? answer.summaryCounts : Array.isArray(answer.summary?.facts?.byType) ? [startedCounts(summaryForModel(answer.summary.facts))] : []
-      const problems = checkExplanation(explanation, answer.allowedNumbers ?? [], answer.allowedTeams ?? [], summaries.length ? { ...facts, summaries } : facts)
+      const problems = checkExplanation(explanation, answer.allowedNumbers ?? [], answer.allowedTeams ?? [], { ...facts, summaries, names: answer.storedNames })
       if (problems.length) return void res.status(400).json({ error: `The correction did not pass the answer check: ${problems.join(' ')}` })
     }
     const status = action === 'confirm' ? 'Confirmed' : action === 'correct' ? 'Corrected' : 'Retracted'

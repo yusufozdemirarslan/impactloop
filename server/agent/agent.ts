@@ -47,13 +47,14 @@ export class AskError extends Error {
 }
 
 const MAX_ROUNDS = 6
+const NO_ANSWER = 'The assistant could not finish this answer. Try rephrasing the question.'
 
 /**
  * What the browser gets: the stored answer without the answer check's internal lists, kept for reviewers' corrections,
  * the started counts of the summaries it read among them (review-2).
  */
-export function publicAnswer<T extends object>(answer: T): Omit<T, 'allowedNumbers' | 'allowedTeams' | 'summaryCounts' | 'scopeTeams'> {
-  const { allowedNumbers: _numbers, allowedTeams: _teams, summaryCounts: _summaries, scopeTeams: _scope, ...rest } = answer as T & { allowedNumbers?: unknown; allowedTeams?: unknown; summaryCounts?: unknown; scopeTeams?: unknown }
+export function publicAnswer<T extends object>(answer: T): Omit<T, 'allowedNumbers' | 'allowedTeams' | 'summaryCounts' | 'storedNames' | 'scopeTeams'> {
+  const { allowedNumbers: _numbers, allowedTeams: _teams, summaryCounts: _summaries, storedNames: _names, scopeTeams: _scope, ...rest } = answer as T & { allowedNumbers?: unknown; allowedTeams?: unknown; summaryCounts?: unknown; storedNames?: unknown; scopeTeams?: unknown }
   return rest
 }
 export const normalizeQuestion = (q: string) => q.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
@@ -118,6 +119,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     const row = await s.db.agentQuery.create({
       data: { userId: user.id, conversationId: convId, question: q, answerType: stored.answerType, answer: stored.answer, model: stored.model, toolsCalled: stored.toolsCalled, latencyMs: Date.now() - started, cacheKey, fromCache: true, checkStatus: stored.checkStatus, checkNotes: stored.checkNotes, correctedExplanation: stored.correctedExplanation },
     })
+    await dropIfReset(s, row, st.actionEpoch)
     await joinDeletion(s, row)
     return { ...publicAnswer(answer), id: row.id, conversationId: convId, question: q, fromCache: true, latencyMs: Date.now() - started }
   }
@@ -130,7 +132,8 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     // Under a reviewer mode, an explanation written before it (it may state a verdict) is left out, as on screen (FR-24).
     const a = withModes(h.answer, modes)
     messages.push({ role: 'user', content: h.question })
-    messages.push({ role: 'assistant', content: `[${h.answerType}] ${a.restatement ?? ''} ${a.explanation ?? ''} (interventions: ${(a.verdicts ?? []).map((v) => `${v.interventionId} on ${v.teamName}`).join(', ') || 'none'})` })
+    // A reviewer may have typed this explanation, so the earlier answer comes back as marked data (I2).
+    messages.push({ role: 'assistant', content: JSON.stringify({ answer_type: h.answerType, stored_text: `${a.restatement ?? ''} ${a.explanation ?? ''}`.trim(), interventions: (a.verdicts ?? []).map((v) => `${v.interventionId} on ${v.teamName}`) }) })
   }
   messages.push({ role: 'user', content: q })
 
@@ -171,13 +174,16 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     }
     throw e
   }
-  if (!final) throw new AskError(502, 'The assistant could not finish this answer. Try rephrasing the question.', 'NO_ANSWER')
+  if (!final) throw new AskError(502, NO_ANSWER, 'NO_ANSWER')
 
   const assembled = await assemble(s, engine, user, scope, modes, final, toolResults)
   const notes: string[] = [...assembled.notes]
   let checkStatus: 'passed' | 'rewritten' | 'rule-based-only' | 'withheld' = 'passed'
   let explanation = final.explanation.trim()
-  const allowedNumbers = [...collectNumbers(toolResults), ...collectNumbers(assembled.verdicts.map((v) => v.assessment))]
+  // The rules' text and the answer's own words may quote an entry's name, so a digit in one is cut there, as in a marked
+  // field (I2): 360 in "360 feedback" is neither allowed as a figure nor refused as one.
+  const storedNames = [...new Set([...engine.interventions.values()].filter((iv) => scope.teamIds.has(iv.teamId)).map((iv) => iv.otherName ?? iv.type))].filter((n) => /\d/.test(n))
+  const allowedNumbers = [...collectNumbers(toolResults), ...collectNumbers(assembled.verdicts.map((v) => v.assessment), new Set(), false, storedNames)]
   // A decline or a clarifying question shows no results, so it may name any of the asker's own teams, as when it offers
   // them instead ("You can ask about Team C or Team G"). Any answer may name a team the asker named (`named`); a team
   // outside the scope that the asker did not name is still a privacy problem, and the answer is withheld (FR-21).
@@ -188,7 +194,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // an index.
   const summaries = toolsCalled.flatMap((t, i) => (t.name === 'get_leadership_summary' && !(toolResults[i] as { error?: string }).error ? [startedCounts(toolResults[i] as ReturnType<typeof summaryForModel>)] : []))
   const verdictFacts = answerFacts(final.answer_type, assembled.verdicts)
-  const facts = summaries.length ? { ...verdictFacts, summaries } : verdictFacts
+  const facts = { ...verdictFacts, ...(summaries.length ? { summaries } : {}), names: storedNames }
   // The model's other words that Ask shows: the restatement, and a decline's reason and alternative or a clarifying
   // question. They state no results, so they may name the asker's own teams and any team the asker named, but a team
   // outside the scope that the asker did not name is a privacy problem there too, and the answer is withheld (FR-21, K10).
@@ -233,7 +239,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // rule 5); one that breaks them shows its default instead (audit 3).
   const figuresChecked = (field: string, text: string | null) => {
     if (!text) return text
-    const unlisted = unlistedNumbers(text, figures)
+    const unlisted = unlistedNumbers(text, figures, storedNames)
     const causal = causalPhrasesIn(text)[0]
     wordProblems.push(...unlisted.map((n) => `The ${field} mentions a number (${n}) that is not in the analysis or the question.`))
     if (causal) wordProblems.push(`The ${field} uses causal wording ("${causal}").`)
@@ -266,6 +272,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     allowedTeams,
     // The summaries the wording was checked against, whatever their quarter, so a reviewer's correction is too (review-2).
     summaryCounts: summaries,
+    storedNames,
     // An answer read from the data may state results across the asker's teams without naming them ("21 of your 24
     // teams"): it is shown again only to a role that sees all of them (visibleTurn, audit 14).
     scopeTeams: toolsCalled.some((t) => t.name !== 'search_library') ? [...scope.teamIds].sort() : undefined,
@@ -285,11 +292,24 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
       checkNotes: checkNotes.length ? JSON.stringify(checkNotes) : null,
     },
   })
+  await dropIfReset(s, row, st.actionEpoch)
   await joinDeletion(s, row)
   // FR-23: flagged, withheld and rule-based-only answers go to review, plus a random 1 in 10 of the others.
   const reason = checkStatus === 'withheld' ? 'Withheld' : checkStatus === 'rule-based-only' ? 'Rule-based only' : Math.random() < 0.1 ? 'Random spot-check' : null
   if (reason) await s.db.reviewItem.create({ data: { queryId: row.id, reason, dueBy: dueBy(engine.currentDate), receivedAt: onAppDate(engine.currentDate) } })
   return { ...publicAnswer(answer), id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }
+}
+
+/**
+ * A reset removes every conversation (FR-16), so a turn begun before one goes too, rather than staying behind and quoting
+ * entries that may be gone. The reset holds this row until it commits, so this read waits for one under way: either its
+ * delete saw the turn, or the epoch read here has moved. KEY SHARE, so an ordinary revision bump never makes it wait.
+ */
+async function dropIfReset(s: Services, row: { id: number }, epoch: number) {
+  const [now] = await s.db.$queryRaw<{ actionEpoch: number }[]>`SELECT "actionEpoch" FROM "AppState" WHERE id = 1 FOR KEY SHARE`
+  if (now.actionEpoch === epoch) return
+  await s.db.agentQuery.deleteMany({ where: { id: row.id } })
+  throw new AskError(502, NO_ANSWER, 'NO_ANSWER')
 }
 
 /**
@@ -485,7 +505,9 @@ export async function suggestions(s: Services, user: AuthUser) {
   const engine = await s.data.engine()
   const rows = [...engine.interventions.values()].filter((iv) => scope.teamIds.has(iv.teamId)).map((iv) => interventionSummary(engine, iv))
   const out: string[] = []
-  const verdict = rows.filter((r) => r.assessment.state === 'verdict').sort((a, b) => b.startDate.localeCompare(a.startDate))
+  // Never an Other entry: its name is someone's typed text, and a suggested question puts it in the asker's own words (I2).
+  const onMenu = rows.filter((r) => r.type !== 'Other')
+  const verdict = onMenu.filter((r) => r.assessment.state === 'verdict').sort((a, b) => b.startDate.localeCompare(a.startDate))
   // The PRD's flagship question (acceptance scenario 1) leads whenever Team C is in scope, as on Home's Start here card (R-08).
   const example = startHere(engine, scope.teamIds)
   const pick = example ? rows.find((r) => r.id === example.interventionId) : (verdict.find((r) => r.assessment.label === 'Meaningful improvement') ?? verdict[0])
@@ -493,7 +515,7 @@ export async function suggestions(s: Services, user: AuthUser) {
   else if (pick) out.push(`Did ${pick.typeLabel.toLowerCase().replace(/^other: /, '')} on ${pick.teamName} make a difference to ${measureName(pick.assessment.lines.find((l) => l.role === 'Intended outcome')?.measure ?? pick.outcome).toLowerCase()}?`)
   const confounded = verdict.find((r) => r.assessment.matchedSimilarTeams && r !== pick)
   if (confounded) out.push(`${measureName(confounded.outcome)} changed on ${confounded.teamName} after ${confounded.typeLabel.toLowerCase().replace(/^other: /, '')}. Did that make the difference?`)
-  const pending = rows.find((r) => ['descriptive', 'completion-unknown', 'not-reportable'].includes(r.assessment.state) && r.status === 'Active')
+  const pending = onMenu.find((r) => ['descriptive', 'completion-unknown', 'not-reportable'].includes(r.assessment.state) && r.status === 'Active')
   if (pending) out.push(`How is ${pending.typeLabel.toLowerCase().replace(/^other: /, '')} on ${pending.teamName} going so far?`)
   const outcomes = rows.map((r) => r.outcome)
   const common = ['turnover', 'absenteeism', 'productivity', 'csat'].sort((a, b) => outcomes.filter((x) => x === b).length - outcomes.filter((x) => x === a).length)[0]

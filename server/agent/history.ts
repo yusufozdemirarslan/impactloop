@@ -16,7 +16,7 @@ import type { SummaryCounts } from './check'
  * An answer as the query log stores it: the public answer plus the answer check's internal lists, including the started
  * counts of the leadership summaries the answer read, which a reviewer's correction is checked against too (review-2).
  */
-export type StoredAnswer = Omit<AnswerDto, 'id' | 'conversationId' | 'question' | 'fromCache' | 'latencyMs' | 'retracted' | 'rating' | 'flagged' | 'review'> & { allowedNumbers?: number[]; allowedTeams?: string[]; summaryCounts?: SummaryCounts[]; scopeTeams?: string[] }
+export type StoredAnswer = Omit<AnswerDto, 'id' | 'conversationId' | 'question' | 'fromCache' | 'latencyMs' | 'retracted' | 'rating' | 'flagged' | 'review'> & { allowedNumbers?: number[]; allowedTeams?: string[]; summaryCounts?: SummaryCounts[]; storedNames?: string[]; scopeTeams?: string[] }
 
 export type Modes = { pauseVerdicts: boolean; limitToDescriptions: boolean }
 
@@ -169,7 +169,7 @@ const figuresFor = (a: StoredAnswer, question: string, earlier: readonly string[
 /** Whether a stored decline's reason or alternative, or a clarifying question, holds a figure from none of those (D133). */
 export function wordsFail(a: StoredAnswer, question: string, earlier: readonly string[] = []) {
   const figures = figuresFor(a, question, earlier)
-  return [a.decline?.reason, a.decline?.alternative, a.clarifyingQuestion].some((t) => !!t && unlistedNumbers(t, figures).length > 0)
+  return [a.decline?.reason, a.decline?.alternative, a.clarifyingQuestion].some((t) => !!t && unlistedNumbers(t, figures, a.storedNames).length > 0)
 }
 
 /**
@@ -181,7 +181,7 @@ export function wordsFail(a: StoredAnswer, question: string, earlier: readonly s
  */
 export function rechecked(a: StoredAnswer, question: string, earlier: readonly string[] = []): StoredAnswer {
   const figures = figuresFor(a, question, earlier)
-  const passes = (text: string | null | undefined) => !text || !unlistedNumbers(text, figures).length
+  const passes = (text: string | null | undefined) => !text || !unlistedNumbers(text, figures, a.storedNames).length
   let shown = a
   if (directionFails(a)) shown = { ...shown, explanation: a.verdicts.map((v) => v.assessment.explanation).join(' '), explanationSource: 'rule-based', checkStatus: 'rule-based-only', notes: [...new Set([...(a.notes ?? []), RULE_BASED_NOTE])] }
   if (a.decline && !(passes(a.decline.reason) && passes(a.decline.alternative))) {

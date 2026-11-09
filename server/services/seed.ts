@@ -112,12 +112,15 @@ export async function seedReference(db: Db) {
   })
   await db.referenceDoc.create({ data: { key: 'gallup', content: JSON.stringify({ notice: gallup.notice, source: gallup.source, reviewQuestions: gallup.reviewQuestions }) } })
   await db.referenceDoc.create({ data: { key: 'data_contract', content: JSON.stringify(TABLES) } })
+  await seedLibraryAndRisks(db)
+  await seedMenu(db)
+  await db.appState.create({ data: { id: 1, currentDate: CURRENT_DATE, loadedThrough: '2026Q3', ruleVersion: RULE_VERSION } })
+}
+
+export async function seedLibraryAndRisks(db: Pick<Db, 'libraryEntry' | 'risk'>) {
   const library = JSON.parse(read('reference/library.json')) as { id: string; category: string; title: string; body: string; source: string }[]
   await db.libraryEntry.createMany({ data: library.map((l, i) => ({ ...l, sortOrder: i })) })
-  await seedMenu(db)
-  const risks = JSON.parse(read('reference/risks.json'))
-  await db.risk.createMany({ data: risks })
-  await db.appState.create({ data: { id: 1, currentDate: CURRENT_DATE, loadedThrough: '2026Q3', ruleVersion: RULE_VERSION } })
+  await db.risk.createMany({ data: JSON.parse(read('reference/risks.json')) })
 }
 
 export async function seedMenu(db: Pick<Db, 'menuOption'>) {

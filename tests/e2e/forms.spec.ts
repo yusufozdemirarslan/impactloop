@@ -6,7 +6,7 @@
 import type { Page } from '@playwright/test'
 import type { MetaDto } from '../../shared/api'
 import { allowed, expect, signIn, test } from './fixtures'
-import { serveDraftSummary, storeAnswer } from './helpers'
+import { draftSummary, serveDraftSummary, storeAnswer } from './helpers'
 
 /** A question with a stored answer (the parity fixture), so an answer shows without asking the model. */
 const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Team C?'
@@ -454,7 +454,8 @@ test('Save correction says when nothing changed, a cleared start date is the dat
   await start.fill('2026-01-09')
   await save.click()
   await expect(page.getByRole('alert').filter({ hasText: 'The start date can be at most 90 days ahead.' })).toBeFocused()
-  expect(patches).toEqual([{ startDate: '2026-01-09' }])
+  // With the value the form opened with, so a stale tab is refused (I1).
+  expect(patches).toEqual([{ startDate: '2026-01-09', from: { startDate: '2026-01-08' } }])
 })
 
 test('the Stop form points the date at its problem and focuses it (A11Y-07)', async ({ page }) => {
@@ -500,4 +501,77 @@ test('a wording save the check refuses focuses the first part it marked, which r
   await expect(results).toHaveAttribute('aria-invalid', 'true')
   await expect(results).toHaveAccessibleDescription('Summaries never name a team.')
   await expect(page.getByLabel('Intro wording')).toHaveAttribute('aria-invalid', 'false')
+})
+
+test('a correction saved from a stale tab is refused and says to reload (I1)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  // The server's own refusal: the tab still shows an interval that is no longer what the entry holds, and nothing is saved.
+  allowed.statuses.add('409 /api/interventions/IL-1042')
+  await page.route('**/api/interventions/IL-1042', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const response = await route.fetch()
+    const data = await response.json()
+    data.intervention.checkInWeeks = 7
+    await route.fulfill({ response, json: data })
+  })
+  await page.goto('/interventions/IL-1042')
+  await page.getByRole('button', { name: 'Correct', exact: true }).click()
+  await page.getByLabel('Check-in interval').selectOption('3')
+  await page.getByRole('button', { name: 'Save correction' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'changed meanwhile' })).toHaveText('This intervention changed meanwhile, in another tab or by someone else. Reload the page to see it as it is now.')
+})
+
+test('a wording save sends the wording it opened with, and a stale tab stays refused until it reopens the editor (I1)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await serveDraftSummary(page)
+  const STALE = 'This summary changed while it was checked. Reload it and try again.'
+  allowed.statuses.add('409 /api/summaries/9001')
+  const sent: { wording: Record<string, string>; from: Record<string, string> }[] = []
+  await page.route('**/api/summaries/9001', (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback()
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({ status: 409, json: { error: STALE } })
+  })
+  // The list reloaded by the refusal holds a colleague's newer wording.
+  const draft = await draftSummary()
+  const colleague = `${draft.wording.intro} A colleague's words.`
+  await page.route('**/api/summaries', async (route) => {
+    if (!sent.length || route.request().method() !== 'GET') return route.fallback()
+    const response = await route.fetch()
+    const data = await response.json()
+    await route.fulfill({ response, json: { ...data, summaries: [{ ...draft, wording: { ...draft.wording, intro: colleague } }] } })
+  })
+  await page.goto('/summary')
+  await page.getByRole('button', { name: 'Edit wording' }).click()
+  const intro = page.getByLabel('Intro wording')
+  const opened = await intro.inputValue()
+  await intro.fill(`${opened} Edited.`)
+  const reloaded = page.waitForResponse((r) => r.url().endsWith('/api/summaries') && r.request().method() === 'GET')
+  await page.getByRole('button', { name: 'Save wording' }).click()
+  await expect(page.getByText(STALE)).toBeVisible()
+  expect(sent).toHaveLength(1)
+  expect(sent[0].from.intro).toBe(opened)
+  expect(sent[0].wording.intro).toBe(`${opened} Edited.`)
+
+  // A second press, as the sentence invites: it must not take the colleague's words as what this person read.
+  await reloaded
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))))
+  await page.getByRole('button', { name: 'Save wording' }).click()
+  await expect.poll(() => sent.length).toBe(2)
+  expect(sent[1].from.intro).toBe(opened)
+  expect(sent[1].from.intro).not.toBe(colleague)
+})
+
+test('an approval sends the wording it shows (I1)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  await serveDraftSummary(page)
+  const sent: { from: Record<string, string> }[] = []
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/summaries/9001/approve')) sent.push(r.postDataJSON())
+  })
+  await page.goto('/summary')
+  await page.getByRole('button', { name: 'Approve for leaders' }).click()
+  await page.getByRole('button', { name: 'Approve and freeze' }).click()
+  await expect.poll(() => sent.length).toBe(1)
+  expect(sent[0].from).toEqual((await draftSummary()).wording)
 })

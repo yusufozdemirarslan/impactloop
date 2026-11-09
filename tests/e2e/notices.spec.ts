@@ -72,16 +72,19 @@ test('after a reset on Administration the bell lists its notice without a page c
     const meta = await response.json()
     await route.fulfill({ response, json: { ...meta, dataRevision: meta.dataRevision + (reset ? 1 : 0) } })
   })
+  let sent: unknown
   await page.route('**/api/admin/reset', (route) => {
     reset = true
-    return route.fulfill({ json: { ok: true, message: 'Original data restored. Accounts, the risk register, test reports and audit logs were kept.' } })
+    sent = route.request().postDataJSON()
+    return route.fulfill({ json: { ok: true, message: 'Original data restored, with the risk register, library and playbook, and the reviewer modes are off. Loopy conversations were removed. Accounts, audit logs, test reports and AI spending were kept.' } })
   })
   await page.goto('/admin')
   const bell = page.getByRole('button', { name: BELL })
   await expect(bell).toHaveAccessibleName('Notices')
-  await page.getByRole('button', { name: 'Reset data' }).click()
-  await page.getByRole('group', { name: 'Reset to the original data?' }).getByRole('button', { name: 'Reset data' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Original data restored.' })).toBeVisible()
+  await page.getByRole('button', { name: 'Reset demo data' }).click()
+  await page.getByRole('group', { name: 'Reset to the original data?' }).getByRole('button', { name: 'Reset demo data' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Original data restored,' })).toBeVisible()
+  expect(sent).toEqual({ confirm: 'RESET' })
   // Still on Administration, the bell has the reset's notice.
   await expect(bell).toHaveAccessibleName('1 unread notice')
   await bell.click()

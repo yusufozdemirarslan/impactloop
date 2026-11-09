@@ -37,19 +37,23 @@ export const withoutDays = (text: string) => text.replace(MONTH_THEN_DAY, ' ').r
 /**
  * Every number that appears anywhere in tool results, so explanations can only repeat them. A share or a rate kept as a
  * fraction (a key ending in Share or Rate) may also be written as a percentage; no other value may be multiplied by 100,
- * so a 0.46-point rise never passes as "46 points" (audit 10).
+ * so a 0.46-point rise never passes as "46 points" (audit 10). A digit in someone's name for an entry is no figure: a marked
+ * name is skipped, and `names` are cut from text that quotes one, as the rules' caveats do (I2).
  */
-export function collectNumbers(value: unknown, out = new Set<number>(), fraction = false): Set<number> {
+// In any case: the rules' sentences lower a label's first letter.
+const withoutNames = (text: string, names: string[]) => names.reduce((t, n) => t.replace(new RegExp(escapeRe(n), 'gi'), ' '), text)
+
+export function collectNumbers(value: unknown, out = new Set<number>(), fraction = false, names: string[] = []): Set<number> {
   if (typeof value === 'number' && Number.isFinite(value)) {
     out.add(value)
     if (fraction && Math.abs(value) <= 1.5) out.add(value * 100)
   } else if (typeof value === 'string') {
-    for (const m of value.matchAll(/-?\d+(?:\.\d+)?/g)) out.add(Number(m[0]))
+    for (const m of withoutNames(value, names).matchAll(/-?\d+(?:\.\d+)?/g)) out.add(Number(m[0]))
   } else if (Array.isArray(value)) {
     out.add(value.length)
-    for (const v of value) collectNumbers(v, out, fraction)
+    for (const v of value) collectNumbers(v, out, fraction, names)
   } else if (value && typeof value === 'object') {
-    for (const [k, v] of Object.entries(value)) collectNumbers(v, out, /(?:share|rate)$/i.test(k))
+    for (const [k, v] of Object.entries(value)) if (k !== 'stored_name') collectNumbers(v, out, /(?:share|rate)$/i.test(k), names)
   }
   return out
 }
@@ -84,11 +88,11 @@ export const numbersWritten = (text: string) => numbersIn(text).map(({ n }) => n
  * The figures in text that none of the allowed numbers gives. Whole numbers up to 12 written as counts need none ("3 of 4
  * after quarters"), but not as measurements ("fell 9 points", audit 10), and nor do quarters, Q items, dates, years, IL
  * ids and tiers. A figure written without a sign may repeat a fall ("fell 54.7"); one written with
- * a sign must have the allowed number's sign.
+ * a sign must have the allowed number's sign. A stored name the text quotes (`names`) is no figure (I2).
  */
-export function unlistedNumbers(text: string, allowedNumbers: number[]) {
+export function unlistedNumbers(text: string, allowedNumbers: number[], names: string[] = []) {
   const allowed = allowedNumbers.filter((n) => Number.isFinite(n))
-  return numbersIn(text)
+  return numbersIn(withoutNames(text, names))
     .filter(({ n, signed: withSign, measured }) => !(Number.isInteger(n) && Math.abs(n) <= 12 && !measured) &&!allowed.some((a) => Math.abs(a - n) <= Math.max(0.051, Math.abs(a) * 0.005) || (!withSign && Math.abs(Math.abs(a) - Math.abs(n)) <= 0.051)))
     .map(({ n }) => n)
 }
@@ -139,6 +143,8 @@ export interface CheckFacts {
   verdictAnswer?: boolean
   /** The leadership summaries the answer read, whose started counts run to each quarter's end (FR-12, loopy-2). */
   summaries?: SummaryCounts[]
+  /** Stored names holding digits, which the text may quote without the digits counting as figures (I2). */
+  names?: string[]
 }
 
 type AnswerVerdictLike = {
@@ -516,7 +522,7 @@ export function checkExplanation(text: string, allowedNumbers: number[], allowed
   const problems: string[] = []
   for (const p of causalPhrasesIn(text)) problems.push(`Uses causal wording ("${p}").`)
   if (overstates(text)) problems.push('Overstates certainty.')
-  for (const n of unlistedNumbers(text, allowedNumbers)) problems.push(`Mentions a number (${n}) that is not in the analysis.`)
+  for (const n of unlistedNumbers(text, allowedNumbers, facts?.names)) problems.push(`Mentions a number (${n}) that is not in the analysis.`)
   const teams = new Set(allowedTeams)
   for (const t of teamsNamed(text)) if (!teams.has(t)) problems.push(outsideScope(t))
   if (wordCount(text) > 80) problems.push(`Is longer than 80 words (${wordCount(text)}).`)

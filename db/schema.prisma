@@ -22,6 +22,8 @@ model AppState {
   ruleVersion         String
   limitToDescriptions Boolean  @default(false)
   pauseVerdicts       Boolean  @default(false)
+  /// Moves inside every reset and quarter add: work begun before it no longer applies (contract section A).
+  actionEpoch         Int      @default(0)
   updatedAt           DateTime @updatedAt
 }
 

@@ -6,7 +6,7 @@ import { z } from 'zod'
 import type { Prisma } from '../../generated/prisma/client'
 import { quarterById } from '../../shared/calendar'
 import { addDays, daysBetween, formatDate, isIsoDate } from '../../shared/dates'
-import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, measureName, type ItemId } from '../../shared/domain'
+import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, NAME_REFUSALS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, measureName, type ItemId } from '../../shared/domain'
 import { requireRole, type AuthUser } from '../auth'
 import { isLate } from '../analysis/checkins'
 import { combineVerdictDates, finalVerdictDate, NO_VERDICT_DATE, planQuarters, requiredAfter, typeLabel } from '../analysis/engine'
@@ -17,6 +17,7 @@ import { onAppDate } from '../services/clock'
 import { changeSession, deviceOf, recordMetric } from '../services/metrics'
 import { isRowId, plainError } from '../validation'
 import { findScopedIntervention, planned, refuse, teamInScope, type WriteOpts } from './read'
+import { peoplePatterns } from './summaries'
 
 const focusItem = z.enum(ITEM_IDS.filter((i) => i !== 'Q00') as [string, ...string[]])
 const outcome = z.enum(OUTCOME_IDS)
@@ -46,8 +47,10 @@ const correctSchema = z
     owner: z.enum(OWNERS).optional(),
     checkInWeeks: z.number().int().min(2).max(8).optional(),
     otherName: otherName.optional(),
+    // What the screen showed for the fields it changes. A screen from before sends none, and its change is saved as before.
+    from: z.object({ focusItem: z.string(), outcome: z.string(), startDate: z.string(), owner: z.string(), checkInWeeks: z.number().int(), otherName: z.string().nullable() }).partial().optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, 'Change at least one field.')
+  .refine((v) => Object.keys(v).some((k) => k !== 'from'), 'Change at least one field.')
 
 const menuBody = z.object({
   type: z.string().trim().min(3, 'Give the option a name of at least 3 characters.').max(60, 'Keep the name under 60 characters.').optional(),
@@ -212,7 +215,7 @@ export async function correctIntervention(s: Services, user: AuthUser, id: strin
   if (!parsed.success) return refuse(400, plainError(parsed.error, 'Check the changes.'))
   if (iv.stoppedDate) return refuse(409, 'A stopped intervention cannot be corrected.')
   const st = await s.data.state()
-  const b = parsed.data
+  const { from, ...b } = parsed.data
   if (b.startDate && daysBetween(st.currentDate, b.startDate) > MAX_FUTURE_START_DAYS) return refuse(400, 'The start date can be at most 90 days ahead.')
   // The Log form's limit as of the day the entry was logged, so a correction never gives it a start the form would have
   // refused, such as one years before the data (B05).
@@ -248,10 +251,13 @@ export async function correctIntervention(s: Services, user: AuthUser, id: strin
   // The change history shows its dates beside the app's date, so each step is stamped on the app's clock (UX-04).
   const changedAt = onAppDate(st.currentDate)
   let schedule: CorrectUndo['schedule'] = null
+  // Compared only on the fields this correction changes (I1).
+  const guard = opts.from ?? (from && Object.fromEntries(Object.entries(from).filter(([k]) => k in data)))
   try {
     schedule = await s.db.$transaction(async (tx) => {
-      // Only while it is running: a stop since the read above wins, and no schedule is rebuilt for it.
-      if (!(await tx.intervention.updateMany({ where: { ...opts.from, id: iv.id, stoppedDate: null }, data })).count) throw new AlreadyStopped()
+      // Only while it is running and still as the screen showed it: a stop or a correction since the read above wins, and
+      // no schedule is rebuilt for it.
+      if (!(await tx.intervention.updateMany({ where: { ...guard, id: iv.id, stoppedDate: null }, data })).count) throw new AlreadyStopped()
       await tx.interventionChange.createMany({ data: changes.map((c) => ({ interventionId: iv.id, changedById: user.id, kind: 'correct', changedAt, ...c })) })
       let rebuilt: CorrectUndo['schedule'] = null
       // A correction re-plans only check-ins not yet due: those due before the app's date stay as they are, recorded,
@@ -275,7 +281,7 @@ export async function correctIntervention(s: Services, user: AuthUser, id: strin
       return rebuilt
     })
   } catch (e) {
-    if (e instanceof AlreadyStopped) return refuse(409, opts.from ? 'This intervention changed meanwhile, in another tab or by someone else. Reload the page to see it as it is now.' : 'A stopped intervention cannot be corrected.')
+    if (e instanceof AlreadyStopped) return refuse(409, guard ? 'This intervention changed meanwhile, in another tab or by someone else. Reload the page to see it as it is now.' : 'A stopped intervention cannot be corrected.')
     throw e
   }
   const undo = { id: iv.id, appDate: st.currentDate, restore: Object.fromEntries(Object.keys(data).map((k) => [k, iv[k as keyof typeof iv]])), applied: data, schedule }
@@ -478,6 +484,9 @@ export async function addMenuOption(s: Services, user: AuthUser, input: unknown,
   const parsed = menuBody.required({ type: true }).safeParse(input)
   if (!parsed.success) return refuse(400, plainError(parsed.error, 'Check the menu option.', MENU_FIELDS))
   if (parsed.data.type.toLowerCase() === 'other') return refuse(400, '"Other" is always available and cannot be added.')
+  // G7: a name, never markup or a person. A name can never change (D25), so this is its only check.
+  if (!OTHER_NAME_PATTERN.test(parsed.data.type)) return refuse(400, NAME_REFUSALS.characters)
+  if ((await peoplePatterns(s)).some((p) => p.test(parsed.data.type))) return refuse(400, NAME_REFUSALS.person)
   const names = (await s.db.menuOption.findMany({ select: { type: true } })).map((m) => m.type.toLowerCase())
   if (names.includes(parsed.data.type.toLowerCase())) return refuse(409, 'A menu option with that name exists.')
   if (opts.dryRun) return planned({}, parsed.data)

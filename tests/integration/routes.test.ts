@@ -81,7 +81,7 @@ const ROUTES: RouteCase[] = [
   { method: 'PATCH', route: '/api/admin/users/:id', path: '/api/admin/users/{user}', roles: ['admin'], body: { active: 'no' }, admit: 400 },
   { method: 'GET', route: '/api/admin/data', path: '/api/admin/data', roles: ['admin'], admit: 200 },
   { method: 'POST', route: '/api/admin/quarters/next', path: '/api/admin/quarters/next', roles: ['admin'], admit: null },
-  { method: 'POST', route: '/api/admin/reset', path: '/api/admin/reset', roles: ['admin'], admit: null },
+  { method: 'POST', route: '/api/admin/reset', path: '/api/admin/reset', roles: ['admin'], admit: 400 },
   { method: 'PATCH', route: '/api/library/:id', path: '/api/library/L-01', roles: ['admin'], body: { title: 'x' }, admit: 400 },
   // summaries.ts ({summary} is approved, so leaders may read it and it is frozen for edits)
   { method: 'GET', route: '/api/summaries', path: '/api/summaries', roles: ['hrbp', 'leader'], admit: 200 },

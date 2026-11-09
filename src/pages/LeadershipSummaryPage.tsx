@@ -291,7 +291,10 @@ function SummaryView({ summary, summaries, canManage, left, extra, onChanged }: 
     setProblems([])
     setFailure(null)
   }
+  // The wording this edit started from, so a save stays refused after a 409 reloads the list underneath the open editor (I1).
+  const opened = useRef(s.wording)
   const startEdit = () => {
+    opened.current = s.wording
     setDraft({ ...s.wording })
     setConfirming(false)
   }
@@ -305,7 +308,7 @@ function SummaryView({ summary, summaries, canManage, left, extra, onChanged }: 
     if (!draft) return
     setBusy('save')
     try {
-      const next = await api<SummaryDto>(`/summaries/${s.id}`, { method: 'PATCH', body: { wording: draft } })
+      const next = await api<SummaryDto>(`/summaries/${s.id}`, { method: 'PATCH', body: { wording: draft, from: opened.current } })
       setS(next)
       setDraft(null)
       clearProblems()
@@ -321,7 +324,7 @@ function SummaryView({ summary, summaries, canManage, left, extra, onChanged }: 
   const approve = async () => {
     setBusy('approve')
     try {
-      const next = await api<SummaryDto>(`/summaries/${s.id}/approve`, { method: 'POST' })
+      const next = await api<SummaryDto>(`/summaries/${s.id}/approve`, { method: 'POST', body: { from: s.wording } })
       setS(next)
       setConfirming(false)
       clearProblems()

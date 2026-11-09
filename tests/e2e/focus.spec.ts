@@ -176,20 +176,20 @@ test('Administration’s confirmations focus their confirm buttons; Cancel and a
   await adding.getByRole('button', { name: 'Cancel' }).click()
   await expect(add).toBeFocused()
 
-  // Reset data follows the same rule as the other confirmations.
-  const reset = page.getByRole('button', { name: 'Reset data' }).first()
+  // Reset demo data follows the same rule as the other confirmations.
+  const reset = page.getByRole('button', { name: 'Reset demo data' }).first()
   const resetting = page.getByRole('group', { name: 'Reset to the original data?' })
   await reset.click()
-  await expect(resetting.getByRole('button', { name: 'Reset data' })).toBeFocused()
-  await expect(resetting.getByRole('button', { name: 'Reset data' })).toHaveAccessibleDescription(/^This restores the original synthetic data/)
+  await expect(resetting.getByRole('button', { name: 'Reset demo data' })).toBeFocused()
+  await expect(resetting.getByRole('button', { name: 'Reset demo data' })).toHaveAccessibleDescription(/^This restores the original synthetic data/)
   await resetting.getByRole('button', { name: 'Cancel' }).click()
   await expect(reset).toBeFocused()
   await reset.click()
-  await resetting.getByRole('button', { name: 'Reset data' }).click()
+  await resetting.getByRole('button', { name: 'Reset demo data' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'The original data is back.' })).toBeVisible()
   await expect(reset).toBeFocused()
 
-  // Adding the last prepared quarter takes Add next quarter away once the status reloads: Reset data has focus then.
+  // Adding the last prepared quarter takes Add next quarter away once the status reloads: Reset demo data has focus then.
   await add.click()
   await confirmAdd.click()
   await expect(page.getByText(/Every prepared quarter has been added\./)).toBeVisible()

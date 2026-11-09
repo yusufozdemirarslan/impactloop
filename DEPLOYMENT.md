@@ -158,7 +158,7 @@ vercel deploy --prod   # production: migrates the database, then serves https://
   data, the reference content, the demo account and the approved example summary, as a local install has. Seed by hand
   with the same pulled-file steps as above: run `npm run db:seed` with `DATABASE_URL` set to the direct URL and
   `SEED_PROFILE=development`.
-- **Resetting.** To restore the original data, sign in as the admin role and choose Administration → Reset. It keeps
+- **Resetting.** To restore the original data, sign in as the admin role and choose Administration → Reset demo data. It keeps
   accounts and logs. `npm run reset-db` wipes everything, so it refuses any database that is not on your computer
   unless you add `--remote`.
 

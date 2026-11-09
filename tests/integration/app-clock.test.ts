@@ -132,7 +132,7 @@ describe('UX-04 dates on the app clock', () => {
 
     // A reset moves the date back: its load and notices are dated on the original date, and still listed first, ahead of
     // the kept notice dated later. The quarter's notices go with the quarter (B19).
-    expect((await riley.post('/api/admin/reset')).status).toBe(200)
+    expect((await riley.post('/api/admin/reset', { confirm: 'RESET' })).status).toBe(200)
     const loads = (await riley.get('/api/admin/data')).json.loads as { action: string; status: string; createdAt: string }[]
     expect(loads.map((l) => [l.action, l.status, day(l.createdAt)])).toEqual([
       ['reset', 'loaded', CURRENT_DATE],

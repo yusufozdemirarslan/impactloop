@@ -16,6 +16,7 @@ import { readSummaryFacts, storeSummaryFacts, summaryFacts, type SummaryFacts } 
 import { overstates, teamsNamed, withoutDays } from '../agent/check'
 import { PAUSED_SUMMARY_NOTE } from '../agent/history'
 import { aiDeadline } from '../agent/llm'
+import { STORED_TEXT_RULE } from '../agent/prompt'
 import { TEAMS } from '../data/org'
 import { aiLimited, aiRateLimits } from '../ratelimit'
 import type { Services } from '../services'
@@ -56,10 +57,17 @@ export function summaryTeamsNamed(text: string) {
   return [...out]
 }
 
+/** One pattern per word of every account's name, in any letter case: how wording and saved names spot a person (govern-4, G7). */
+export const peoplePatterns = async (s: Pick<Services, 'db'>) =>
+  (await s.db.user.findMany({ select: { name: true } }))
+    .flatMap((u) => u.name.split(/\s+/))
+    .filter((n) => n.length > 2)
+    .map((n) => new RegExp(`\\b${escapeRe(n)}\\b`, 'i'))
+
 /** Rechecks connecting wording (FR-12): no team or person names, no money, no numbers outside the facts, no causal words. */
 export async function checkWording(s: Pick<Services, 'db'>, w: Wording, facts: SummaryFacts): Promise<string[]> {
   const problems: string[] = []
-  const people = (await s.db.user.findMany({ select: { name: true } })).flatMap((u) => u.name.split(/\s+/)).filter((n) => n.length > 2)
+  const people = await peoplePatterns(s)
   for (const key of WORDING_KEYS) {
     const text = typeof w[key] === 'string' ? w[key] : ''
     const where = key.charAt(0).toUpperCase() + key.slice(1)
@@ -67,7 +75,7 @@ export async function checkWording(s: Pick<Services, 'db'>, w: Wording, facts: S
     if (text.split(/\s+/).filter(Boolean).length > 90) problems.push(`${where}: keep it under 90 words.`)
     if (summaryTeamsNamed(text).length) problems.push(`${where}: summaries never name a team.`)
     // A name in any letter case ("priya raman", "PRIYA RAMAN"), read as written (govern-4).
-    for (const p of people) if (new RegExp(`\\b${escapeRe(p)}\\b`, 'i').test(text)) problems.push(`${where}: summaries never name a person.`)
+    for (const p of people) if (p.test(text)) problems.push(`${where}: summaries never name a person.`)
     // Any currency, by sign, code or word (govern-4).
     if (/[$€£¥]|\b(dollars?|usd|eur|euros?|gbp|pounds?|sterling|yen|cents?|cost|budget|roi|return on investment|savings?)\b/i.test(text)) problems.push(`${where}: summaries show no money figures.`)
     for (const p of causalPhrasesIn(text)) problems.push(`${where}: avoid causal wording ("${p}").`)
@@ -161,7 +169,7 @@ async function draftWording(s: Services, facts: SummaryFacts): Promise<Wording> 
         {
           role: 'system',
           content:
-            'You write the connecting sentences of a one-page leadership summary of engagement intervention results. Use only the facts given. Never name a team or person, never mention money, never use causal words (caused, proved, because of, due to, led to, drove, resulted in); say "coincided with". Each part is one or two plain sentences. Use each number only as the facts give it, for what they say it counts; never add numbers together or work out a new one.',
+            `You write the connecting sentences of a one-page leadership summary of engagement intervention results. Use only the facts given. Never name a team or person, never mention money, never use causal words (caused, proved, because of, due to, led to, drove, resulted in); say "coincided with". Each part is one or two plain sentences. Use each number only as the facts give it, for what they say it counts; never add numbers together or work out a new one. ${STORED_TEXT_RULE}`,
         },
         // The sheet header's figures too, so a team total never has to be worked out from the verdict counts (govern-12).
         // The started totals count everything started by the quarter's end, and their names say so (as loopy-2 found, a
@@ -175,7 +183,7 @@ async function draftWording(s: Services, facts: SummaryFacts): Promise<Wording> 
             interventionsStartedByQuarterEnd: facts.started,
             teamsWithInterventionsStartedByQuarterEnd: facts.startedTeams,
             verdictCounts: facts.verdictCounts,
-            byType: facts.byType.map((t) => ({ type: t.type, recommendation: t.recommendation, verdictTeams: t.verdictTeams })),
+            byType: facts.byType.map((t) => ({ stored_name: t.type, recommendation: t.recommendation, verdictTeams: t.verdictTeams })),
             followThrough: facts.followThrough,
           }),
         },
@@ -264,25 +272,38 @@ export async function requestSummary(s: Services, user: AuthUser, input: unknown
 
 type SummaryEditUndo = { id: number; input: { wording: Wording }; from: { wording: string } }
 
+const STALE_SUMMARY = 'This summary changed while it was checked. Reload it and try again.'
+
+/** `from`: the wording as the screen showed it. A screen from before sends none, and goes ahead on what the draft holds. */
+const wordingShown = z.object(Object.fromEntries(WORDING_KEYS.map((k) => [k, z.string()])) as Record<(typeof WORDING_KEYS)[number], z.ZodString>).optional()
+/** Key by key, since a drafted summary stores its parts in the model's order and the screen's copy is a re-serialized object (I1). */
+const changedSince = (from: Wording | undefined, stored: string) => {
+  const seen = JSON.parse(stored) as Wording
+  return !!from && WORDING_KEYS.some((k) => from[k] !== seen[k])
+}
+
 export async function editSummary(s: Services, user: AuthUser, id: number, input: unknown, opts: WriteOpts<SummaryEditUndo, { wording: string }> = {}) {
   const v = await loadVisible(s, id, user)
   if (v.status !== 200) return refuse(v.status, v.status === 404 ? 'No summary with that id.' : 'You cannot edit this summary.')
   if (await paused(s)) return refuse(409, PAUSED_SUMMARY_NOTE)
   if (v.x.status === 'Approved') return refuse(409, 'Approved summaries are frozen.')
-  const parsed = z.object({ wording: z.object(Object.fromEntries(WORDING_KEYS.map((k) => [k, z.string().max(900)])) as Record<(typeof WORDING_KEYS)[number], z.ZodString>) }).safeParse(input)
+  const parsed = z.object({ wording: z.object(Object.fromEntries(WORDING_KEYS.map((k) => [k, z.string().max(900)])) as Record<(typeof WORDING_KEYS)[number], z.ZodString>), from: wordingShown }).safeParse(input)
   if (!parsed.success) return refuse(400, 'Only the connecting wording can be edited.')
+  if (changedSince(parsed.data.from, v.x.wording)) return refuse(409, STALE_SUMMARY)
+  // The write below guards the raw string this read saw, so an edit landing after this check is refused too (I1).
+  const guard = opts.from ?? (parsed.data.from ? { wording: v.x.wording } : undefined)
   const problems = await checkWording(s, parsed.data.wording, readSummaryFacts(v.x.facts))
   if (problems.length) return refuse(422, 'The wording did not pass the check.', { problems })
   const wording = JSON.stringify(parsed.data.wording)
   if (opts.dryRun) return planned({ wording: v.x.wording }, { wording })
   // Written only while still a draft: an approval that landed during the check above keeps the wording it froze.
   const saved = await s.db.$transaction(async (tx) => {
-    const { count } = await tx.leadershipSummary.updateMany({ where: { ...opts.from, id: v.x.id, status: 'Draft' }, data: { wording } })
+    const { count } = await tx.leadershipSummary.updateMany({ where: { ...guard, id: v.x.id, status: 'Draft' }, data: { wording } })
     if (!count) return false
     await s.data.bump(tx)
     return true
   })
-  if (!saved) return refuse(409, opts.from ? 'This summary changed while it was checked. Reload it and try again.' : 'Approved summaries are frozen.')
+  if (!saved) return refuse(409, guard ? STALE_SUMMARY : 'Approved summaries are frozen.')
   const undo = { id: v.x.id, input: { wording: JSON.parse(v.x.wording) as Wording }, from: { wording } }
   await opts.committed?.(undo)
   const x = await s.db.leadershipSummary.findUniqueOrThrow({ where: { id: v.x.id } })
@@ -334,6 +355,9 @@ export function summaryRoutes(s: Services) {
     // Paused, nothing is approved, so no leader is told a summary is ready (govern-1).
     if (await paused(s)) return void res.status(409).json({ error: PAUSED_SUMMARY_NOTE })
     if (v.x.status === 'Approved') return void res.status(409).json({ error: 'Already approved.' })
+    // Frozen for good, so never wording the approver's screen did not show (I1).
+    const from = wordingShown.safeParse(req.body?.from)
+    if (!from.success || changedSince(from.data, v.x.wording)) return void res.status(409).json({ error: STALE_SUMMARY })
     const problems = await checkWording(s, JSON.parse(v.x.wording), readSummaryFacts(v.x.facts))
     if (problems.length) return void res.status(422).json({ error: 'Fix the wording before approving.', problems })
     // Approved only as the draft that was checked: a second approval, or an edit since the read above, gets a 409.
@@ -344,7 +368,7 @@ export function summaryRoutes(s: Services) {
       await s.data.bump(tx)
       return true
     })
-    if (!approved) return void res.status(409).json({ error: 'This summary changed while it was checked. Reload it and try again.' })
+    if (!approved) return void res.status(409).json({ error: STALE_SUMMARY })
     const x = await s.db.leadershipSummary.findUniqueOrThrow({ where: { id: v.x.id } })
     // Every account holding the leader role, the all-roles demo account too (D35), so "Leaders have a notice" holds.
     await s.notify(await s.roleHolders('leader'), 'summary', `The ${quarterById(x.quarterId)!.label} leadership summary is approved and ready to read.`, '/summary')

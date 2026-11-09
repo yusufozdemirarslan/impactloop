@@ -92,8 +92,10 @@ export function adminRoutes(s: Services) {
   })
 
   r.post('/admin/reset', admin, async (req, res) => {
+    // Enforced here as well as by the page's confirmation: a stray POST must not wipe the demo.
+    if (req.body?.confirm !== 'RESET') return void res.status(400).json({ error: 'Confirm the reset to run it.' })
     await resetData(s, userOf(req).id)
-    res.json({ ok: true, message: 'Original data restored. Accounts, the risk register, test reports and audit logs were kept.' })
+    res.json({ ok: true, message: 'Original data restored, with the risk register, library and playbook, and the reviewer modes are off. Loopy conversations were removed. Accounts, audit logs, test reports and AI spending were kept.' })
   })
 
   r.patch('/library/:id', admin, async (req, res) => {

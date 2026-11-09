@@ -4,7 +4,7 @@ import { quarterById } from '../../shared/calendar'
 import { ITEM_IDS, OUTCOME_IDS, measureMeta, measureName, type MeasureId } from '../../shared/domain'
 import type { Assessment } from '../../shared/types'
 import type { AuthUser } from '../auth'
-import type { Engine } from '../analysis/engine'
+import { typeLabel, type Engine } from '../analysis/engine'
 import { interventionSummary, playbook, quarterTrend, summaryFacts, teamSummary, weekTrend, type SummaryFacts } from '../analysis/reports'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
@@ -81,6 +81,9 @@ const r = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d
  */
 const FOR_THE_TEAM = { improved: 'improved', declined: 'got worse', 'no meaningful change': 'no meaningful change' } as const
 
+/** An entry's kind apart from its name, which someone typed and so reaches the model only in a marked field (I2). */
+const named = (iv: { type: string; otherName: string | null }) => ({ kind: iv.type === 'Other' ? 'Other' : 'Menu option', stored_name: iv.type === 'Other' ? iv.otherName : iv.type })
+
 /** Compact, rounded facts about one assessment for the model (no data beyond what the UI shows). */
 export function impactFacts(engine: Engine, id: string, modes: ToolContext['modes']) {
   const iv = engine.interventions.get(id)!
@@ -89,11 +92,18 @@ export function impactFacts(engine: Engine, id: string, modes: ToolContext['mode
   const descriptive = modes.pauseVerdicts || modes.limitToDescriptions
   // The result and next step in the words of the card beside the answer, which name the mode in force (govern-5).
   const shown = moded(a, modes)
+  const confidenceReasons = descriptive ? [] : a.confidenceReasons
+  const caveats = descriptive ? a.caveats.filter((c) => !/^Change matched/.test(c)) : a.caveats
+  // The rules' own list, never ids read back out of sentences that quote a stored name. Those sentences say "Other: <name>
+  // (IL-1068)"; the model reads the id there and the name in a marked field (I2).
+  const overlapping = a.overlapIds.map((x) => engine.interventions.get(x)!)
+  const idsOnly = (text: string) => [iv, ...overlapping].reduce((t, o) => t.replace(`${typeLabel(o)} (${o.id})`, o.id), text)
   return {
     intervention_id: id,
     team_id: iv.teamId,
     team: s.teamName,
-    intervention: s.typeLabel,
+    ...named(iv),
+    overlapping: overlapping.map((o) => ({ intervention_id: o.id, ...named(o) })),
     focus_item: measureName(iv.assessedFocusItem),
     intended_outcome: measureName(iv.assessedOutcome),
     start_date: iv.startDate,
@@ -104,7 +114,7 @@ export function impactFacts(engine: Engine, id: string, modes: ToolContext['mode
     tier: descriptive ? 1 : a.tier,
     tier_name: descriptive ? 'Descriptive' : a.tierName,
     confidence: descriptive ? null : (a.confidence ?? null),
-    confidence_reasons: descriptive ? [] : a.confidenceReasons,
+    confidence_reasons: confidenceReasons.map(idsOnly),
     result_lines: a.lines.map((l) => {
       const change = r(l.estimate, l.decimals)
       return {
@@ -128,7 +138,7 @@ export function impactFacts(engine: Engine, id: string, modes: ToolContext['mode
     // none (home-5). Both headline lines use the same quarters.
     after_quarters_used: a.lines[0]?.quartersUsed ?? 0,
     comparison: descriptive ? null : (a.comparison?.description ?? 'No comparison group'),
-    caveats: descriptive ? a.caveats.filter((c) => !/^Change matched/.test(c)) : a.caveats,
+    caveats: caveats.map(idsOnly),
     what_is_missing: a.missing,
     next_step: shown.nextStep,
     next_step_reason: descriptive ? '' : a.nextStepReason,
@@ -151,7 +161,7 @@ export function summaryForModel(f: SummaryFacts) {
     ...facts,
     interventionsStartedByQuarterEnd: started,
     teamsWithInterventionsStartedByQuarterEnd: startedTeams,
-    byType: byType.map(({ started: teams, ...t }) => ({ ...t, teamsStartedByQuarterEnd: teams })),
+    byType: byType.map(({ started: teams, type, ...t }) => ({ stored_name: type, ...t, teamsStartedByQuarterEnd: teams })),
   }
 }
 
@@ -181,7 +191,7 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
             function: t.function,
             members: t.suppressed ? null : t.members,
             below_privacy_minimum: t.suppressed,
-            interventions: [...engine.interventions.values()].filter((iv) => iv.teamId === id).map((iv) => interventionSummary(engine, iv).typeLabel),
+            interventions: [...engine.interventions.values()].filter((iv) => iv.teamId === id).map(named),
           }
         }),
       }
@@ -195,7 +205,7 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
           .filter((iv) => scope.teamIds.has(iv.teamId) && (!team || iv.teamId === team))
           .map((iv) => interventionSummary(engine, iv))
           .filter((x) => !type || norm(x.typeLabel).includes(type) || type.includes(norm(x.type)))
-          .map((x) => ({ intervention_id: x.id, team_id: x.teamId, team: x.teamName, intervention: x.typeLabel, focus_item: x.focusItem, intended_outcome: x.outcome, start_date: x.startDate, status: x.status, result: modes.pauseVerdicts || modes.limitToDescriptions ? 'see compute_impact' : x.assessment.stateLabel })),
+          .map((x) => ({ intervention_id: x.id, team_id: x.teamId, team: x.teamName, ...named(x), focus_item: x.focusItem, intended_outcome: x.outcome, start_date: x.startDate, status: x.status, result: modes.pauseVerdicts || modes.limitToDescriptions ? 'see compute_impact' : x.assessment.stateLabel })),
       }
     }
     case 'compute_impact': {
@@ -246,7 +256,7 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
       const cells = playbook(engine, String(args.outcome ?? 'all'), withdrawn, await ctx.s.menuTypes()).filter((c) => args.function === 'all' || !args.function || c.function === args.function)
       return {
         note: 'Cells with verdicts from fewer than 4 teams are hidden, and with an outcome chosen so is any cell that would let subtraction reveal one. Results coincided with interventions; they are not proof.',
-        cells: cells.map((c) => (c.suppressed ? { type: c.type, function: c.function, shown: false, reason: c.withdrawn ? 'withdrawn by reviewers' : 'too few teams' } : { type: c.type, function: c.function, shown: true, teams: c.teams, counts: c.counts, tier3: c.tier3, tier2: c.tier2, overlaps: c.overlaps })),
+        cells: cells.map((c) => (c.suppressed ? { stored_name: c.type, function: c.function, shown: false, reason: c.withdrawn ? 'withdrawn by reviewers' : 'too few teams' } : { stored_name: c.type, function: c.function, shown: true, teams: c.teams, counts: c.counts, tier3: c.tier3, tier2: c.tier2, overlaps: c.overlaps })),
       }
     }
     case 'get_leadership_summary': {
@@ -265,7 +275,7 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
       const score = (text: string) => words.filter((w) => norm(text).includes(w)).length
       return {
         entries: entries
-          .map((e) => ({ id: e.id, title: e.title, body: e.body, source: e.source, score: score(`${e.title} ${e.body}`) }))
+          .map((e) => ({ id: e.id, stored_title: e.title, stored_body: e.body, source: e.source, score: score(`${e.title} ${e.body}`) }))
           .filter((e) => e.score > 0)
           .sort((a, b) => b.score - a.score)
           .slice(0, 4)

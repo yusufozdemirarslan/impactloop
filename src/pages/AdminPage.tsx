@@ -430,7 +430,7 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
   const reset = async () => {
     setBusy('reset')
     try {
-      const r = await api<{ ok: true; message: string }>('/admin/reset', { method: 'POST' })
+      const r = await api<{ ok: true; message: string }>('/admin/reset', { method: 'POST', body: { confirm: 'RESET' } })
       toast(r.message)
       setConfirmReset(false)
       reloadMeta()
@@ -464,7 +464,7 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
               </Button>
             )}
             <Button ref={resetButton} variant="secondary" onClick={() => setConfirmReset(true)} disabled={busy !== null || confirmReset || confirmAdd}>
-              Reset data
+              Reset demo data
             </Button>
           </div>
           {/* The question names each confirmation, and the sentence describes its confirm button, as on "Other" entries. */}
@@ -492,12 +492,12 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
                 Reset to the original data?
               </p>
               <p id={`${id}-reset-means`} className="mt-1 text-sm leading-relaxed text-ink">
-                This restores the original synthetic data and current date, and removes added quarters, leadership summaries, and any interventions, check-ins or menu changes made since.
-                Accounts, the risk register, test reports and audit logs are kept.
+                This restores the original synthetic data and current date, the risk register, the library and any withdrawn playbook entries, and turns the reviewer modes off. It removes added quarters, leadership summaries, any interventions, check-ins or menu changes made since, and every Loopy conversation with its ratings, flags and reviews.
+                Accounts, audit logs, test reports and AI spending are kept.
               </p>
               <div className="mt-3 flex flex-wrap gap-3">
                 <Button ref={resetConfirm} onClick={reset} disabled={busy !== null} aria-describedby={`${id}-reset-means`}>
-                  {busy === 'reset' ? 'Resetting…' : 'Reset data'}
+                  {busy === 'reset' ? 'Resetting…' : 'Reset demo data'}
                 </Button>
                 <Button variant="secondary" onClick={() => setConfirmReset(false)} disabled={busy !== null}>
                   Cancel

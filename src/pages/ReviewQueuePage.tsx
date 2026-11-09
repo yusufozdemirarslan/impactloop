@@ -551,7 +551,7 @@ function ModeSwitch({
         </button>
       </div>
       {confirm && (
-        // The confirm style of "Add next quarter" and "Reset data", which also change every user's screens. The question
+        // The confirm style of "Add next quarter" and "Reset demo data", which also change every user's screens. The question
         // names the group, and the sentence describes the confirm button.
         <div role="group" aria-labelledby={`${id}-ask`} className="mt-3 border-l-3 border-caution bg-caution-tint px-4 py-3">
           <p id={`${id}-ask`} className="text-sm font-semibold text-ink">{confirm.title}</p>

@@ -1,7 +1,7 @@
 // Quarterly data updates (FR-16) and acceptance scenario 6: the seven load checks reject bad bundles
 // with plain errors; adding 2026Q4 and then 2027Q1 moves the current date, notifies every active user
 // and reassesses every intervention (Team M then has its recorded verdict); reset restores the original
-// data and keeps accounts, the risk register, test reports and audit logs.
+// data and the risk register, and keeps accounts, test reports and audit logs.
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -180,8 +180,10 @@ describe('FR-16 add next quarter', () => {
 
   it('loads 2026Q4: the seven checks pass, the date becomes 2027-01-01, every active user is notified and the data revision changes', async () => {
     const before = (await c.admin.get('/api/meta')).json
+    const epoch = (await app.db.appState.findUniqueOrThrow({ where: { id: 1 } })).actionEpoch
     const r = await c.admin.post('/api/admin/quarters/next')
     expect(r.status).toBe(200)
+    expect((await app.db.appState.findUniqueOrThrow({ where: { id: 1 } })).actionEpoch).toBe(epoch + 1)
     expect(r.json).toMatchObject({ ok: true, quarter: '2026Q4', currentDate: '2027-01-01' })
     expect(r.json.checks.map((x: { check: string }) => x.check)).toEqual(CHECKS)
     for (const x of r.json.checks) expect(x, x.check).toMatchObject({ passed: true, errors: [] })
@@ -250,26 +252,29 @@ describe('FR-16 add next quarter', () => {
 })
 
 describe('FR-16 reset', () => {
-  it('restores the original data and keeps accounts, the risk register edits, test reports and audit logs', async () => {
-    // Things a reset must keep.
+  it('restores the original data and the risk register, and keeps accounts, test reports and audit logs', async () => {
+    const seededRisk = (await c.reviewer.get('/api/risks')).json.risks.find((x: { id: string }) => x.id === 'R-05')
     const risk = await c.reviewer.patch('/api/risks/R-05', { likelihood: 'Medium', status: 'Correction active', reviewDate: '2027-02-15' })
     expect(risk.status).toBe(200)
+    // Things a reset must keep.
     const report = await app.db.testReport.create({ data: { kind: 'Integration suite (FR-25)', passed: true, summary: JSON.stringify({ note: 'Kept across a reset.' }) } })
     const added = await addAccount(app.db, { name: 'Casey Newhire', email: 'casey.newhire@example.com', role: 'manager', teamIds: ['A'] })
-    // Notices about what a reset removes (an added quarter, an entry logged since, an approved summary) and one it keeps:
-    // a flag on an Ask answer, which a reset keeps too.
+    // Notices about what a reset removes (an added quarter, an entry logged since, an approved summary, a flag and a review
+    // on an Ask answer) and one it keeps: AI spending.
     const summary = await c.hrbp.post('/api/summaries', { quarterId: '2027Q1' })
     expect((await c.hrbp.post(`/api/summaries/${summary.json.id}/approve`)).status).toBe(200)
     const reviewerId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.reviewer } })).id
-    const flag = await app.db.notification.create({ data: { userId: reviewerId, kind: 'flag', text: 'An answer was flagged for review.', link: '/review' } })
+    await app.db.notification.create({ data: { userId: reviewerId, kind: 'flag', text: 'An answer was flagged for review.', link: '/review' } })
+    await app.db.notification.create({ data: { userId: reviewerId, kind: 'review', text: 'An answer was reviewed.', link: '/ask' } })
+    const spend = await app.db.notification.create({ data: { userId: adminId, kind: 'ai-spend', text: "AI spending reached 80% of this month's limit.", link: '/admin' } })
     const kinds = async () => new Set((await app.db.notification.findMany({ select: { kind: true } })).map((n) => n.kind))
-    expect([...(await kinds())]).toEqual(expect.arrayContaining([...RESET_REMOVES, 'flag']))
+    expect([...(await kinds())]).toEqual(expect.arrayContaining([...RESET_REMOVES, 'ai-spend']))
     const auditBefore = await app.db.auditLog.findMany({ orderBy: { id: 'asc' } })
     expect(auditBefore.map((x) => x.action)).toEqual(expect.arrayContaining(['log intervention', 'record check-in', 'add quarter', 'update risk']))
     const revBefore = (await c.admin.get('/api/meta')).json.dataRevision
-    for (const k of ['hrbp', 'reviewer'] as const) expect((await c[k].post('/api/admin/reset')).status).toBe(403)
+    for (const k of ['hrbp', 'reviewer'] as const) expect((await c[k].post('/api/admin/reset', { confirm: 'RESET' })).status).toBe(403)
 
-    const r = await c.admin.post('/api/admin/reset')
+    const r = await c.admin.post('/api/admin/reset', { confirm: 'RESET' })
     expect(r.status).toBe(200)
     expect(r.json.ok).toBe(true)
 
@@ -292,8 +297,8 @@ describe('FR-16 reset', () => {
     await casey.login(added.email, added.password)
     expect((await casey.get('/api/notifications')).json.notifications.some((n: { kind: string }) => n.kind === 'reset')).toBe(true)
 
-    // The risk register edit, the test report and every earlier audit log entry are kept.
-    expect((await c.reviewer.get('/api/risks')).json.risks.find((x: { id: string }) => x.id === 'R-05')).toMatchObject({ likelihood: 'Medium', status: 'Correction active', reviewDate: '2027-02-15' })
+    // The risk register edit is undone; the test report and every earlier audit log entry are kept.
+    expect((await c.reviewer.get('/api/risks')).json.risks.find((x: { id: string }) => x.id === 'R-05')).toMatchObject({ likelihood: seededRisk.likelihood, status: seededRisk.status, reviewDate: seededRisk.reviewDate })
     expect((await c.reviewer.get('/api/data-guide')).json.reports.map((x: { id: number }) => x.id)).toContain(report.id)
     const auditAfter = await app.db.auditLog.findMany({ orderBy: { id: 'asc' } })
     expect(auditAfter.slice(0, auditBefore.length)).toEqual(auditBefore)
@@ -307,18 +312,18 @@ describe('FR-16 reset', () => {
     expect(await resetLink('manager')).toBe('/app')
 
     // The notices about what the reset removed went with it, so no bell keeps a quarter's arrival dated after the restored
-    // current date (B19); the flag stays, as its answer does.
+    // current date (B19); the AI spending notice stays.
     const after = await kinds()
     for (const kind of RESET_REMOVES) expect(after.has(kind), kind).toBe(false)
-    expect(await app.db.notification.findUnique({ where: { id: flag.id } })).toMatchObject({ kind: 'flag' })
+    expect(await app.db.notification.findUnique({ where: { id: spend.id } })).toMatchObject({ kind: 'ai-spend' })
     for (const k of Object.keys(EMAIL) as Who[]) {
-      const dates = ((await c[k].get('/api/notifications')).json.notifications as { kind: string; createdAt: string }[]).filter((n) => n.kind !== 'flag').map((n) => n.createdAt.slice(0, 10))
+      const dates = ((await c[k].get('/api/notifications')).json.notifications as { kind: string; createdAt: string }[]).filter((n) => n.kind !== 'ai-spend').map((n) => n.createdAt.slice(0, 10))
       expect(dates.every((d) => d <= '2026-10-26'), `${k}: ${dates.join(', ')}`).toBe(true)
     }
   })
 
   it('runs two resets sent at once one after the other: both succeed and the original data is back whole (audit 2)', async () => {
-    const [a, b] = await Promise.all([c.admin.post('/api/admin/reset'), c.admin.post('/api/admin/reset')])
+    const [a, b] = await Promise.all([c.admin.post('/api/admin/reset', { confirm: 'RESET' }), c.admin.post('/api/admin/reset', { confirm: 'RESET' })])
     expect([a.status, b.status]).toEqual([200, 200])
     expect(await snapshot()).toEqual(original)
   })

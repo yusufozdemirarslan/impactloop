@@ -11,6 +11,7 @@ import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
 import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, rechecked, retractedTurn, visibleTurn, withModes } from '../agent/history'
 import { aiDeadline, LlmError } from '../agent/llm'
 import { MeteredLlm } from '../agent/metered'
+import { STORED_TEXT_RULE } from '../agent/prompt'
 import { aiRateLimits } from '../ratelimit'
 import type { Services } from '../services'
 import { userOf } from '../services'
@@ -176,7 +177,7 @@ export function askRoutes(s: Services) {
     try {
       const out = await s.llm.chat({
         messages: [
-          { role: 'system', content: `Fill an intervention-logging form from a manager's description. Today is ${st.currentDate}. Menu: ${menu.map((m) => `${m.type} (focus ${m.focusItem}, outcome ${m.outcome})`).join('; ')}. Use null when the description does not say. Never copy people's names.` },
+          { role: 'system', content: `Fill an intervention-logging form from a manager's description. Today is ${st.currentDate}. Menu: ${JSON.stringify(menu.map((m) => ({ stored_name: m.type, focus: m.focusItem, outcome: m.outcome })))}. Use null when the description does not say. Never copy people's names. ${STORED_TEXT_RULE}` },
           { role: 'user', content: description },
         ],
         jsonSchema: { name: 'log_form', schema },

@@ -66,7 +66,7 @@ describe('loopy-2: a leadership summary counts every intervention started by its
     expect(read.byType).toHaveLength(facts.byType.length)
     read.byType.forEach((t, i) => {
       expect(t).not.toHaveProperty('started')
-      expect(t).toEqual({ ...facts.byType[i], started: undefined, teamsStartedByQuarterEnd: facts.byType[i].started })
+      expect(t).toEqual({ ...facts.byType[i], type: undefined, stored_name: facts.byType[i].type, started: undefined, teamsStartedByQuarterEnd: facts.byType[i].started })
     })
     expect(read.note).toBe(
       `Every figure covers the interventions started by the end of ${facts.quarterLabel}, not only those started during it, with verdicts as of then. Say "by the end of ${facts.quarterLabel}" whenever you give how many interventions or teams started.`,
@@ -189,7 +189,7 @@ describe('loopy-3: no yes or no to whether an intervention worked (PRD Section 2
     const lines = systemPrompt(manager, scope, '2026-10-15', OFF).split('\n')
     const never = lines.findIndex((l) => l.startsWith('- Never say: '))
     expect(lines[never + 1]).toBe('- Never answer "yes" or "no" to whether an intervention worked or changed a result: say what changed and that it coincided with the intervention.')
-    expect(PROMPT_VERSION).toBe('agent-v10')
+    expect(PROMPT_VERSION).toBe('agent-v11')
   })
 })
 

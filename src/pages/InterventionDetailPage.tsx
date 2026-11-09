@@ -563,7 +563,9 @@ function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: 
     if (!dirty) return
     setBusy(true)
     try {
-      const r = await api<{ changed: number; locked?: boolean; note?: string | null }>(`/interventions/${encodeURIComponent(iv.id)}`, { method: 'PATCH', body })
+      // Each changed field with the value the form opened with, so a stale tab is refused instead of overwriting (I1).
+      const from = Object.fromEntries(Object.keys(body).map((k) => [k, iv[k as keyof typeof iv]]))
+      const r = await api<{ changed: number; locked?: boolean; note?: string | null }>(`/interventions/${encodeURIComponent(iv.id)}`, { method: 'PATCH', body: { ...body, from } })
       toast(r.note || (r.changed ? 'Correction saved. The change history keeps the earlier values.' : 'Nothing changed.'))
       onDone()
     } catch (err) {

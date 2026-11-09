@@ -1,15 +1,16 @@
 // Quarterly data updates (FR-16): "Add next quarter" validates and loads a prepared bundle,
-// moves the current date, reassesses everything and notifies users. "Reset" restores the original
-// data and keeps accounts, the risk register, test reports and audit logs.
+// moves the current date, reassesses everything and notifies users. "Reset demo data" restores the original
+// data, the registers and the reviewer modes, removes conversations, and keeps accounts, test reports and audit logs.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { quarterById } from '../../shared/calendar'
+import { RULE_VERSION } from '../../shared/domain'
 import { parseCsv } from '../data/csv'
 import { LOAD_CHECKS, checkTable, type BundleManifest, type CheckResult } from '../data/contract'
 import { CURRENT_DATE } from '../data/generator'
 import type { NoticeKind, Services } from '.'
 import { appNow, onAppDate } from './clock'
-import { seedExampleSummary, seedMenu, seedOriginalData, surveyRecord, weekRecord } from './seed'
+import { seedExampleSummary, seedLibraryAndRisks, seedMenu, seedOriginalData, surveyRecord, weekRecord } from './seed'
 
 export const BUNDLE_DIR = join('data', 'quarters')
 
@@ -117,7 +118,7 @@ export async function addNextQuarter(s: Services, userId: number, dirOverride?: 
         if (!r.recorded_date) continue
         await tx.checkIn.updateMany({ where: { interventionId: r.intervention_id, dueDate: r.due_date, recordedDate: null }, data: { recordedDate: r.recorded_date, response: r.response || null } })
       }
-      await tx.appState.update({ where: { id: 1 }, data: { loadedThrough: next.id, currentDate: q.arrives, dataRevision: { increment: 1 } } })
+      await tx.appState.update({ where: { id: 1 }, data: { loadedThrough: next.id, currentDate: q.arrives, dataRevision: { increment: 1 }, actionEpoch: { increment: 1 } } })
       await tx.dataLoad.create({ data: { quarterId: next.id, action: 'add', status: 'loaded', checks: JSON.stringify(results), userId, createdAt: loadedAt } })
     })
   } catch (e) {
@@ -131,18 +132,19 @@ export async function addNextQuarter(s: Services, userId: number, dirOverride?: 
 }
 
 /**
- * The notices about what a reset removes: added quarters, interventions logged since and approved leadership summaries.
- * They go with it, so no bell keeps a quarter's arrival dated after the restored current date, or a logged entry whose id
- * a new entry takes again (B19). Notices about Ask answers and their reviews, which a reset keeps, stay.
+ * The notices about what a reset removes: added quarters, interventions logged since, approved leadership summaries, and
+ * Ask answers with their flags and reviews. They go with it, so no bell keeps a quarter's arrival dated after the restored
+ * current date, a logged entry whose id a new entry takes again (B19), or a link to a conversation that is gone.
  */
-export const RESET_REMOVES = ['quarter', 'logged', 'summary'] as const satisfies readonly NoticeKind[]
+export const RESET_REMOVES = ['quarter', 'logged', 'summary', 'review', 'flag'] as const satisfies readonly NoticeKind[]
 
 /**
  * Restores the original data, with the example leadership summary where the seed profile has it (R-08; SEED_PROFILE,
- * server/env.ts). Keeps accounts, the risk register, test reports and audit logs. The delete and the reseed are one
- * transaction, so a failure leaves the data as it was; it starts by locking the app state row, so two resets (or a reset
- * and a quarter add) run one after the other instead of mixing their rows. The revision moves again once the example
- * summary is in.
+ * server/env.ts), the risk register, the library and the playbook's withdrawals, turns the reviewer modes off and deletes
+ * every conversation. Keeps accounts, the audit log, test reports, AI spending and sessions. The delete and the reseed are
+ * one transaction, so a failure leaves the data as it was; it starts by locking the app state row, so two resets (or a
+ * reset and a quarter add) run one after the other instead of mixing their rows. The revision only ever goes up, as the
+ * engine cache and stored answers are keyed on it, and moves again once the example summary is in.
  */
 export async function resetData(s: Services, userId: number) {
   await s.db.$transaction(
@@ -155,11 +157,17 @@ export async function resetData(s: Services, userId: number) {
       await tx.teamQuarter.deleteMany()
       await tx.leadershipSummary.deleteMany()
       await tx.menuOption.deleteMany()
+      await tx.risk.deleteMany()
+      await tx.libraryEntry.deleteMany()
+      await tx.playbookWithdrawal.deleteMany()
+      // Ratings, flags and review items go with their answers (onDelete: Cascade).
+      await tx.agentQuery.deleteMany()
       await tx.notification.deleteMany({ where: { kind: { in: [...RESET_REMOVES] } } })
       await tx.quarter.updateMany({ data: { loaded: false, loadedAt: null } })
       await tx.quarter.updateMany({ where: { id: { lte: '2026Q3' } }, data: { loaded: true } })
-      await tx.appState.update({ where: { id: 1 }, data: { currentDate: CURRENT_DATE, loadedThrough: '2026Q3', dataRevision: { increment: 1 } } })
+      await tx.appState.update({ where: { id: 1 }, data: { currentDate: CURRENT_DATE, loadedThrough: '2026Q3', ruleVersion: RULE_VERSION, limitToDescriptions: false, pauseVerdicts: false, dataRevision: { increment: 1 }, actionEpoch: { increment: 1 } } })
       await seedMenu(tx)
+      await seedLibraryAndRisks(tx)
       await seedOriginalData(tx)
     },
     // About 10,000 rows go back in: far more than an ordinary write's 20 s budget on a waking Neon compute.

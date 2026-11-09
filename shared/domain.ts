@@ -30,6 +30,11 @@ export const MIN_WEEKS_PER_QUARTER = 7
 export const MAX_LOG_TEAMS = 30
 /** Characters an "Other" entry's short name may use: letters, numbers and simple punctuation (FR-01). */
 export const OTHER_NAME_PATTERN = /^[\p{L}\p{N} '’&()/,.-]+$/u
+/** Why a new menu option's name is refused (G7). */
+export const NAME_REFUSALS = {
+  characters: 'Use letters, numbers and simple punctuation only.',
+  person: 'Use a name for the intervention, not a person’s name.',
+}
 
 export type Role = 'hrbp' | 'manager' | 'leader' | 'reviewer' | 'admin'
 export const ROLE_LABELS: Record<Role, string> = {

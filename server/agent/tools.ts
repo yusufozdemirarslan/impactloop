@@ -191,7 +191,8 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
             function: t.function,
             members: t.suppressed ? null : t.members,
             below_privacy_minimum: t.suppressed,
-            interventions: [...engine.interventions.values()].filter((iv) => iv.teamId === id).map(named),
+            // Names only, under one marked key: this result is large, and repeats in every later round (I2, S3's cached share).
+            stored_intervention_names: [...engine.interventions.values()].filter((iv) => iv.teamId === id).map((iv) => named(iv).stored_name),
           }
         }),
       }

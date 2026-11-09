@@ -53,7 +53,7 @@ export function collectNumbers(value: unknown, out = new Set<number>(), fraction
     out.add(value.length)
     for (const v of value) collectNumbers(v, out, fraction, names)
   } else if (value && typeof value === 'object') {
-    for (const [k, v] of Object.entries(value)) if (k !== 'stored_name') collectNumbers(v, out, /(?:share|rate)$/i.test(k), names)
+    for (const [k, v] of Object.entries(value)) if (k !== 'stored_name' && k !== 'stored_intervention_names') collectNumbers(v, out, /(?:share|rate)$/i.test(k), names)
   }
   return out
 }

@@ -85,6 +85,8 @@ describe('stored text reaches the model only in marked fields (I2)', () => {
     expect(plain.filter((t) => t.includes(PLANTED) || t.includes(title))).toEqual([])
     // Menu names too; words like "Coaching" are ordinary, so the whole name of a two-word type is the check.
     expect(plain.filter((t) => t.includes('Weekly one-on-ones'))).toEqual([])
+    // list_teams repeats in every later round, so its entries stay plain names under the one marked key.
+    expect(results[0].teams.flatMap((t: { stored_intervention_names: unknown[] }) => t.stored_intervention_names).every((n: unknown) => typeof n === 'string')).toBe(true)
     // Type and name are split, and the rule travels with the prompt.
     expect(results[2].assessments[0]).toMatchObject({ kind: 'Other', stored_name: PLANTED })
     expect(results[2].assessments[0]).not.toHaveProperty('intervention')

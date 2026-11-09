@@ -51,8 +51,9 @@ describe('an overlapping entry’s name reaches the model only in a marked field
 
 describe('collectNumbers and stored names (I2)', () => {
   it('skips a marked name, and leaves library text and every other number', () => {
-    const out = collectNumbers({ stored_name: 'Plan 8743', stored_body: 'Takes 45 minutes', change: 1.5 })
+    const out = collectNumbers({ stored_name: 'Plan 8743', stored_intervention_names: ['Plan 2231'], stored_body: 'Takes 45 minutes', change: 1.5 })
     expect(out.has(8743)).toBe(false)
+    expect(out.has(2231)).toBe(false)
     expect(out.has(45)).toBe(true)
     expect(out.has(1.5)).toBe(true)
   })

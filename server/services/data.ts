@@ -9,6 +9,9 @@ import { Engine } from '../analysis/engine'
 import type { RawData } from '../analysis/types'
 import type { Db } from '../db'
 
+/** A confirmed Loopy card's write met a reset or new quarter that landed after its claim (contract section A). */
+export class EpochMoved extends Error {}
+
 export class DataService {
   /**
    * Engines by data revision and quarter ('' for the current data), held as promises: requests at the same time share one
@@ -22,9 +25,15 @@ export class DataService {
     return this.db.appState.findUniqueOrThrow({ where: { id: 1 } })
   }
 
-  /** Pass the transaction's client when the change is written in one, so the two commit or roll back together. */
-  async bump(db: Pick<Db, 'appState'> = this.db) {
-    await db.appState.update({ where: { id: 1 }, data: { dataRevision: { increment: 1 } } })
+  /**
+   * Pass the transaction's client when the change is written in one, so the two commit or roll back together. A confirmed
+   * Loopy card passes the epoch it claimed under: a reset or a new quarter since then throws, which rolls the change back.
+   */
+  async bump(db: Pick<Db, 'appState'> = this.db, epoch?: number) {
+    const data = { dataRevision: { increment: 1 } }
+    if (epoch === undefined) return void (await db.appState.update({ where: { id: 1 }, data }))
+    const { count } = await db.appState.updateMany({ where: { id: 1, actionEpoch: epoch }, data })
+    if (!count) throw new EpochMoved()
   }
 
   async raw(throughQuarter?: string): Promise<RawData> {

@@ -44,7 +44,16 @@ const C = 'Did weekly one-on-ones reduce turnover on Team C?'
 const VIEW: AskerView = { teamIds: new Set(['C', 'G']), unitNames: new Set(['Ashford Center']), summaries: false }
 const OFF = { pauseVerdicts: false, limitToDescriptions: false }
 
+const RESULT_LABELS = ['Answer', 'State', 'Label', 'Tier']
+const proposal = (targetTeams: string[]): NonNullable<StoredAnswer['proposal']> => ({ actionId: 'a1', kind: 'check-in.record', targetTeams, preview: { title: 'A card', question: 'A card?', form: null, rows: RESULT_LABELS.map((label) => ({ label, before: 'x', after: 'y' })), notes: [] } })
+
 describe('visibleTurn', () => {
+  it('reads a card’s target teams, which no words in the turn may name, and leaves an answer stored before cards alone', () => {
+    expect(visibleTurn('Record it.', answer({ proposal: proposal(['C']) }), VIEW)).toBe(true)
+    expect(visibleTurn('Record it.', answer({ proposal: proposal(['C', 'K']) }), VIEW)).toBe(false)
+    expect(visibleTurn('Record it.', answer(), VIEW)).toBe(true)
+  })
+
   it('shows a turn whose results are all for the active role’s teams', () => {
     expect(visibleTurn(C, answer({ answerType: 'verdict', verdicts: [card('IL-1042')] }), VIEW)).toBe(true)
   })
@@ -205,6 +214,15 @@ describe('rechecked', () => {
 
 describe('withModes', () => {
   const verdict = answer({ answerType: 'verdict', explanation: "Team C's result is Meaningful improvement.", verdicts: [card('IL-1042')] })
+
+  it('takes a card’s state, label and tier rows out under either mode, and adds nothing to an answer stored before cards', () => {
+    const stored = answer({ proposal: proposal(['C']) })
+    const labels = (modes: typeof OFF) => withModes(stored, modes).proposal!.preview.rows.map((r) => r.label)
+    expect(labels(OFF)).toEqual(RESULT_LABELS)
+    expect(labels({ ...OFF, pauseVerdicts: true })).toEqual(['Answer'])
+    expect(labels({ ...OFF, limitToDescriptions: true })).toEqual(['Answer'])
+    expect(withModes(answer(), { ...OFF, pauseVerdicts: true })).not.toHaveProperty('proposal')
+  })
 
   it('returns the stored answer unchanged when no reviewer mode is on', () => {
     expect(withModes(verdict, OFF)).toBe(verdict)

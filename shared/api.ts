@@ -79,6 +79,8 @@ export interface CheckInRowDto {
   recordedDate: string | null
   response: string | null
   late: boolean
+  /** Whether an answer recorded today would be marked late (F6). The rule is server-only, so a row says so before saving. */
+  lateIfNow: boolean
   overdue: boolean
   intervention: { id: string; typeLabel: string; teamId: string; teamName: string; status: string }
 }
@@ -86,6 +88,8 @@ export interface CheckInRowDto {
 export interface CheckInsDto {
   currentDate: string
   reviewQuestions: string[]
+  /** Q15b: Loopy shows this role the answer buttons; otherwise a link to the Check-ins page. */
+  answerInLoopy: boolean
   due: CheckInRowDto[]
   /** The newest 40 check-ins recorded on the user's teams, newest first. */
   history: CheckInRowDto[]
@@ -182,6 +186,19 @@ export interface AnswerDto {
   flagged?: boolean
   /** A flagged answer's review, once a reviewer has made it: the outcome and the reviewer's note to the asker (FR-22). */
   review?: { status: ReviewOutcome; note: string | null } | null
+  /** The change this answer offers as a card (F2). Absent on every answer stored before cards existed. */
+  proposal?: AnswerProposal | null
+}
+
+/** A card stored with its answer; only its id can act, and Confirm looks the row up by owner on the server. */
+export interface AnswerProposal {
+  actionId: string
+  kind: string
+  /** Team ids the change touches: a reopened turn shows only to a role that still covers all of them (visibleTurn). */
+  targetTeams: string[]
+  preview: ActionPreview
+  /** How the card ended, sent only with a reopened conversation: such a card is inert (F18) and shows this instead of buttons. */
+  outcome?: { status: ActionStatus; message: string | null }
 }
 
 /** What a reviewer decided about an answer (FR-23). */
@@ -311,6 +328,10 @@ export interface DataGuideDto {
 export type ActionStatus = 'pending' | 'running' | 'done' | 'failed' | 'unknown' | 'cancelled' | 'expired' | 'undoing' | 'undone'
 export interface ActionPreview {
   title: string
+  /** The question the card asks, which names its group (F18). */
+  question: string
+  /** The page where the same change can be made by hand, or null where no form exists (Q4a). */
+  form: string | null
   rows: { label: string; before: string | null; after: string | null }[]
   notes: string[]
 }

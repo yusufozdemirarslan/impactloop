@@ -5,6 +5,7 @@ import { Router, type Response } from 'express'
 import { quarterById } from '../../shared/calendar'
 import { addDays } from '../../shared/dates'
 import { OUTCOMES, REVIEW_QUESTIONS, SYNTHETIC_NOTICE, isItem, type MeasureId } from '../../shared/domain'
+import type { CheckInsDto } from '../../shared/api'
 import type { Assessment, InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
 import { requireRole } from '../auth'
@@ -62,15 +63,56 @@ export const refuse = (status: number, error: string, extra?: Omit<Refused['body
 /** What a dry run returns right before the first write: the values the write would change, as they stand and as it would leave them. */
 export type Planned = { ok: true; status: 200; body: null; plan: { before: Record<string, unknown>; after: Record<string, unknown> }; about?: PlanAbout }
 /** What a confirmation card needs to name: the record, the teams it touches and a code-built title. */
-export type PlanAbout = { target: string; teams: string[]; title: string }
+export type PlanAbout = { target: string; teams: string[]; title: string; form?: string; notes?: string[] }
 export const planned = (before: Record<string, unknown>, after: Record<string, unknown>, about?: PlanAbout): Planned => ({ ok: true, status: 200, body: null, plan: { before, after }, ...(about ? { about } : {}) })
 
 /**
  * Options of a write service. `dryRun` runs every check and writes nothing. `committed` runs right after the transaction
  * commits, before audit, notices or engine reads; every success fires it, a correction with nothing to change at once,
- * with null. `from` holds the values the write must still find.
+ * with null. `from` holds the values the write must still find. `epoch` is the one a Loopy card was claimed under.
  */
-export type WriteOpts<Undo, From = never> = { dryRun?: true; committed?: (undo: Undo) => Promise<void>; from?: From }
+export type WriteOpts<Undo, From = never> = { dryRun?: true; committed?: (undo: Undo) => Promise<void>; from?: From; epoch?: number }
+
+/** The check-in rows of the user's teams (F6), which the Check-ins page and Loopy both read live, never from a stored answer. */
+export async function dueCheckIns(s: Services, user: AuthUser): Promise<CheckInsDto> {
+  const engine = await s.data.engine()
+  const scope = await s.scope(user)
+  const rows = interventionList(engine, scope.teamIds)
+  // Same-day check-ins in the order SQLite gave them (its interventionId, number index), which ids follow only until a
+  // corrected schedule re-creates check-ins; the history keeps this order through its stable sort.
+  const db = await s.db.checkIn.findMany({ where: { interventionId: { in: rows.map((x) => x.id) } }, orderBy: [{ dueDate: 'asc' }, { interventionId: 'asc' }, { number: 'asc' }] })
+  const byIv = new Map(rows.map((x) => [x.id, x]))
+  const dto = (c: (typeof db)[number]) => {
+    const iv = byIv.get(c.interventionId)!
+    const recorded = c.recordedDate && c.recordedDate <= engine.currentDate
+    return {
+      id: c.id,
+      number: c.number,
+      dueDate: c.dueDate,
+      recordedDate: recorded ? c.recordedDate : null,
+      response: recorded ? c.response : null,
+      late: !!recorded && isLate(c.dueDate, c.recordedDate!, c.recordedById !== null),
+      lateIfNow: !recorded && isLate(c.dueDate, engine.currentDate, true),
+      overdue: !recorded && iv.checkInsOpen && c.dueDate < engine.currentDate,
+      intervention: { id: iv.id, typeLabel: iv.typeLabel, teamId: iv.teamId, teamName: iv.teamName, status: iv.status },
+    }
+  }
+  const active = db.filter((c) => byIv.get(c.interventionId)!.checkInsOpen)
+  const recordedAll = db.filter((c) => c.recordedDate && c.recordedDate <= engine.currentDate)
+  return {
+    currentDate: engine.currentDate,
+    reviewQuestions: REVIEW_QUESTIONS,
+    // Q15b: a check-in is the team's own review, so Loopy offers managers the answers and HR business partners a link.
+    answerInLoopy: user.role === 'manager',
+    due: active.filter((c) => !(c.recordedDate && c.recordedDate <= engine.currentDate) && c.dueDate <= addDays(engine.currentDate, 14)).map(dto),
+    history: recordedAll
+      .sort((a, b) => b.recordedDate!.localeCompare(a.recordedDate!))
+      .slice(0, 40)
+      .map(dto),
+    // Every check-in recorded on the user's teams: the history holds only the newest 40, and its note gives the total (log-2).
+    historyTotal: recordedAll.length,
+  }
+}
 
 /** Loads an intervention the user may see, or refuses 404/403. */
 export async function findScopedIntervention(s: Services, user: AuthUser, id: string) {
@@ -253,42 +295,7 @@ export function readRoutes(s: Services) {
     res.json(await interventionDetail(s, await s.data.engine(), iv.id))
   })
 
-  r.get('/check-ins', work, async (req, res) => {
-    const engine = await s.data.engine()
-    const scope = await s.scope(userOf(req))
-    const rows = interventionList(engine, scope.teamIds)
-    // Same-day check-ins in the order SQLite gave them (its interventionId, number index), which ids follow only until a
-    // corrected schedule re-creates check-ins; the history keeps this order through its stable sort.
-    const db = await s.db.checkIn.findMany({ where: { interventionId: { in: rows.map((x) => x.id) } }, orderBy: [{ dueDate: 'asc' }, { interventionId: 'asc' }, { number: 'asc' }] })
-    const byIv = new Map(rows.map((x) => [x.id, x]))
-    const dto = (c: (typeof db)[number]) => {
-      const iv = byIv.get(c.interventionId)!
-      const recorded = c.recordedDate && c.recordedDate <= engine.currentDate
-      return {
-        id: c.id,
-        number: c.number,
-        dueDate: c.dueDate,
-        recordedDate: recorded ? c.recordedDate : null,
-        response: recorded ? c.response : null,
-        late: !!recorded && isLate(c.dueDate, c.recordedDate!, c.recordedById !== null),
-        overdue: !recorded && iv.checkInsOpen && c.dueDate < engine.currentDate,
-        intervention: { id: iv.id, typeLabel: iv.typeLabel, teamId: iv.teamId, teamName: iv.teamName, status: iv.status },
-      }
-    }
-    const active = db.filter((c) => byIv.get(c.interventionId)!.checkInsOpen)
-    const recordedAll = db.filter((c) => c.recordedDate && c.recordedDate <= engine.currentDate)
-    res.json({
-      currentDate: engine.currentDate,
-      reviewQuestions: REVIEW_QUESTIONS,
-      due: active.filter((c) => !(c.recordedDate && c.recordedDate <= engine.currentDate) && c.dueDate <= addDays(engine.currentDate, 14)).map(dto),
-      history: recordedAll
-        .sort((a, b) => b.recordedDate!.localeCompare(a.recordedDate!))
-        .slice(0, 40)
-        .map(dto),
-      // Every check-in recorded on the user's teams: the history holds only the newest 40, and its note gives the total (log-2).
-      historyTotal: recordedAll.length,
-    })
-  })
+  r.get('/check-ins', work, async (req, res) => void res.json(await dueCheckIns(s, userOf(req))))
 
   r.get('/playbook', requireRole('hrbp', 'manager', 'reviewer'), async (req, res) => {
     const engine = await s.data.engine()

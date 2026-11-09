@@ -37,7 +37,7 @@ export default function InterventionDetailPage() {
 }
 
 function InterventionLoader({ id }: { id: string }) {
-  const state = useApi<InterventionDetailDto>(`/interventions/${encodeURIComponent(id)}`)
+  const state = useApi<InterventionDetailDto>(`/interventions/${encodeURIComponent(id)}`, { live: true })
   // R-11: one verdict view per opened page, once it has loaded; the server looks up what it showed and keeps no id.
   useTrack(state.data ? { event: 'verdict_viewed', source: 'detail', interventionId: state.data.intervention.id } : null)
   // An id that does not exist, or one outside the scope, gets Page not found or Not available, as the server answers its
@@ -499,9 +499,11 @@ function HistoryList({ history }: { history: HistoryEntry[] }) {
 /** The message for a correction that changes nothing (UX-06). */
 const NOTHING_TO_SAVE = 'Nothing to save yet: change at least one field.'
 
-function CorrectForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: () => void; onCancel: () => void }) {
+function CorrectForm({ iv: latest, onDone, onCancel }: { iv: ShownIntervention; onDone: () => void; onCancel: () => void }) {
   const { meta } = useAuth()
   const toast = useToast()
+  // As it opened: a background reload (F11) must not change what counts as edited or what the stale guard sends (I1).
+  const iv = useRef(latest).current
   const [focusItem, setFocusItem] = useState<string>(iv.focusItem)
   const [outcome, setOutcome] = useState<string>(iv.outcome)
   const [startDate, setStartDate] = useState(iv.startDate)

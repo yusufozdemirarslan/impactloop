@@ -25,7 +25,7 @@ const VIEWS: { value: View; label: string; empty: { title: string; text: string 
 ]
 
 export default function InterventionsPage() {
-  const state = useApi<InterventionsDto>('/interventions')
+  const state = useApi<InterventionsDto>('/interventions', { live: true })
   return (
     <Loadable state={state} skeleton label="Loading interventions">
       {(d) => <InterventionsView rows={d.interventions} />}

@@ -1,6 +1,6 @@
 // Pending actions (contract section A, F5, F4's registry, F12): a change Loopy offers is stored on the server and only a
 // Confirm click runs it, once, as its owner. The state machine, its races, its failures, and the audit entry each step writes.
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { ACTION_TEXT } from '../../server/agent/pending'
@@ -103,7 +103,7 @@ const fakeKind = (over: Partial<ActionKind> = {}): ActionKind => ({
   fromTap: true,
   input: z.object({ n: z.number() }),
   validate: async (_s, _u, p) => planned({ x: p.n }, { x: p.n + 1 }, { target: `fake:${p.n}`, teams: ['C'], title: 'A fake change' }),
-  preview: (plan) => ({ title: plan.about!.title, rows: [{ label: 'X', before: String(plan.plan.before.x), after: String(plan.plan.after.x) }], notes: [] }),
+  preview: (plan) => ({ title: plan.about!.title, question: 'Change it?', form: null, rows: [{ label: 'X', before: String(plan.plan.before.x), after: String(plan.plan.after.x) }], notes: [] }),
   execute: async (_s, _u, _p, { committed }) => {
     await committed(null)
     return { ok: true, status: 200, body: { message: 'Fake saved.' } }
@@ -123,7 +123,7 @@ describe('creating a card', () => {
     const before = await revision()
     const id = take()
     const a = await card(me, id)
-    expect(a).toEqual({ id: expect.any(String), kind: 'check-in.record', status: 'pending', preview: { title: expect.stringMatching(/^Check-in \d+ for IL-\d+ on /), rows: [{ label: 'Answer', before: 'Not recorded', after: 'Done as planned' }], notes: [] }, createdAt: expect.any(String), expiresAt: expect.any(String), decidedAt: null, undoneAt: null, canUndo: false })
+    expect(a).toEqual({ id: expect.any(String), kind: 'check-in.record', status: 'pending', preview: { title: expect.stringMatching(/^Check-in \d+ for IL-\d+ on /), question: 'Record this check-in?', form: expect.stringContaining('/check-ins?intervention=IL-'), rows: [{ label: 'Answer', before: 'Not recorded', after: 'Done as planned' }], notes: expect.any(Array) }, createdAt: expect.any(String), expiresAt: expect.any(String), decidedAt: null, undoneAt: null, canUndo: false })
     const r = await row(a.id)
     expect(r.sessionHash).toBe(createHash('sha256').update(sidOf(me)).digest('hex'))
     expect(r).toMatchObject({ activeRole: 'hrbp', source: 'rules', status: 'pending', kind: 'check-in.record', target: `check-in:${id}`, payload: { checkInId: id, response: 'Done as planned' } })
@@ -422,7 +422,7 @@ describe('Confirm', () => {
     const a = await card(me, id)
     const before = await revision()
     // The bump comes after the check-in write in the same transaction, so this proves the write rolls back with it.
-    failOnce('AppState', 'update', () => true, dbError('P2002'))
+    failOnce('AppState', 'updateMany', () => true, dbError('P2002'))
     const r = await confirm(me, a.id)
     expect(r.status).toBe(500)
     expect(r.json).toEqual({ error: ACTION_TEXT.failed, code: 'ACTION_FAILED' })
@@ -435,7 +435,7 @@ describe('Confirm', () => {
   it('a throw it cannot place marks the card unknown, and it is never run again', async () => {
     const id = take()
     const a = await card(me, id)
-    failOnce('AppState', 'update', () => true, new Error('Connection terminated unexpectedly'))
+    failOnce('AppState', 'updateMany', () => true, new Error('Connection terminated unexpectedly'))
     const r = await confirm(me, a.id)
     expect(r.status).toBe(500)
     expect(r.json).toEqual({ error: 'May have saved. Open the record to check.', code: 'ACTION_UNKNOWN' })
@@ -449,7 +449,7 @@ describe('Confirm', () => {
   it.each(['P2024', 'P2028'])('a timeout (%s) can come after a commit, so the card reads unknown', async (code) => {
     const id = take()
     const a = await card(me, id)
-    failOnce('AppState', 'update', () => true, dbError(code))
+    failOnce('AppState', 'updateMany', () => true, dbError(code))
     const r = await confirm(me, a.id)
     expect(r.status).toBe(500)
     expect(r.json.code).toBe('ACTION_UNKNOWN')
@@ -765,7 +765,7 @@ describe('Undo', () => {
 
   it('a throw before commit puts the card back and leaves the answer', async () => {
     const { id, checkInId } = await doneCard(me)
-    failOnce('AppState', 'update', () => true, dbError('P2002'))
+    failOnce('AppState', 'updateMany', () => true, dbError('P2002'))
     const r = await undo(me, id)
     expect(r.status).toBe(500)
     expect(r.json.code).toBe('ACTION_FAILED')
@@ -776,7 +776,7 @@ describe('Undo', () => {
 
   it('a throw it cannot place reads unknown and is not offered again', async () => {
     const { id } = await doneCard(me)
-    failOnce('AppState', 'update', () => true, new Error('Connection terminated unexpectedly'))
+    failOnce('AppState', 'updateMany', () => true, new Error('Connection terminated unexpectedly'))
     const r = await undo(me, id)
     expect(r.status).toBe(500)
     expect(r.json.code).toBe('ACTION_UNKNOWN')
@@ -815,6 +815,66 @@ describe('Undo', () => {
   })
 })
 
+describe('what the card shows (F18, F6)', () => {
+  it('asks its question, links its form, and says when recording now will be marked late', async () => {
+    const me = await session()
+    const due = (await me.get('/api/check-ins')).json.due as { id: number; lateIfNow: boolean; intervention: { id: string } }[]
+    const open = await app.db.checkIn.findMany({ where: { id: { in: due.map((c) => c.id) }, intervention: { stoppedDate: null } }, select: { id: true } })
+    for (const lateIfNow of [true, false]) {
+      const row = due.find((c) => c.lateIfNow === lateIfNow && open.some((o) => o.id === c.id))
+      expect(row, `a free row with lateIfNow ${lateIfNow}`).toBeTruthy()
+      const a = await card(me, row!.id)
+      const preview = a.preview as { question: string; form: string; notes: string[] }
+      expect(preview.question).toBe('Record this check-in?')
+      expect(preview.form).toBe(`/check-ins?intervention=${row!.intervention.id}`)
+      expect(preview.notes).toEqual(lateIfNow ? ['Recorded now, it counts and is marked late: it is more than 7 days past due.'] : [])
+      await cancel(me, a.id)
+    }
+  })
+})
+
+describe('a card reopened with its conversation (F18)', () => {
+  /** A stored turn carrying the card, as slice SM will write it. */
+  async function storedTurn(owner: Client, actionId: string) {
+    const conversationId = randomUUID()
+    const { user } = (await owner.get('/api/auth/me')).json as { user: { id: number } }
+    const answer = JSON.stringify({ answerType: 'general', restatement: null, explanation: 'Here is a card.', checkStatus: 'passed', proposal: { actionId, kind: 'check-in.record', targetTeams: ['C'], preview: { title: 'A card', question: 'A card?', form: null, rows: [], notes: [] } } })
+    await app.db.agentQuery.create({ data: { userId: user.id, conversationId, question: 'Record it?', answerType: 'general', answer, model: 'fake-model', toolsCalled: '[]', latencyMs: 1, cacheKey: `card-${conversationId}`, checkStatus: 'passed' } })
+    return conversationId
+  }
+  const reopened = async (c: Client, conversationId: string) => (await c.get(`/api/ask/history?conversationId=${conversationId}`)).json.turns[0].proposal as { outcome: { status: string; message: string | null } }
+
+  it('says how a confirmed card ended, in a later session of the same account too', async () => {
+    const me = await session()
+    const checkInId = take()
+    const a = await card(me, checkInId)
+    expect((await confirm(me, a.id)).status).toBe(200)
+    const id = await storedTurn(me, a.id)
+    expect((await reopened(me, id)).outcome).toEqual({ status: 'done', message: expect.stringMatching(/^Recorded/) })
+    expect((await reopened(await session(), id)).outcome.status).toBe('done')
+    // Undone, it can serve the tests after this one.
+    expect((await undo(me, a.id)).status).toBe(200)
+    expect((await reopened(me, id)).outcome.status).toBe('undone')
+    free.push(checkInId)
+  })
+
+  it('reads a card past its time as expired, and one whose row is gone too', async () => {
+    const me = await session()
+    const a = await card(me, free[0])
+    await app.db.pendingAction.update({ where: { id: a.id }, data: { expiresAt: new Date(Date.now() - 1000) } })
+    expect((await reopened(me, await storedTurn(me, a.id))).outcome).toEqual({ status: 'expired', message: null })
+    expect((await reopened(me, await storedTurn(me, randomUUID()))).outcome).toEqual({ status: 'expired', message: null })
+  })
+
+  it("is never another account's outcome", async () => {
+    const me = await session()
+    const a = await card(me, free[0])
+    const theirs = await storedTurn(manager, a.id)
+    expect((await reopened(manager, theirs)).outcome.status).toBe('expired')
+  })
+})
+
+
 describe('the list', () => {
   it('shows this session’s cards with a whitelisted shape, and hides any whose team left the current scope', async () => {
     const me = await session()
@@ -826,6 +886,23 @@ describe('the list', () => {
     await app.db.pendingAction.update({ where: { id: a.id }, data: { targetTeams: ['C', 'NOT-IN-SCOPE'] } })
     expect((await list(me)).map((x) => x.id)).not.toContain(a.id)
   })
+
+  it('takes a stored card’s state, label and tier rows out while a reviewer mode is on', async () => {
+    const me = await session()
+    const a = await card(me, take())
+    const rows = ['Answer', 'State', 'Label', 'Tier'].map((label) => ({ label, before: 'x', after: 'y' }))
+    await app.db.pendingAction.update({ where: { id: a.id }, data: { preview: { title: 'A card', rows, notes: [] } } })
+    const labels = async () => ((await shown(me, a.id)) as unknown as { preview: { rows: { label: string }[] } }).preview.rows.map((r) => r.label)
+    expect(await labels()).toEqual(['Answer', 'State', 'Label', 'Tier'])
+    try {
+      await app.db.appState.update({ where: { id: 1 }, data: { pauseVerdicts: true } })
+      expect(await labels()).toEqual(['Answer'])
+      await app.db.appState.update({ where: { id: 1 }, data: { pauseVerdicts: false, limitToDescriptions: true } })
+      expect(await labels()).toEqual(['Answer'])
+    } finally {
+      await app.db.appState.update({ where: { id: 1 }, data: { pauseVerdicts: false, limitToDescriptions: false } })
+    }
+  })
 })
 
 describe('a reset or a new quarter (the epoch)', () => {
@@ -833,7 +910,7 @@ describe('a reset or a new quarter (the epoch)', () => {
   let me: Client
   let admin: Client
   beforeAll(async () => {
-    second = await startApp()
+    second = await startApp({ wrapDb })
     me = await second.as(EMAIL.hrbp)
     admin = await second.as(EMAIL.admin)
   })
@@ -879,5 +956,64 @@ describe('a reset or a new quarter (the epoch)', () => {
     const cards = await pendingAndDone()
     expect((await admin.post('/api/admin/quarters/next')).status).toBe(200)
     await expectVoid(cards)
+  })
+
+  const appState = () => second.db.appState.findUniqueOrThrow({ where: { id: 1 } })
+  const checkInRow = (id: number) => second.db.checkIn.findUniqueOrThrow({ where: { id } })
+  const resetDemo = async () => expect((await admin.post('/api/admin/reset', { confirm: 'RESET' })).status).toBe(200)
+  const nextQuarter = async () => expect((await admin.post('/api/admin/quarters/next')).status).toBe(200)
+  /** Lands a reset or new quarter at the service's write: inside its transaction, before it has locked any row. */
+  const landAtWrite = (checkInId: number, land: () => Promise<unknown>) => {
+    const landed = { done: false, revision: -1 }
+    hook = async (m, o, args) => {
+      if (m !== 'CheckIn' || o !== 'updateMany' || args.where?.id !== checkInId) return
+      hook = null
+      await land()
+      landed.revision = (await appState()).dataRevision
+      landed.done = true
+    }
+    return landed
+  }
+  async function expectNotExecuted(cardId: string, checkInId: number, landed: { done: boolean; revision: number }, r: { status: number; text: string; json: any }) {
+    expect(landed.done).toBe(true)
+    expect(r.status, r.text).toBe(409)
+    expect(r.json).toMatchObject({ code: 'ACTION_CHANGED', error: ACTION_TEXT.changed, nextStep: expect.any(String) })
+    expect(await cardRow(cardId)).toMatchObject({ status: 'failed', result: { message: ACTION_TEXT.changed } })
+    expect((await appState()).dataRevision).toBe(landed.revision)
+    // Zero either way: a reset's new rows have new ids, so the card's id is gone.
+    expect(await second.db.checkIn.count({ where: { id: checkInId, recordedDate: { not: null } } })).toBe(0)
+  }
+
+  it('a new quarter landing between Confirm’s claim and the write executes nothing', async () => {
+    await resetDemo()
+    const [one] = await due()
+    const id = await postCard(one.id)
+    const landed = landAtWrite(one.id, nextQuarter)
+    await expectNotExecuted(id, one.id, landed, await me.post(`/api/ask/actions/${id}/confirm`))
+  })
+
+  it('a reset landing between Confirm’s claim and the write executes nothing', async () => {
+    await resetDemo()
+    const [one] = await due()
+    const id = await postCard(one.id)
+    const landed = landAtWrite(one.id, resetDemo)
+    await expectNotExecuted(id, one.id, landed, await me.post(`/api/ask/actions/${id}/confirm`))
+  })
+
+  it('a new quarter landing between Undo’s claim and the write takes nothing back, and the card stays done', async () => {
+    await resetDemo()
+    const [one] = await due()
+    const id = await postCard(one.id)
+    expect((await me.post(`/api/ask/actions/${id}/confirm`)).status).toBe(200)
+    const saved = await checkInRow(one.id)
+    const changes = await second.db.interventionChange.count()
+    const landed = landAtWrite(one.id, nextQuarter)
+    const r = await me.post(`/api/ask/actions/${id}/undo`)
+    expect(landed.done).toBe(true)
+    expect(r.status, r.text).toBe(409)
+    expect(r.json.code).toBe('ACTION_CHANGED')
+    expect(await cardRow(id)).toMatchObject({ status: 'done', undoneAt: null })
+    expect(await checkInRow(one.id)).toMatchObject({ recordedDate: saved.recordedDate, response: saved.response, recordedById: saved.recordedById })
+    expect(await second.db.interventionChange.count()).toBe(changes)
   })
 })

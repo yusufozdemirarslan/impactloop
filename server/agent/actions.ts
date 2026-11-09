@@ -28,8 +28,9 @@ export interface ActionKind {
   /** The service in dryRun: every check it makes, and the plan, with no write. `payload` passed `input` at creation. */
   validate(s: Services, user: AuthUser, payload: any): Promise<Refused | Planned>
   preview(plan: Planned, payload: any): ActionPreview
-  execute(s: Services, user: AuthUser, payload: any, opts: { from: ActionPreview['rows']; committed: Committed }): Promise<ServiceResult>
-  undo?(s: Services, user: AuthUser, action: { payload: any; undo: any }, opts: { committed: Committed }): Promise<ServiceResult>
+  /** `epoch` goes to the service, whose write then lands only under the epoch the card was claimed in. */
+  execute(s: Services, user: AuthUser, payload: any, opts: { from: ActionPreview['rows']; committed: Committed; epoch: number }): Promise<ServiceResult>
+  undo?(s: Services, user: AuthUser, action: { payload: any; undo: any }, opts: { committed: Committed; epoch: number }): Promise<ServiceResult>
   /** Where a refusal sends the person next (F19). */
   nextStep: string
   /** R-11 events, always with source 'loopy'. */
@@ -48,9 +49,9 @@ export const ACTIONS = new Map<string, ActionKind>([
       input: z.object({ checkInId: z.number().int(), response: z.enum(CHECK_IN_RESPONSES) }).strict(),
       validate: (s, user, p) => recordCheckIn(s, user, p.checkInId, { response: p.response }, { dryRun: true }) as Promise<Refused | Planned>,
       // A check-in this far is open, so the screen shows it as not recorded (a date ahead of the app's clock reads as open).
-      preview: (plan, p) => ({ title: plan.about!.title, rows: [{ label: 'Answer', before: 'Not recorded', after: p.response }], notes: [] }),
-      execute: (s, user, p, { committed }) => recordCheckIn(s, user, p.checkInId, { response: p.response }, { committed }),
-      undo: (s, user, a, { committed }) => undoCheckIn(s, user, a.undo.id, { from: { response: a.payload.response, recordedById: a.undo.recordedById }, committed }),
+      preview: (plan, p) => ({ title: plan.about!.title, question: 'Record this check-in?', form: plan.about!.form ?? null, rows: [{ label: 'Answer', before: 'Not recorded', after: p.response }], notes: plan.about!.notes ?? [] }),
+      execute: (s, user, p, { committed, epoch }) => recordCheckIn(s, user, p.checkInId, { response: p.response }, { committed, epoch }),
+      undo: (s, user, a, { committed, epoch }) => undoCheckIn(s, user, a.undo.id, { from: { response: a.payload.response, recordedById: a.undo.recordedById }, committed, epoch }),
       nextStep: 'Open the check-in to see it as it is now.',
       metricDone: (p, body) => ['checkin_recorded', { response: p.response, late: body.late as boolean, device: null, source: 'loopy' }],
       metricUndone: (p) => ['checkin_undone', { response: p.response, device: null, source: 'loopy' }],

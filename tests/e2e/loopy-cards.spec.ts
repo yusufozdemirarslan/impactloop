@@ -1,0 +1,637 @@
+// Loopy's cards (F2, F18, F19, F11, F6, A1): a tap makes a card and only Confirm records the one check-in. No live model:
+// each question is answered with a built answer, and the cards themselves run against the real server. Each test undoes
+// what it records, so the check-in rows stay open for the specs after it.
+import { randomUUID } from 'node:crypto'
+import AxeBuilder from '@axe-core/playwright'
+import type { Page } from '@playwright/test'
+import type { CheckInRowDto, PendingActionDto } from '../../shared/api'
+import { E2E_DATABASE_URL } from '../../scripts/test-databases'
+import { allowed, expect, signIn, signOut, test } from './fixtures'
+import { askQuestion } from './helpers'
+
+const QUESTION = 'Was this carried out?'
+const NOTE = 'A check-in was recorded after this answer. Ask again for the current result.'
+/** The server's sentence once saved, and not the card's "Recorded now, ..." note about lateness. */
+const RECEIPT = /^Recorded( on time)?: /
+const widget = (page: Page) => page.getByRole('dialog', { name: 'Loopy', exact: true })
+const answersOf = (page: Page) => widget(page).getByRole('group', { name: /^Record the check-in due / })
+const cardOf = (page: Page) => widget(page).getByRole('group', { name: 'Record this check-in?', exact: true })
+const confirmOf = (page: Page) => cardOf(page).getByRole('button', { name: /^Confirm: Check-in \d+ for IL-\d+ on / })
+const cancelOf = (page: Page) => cardOf(page).getByRole('button', { name: /^Cancel: Check-in \d+ for IL-\d+ on / })
+const undoOf = (page: Page) => cardOf(page).getByRole('button', { name: /^Undo: Check-in \d+ for IL-\d+ on / })
+const dueRows = async (page: Page) => (await (await page.request.get('/api/check-ins')).json()).due as CheckInRowDto[]
+const isOpen = async (page: Page, id: number) => (await dueRows(page)).some((r) => r.id === id)
+/** The three answers of the row under test, wherever they show. */
+const answersOfRow = async (page: Page) => widget(page).getByRole('group', { name: `Record the check-in due ${await formatted(row)} for ${row.intervention.typeLabel}, ${row.intervention.teamName}` })
+const lastAnswer = (page: Page) => widget(page).getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
+
+let row: CheckInRowDto
+let answerId = 900_000
+
+/** The first open check-in of the signed-in account, and an answer showing it as completion unknown, served for every question. */
+async function serveAnswer(page: Page, over: Record<string, unknown> = {}) {
+  const open = (await dueRows(page)).filter((r) => r.intervention.status !== 'Stopped')
+  row = open[0]
+  const detail = await (await page.request.get(`/api/interventions/${row.intervention.id}`)).json()
+  const { assessment } = detail.intervention
+  const verdict = { interventionId: row.intervention.id, teamId: row.intervention.teamId, teamName: row.intervention.teamName, typeLabel: row.intervention.typeLabel, status: row.intervention.status, assessment: { ...assessment, state: 'completion-unknown', stateLabel: 'Completion unknown', label: undefined, confidence: undefined }, charts: [], discussion: null }
+  const answer = { id: ++answerId, conversationId: randomUUID(), question: QUESTION, answerType: 'completion', verdicts: [verdict], explanation: 'Completion is unknown.', explanationSource: 'rules', restatement: null, clarifyingQuestion: null, notes: [], decline: null, checkStatus: 'passed', fromCache: false, latencyMs: 1, retracted: false, ...over }
+  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: answer }))
+  return answer
+}
+
+/** Asks, then taps an answer on the first row: the card that makes, and its id. */
+async function tapped(page: Page, response = 'Done as planned') {
+  await askQuestion(page, QUESTION)
+  const made = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/ask/actions' && r.request().method() === 'POST')
+  await answersOf(page).first().getByRole('button', { name: response, exact: true }).click()
+  const { action } = (await (await made).json()) as { action: PendingActionDto }
+  await expect(cardOf(page)).toBeVisible()
+  return action
+}
+
+async function inDatabase<T>(work: (db: Awaited<ReturnType<typeof dbOf>>) => Promise<T>) {
+  const db = await dbOf()
+  try {
+    return await work(db)
+  } finally {
+    await db.$disconnect()
+  }
+}
+const dbOf = async () => (await import('../../server/db')).createDb(E2E_DATABASE_URL)
+
+const violations = async (page: Page) => (await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
+
+test.beforeEach(async ({ page }) => {
+  await signIn(page, 'sam')
+})
+// Whatever a failing test left recorded goes back, so the next test finds the row open.
+test.afterEach(async ({ page }) => {
+  if (row && !(await isOpen(page, row.id).catch(() => true))) await page.request.post(`/api/check-ins/${row.id}/undo`, { data: {} }).catch(() => undefined)
+})
+
+test('a tap shows the card and writes nothing until Confirm; Cancel returns to the answers', async ({ page }) => {
+  await serveAnswer(page)
+  const action = await tapped(page)
+  await expect(cardOf(page)).toContainText('Not recorded')
+  await expect(cardOf(page)).toContainText('Done as planned')
+  await expect(cardOf(page).getByRole('link', { name: 'Edit in the form' })).toHaveAttribute('href', `/check-ins?intervention=${row.intervention.id}`)
+  expect(action.status).toBe('pending')
+  expect(await isOpen(page, row.id)).toBe(true)
+
+  await cancelOf(page).click()
+  await expect(answersOf(page).first()).toBeFocused()
+  await expect(cardOf(page)).toHaveCount(0)
+  expect(await isOpen(page, row.id)).toBe(true)
+})
+
+test('Confirm records one check-in and moves focus to the receipt; Undo brings the answers back', async ({ page }) => {
+  await serveAnswer(page)
+  await tapped(page, 'Partly done')
+  await confirmOf(page).click()
+  const receipt = cardOf(page).getByText(RECEIPT)
+  await expect(receipt).toBeVisible()
+  await expect(receipt.locator('xpath=ancestor-or-self::p[1]')).toBeFocused()
+  expect(await isOpen(page, row.id)).toBe(false)
+  await expect(widget(page).getByText('A check-in was recorded after this answer. Ask again for the current result.')).toBeVisible()
+
+  await undoOf(page).click()
+  await expect(answersOf(page).first()).toBeFocused()
+  expect(await isOpen(page, row.id)).toBe(true)
+})
+
+test('an answer asked after a Confirm shows no card for that check-in, takes no focus and carries no note', async ({ page }) => {
+  const answer = await serveAnswer(page)
+  await tapped(page)
+  await confirmOf(page).click()
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
+
+  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: { ...answer, id: ++answerId } }))
+  await widget(page).getByRole('button', { name: 'Ask again', exact: true }).click()
+  await expect(widget(page).getByRole('region', { name: 'Conversation', exact: true }).locator('article')).toHaveCount(2)
+  await expect(lastAnswer(page).getByRole('link', { name: 'Open intervention' })).toBeVisible()
+
+  await expect(cardOf(page)).toHaveCount(1)
+  await expect(confirmOf(page)).toHaveCount(0)
+  await expect(await answersOfRow(page)).toHaveCount(0)
+  await expect(widget(page).getByText(NOTE)).toHaveCount(1)
+  await expect(lastAnswer(page).getByText(NOTE)).toHaveCount(0)
+  await expect(lastAnswer(page).locator('[role="group"]:focus')).toHaveCount(0)
+})
+
+test('a check-in recorded on this visit stays out of later answers even while the list could not reload', async ({ page }) => {
+  const answer = await serveAnswer(page)
+  await tapped(page)
+  await page.route((url) => url.pathname === '/api/check-ins', (route) => route.abort('aborted'))
+  await confirmOf(page).click()
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
+  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: { ...answer, id: ++answerId } }))
+  await widget(page).getByRole('button', { name: 'Ask again', exact: true }).click()
+  await expect(widget(page).getByRole('region', { name: 'Conversation', exact: true }).locator('article')).toHaveCount(2)
+  await expect(lastAnswer(page).getByRole('link', { name: 'Open intervention' })).toBeVisible()
+  await expect(await answersOfRow(page)).toHaveCount(0)
+})
+
+/** Makes the served answer's conversation one that can be left and reopened; the function it gives mounts the card again. */
+async function reopenable(page: Page, answer: Awaited<ReturnType<typeof serveAnswer>>) {
+  await page.route((url) => url.pathname === '/api/ask/conversations', (route) => route.fulfill({ json: { conversations: [{ id: answer.conversationId, title: QUESTION, questions: 1 }] } }))
+  await page.route((url) => url.pathname === '/api/ask/history', (route) => route.fulfill({ json: { conversationId: answer.conversationId, turns: [answer], hidden: 0 } }))
+  return async () => {
+    await widget(page).getByRole('button', { name: 'New conversation' }).click()
+    await expect(cardOf(page)).toHaveCount(0)
+    await widget(page).locator(`a[href="/ask?c=${answer.conversationId}"]`).first().click()
+    await expect(cardOf(page)).toBeVisible()
+  }
+}
+
+test('a card refused at Confirm mounts again as it ended', async ({ page }, info) => {
+  info.annotations.push({ type: 'expect-4xx' })
+  const reopen = await reopenable(page, await serveAnswer(page))
+  await tapped(page)
+  await page.route((url) => url.pathname.endsWith('/confirm'), (route) => route.fulfill({ status: 409, json: { error: 'This record changed after the card was made. Check the new values and ask again.', code: 'ACTION_CHANGED' } }))
+  await confirmOf(page).click()
+  await expect(cardOf(page).getByRole('alert')).toBeVisible()
+  await reopen()
+  await expect(cardOf(page).getByText('This change was not saved.')).toBeVisible()
+  await expect(confirmOf(page)).toHaveCount(0)
+})
+
+test('a card whose time ran out mounts again as expired', async ({ page }) => {
+  const reopen = await reopenable(page, await serveAnswer(page))
+  await page.route(
+    (url) => url.pathname === '/api/ask/actions',
+    async (route) => {
+      if (route.request().method() !== 'POST') return route.continue()
+      const response = await route.fetch()
+      const json = await response.json()
+      json.action.expiresAt = new Date(Date.parse(json.action.createdAt) + 1200).toISOString()
+      await route.fulfill({ response, json })
+    },
+  )
+  await tapped(page)
+  await expect(confirmOf(page)).toHaveCount(0)
+  await reopen()
+  // Not retried: a card that forgot would show Confirm until its 1.2 seconds ran out again.
+  expect(await confirmOf(page).count()).toBe(0)
+  await expect(cardOf(page).locator('p', { hasText: 'This card expired.' }).last()).toBeVisible()
+})
+
+test('a card that mounts again in its conversation keeps its status and does not take focus', async ({ page }) => {
+  const leaveAndReturn = await reopenable(page, await serveAnswer(page))
+
+  await tapped(page)
+  await leaveAndReturn()
+  await expect(confirmOf(page)).toBeVisible()
+  await expect(cardOf(page)).not.toBeFocused()
+
+  await confirmOf(page).click()
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
+  await leaveAndReturn()
+  await expect(cardOf(page).getByText('Done.', { exact: true })).toBeVisible()
+  await expect(confirmOf(page)).toHaveCount(0)
+  await expect(cardOf(page).getByText(/^Card ready/)).toHaveCount(0)
+  await expect(cardOf(page)).not.toBeFocused()
+})
+
+test('Escape in a card means Cancel, and the widget stays open', async ({ page }) => {
+  await serveAnswer(page)
+  await tapped(page)
+  await expect(cardOf(page)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(answersOf(page).first()).toBeFocused()
+  await expect(widget(page)).toBeVisible()
+  expect(await isOpen(page, row.id)).toBe(true)
+})
+
+test('a card past its time refuses Confirm, says so, and offers the answers again', async ({ page }, info) => {
+  info.annotations.push({ type: 'expect-4xx' })
+  await serveAnswer(page)
+  const action = await tapped(page)
+  await inDatabase((db) => db.pendingAction.update({ where: { id: action.id }, data: { expiresAt: new Date(Date.now() - 1000) } }))
+  await confirmOf(page).click()
+  const alert = cardOf(page).getByRole('alert')
+  await expect(alert).toContainText('This card expired.')
+  await expect(alert).toBeFocused()
+  await expect(confirmOf(page)).toHaveCount(0)
+  expect(await isOpen(page, row.id)).toBe(true)
+
+  await widget(page).getByRole('button', { name: /^Choose an answer again/ }).click()
+  await expect(answersOf(page).first()).toBeFocused()
+})
+
+test('a card whose time runs out on screen turns inert without moving focus', async ({ page }) => {
+  await serveAnswer(page)
+  await page.route(
+    (url) => url.pathname === '/api/ask/actions',
+    async (route) => {
+      if (route.request().method() !== 'POST') return route.continue()
+      const response = await route.fetch()
+      const json = await response.json()
+      json.action.expiresAt = new Date(Date.parse(json.action.createdAt) + 1200).toISOString()
+      await route.fulfill({ response, json })
+    },
+  )
+  await tapped(page)
+  await page.getByLabel('Your question').focus()
+  await expect(cardOf(page).locator('p', { hasText: 'This card expired.' }).last()).toBeVisible()
+  await expect(confirmOf(page)).toHaveCount(0)
+  await expect(page.getByLabel('Your question')).toBeFocused()
+})
+
+test('a double click on Confirm sends one request and records one check-in', async ({ page }) => {
+  await serveAnswer(page)
+  await tapped(page)
+  const sent: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/confirm')) sent.push(r.url())
+  })
+  await confirmOf(page).dblclick()
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
+  expect(sent).toHaveLength(1)
+  await undoOf(page).click()
+  await expect(answersOf(page).first()).toBeFocused()
+})
+
+test('two tabs: one check-in tapped in both is recorded once and the other tab says so', async ({ page, context }) => {
+  const answer = await serveAnswer(page)
+  const other = await context.newPage()
+  await other.goto('/app')
+  await other.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: { ...answer, id: answer.id + 1 } }))
+  await tapped(page)
+  await askQuestion(other, QUESTION)
+  await answersOf(other).first().getByRole('button', { name: 'Done as planned', exact: true }).click()
+  await expect(cardOf(other)).toBeVisible()
+
+  await confirmOf(page).click()
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
+  const reloaded = other.waitForResponse((r) => new URL(r.url()).pathname === '/api/check-ins')
+  await confirmOf(other).click()
+  const alert = cardOf(other).getByRole('alert')
+  await expect(alert).toContainText('This check-in is already recorded.')
+  await expect(alert.getByRole('link', { name: 'Open the check-in to see it as it is now.' })).toBeVisible()
+  // The list has already reloaded without the row, so choosing again finds nothing left to answer.
+  await reloaded
+  await cardOf(other).getByRole('button', { name: /^Choose an answer again/ }).click()
+  await expect(await answersOfRow(other)).toHaveCount(0)
+  await undoOf(page).click()
+  await expect(answersOf(page).first()).toBeVisible()
+  await other.close()
+})
+
+test('two tabs on one card: the second sees it was already decided', async ({ page, context }, info) => {
+  info.annotations.push({ type: 'expect-4xx' })
+  await serveAnswer(page)
+  const made = await (await page.request.post('/api/ask/actions', { data: { kind: 'check-in.record', input: { checkInId: row.id, response: 'Not done' } } })).json()
+  const action = made.action as PendingActionDto
+  const fresh = (id: number) => ({ id, conversationId: randomUUID(), question: QUESTION, answerType: 'general', explanation: 'Here is a card.', notes: [], checkStatus: 'passed', fromCache: false, latencyMs: 1, retracted: false, proposal: { actionId: action.id, kind: action.kind, targetTeams: [row.intervention.teamId], preview: action.preview } })
+  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: fresh(++answerId) }))
+  const other = await context.newPage()
+  await other.goto('/app')
+  await other.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: fresh(++answerId) }))
+  await askQuestion(page, QUESTION)
+  await askQuestion(other, QUESTION)
+  await expect(confirmOf(page)).toBeVisible()
+  await expect(confirmOf(other)).toBeVisible()
+
+  await confirmOf(page).click()
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
+  await confirmOf(other).click()
+  await expect(cardOf(other).getByRole('alert')).toContainText('This card was already decided.')
+  await expect(cardOf(other).getByText(RECEIPT)).toBeVisible()
+  await expect(undoOf(other)).toHaveCount(0)
+  await undoOf(page).click()
+  await expect(cardOf(page).getByText(/^Undo/)).toBeVisible()
+  await other.close()
+})
+
+test('a card that arrives in an answer never takes focus, and the polite live region says it is ready', async ({ page }) => {
+  await serveAnswer(page)
+  const action = (await (await page.request.post('/api/ask/actions', { data: { kind: 'check-in.record', input: { checkInId: row.id, response: 'Not done' } } })).json()).action as PendingActionDto
+  await page.unrouteAll()
+  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: { id: ++answerId, conversationId: randomUUID(), question: QUESTION, answerType: 'general', explanation: 'Here is a card.', notes: [], checkStatus: 'passed', fromCache: false, latencyMs: 1, retracted: false, proposal: { actionId: action.id, kind: action.kind, targetTeams: [row.intervention.teamId], preview: action.preview } } }))
+  await page.getByRole('button', { name: /^Open Loopy/ }).click()
+  const box = widget(page).getByLabel('Your question')
+  await box.fill(QUESTION)
+  await box.press('Enter')
+  await expect(cardOf(page)).toBeVisible()
+  await expect(box).toBeFocused()
+  await expect(cardOf(page).getByText(/^Card ready: Record this check-in\?/)).toBeAttached()
+  await cancelOf(page).click()
+  await expect(cardOf(page).locator('p', { hasText: 'Cancelled. Nothing changed.' })).toBeFocused()
+})
+
+test('a card in an answer that could not save still ends in a next step', async ({ page }) => {
+  await serveAnswer(page)
+  const action = (await (await page.request.post('/api/ask/actions', { data: { kind: 'check-in.record', input: { checkInId: row.id, response: 'Not done' } } })).json()).action as PendingActionDto
+  allowed.statuses.add(`500 /api/ask/actions/${action.id}/confirm`)
+  await page.unrouteAll()
+  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: { id: ++answerId, conversationId: randomUUID(), question: QUESTION, answerType: 'general', explanation: 'Here is a card.', notes: [], checkStatus: 'passed', fromCache: false, latencyMs: 1, retracted: false, proposal: { actionId: action.id, kind: action.kind, targetTeams: [row.intervention.teamId], preview: action.preview } } }))
+  await page.route((url) => url.pathname.endsWith('/confirm'), (route) => route.fulfill({ status: 500, json: { error: 'That could not be saved, and nothing changed. Try again.', code: 'ACTION_FAILED' } }))
+  await askQuestion(page, QUESTION)
+  await confirmOf(page).click()
+  const alert = cardOf(page).getByRole('alert')
+  await expect(alert).toContainText('That could not be saved, and nothing changed.')
+  await expect(alert).toContainText('Ask again to get a new one.')
+  await expect(confirmOf(page)).toHaveCount(0)
+})
+
+test('a Confirm that may have saved reloads the rows and pages and offers no second try', async ({ page }) => {
+  await serveAnswer(page)
+  const action = await tapped(page)
+  allowed.statuses.add(`500 /api/ask/actions/${action.id}/confirm`)
+  await page.route((url) => url.pathname.endsWith('/confirm'), (route) => route.fulfill({ status: 500, json: { error: 'May have saved. Open the record to check.', code: 'ACTION_UNKNOWN' } }))
+  const reloaded = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/check-ins')
+  await confirmOf(page).click()
+  await reloaded
+  await expect(cardOf(page).getByText('This change may have saved. Open the record to check.')).toBeVisible()
+  await expect(confirmOf(page)).toHaveCount(0)
+})
+
+test('an Undo that may have saved takes Undo away and reloads the rows and pages', async ({ page }) => {
+  await serveAnswer(page)
+  const action = await tapped(page)
+  await confirmOf(page).click()
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
+  allowed.statuses.add(`500 /api/ask/actions/${action.id}/undo`)
+  await page.route((url) => url.pathname.endsWith('/undo'), (route) => route.fulfill({ status: 500, json: { error: 'May have saved. Open the record to check.', code: 'ACTION_UNKNOWN' } }))
+  const reloaded = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/check-ins')
+  await undoOf(page).click()
+  await reloaded
+  await expect(cardOf(page).getByRole('alert')).toContainText('May have saved.')
+  await expect(undoOf(page)).toHaveCount(0)
+})
+
+test('a reload under an open Correct form keeps the values it opened with, so a stale save is still refused', async ({ page }, info) => {
+  info.annotations.push({ type: 'expect-4xx' })
+  await serveAnswer(page)
+  const id = row.intervention.id
+  const path = `/api/interventions/${id}`
+  const { intervention: opened } = await (await page.request.get(path)).json()
+  const theirs = opened.checkInWeeks === 5 ? 4 : 5
+  const mine = opened.checkInWeeks === 7 ? 6 : 7
+  // Someone else moved the owner and the interval: every GET from here on says so. The form's save is answered here, as
+  // the server answers a stale one (tests/integration/qa-stale-guards.test.ts).
+  let moved = false
+  const saves: Record<string, unknown>[] = []
+  await page.route(
+    (url) => url.pathname === path,
+    async (route) => {
+      if (route.request().method() === 'PATCH') {
+        saves.push(route.request().postDataJSON())
+        return route.fulfill({ status: 409, json: { error: 'This intervention changed meanwhile, in another tab or by someone else. Reload the page to see it as it is now.' } })
+      }
+      if (!moved) return route.continue()
+      const response = await route.fetch()
+      const json = await response.json()
+      json.intervention.owner = opened.owner === 'Manager' ? 'Team member' : 'Manager'
+      json.intervention.checkInWeeks = theirs
+      return route.fulfill({ response, json })
+    },
+  )
+  await page.goto(`/interventions/${id}`)
+  await page.getByRole('button', { name: 'Correct', exact: true }).click()
+  await expect(page.getByLabel('Owner')).toHaveValue(opened.owner)
+  moved = true
+
+  await tapped(page)
+  const reloaded = page.waitForResponse((r) => new URL(r.url()).pathname === path && r.request().method() === 'GET')
+  await confirmOf(page).click()
+  await reloaded
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
+
+  await page.getByRole('button', { name: 'Save correction' }).click()
+  await expect(page.getByText('Nothing to save yet: change at least one field.')).toBeVisible()
+  expect(saves).toEqual([])
+
+  await page.getByLabel('Check-in interval').selectOption(String(mine))
+  await page.getByRole('button', { name: 'Save correction' }).click()
+  await expect(page.getByText(/^This intervention changed meanwhile/)).toBeVisible()
+  expect(saves).toEqual([{ checkInWeeks: mine, from: { checkInWeeks: opened.checkInWeeks } }])
+})
+
+test('a dropped connection keeps the card and offers Try again', async ({ page }) => {
+  await serveAnswer(page)
+  await tapped(page)
+  let dropped = false
+  await page.route(
+    (url) => url.pathname.endsWith('/confirm'),
+    (route) => {
+      if (dropped) return route.continue()
+      dropped = true
+      return route.abort('aborted')
+    },
+  )
+  await confirmOf(page).click()
+  const alert = cardOf(page).getByRole('alert')
+  await expect(alert).toContainText('The server could not be reached.')
+  await expect(alert).toBeFocused()
+  await expect(confirmOf(page)).toBeVisible()
+  await alert.getByRole('button', { name: /^Try again/ }).click()
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
+  await undoOf(page).click()
+  await expect(answersOf(page).first()).toBeVisible()
+})
+
+test('a 403 on the card names the role that may act', async ({ page }, info) => {
+  info.annotations.push({ type: 'expect-4xx' })
+  await serveAnswer(page)
+  await tapped(page)
+  await page.route((url) => url.pathname.endsWith('/confirm'), (route) => route.fulfill({ status: 403, json: { error: 'This card was made in another role. Switch back to act on it.', code: 'ACTION_ROLE' } }))
+  await confirmOf(page).click()
+  await expect(cardOf(page).getByRole('alert')).toContainText('The People manager role can act on it.')
+  await cancelOf(page).click()
+  await expect(answersOf(page).first()).toBeVisible()
+})
+
+test('changed values show on the refused card', async ({ page }, info) => {
+  info.annotations.push({ type: 'expect-4xx' })
+  await serveAnswer(page)
+  await tapped(page)
+  await page.route((url) => url.pathname.endsWith('/confirm'), (route) => route.fulfill({ status: 409, json: { error: 'This record changed after the card was made. Check the new values and ask again.', code: 'ACTION_CHANGED', nextStep: 'Open the check-in to see it as it is now.', fresh: [{ label: 'Answer', before: 'Partly done', after: 'Done as planned' }] } }))
+  await confirmOf(page).click()
+  await expect(cardOf(page).getByRole('alert')).toContainText('This record changed after the card was made.')
+  await expect(cardOf(page)).toContainText('Partly done')
+  await expect(confirmOf(page)).toHaveCount(0)
+})
+
+test('a page refreshes after a Confirm, and a failed background reload keeps what it shows', async ({ page }) => {
+  await page.goto('/check-ins')
+  await serveAnswer(page)
+  const pageRow = page.locator('main').getByRole('group', { name: `Record the check-in due ${await formatted(row)} for ${row.intervention.typeLabel}, ${row.intervention.teamName}` })
+  await expect(pageRow).toBeVisible()
+  await tapped(page)
+  await confirmOf(page).click()
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
+  await expect(pageRow).toHaveCount(0)
+
+  // The next data change's reloads all fail: the page and the app stay, with no error in their place.
+  let failed = 0
+  await page.route(
+    (url) => url.pathname === '/api/check-ins' || url.pathname === '/api/meta',
+    (route) => {
+      failed += 1
+      return route.abort('aborted')
+    },
+  )
+  await undoOf(page).click()
+  await expect.poll(() => failed).toBeGreaterThan(1)
+  await expect(page.locator('main').getByRole('heading', { name: 'Did we do what we said we would?' })).toBeVisible()
+  await expect(page.locator('main').getByText('This could not be loaded')).toHaveCount(0)
+  await expect(widget(page)).toBeVisible()
+})
+
+/** The due date as the row's name spells it, read from the page's own row. */
+async function formatted(r: CheckInRowDto) {
+  const { formatDate } = await import('../../shared/dates')
+  return formatDate(r.dueDate)
+}
+
+test('a card reopened with its conversation is inert: a receipt, or This card expired', async ({ page }) => {
+  await serveAnswer(page)
+  const conversationId = randomUUID()
+  const preview = { title: 'Check-in 1 for IL-1 on Team C', question: 'Record this check-in?', form: null, rows: [{ label: 'Answer', before: 'Not recorded', after: 'Done as planned' }], notes: [] }
+  const turn = (id: number, status: string, message: string | null) => ({ id, conversationId, question: `Turn ${id}`, answerType: 'general', explanation: 'Here is a card.', notes: [], checkStatus: 'passed', fromCache: false, latencyMs: 1, retracted: false, proposal: { actionId: randomUUID(), kind: 'check-in.record', targetTeams: ['C'], preview, outcome: { status, message } } })
+  await page.route((url) => url.pathname === '/api/ask/history', (route) => route.fulfill({ json: { conversationId, turns: [turn(800_001, 'done', 'Recorded on time: Done as planned for Coaching on Team C.'), turn(800_002, 'pending', null), turn(800_003, 'cancelled', null)], hidden: 0 } }))
+  await page.goto(`/ask?c=${conversationId}`)
+  const cards = cardOf(page)
+  await expect(cards).toHaveCount(3)
+  await expect(cards.nth(0)).toContainText('Recorded on time: Done as planned for Coaching on Team C.')
+  await expect(cards.nth(1)).toContainText('This card expired.')
+  await expect(cards.nth(2)).toContainText('Cancelled. Nothing changed.')
+  await expect(widget(page).getByRole('button', { name: /^(Confirm|Cancel|Undo):/ })).toHaveCount(0)
+  expect(await violations(page)).toEqual([])
+})
+
+test('an HR business partner gets the link, not the answer buttons (Q15b)', async ({ page }) => {
+  await signOut(page)
+  await signIn(page, 'jordan')
+  await serveAnswer(page)
+  await askQuestion(page, QUESTION)
+  await expect(widget(page).getByRole('link', { name: 'Record check-ins' })).toBeVisible()
+  await expect(answersOf(page)).toHaveCount(0)
+})
+
+test('with no open check-in the Record check-ins link goes too (D178)', async ({ page }) => {
+  await signOut(page)
+  await signIn(page, 'jordan')
+  const answer = await serveAnswer(page)
+  const verdict = (answer.verdicts as Record<string, unknown>[])[0]
+  await page.unrouteAll()
+  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: { ...answer, verdicts: [{ ...verdict, interventionId: 'IL-999999' }] } }))
+  // The rows load once an answer with a result shows; with none for this entry, nothing promises recording.
+  const loaded = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/check-ins')
+  await askQuestion(page, QUESTION)
+  await loaded
+  await expect(widget(page).getByRole('link', { name: 'Open intervention' })).toBeVisible()
+  await expect(widget(page).getByRole('link', { name: 'Record check-ins' })).toHaveCount(0)
+})
+
+test('rows must match the entry by intervention, team and type, since ids are reused after a reset', async ({ page }) => {
+  const answer = await serveAnswer(page)
+  const verdict = (answer.verdicts as Record<string, unknown>[])[0]
+  await page.unrouteAll()
+  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: { ...answer, verdicts: [{ ...verdict, typeLabel: 'Some other type' }] } }))
+  await askQuestion(page, QUESTION)
+  await expect(widget(page).getByRole('link', { name: 'Open intervention' })).toBeVisible()
+  await expect(answersOf(page)).toHaveCount(0)
+})
+
+test('a row of another team with the same intervention and type is not offered under the answer', async ({ page }) => {
+  const answer = await serveAnswer(page)
+  const verdict = (answer.verdicts as Record<string, unknown>[])[0]
+  await page.unrouteAll()
+  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: { ...answer, verdicts: [{ ...verdict, teamId: 'ZZ' }] } }))
+  await askQuestion(page, QUESTION)
+  await expect(widget(page).getByRole('link', { name: 'Open intervention' })).toBeVisible()
+  await expect(answersOf(page)).toHaveCount(0)
+})
+
+test('a tap on a row already recorded elsewhere says so, links the record, and the row leaves', async ({ page }, info) => {
+  info.annotations.push({ type: 'expect-4xx' })
+  await serveAnswer(page)
+  await askQuestion(page, QUESTION)
+  await expect(answersOf(page).first()).toBeVisible()
+  const before = await answersOf(page).count()
+  expect((await page.request.post(`/api/check-ins/${row.id}`, { data: { response: 'Partly done' } })).status()).toBe(200)
+  await answersOf(page).first().getByRole('button', { name: 'Not done', exact: true }).click()
+  const alert = widget(page).getByRole('alert').filter({ hasText: 'This check-in is already recorded.' })
+  await expect(alert).toBeFocused()
+  await expect(alert.getByRole('link', { name: 'Open the record to see it as it is now.' })).toBeVisible()
+  await widget(page).getByRole('button', { name: /^Choose an answer again/ }).click()
+  await expect(answersOf(page)).toHaveCount(before - 1)
+})
+
+for (const [name, size] of [
+  ['desktop', { width: 1280, height: 800 }],
+  ['phone', { width: 390, height: 844 }],
+] as const) {
+  test.describe(`keyboard and axe, ${name}`, () => {
+    test.use({ viewport: size })
+    const target = name === 'phone' ? 44 : 24
+
+    test('every card state passes axe and works from the keyboard', async ({ page }, info) => {
+      info.annotations.push({ type: 'expect-4xx' })
+      await serveAnswer(page)
+      await askQuestion(page, QUESTION)
+      // The rows fit the window: nothing runs past its edge.
+      const dialog = (await widget(page).boundingBox())!
+      const group = (await answersOf(page).first().boundingBox())!
+      expect(group.x + group.width).toBeLessThanOrEqual(dialog.x + dialog.width)
+      for (const button of await answersOf(page).first().getByRole('button').all()) {
+        const b = (await button.boundingBox())!
+        expect(b.x + b.width).toBeLessThanOrEqual(group.x + group.width + 1)
+        expect(b.height).toBeGreaterThanOrEqual(target)
+      }
+      // The answers sit under the row's name, not beside it, in the narrow window as on a phone.
+      const heading = (await widget(page).getByRole('link', { name: row.intervention.typeLabel, exact: true }).first().boundingBox())!
+      expect(group.y).toBeGreaterThanOrEqual(heading.y + heading.height)
+      expect(await violations(page), 'the rows').toEqual([])
+
+      await answersOf(page).first().getByRole('button', { name: 'Done as planned', exact: true }).focus()
+      await page.keyboard.press('Enter')
+      await expect(cardOf(page)).toBeFocused()
+      expect(await violations(page), 'open').toEqual([])
+      const confirmBox = (await confirmOf(page).boundingBox())!
+      expect(confirmBox.height).toBeGreaterThanOrEqual(target)
+      if (name === 'phone') {
+        const frame = (await cardOf(page).boundingBox())!
+        expect(confirmBox.width).toBeGreaterThan(frame.width * 0.75)
+      }
+      await page.keyboard.press('Tab')
+      await expect(confirmOf(page)).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(cancelOf(page)).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(cardOf(page).getByRole('link', { name: 'Edit in the form' })).toBeFocused()
+
+      // A refusal: its alert takes focus, and passes.
+      await page.route((url) => url.pathname.endsWith('/confirm'), (route) => route.fulfill({ status: 409, json: { error: 'This change is already being saved.', code: 'ACTION_RUNNING' } }), { times: 1 })
+      await confirmOf(page).focus()
+      await page.keyboard.press('Enter')
+      await expect(cardOf(page).getByRole('alert')).toBeFocused()
+      expect(await violations(page), 'refused').toEqual([])
+
+      // Try again takes it to the receipt, which takes focus; Undo is next.
+      await cardOf(page).getByRole('button', { name: /^Try again/ }).focus()
+      await page.keyboard.press('Enter')
+      await expect(cardOf(page).getByText(RECEIPT).locator('xpath=ancestor-or-self::p[1]')).toBeFocused()
+      expect(await violations(page), 'receipt').toEqual([])
+      await page.keyboard.press('Tab')
+      await expect(undoOf(page)).toBeFocused()
+      expect((await undoOf(page).boundingBox())!.height).toBeGreaterThanOrEqual(target)
+      await page.keyboard.press('Enter')
+      await expect(answersOf(page).first()).toBeFocused()
+      expect(await isOpen(page, row.id)).toBe(true)
+    })
+
+    test('an expired card passes axe', async ({ page }, info) => {
+      info.annotations.push({ type: 'expect-4xx' })
+      await serveAnswer(page)
+      const action = await tapped(page)
+      await inDatabase((db) => db.pendingAction.update({ where: { id: action.id }, data: { expiresAt: new Date(Date.now() - 1000) } }))
+      await confirmOf(page).click()
+      await expect(cardOf(page).getByRole('alert')).toBeFocused()
+      expect(await violations(page), 'expired').toEqual([])
+    })
+  })
+}

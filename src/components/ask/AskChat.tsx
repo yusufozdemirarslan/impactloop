@@ -18,6 +18,8 @@ import { useToast } from '../ui/Toast'
 import { CaveatsList, ConfidenceMeter, DiscussionQuestions, explanationSourceLabel, NextStepCard, RateFlag, ResultLineRow, ShowYourWork, TierBadge, VerdictBadge, VerdictCard } from '../ui/verdict'
 import { BeforeAfterChart, TrendChart, VerdictBars } from '../charts/charts'
 import { CONVERSATION_ID, QUESTION_MAX } from './address'
+import { CheckInRowsProvider, InlineCheckIns, useCheckInRows } from './CheckInRows'
+import { AnswerCard } from './ProposalCard'
 
 // Ask's conversation, as the Ask widget shows it (D165): the Ask page's content and behavior, moved here when Ask left the
 // top bar. One instance is mounted when the widget first opens and stays mounted while it is closed, so the conversation,
@@ -378,6 +380,11 @@ export function AskChat({
     }
   }
 
+  // The latest ask(), for A1's Ask again, reached through the check-in rows' context so an answer's memo holds (UX-16).
+  const askRef = useRef(ask)
+  askRef.current = ask
+  const askAgain = useRef((question: string) => void askRef.current(question)).current
+
   /** Opens a conversation from a link, a notice or Your conversations; its stored turns load from the server. */
   const openConversation = (id: string) => {
     saveConversation(key, id)
@@ -657,12 +664,14 @@ export function AskChat({
               Answers your current role cannot see are not shown here.
             </p>
           )}
-          {thread.map((t) => (
-            <article key={t.id} ref={t.id === latestId ? latestRef : undefined} className="space-y-4 @max-[40rem]/ask:space-y-3">
-              <UserBubble text={t.question} />
-              <AgentBubble>{t.retracted ? <RetractedNotice onAskAgain={() => void ask(t.question)} busy={busy} /> : <AnswerView answer={t} />}</AgentBubble>
-            </article>
-          ))}
+          <CheckInRowsProvider need={thread.some((t) => !t.retracted && !!t.verdicts?.length)} visit={visit} onAskAgain={askAgain}>
+            {thread.map((t) => (
+              <article key={t.id} ref={t.id === latestId ? latestRef : undefined} className="space-y-4 @max-[40rem]/ask:space-y-3">
+                <UserBubble text={t.question} />
+                <AgentBubble>{t.retracted ? <RetractedNotice onAskAgain={() => void ask(t.question)} busy={busy} /> : <AnswerView answer={t} />}</AgentBubble>
+              </article>
+            ))}
+          </CheckInRowsProvider>
           {pauseMessage && <PausedPanel message={pauseMessage} />}
           {error && <AskError message={error} />}
         </div>
@@ -1119,6 +1128,7 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
           <p className="mt-1 text-sm text-ink-soft">Type your answer in the question box below.</p>
         </div>
       )}
+      {answer.proposal && <AnswerCard proposal={answer.proposal} />}
       {single && <VerdictBlock v={verdicts[0]} answer={answer} single />}
       {several && (
         <div className="space-y-8">
@@ -1174,6 +1184,19 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
     })
   if (!hidden) details.push({ key: 'work', title: 'Show your work', body: <ShowYourWork a={a} /> })
   if (v.discussion) details.push({ key: 'discussion', title: 'Discussion questions', body: <DiscussionQuestions discussion={v.discussion} reviewQuestions={meta.reviewQuestions} notice={meta.gallupNotice} /> })
+  // A1: answers in Loopy, for a manager (Q15b): open under a card with no verdict label, in a closed section under one with a label.
+  const checkIns = useCheckInRows(v, answer.id)
+  const answerHere = !!checkIns?.answerable && checkIns.rows.length > 0
+  if (answerHere && !descriptive)
+    details.push({
+      key: 'check-ins',
+      title: (
+        <>
+          Check-ins due <span className="font-normal text-muted">{checkIns.rows.length}</span>
+        </>
+      ),
+      body: <InlineCheckIns v={v} answerId={answer.id} question={answer.question} />,
+    })
 
   return (
     <section aria-label={`${v.typeLabel} on ${v.teamName}`} className={cx('space-y-4', NARROW_RULE)}>
@@ -1247,9 +1270,11 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
           ))}
         </div>
       )}
+      {answerHere && descriptive && <InlineCheckIns v={v} answerId={answer.id} question={answer.question} />}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <TextLink to={`/interventions/${v.interventionId}`}>Open intervention</TextLink>
-        {a.state === 'completion-unknown' && user.screens.includes('checkins') && <TextLink to={`/check-ins?intervention=${v.interventionId}`}>Record check-ins</TextLink>}
+        {/* No promise to record once check-ins end (D178): the link follows the same open rows, and stands while they load. */}
+        {a.state === 'completion-unknown' && user.screens.includes('checkins') && !answerHere && (!checkIns || checkIns.rows.length > 0) && <TextLink to={`/check-ins?intervention=${v.interventionId}`}>Record check-ins</TextLink>}
       </div>
     </section>
   )

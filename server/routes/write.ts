@@ -6,7 +6,7 @@ import { z } from 'zod'
 import type { Prisma } from '../../generated/prisma/client'
 import { quarterById } from '../../shared/calendar'
 import { addDays, daysBetween, formatDate, isIsoDate } from '../../shared/dates'
-import { CHECK_IN_RESPONSES, ITEM_IDS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, NAME_REFUSALS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, measureName, type ItemId } from '../../shared/domain'
+import { CHECK_IN_RESPONSES, ITEM_IDS, LATE_DAYS, LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, NAME_REFUSALS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, measureName, type ItemId } from '../../shared/domain'
 import { requireRole, type AuthUser } from '../auth'
 import { isLate } from '../analysis/checkins'
 import { combineVerdictDates, finalVerdictDate, NO_VERDICT_DATE, planQuarters, requiredAfter, typeLabel } from '../analysis/engine'
@@ -176,7 +176,7 @@ export async function logIntervention(s: Services, user: AuthUser, input: unknow
           await tx.checkIn.createMany({ data: dues.map((dueDate, k) => ({ interventionId: id, number: k + 1, dueDate })) })
           out.push({ id, teamId, earliestVerdictDate: null })
         }
-        await s.data.bump(tx)
+        await s.data.bump(tx, opts.epoch)
         return out
       })
       break
@@ -277,7 +277,7 @@ export async function correctIntervention(s: Services, user: AuthUser, id: strin
         await tx.checkIn.createMany({ data: dues.map((dueDate, k) => ({ interventionId: iv.id, number: lastNumber + k + 1, dueDate })) })
         rebuilt = { removed, rebuiltAfter: lastNumber }
       }
-      await s.data.bump(tx)
+      await s.data.bump(tx, opts.epoch)
       return rebuilt
     })
   } catch (e) {
@@ -330,7 +330,7 @@ export async function stopIntervention(s: Services, user: AuthUser, id: string, 
       if (!(await tx.intervention.updateMany({ where: { id: iv.id, stoppedDate: null, startDate: { lte: date } }, data: { stoppedDate: date } })).count) throw new AlreadyStopped()
       await tx.checkIn.deleteMany({ where: { interventionId: iv.id, recordedDate: null, dueDate: { gt: date } } })
       await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'stop', field: 'stoppedDate', oldValue: null, newValue: date, affectsAssessment: true, changedAt: onAppDate(st.currentDate) } })
-      await s.data.bump(tx)
+      await s.data.bump(tx, opts.epoch)
     })
   } catch (e) {
     if (e instanceof AlreadyStopped) return refuse(409, 'This intervention is already stopped, or its start date changed. Reload it and try again.')
@@ -363,7 +363,7 @@ export async function categorizeIntervention(s: Services, user: AuthUser, id: st
     const { count } = await tx.intervention.updateMany({ where: { id: iv.id, playbookCategory: from }, data: { playbookCategory: menu.type } })
     if (!count) return null
     const change = await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'categorize', field: 'playbookCategory', oldValue: from, newValue: menu.type, affectsAssessment: false, changedAt: onAppDate(st.currentDate) } })
-    await s.data.bump(tx)
+    await s.data.bump(tx, opts.epoch)
     return change.id
   })
   if (changeId === null) return refuse(409, 'The category of this entry changed meanwhile. Reload the page to see it as it is now.')
@@ -399,7 +399,7 @@ export async function categorizeUndo(s: Services, user: AuthUser, id: string, in
     const { count } = await tx.intervention.updateMany({ where: { id: iv.id, playbookCategory: current, changes: { none: { field: 'playbookCategory', id: { gt: last.id } } } }, data: { playbookCategory: previous } })
     if (!count) return false
     await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'uncategorize', field: 'playbookCategory', oldValue: current, newValue: previous, affectsAssessment: false, changedAt: onAppDate(st.currentDate) } })
-    await s.data.bump(tx)
+    await s.data.bump(tx, opts.epoch)
     return true
   })
   if (!changed) return refuse(409, undone)
@@ -431,13 +431,13 @@ export async function recordCheckIn(s: Services, user: AuthUser, id: number, inp
   const raw = engine.interventions.get(c.interventionId)
   if (raw && engine.endDate(raw) <= st.currentDate) return refuse(409, 'Check-ins ended with the final verdict.')
   if (c.dueDate > addDays(st.currentDate, 14)) return refuse(400, 'This check-in is not due yet.')
-  if (opts.dryRun) return planned({ recordedDate: c.recordedDate, response: c.response, recordedById: c.recordedById }, { recordedDate: st.currentDate, response, recordedById: user.id }, { target: `check-in:${id}`, teams: [c.intervention.teamId], title: `Check-in ${c.number} for ${c.interventionId} on ${c.intervention.team.name}` })
+  if (opts.dryRun) return planned({ recordedDate: c.recordedDate, response: c.response, recordedById: c.recordedById }, { recordedDate: st.currentDate, response, recordedById: user.id }, { target: `check-in:${id}`, teams: [c.intervention.teamId], title: `Check-in ${c.number} for ${c.interventionId} on ${c.intervention.team.name}`, form: `/check-ins?intervention=${c.interventionId}`, notes: isLate(c.dueDate, st.currentDate, true) ? [`Recorded now, it counts and is marked late: it is more than ${LATE_DAYS} days past due.`] : [] })
   // Only while the check-in is still open, so of two answers sent at once (two tabs, a resent request) one is recorded.
   const open = { OR: [{ recordedDate: null }, { recordedDate: { gt: st.currentDate } }] }
   const recorded = await s.db.$transaction(async (tx) => {
     const { count } = await tx.checkIn.updateMany({ where: { id, ...open }, data: { recordedDate: st.currentDate, response, recordedById: user.id } })
     if (!count) return false
-    await s.data.bump(tx)
+    await s.data.bump(tx, opts.epoch)
     return true
   })
   if (!recorded) return refuse(409, 'This check-in is already recorded.')
@@ -471,7 +471,7 @@ export async function undoCheckIn(s: Services, user: AuthUser, id: number, opts:
     const { count } = await tx.checkIn.updateMany({ where: { id, recordedDate: st.currentDate, ...(opts.from ?? { response: c.response, recordedById: { not: null } }) }, data: { recordedDate: null, response: null, recordedById: null } })
     if (!count) return false
     await tx.interventionChange.create({ data: { interventionId: c.interventionId, changedById: user.id, kind: 'check-in', field: `Check-in ${c.number}`, oldValue: c.response, newValue: null, affectsAssessment: true, changedAt: onAppDate(st.currentDate) } })
-    await s.data.bump(tx)
+    await s.data.bump(tx, opts.epoch)
     return true
   })
   if (!undone) return refuse(409, 'This answer was already undone or changed. Reload the page to see the check-in as it is now.')
@@ -497,7 +497,7 @@ export async function addMenuOption(s: Services, user: AuthUser, input: unknown,
   const m = await s.db
     .$transaction(async (tx) => {
       const added = await tx.menuOption.create({ data: { ...parsed.data, status: 'Active', sortOrder: (max._max.sortOrder ?? 0) + 1, updatedById: user.id } })
-      await s.data.bump(tx)
+      await s.data.bump(tx, opts.epoch)
       return added
     })
     .catch((e: { code?: string }) => {
@@ -531,7 +531,7 @@ export async function editMenuOption(s: Services, user: AuthUser, id: number, in
   const saved = await s.db.$transaction(async (tx) => {
     const { count } = await tx.menuOption.updateMany({ where: { ...(opts.from ?? from), id }, data: { ...rest, updatedById: user.id } })
     if (!count) return false
-    await s.data.bump(tx)
+    await s.data.bump(tx, opts.epoch)
     return true
   })
   if (!saved) return refuse(409, `${existing.type} changed meanwhile, in another tab or by someone else. Reload the page to see it as it is now.`)

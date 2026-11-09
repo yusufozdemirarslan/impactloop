@@ -15,7 +15,7 @@ type TeamCardData = TeamsDto['teams'][number]
 
 /** Team results (FR-15) entry point: one card per team, alphabetical, never ranked or compared. */
 export default function TeamsPage() {
-  const state = useApi<TeamsDto>('/teams')
+  const state = useApi<TeamsDto>('/teams', { live: true })
   return (
     <Loadable state={state} skeleton label="Loading teams">
       {(d) => <TeamsView d={d} />}

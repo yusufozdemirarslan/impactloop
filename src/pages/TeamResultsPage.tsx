@@ -26,7 +26,7 @@ export default function TeamResultsPage() {
 }
 
 function TeamLoader({ id }: { id: string }) {
-  const state = useApi<TeamResultsDto>(`/teams/${encodeURIComponent(id)}`)
+  const state = useApi<TeamResultsDto>(`/teams/${encodeURIComponent(id)}`, { live: true })
   // A team that does not exist, or one outside the scope, gets Page not found or Not available, as the server answers its
   // address (E2E-04).
   if (state.error?.status === 404) return <NotFoundPage />

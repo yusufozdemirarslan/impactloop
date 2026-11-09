@@ -20,7 +20,7 @@ const Ctx = createContext<AuthValue | null>(null)
 /** The signed-in user and organization metadata. The server enforces access; this only shapes the UI. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const me = useApi<MeDto>('/auth/me')
-  const meta = useApi<MetaDto>(me.data ? '/meta' : null)
+  const meta = useApi<MetaDto>(me.data ? '/meta' : null, { live: true })
   // Set once this page starts a full page load of its own, Sign out or a role switch (K12).
   const left = useRef(false)
   const signOut = useCallback(async () => {

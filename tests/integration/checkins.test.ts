@@ -114,6 +114,30 @@ describe('FR-03 check-in list', () => {
   })
 })
 
+describe('the shared check-in rows (F6, A1)', () => {
+  it('says before saving whether an answer today would be late, as the save then reports', async () => {
+    const { due, history } = (await hrbp.get('/api/check-ins')).json as { due: (Row & { lateIfNow: boolean })[]; history: { lateIfNow: boolean }[] }
+    expect(history.length).toBeGreaterThan(0)
+    expect(history.every((c) => c.lateIfNow === false)).toBe(true)
+    // Each way once; the answer is taken back so the rest of this file finds the row open.
+    const stoppedAhead = new Set((await app.db.intervention.findMany({ where: { stoppedDate: { not: null } }, select: { id: true } })).map((x) => x.id))
+    const open = due.filter((c) => !stoppedAhead.has(c.intervention.id) && c.intervention.id !== 'IL-1050')
+    for (const lateIfNow of [true, false]) {
+      const row = open.find((c) => c.lateIfNow === lateIfNow)
+      expect(row, `a row with lateIfNow ${lateIfNow}`).toBeTruthy()
+      const saved = await hrbp.post(`/api/check-ins/${row!.id}`, { response: 'Done as planned' })
+      expect(saved.status, saved.text).toBe(200)
+      expect(saved.json.late).toBe(lateIfNow)
+      expect((await hrbp.post(`/api/check-ins/${row!.id}/undo`)).status).toBe(200)
+    }
+  })
+
+  it('offers the answers in Loopy to managers and a link to HR business partners (Q15b)', async () => {
+    expect((await manager.get('/api/check-ins')).json.answerInLoopy).toBe(true)
+    expect((await hrbp.get('/api/check-ins')).json.answerInLoopy).toBe(false)
+  })
+})
+
 describe('FR-03 recording a check-in', () => {
   it('records Done as planned, Partly done or Not done, once each', async () => {
     const cases = [

@@ -262,7 +262,7 @@ export async function requestSummary(s: Services, user: AuthUser, input: unknown
   // Requested and approved on the app's clock, as the sheet shows both dates beside the app's date (UX-04).
   const x = await s.db.$transaction(async (tx) => {
     const created = await tx.leadershipSummary.create({ data: { quarterId, unitIds: JSON.stringify(facts.units), status: 'Draft', facts: storeSummaryFacts(facts), wording: JSON.stringify(wording), requestedById: user.id, createdAt: onAppDate(st.currentDate) } })
-    await s.data.bump(tx)
+    await s.data.bump(tx, opts.epoch)
     return created
   })
   await opts.committed?.(null)
@@ -300,7 +300,7 @@ export async function editSummary(s: Services, user: AuthUser, id: number, input
   const saved = await s.db.$transaction(async (tx) => {
     const { count } = await tx.leadershipSummary.updateMany({ where: { ...guard, id: v.x.id, status: 'Draft' }, data: { wording } })
     if (!count) return false
-    await s.data.bump(tx)
+    await s.data.bump(tx, opts.epoch)
     return true
   })
   if (!saved) return refuse(409, guard ? STALE_SUMMARY : 'Approved summaries are frozen.')

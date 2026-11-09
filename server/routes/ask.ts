@@ -11,7 +11,7 @@ import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
 import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, rechecked, retractedTurn, visibleTurn, withModes } from '../agent/history'
 import { aiDeadline, LlmError } from '../agent/llm'
 import { MeteredLlm } from '../agent/metered'
-import { cancelAction, confirmAction, createAction, listActions, undoAction } from '../agent/pending'
+import { cancelAction, cardOutcomes, confirmAction, createAction, listActions, undoAction } from '../agent/pending'
 import { STORED_TEXT_RULE } from '../agent/prompt'
 import { aiRateLimits } from '../ratelimit'
 import type { Services } from '../services'
@@ -131,10 +131,13 @@ export function askRoutes(s: Services) {
       if (await s.db.reviewItem.count({ where: { query: { cacheKey: q.cacheKey, answer: q.answer } } })) continue
       await s.db.reviewItem.upsert({ where: { queryId: q.id }, update: {}, create: { queryId: q.id, reason: 'Rule-based only', dueBy: dueBy(engine.currentDate), receivedAt: onAppDate(engine.currentDate) } })
     }
+    const outcomes = await cardOutcomes(s, user.id, shown.flatMap(({ a }) => (a.proposal ? [a.proposal.actionId] : [])))
     res.json({
       conversationId,
       turns: shown.map(({ q, a }) => ({
         ...(q.retracted ? retractedTurn(q) : publicAnswer(withModes(a, modes))),
+        // A reopened card is inert (F18): it says how it ended, and a row that is gone reads as expired.
+        ...(a.proposal && !q.retracted ? { proposal: { ...withModes(a, modes).proposal!, outcome: outcomes.get(a.proposal.actionId) ?? { status: 'expired' as const, message: null } } } : {}),
         id: q.id,
         conversationId: q.conversationId,
         question: q.question,

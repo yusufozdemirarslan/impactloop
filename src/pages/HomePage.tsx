@@ -20,7 +20,7 @@ type Unit = UnitDashboardDto['units'][number]
 
 /** Home (FR-13): notices, latest results and the team dashboard; leaders see units only. */
 export default function HomePage() {
-  const state = useApi<DashboardDto>('/dashboard')
+  const state = useApi<DashboardDto>('/dashboard', { live: true })
   return (
     <Loadable state={state} skeleton label="Loading your home">
       {(d) => (d.kind === 'units' ? <LeaderHome d={d} /> : <WorkHome d={d} />)}

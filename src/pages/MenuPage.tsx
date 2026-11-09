@@ -52,7 +52,7 @@ function Alert({ children }: { children: ReactNode }) {
 export default function MenuPage() {
   const { user, reloadMeta } = useAuth()
   const toast = useToast()
-  const state = useApi<MenuDto>('/menu')
+  const state = useApi<MenuDto>('/menu', { live: true })
   const canEdit = user.role === 'hrbp'
   const [adding, setAdding] = useState(false)
   const addButton = useRef<HTMLButtonElement>(null)

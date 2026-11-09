@@ -1,5 +1,5 @@
 // The only way the UI talks to the server. Data never comes from the client bundle itself.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export class ApiError extends Error {
   constructor(
@@ -21,6 +21,16 @@ const refused = new Set<() => void>()
 export function onForbidden(listener: () => void) {
   refused.add(listener)
   return () => void refused.delete(listener)
+}
+
+/** Told when a Loopy card changed data, so open pages load again (F11). */
+const changed = new Set<() => void>()
+export function onDataChanged(listener: () => void) {
+  changed.add(listener)
+  return () => void changed.delete(listener)
+}
+export function dataChanged() {
+  for (const listener of changed) listener()
 }
 
 export async function api<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
@@ -79,14 +89,16 @@ const recalled = <T,>(path: string | null) => (path !== null && byHistory ? (rem
 /**
  * Loads a GET endpoint with loading, error and reload states. Pass null to skip. `recall: false` never draws a response
  * remembered for Back or Forward: the Ask widget (D165) opens conversations without changing the address, so the last
- * change of address says nothing about them.
+ * change of address says nothing about them. `live` loads again on dataChanged(), in the background: a failure there keeps
+ * the last response, so it never replaces a page or an open form with an error.
  */
-export function useApi<T>(path: string | null, { recall = true }: { recall?: boolean } = {}) {
+export function useApi<T>(path: string | null, { recall = true, live = false }: { recall?: boolean; live?: boolean } = {}) {
   const recalledFor = (p: string | null) => (recall ? recalled<T>(p) : undefined)
   const [data, setData] = useState<T | undefined>(() => recalledFor(path))
   const [error, setError] = useState<ApiError | undefined>(undefined)
   const [loading, setLoading] = useState(path !== null)
   const [tick, setTick] = useState(0)
+  const quiet = useRef(false)
   // A path that Back or Forward changes on an open page (another outcome, another conversation) draws its last response
   // in the same render, before the router restores the scroll position; any other change keeps the previous response
   // on screen while the new one loads (UX-16).
@@ -96,25 +108,39 @@ export function useApi<T>(path: string | null, { recall = true }: { recall?: boo
     const last = recalledFor(path)
     if (last !== undefined) setData(last)
   }
+  const hasData = data !== undefined
   useEffect(() => {
-    let live = true
+    let current = true
+    const background = quiet.current && hasData
+    quiet.current = false
     if (path === null) {
       setLoading(false)
       return
     }
-    setLoading(true)
-    setError(undefined)
+    if (!background) {
+      setLoading(true)
+      setError(undefined)
+    }
     api<T>(path)
       .then((d) => {
         remember(path, d)
-        if (live) setData(d)
+        if (!current) return
+        setData(d)
+        setError(undefined)
       })
-      .catch((e: unknown) => live && setError(e instanceof ApiError ? e : new ApiError(0, 'The server could not be reached. Check your connection and try again.')))
-      .finally(() => live && setLoading(false))
+      .catch((e: unknown) => current && !background && setError(e instanceof ApiError ? e : new ApiError(0, 'The server could not be reached. Check your connection and try again.')))
+      .finally(() => current && setLoading(false))
     return () => {
-      live = false
+      current = false
     }
   }, [path, tick])
+  useEffect(() => {
+    if (!live) return
+    return onDataChanged(() => {
+      quiet.current = true
+      setTick((t) => t + 1)
+    })
+  }, [live])
   const reload = useCallback(() => setTick((t) => t + 1), [])
   return { data, error, loading, reload }
 }

@@ -2,7 +2,7 @@
 // D35), reviewers' corrections (FR-23), the reviewer modes in force (FR-24), and today's direction check and figure check
 // (FR-21). Ask's conversation list, a reopened conversation and the AI's follow-up context all go through these checks
 // (R-13).
-import type { AnswerDto, ShownAssessment } from '../../shared/api'
+import type { ActionPreview, AnswerDto, ShownAssessment } from '../../shared/api'
 import type { AuthUser } from '../auth'
 import type { Engine } from '../analysis/engine'
 import type { PlaybookCell } from '../analysis/reports'
@@ -19,6 +19,10 @@ import type { SummaryCounts } from './check'
 export type StoredAnswer = Omit<AnswerDto, 'id' | 'conversationId' | 'question' | 'fromCache' | 'latencyMs' | 'retracted' | 'rating' | 'flagged' | 'review'> & { allowedNumbers?: number[]; allowedTeams?: string[]; summaryCounts?: SummaryCounts[]; storedNames?: string[]; scopeTeams?: string[] }
 
 export type Modes = { pauseVerdicts: boolean; limitToDescriptions: boolean }
+
+/** Rows of a stored card that would state a result, which no card may show while a reviewer mode is on (contract section A). */
+const RESULT_ROWS = new Set(['State', 'Label', 'Tier'])
+export const modedPreview = (p: ActionPreview, modes: Modes): ActionPreview => (modes.pauseVerdicts || modes.limitToDescriptions ? { ...p, rows: p.rows.filter((r) => !RESULT_ROWS.has(r.label)) } : p)
 
 export const LIMITED_NOTE = 'Reviewers have limited answers to descriptions: changes are shown with their ranges and no verdict.'
 export const PAUSED_PLAYBOOK_NOTE = 'Reviewers have paused verdicts, so the playbook shows no counts for now.'
@@ -88,7 +92,7 @@ export function visibleTurn(question: string, a: StoredAnswer, view: AskerView, 
   // while it was in scope, even with no result card (a general answer), so those teams must still be in scope.
   const own = new Set(a.answerType === 'decline' ? [...named, ...earlier.flatMap(teamsNamed)] : [])
   const text = [a.restatement, a.explanation, a.clarifyingQuestion, a.decline?.reason, a.decline?.alternative, ...(a.notes ?? [])].filter(Boolean).join(' ')
-  const teams = [...(a.verdicts ?? []).map((v) => v.teamId), ...(a.trend ? [a.trend.teamId] : []), ...[...named, ...teamsNamed(text)].filter((t) => !own.has(t))]
+  const teams = [...(a.verdicts ?? []).map((v) => v.teamId), ...(a.trend ? [a.trend.teamId] : []), ...(a.proposal?.targetTeams ?? []), ...[...named, ...teamsNamed(text)].filter((t) => !own.has(t))]
   if (teams.some((t) => !view.teamIds.has(t))) return false
   // A general answer read from the data under a wider scope may state results across teams it never names ("21 of your
   // 24 teams"); answers with result cards or a trend name every team they show above (audit 14). Rows stored before
@@ -264,5 +268,6 @@ export function withModes(stored: StoredAnswer, modes: Modes): StoredAnswer {
     playbook: pausePlaybook && a.playbook ? { ...a.playbook, cells: pausedCells(a.playbook.cells) } : a.playbook,
     summary: pauseSummary ? null : a.summary,
     notes: [...new Set(notes)],
+    ...(a.proposal ? { proposal: { ...a.proposal, preview: modedPreview(a.proposal.preview, modes) } } : {}),
   }
 }

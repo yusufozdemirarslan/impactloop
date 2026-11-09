@@ -49,7 +49,7 @@ const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.m
 const problemsOf = (e: unknown): string[] => (e instanceof ApiError && Array.isArray(e.body.problems) ? e.body.problems.filter((p): p is string => typeof p === 'string') : [])
 
 export default function LeadershipSummaryPage() {
-  const state = useApi<SummariesDto>('/summaries')
+  const state = useApi<SummariesDto>('/summaries', { live: true })
   return (
     <Loadable state={state} skeleton label="Loading leadership summaries">
       {(data) => <Summaries data={data} reload={state.reload} />}

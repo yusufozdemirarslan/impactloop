@@ -8,10 +8,12 @@ import type { ActionPreview, ActionStatus, PendingActionDto } from '../../shared
 import type { AuthUser } from '../auth'
 import type { Services } from '../services'
 import { userOf } from '../services'
+import { EpochMoved } from '../services/data'
 import { recordMetric, type MetricDetail } from '../services/metrics'
 import type { MetricEvent } from '../../shared/metrics'
 import type { Refused } from '../routes/read'
 import { ACTIONS, type ServiceResult } from './actions'
+import { modedPreview, type Modes } from './history'
 
 const OPEN_MS = 5 * 60_000
 const STUCK_MS = 2 * 60_000
@@ -56,18 +58,18 @@ function shownStatus(a: PendingAction, epoch: number, now: Date): ActionStatus {
   return a.status as ActionStatus
 }
 
-function toDto(a: PendingAction, epoch: number, now: Date, latest = true): PendingActionDto {
-  const status = shownStatus(a, epoch, now)
+function toDto(a: PendingAction, st: Modes & { actionEpoch: number }, now: Date, latest = true): PendingActionDto {
+  const status = shownStatus(a, st.actionEpoch, now)
   return {
     id: a.id,
     kind: a.kind,
     status,
-    preview: previewOf(a),
+    preview: modedPreview(previewOf(a), st),
     createdAt: a.createdAt.toISOString(),
     expiresAt: a.expiresAt.toISOString(),
     decidedAt: a.decidedAt?.toISOString() ?? null,
     undoneAt: a.status === 'undone' ? (a.undoneAt?.toISOString() ?? null) : null,
-    canUndo: status === 'done' && a.epoch === epoch && a.undo !== null && !!ACTIONS.get(a.kind)?.undo && latest,
+    canUndo: status === 'done' && a.epoch === st.actionEpoch && a.undo !== null && !!ACTIONS.get(a.kind)?.undo && latest,
   }
 }
 
@@ -89,7 +91,8 @@ export async function createAction(s: Services, req: Request, body: unknown): Pr
   const parsed = kind.input.safeParse(input)
   if (!parsed.success) return reply(400, ACTION_TEXT.badInput, 'ACTION_BAD_INPUT')
   // Read before the dry run: a reset landing between the two leaves a card that is already void, never a live stale one.
-  const { actionEpoch: epoch } = await s.data.state()
+  const st = await s.data.state()
+  const epoch = st.actionEpoch
   const plan = await kind.validate(s, user, parsed.data)
   if (!plan.ok) return { status: plan.status, body: plan.body }
   if (isDeepStrictEqual(plan.plan.before, plan.plan.after)) return reply(400, ACTION_TEXT.noChange, 'ACTION_NO_CHANGE')
@@ -105,7 +108,7 @@ export async function createAction(s: Services, req: Request, body: unknown): Pr
     return a
   })
   if (!row) return reply(429, ACTION_TEXT.cap, 'ACTION_CAP')
-  return { status: 201, body: { action: toDto(row, epoch, now) } }
+  return { status: 201, body: { action: toDto(row, st, now) } }
 }
 
 /** Why a claim on a card touched nothing. */
@@ -127,7 +130,7 @@ const logged = (id: string, e: unknown) => console.error(`[${new Date().toISOStr
 type Outcome = { kind: 'ok'; body: { message?: string } & Record<string, unknown> } | { kind: 'refused'; status: number; body: Refused['body'] } | { kind: 'followUpFailed' } | { kind: 'threw'; rolledBack: boolean }
 
 /** Runs a service under a claim and says how far it got. `saved` builds the row's update, written the moment the service's transaction commits. */
-async function runClaimed(s: Services, id: string, saved: (undo: unknown) => Prisma.PendingActionUpdateInput, call: (committed: (undo: unknown) => Promise<void>) => Promise<ServiceResult>): Promise<Outcome> {
+async function runClaimed(s: Services, id: string, epoch: number, saved: (undo: unknown) => Prisma.PendingActionUpdateInput, call: (committed: (undo: unknown) => Promise<void>) => Promise<ServiceResult>): Promise<Outcome> {
   let entered = false
   let marked = false
   try {
@@ -136,9 +139,12 @@ async function runClaimed(s: Services, id: string, saved: (undo: unknown) => Pri
       await s.db.pendingAction.update({ where: { id }, data: saved(undo) })
       marked = true
     })
+    // A reset renumbers check-ins, so a service can refuse before the bump does, in a sentence about a row that is gone.
+    if (!result.ok && (await s.data.state()).actionEpoch !== epoch) throw new EpochMoved()
     if (!result.ok) return { kind: 'refused', status: result.status, body: result.body }
     return { kind: 'ok', body: result.body ?? {} }
   } catch (e) {
+    if (e instanceof EpochMoved) return { kind: 'refused', status: 409, body: { error: ACTION_TEXT.changed, code: 'ACTION_CHANGED' } }
     logged(id, e)
     return marked ? { kind: 'followUpFailed' } : { kind: 'threw', rolledBack: !entered && rolledBack(e) }
   }
@@ -171,7 +177,8 @@ export async function confirmAction(s: Services, req: Request, id: string): Prom
   if (!a) return notFound()
   const kind = ACTIONS.get(a.kind)
   if (!kind?.roles.includes(user.role)) return reply(403, ACTION_TEXT.role, 'ACTION_ROLE')
-  const { actionEpoch: epoch } = await s.data.state()
+  const st = await s.data.state()
+  const epoch = st.actionEpoch
   const now = new Date()
   const claimed = await s.db.$transaction(async (tx) => {
     const { count } = await tx.pendingAction.updateMany({ where: { id, ...owner, ...decidable(user, epoch, now) }, data: { status: 'running', decidedAt: now } })
@@ -186,6 +193,7 @@ export async function confirmAction(s: Services, req: Request, id: string): Prom
   const outcome = await runClaimed(
     s,
     id,
+    epoch,
     (snapshot) => {
       undo = snapshot
       return { status: 'done', ...(snapshot === null || snapshot === undefined ? {} : { undo: snapshot as Prisma.InputJsonValue }) }
@@ -196,7 +204,7 @@ export async function confirmAction(s: Services, req: Request, id: string): Prom
       const rows = kind.preview(fresh, a.payload).rows
       if (!isDeepStrictEqual(rows.map((r) => r.before), stored.map((r) => r.before))) return { ok: false, status: 409, body: { error: ACTION_TEXT.changed, code: 'ACTION_CHANGED', fresh: rows } } as Refused
       tried = true
-      return kind.execute(s, user, a.payload, { from: stored, committed })
+      return kind.execute(s, user, a.payload, { from: stored, committed, epoch })
     },
   )
   if (outcome.kind === 'refused') {
@@ -210,7 +218,7 @@ export async function confirmAction(s: Services, req: Request, id: string): Prom
     return failed ? reply(500, ACTION_TEXT.failed, 'ACTION_FAILED') : reply(500, ACTION_TEXT.unknown, 'ACTION_UNKNOWN')
   }
   const { message, extra } = await followUps(s, req, a, 'done', outcome, kind.metricDone && ((body) => kind.metricDone!(a.payload, body)))
-  return { status: 200, body: { action: toDto({ ...a, status: 'done', decidedAt: now, undo: undo as Prisma.JsonValue }, epoch, now), message, ...extra } }
+  return { status: 200, body: { action: toDto({ ...a, status: 'done', decidedAt: now, undo: undo as Prisma.JsonValue }, st, now), message, ...extra } }
 }
 
 export async function cancelAction(s: Services, req: Request, id: string): Promise<Reply> {
@@ -218,7 +226,8 @@ export async function cancelAction(s: Services, req: Request, id: string): Promi
   const owner = ownerOf(req)
   const a = await s.db.pendingAction.findFirst({ where: { id, ...owner } })
   if (!a) return notFound()
-  const { actionEpoch: epoch } = await s.data.state()
+  const st = await s.data.state()
+  const epoch = st.actionEpoch
   const now = new Date()
   const count = await s.db.$transaction(async (tx) => {
     const { count: n } = await tx.pendingAction.updateMany({ where: { id, ...owner, ...decidable(user, epoch, now) }, data: { status: 'cancelled', decidedAt: now } })
@@ -226,7 +235,7 @@ export async function cancelAction(s: Services, req: Request, id: string): Promi
     return n
   })
   if (!count) return claimRefusal(s, id, owner, user, epoch, now)
-  return { status: 200, body: { action: toDto({ ...a, status: 'cancelled', decidedAt: now }, epoch, now) } }
+  return { status: 200, body: { action: toDto({ ...a, status: 'cancelled', decidedAt: now }, st, now) } }
 }
 
 export async function undoAction(s: Services, req: Request, id: string): Promise<Reply> {
@@ -237,7 +246,8 @@ export async function undoAction(s: Services, req: Request, id: string): Promise
   const kind = ACTIONS.get(a.kind)
   if (!kind?.undo) return reply(409, ACTION_TEXT.noUndo, 'ACTION_NO_UNDO')
   if (!kind.roles.includes(user.role)) return reply(403, ACTION_TEXT.role, 'ACTION_ROLE')
-  const { actionEpoch: epoch } = await s.data.state()
+  const st = await s.data.state()
+  const epoch = st.actionEpoch
   const now = new Date()
   const claimed = await s.db.$transaction(async (tx) => {
     // One statement, so a newer action confirmed at this moment cannot slip between the check and the claim.
@@ -258,7 +268,7 @@ export async function undoAction(s: Services, req: Request, id: string): Promise
     await s.db.auditLog.create({ data: auditRow(req, a, event, true) })
   }
   const undoneAt = new Date()
-  const outcome = await runClaimed(s, id, () => ({ status: 'undone', undoneAt }), (committed) => kind.undo!(s, user, a, { committed }))
+  const outcome = await runClaimed(s, id, epoch, () => ({ status: 'undone', undoneAt }), (committed) => kind.undo!(s, user, a, { committed, epoch }))
   if (outcome.kind === 'refused') {
     await putBack('undo refused')
     return { status: 409, body: { error: outcome.body.error, code: 'ACTION_CHANGED', nextStep: kind.nextStep } }
@@ -272,16 +282,25 @@ export async function undoAction(s: Services, req: Request, id: string): Promise
     return reply(500, ACTION_TEXT.unknown, 'ACTION_UNKNOWN')
   }
   const { message, extra } = await followUps(s, req, a, 'undone', outcome, kind.metricUndone && (() => kind.metricUndone!(a.payload)))
-  return { status: 200, body: { action: toDto({ ...a, status: 'undone', undoneAt }, epoch, now), message, ...extra } }
+  return { status: 200, body: { action: toDto({ ...a, status: 'undone', undoneAt }, st, now), message, ...extra } }
+}
+
+/** How each stored card ended, for a reopened conversation (F18). By account, not session: a later session reopens it. */
+export async function cardOutcomes(s: Services, userId: number, ids: string[]): Promise<Map<string, { status: ActionStatus; message: string | null }>> {
+  if (!ids.length) return new Map()
+  const st = await s.data.state()
+  const now = new Date()
+  const rows = await s.db.pendingAction.findMany({ where: { userId, id: { in: ids } } })
+  return new Map(rows.map((a) => [a.id, { status: shownStatus(a, st.actionEpoch, now), message: (a.result as { message?: string } | null)?.message ?? null }]))
 }
 
 /** The asker's cards in this session whose teams are all still in the current scope, newest first. */
 export async function listActions(s: Services, req: Request): Promise<PendingActionDto[]> {
   const scope = await s.scope(userOf(req))
-  const { actionEpoch: epoch } = await s.data.state()
+  const st = await s.data.state()
   const now = new Date()
   const rows = await s.db.pendingAction.findMany({ where: ownerOf(req), orderBy: { createdAt: 'desc' }, take: 50 })
   const newest = new Map<string, number>()
   for (const a of rows) if (a.decidedAt && ['running', 'done', 'undoing', 'undone'].includes(a.status)) newest.set(a.target, Math.max(newest.get(a.target) ?? 0, a.decidedAt.getTime()))
-  return rows.filter((a) => (a.targetTeams as string[]).every((t) => scope.teamIds.has(t))).map((a) => toDto(a, epoch, now, newest.get(a.target) === a.decidedAt?.getTime()))
+  return rows.filter((a) => (a.targetTeams as string[]).every((t) => scope.teamIds.has(t))).map((a) => toDto(a, st, now, newest.get(a.target) === a.decidedAt?.getTime()))
 }

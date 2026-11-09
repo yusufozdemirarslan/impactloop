@@ -54,7 +54,7 @@ export default function PlaybookPage() {
  * useApi keeps its data while the next request runs and never lets an older response replace a newer one (UX-16).
  */
 function PlaybookResults({ outcome, fn, panelId, onShowAll }: { outcome: string; fn: FunctionName; panelId: string; onShowAll: () => void }) {
-  const state = useApi<PlaybookDto>(`/playbook?outcome=${encodeURIComponent(outcome)}`)
+  const state = useApi<PlaybookDto>(`/playbook?outcome=${encodeURIComponent(outcome)}`, { live: true })
   return (
     // Busy only while loading: React writes aria-busy="false" for false, so at rest it is left out.
     <div {...tabPanelProps(panelId, fn)} aria-busy={state.loading || undefined}>

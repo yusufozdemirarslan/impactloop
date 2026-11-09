@@ -1,0 +1,292 @@
+import { useEffect, useId, useRef, useState, type Ref } from 'react'
+import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
+import type { ActionPreview, ActionStatus, AnswerProposal, PendingActionDto } from '../../types'
+import { api, ApiError, dataChanged, useApi } from '../../lib/api'
+import { refusalOf, type Refusal } from '../../lib/refusals'
+import { useAuth } from '../layout/AuthContext'
+import { Button, KeyValue, moveFocus, TextLink } from '../ui/primitives'
+import { ErrorState, LoadingState } from '../ui/states'
+
+// A change Loopy offers (F2, contract section A): only Confirm saves it, on the server, and the card shows what the
+// server says. Self-contained, as RateFlag is, so a memoized answer never needs to hear about it (F18 for its keyboard
+// and screen reader rules).
+
+const FRAME = 'border-l-3 border-brand bg-brand-tint px-5 py-4 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3'
+/** Phones get 44 px, full-width targets (F18); elsewhere the size="sm" buttons' 32 px is enough. */
+const TARGET = 'max-sm:h-11 max-sm:w-full'
+const LINK_TARGET = 'max-sm:block max-sm:py-3'
+
+/** What a card says once it can no longer be decided; every other status reads as expired. */
+const ENDED: Partial<Record<ActionStatus, string>> = {
+  done: 'Done.',
+  cancelled: 'Cancelled. Nothing changed.',
+  undone: 'Undone.',
+  failed: 'This change was not saved.',
+  unknown: 'This change may have saved. Open the record to check.',
+}
+const endedText = (status: ActionStatus, message: string | null) => message ?? ENDED[status] ?? 'This card expired.'
+
+type Act = 'confirm' | 'cancel' | 'undo'
+interface ActionReply {
+  action: PendingActionDto
+  message?: string | null
+}
+
+export function CardAlert({
+  refusal,
+  form,
+  onRetry,
+  onAgain,
+  title,
+  ref,
+}: {
+  refusal: Refusal
+  form: string | null
+  onRetry?: () => void
+  onAgain?: () => void
+  title: string
+  ref?: Ref<HTMLDivElement>
+}) {
+  const { message, step } = refusal
+  const link = step.action === 'open' && form
+  const again = step.action === 'again' && onAgain
+  const retry = step.action === 'retry' && onRetry
+  // "Try again." is said by the Try again button; with no button, as a card with nothing to go back to, a new card is the step.
+  const sentence = step.text !== 'Try again.' ? step.text : retry ? null : 'Ask again to get a new one.'
+  return (
+    <div ref={ref} role="alert" className="mt-3 flex items-start gap-2 border-l-3 border-danger bg-canvas px-3 py-2.5 text-sm text-danger">
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p>{message}</p>
+        {link ? (
+          <TextLink to={form} className={LINK_TARGET}>
+            {step.text}
+          </TextLink>
+        ) : again ? null : (
+          sentence && <p className="mt-1">{sentence}</p>
+        )}
+        {retry && (
+          <Button variant="secondary" size="sm" className={`mt-2 ${TARGET}`} onClick={onRetry} aria-label={`Try again: ${title}`}>
+            Try again
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Rows({ rows }: { rows: ActionPreview['rows'] }) {
+  return (
+    <dl className="mt-2 space-y-1">
+      {rows.map((r) => (
+        <KeyValue key={r.label} label={r.label}>
+          {r.before ?? 'Not set'}
+          <span aria-hidden> → </span>
+          <span className="sr-only"> changes to </span>
+          <span className="font-semibold">{r.after ?? 'Not set'}</span>
+        </KeyValue>
+      ))}
+    </dl>
+  )
+}
+
+function Ended({ status, message, ref }: { status: ActionStatus; message: string | null; ref?: Ref<HTMLParagraphElement> }) {
+  return (
+    <p ref={ref} className="mt-2 flex items-start gap-1.5 text-sm text-ink">
+      {status === 'done' && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-strong" aria-hidden />}
+      <span className="min-w-0">{endedText(status, message)}</span>
+    </p>
+  )
+}
+
+/**
+ * A live card. `takeFocus`: the reader's own tap made it and took the tapped control away, so focus comes to it; a card
+ * arriving in an answer never takes focus, since the reader may be typing. `onDismiss` goes back to whatever the card
+ * replaced (A1's three answers): `keep` after a cancel or undo, when a reload may still be on its way, and not from the
+ * Choose again button once it has ended. `onSettled` hears every status the card moves to, so a later mount starts from it.
+ */
+export function ProposalCard({ action: initial, takeFocus = false, onDismiss, onSettled }: { action: PendingActionDto; takeFocus?: boolean; onDismiss?: (keep: boolean) => void; onSettled?: (action: PendingActionDto) => void }) {
+  const { user } = useAuth()
+  const id = useId()
+  const [action, setAction] = useState(initial)
+  const [message, setMessage] = useState<string | null>(null)
+  const [refusal, setRefusal] = useState<Refusal | null>(null)
+  const [sending, setSending] = useState<Act | null>(null)
+  const [announced, setAnnounced] = useState('')
+  // The request running, so a second tap or click is ignored instead of sent again (UX-12).
+  const running = useRef<Act | null>(null)
+  const lastAct = useRef<Act>('confirm')
+  const group = useRef<HTMLDivElement>(null)
+  const alertBox = useRef<HTMLDivElement>(null)
+  const ending = useRef<HTMLParagraphElement>(null)
+  const focusNext = useRef<'alert' | 'end' | null>(null)
+  const { title, question, rows, notes, form } = action.preview
+
+  useEffect(() => {
+    if (initial.status === 'pending') setAnnounced(`Card ready: ${question} ${title}. Confirm or cancel it.`)
+    if (takeFocus) moveFocus(group.current)
+    // Once, as the card arrives.
+  }, [])
+
+  useEffect(() => {
+    const to = focusNext.current
+    focusNext.current = null
+    moveFocus(to === 'alert' ? alertBox.current : to === 'end' ? ending.current : null)
+  }, [action.status, refusal])
+
+  // Shown as expired when its time is up; the server refuses a late Confirm either way. Timed from the server's own
+  // two stamps, so a browser clock that is wrong cannot expire a card early.
+  const [deadline] = useState(() => Date.now() + Math.max(0, Date.parse(initial.expiresAt) - Date.parse(initial.createdAt)))
+  useEffect(() => {
+    if (action.status !== 'pending') return
+    const timer = window.setTimeout(() => {
+      if (running.current) return
+      const expired: PendingActionDto = { ...action, status: 'expired' }
+      setAction(expired)
+      onSettled?.(expired)
+      setAnnounced('This card expired.')
+    }, Math.max(0, deadline - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [action.status, deadline])
+
+  const fail = (what: Act, e: unknown) => {
+    const body: Record<string, unknown> = e instanceof ApiError ? e.body : {}
+    let found = refusalOf(e, user.role)
+    // An Undo that failed left its receipt as it was, so the same request can go again, where a Confirm needs a new card.
+    if (what === 'undo' && body.code === 'ACTION_FAILED') found = { ...found, step: { ...found.step, action: 'retry' } }
+    let next = action
+    if (body.code === 'ACTION_ALREADY_DECIDED' && body.outcome) {
+      const outcome = body.outcome as { status: ActionStatus; message: string | null }
+      next = { ...action, status: outcome.status, canUndo: false }
+      setMessage(outcome.message)
+    } else if (what !== 'undo' && found.step.ended) {
+      const fresh = body.fresh as ActionPreview['rows'] | undefined
+      next = { ...action, status: found.step.ended, preview: fresh ? { ...action.preview, rows: fresh } : action.preview }
+    } else if (what === 'undo' && body.code === 'ACTION_UNKNOWN') {
+      next = { ...action, status: 'unknown', canUndo: false }
+    } else if (what === 'undo' && body.code === 'ACTION_EXPIRED') {
+      next = { ...action, canUndo: false }
+    }
+    if (next !== action) {
+      setAction(next)
+      onSettled?.(next)
+    }
+    focusNext.current = 'alert'
+    setRefusal(found)
+    // The record moved, or may have: rows and pages follow it.
+    if (e instanceof ApiError && (e.status === 409 || e.status === 410 || body.code === 'ACTION_UNKNOWN')) dataChanged()
+  }
+
+  const run = async (what: Act) => {
+    if (running.current) return
+    running.current = what
+    lastAct.current = what
+    setSending(what)
+    setRefusal(null)
+    try {
+      const res = await api<ActionReply>(`/ask/actions/${action.id}/${what}`, { body: {} })
+      if (what !== 'cancel') dataChanged()
+      onSettled?.(res.action)
+      if (what !== 'confirm' && onDismiss) return onDismiss(true)
+      setAction(res.action)
+      setMessage(res.message ?? null)
+      focusNext.current = 'end'
+    } catch (e) {
+      fail(what, e)
+    } finally {
+      running.current = null
+      setSending(null)
+    }
+  }
+
+  const spin = (what: Act) => sending === what && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+  const pending = action.status === 'pending'
+  const decided = action.status !== 'pending' && action.status !== 'done'
+  return (
+    <div
+      ref={group}
+      role="group"
+      aria-labelledby={`${id}-question`}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !pending || e.nativeEvent.isComposing) return
+        // The card's own, so the widget stays open.
+        e.preventDefault()
+        void run('cancel')
+      }}
+      className={FRAME}
+    >
+      <p className="sr-only" aria-live="polite">
+        {announced}
+      </p>
+      <p id={`${id}-question`} className="text-sm font-semibold text-ink">
+        {question}
+      </p>
+      <p className="mt-0.5 break-words text-xs text-muted">{title}</p>
+      {(pending || (decided && action.status === 'failed')) && <Rows rows={rows} />}
+      {pending && notes.length > 0 && (
+        <ul className="mt-2 space-y-1 text-sm text-ink-soft">
+          {notes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
+      {!pending && <Ended ref={ending} status={action.status} message={message} />}
+      {refusal && <CardAlert ref={alertBox} refusal={refusal} form={form} title={title} onRetry={() => void run(lastAct.current)} onAgain={onDismiss && (() => onDismiss(false))} />}
+      {pending && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Button size="sm" className={TARGET} onClick={() => void run('confirm')} aria-label={`Confirm: ${title}`}>
+            {spin('confirm')}
+            Confirm
+          </Button>
+          <Button variant="secondary" size="sm" className={TARGET} onClick={() => void run('cancel')} aria-label={`Cancel: ${title}`}>
+            {spin('cancel')}
+            Cancel
+          </Button>
+          {form && (
+            <TextLink to={form} className={LINK_TARGET}>
+              Edit in the form
+            </TextLink>
+          )}
+        </div>
+      )}
+      {action.status === 'done' && action.canUndo && (
+        <Button variant="ghost" size="sm" className={`mt-2 ${TARGET}`} onClick={() => void run('undo')} aria-label={`Undo: ${title}`}>
+          {spin('undo')}
+          Undo
+        </Button>
+      )}
+      {decided && onDismiss && (
+        <Button variant="secondary" size="sm" className={`mt-3 ${TARGET}`} onClick={() => onDismiss(false)} aria-label={`Choose an answer again: ${title}`}>
+          Choose an answer again
+        </Button>
+      )}
+    </div>
+  )
+}
+
+/** A card opened with its conversation: inert (F18), a line saying how it ended. */
+function InertCard({ preview, outcome }: { preview: ActionPreview; outcome: { status: ActionStatus; message: string | null } }) {
+  const id = useId()
+  // Whatever was still open reads as expired: the reader left it, and only a new card can act.
+  const status = ENDED[outcome.status] ? outcome.status : 'expired'
+  return (
+    <div role="group" aria-labelledby={`${id}-question`} className={FRAME}>
+      <p id={`${id}-question`} className="text-sm font-semibold text-ink">
+        {preview.question}
+      </p>
+      <p className="mt-0.5 break-words text-xs text-muted">{preview.title}</p>
+      <Ended status={status} message={status === outcome.status ? outcome.message : null} />
+    </div>
+  )
+}
+
+/** The card a stored answer carries: live while its answer is on screen, inert once its conversation is reopened. */
+export function AnswerCard({ proposal }: { proposal: AnswerProposal }) {
+  const [inert] = useState(!!proposal.outcome)
+  const list = useApi<{ actions: PendingActionDto[] }>(inert ? null : '/ask/actions', { recall: false })
+  if (inert) return <InertCard preview={proposal.preview} outcome={proposal.outcome!} />
+  if (list.error) return <ErrorState error={list.error} onRetry={list.reload} />
+  if (!list.data) return <LoadingState label="Loading the card" className="py-4" />
+  const action = list.data.actions.find((a) => a.id === proposal.actionId)
+  return action ? <ProposalCard action={action} /> : <InertCard preview={proposal.preview} outcome={{ status: 'expired', message: null }} />
+}

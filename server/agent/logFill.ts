@@ -74,7 +74,7 @@ export async function fillLogForm(s: Services, user: AuthUser, description: unkn
   try {
     const out = await s.llm.chat({
       messages: [
-        { role: 'system', content: `Fill an intervention-logging form from a manager's description. Today is ${st.currentDate}. Menu: ${JSON.stringify(menu.map((m) => ({ stored_name: m.type, focus: m.focusItem, outcome: m.outcome })))}. Use null when the description does not say. Never copy people's names. ${STORED_TEXT_RULE}` },
+        { role: 'system', content: `Fill an intervention-logging form from a manager's description. Today is ${st.currentDate}. Menu: ${JSON.stringify(menu.map((m) => ({ stored_name: m.type, focus: m.focusItem, outcome: m.outcome })))}. Use null when the description does not say. The form holds one intervention: when the description names several, fill only the first one named, with only the teams it names. Never copy people's names. ${STORED_TEXT_RULE}` },
         { role: 'user', content: text },
       ],
       jsonSchema: { name: 'log_form', schema },

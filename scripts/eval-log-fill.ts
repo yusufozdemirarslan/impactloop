@@ -54,7 +54,7 @@ try {
     const started = performance.now()
     const fill = await fillLogForm(app.services, users[c.role], c.text)
     const got = fill.ok ? await logRequestFields(app.services, c.text, fill.fields, today) : null
-    rows.push({ id: c.id, ms: Math.round(performance.now() - started), failed: fill.ok ? null : fill.body.error, got, scores: scoreLogRequest(c, got, today) })
+    rows.push({ id: c.id, ms: Math.round(performance.now() - started), failed: fill.ok ? null : fill.body.error, got, scores: scoreLogRequest(c, got, today, !fill.ok && fill.status === 502) })
   }
   const accuracy = fieldAccuracy(rows.map((r) => r.scores))
   const report = { generatedAt: new Date().toISOString(), commit: execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim(), model: cfg.model, appDate: today, stoppedAtSpendingCap: stopped, costUsd: Math.round(meter.spentUsd * 10_000) / 10_000, accuracy, rows }

@@ -20,10 +20,10 @@ import { duplicateTeams, logIntervention, logSchema } from '../routes/write'
 import { dueCheckIns } from '../routes/read'
 import { plainError } from '../validation'
 import { logFormLink } from './actions'
-import { teamsSaid } from './check'
+import { inWords, teamsSaid } from './check'
 import { LlmError } from './llm'
 import { MeteredLlm } from './metered'
-import { ACTION_TEXT, insertAction } from './pending'
+import { ACTION_TEXT, actorOf, insertAction } from './pending'
 import { STORED_TEXT_RULE } from './prompt'
 import { readCheckIn, readLogRequest } from './readRequest'
 import { resolveTeamSet, TEAM_SET_TEXT, teamSetSaid, type TeamSet } from './teamSets'
@@ -117,8 +117,6 @@ function startDates(text: string, today: string, sawDate: boolean) {
   return read.some((r) => !r.length) ? [] : readings.length ? readings : sawDate ? [] : [today]
 }
 
-/** Whether the asker's words hold one of the values, as a whole word in any case, hyphens and spaces alike. */
-const inWords = (text: string, ...values: (string | null | undefined)[]) => values.some((v) => v && new RegExp(`\\b${v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[-\s]+/g, '[-\\s]+')}\\b`, 'i').test(text))
 /** The focus item or outcome the words hold, by id or name, or null. Section 3: Loopy never picks either. */
 const focusIn = (text: string, id: string | null) => (id && inWords(text, id, ITEM_META[id as ItemId]?.name) ? id : null)
 const outcomeIn = (text: string, id: string | null) => (id && inWords(text, id, outcomeDef(id)?.name) ? id : null)
@@ -222,7 +220,7 @@ async function card(s: Services, req: Request, input: Record<string, unknown>, g
       if (rest.length) payload = { ...parsed.data, teamIds: rest, left }
     }
   }
-  const made = await insertAction(s, req, 'log', payload, readBy, gate)
+  const made = await insertAction(s, actorOf(req), 'log', payload, readBy, gate)
   if (made.status !== 201) return notCarded(made.status, made.body as object, input)
   return { status: 201, body: { kind: 'card', action: (made.body as { action: PendingActionDto }).action, note: FILL_NOTE, readBy } satisfies LogRequestDto }
 }

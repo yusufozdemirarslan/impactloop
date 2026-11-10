@@ -7,13 +7,17 @@ import { formatLongDate } from '../../shared/dates'
 import { CHECK_IN_RESPONSES, LOCK_DAYS, measureName, NAME_REFUSALS, type Role } from '../../shared/domain'
 import type { ActionPreview, FieldSource, LogFormState } from '../../shared/api'
 import type { AuthUser } from '../auth'
+import type { Engine } from '../analysis/engine'
 import type { Services } from '../services'
 import type { MetricDetail } from '../services/metrics'
 import type { MetricEvent } from '../../shared/metrics'
-import { planned, refuse, type Planned, type Refused } from '../routes/read'
+import { dueCheckIns, planned, refuse, type Planned, type Refused } from '../routes/read'
 import { peoplePatterns, requestSummary, requestSummaryCounted } from '../routes/summaries'
 import { categorizeIntervention, categorizeUndo, duplicateTeams, logIntervention, logSchema, previewLog, recordCheckIn, removeLoggedIntervention, undoCheckIn } from '../routes/write'
+import { inWords, teamsSaid } from './check'
+import type { ToolDef } from './llm'
 import { ACTION_TEXT } from './pending'
+import { fn, idsIn, obj } from './tools'
 
 type Committed = (undo: unknown) => Promise<void>
 type Done = { ok: true; status: number; body: { message?: string } & Record<string, unknown>; undo?: unknown }
@@ -48,6 +52,70 @@ export interface ActionKind {
   metricUndone?(payload: any): Metric
   /** Parts of the service's reply a receipt needs, added to Confirm's reply (a log's new ids and verdict dates). */
   receipt?(body: Record<string, unknown>): Record<string, unknown>
+  /**
+   * F1: the read-only tool a model may call to propose this kind, which joins Ask's one fixed tool list. `asked`: words
+   * that ask for the change, which the asker's own words must hold (F4's gate). `input`: the kind's input from the tool's
+   * arguments, every target and value taken from the asker's words, never chosen by the model; or why not. It only reads.
+   */
+  propose?: { tool: ToolDef; asked: RegExp; input(s: Services, user: AuthUser, args: Record<string, unknown>, gate: Gate): Promise<{ input: unknown; gate: Record<string, string> } | { error: string }> }
+}
+
+/**
+ * F4's your-words gate, read once per Ask turn from the asker's question (contract section A): the IL ids it names, and
+ * the teams it names in any letter case (Team C apart from Team CC, "Team G's" too) or through those ids. The stored
+ * "Other" names of the asker's teams are cut out first, whole words in any case, so such a name, however it reads, is never
+ * the asker's words (I2). Only names of three words or more that are not one of FR-03's answers: a short one ("Not", "Team
+ * G", "record") is everyday words, which a name must never take out of anyone's question.
+ */
+export interface Gate {
+  words: string
+  ids: string[]
+  teams: string[]
+}
+
+export function yourWords(engine: Engine, question: string, scopeTeams: Set<string>): Gate {
+  const cut = (n: string) => n.trim().split(/\s+/).length >= 3 && !CHECK_IN_RESPONSES.some((r) => r.toLowerCase() === n.trim().toLowerCase())
+  const names = [...new Set([...engine.interventions.values()].flatMap((iv) => (iv.otherName && scopeTeams.has(iv.teamId) && cut(iv.otherName) ? [iv.otherName] : [])))].sort((a, b) => b.length - a.length)
+  const words = names.reduce((t, n) => t.replace(new RegExp(`(?<!\\w)${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\w)`, 'gi'), ' '), question)
+  const ids = idsIn(words).filter((id) => engine.interventions.has(id))
+  // A possessive ("Team G's") names the team, as N1's reader takes it (readCheckIn).
+  return { words, ids, teams: [...new Set([...teamsSaid(words.replace(/\b(teams?\s+[a-z]{1,2})['’]s\b/gi, '$1')), ...ids.map((id) => engine.interventions.get(id)!.teamId)])] }
+}
+
+/**
+ * The entry a proposal is about, or why none: one the asker named by its IL id or, naming none, the one entry of `open` on
+ * a team they named, or the one there whose menu option they named. Two that fit are never the model's to choose between.
+ */
+async function entryNamed(s: Services, gate: Gate, id: unknown, open: { id: string; teamId: string; type: string }[]) {
+  const iv = typeof id === 'string' ? (await s.data.engine()).interventions.get(id.trim().toUpperCase()) : undefined
+  if (!iv || !(gate.ids.length ? gate.ids.includes(iv.id) : gate.teams.includes(iv.teamId))) return PROPOSE_TEXT.notNamed
+  if (gate.ids.length) return iv
+  const there = open.filter((o) => o.teamId === iv.teamId)
+  const typed = there.filter((o) => inWords(gate.words, o.type))
+  const one = new Set((typed.length ? typed : there).map((o) => o.id))
+  return one.size === 1 && one.has(iv.id) ? iv : PROPOSE_TEXT.entry
+}
+
+/** New copy (SM): why a model's proposal makes no card, and the words code writes on an action turn (F3). */
+export const PROPOSE_TEXT = {
+  notAsked: 'Loopy prepares a card only for a change you ask for in your own words.',
+  notNamed: 'Name the team or the IL id the change is for.',
+  entry: 'Name the IL id of the entry the change is for.',
+  /** Q15b: a check-in is the team's own review, so an HR business partner gets the page, never a card to confirm. */
+  checkInPage: 'A check-in is the team’s own review: open it on the Check-ins page.',
+  answer: 'Say the answer: Done as planned, Partly done or Not done.',
+  noCheckIn: (id: string) => `${id} has no check-in to record now.`,
+  category: 'Say the menu option to file the entry under.',
+  quarter: 'Say the quarter, such as Q3 2026.',
+  /** To the model only, with a proposal's title. */
+  proposed: 'Code shows this card under your answer, and only the user’s Confirm saves it: never say the change is made.',
+  made: 'Check the card: nothing changes until you confirm it.',
+  none: 'No card was made. Ask again, naming the team and the change.',
+  which: (titles: string[]) => `Which change do you mean: ${titles.join(', or ')}? Ask for one at a time.`,
+  /** Q3a: a logging request typed into Ask. */
+  logging: 'Loopy logs interventions in its own mode: choose "Log an intervention" in Loopy and describe it there, or open the Log form. What you typed here was not stored.',
+  /** What an action turn stores in place of the asker's words, naming its teams so a role switch hides it (visibleTurn). */
+  summary: (label: 'Change request' | 'Log request', title: string | null, teams: string[]) => (title ? `${label}: ${title}` : teams.length ? `${label} for ${teams.map((t) => `Team ${t}`).join(', ')}` : label),
 }
 
 type LogInput = z.infer<typeof logSchema>
@@ -90,6 +158,25 @@ export const ACTIONS = new Map<string, ActionKind>([
       nextStep: 'Open the check-in to see it as it is now.',
       metricDone: (p, body) => ['checkin_recorded', { response: p.response, late: body.late as boolean, device: null, source: 'loopy' }],
       metricUndone: (p) => ['checkin_undone', { response: p.response, device: null, source: 'loopy' }],
+      propose: {
+        tool: fn('propose_check_in', "Propose recording the check-in answer the user stated for one intervention, as a card the user confirms. It saves nothing.", obj({ intervention_id: { type: 'string', description: 'IL id' }, response: { type: 'string', enum: [...CHECK_IN_RESPONSES] } })),
+        asked: /\b(?:record|mark)\b/i,
+        input: async (s, user, args, gate) => {
+          // Q15b, as N1 offers it: answers for a manager, the page for an HR business partner.
+          if (user.role !== 'manager') return { error: PROPOSE_TEXT.checkInPage }
+          // Check-ins open to record now, as the Check-ins page lists them.
+          const due = (await dueCheckIns(s, user)).due
+          const iv = await entryNamed(s, gate, args.intervention_id, due.map((c) => ({ id: c.intervention.id, teamId: c.intervention.teamId, type: c.intervention.typeLabel })))
+          if (typeof iv === 'string') return { error: iv }
+          // FR-03's answer exactly as the asker said it, one of the three: Loopy never picks it (R-02).
+          const said = CHECK_IN_RESPONSES.filter((r) => inWords(gate.words, r))
+          if (said.length !== 1 || said[0] !== args.response) return { error: PROPOSE_TEXT.answer }
+          // The entry's earliest one.
+          const row = due.find((c) => c.intervention.id === iv.id)
+          if (!row) return { error: PROPOSE_TEXT.noCheckIn(iv.id) }
+          return { input: { checkInId: row.id, response: said[0] }, gate: { intervention: gate.ids.includes(iv.id) ? 'text' : 'reading', team: 'text', response: 'text' } }
+        },
+      },
     },
   ],
   [
@@ -186,6 +273,15 @@ export const ACTIONS = new Map<string, ActionKind>([
       },
       execute: (s, user, p, { committed, epoch }) => requestSummaryCounted(s, user, p, { committed, epoch }),
       nextStep: 'Open Leadership summary to request it there.',
+      propose: {
+        tool: fn('propose_summary_request', "Propose requesting the leadership summary for the quarter the user named, as a card the user confirms. It saves nothing.", obj({ quarter_id: { type: 'string', description: 'Quarter id such as "2026Q3"' } })),
+        asked: /\b(?:request|create)\b[^.?!]*\bsummar/i,
+        input: async (_s, _user, args, gate) => {
+          const q = typeof args.quarter_id === 'string' ? quarterById(args.quarter_id) : undefined
+          if (!q || !inWords(gate.words, q.label, q.id)) return { error: PROPOSE_TEXT.quarter }
+          return { input: { quarterId: q.id }, gate: { quarter: 'text' } }
+        },
+      },
     },
   ],
   [
@@ -221,9 +317,58 @@ export const ACTIONS = new Map<string, ActionKind>([
       nextStep: 'Open Menu to categorize it there.',
       undoNextStep: 'Open Menu to see the entry as it is now.',
       receipt: (body) => ({ category: body.category }),
+      propose: {
+        tool: fn('propose_categorize', 'Propose filing one waiting "Other" entry under the menu option the user named, as a card the user confirms. It saves nothing.', obj({ intervention_id: { type: 'string', description: 'IL id' }, category: { type: 'string', description: 'Menu option name' } })),
+        asked: /\bcategori[sz]e\b/i,
+        input: async (s, _user, args, gate) => {
+          const waiting = [...(await s.data.engine()).interventions.values()].filter((iv) => iv.type === 'Other' && !iv.playbookCategory)
+          const iv = await entryNamed(s, gate, args.intervention_id, waiting)
+          if (typeof iv === 'string') return { error: iv }
+          // The option the asker named, never a guess (Q17a), in the menu's own spelling.
+          const option = typeof args.category === 'string' && inWords(gate.words, args.category) ? (await s.menuTypes()).find((t) => t.toLowerCase() === (args.category as string).trim().toLowerCase()) : undefined
+          if (!option) return { error: PROPOSE_TEXT.category }
+          return { input: { interventionId: iv.id, category: option }, gate: { intervention: gate.ids.includes(iv.id) ? 'text' : 'reading', team: 'text', category: 'text' } }
+        },
+      },
     },
   ],
 ])
+
+/** Ask's proposal tools (F1), one per kind that has one, in the one fixed tool list. */
+export const PROPOSE_TOOLS = [...ACTIONS.values()].flatMap((k) => (k.propose ? [k.propose.tool] : []))
+const byTool = (tool: string) => [...ACTIONS].find(([, k]) => k.propose?.tool.function.name === tool)
+export const isProposal = (tool: string) => !!byTool(tool)
+/** Whether the asker's own words ask for a change a model may propose: such a turn always reaches the model, and is never kept to be served again (F3). */
+export const asksChange = (gate: Gate) => [...ACTIONS.values()].some((k) => k.propose?.asked.test(gate.words))
+
+export interface Candidate {
+  kind: string
+  input: unknown
+  /** Where each target and value came from, stored on the card (contract section A). */
+  gate: Record<string, string>
+  teams: string[]
+  title: string
+}
+
+/**
+ * Runs a proposal tool (F1): F4's gate, the role, the kind's input (whose targets are the asker's), its schema and its dry
+ * run. It writes nothing; a card is stored only after the answer's checks (agent.ts). `refusal` is said to the model and,
+ * on an action turn, to the asker.
+ */
+export async function propose(s: Services, user: AuthUser, tool: string, args: Record<string, unknown>, gate: Gate): Promise<{ result: unknown; candidate?: Candidate; refusal?: string }> {
+  const [name, kind] = byTool(tool)!
+  const no = (refusal: string) => ({ result: { error: refusal }, refusal })
+  if (!kind.propose!.asked.test(gate.words)) return no(PROPOSE_TEXT.notAsked)
+  if (!kind.roles.includes(user.role)) return no(ACTION_TEXT.roleCreate)
+  const read = await kind.propose!.input(s, user, args, gate)
+  if ('error' in read) return no(read.error)
+  const parsed = kind.input.safeParse(read.input)
+  if (!parsed.success) return no(ACTION_TEXT.badInput)
+  const plan = await kind.validate(s, user, parsed.data)
+  if (!plan.ok) return no(plan.body.error)
+  const { teams, title } = plan.about!
+  return { result: { proposed: title, note: PROPOSE_TEXT.proposed }, candidate: { kind: name, input: parsed.data, gate: read.gate, teams, title } }
+}
 
 /** The changes the role may ask Loopy for now, from the table Confirm enforces (N3 a): a kind that waits drops out while verdicts are paused. */
 export const capabilities = (role: Role, modes: { pauseVerdicts: boolean }) => [...ACTIONS.values()].flatMap((k) => (k.does && k.roles.includes(role) && !(k.whenModes === 'waits' && modes.pauseVerdicts) ? [k.does] : []))

@@ -21,8 +21,8 @@ export interface ToolContext {
 }
 
 const nullable = (type: string, extra: Record<string, unknown> = {}) => ({ type: [type, 'null'], ...extra })
-const obj = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
-const fn = (name: string, description: string, parameters: Record<string, unknown>): ToolDef => ({ type: 'function', function: { name, description, parameters, strict: true } })
+export const obj = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
+export const fn = (name: string, description: string, parameters: Record<string, unknown>): ToolDef => ({ type: 'function', function: { name, description, parameters, strict: true } })
 
 export const METRICS = [...ITEM_IDS, 'engagement', ...OUTCOME_IDS, 'response', 'work_completed'] as const
 

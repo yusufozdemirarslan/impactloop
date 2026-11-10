@@ -30,6 +30,18 @@ const CHECK_LABEL: Record<string, string> = {
   'rule-based-only': 'Rule-based explanation only',
   withheld: 'Withheld by the answer check',
 }
+/** How a model's card ended (F3), in the words the asker's card uses where it has them (ProposalCard). */
+const CARD_STATUS: Record<NonNullable<ReviewItemDto['query']['proposal']>['status'], string> = {
+  pending: 'Waiting for the asker’s Confirm',
+  running: 'Saving',
+  done: 'Confirmed',
+  failed: 'Not saved',
+  unknown: 'May have saved',
+  cancelled: 'Cancelled',
+  expired: 'Expired',
+  undoing: 'Undoing',
+  undone: 'Undone',
+}
 const ACTION_TEXT: Record<Action, { title: string; hint: string; submit: string }> = {
   confirm: { title: 'Confirm this answer', hint: 'The answer stays as it is, and the asker is notified.', submit: 'Confirm answer' },
   correct: { title: 'Correct the explanation', hint: 'The new explanation must pass the answer check: only this answer’s figures and teams, and no causal wording.', submit: 'Save correction' },
@@ -248,6 +260,14 @@ function AnswerBox({ q }: { q: ReviewItemDto['query'] }) {
       {q.restatement && <p className="mt-2 text-sm italic leading-relaxed text-ink-soft">{q.restatement}</p>}
       {/* A retracted answer reaches no browser again (UX-01): say so instead of implying it had no explanation. */}
       <p className="mt-2 text-sm leading-relaxed text-ink">{q.retracted ? 'A reviewer retracted this answer, so its content is no longer shown.' : q.explanation ? wholeDates(q.explanation) : 'No explanation was shown with this answer.'}</p>
+      {q.proposal && (
+        <div className="mt-3 border-t border-line pt-3">
+          <p className="mb-1 text-xs font-semibold text-muted">Card</p>
+          <p className="text-sm leading-relaxed text-ink-soft">
+            <span className="font-semibold text-ink">{q.proposal.title}</span> · {CARD_STATUS[q.proposal.status]}
+          </p>
+        </div>
+      )}
       {q.checkNotes.length > 0 && (
         <div className="mt-3 border-t border-line pt-3">
           <p className="mb-1 text-xs font-semibold text-muted">Check notes</p>

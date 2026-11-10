@@ -29,6 +29,9 @@ export function teamsSaid(text: string) {
   return [...new Set(out)]
 }
 
+/** Whether the asker's words hold one of the values, as a whole word in any case, hyphens and spaces alike. */
+export const inWords = (text: string, ...values: (string | null | undefined)[]) => values.some((v) => v && new RegExp(`\\b${v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[-\s]+/g, '[-\\s]+')}\\b`, 'i').test(text))
+
 /** Claims of proof or certainty. Negations are fine: results "do not prove" causation (FR-12). */
 export function overstates(text: string) {
   return /(?<!\b(?:not|never|cannot|can't|can’t|doesn't|doesn’t|don't|don’t|didn't|didn’t|no)\s+(?:yet\s+)?)\b(?:prove|proves|proof that)\b/i.test(text) || /\b(?:definitely|certainly|guarantees?|guaranteed)\b/i.test(text)

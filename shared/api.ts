@@ -209,6 +209,8 @@ export interface AnswerDto {
   review?: { status: ReviewOutcome; note: string | null } | null
   /** The change this answer offers as a card (F2). Absent on every answer stored before cards existed. */
   proposal?: AnswerProposal | null
+  /** G1: an HR business partner asked which results to expand or discontinue; the rules' decision view shows, read live. */
+  portfolio?: boolean
   /**
    * On a reopened answer only: the intervention ids of its result cards whose rules-based result has changed since
    * (A5), worked out as it reopens. Absent when none has; the note is RESULT_CHANGED_NOTE (shared/briefing.ts).
@@ -428,6 +430,8 @@ export interface ReviewItemDto {
     restatement: string | null
     verdicts: { interventionId: string; teamName: string; typeLabel: string; stateLabel: string; tier: number; confidence: string | null }[]
     flagReason: string | null
+    /** The card a model's proposal made on this turn (F3), and how it ended: its status as the asker's Ask shows it. */
+    proposal?: { title: string; status: ActionStatus } | null
     model: string | null
     retracted: boolean
   }

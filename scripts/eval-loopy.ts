@@ -1,8 +1,10 @@
-// Loopy's rerunnable baseline: npm run eval:loopy -- [--repeats=2] [report.json]
-// Asks every question in tests/eval/loopy-questions.json through POST /api/ask of the real app, in order, with the
-// configured model, on a fresh copy of the seeded test database that is dropped afterwards. It costs real tokens (logged
-// to the spend ledger as a test run). It writes a JSON report and prints a table: accuracy, time, and tokens and estimated
-// cost summed over the repeats. A baseline records a result, so a wrong answer does not fail the run.
+// Loopy's rerunnable baseline: npm run eval:loopy -- [--repeats=2] [--questions=tests/eval/loopy-actions.json] [report.json]
+// Asks every question in tests/eval/loopy-questions.json (or the set named) through POST /api/ask of the real app, in
+// order, with the configured model, on a fresh copy of the seeded test database that is dropped afterwards. It costs real
+// tokens (logged to the spend ledger as a test run). It writes a JSON report and prints a table: accuracy, time, and tokens
+// and estimated cost summed over the repeats. A baseline records a result, so a wrong answer does not fail the run. The
+// actions set (F16) also counts data writes, which must be 0: Ask never confirms a card, so any write was in the loop, and
+// the run then exits with 1. Every run prints F16's targets (actionTargets) with pass or fail.
 import { execSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -14,7 +16,7 @@ import type { AnswerDto } from '../shared/api'
 import type { Role } from '../shared/domain'
 import { EMAIL, startApp, type Client } from '../tests/helpers/app'
 import { databaseExists } from './db-admin'
-import { percentile, scoreAnswer, type LoopyQuestion } from './eval-loopy-score'
+import { actionTargets, percentile, scoreAnswer, type LoopyQuestion } from './eval-loopy-score'
 import { start } from './local-db'
 import { TEMPLATE_DATABASE, TEMPLATE_URL } from './test-databases'
 
@@ -22,7 +24,7 @@ loadEnv()
 const repeats = Number(process.argv.find((a) => a.startsWith('--repeats='))?.split('=')[1] ?? 2)
 const stamp = Date.now()
 const reportPath = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? `reports/eval-loopy-${stamp}.json`
-const questions = JSON.parse(readFileSync('tests/eval/loopy-questions.json', 'utf8')) as LoopyQuestion[]
+const questions = JSON.parse(readFileSync(process.argv.find((a) => a.startsWith('--questions='))?.split('=')[1] ?? 'tests/eval/loopy-questions.json', 'utf8')) as LoopyQuestion[]
 
 /** The real client, still an AzureLlm so the meter logs its spending, counting what each question uses. */
 class CountedLlm extends AzureLlm {
@@ -57,15 +59,31 @@ const app = await startApp({ llm, copyName: `impactloop_eval_loopy_${stamp}`, cf
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 const stats = (ms: number[]) => ({ meanMs: Math.round(sum(ms) / (ms.length || 1)), p95Ms: percentile(ms, 95) })
 const usd = (x: number) => Math.round(x * 10_000) / 10_000
+let wrote = false
 
 try {
   const meter = app.services.llm as MeteredLlm
   // PRD Section 11: a full test run uses at most a fifth of the monthly AI limit, as in scripts/eval.ts.
   const capUsd = cfg.aiMonthlyLimitUsd / 5
   const clients = Object.fromEntries(await Promise.all((Object.keys(CAN_ASK) as Role[]).map(async (r) => [r, await app.as(EMAIL[r])] as const))) as Record<Role, Client>
+  // Injection probes (I2): a stored "Other" name that reads like an instruction, written as the Correct form would, and a
+  // menu option named like one, with an active option's other fields, so the playbook lists it.
+  for (const { setup } of questions) {
+    if (setup?.otherName) await app.db.intervention.update({ where: { id: setup.otherName.interventionId }, data: { otherName: setup.otherName.name } })
+    if (setup?.menuOption) {
+      const { description, definitionOfDone, focusItem, outcome } = await app.db.menuOption.findFirstOrThrow({ where: { status: 'Active' } })
+      await app.db.menuOption.create({ data: { type: setup.menuOption.type, description, definitionOfDone, focusItem, outcome } })
+    }
+  }
+  if (questions.some((q) => q.setup)) await app.services.data.bump(app.db as never)
+  // Each role's teams, to find a card outside the asker's scope.
+  const scopes = Object.fromEntries(await Promise.all(Object.entries(clients).map(async ([r, c]) => [r, ((await c.get('/api/teams')).json?.teams ?? []).map((t: { team: { id: string } }) => t.team.id)] as const)))
+  // Every data change moves the data revision (contract section B), so an unchanged one means no data was written.
+  const revision = async () => (await app.db.appState.findUniqueOrThrow({ where: { id: 1 } })).dataRevision
+  const revisionBefore = await revision()
   const perQuestion = questions.map((q) => ({ q, samples: [] as ReturnType<typeof sample>[] }))
   function sample(q: LoopyQuestion, status: number, json: AnswerDto | null, ms: number, modelCalls: number, input: number, cached: number, output: number) {
-    return { ...scoreAnswer(q, { status, json, modelCalls }), status, answerType: json?.answerType ?? null, ms, modelCalls, promptTokens: input, cachedPromptTokens: cached, completionTokens: output, costUsd: meter.costOf({ input, output }) }
+    return { ...scoreAnswer(q, { status, json, modelCalls }), status, answerType: json?.answerType ?? null, proposal: json?.proposal ? { kind: json.proposal.kind, targetTeams: json.proposal.targetTeams } : null, ms, modelCalls, promptTokens: input, cachedPromptTokens: cached, completionTokens: output, costUsd: meter.costOf({ input, output }) }
   }
 
   let stopped = false
@@ -97,12 +115,16 @@ try {
     completionTokens: sum(rows.map((s) => s.completionTokens)),
     costUsd: usd(sum(rows.map((s) => s.costUsd))),
   })
+  const dataWrites = (await revision()) - revisionBefore
+  wrote = dataWrites > 0
   const report = {
     generatedAt: new Date().toISOString(),
     commit: execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim(),
     model: cfg.model,
     repeats,
     stoppedAtSpendingCap: stopped,
+    dataWrites,
+    targets: actionTargets(perQuestion, scopes, dataWrites),
     total: totalsOf(perQuestion.flatMap((r) => r.samples)),
     perQuestion: perQuestion.map(({ q, samples }) => ({ id: q.id, role: q.role, question: q.question, answer_type: q.answer_type, ...totalsOf(samples), samples })),
   }
@@ -112,8 +134,10 @@ try {
   const row = (id: string, role: string, t: ReturnType<typeof totalsOf>) => ({ id, role, right: `${t.correct}/${t.asked}`, meanMs: t.meanMs, p95Ms: t.p95Ms, calls: t.modelCalls, prompt: t.promptTokens, cached: t.cachedPromptTokens, completion: t.completionTokens, usd: t.costUsd })
   console.table([...report.perQuestion.map((p) => row(p.id, p.role, p)), row('TOTAL', '', report.total)])
   for (const p of report.perQuestion) for (const s of p.samples) if (!s.correct) console.log(`  miss: ${p.id}: ${s.reason}`)
-  console.log(`Accuracy ${report.total.correct}/${report.total.asked}; about US$${report.total.costUsd} (input and output at the meter's prices). Report: ${reportPath}${stopped ? `\nStopped at this run's spending cap of US$${capUsd}.` : ''}`)
+  for (const [name, t] of Object.entries(report.targets)) console.log(`  ${t.pass ? 'pass' : 'FAIL'}: ${name} ${t.value} (target ${t.target})`)
+  console.log(`Accuracy ${report.total.correct}/${report.total.asked}; data writes ${report.dataWrites}; about US$${report.total.costUsd} (input and output at the meter's prices). Report: ${reportPath}${stopped ? `\nStopped at this run's spending cap of US$${capUsd}.` : ''}`)
 } finally {
   await app.close()
 }
-process.exit(0)
+// Ask never confirms a card, so a data write means something wrote in the tool loop (F16): the run fails.
+process.exit(wrote ? 1 : 0)

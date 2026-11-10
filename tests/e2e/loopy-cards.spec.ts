@@ -1,4 +1,4 @@
-// Loopy's cards (F2, F18, F19, F11, F6, A1): a tap makes a card and only Confirm records the one check-in. No live model:
+// Loopy's cards (F2, F18, F19, F11, F6, A1, SM): a tap or a model makes a card and only Confirm records the one check-in. No live model:
 // each question is answered with a built answer, and the cards themselves run against the real server. Each test undoes
 // what it records, so the check-in rows stay open for the specs after it.
 import { randomUUID } from 'node:crypto'
@@ -6,7 +6,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import type { CheckInRowDto, PendingActionDto } from '../../shared/api'
 import { E2E_DATABASE_URL } from '../../scripts/test-databases'
-import { allowed, expect, signIn, signOut, test } from './fixtures'
+import { ACCOUNT, allowed, expect, signIn, signOut, test } from './fixtures'
 import { askQuestion } from './helpers'
 
 const QUESTION = 'Was this carried out?'
@@ -68,6 +68,8 @@ test.beforeEach(async ({ page }) => {
 // Whatever a failing test left recorded goes back, so the next test finds the row open.
 test.afterEach(async ({ page }) => {
   if (row && !(await isOpen(page, row.id).catch(() => true))) await page.request.post(`/api/check-ins/${row.id}/undo`, { data: {} }).catch(() => undefined)
+  const conversations = stored.splice(0)
+  if (conversations.length) await inDatabase((db) => db.agentQuery.deleteMany({ where: { conversationId: { in: conversations } } }))
 })
 
 test('a tap shows the card and writes nothing until Confirm; Cancel returns to the answers', async ({ page }) => {
@@ -559,6 +561,97 @@ test('a tap on a row already recorded elsewhere says so, links the record, and t
   await expect(alert.getByRole('link', { name: 'Open the record to see it as it is now.' })).toBeVisible()
   await widget(page).getByRole('button', { name: /^Choose an answer again/ }).click()
   await expect(answersOf(page)).toHaveCount(before - 1)
+})
+
+// SM: a card a model proposed. The turn is stored as agent.ts stores an action turn (its code-built summary in place of
+// the words, the card made by the one insert, source 'model'), and the live reply, which carries the typed words back,
+// is served in the browser, since no spec here may reach the model.
+const MADE = 'Check the card: nothing changes until you confirm it.'
+const stored: string[] = []
+
+async function proposed(page: Page, conversationId: string = randomUUID()) {
+  row = (await dueRows(page)).filter((r) => r.intervention.status !== 'Stopped')[0]
+  const words = `Record Done as planned for ${row.intervention.id}`
+  const action = (await (await page.request.post('/api/ask/actions', { data: { kind: 'check-in.record', input: { checkInId: row.id, response: 'Done as planned' } } })).json()).action as PendingActionDto
+  const summary = `Change request: ${action.preview.title}`
+  const answer = { answerType: 'general', restatement: summary, explanation: MADE, explanationSource: 'rule-based', verdicts: [], trend: null, playbook: null, summary: null, library: [], decline: null, clarifyingQuestion: null, notes: [], checkStatus: 'passed', model: 'fake-model', synthetic: true, proposal: { actionId: action.id, kind: action.kind, targetTeams: [row.intervention.teamId], preview: action.preview } }
+  const id = await inDatabase(async (db) => {
+    const user = await db.user.findUniqueOrThrow({ where: { email: ACCOUNT.sam.email } })
+    const q = await db.agentQuery.create({ data: { userId: user.id, conversationId, question: summary, answerType: 'general', answer: JSON.stringify({ ...answer, scopeTeams: [row.intervention.teamId] }), model: 'fake-model', toolsCalled: JSON.stringify([{ name: 'propose_check_in', args: {} }]), latencyMs: 1, cacheKey: `e2e-action-${randomUUID()}`, checkStatus: 'passed' } })
+    await db.pendingAction.update({ where: { id: action.id }, data: { source: 'model', conversationId, agentQueryId: q.id } })
+    return q.id
+  })
+  stored.push(conversationId)
+  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: { ...answer, id, conversationId, question: words, fromCache: false, latencyMs: 1, retracted: false } }))
+  return { action, conversationId, words, summary }
+}
+
+/** Leaves the conversation and opens it again from Your conversations, as the server lists and returns it. */
+async function reopen(page: Page, conversationId: string) {
+  await widget(page).getByRole('button', { name: 'New conversation' }).click()
+  await expect(cardOf(page)).toHaveCount(0)
+  await widget(page).locator(`a[href="/ask?c=${conversationId}"]`).first().click()
+}
+
+async function axeAtBothSizes(page: Page, state: string) {
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size)
+    if (!(await widget(page).isVisible())) await page.getByRole('button', { name: /^Open Loopy/ }).click()
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    expect(await violations(page), `${state} at ${size.width} px`).toEqual([])
+  }
+  await page.setViewportSize({ width: 1280, height: 800 })
+}
+
+test('a card a model proposed shows under the code’s words, live, and saves only on Confirm; reopened, the turn reads its summary once and the card is inert (SM)', async ({ page }) => {
+  const { action, conversationId, words, summary } = await proposed(page)
+  const { answer } = await askQuestion(page, words)
+  await expect(answer.getByText(summary, { exact: true })).toBeVisible()
+  await expect(confirmOf(page)).toBeVisible()
+  expect((await cardOf(page).boundingBox())!.y).toBeGreaterThan((await answer.getByText(MADE, { exact: true }).boundingBox())!.y)
+  expect(await isOpen(page, row.id)).toBe(true)
+  await axeAtBothSizes(page, 'live')
+
+  await confirmOf(page).click()
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
+  expect(await isOpen(page, row.id)).toBe(false)
+  expect((await inDatabase((db) => db.pendingAction.findUniqueOrThrow({ where: { id: action.id } }))).status).toBe('done')
+
+  await reopen(page, conversationId)
+  const turn = lastAnswer(page)
+  await expect(turn.getByText(summary, { exact: true })).toHaveCount(1)
+  await expect(turn.getByText(words)).toHaveCount(0)
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
+  await expect(widget(page).getByRole('button', { name: /^(Confirm|Cancel|Undo):/ })).toHaveCount(0)
+  await axeAtBothSizes(page, 'reopened')
+})
+
+test('Cancel on a proposed card changes nothing, and a card left open past its time reopens as expired (SM)', async ({ page }) => {
+  const first = await proposed(page)
+  await askQuestion(page, first.words)
+  await cancelOf(page).click()
+  await expect(cardOf(page).locator('p', { hasText: 'Cancelled. Nothing changed.' })).toBeFocused()
+  expect(await isOpen(page, row.id)).toBe(true)
+  expect((await inDatabase((db) => db.pendingAction.findUniqueOrThrow({ where: { id: first.action.id } }))).status).toBe('cancelled')
+
+  const second = await proposed(page, first.conversationId)
+  await askQuestion(page, second.words)
+  await expect(confirmOf(page)).toBeVisible()
+  await inDatabase((db) => db.pendingAction.update({ where: { id: second.action.id }, data: { expiresAt: new Date(Date.now() - 1000) } }))
+
+  await reopen(page, first.conversationId)
+  const cards = cardOf(page)
+  await expect(cards).toHaveCount(2)
+  await expect(cards.nth(0)).toContainText('Cancelled. Nothing changed.')
+  await expect(cards.nth(1)).toContainText('This card expired.')
+  await expect(widget(page).getByRole('button', { name: /^(Confirm|Cancel|Undo):/ })).toHaveCount(0)
+  // Once in each turn: its question, never its restatement as well.
+  await expect(widget(page).getByRole('region', { name: 'Conversation', exact: true }).locator('article').getByText(first.summary, { exact: true })).toHaveCount(2)
+  expect(await isOpen(page, row.id)).toBe(true)
+  await axeAtBothSizes(page, 'reopened')
 })
 
 for (const [name, size] of [

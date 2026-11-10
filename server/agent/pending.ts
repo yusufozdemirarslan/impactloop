@@ -47,6 +47,14 @@ const previewOf = (a: PendingAction) => a.preview as unknown as ActionPreview
 const ownerOf = (req: Request) => ({ userId: userOf(req).id, sessionHash: createHash('sha256').update(req.sessionID).digest('hex') })
 type Owner = ReturnType<typeof ownerOf>
 
+/** Who makes or decides a card: the user, their session (only its hash) and their visit, for the audit row. Ask's turn carries it in (SM). */
+export interface Actor {
+  user: AuthUser
+  sessionHash: string
+  visit: string | null
+}
+export const actorOf = (req: Request): Actor => ({ user: userOf(req), sessionHash: ownerOf(req).sessionHash, visit: req.session?.visit ?? null })
+
 /** A card that can still be decided. */
 const decidable = (user: AuthUser, epoch: number, now: Date) => ({ status: 'pending', activeRole: user.role, expiresAt: { gt: now }, epoch })
 
@@ -74,11 +82,10 @@ function toDto(a: PendingAction, st: Modes & { actionEpoch: number }, now: Date,
 }
 
 /** Who did what, with the values on the card; an undo reads the card backwards. */
-function auditRow(req: Request, a: PendingAction, event: string, reversed = false) {
+function auditRow({ user, visit }: Actor, a: PendingAction, event: string, reversed = false) {
   const { title, rows } = previewOf(a)
   const side = (key: 'before' | 'after') => Object.fromEntries(rows.map((r) => [r.label, r[key]]))
-  const user = userOf(req)
-  return { userId: user.id, action: `loopy action ${event}`, target: a.target, detail: JSON.stringify({ id: a.id, kind: a.kind, title, before: side(reversed ? 'after' : 'before'), after: side(reversed ? 'before' : 'after'), via: 'loopy', role: user.role, visit: req.session?.visit ?? null }) }
+  return { userId: user.id, action: `loopy action ${event}`, target: a.target, detail: JSON.stringify({ id: a.id, kind: a.kind, title, before: side(reversed ? 'after' : 'before'), after: side(reversed ? 'before' : 'after'), via: 'loopy', role: user.role, visit }) }
 }
 
 /** A rules-built tap. */
@@ -89,15 +96,16 @@ export async function createAction(s: Services, req: Request, body: unknown): Pr
   if (!kind.roles.includes(userOf(req).role)) return reply(403, ACTION_TEXT.roleCreate, 'ACTION_ROLE')
   const parsed = kind.input.safeParse(input)
   if (!parsed.success) return reply(400, ACTION_TEXT.badInput, 'ACTION_BAD_INPUT')
-  return insertAction(s, req, name as string, parsed.data, 'rules')
+  return insertAction(s, actorOf(req), name as string, parsed.data, 'rules')
 }
 
 /**
  * The one insert every way of making a card ends in (contract section A): the role, the kind's dry run, the cap, the row
- * and its audit entry. `payload` has passed the kind's input schema; `gate` says where each field came from.
+ * and its audit entry. `payload` has passed the kind's input schema; `gate` says where each field came from; `turn` is
+ * the Ask turn a model's proposal belongs to.
  */
-export async function insertAction(s: Services, req: Request, name: string, payload: unknown, source: 'rules' | 'fill', gate?: Record<string, string>): Promise<Reply> {
-  const user = userOf(req)
+export async function insertAction(s: Services, actor: Actor, name: string, payload: unknown, source: 'rules' | 'fill' | 'model', gate?: Record<string, string>, turn?: { conversationId: string; agentQueryId: number }): Promise<Reply> {
+  const { user } = actor
   const kind = ACTIONS.get(name)!
   if (!kind.roles.includes(user.role)) return reply(403, ACTION_TEXT.roleCreate, 'ACTION_ROLE')
   // Read before the dry run: a reset landing between the two leaves a card that is already void, never a live stale one.
@@ -107,14 +115,14 @@ export async function insertAction(s: Services, req: Request, name: string, payl
   if (!plan.ok) return { status: plan.status, body: plan.body }
   if (isDeepStrictEqual(plan.plan.before, plan.plan.after)) return reply(400, ACTION_TEXT.noChange, 'ACTION_NO_CHANGE')
   const { target, teams } = plan.about!
-  const owner = ownerOf(req)
+  const owner = { userId: user.id, sessionHash: actor.sessionHash }
   const now = new Date()
   const row = await s.db.$transaction(async (tx) => {
     // One creation at a time per session, so two at once cannot both pass the count.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${owner.sessionHash}))`
     if ((await tx.pendingAction.count({ where: { sessionHash: owner.sessionHash, status: 'pending', expiresAt: { gt: now }, epoch } })) >= MAX_OPEN) return null
-    const a = await tx.pendingAction.create({ data: { ...owner, activeRole: user.role, epoch, kind: name, target, targetTeams: teams, payload: payload as Prisma.InputJsonValue, preview: kind.preview(plan, payload, gate) as unknown as Prisma.InputJsonValue, gate: gate ?? { [target]: 'tap' }, source, expiresAt: new Date(now.getTime() + OPEN_MS) } })
-    await tx.auditLog.create({ data: auditRow(req, a, 'create') })
+    const a = await tx.pendingAction.create({ data: { ...owner, ...turn, activeRole: user.role, epoch, kind: name, target, targetTeams: teams, payload: payload as Prisma.InputJsonValue, preview: kind.preview(plan, payload, gate) as unknown as Prisma.InputJsonValue, gate: gate ?? { [target]: 'tap' }, source, expiresAt: new Date(now.getTime() + OPEN_MS) } })
+    await tx.auditLog.create({ data: auditRow(actor, a, 'create') })
     return a
   })
   if (!row) return reply(429, ACTION_TEXT.cap, 'ACTION_CAP')
@@ -164,7 +172,7 @@ async function runClaimed(s: Services, id: string, epoch: number, saved: (undo: 
 async function followUps(s: Services, req: Request, a: PendingAction, event: 'done' | 'undone', outcome: Outcome, metric?: (body: Record<string, unknown>) => [MetricEvent, MetricDetail]) {
   let ok = outcome.kind === 'ok'
   try {
-    await s.db.auditLog.create({ data: auditRow(req, a, event, event === 'undone') })
+    await s.db.auditLog.create({ data: auditRow(actorOf(req), a, event, event === 'undone') })
     if (outcome.kind === 'ok' && metric) await recordMetric(s, req, ...metric(outcome.body))
   } catch (e) {
     logged(a.id, e)
@@ -177,7 +185,7 @@ async function followUps(s: Services, req: Request, a: PendingAction, event: 'do
 
 async function settle(s: Services, req: Request, a: PendingAction, status: 'failed' | 'unknown', message: string, event: string, reversed = false) {
   await s.db.pendingAction.update({ where: { id: a.id }, data: { status, result: { message } } })
-  await s.db.auditLog.create({ data: auditRow(req, a, event, reversed) })
+  await s.db.auditLog.create({ data: auditRow(actorOf(req), a, event, reversed) })
 }
 
 export async function confirmAction(s: Services, req: Request, id: string): Promise<Reply> {
@@ -192,7 +200,7 @@ export async function confirmAction(s: Services, req: Request, id: string): Prom
   const now = new Date()
   const claimed = await s.db.$transaction(async (tx) => {
     const { count } = await tx.pendingAction.updateMany({ where: { id, ...owner, ...decidable(user, epoch, now) }, data: { status: 'running', decidedAt: now } })
-    if (count) await tx.auditLog.create({ data: auditRow(req, a, 'confirm') })
+    if (count) await tx.auditLog.create({ data: auditRow(actorOf(req), a, 'confirm') })
     return count
   })
   if (!claimed) return claimRefusal(s, id, owner, user, epoch, now)
@@ -244,7 +252,7 @@ export async function cancelAction(s: Services, req: Request, id: string): Promi
   const now = new Date()
   const count = await s.db.$transaction(async (tx) => {
     const { count: n } = await tx.pendingAction.updateMany({ where: { id, ...owner, ...decidable(user, epoch, now) }, data: { status: 'cancelled', decidedAt: now } })
-    if (n) await tx.auditLog.create({ data: auditRow(req, a, 'cancel') })
+    if (n) await tx.auditLog.create({ data: auditRow(actorOf(req), a, 'cancel') })
     return n
   })
   if (!count) return claimRefusal(s, id, owner, user, epoch, now)
@@ -265,7 +273,7 @@ export async function undoAction(s: Services, req: Request, id: string): Promise
   const claimed = await s.db.$transaction(async (tx) => {
     // One statement, so a newer action confirmed at this moment cannot slip between the check and the claim.
     const n = await tx.$executeRaw`UPDATE "PendingAction" AS a SET "status" = 'undoing', "undoneAt" = ${now} WHERE a."id" = ${id} AND a."userId" = ${owner.userId} AND a."sessionHash" = ${owner.sessionHash} AND a."status" = 'done' AND a."epoch" = ${epoch} AND a."undoneAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "PendingAction" n WHERE n."sessionHash" = a."sessionHash" AND n."target" = a."target" AND n."id" <> a."id" AND n."status" IN ('running', 'done', 'undoing', 'undone') AND n."decidedAt" > a."decidedAt")`
-    if (n) await tx.auditLog.create({ data: auditRow(req, a, 'undo', true) })
+    if (n) await tx.auditLog.create({ data: auditRow(actorOf(req), a, 'undo', true) })
     return n
   })
   if (!claimed) {
@@ -278,7 +286,7 @@ export async function undoAction(s: Services, req: Request, id: string): Promise
 
   const putBack = async (event: string) => {
     await s.db.pendingAction.update({ where: { id }, data: { status: 'done', undoneAt: null } })
-    await s.db.auditLog.create({ data: auditRow(req, a, event, true) })
+    await s.db.auditLog.create({ data: auditRow(actorOf(req), a, event, true) })
   }
   const undoneAt = new Date()
   const outcome = await runClaimed(s, id, epoch, () => ({ status: 'undone', undoneAt }), (committed) => kind.undo!(s, user, a, { committed, epoch }))

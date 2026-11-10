@@ -6,6 +6,7 @@ import { riskDateProblems } from '../../shared/risks'
 import { requireRole } from '../auth'
 import { answerFacts, checkExplanation, type SummaryCounts } from '../agent/check'
 import { currentAnswer, directionNotes, rechecked } from '../agent/history'
+import { cardOutcomes } from '../agent/pending'
 import { startedCounts, summaryForModel } from '../agent/tools'
 import { playbookTypes } from '../analysis/reports'
 import type { Services } from '../services'
@@ -61,12 +62,16 @@ export function reviewRoutes(s: Services) {
   r.get('/review', reviewer, async (_req, res) => {
     const order = { Open: 0, Corrected: 1, Confirmed: 1, Retracted: 1 } as Record<string, number>
     const items = (await s.db.reviewItem.findMany({ include: { query: { include: { user: true, feedback: true } } } })).sort((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1) || a.dueBy.localeCompare(b.dueBy) || a.id - b.id)
+    // A retracted answer keeps its question, but its content (and any correction of it) never reaches the browser again,
+    // here as on Ask (UX-01): the asking account may hold the Reviewer role too (D35).
+    const answers = items.map((i) => (i.query.retracted ? {} : JSON.parse(i.query.answer)))
+    // F3: an action turn keeps only a summary, so the reviewer sees its card and how it ended.
+    const outcomes = await Promise.all(items.map((i, k) => (answers[k].proposal ? cardOutcomes(s, i.query.userId, [answers[k].proposal.actionId]) : null)))
     res.json({
-      items: items.map((i) => {
-        // A retracted answer keeps its question, but its content (and any correction of it) never reaches the browser
-        // again, here as on Ask (UX-01): the asking account may hold the Reviewer role too (D35).
+      items: items.map((i, k) => {
         const retracted = i.query.retracted
-        const answer = retracted ? {} : JSON.parse(i.query.answer)
+        const answer = answers[k]
+        const card = answer.proposal ? outcomes[k]?.get(answer.proposal.actionId) : undefined
         // An AI explanation that fails today's direction check reaches the reviewer as the asker now reads it: rule-based
         // only, with its results' rule-based explanation and what the check found in it.
         const failed = retracted ? [] : directionNotes(currentAnswer(i.query))
@@ -91,6 +96,7 @@ export function reviewRoutes(s: Services) {
             restatement: answer.restatement ?? null,
             verdicts: (answer.verdicts ?? []).map((v: { interventionId: string; teamName: string; typeLabel: string; assessment: { stateLabel: string; tier: number; confidence?: string } }) => ({ interventionId: v.interventionId, teamName: v.teamName, typeLabel: v.typeLabel, stateLabel: v.assessment.stateLabel, tier: v.assessment.tier, confidence: v.assessment.confidence ?? null })),
             flagReason: i.query.feedback.find((f) => f.flagReason)?.flagReason ?? null,
+            proposal: answer.proposal ? { title: answer.proposal.preview.title as string, status: card?.status ?? 'expired' } : null,
             model: i.query.model,
             retracted: i.query.retracted,
           },

@@ -3,7 +3,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { ASK_PAUSED, ASK_STEPS } from '../../shared/ai'
 import { causalPhrasesIn, PLAYBOOK_MIN, measureName, type MeasureId } from '../../shared/domain'
-import type { AnswerDto, AskProgress } from '../../shared/api'
+import type { AnswerDto, AnswerProposal, AskProgress, PendingActionDto } from '../../shared/api'
 import type { InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
 import type { Engine } from '../analysis/engine'
@@ -15,10 +15,13 @@ import type { Scope } from '../scope'
 import type { Services } from '../services'
 import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, labelsNamed, numbersWritten, outsideScope, overstates, teamsNamed, unlistedNumbers } from './check'
 import { askerView, CLARIFY_DEFAULT, correctionsFor, currentAnswer, DECLINE_DEFAULTS, directionFails, earlierQuestions, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, rechecked, RULE_BASED_NOTE, ruleBasedExplanation, visibleTurn, withModes, wordsFail } from './history'
+import { asksChange, isProposal, propose, PROPOSE_TEXT, PROPOSE_TOOLS, yourWords, type Candidate } from './actions'
 import { MeteredLlm } from './metered'
 import { LlmError, type ChatMessage } from './llm'
 import { pageContext } from './pageContext'
+import { insertAction, type Actor } from './pending'
 import { FIXED_PROMPT, PROMPT_VERSION, requestContext, REVIEW_PROMPT, REWRITE_PROMPT } from './prompt'
+import { readLogRequest } from './readRequest'
 import { ANSWER_TYPES, FINAL_ANSWER, TOOL_DEFS, entriesNamed, focusEntries, idsIn, impactFacts, runTool, scopeSummary, startedCounts, summaryForModel, type ToolContext } from './tools'
 
 export type AnswerType = (typeof ANSWER_TYPES)[number]
@@ -70,11 +73,24 @@ function parseArgs(raw: string): Record<string, unknown> {
   }
 }
 
-/** One fixed list for every round and every request, so the provider's prompt cache holds it (S3). */
-const ROUND_TOOLS = [...TOOL_DEFS, FINAL_ANSWER]
+/** One fixed list for every round, request and role, so the provider's prompt cache holds it (S3); the proposal tools too (SM). */
+export const ROUND_TOOLS = [...TOOL_DEFS, ...PROPOSE_TOOLS, FINAL_ANSWER]
 const FORCE_FINAL = { type: 'function', function: { name: 'final_answer' } } as const
 
-export async function ask(s: Services, user: AuthUser, question: string, conversationId?: string, onEvent?: (event: AskProgress) => void): Promise<AnswerDto> {
+/** A stored-answer key no question can match: an action turn is never served again (F3). */
+const actionKey = () => createHash('sha256').update(randomUUID()).digest('hex')
+/** Q3a: a request that starts with the verb "log" (never "log in" or "log out"); "the audit log" or "what did Team C log?" is a question. */
+const LOG_VERB = /^(?:please\s+)?log\b(?![\s-]*(?:in|out)\b)/i
+/** G1: words about expanding or discontinuing, never "expand on" (explain more). */
+const EXPAND = /\bexpand(?:s|ed|ing)?\b(?!\s+(?:on|upon)\b)|\bdiscontinu\w*/i
+/** Words that say a change was made or a card exists: on an action's turn only code may say them (F3). */
+const CLAIMS = /\b(?:saved|recorded|marked|categori[sz]ed|requested|filed)\b|\bcards?\b/i
+
+/**
+ * `actor` is the asker's session (contract section A): a model's proposal becomes a card only with one, so a script that
+ * asks with none (the FR-25 evaluation) never makes a card.
+ */
+export async function ask(s: Services, user: AuthUser, question: string, conversationId?: string, onEvent?: (event: AskProgress) => void, actor?: Actor): Promise<AnswerDto> {
   const started = Date.now()
   const q = question.trim()
   if (q.length < 3 || q.length > 500) throw new AskError(400, 'Ask a question between 3 and 500 characters.', 'BAD_QUESTION')
@@ -86,6 +102,14 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // A conversation the asker deleted stays deleted (D171): a question sent to it starts a new conversation instead.
   const deleted = requested ? await s.db.agentQuery.findFirst({ where: { conversationId: requested, userId: user.id, deletedAt: { not: null } }, select: { id: true } }) : null
   const convId = requested && !deleted ? requested : randomUUID()
+  // F4's your-words gate, read once from the question (contract section A); the asker's own teams it names title an action turn.
+  const gate = yourWords(engine, q, scope.teamIds)
+  const ownTeams = gate.teams.filter((t) => scope.teamIds.has(t)).sort()
+  // Q3a: a logging request typed here is answered by code with a pointer to Loopy's logging mode, and what is stored is a
+  // summary built by code, never the words (FR-02, F3), so it needs no model and works while Ask is paused. Only a request
+  // led by "log", or a sentence N1's reader reads whole: teams chosen by results ("the worst teams") is not one.
+  const read = readLogRequest(q, await s.menuTypes())
+  if ((LOG_VERB.test(gate.words.trim()) && !/\bcheck[-\s]?ins?\b/i.test(q)) || (read !== null && read !== 'results')) return loggingTurn(s, user, convId, q, PROPOSE_TEXT.summary('Log request', null, ownTeams), started, st.actionEpoch)
 
   // Earlier turns give context for follow-ups, from this conversation only (D172): each conversation stands alone, so
   // Loopy never reads another one, nor a deleted one (D171). The latest six the asker may see in this role, as they read
@@ -98,9 +122,13 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const earlier = earlierQuestions(latest)
   const history = latest.map((h) => ({ question: h.question, answerType: h.answerType, answer: rechecked(currentAnswer(h, corrections), h.question, earlier.get(h.id)) })).filter((h, i) => visibleTurn(h.question, h.answer, view, earlier.get(latest[i].id)))
   const historyKey = history.map((h) => `${normalizeQuestion(h.question)}>${(h.answer.verdicts ?? []).map((v) => v.interventionId).join(',')}`).join('|')
-  const cacheKey = createHash('sha256')
-    .update([normalizeQuestion(q), [...scope.teamIds].sort().join(','), user.role, st.dataRevision, PROMPT_VERSION, historyKey].join('#'))
-    .digest('hex')
+  // F3: words that ask for a change always reach the model, under a key no later question matches.
+  const changing = asksChange(gate)
+  const cacheKey = changing
+    ? actionKey()
+    : createHash('sha256')
+        .update([normalizeQuestion(q), [...scope.teamIds].sort().join(','), user.role, st.dataRevision, PROMPT_VERSION, historyKey].join('#'))
+        .digest('hex')
   // Teams the asker named, in this question or in an earlier one of this conversation that this role shows: naming them
   // back reveals nothing, as after a decline about Team CC its follow-up "Why not?" (D129). The tools still give no data
   // outside the scope. The cache key holds those earlier questions.
@@ -116,7 +144,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // that passes today's direction check (D82, D123), and a decline or a clarifying question only while its words pass
   // today's figure check (D133); otherwise it is answered afresh (D130). An answer from a conversation its asker deleted
   // is never served again (D171).
-  const stored = await s.db.agentQuery.findFirst({ where: { cacheKey, fromCache: false, retracted: false, deletedAt: null, checkStatus: { not: 'withheld' } }, orderBy: { createdAt: 'desc' } })
+  const stored = changing ? null : await s.db.agentQuery.findFirst({ where: { cacheKey, fromCache: false, retracted: false, deletedAt: null, checkStatus: { not: 'withheld' } }, orderBy: { createdAt: 'desc' } })
   const reusable = (a: ReturnType<typeof currentAnswer>) =>
     ![a.restatement, a.explanation, a.decline?.reason, a.decline?.alternative, a.clarifyingQuestion].flatMap(outside).length && !directionFails(a) && !wordsFail(a, q, history.map((h) => h.question))
   if (stored && reusable(currentAnswer(stored))) {
@@ -153,6 +181,9 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
 
   const toolsCalled: { name: string; args: Record<string, unknown> }[] = []
   const toolResults: unknown[] = []
+  // A proposal tool's candidates and its last refusal (F1): nothing is written inside the loop.
+  const candidates: Candidate[] = []
+  let refusal: string | undefined
   let final: FinalArgs | null = null
   let model = ''
   let lookedUp = false
@@ -180,13 +211,20 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
           continue
         }
         toolsCalled.push({ name: tc.function.name, args })
-        const result = await runTool(tc.function.name, args, ctx)
+        let result: unknown
+        if (isProposal(tc.function.name)) {
+          const p = await propose(s, user, tc.function.name, args, gate)
+          if (p.candidate) candidates.push(p.candidate)
+          refusal = p.refusal ?? refusal
+          result = p.result
+        } else result = await runTool(tc.function.name, args, ctx)
         toolResults.push(result)
         messages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(result) })
       }
     }
   } catch (e) {
-    if (e instanceof LlmError && e.kind === 'filtered') return filteredDecline(s, user, q, convId, cacheKey, started, engine.currentDate)
+    // On the action path the declined turn keeps no words either (F3); its key is already one no question matches.
+    if (e instanceof LlmError && e.kind === 'filtered') return filteredDecline(s, user, q, convId, cacheKey, started, engine.currentDate, changing ? PROPOSE_TEXT.summary('Change request', null, ownTeams) : q)
     if (e instanceof LlmError && e.kind === 'limit') throw new AskError(503, ASK_PAUSED.limit, 'AI_UNAVAILABLE')
     if (e instanceof LlmError) {
       await s.audit(user.id, 'ask failed', undefined, { kind: e.kind, status: e.status ?? null })
@@ -195,11 +233,21 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     throw e
   }
   if (!final) throw new AskError(502, NO_ANSWER, 'NO_ANSWER')
+  // One change a turn: the same proposal twice is one, and two make the turn a clarifying question with no card (contract
+  // section A).
+  const proposals = [...new Map(candidates.map((c) => [`${c.kind} ${JSON.stringify(c.input)}`, c])).values()]
+  if (proposals.length > 1) final.answer_type = 'clarify'
+  // F3: an action turn keeps none of the asker's words, nor the model's, which may repeat them: one with a proposal, or
+  // one whose words ask for a change and that called a proposal tool, declines or clarifies. So is one whose explanation
+  // says a change was made or a card exists, once its words ask for a change or a proposal tool ran: only code says that,
+  // after a card is stored. A stray proposal call to words that ask for nothing (a stored name obeyed) keeps the answer.
+  const proposing = toolsCalled.some((t) => isProposal(t.name))
+  const actionTurn = proposals.length > 0 || (changing && (proposing || final.answer_type === 'decline' || final.answer_type === 'clarify')) || ((changing || proposing) && CLAIMS.test(final.explanation))
 
   onEvent?.({ type: 'step', label: ASK_STEPS.check })
   // Cards from the focus facts: a question that names entries or teams of its own gets only its own, never the last turn's.
   const cardIds = idsIn(q).length || teamsNamed(q).length ? entriesNamed(engine, scope, [q]).slice(0, 4) : focusIds
-  const assembled = await assemble(s, engine, user, scope, modes, final, toolResults, cardIds)
+  const assembled = await assemble(s, engine, user, scope, modes, final, toolResults, cardIds, actionTurn)
   const notes: string[] = [...assembled.notes]
   let checkStatus: 'passed' | 'rewritten' | 'rule-based-only' | 'withheld' = 'passed'
   let explanation = final.explanation.trim()
@@ -288,19 +336,28 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const checkNotes = [...new Set([...problems, ...wordProblems])]
   // Every field of the model's words that visibleTurn reads: any of them may quote the scope summary sent on every request.
   const said = [restatement, explanation, clarifyingQuestion, decline?.reason, decline?.alternative].filter(Boolean).join(' ')
+  // A card is made after the checks, from one proposal, for an answer that passed and states a result or none (contract
+  // section A), and only in the asker's session.
+  const cardable = proposals.length === 1 && !!actor && (checkStatus === 'passed' || checkStatus === 'rewritten') && !statesNoResult
+  // An action turn's words are code's (F3): its summary, the rules' explanation of any card, else what became of the change.
+  const summaryLine = actionTurn ? PROPOSE_TEXT.summary('Change request', proposals.length === 1 ? proposals[0].title : null, ownTeams) : null
+  const actionText = assembled.verdicts.length ? ruleBasedExplanation(assembled.verdicts) : statesNoResult ? null : cardable ? PROPOSE_TEXT.made : (refusal ?? PROPOSE_TEXT.none)
+  // G1: which results to expand or discontinue, asked by an HR business partner, shows the rules' decision view, read live.
+  const portfolio = user.role === 'hrbp' && final.answer_type === 'general' && !withheld && EXPAND.test(gate.words)
   const answer = {
     answerType: final.answer_type,
     // A withheld answer keeps only a restatement that names no team outside the scope, and none of the model's other words.
-    restatement: withheld && outside(restatement).length ? '' : restatement,
-    explanation: withheld ? null : explanation,
-    explanationSource: (checkStatus === 'rule-based-only' ? 'rule-based' : 'ai') as 'ai' | 'rule-based',
+    restatement: summaryLine ?? (withheld && outside(restatement).length ? '' : restatement),
+    explanation: withheld ? null : actionTurn ? actionText : explanation,
+    explanationSource: (actionTurn || checkStatus === 'rule-based-only' ? 'rule-based' : 'ai') as 'ai' | 'rule-based',
     verdicts: withheld ? [] : assembled.verdicts,
     trend: withheld ? null : assembled.trend,
     playbook: withheld ? null : assembled.playbook,
     summary: withheld ? null : assembled.summary,
     library: assembled.library,
-    decline,
-    clarifyingQuestion,
+    decline: actionTurn && decline ? { reason: refusal ?? DECLINE_DEFAULTS.reason, alternative: DECLINE_DEFAULTS.alternative } : decline,
+    clarifyingQuestion: actionTurn && clarifyingQuestion ? (proposals.length > 1 ? PROPOSE_TEXT.which(proposals.map((p) => p.title)) : (refusal ?? CLARIFY_DEFAULT)) : clarifyingQuestion,
+    ...(portfolio ? { portfolio } : {}),
     notes,
     checkStatus,
     model,
@@ -314,28 +371,56 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     // teams"): it is shown again only to a role that sees all of them (visibleTurn, audit 14). So may one read from the
     // scope summary, which is sent on every request: words naming a team, a figure, an entry or a result label, in any
     // field shown (a decline's alternative or a clarifying question too), say it was read.
-    scopeTeams: toolsCalled.some((t) => t.name !== 'search_library') || teamsNamed(said).length > 0 || numbersWritten(said).length > 0 || citedIds.length > 0 || idsIn(said).length > 0 || labelsNamed(said).length > 0 ? [...scope.teamIds].sort() : undefined,
+    scopeTeams: portfolio || toolsCalled.some((t) => t.name !== 'search_library') || teamsNamed(said).length > 0 || numbersWritten(said).length > 0 || citedIds.length > 0 || idsIn(said).length > 0 || labelsNamed(said).length > 0 ? [...scope.teamIds].sort() : undefined,
   }
+  const asked = summaryLine ?? q
   const row = await s.db.agentQuery.create({
     data: {
       userId: user.id,
       conversationId: convId,
-      question: q,
+      question: asked,
       answerType: final.answer_type,
       answer: JSON.stringify(answer),
       model,
-      toolsCalled: JSON.stringify(toolsCalled),
+      // An action turn keeps which tools ran, never their arguments, which may copy the asker's words (F3).
+      toolsCalled: JSON.stringify(actionTurn ? toolsCalled.map((t) => ({ name: t.name, args: {} })) : toolsCalled),
       latencyMs: Date.now() - started,
-      cacheKey,
+      cacheKey: actionTurn ? actionKey() : cacheKey,
       checkStatus,
       checkNotes: checkNotes.length ? JSON.stringify(checkNotes) : null,
     },
   })
   await dropIfReset(s, row, st.actionEpoch)
-  await joinDeletion(s, row)
+  const joined = await joinDeletion(s, row)
+  // The card, re-validated by the one insert every card ends in, after the turn is stored (contract section A). A refusal
+  // there, a conversation deleted meanwhile or an insert that throws leaves the turn with no card and says why.
+  let shown: typeof answer & { proposal?: AnswerProposal } = answer
+  if (cardable) {
+    const c = proposals[0]
+    const made = joined
+      ? null
+      : await insertAction(s, actor!, c.kind, c.input, 'model', c.gate, { conversationId: convId, agentQueryId: row.id }).catch((e: unknown) => {
+          console.error('Loopy could not store a card:', e)
+          return null
+        })
+    const action = made?.status === 201 ? (made.body as { action: PendingActionDto }).action : null
+    const why = (made?.body as { error?: string } | undefined)?.error ?? PROPOSE_TEXT.none
+    shown = action ? { ...answer, proposal: { actionId: action.id, kind: action.kind, targetTeams: c.teams, preview: action.preview } } : answer.verdicts.length ? { ...answer, notes: [...notes, why] } : { ...answer, explanation: why }
+    await s.db.agentQuery.update({ where: { id: row.id }, data: { answer: JSON.stringify(shown) } })
+  }
   // FR-23: flagged, withheld and rule-based-only answers go to review, plus a random 1 in 10 of the others.
   const reason = checkStatus === 'withheld' ? 'Withheld' : checkStatus === 'rule-based-only' ? 'Rule-based only' : Math.random() < 0.1 ? 'Random spot-check' : null
   if (reason) await s.db.reviewItem.create({ data: { queryId: row.id, reason, dueBy: dueBy(engine.currentDate), receivedAt: onAppDate(engine.currentDate) } })
+  // The reply carries the words back to the screen that sent them; only the summary is kept.
+  return { ...publicAnswer(shown), id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }
+}
+
+/** Q3a: a logging request typed into Ask, answered by code with a pointer to logging mode; only `summary` is kept (F3). */
+async function loggingTurn(s: Services, user: AuthUser, convId: string, q: string, summary: string, started: number, epoch: number): Promise<AnswerDto> {
+  const answer = { answerType: 'general' as const, restatement: summary, explanation: PROPOSE_TEXT.logging, explanationSource: 'rule-based' as const, verdicts: [], trend: null, playbook: null, summary: null, library: [], decline: null, clarifyingQuestion: null, notes: [], checkStatus: 'passed' as const, model: 'rules', synthetic: true, allowedNumbers: [], allowedTeams: [] }
+  const row = await s.db.agentQuery.create({ data: { userId: user.id, conversationId: convId, question: summary, answerType: 'general', answer: JSON.stringify(answer), model: 'rules', toolsCalled: '[]', latencyMs: Date.now() - started, cacheKey: actionKey(), checkStatus: 'passed' } })
+  await dropIfReset(s, row, epoch)
+  await joinDeletion(s, row)
   return { ...publicAnswer(answer), id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }
 }
 
@@ -360,10 +445,14 @@ async function dropIfReset(s: Services, row: { id: number }, epoch: number) {
 async function joinDeletion(s: Services, row: { id: number; userId: number; conversationId: string }) {
   const deleted = await s.db.agentQuery.findFirst({ where: { userId: row.userId, conversationId: row.conversationId, deletedAt: { not: null } }, select: { deletedAt: true } })
   if (deleted) await s.db.agentQuery.update({ where: { id: row.id }, data: { deletedAt: deleted.deletedAt } })
+  return !!deleted
 }
 
-/** The AI service's safety filter refused the request (for example a jailbreak attempt): decline politely. */
-async function filteredDecline(s: Services, user: AuthUser, q: string, convId: string, cacheKey: string, started: number, currentDate: string): Promise<AnswerDto> {
+/**
+ * The AI service's safety filter refused the request (for example a jailbreak attempt): decline politely. `kept` is what
+ * the turn stores as its question: on the action path a summary, never the words (F3).
+ */
+async function filteredDecline(s: Services, user: AuthUser, q: string, convId: string, cacheKey: string, started: number, currentDate: string, kept = q): Promise<AnswerDto> {
   const answer = {
     answerType: 'decline' as const,
     restatement: 'You asked ImpactLoop to set aside its rules or reach information outside your scope.',
@@ -384,7 +473,7 @@ async function filteredDecline(s: Services, user: AuthUser, q: string, convId: s
     allowedTeams: [],
   }
   const row = await s.db.agentQuery.create({
-    data: { userId: user.id, conversationId: convId, question: q, answerType: 'decline', answer: JSON.stringify(answer), model: 'safety filter', toolsCalled: '[]', latencyMs: Date.now() - started, cacheKey, checkStatus: 'passed', checkNotes: JSON.stringify(['Request blocked by the AI service content filter.']) },
+    data: { userId: user.id, conversationId: convId, question: kept, answerType: 'decline', answer: JSON.stringify(answer), model: 'safety filter', toolsCalled: '[]', latencyMs: Date.now() - started, cacheKey, checkStatus: 'passed', checkNotes: JSON.stringify(['Request blocked by the AI service content filter.']) },
   })
   await joinDeletion(s, row)
   // A request the safety filter blocked gets a rule-based answer, so a reviewer always sees it (FR-23).
@@ -413,7 +502,7 @@ function normalizeFinal(a: Record<string, unknown>): FinalArgs {
 }
 
 /** Builds everything the answer shows from the rules, never from the model's text. */
-async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scope, modes: Awaited<ReturnType<typeof modesOf>>, f: FinalArgs, toolResults: unknown[], focusIds: string[]) {
+async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scope, modes: Awaited<ReturnType<typeof modesOf>>, f: FinalArgs, toolResults: unknown[], focusIds: string[], actionTurn: boolean) {
   const notes: string[] = []
   let privacyBreach = false
   const mentioned = [...f.intervention_ids]
@@ -475,7 +564,8 @@ async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scop
   }
 
   let pb = null
-  if (f.answer_type === 'playbook' || (f.answer_type === 'general' && /focus|which item|work on/i.test(f.restatement))) {
+  // A focus question's general answer gets the playbook, never an action's turn, whose restatement is the model's (F1).
+  if (f.answer_type === 'playbook' || (f.answer_type === 'general' && !actionTurn && /focus|which item|work on/i.test(f.restatement))) {
     const withdrawn = await s.db.playbookWithdrawal.findMany()
     const outcome = f.playbook_outcome && f.playbook_outcome !== 'all' ? f.playbook_outcome : 'all'
     const cells = playbook(engine, outcome, withdrawn, await s.menuTypes())

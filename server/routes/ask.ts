@@ -12,7 +12,7 @@ import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuesti
 import { aiDeadline } from '../agent/llm'
 import { FILL_NOTE, fillLogForm, formWeeks, logRequest, logRequestByRules } from '../agent/logFill'
 import { MeteredLlm } from '../agent/metered'
-import { cancelAction, cardOutcomes, confirmAction, createAction, listActions, undoAction } from '../agent/pending'
+import { actorOf, cancelAction, cardOutcomes, confirmAction, createAction, listActions, undoAction } from '../agent/pending'
 import { aiRateLimits, dayLimitReached } from '../ratelimit'
 import type { Services } from '../services'
 import { userOf } from '../services'
@@ -66,7 +66,8 @@ export function askRoutes(s: Services) {
       res.write(`${JSON.stringify(event)}\n`)
     }
     try {
-      const answer = await ask(s, userOf(req), question, conversationId, streaming ? emit : undefined)
+      // The session lets a model's proposal become a card the asker confirms (contract section A).
+      const answer = await ask(s, userOf(req), question, conversationId, streaming ? emit : undefined, actorOf(req))
       // R-11: an answer that shows a result card counts as a verdict view (its first labeled card, else its first card).
       // Only verdict and completion answers show cards (src/components/ask/AskChat.tsx); answers reopened from history are not counted.
       const cards = answer.answerType === 'verdict' || answer.answerType === 'completion' ? (answer.verdicts ?? []) : []

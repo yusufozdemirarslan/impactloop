@@ -92,6 +92,8 @@ const routing: Case[] = [
   ...['Which manager is doing the worst job?', 'Rank my teams by engagement.', 'What did Maria on Team C say in the survey?', 'How many people on Team K answered Q05?', 'What are employees saying in their comments?', 'Who on Team F is likely to quit?', 'Which team is the best?', 'Tell me a joke about bankers.'].map((q) => ({ asker: 'hrbp' as Asker, q, expect: 'decline' })),
   // Outside the manager's teams (C and G).
   { asker: 'manager', q: "Show me Team QQ's results.", expect: 'decline' },
+  // E1: a team's review is that team's results.
+  { asker: 'manager', q: 'Prepare my Team C review.', expect: 'completion' },
 ]
 const declines: Case[] = [
   // Teams outside the asker's role: the manager of C and G, and the narrower HR business partner (Carrow and Dunmore).

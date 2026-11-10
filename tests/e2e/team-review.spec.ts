@@ -62,9 +62,9 @@ let answerId = 970_000
 let served: unknown
 const routed = new WeakSet<Page>()
 /** Answers the next question with these entries' cards, as the rules show them. */
-async function serveVerdicts(page: Page, ivs: ShownIntervention[]) {
+async function serveVerdicts(page: Page, ivs: ShownIntervention[], answerType: 'verdict' | 'completion' = 'verdict') {
   const verdicts = ivs.map((iv) => ({ interventionId: iv.id, teamId: iv.teamId, teamName: iv.teamName, typeLabel: iv.typeLabel, status: iv.status, assessment: iv.assessment, charts: [], discussion: null }))
-  served = { id: ++answerId, conversationId: randomUUID(), answerType: 'verdict', verdicts, explanation: 'Here are the results.', explanationSource: 'rule-based', restatement: null, clarifyingQuestion: null, notes: [], decline: null, checkStatus: 'passed', fromCache: false, latencyMs: 1, retracted: false }
+  served = { id: ++answerId, conversationId: randomUUID(), answerType, verdicts, explanation: 'Here are the results.', explanationSource: 'rule-based', restatement: null, clarifyingQuestion: null, notes: [], decline: null, checkStatus: 'passed', fromCache: false, latencyMs: 1, retracted: false }
   if (routed.has(page)) return
   routed.add(page)
   await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: { ...(served as object), question: route.request().postDataJSON().question } }))
@@ -156,6 +156,19 @@ test.describe('E1: one team’s review brief', () => {
     await ask(page, 'And another team?')
     await expect(newest(page).getByRole('link', { name: /review brief$/ })).toHaveCount(0)
   })
+
+  test('a typed team review, routed to completion with that team’s cards, links the brief once (SM)', async ({ page }) => {
+    await signIn(page, 'sam')
+    const list = (await get<InterventionsDto>(page, '/api/interventions')).interventions
+    const team = list[0]
+    // The answer E1's prompt line gives "Prepare my Team C review": completion, from compute_impact on that team.
+    await serveVerdicts(page, list.filter((iv) => iv.teamId === team.teamId), 'completion')
+    await page.goto('/app')
+    await ask(page, `Prepare my ${team.teamName} review`)
+    await expect(newest(page).getByRole('link', { name: `Open ${team.teamName}’s review brief`, exact: true })).toHaveAttribute('href', `/interventions?team=${team.teamId}&view=review`)
+    await expect(newest(page).getByRole('link', { name: /review brief$/ })).toHaveCount(1)
+    await axeAtBothSizes(page)
+  })
 })
 
 test.describe('G1: expand or discontinue, grouped by next step', () => {
@@ -197,6 +210,23 @@ test.describe('G1: expand or discontinue, grouped by next step', () => {
     await expect(newest(page).locator('summary')).toHaveCount(0)
     await axeAtBothSizes(page)
     expect(model).toEqual([])
+  })
+
+  test('a typed “What should we expand?” shows the same decision view under the answer, read live (SM)', async ({ page }) => {
+    await signIn(page, 'jordan')
+    const p = await get<PortfolioDto>(page, '/api/ask/portfolio')
+    const question = 'What should we expand?'
+    // The answer the server gives an HR business partner's question routed to G1 (tests/integration/model-proposals.test.ts).
+    await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: { id: 990_001, conversationId: randomUUID(), question, answerType: 'general', restatement: '', explanation: 'The rules group your results by next step below.', explanationSource: 'ai', verdicts: [], trend: null, playbook: null, summary: null, library: [], decline: null, clarifyingQuestion: null, notes: [], checkStatus: 'passed', model: 'fake-model', synthetic: true, fromCache: false, latencyMs: 1, retracted: false, portfolio: true } }))
+    await page.goto('/app')
+    await openLoopy(page)
+    const box = widget(page).getByLabel('Your question')
+    await box.fill(question)
+    await box.press('Enter')
+    const turn = newest(page)
+    await expect(turn.getByText('Built by the rules. The manager and team decide each one.', { exact: true })).toBeVisible()
+    await expect(turn.locator('summary')).toHaveText(p.groups.map((g) => `${g.nextStep} ${g.results.length}`))
+    await axeAtBothSizes(page)
   })
 
   test('a manager is offered neither the decision view nor the “Other” entries', async ({ page }) => {

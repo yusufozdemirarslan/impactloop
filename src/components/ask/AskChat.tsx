@@ -1502,7 +1502,8 @@ const AnswerView = memo(function AnswerView({ answer }: { answer: AnswerDto }) {
   const withheld = answer.checkStatus === 'withheld'
   return (
     <div className="space-y-4">
-      {answer.restatement && <p className="max-w-xl break-words text-pretty text-sm leading-snug text-muted @max-[40rem]/ask:text-xs @max-[40rem]/ask:leading-normal">{answer.restatement}</p>}
+      {/* A reopened action turn stores its code-built summary as both (F3): it shows once, as the question. */}
+      {answer.restatement && answer.restatement !== answer.question && <p className="max-w-xl break-words text-pretty text-sm leading-snug text-muted @max-[40rem]/ask:text-xs @max-[40rem]/ask:leading-normal">{answer.restatement}</p>}
       {withheld ? (
         <WithheldNotice notes={notes} />
       ) : (
@@ -1605,6 +1606,8 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
       {answer.trend && <TrendBlock trend={answer.trend} />}
       {answer.playbook && <PlaybookBlock pb={answer.playbook} focusChoice={answer.answerType === 'general'} />}
       {answer.summary && <SummaryBlock summary={answer.summary} />}
+      {/* G1: a typed "What should we expand?" opens the same decision view as the starter, read live. */}
+      {answer.portfolio && <PortfolioBlock />}
       {library.length > 0 && <LibraryBlock entries={library} />}
       {answer.decline && (
         // A rule-only note, so ImpactLoop's reply does not read like the asker's gray question.

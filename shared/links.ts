@@ -2,8 +2,43 @@
 // confidence and whether expansion qualifies, read after the reviewer modes), never from the model or the next-step text.
 // Links save nothing; a stop keeps its own Confirm stop. No Correct link (FR-03, section 11), and never a team or an
 // intervention to try (FR-04, FR-06, D48): the expansion link names the entry's own plan and no team.
-import type { LogFormState } from './api'
-import { measureName, type FunctionName, type Role, type VerdictLabel } from './domain'
+import type { AnswerLink, LogFormState } from './api'
+import { daysBetween } from './dates'
+import { FUNCTIONS, LOCK_DAYS, measureName, OUTCOME_IDS, type FunctionName, type Role, type VerdictLabel } from './domain'
+
+/** P3: the Interventions page's own filters, so a count Loopy gives is the number the page lists. */
+export interface ListFilters {
+  unit?: string
+  type?: string
+  result?: string
+  teamId?: string
+}
+
+/** One entry against the Interventions page's filters: a menu type also takes in the "Other" entries categorized as it (FR-01). */
+export const listed = (iv: { unitName: string; type: string; playbookCategory: string | null; teamId: string; assessment: { label?: string } }, f: ListFilters) =>
+  (!f.unit || iv.unitName === f.unit) && (!f.type || iv.type === f.type || iv.playbookCategory === f.type) && (!f.result || iv.assessment.label === f.result) && (!f.teamId || iv.teamId === f.teamId)
+
+/** P3: Interventions filtered as an answer found its entries, `of` of them; a result filter only while no reviewer mode is on (FR-24). */
+export function interventionsLink(f: ListFilters, modesOn: boolean, of: number): AnswerLink {
+  const kept: ListFilters = { ...f, result: modesOn ? undefined : f.result }
+  const q = new URLSearchParams(Object.entries(kept).filter((e): e is [string, string] => !!e[1]))
+  const said = [kept.teamId && `Team ${kept.teamId}`, kept.type && `type: ${kept.type}`, kept.unit && `unit: ${kept.unit}`, kept.result && `result: ${kept.result}`].filter(Boolean)
+  return { kind: 'interventions', text: `Open all on Interventions (${said.join(', ')})`, to: `/interventions?${q}`, of }
+}
+
+/** P3: Team results, on its weekly view for a weekly trend. */
+export const teamResultsLink = (teamId: string, period: 'quarter' | 'week'): AnswerLink =>
+  period === 'week' ? { kind: 'team', text: 'Open team results (weekly view)', to: `/teams/${teamId}?period=week` } : { kind: 'team', text: 'Open team results', to: `/teams/${teamId}` }
+
+/** P3: the playbook on the function and outcome the answer read; a value the page does not offer is left out (D77). */
+export function playbookLink(fn: unknown, outcome: unknown): AnswerLink {
+  const q = new URLSearchParams([...(FUNCTIONS.includes(fn as FunctionName) ? [['fn', fn as string]] : []), ...((OUTCOME_IDS as readonly unknown[]).includes(outcome) ? [['outcome', outcome as string]] : [])])
+  return { kind: 'playbook', text: 'Open the playbook', to: `${q}` ? `/playbook?${q}` : '/playbook' }
+}
+
+/** The entry page's own panels (InterventionDetailPage, P1): a stop while check-ins are open; a correction then, or within 14 days of logging. */
+export const stoppable = (iv: { status: string; checkInsOpen: boolean }) => iv.status === 'Active' && iv.checkInsOpen
+export const correctable = (iv: { status: string; checkInsOpen: boolean; loggedDate: string }, today: string) => iv.status === 'Active' && (iv.checkInsOpen || daysBetween(iv.loggedDate, today) <= LOCK_DAYS)
 
 export interface NextStepLink {
   /**

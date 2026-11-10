@@ -97,6 +97,8 @@ export function reviewRoutes(s: Services) {
             verdicts: (answer.verdicts ?? []).map((v: { interventionId: string; teamName: string; typeLabel: string; assessment: { stateLabel: string; tier: number; confidence?: string } }) => ({ interventionId: v.interventionId, teamName: v.teamName, typeLabel: v.typeLabel, stateLabel: v.assessment.stateLabel, tier: v.assessment.tier, confidence: v.assessment.confidence ?? null })),
             flagReason: i.query.feedback.find((f) => f.flagReason)?.flagReason ?? null,
             proposal: answer.proposal ? { title: answer.proposal.preview.title as string, status: card?.status ?? 'expired' } : null,
+            // P2: "this" in the question is the record on the asker's screen.
+            viewing: answer.page ? (answer.page.kind === 'intervention' ? answer.page.id : `Team ${answer.page.id}`) : null,
             model: i.query.model,
             retracted: i.query.retracted,
           },

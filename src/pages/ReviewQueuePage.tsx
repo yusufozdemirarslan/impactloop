@@ -238,6 +238,11 @@ function OpenItem({ item, onSaved }: { item: ReviewItemDto; onSaved: () => void 
         </div>
       </div>
       <p className="mt-3 font-serif text-xl leading-snug text-ink">&ldquo;{q.question}&rdquo;</p>
+      {q.viewing && (
+        <p className="mt-2 text-sm text-ink-soft">
+          <span className="font-semibold text-ink">Viewing:</span> {q.viewing}
+        </p>
+      )}
       {q.flagReason && (
         <p className="mt-2 text-sm text-ink-soft">
           <span className="font-semibold text-ink">Flag reason:</span> {q.flagReason}

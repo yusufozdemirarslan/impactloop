@@ -1,7 +1,7 @@
 import { createContext, Fragment, memo, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { Link, useLocation } from 'react-router'
 import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, ShieldAlert, Trash2, Undo2 } from 'lucide-react'
-import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AgendaDto, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type AskProgress, type BriefingDto, type CapabilitiesDto, type ConversationsDto, type DeletedConversationDto, type InterventionChart, type MetaDto, type ShownAssessment } from '../../types'
+import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AgendaDto, type AnswerDto, type AnswerLink, type AnswerVerdict, type AskHistoryDto, type AskProgress, type BriefingDto, type CapabilitiesDto, type ConversationsDto, type DeletedConversationDto, type InterventionChart, type MetaDto, type ShownAssessment } from '../../types'
 import { useAiPause } from '../../lib/aiPause'
 import { api, ApiError, apiStream, useApi } from '../../lib/api'
 import { formatDate, joinWords, plural } from '../../lib/format'
@@ -16,7 +16,7 @@ import { useAuth } from '../layout/AuthContext'
 import { FooterContent } from '../layout/FooterContent'
 import { LoopMark } from '../layout/Logo'
 import { FieldError, fieldErrorId, useFocusAfterRender } from '../ui/fields'
-import { Button, buttonColors, Card, Chip, cx, SuppressedPanel, tabPanelProps, Tabs, TextLink } from '../ui/primitives'
+import { Button, buttonColors, Card, Chip, cx, SuppressedPanel, tabPanelProps, Tabs, TEXT_ACTION, TextLink } from '../ui/primitives'
 import { EmptyState, ErrorState, LoadingState } from '../ui/states'
 import { useToast } from '../ui/Toast'
 import { CaveatsList, ConfidenceMeter, DiscussionQuestions, explanationSourceLabel, NextStepCard, RateFlag, ResultLineRow, ShowYourWork, TierBadge, VerdictBadge, VerdictCard } from '../ui/verdict'
@@ -47,7 +47,11 @@ const SHORT_ID = fieldErrorId('ask', 'question')
 /** Your conversations, of which each layout keeps a copy (D168). */
 const LIST = 'section[aria-label="Your conversations"]'
 /** Ask again for an answer's question, from inside a memoized answer (A5), as A1's check-in rows reach it. */
-const AskAgain = createContext<(question: string) => void>(() => undefined)
+const AskAgain = createContext<(question: string, sent?: Sent) => void>(() => undefined)
+/** A4's tapped choice, sent by its id; P2's Remove, which asks without the page in view. */
+type Sent = { pick?: string; page?: false }
+/** The newest turn's id: only its clarifying question's choices can be tapped (A4), and only its page removed (P2). */
+const Newest = createContext<number | null>(null)
 
 function readConversation(key: string): string | null {
   try {
@@ -401,7 +405,8 @@ export function AskChat({
     onAnswer()
   }
 
-  const ask = async (text: string) => {
+  /** `pick`: a clarifying question's choice (A4), sent by its id; the server asks its own question naming it, never `text`. */
+  const ask = async (text: string, { pick, page }: Sent = {}) => {
     const question = text.trim()
     // While the open conversation's deletion is on its way (D171) a question waits: the empty conversation that follows
     // would leave its answer nowhere.
@@ -410,7 +415,7 @@ export function AskChat({
     setLogging(false)
     // N3 (a): these few whole sentences are answered on screen from the server's own table: no model call, nothing stored.
     // Any other wording, or the table not loaded, goes to Ask as before (D173).
-    if (isCapabilityQuestion(question) && capabilities.data) {
+    if (!pick && isCapabilityQuestion(question) && capabilities.data) {
       say(question, { kind: 'said', text: capabilityText(capabilities.data.actions) })
       setDraft((d) => (d === question ? '' : d))
       return
@@ -425,7 +430,8 @@ export function AskChat({
     // replaces only that, never a conversation opened since.
     const remembered = readConversation(key)
     try {
-      const answer = await apiStream('/ask', conversationId ? { question, conversationId } : { question }, (event: AskProgress) => {
+      // P2: the page in view, its path only (never its search, which may hold typed text); the server reads a record id from it.
+      const answer = await apiStream('/ask', { question, ...(conversationId ? { conversationId } : {}), ...(page === false ? {} : { at: pathname }), ...(pick ? { pick } : {}) }, (event: AskProgress) => {
         // As for the answer below: a late line never lands in another conversation.
         if (switches.current !== sent || closed.current) return
         setPending((p) => (event.type === 'step' ? { step: event.label, card: p?.card ?? null } : { step: p?.step ?? ASK_STEPS.check, card: cardAnswer(event) }))
@@ -511,7 +517,7 @@ export function AskChat({
   // The latest ask(), for A1's Ask again, reached through the check-in rows' context so an answer's memo holds (UX-16).
   const askRef = useRef(ask)
   askRef.current = ask
-  const askAgain = useRef((question: string) => void askRef.current(question)).current
+  const askAgain = useRef((question: string, sent?: Sent) => void askRef.current(question, sent)).current
 
   /** Opens a conversation from a link, a notice or Your conversations; its stored turns load from the server. */
   const openConversation = (id: string) => {
@@ -852,6 +858,7 @@ export function AskChat({
   return (
     <CheckInRowsProvider need={needRows} visit={visit} onAskAgain={askAgain}>
     <AskAgain value={askAgain}>
+    <Newest value={newest?.id ?? null}>
     <div
       className={cx(
         'mx-auto w-full max-w-page',
@@ -1024,6 +1031,7 @@ export function AskChat({
         {starters(false)}
       </div>
     </div>
+    </Newest>
     </AskAgain>
     </CheckInRowsProvider>
   )
@@ -1502,6 +1510,7 @@ const AnswerView = memo(function AnswerView({ answer }: { answer: AnswerDto }) {
   const withheld = answer.checkStatus === 'withheld'
   return (
     <div className="space-y-4">
+      {answer.page && <PageChip answer={answer} />}
       {/* A reopened action turn stores its code-built summary as both (F3): it shows once, as the question. */}
       {answer.restatement && answer.restatement !== answer.question && <p className="max-w-xl break-words text-pretty text-sm leading-snug text-muted @max-[40rem]/ask:text-xs @max-[40rem]/ask:leading-normal">{answer.restatement}</p>}
       {withheld ? (
@@ -1530,6 +1539,26 @@ const AnswerView = memo(function AnswerView({ answer }: { answer: AnswerDto }) {
     </div>
   )
 })
+
+/**
+ * P2: the record on the screen that the question was read about, built by code. On the newest turn, Remove asks the
+ * question again without the page; a change's turn keeps its target, since the page named it.
+ */
+function PageChip({ answer }: { answer: AnswerDto }) {
+  const askAgain = useContext(AskAgain)
+  const removable = useContext(Newest) === answer.id && !answer.proposal && !answer.handoff
+  const p = answer.page!
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Chip tone="neutral">About this page: {p.kind === 'intervention' ? p.id : `Team ${p.id}`}</Chip>
+      {removable && (
+        <button type="button" aria-label="Remove, and ask again without this page" onClick={() => askAgain(answer.question, { page: false })} className={cx(TEXT_ACTION, 'min-h-6')}>
+          Remove
+        </button>
+      )}
+    </div>
+  )
+}
 
 function WithheldNotice({ notes }: { notes: string[] }) {
   const lines = notes.length ? notes : ['It may have shown information outside your scope or below the privacy minimum. A reviewer will check it.']
@@ -1578,6 +1607,9 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
   const oneTeam = verdictType && verdicts.length > 0 && verdicts.every((v) => v.teamId === verdicts[0].teamId)
   const clarify = answer.answerType === 'clarify'
   const showExplanation = !!answer.explanation && !single && !(clarify && answer.explanation === answer.clarifyingQuestion)
+  // P3: the filtered views the server built; an answer stored before them keeps each block's own link.
+  const linkOf = (kind: AnswerLink['kind']) => answer.links?.find((l) => l.kind === kind)
+  const more = linkOf('interventions')
   return (
     <>
       {showExplanation && (
@@ -1586,14 +1618,9 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
           {several && <p className="mt-1 text-xs text-muted">{explanationSourceLabel(answer.explanationSource)}</p>}
         </div>
       )}
-      {answer.clarifyingQuestion && (
-        <div className="border-l-3 border-brand bg-brand-tint px-5 py-4 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3">
-          <p className="text-xs font-semibold text-muted">One question first</p>
-          <p className="mt-1 font-serif text-xl font-semibold leading-snug text-ink @max-[40rem]/ask:text-lg">{answer.clarifyingQuestion}</p>
-          <p className="mt-1 text-sm text-ink-soft">Type your answer in the question box below.</p>
-        </div>
-      )}
+      {answer.clarifyingQuestion && <ClarifyBox answer={answer} />}
       {answer.proposal && <AnswerCard proposal={answer.proposal} />}
+      {answer.handoff && <HandoffLinks handoff={answer.handoff} />}
       {single && <VerdictBlock v={verdicts[0]} answer={answer} single brief={oneTeam} />}
       {several && (
         <div className="space-y-8">
@@ -1603,8 +1630,9 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
           ))}
         </div>
       )}
-      {answer.trend && <TrendBlock trend={answer.trend} />}
-      {answer.playbook && <PlaybookBlock pb={answer.playbook} focusChoice={answer.answerType === 'general'} />}
+      {verdictType && more && <MoreOnInterventions shown={verdicts.length} link={more} />}
+      {answer.trend && <TrendBlock trend={answer.trend} link={linkOf('team')} />}
+      {answer.playbook && <PlaybookBlock pb={answer.playbook} focusChoice={answer.answerType === 'general'} link={linkOf('playbook')} />}
       {answer.summary && <SummaryBlock summary={answer.summary} />}
       {/* G1: a typed "What should we expand?" opens the same decision view as the starter, read live. */}
       {answer.portfolio && <PortfolioBlock />}
@@ -1619,6 +1647,71 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
         </div>
       )}
     </>
+  )
+}
+
+/**
+ * Loopy's one question (FR-04). A4: while it is the newest turn and awaits its answer, the choices code built are rows to
+ * tap, each sending its id as a pick, never text; an older one lists them as text.
+ */
+function ClarifyBox({ answer }: { answer: AnswerDto }) {
+  const pick = useContext(AskAgain)
+  const live = useContext(Newest) === answer.id
+  const options = answer.options ?? []
+  return (
+    <div className="border-l-3 border-brand bg-brand-tint px-5 py-4 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3">
+      <p className="text-xs font-semibold text-muted">One question first</p>
+      <p className="mt-1 font-serif text-xl font-semibold leading-snug text-ink @max-[40rem]/ask:text-lg">{answer.clarifyingQuestion}</p>
+      {live && options.length > 0 ? (
+        <>
+          <p className="mt-1 text-sm text-ink-soft">Tap one, or type your answer in the question box below.</p>
+          <ul aria-label="Choices" className="mt-2 divide-y divide-line border-y border-line bg-canvas">
+            {options.map((o) => (
+              <li key={o.id}>
+                <button type="button" onClick={() => pick(o.label, { pick: o.id })} className={LIST_ROW}>
+                  <span aria-hidden className="shrink-0 border-l-3 border-line" />
+                  <span className="py-3">{o.label}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <>
+          {options.length > 0 && (
+            <ul className="mt-2 list-disc pl-5 text-sm text-ink-soft">
+              {options.map((o) => (
+                <li key={o.id}>{o.label}</li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-1 text-sm text-ink-soft">Type your answer in the question box below.</p>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** P1: the entry's own panel one tap away, built by code; only that page's Confirm stop or Save correction writes. */
+function HandoffLinks({ handoff }: { handoff: NonNullable<AnswerDto['handoff']> }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+      {handoff.links.map((l) => (
+        <TextLink key={l.to} to={l.to} state={l.state}>
+          {l.text}
+        </TextLink>
+      ))}
+    </div>
+  )
+}
+
+/** P3: "Showing 4 of N", then Interventions filtered as the answer found them, the count the page itself lists. */
+function MoreOnInterventions({ shown, link }: { shown: number; link: AnswerLink }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+      {link.of !== undefined && <p className="text-sm text-ink-soft">{`Showing ${shown} of ${link.of}`}</p>}
+      <TextLink to={link.to}>{link.text}</TextLink>
+    </div>
   )
 }
 
@@ -1848,7 +1941,7 @@ function trendFormat(measure: string) {
   return { decimals: measureMeta(measure).decimals, suffix: measure === 'turnover' || measure === 'absenteeism' || measure === 'response' ? '%' : '' }
 }
 
-function TrendBlock({ trend }: { trend: NonNullable<AnswerDto['trend']> }) {
+function TrendBlock({ trend, link = { kind: 'team', text: 'Open team results', to: `/teams/${trend.teamId}` } }: { trend: NonNullable<AnswerDto['trend']>; link?: AnswerLink }) {
   if (trend.suppressed) return <SuppressedPanel teamName={trend.teamName} />
   const { decimals, suffix } = trendFormat(trend.measure)
   const data = trend.points.map((p) => ({ label: p.label, value: p.value }))
@@ -1860,7 +1953,7 @@ function TrendBlock({ trend }: { trend: NonNullable<AnswerDto['trend']> }) {
       <EmptyState
         title="Nothing to chart yet"
         text={`${trend.teamName} has no reportable values for ${trend.measureName} in this period. The team results view shows every other measure.`}
-        action={<TextLink to={`/teams/${trend.teamId}`}>Open team results</TextLink>}
+        action={<TextLink to={link.to}>{link.text}</TextLink>}
       />
     )
   return (
@@ -1877,14 +1970,14 @@ function TrendBlock({ trend }: { trend: NonNullable<AnswerDto['trend']> }) {
       <div className="mt-3">
         <TrendChart data={data} label={`${trend.teamName} ${title}`} decimals={decimals} suffix={suffix} height={180} seriesLabel={trend.teamName} />
       </div>
-      <TextLink to={`/teams/${trend.teamId}`} className="mt-3">
-        Open team results
+      <TextLink to={link.to} className="mt-3">
+        {link.text}
       </TextLink>
     </Card>
   )
 }
 
-function PlaybookBlock({ pb, focusChoice }: { pb: NonNullable<AnswerDto['playbook']>; focusChoice: boolean }) {
+function PlaybookBlock({ pb, focusChoice, link }: { pb: NonNullable<AnswerDto['playbook']>; focusChoice: boolean; link?: AnswerLink }) {
   const outcome = pb.outcome === 'all' ? 'all intended outcomes' : (OUTCOMES.find((o) => o.id === pb.outcome)?.intendedOutcome.toLowerCase() ?? pb.outcome)
   const bars = pb.cells.filter((c) => !c.suppressed).map((c) => ({ name: `${c.type} · ${c.function}`, ...c.counts }))
   return (
@@ -1901,7 +1994,7 @@ function PlaybookBlock({ pb, focusChoice }: { pb: NonNullable<AnswerDto['playboo
       )}
       <p className="mt-3 text-xs leading-relaxed text-muted">Cells with fewer than {pb.minimumTeams} teams are hidden. Unsuccessful results are included.</p>
       <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
-        <TextLink to="/playbook">Open the playbook</TextLink>
+        <TextLink to={link?.to ?? '/playbook'}>Open the playbook</TextLink>
         {focusChoice && <TextLink to="/teams">Open team results</TextLink>}
       </div>
     </Card>
@@ -1962,7 +2055,8 @@ function LibraryBlock({ entries }: { entries: AnswerDto['library'] }) {
           <p className="mt-1 text-xs text-muted">{e.source}</p>
         </div>
       ))}
-      <TextLink to="/library">Open the library</TextLink>
+      {/* P3: method entries live on the library's Measures and methods tab. */}
+      <TextLink to="/library?tab=measures">Open the library</TextLink>
     </div>
   )
 }

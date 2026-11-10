@@ -126,7 +126,8 @@ test.describe('A2: the next step one tap away, and the Stop panel’s address', 
     await axeAtBothSizes(page)
 
     await step.getByRole('link', { name: 'Open the Stop panel', exact: true }).click()
-    await expect(page).toHaveURL(new RegExp(`/interventions/${iv.id}\\?panel=stop$`))
+    // P1 (S7a): the page reads ?panel= once and leaves the address without it.
+    await expect(page).toHaveURL(new RegExp(`/interventions/${iv.id}$`))
     await expect(page.getByRole('heading', { name: 'Stop this intervention', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Stop intervention' })).toHaveAttribute('aria-expanded', 'true')
     // Loopy stays open beside a page on a computer's screen: closed, it covers nothing the page's scan reads.

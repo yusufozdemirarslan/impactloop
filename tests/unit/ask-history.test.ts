@@ -54,6 +54,17 @@ describe('visibleTurn', () => {
     expect(visibleTurn('Record it.', answer(), VIEW)).toBe(true)
   })
 
+  it('reads the teams of the page in view, a clarifying question’s choices and a panel’s hand-off (S7a), though no words name them', () => {
+    const q = 'How is this going?'
+    const page = (teamId: string): StoredAnswer['page'] => ({ kind: 'intervention', id: teamId === 'C' ? 'IL-1042' : 'IL-1043', teamId })
+    const options = (teamId: string): StoredAnswer['options'] => [{ id: 'IL-1042', teamId: 'C', label: 'Weekly one-on-ones' }, { id: 'IL-1043', teamId, label: 'Recognition routine' }]
+    const handoff = (teamId: string): StoredAnswer['handoff'] => ({ interventionId: 'IL-1050', teamId, panel: 'stop', links: [] })
+    for (const [name, over] of [['page', (t: string) => ({ page: page(t) })], ['options', (t: string) => ({ options: options(t) })], ['handoff', (t: string) => ({ handoff: handoff(t) })]] as const) {
+      expect(visibleTurn(q, answer(over('C')), VIEW), name).toBe(true)
+      expect(visibleTurn(q, answer(over('F')), VIEW), name).toBe(false)
+    }
+  })
+
   it('shows a turn whose results are all for the active role’s teams', () => {
     expect(visibleTurn(C, answer({ answerType: 'verdict', verdicts: [card('IL-1042')] }), VIEW)).toBe(true)
   })

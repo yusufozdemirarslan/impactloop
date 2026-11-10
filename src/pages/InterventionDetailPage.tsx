@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router'
 import { ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleMinus, CircleX, EyeOff, LoaderCircle } from 'lucide-react'
 import { LOCK_DAYS, MAX_FUTURE_START_DAYS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
@@ -11,7 +11,9 @@ import { useUnsavedChanges } from '../lib/unsaved'
 import { useUrlChoice } from '../lib/urlState'
 import { wholeDates } from '../lib/wholeDates'
 import { MOVED_TEXT } from '../../shared/briefing'
+import type { PanelState } from '../../shared/api'
 import { correctionWarnings } from '../../shared/corrections'
+import { correctable as canCorrect, stoppable as canStop } from '../../shared/links'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
@@ -65,8 +67,9 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
   // Check-ins end at a stop or when the fourth after quarter arrives (FR-03, D22), and the server then refuses a stop
   // (home-4). A correction is offered while check-ins are open, and while one can still change what is assessed: within
   // 14 days of logging, as for an entry logged after its fourth after quarter had arrived.
-  const stoppable = iv.status === 'Active' && iv.checkInsOpen
-  const correctable = iv.status === 'Active' && (iv.checkInsOpen || daysBetween(iv.loggedDate, meta.currentDate) <= LOCK_DAYS)
+  // The same rules Loopy's hand-off checks (P1, shared/links.ts).
+  const stoppable = canStop(iv)
+  const correctable = canCorrect(iv, meta.currentDate)
   // The panels act on an active intervention: a confirmed stop closes its panel once the page shows the stopped result.
   const shown = (panel === 'correct' && correctable) || (panel === 'stop' && stoppable) ? panel : null
   // Correct's and Stop intervention's buttons, the panel last opened, and the result.
@@ -76,16 +79,30 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
   // Cancel, Keep it running and a saved correction close the panel: focus goes back to the button that opened it. A
   // confirmed stop removes both buttons, and focus goes to the result's title, which now reads Stopped (A11Y-01).
   useFocusHandoff(shown !== null, { onClose: () => panelButtons[opened.current].current, fallback: () => result.current?.querySelector('h2') })
-  // A2: Loopy's "Open the Stop panel" link (?panel=stop) opens it, here or from another page; only Confirm stop writes.
-  // An entry that can no longer be stopped says so instead, until the next page change.
-  const { search, key, hash } = useLocation()
+  // A2 and P1: Loopy's "Open the Stop panel" or "Open the Correct panel" link (?panel=stop|correct) opens it, here or from
+  // another page, with the date Loopy read in router state; only Confirm stop or Save correction writes. Both are read
+  // once: the address loses them at once, so a reload, Back or Forward opens no panel. The navigation blocker asks before
+  // any ?panel= link replaces a panel holding unsaved input (unsaved.tsx), with or without router state. An entry
+  // that can no longer be stopped says so instead, until the next page change.
+  const { pathname, search, key, hash, state } = useLocation()
+  const navigate = useNavigate()
+  const navigation = useNavigationType()
   const [stopRefused, setStopRefused] = useState(false)
+  const [opening, setOpening] = useState<{ key: string; date?: string }>({ key })
   useEffect(() => {
-    const asked = new URLSearchParams(search).get('panel') === 'stop'
-    setStopRefused(asked && !stoppable)
-    if (!asked || !stoppable) return
-    opened.current = 'stop'
-    setPanel('stop')
+    const asked = new URLSearchParams(search).get('panel')
+    const p = asked === 'stop' || asked === 'correct' ? asked : null
+    // Clearing the address is this page's own replace, which keeps what the link said.
+    if (!p) return void (navigation !== 'REPLACE' && setStopRefused(false))
+    const date = (state as PanelState | null)?.date
+    const rest = new URLSearchParams(search)
+    rest.delete('panel')
+    navigate({ pathname, search: `${rest}` ? `?${rest}` : '', hash }, { replace: true, preventScrollReset: true })
+    setStopRefused(p === 'stop' && !stoppable)
+    if (!(p === 'stop' ? stoppable : correctable)) return
+    opened.current = p
+    setOpening({ key, date: isIsoDate(date) ? date : undefined })
+    setPanel(p)
   }, [key])
   // E4: the briefing's "What moved" lines open the entry at its earlier results (#earlier-results), as Home's dashboard link opens its table.
   const earlier = useRef<HTMLDetailsElement>(null)
@@ -98,6 +115,8 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
   }, [key])
   const toggle = (p: 'correct' | 'stop') => {
     opened.current = p
+    // The page's own buttons open a panel with the entry's values: Loopy's date was for the panel its link opened, once.
+    setOpening((o) => ({ key: o.key }))
     setPanel((current) => (current === p ? null : p))
   }
   const finish = () => {
@@ -215,9 +234,10 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
           {iv.status === 'Stopped' ? 'This intervention is already stopped.' : 'Check-ins have ended, so this intervention can no longer be stopped.'}
         </p>
       )}
-      {shown === 'correct' && <CorrectForm iv={iv} onDone={finish} onCancel={() => setPanel(null)} />}
+      {/* Keyed by the link that opened it, so a second hand-off opens the panel afresh with its own date. */}
+      {shown === 'correct' && <CorrectForm key={opening.key} iv={iv} start={opening.date} onDone={finish} onCancel={() => setPanel(null)} />}
       {/* A confirmed stop keeps its panel, busy, until the page shows the stopped result. */}
-      {shown === 'stop' && <StopForm iv={iv} onDone={reload} onCancel={() => setPanel(null)} />}
+      {shown === 'stop' && <StopForm key={opening.key} iv={iv} date={opening.date} onDone={reload} onCancel={() => setPanel(null)} />}
 
       {wide ? (
         // Wider screens keep the approved two columns.
@@ -541,14 +561,15 @@ function HistoryList({ history }: { history: HistoryEntry[] }) {
 /** The message for a correction that changes nothing (UX-06). */
 const NOTHING_TO_SAVE = 'Nothing to save yet: change at least one field.'
 
-function CorrectForm({ iv: latest, onDone, onCancel }: { iv: ShownIntervention; onDone: () => void; onCancel: () => void }) {
+function CorrectForm({ iv: latest, start, onDone, onCancel }: { iv: ShownIntervention; start?: string; onDone: () => void; onCancel: () => void }) {
   const { meta } = useAuth()
   const toast = useToast()
   // As it opened: a background reload (F11) must not change what counts as edited or what the stale guard sends (I1).
   const iv = useRef(latest).current
   const [focusItem, setFocusItem] = useState<string>(iv.focusItem)
   const [outcome, setOutcome] = useState<string>(iv.outcome)
-  const [startDate, setStartDate] = useState(iv.startDate)
+  // P1: the start date Loopy read from the asker's words, a change like any typed one until saved.
+  const [startDate, setStartDate] = useState(start ?? iv.startDate)
   const [owner, setOwner] = useState(iv.owner)
   const [weeks, setWeeks] = useState(String(iv.checkInWeeks))
   const [otherName, setOtherName] = useState(iv.otherName ?? '')
@@ -702,10 +723,11 @@ function CorrectForm({ iv: latest, onDone, onCancel }: { iv: ShownIntervention; 
   )
 }
 
-function StopForm({ iv, onDone, onCancel }: { iv: ShownIntervention; onDone: () => void; onCancel: () => void }) {
+function StopForm({ iv, date: read, onDone, onCancel }: { iv: ShownIntervention; date?: string; onDone: () => void; onCancel: () => void }) {
   const { meta } = useAuth()
   const toast = useToast()
-  const [date, setDate] = useState(meta.currentDate)
+  // P1: the stop date Loopy read from the asker's words, checked here before Confirm stop like any other.
+  const [date, setDate] = useState(read ?? meta.currentDate)
   // A stop date changed from today asks before the page changes, until the stop is confirmed (UX-03).
   useUnsavedChanges(date !== meta.currentDate)
   const [busy, setBusy] = useState(false)

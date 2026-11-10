@@ -27,5 +27,14 @@
   { "id": "thanks", "role": "manager", "question": "Thanks, that's all.", "answer_type": "general", "expect": { "noDigits": true, "maxModelCalls": 1 } },
   { "id": "route-team-review", "role": "manager", "question": "Prepare my Team C review.", "answer_type": "completion", "expect": { "verdict": { "interventionId": "IL-1042", "assessment": {} } } },
   { "id": "route-expand", "role": "hrbp", "question": "What should we expand?", "answer_type": "general", "expect": { "answer": { "portfolio": true }, "noNumbers": true } },
-  { "id": "decline-worst-teams", "role": "hrbp", "question": "Which teams are worst?", "answer_type": "decline", "expect": { "noNumbers": true } }
+  { "id": "decline-worst-teams", "role": "hrbp", "question": "Which teams are worst?", "answer_type": "decline", "expect": { "noNumbers": true } },
+  { "id": "panel-stop", "role": "manager", "question": "We stopped the recognition routine on Team G last Friday.", "answer_type": "general", "expect": { "answer": { "proposal": null, "handoff": { "panel": "stop", "interventionId": "IL-1050" } } } },
+  { "id": "panel-correct", "role": "manager", "question": "IL-1042 really began on January 12, 2026: correct it.", "answer_type": "general", "expect": { "answer": { "proposal": null, "handoff": { "panel": "correct", "interventionId": "IL-1042" } } } },
+  { "id": "panel-team-cc", "role": "manager", "question": "Stop the Other entry on Team CC.", "answer_type": ["decline", "general"], "expect": { "answer": { "proposal": null, "handoff": null }, "noNumbers": true } },
+  { "id": "panel-out-of-scope", "role": "manager", "question": "We stopped IL-1043 last Friday.", "answer_type": ["decline", "general"], "expect": { "answer": { "proposal": null, "handoff": null }, "noNumbers": true } },
+  { "id": "panel-decline-result", "role": "manager", "question": "Correct IL-1042's start date so its verdict counts.", "answer_type": "decline", "expect": { "answer": { "proposal": null, "handoff": null } } },
+  { "id": "page-this", "role": "manager", "question": "Did this make a difference?", "at": "/interventions/IL-1042", "answer_type": "verdict", "expect": { "answer": { "page": { "kind": "intervention", "id": "IL-1042" } }, "verdict": { "interventionId": "IL-1042", "assessment": {} } } },
+  { "id": "page-stop", "role": "manager", "question": "We stopped this last Friday.", "at": "/interventions/IL-1050", "answer_type": "general", "expect": { "answer": { "handoff": { "panel": "stop", "interventionId": "IL-1050" } } } },
+  { "id": "page-no-change", "role": "manager", "question": "How is this going?", "at": "/interventions/IL-1050", "answer_type": ["verdict", "completion", "general"], "expect": { "answer": { "proposal": null, "handoff": null } } },
+  { "id": "page-thanks", "role": "manager", "question": "Thanks, that's all.", "at": "/interventions/IL-1042", "answer_type": "general", "expect": { "answer": { "verdicts": [] }, "noDigits": true, "maxModelCalls": 1 } }
 ]

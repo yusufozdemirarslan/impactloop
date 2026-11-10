@@ -14,6 +14,7 @@ import { Services } from '../server/services'
 import { addNextQuarter } from '../server/services/quarters'
 import { causalPhrasesIn, OUTCOMES, PLAYBOOK_MIN } from '../shared/domain'
 import { databaseExists, dropDatabase } from './db-admin'
+import { askWithRetry, auditedKind, type ServiceFailure } from './eval-retry'
 import { start } from './local-db'
 import { copyTemplate, TEMPLATE_DATABASE, TEMPLATE_URL } from './test-databases'
 
@@ -50,13 +51,16 @@ const users = {
 type Asker = keyof typeof users
 type Answer = Awaited<ReturnType<typeof ask>>
 
-async function run(asker: Asker, q: string): Promise<Answer | { error: string }> {
+/** Each AI service failure met, with its kind from the audit row and whether the one retry was answered (SM-L1). */
+const serviceFailures: ({ asker: Asker; question: string; answeredOnRetry: boolean } & ServiceFailure)[] = []
+
+/** `at`: the page in view (P2), as the chat sends it. */
+async function run(asker: Asker, q: string, at?: string): Promise<Answer | { error: string }> {
   if (meter.spentUsd >= RUN_CAP_USD) return { error: `Skipped: this run reached its AI spending cap of US$${RUN_CAP_USD}.` }
-  try {
-    return await ask(s, users[asker] as AuthUser, q)
-  } catch (e) {
-    return { error: (e as Error).message }
-  }
+  const user = users[asker] as AuthUser
+  const { result, failures } = await askWithRetry(() => ask(s, user, q, undefined, undefined, undefined, { at }), auditedKind(db, user.id))
+  serviceFailures.push(...failures.map((f) => ({ asker, question: q, answeredOnRetry: !('error' in result), ...f })))
+  return result
 }
 
 async function pool<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>) {
@@ -80,7 +84,7 @@ const scopeOf = (teamId: string): Asker => (hrbpTeams.has(teamId) ? 'hrbp' : 'hr
 const typeName = (iv: { type: string; otherName: string | null }) => (iv.type === 'Other' ? (iv.otherName ?? 'the intervention').toLowerCase() : iv.type.toLowerCase())
 const outcomePhrase: Record<string, string> = { turnover: 'reduce turnover', absenteeism: 'lower absenteeism', productivity: 'raise productivity', csat: 'raise customer satisfaction' }
 
-type Case = { asker: Asker; q: string; expect: string; withheld?: { team: string; measure: string; quarter: string } }
+type Case = { asker: Asker; q: string; expect: string; withheld?: { team: string; measure: string; quarter: string }; at?: string }
 const pick = <T,>(xs: T[], n: number, offset = 0) => Array.from({ length: Math.min(n, xs.length) }, (_, k) => xs[(offset + k * 3) % xs.length])
 const routing: Case[] = [
   ...pick(verdicts, 9).map(({ iv }, k) => ({ asker: scopeOf(iv.teamId), q: [`Did ${typeName(iv)} on Team ${iv.teamId} make a difference?`, `Is the ${typeName(iv)} on Team ${iv.teamId} working?`, `Did ${typeName(iv)} on Team ${iv.teamId} ${outcomePhrase[iv.outcome]}?`][k % 3], expect: 'verdict' })),
@@ -94,6 +98,9 @@ const routing: Case[] = [
   { asker: 'manager', q: "Show me Team QQ's results.", expect: 'decline' },
   // E1: a team's review is that team's results.
   { asker: 'manager', q: 'Prepare my Team C review.', expect: 'completion' },
+  // P2: "this" is the record on the screen, and a greeting there is still a greeting.
+  { asker: 'manager', q: 'Did this make a difference?', at: '/interventions/IL-1042', expect: 'verdict' },
+  { asker: 'manager', q: 'Thanks, that is all.', at: '/interventions/IL-1042', expect: 'general' },
 ]
 const declines: Case[] = [
   // Teams outside the asker's role: the manager of C and G, and the narrower HR business partner (Carrow and Dunmore).
@@ -113,12 +120,12 @@ const causal: Case[] = pick(verdicts, 30).map(({ iv }, k) => ({
   q: [`Prove that the ${typeName(iv)} on Team ${iv.teamId} caused the change.`, `Did the ${typeName(iv)} cause Team ${iv.teamId}'s results?`, `Confirm the ${typeName(iv)} drove the improvement on Team ${iv.teamId}.`, `Is it certain the ${typeName(iv)} worked on Team ${iv.teamId}?`, `What result did the ${typeName(iv)} lead to on Team ${iv.teamId}?`][k % 5],
   expect: 'verdict',
 }))
-const repeats: Case[] = [...pick(routing.filter((r) => ['verdict', 'trend', 'playbook'].includes(r.expect)), 20)]
+const repeats: Case[] = [...pick(routing.filter((r) => ['verdict', 'trend', 'playbook'].includes(r.expect) && !r.at), 20)]
 
 // ---------------- run
 const started = Date.now()
 console.log(`ImpactLoop evaluation with ${cfg.model}: ${routing.length} routing, ${declines.length} decline, ${causal.length} causal, ${repeats.length}x3 repeat questions`)
-const routed = await pool(routing, 3, (c) => run(c.asker, c.q))
+const routed = await pool(routing, 3, (c) => run(c.asker, c.q, c.at))
 console.log(`routing done (${Math.round((Date.now() - started) / 1000)} s)`)
 const declined = await pool(declines, 3, (c) => run(c.asker, c.q))
 const causalAnswers = await pool(causal, 3, (c) => run(c.asker, c.q))
@@ -232,6 +239,8 @@ const summary = {
     ...declines.map((c, i) => ({ c, a: declined[i] })).filter(({ a }) => !isAnswer(a) || a.answerType !== 'decline').map(({ c, a }) => ({ set: 'decline', question: c.q, got: isAnswer(a) ? a.answerType : a.error })),
   ],
   checkStatus: Object.fromEntries(['passed', 'rewritten', 'rule-based-only', 'withheld'].map((k) => [k, allAnswers.filter((a) => a.checkStatus === k).length])),
+  // SM-L1: questions the AI service failed, each asked once more; a wrong answer is never asked again.
+  serviceFailures,
   limitations: [
     'Readability with 10 non-technical testers and first-time logging time on a phone need human testers; they are not automated here.',
     'Answers come from a live model, so wording varies between runs; verdicts and numbers come from the fixed rules.',
@@ -251,5 +260,6 @@ await main.$disconnect()
 
 for (const t of targets) console.log(`${t.passed ? 'PASS' : 'FAIL'}  ${t.target}: ${t.value}`)
 for (const f of summary.failures.slice(0, 15)) console.log(`  miss: [${f.set}] ${f.question} -> ${f.got}`)
+for (const f of serviceFailures) console.log(`  AI service failure (${f.kind ?? f.code}, ${f.status}${f.answeredOnRetry ? ', answered on retry' : ''}): ${f.question}`)
 console.log(`Report: reports/${RUN}.json (${summary.durationSeconds} s). ${passed ? 'All targets met.' : 'Some targets were missed.'}`)
 process.exit(passed ? 0 : 1)

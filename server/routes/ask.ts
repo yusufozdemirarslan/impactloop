@@ -8,7 +8,7 @@ import { requireRole } from '../auth'
 import { agenda, annualKickoff, cameDue, checkInStarters, nextQuarterForecast, portfolio, quarterResults, teamBrief, whatMoved } from '../analysis/briefing'
 import { capabilities } from '../agent/actions'
 import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
-import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, rechecked, resultChanged, retractedTurn, visibleTurn, withModes } from '../agent/history'
+import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, recounted, rechecked, resultChanged, retractedTurn, visibleTurn, withModes } from '../agent/history'
 import { aiDeadline } from '../agent/llm'
 import { FILL_NOTE, fillLogForm, formWeeks, logRequest, logRequestByRules } from '../agent/logFill'
 import { MeteredLlm } from '../agent/metered'
@@ -54,6 +54,9 @@ export function askRoutes(s: Services) {
   r.post('/ask', askers, ...perUser, async (req, res, next) => {
     const question = typeof req.body?.question === 'string' ? req.body.question : ''
     const conversationId = typeof req.body?.conversationId === 'string' ? req.body.conversationId : undefined
+    // S7a: the page in view (P2) and a tapped choice (A4), both untrusted: ask() keeps only what code resolves from them.
+    const at = typeof req.body?.at === 'string' ? req.body.at.slice(0, 200) : undefined
+    const pick = typeof req.body?.pick === 'string' ? req.body.pick.slice(0, 20) : undefined
     // One line per event for a client that asks for it (S3); anything else keeps the JSON answer. The first line sends the
     // headers, so a failure before it keeps its status and JSON. A disconnected reader changes nothing: the turn is stored.
     const streaming = req.accepts(['json', 'application/x-ndjson']) === 'application/x-ndjson'
@@ -67,7 +70,7 @@ export function askRoutes(s: Services) {
     }
     try {
       // The session lets a model's proposal become a card the asker confirms (contract section A).
-      const answer = await ask(s, userOf(req), question, conversationId, streaming ? emit : undefined, actorOf(req))
+      const answer = await ask(s, userOf(req), question, conversationId, streaming ? emit : undefined, actorOf(req), { at, pick })
       // R-11: an answer that shows a result card counts as a verdict view (its first labeled card, else its first card).
       // Only verdict and completion answers show cards (src/components/ask/AskChat.tsx); answers reopened from history are not counted.
       const cards = answer.answerType === 'verdict' || answer.answerType === 'completion' ? (answer.verdicts ?? []) : []
@@ -255,7 +258,7 @@ export function askRoutes(s: Services) {
     res.json({
       conversationId,
       turns: shown.map(({ q, a }) => ({
-        ...(q.retracted ? retractedTurn(q) : publicAnswer(withModes(a, modes))),
+        ...(q.retracted ? retractedTurn(q) : publicAnswer(recounted(withModes(a, modes), engine, view.teamIds))),
         ...(changed.get(q.id)!.length ? { resultChanged: changed.get(q.id) } : {}),
         // A reopened card is inert (F18): it says how it ended, and a row that is gone reads as expired.
         ...(a.proposal && !q.retracted ? { proposal: { ...withModes(a, modes).proposal!, outcome: outcomes.get(a.proposal.actionId) ?? { status: 'expired' as const, message: null } } } : {}),

@@ -6,7 +6,8 @@ import type { ActionPreview, AnswerDto, ShownAssessment } from '../../shared/api
 import { formatChange } from '../../shared/format'
 import type { AuthUser } from '../auth'
 import { typeLabel, type Engine } from '../analysis/engine'
-import type { PlaybookCell } from '../analysis/reports'
+import { interventionList, type PlaybookCell } from '../analysis/reports'
+import { listed } from '../../shared/links'
 import { applyModes, PAUSED_STATE_LABEL } from '../routes/read'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
@@ -110,7 +111,8 @@ export function visibleTurn(question: string, a: StoredAnswer, view: AskerView, 
   // while it was in scope, even with no result card (a general answer), so those teams must still be in scope.
   const own = new Set(a.answerType === 'decline' ? [...named, ...earlier.flatMap(teamsNamed)] : [])
   const text = [a.restatement, a.explanation, a.clarifyingQuestion, a.decline?.reason, a.decline?.alternative, ...(a.notes ?? [])].filter(Boolean).join(' ')
-  const teams = [...(a.verdicts ?? []).map((v) => v.teamId), ...(a.trend ? [a.trend.teamId] : []), ...(a.proposal?.targetTeams ?? []), ...[...named, ...teamsNamed(text)].filter((t) => !own.has(t))]
+  // S7a: the record on the screen (P2), a clarifying question's choices (A4) and a panel's hand-off (P1) name their teams too.
+  const teams = [...(a.verdicts ?? []).map((v) => v.teamId), ...(a.trend ? [a.trend.teamId] : []), ...(a.proposal?.targetTeams ?? []), ...(a.page ? [a.page.teamId] : []), ...(a.options ?? []).map((o) => o.teamId), ...(a.handoff ? [a.handoff.teamId] : []), ...[...named, ...teamsNamed(text)].filter((t) => !own.has(t))]
   if (teams.some((t) => !view.teamIds.has(t))) return false
   // An answer read from the data under a wider scope may state results across teams it never names ("21 of your 24
   // teams"), and since every request carries the scope summary, any answer type may cite another entry's IL id and label
@@ -309,5 +311,14 @@ export function withModes(stored: StoredAnswer, modes: Modes): StoredAnswer {
     summary: pauseSummary ? null : a.summary,
     notes: [...new Set(notes)],
     ...(a.proposal ? { proposal: { ...a.proposal, preview: modedPreview(a.proposal.preview, modes) } } : {}),
+    // P3: a link filtered by a result, and its count, from before the mode goes: no result filter under a mode (FR-24).
+    ...(a.links ? { links: a.links.filter((l) => !new URLSearchParams(l.to.split('?')[1]).has('result')) } : {}),
   }
+}
+
+/** P3: a reopened turn's "Showing 4 of N", counted again over the asker's teams now, so N is what the Interventions page lists. */
+export function recounted(a: StoredAnswer, engine: Engine, teamIds: Set<string>): StoredAnswer {
+  if (!a.links?.some((l) => l.of !== undefined)) return a
+  const rows = interventionList(engine, teamIds)
+  return { ...a, links: a.links.map((l) => (l.of === undefined ? l : { ...l, of: rows.filter((r) => listed(r, Object.fromEntries(new URLSearchParams(l.to.split('?')[1])))).length })) }
 }

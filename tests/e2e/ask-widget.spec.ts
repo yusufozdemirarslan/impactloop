@@ -229,7 +229,9 @@ test('a question gets the same request, answer, chart and controls in the compac
   await expect(conversation(page).locator('article')).toHaveCount(0)
   const again = await askQuestion(page, QUESTION)
   expect(await again.answer.ariaSnapshot()).toBe(inCompact)
-  expect(bodies).toEqual([{ question: QUESTION }, { question: QUESTION }])
+  // Each question also carries the path of the page in view (P2, S7a).
+  const at = new URL(page.url()).pathname
+  expect(bodies).toEqual([{ question: QUESTION, at }, { question: QUESTION, at }])
 
   // A suggested question is asked as it was on the Ask page, in either view.
   await widget(page).getByRole('button', { name: 'New conversation' }).click()
@@ -238,7 +240,7 @@ test('a question gets the same request, answer, chart and controls in the compac
   const text = (await suggestion.textContent())!.trim()
   await suggestion.click()
   await expect.poll(() => bodies.length).toBe(3)
-  expect(bodies[2]).toEqual({ question: text })
+  expect(bodies[2]).toEqual({ question: text, at })
 })
 
 test('the conversation and a draft stay through page changes, and a covering view gives way to the page a link opens', async ({ page }) => {

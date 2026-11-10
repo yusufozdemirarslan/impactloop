@@ -83,7 +83,7 @@ try {
   const revisionBefore = await revision()
   const perQuestion = questions.map((q) => ({ q, samples: [] as ReturnType<typeof sample>[] }))
   function sample(q: LoopyQuestion, status: number, json: AnswerDto | null, ms: number, modelCalls: number, input: number, cached: number, output: number) {
-    return { ...scoreAnswer(q, { status, json, modelCalls }), status, answerType: json?.answerType ?? null, proposal: json?.proposal ? { kind: json.proposal.kind, targetTeams: json.proposal.targetTeams } : null, ms, modelCalls, promptTokens: input, cachedPromptTokens: cached, completionTokens: output, costUsd: meter.costOf({ input, output }) }
+    return { ...scoreAnswer(q, { status, json, modelCalls }), status, answerType: json?.answerType ?? null, proposal: json?.proposal ? { kind: json.proposal.kind, targetTeams: json.proposal.targetTeams } : null, handoff: json?.handoff ? { panel: json.handoff.panel, interventionId: json.handoff.interventionId } : null, ms, modelCalls, promptTokens: input, cachedPromptTokens: cached, completionTokens: output, costUsd: meter.costOf({ input, output }) }
   }
 
   let stopped = false
@@ -96,7 +96,7 @@ try {
       const before = { calls: llm.calls, input: llm.input, cached: llm.cached, output: llm.output }
       const started = performance.now()
       // The JSON reply, as the default, whatever else POST /api/ask can also answer with.
-      const res = await clients[row.q.role].req('POST', '/api/ask', { question: row.q.question }, { accept: 'application/json' })
+      const res = await clients[row.q.role].req('POST', '/api/ask', { question: row.q.question, ...(row.q.at ? { at: row.q.at } : {}) }, { accept: 'application/json' })
       const ms = Math.round(performance.now() - started)
       row.samples.push(sample(row.q, res.status, res.status === 200 ? res.json : null, ms, llm.calls - before.calls, llm.input - before.input, llm.cached - before.cached, llm.output - before.output))
       // Deleting the conversation takes its answer out of the stored answers (FR-19, D171), so the next repeat reaches the model too.

@@ -18,6 +18,8 @@ const ARGS: Record<string, Record<string, unknown>> = {
   propose_check_in: { intervention_id: 'IL-1050', response: 'Done as planned' },
   propose_summary_request: { quarter_id: '2026Q3' },
   propose_categorize: { intervention_id: 'IL-0995', category: 'Coaching' },
+  // P1: the hand-off reads its entry's panel rules and changes nothing.
+  open_panel: { intervention_id: 'IL-1050', panel: 'stop' },
 }
 const TOOLS = ROUND_TOOLS.filter((t) => t.function.name !== 'final_answer')
 // The asker's words ask for every change, so each proposal tool runs its dry run, not only the gate.

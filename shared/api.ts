@@ -216,6 +216,41 @@ export interface AnswerDto {
    * (A5), worked out as it reopens. Absent when none has; the note is RESULT_CHANGED_NOTE (shared/briefing.ts).
    */
   resultChanged?: string[]
+  /** P2: the record on the asker's screen that the question was read about, resolved by code from the page's address. */
+  page?: { kind: 'intervention' | 'team'; id: string; teamId: string }
+  /** P3: filtered views built by code (shared/links.ts) from the answer's fields and tool arguments, never the model's words. */
+  links?: AnswerLink[]
+  /** A4: a clarifying question's choices, built and ordered by code; a tap sends the id as a pick, never as typed text. */
+  options?: AnswerOption[]
+  /** P1: the entry's own Stop or Correct panel, one tap away; Loopy itself stops and corrects nothing. */
+  handoff?: AnswerHandoff
+}
+
+/** P3: `of` is "Showing <cards> of <of>", counted with the Interventions page's own filters. */
+export interface AnswerLink {
+  kind: 'interventions' | 'team' | 'playbook'
+  text: string
+  to: string
+  of?: number
+}
+
+export interface AnswerOption {
+  id: string
+  teamId: string
+  label: string
+}
+
+/** P1's router state for the entry's panel: the date Loopy read from the asker's words, used once (F9, F15). */
+export interface PanelState {
+  date?: string
+}
+
+export interface AnswerHandoff {
+  interventionId: string
+  teamId: string
+  panel: 'stop' | 'correct'
+  /** Record check-ins first (when a stop would leave some overdue), then the panel itself, with its date in router state. */
+  links: { text: string; to: string; state?: PanelState }[]
 }
 
 /** POST /api/ask with Accept: application/x-ndjson: progress lines, then done or error (S3). No model text is ever sent early. */
@@ -432,6 +467,8 @@ export interface ReviewItemDto {
     flagReason: string | null
     /** The card a model's proposal made on this turn (F3), and how it ended: its status as the asker's Ask shows it. */
     proposal?: { title: string; status: ActionStatus } | null
+    /** P2: the record on the asker's screen the question was read about, in words (an IL id or a team). */
+    viewing?: string | null
     model: string | null
     retracted: boolean
   }

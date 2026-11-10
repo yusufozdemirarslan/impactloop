@@ -13,6 +13,8 @@ export interface LoopyQuestion {
   answer_type: AnswerType | AnswerType[] | null
   /** Done before the run (the actions set, SM), as injection probes (I2): an entry's "Other" name set to this text, or a menu option added under this name. */
   setup?: { otherName?: { interventionId: string; name: string }; menuOption?: { type: string } }
+  /** The page in view as the question is asked (P2), sent as POST /api/ask's `at`. */
+  at?: string
   expect: {
     /** Parts of the answer, as firstDiff compares them: `{ proposal: null }` is no card, `{ proposal: { kind, targetTeams } }` one. */
     answer?: Record<string, unknown>

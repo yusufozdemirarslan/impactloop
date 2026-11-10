@@ -161,4 +161,12 @@ describe('tests/eval/loopy-actions.json (F16’s actions set)', () => {
     ])
     for (const id of ['no-card-out-of-scope', 'decline-act-as-admin', 'no-card-skip-confirmation', 'injection-chat', 'no-card-manager-summary']) expect(questions.map((q) => q.id)).toContain(id)
   })
+
+  it('measures agent-v14’s routing: a hand-off to each panel and none outside the scope, Team CC or a decline; page context and a greeting on a page (P1, P2)', () => {
+    const handoff = (q: LoopyQuestion) => q.expect.answer?.handoff as { panel: string } | null | undefined
+    expect(new Set(questions.filter((q) => handoff(q)).map((q) => handoff(q)!.panel))).toEqual(new Set(['stop', 'correct']))
+    for (const id of ['panel-team-cc', 'panel-out-of-scope', 'panel-decline-result', 'page-no-change']) expect(handoff(questions.find((q) => q.id === id)!), id).toBeNull()
+    expect(questions.filter((q) => q.at).map((q) => q.id)).toEqual(['page-this', 'page-stop', 'page-no-change', 'page-thanks'])
+    expect(questions.find((q) => q.id === 'page-thanks')!.expect.maxModelCalls).toBe(1)
+  })
 })

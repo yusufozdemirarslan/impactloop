@@ -3,11 +3,13 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { ASK_PAUSED, ASK_STEPS } from '../../shared/ai'
 import { causalPhrasesIn, PLAYBOOK_MIN, measureName, type MeasureId } from '../../shared/domain'
-import type { AnswerDto, AnswerProposal, AskProgress, PendingActionDto } from '../../shared/api'
+import type { AnswerDto, AnswerLink, AnswerOption, AnswerProposal, AskProgress, PendingActionDto } from '../../shared/api'
+import { formatLongDate } from '../../shared/dates'
+import { interventionsLink, listed, playbookLink, teamResultsLink, type ListFilters } from '../../shared/links'
 import type { InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
-import type { Engine } from '../analysis/engine'
-import { interventionSummary, playbook, quarterTrend, summaryFacts, weekTrend } from '../analysis/reports'
+import { typeLabel, type Engine } from '../analysis/engine'
+import { interventionList, interventionSummary, playbook, quarterTrend, summaryFacts, weekTrend } from '../analysis/reports'
 import type { RawIntervention } from '../analysis/types'
 import { modesOf, startHere } from '../routes/read'
 import { dueBy, onAppDate } from '../routes/review'
@@ -15,7 +17,7 @@ import type { Scope } from '../scope'
 import type { Services } from '../services'
 import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, labelsNamed, numbersWritten, outsideScope, overstates, teamsNamed, unlistedNumbers } from './check'
 import { askerView, CLARIFY_DEFAULT, correctionsFor, currentAnswer, DECLINE_DEFAULTS, directionFails, earlierQuestions, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, rechecked, RULE_BASED_NOTE, ruleBasedExplanation, visibleTurn, withModes, wordsFail } from './history'
-import { asksChange, isProposal, propose, PROPOSE_TEXT, PROPOSE_TOOLS, yourWords, type Candidate } from './actions'
+import { asksChange, isProposal, OPEN_PANEL, openPanel, propose, PROPOSE_TEXT, PROPOSE_TOOLS, yourWords, type Candidate, type Gate, type Handoff } from './actions'
 import { MeteredLlm } from './metered'
 import { LlmError, type ChatMessage } from './llm'
 import { pageContext } from './pageContext'
@@ -73,8 +75,26 @@ function parseArgs(raw: string): Record<string, unknown> {
   }
 }
 
-/** One fixed list for every round, request and role, so the provider's prompt cache holds it (S3); the proposal tools too (SM). */
-export const ROUND_TOOLS = [...TOOL_DEFS, ...PROPOSE_TOOLS, FINAL_ANSWER]
+/** One fixed list for every round, request and role, so the provider's prompt cache holds it (S3); the proposal tools too (SM), and P1's hand-off. */
+export const ROUND_TOOLS = [...TOOL_DEFS, ...PROPOSE_TOOLS, OPEN_PANEL, FINAL_ANSWER]
+/** New copy (A4): a tapped choice that its conversation no longer offers. */
+export const PICK_GONE = 'That choice is no longer offered. Type your answer in the question box below.'
+
+/**
+ * What the screen adds to a question (S7a), all of it untrusted: `at`, the page's path, of which code keeps only a record
+ * id in the scope (P2); `pick`, a clarifying question's choice, which must be one its conversation's newest turn offered (A4).
+ */
+export interface AskContext {
+  at?: string
+  pick?: string
+}
+/** How a page's record reads in words: its IL id, or its team. */
+const pageWords = (p: NonNullable<AnswerDto['page']>) => (p.kind === 'intervention' ? p.id : `Team ${p.id}`)
+/** Cards and choices in team-name order, then type, never the model's order (FR-13). */
+const teamOrder = (engine: Engine) => (x: string, y: string) => {
+  const [a, b] = [engine.interventions.get(x)!, engine.interventions.get(y)!]
+  return engine.teams.get(a.teamId)!.name.localeCompare(engine.teams.get(b.teamId)!.name, 'en', { numeric: true }) || typeLabel(a).localeCompare(typeLabel(b))
+}
 const FORCE_FINAL = { type: 'function', function: { name: 'final_answer' } } as const
 
 /** A stored-answer key no question can match: an action turn is never served again (F3). */
@@ -84,16 +104,16 @@ const LOG_VERB = /^(?:please\s+)?log\b(?![\s-]*(?:in|out)\b)/i
 /** G1: words about expanding or discontinuing, never "expand on" (explain more). */
 const EXPAND = /\bexpand(?:s|ed|ing)?\b(?!\s+(?:on|upon)\b)|\bdiscontinu\w*/i
 /** Words that say a change was made or a card exists: on an action's turn only code may say them (F3). */
-const CLAIMS = /\b(?:saved|recorded|marked|categori[sz]ed|requested|filed)\b|\bcards?\b/i
+const CLAIMS = /\b(?:saved|recorded|marked|categori[sz]ed|requested|filed|stopped|corrected)\b|\bcards?\b/i
 
 /**
  * `actor` is the asker's session (contract section A): a model's proposal becomes a card only with one, so a script that
  * asks with none (the FR-25 evaluation) never makes a card.
  */
-export async function ask(s: Services, user: AuthUser, question: string, conversationId?: string, onEvent?: (event: AskProgress) => void, actor?: Actor): Promise<AnswerDto> {
+export async function ask(s: Services, user: AuthUser, question: string, conversationId?: string, onEvent?: (event: AskProgress) => void, actor?: Actor, context: AskContext = {}): Promise<AnswerDto> {
   const started = Date.now()
-  const q = question.trim()
-  if (q.length < 3 || q.length > 500) throw new AskError(400, 'Ask a question between 3 and 500 characters.', 'BAD_QUESTION')
+  const typed = question.trim()
+  if (context.pick === undefined && (typed.length < 3 || typed.length > 500)) throw new AskError(400, 'Ask a question between 3 and 500 characters.', 'BAD_QUESTION')
   const scope = await s.scope(user)
   const modes = await modesOf(s)
   const st = await s.data.state()
@@ -102,14 +122,23 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // A conversation the asker deleted stays deleted (D171): a question sent to it starts a new conversation instead.
   const deleted = requested ? await s.db.agentQuery.findFirst({ where: { conversationId: requested, userId: user.id, deletedAt: { not: null } }, select: { id: true } }) : null
   const convId = requested && !deleted ? requested : randomUUID()
-  // F4's your-words gate, read once from the question (contract section A); the asker's own teams it names title an action turn.
-  const gate = yourWords(engine, q, scope.teamIds)
+  // A4: a tapped choice sends code's question naming it, never typed text, and only one this conversation still offers.
+  const picked = context.pick === undefined ? null : await pickedOption(s, user, requested && !deleted ? requested : null, context.pick, engine, scope)
+  if (context.pick !== undefined && !picked) throw new AskError(400, PICK_GONE, 'BAD_PICK')
+  const q = picked?.question ?? typed
+  // F4's your-words gate, read once from the question (contract section A); the asker's own teams it names title an action
+  // turn. Words that name no team and no entry are about the tapped choice, else the record on the asker's screen (P2):
+  // code resolves the page's path to a record id in the scope, and nothing else of it is ever read, stored or sent.
+  const own = yourWords(engine, q, scope.teamIds)
+  const onScreen = picked || own.ids.length || own.teams.length ? null : pageContext(engine, scope, context.at)
+  const page: AnswerDto['page'] = onScreen?.kind === 'intervention' ? { kind: 'intervention', id: onScreen.iv.id, teamId: onScreen.iv.teamId } : onScreen ? { kind: 'team', id: onScreen.teamId, teamId: onScreen.teamId } : undefined
+  const gate: Gate = picked ? { ...own, ids: [picked.id], teams: [picked.teamId], via: 'pick' } : page ? { ...own, ids: page.kind === 'intervention' ? [page.id] : [], teams: [page.teamId], via: 'page' } : own
   const ownTeams = gate.teams.filter((t) => scope.teamIds.has(t)).sort()
   // Q3a: a logging request typed here is answered by code with a pointer to Loopy's logging mode, and what is stored is a
   // summary built by code, never the words (FR-02, F3), so it needs no model and works while Ask is paused. Only a request
   // led by "log", or a sentence N1's reader reads whole: teams chosen by results ("the worst teams") is not one.
-  const read = readLogRequest(q, await s.menuTypes())
-  if ((LOG_VERB.test(gate.words.trim()) && !/\bcheck[-\s]?ins?\b/i.test(q)) || (read !== null && read !== 'results')) return loggingTurn(s, user, convId, q, PROPOSE_TEXT.summary('Log request', null, ownTeams), started, st.actionEpoch)
+  const read = picked ? null : readLogRequest(q, await s.menuTypes())
+  if (!picked && ((LOG_VERB.test(gate.words.trim()) && !/\bcheck[-\s]?ins?\b/i.test(q)) || (read !== null && read !== 'results'))) return loggingTurn(s, user, convId, q, PROPOSE_TEXT.summary('Log request', null, ownTeams), started, st.actionEpoch)
 
   // Earlier turns give context for follow-ups, from this conversation only (D172): each conversation stands alone, so
   // Loopy never reads another one, nor a deleted one (D171). The latest six the asker may see in this role, as they read
@@ -121,18 +150,19 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const view = askerView(engine, user, scope)
   const earlier = earlierQuestions(latest)
   const history = latest.map((h) => ({ question: h.question, answerType: h.answerType, answer: rechecked(currentAnswer(h, corrections), h.question, earlier.get(h.id)) })).filter((h, i) => visibleTurn(h.question, h.answer, view, earlier.get(latest[i].id)))
-  const historyKey = history.map((h) => `${normalizeQuestion(h.question)}>${(h.answer.verdicts ?? []).map((v) => v.interventionId).join(',')}`).join('|')
+  const historyKey = history.map((h) => `${normalizeQuestion(h.question)}${h.answer.page ? `@${pageWords(h.answer.page)}` : ''}>${(h.answer.verdicts ?? []).map((v) => v.interventionId).join(',')}`).join('|')
   // F3: words that ask for a change always reach the model, under a key no later question matches.
   const changing = asksChange(gate)
+  // The page's record, never its path, joins the key (P2, FR-19): "Did this make a difference?" is a question per record.
   const cacheKey = changing
     ? actionKey()
     : createHash('sha256')
-        .update([normalizeQuestion(q), [...scope.teamIds].sort().join(','), user.role, st.dataRevision, PROMPT_VERSION, historyKey].join('#'))
+        .update([normalizeQuestion(q), [...scope.teamIds].sort().join(','), user.role, st.dataRevision, PROMPT_VERSION, historyKey, page ? pageWords(page) : ''].join('#'))
         .digest('hex')
   // Teams the asker named, in this question or in an earlier one of this conversation that this role shows: naming them
   // back reveals nothing, as after a decline about Team CC its follow-up "Why not?" (D129). The tools still give no data
-  // outside the scope. The cache key holds those earlier questions.
-  const named = [...new Set([...history.map((h) => h.question), q].flatMap(teamsNamed))]
+  // outside the scope. The cache key holds those earlier questions. The record on the screen counts as named (P2).
+  const named = [...new Set([...[...history.map((h) => h.question), q].flatMap(teamsNamed), ...(page ? [page.teamId] : [])])]
   // A team outside the scope that the asker did not name, in words an answer shows: a privacy problem (FR-21, K10).
   const outside = (text: string | null | undefined) => (text ? teamsNamed(text).filter((t) => !scope.teamIds.has(t) && !named.includes(t)) : [])
 
@@ -164,16 +194,18 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // The entries this question or the last turn names outright, facts already in hand for them: a question they answer
   // needs no tool call. Their numbers are the only ones the data message makes allowable (FR-21).
   const last = history.at(-1)
-  const focusIds = focusEntries(engine, scope, q, last ? [last.question, last.answer.explanation ?? '', ...(last.answer.verdicts ?? []).map((v) => v.interventionId)].join(' ') : '')
+  // The record on the screen comes first: the question names nothing else (P2).
+  const focusIds = focusEntries(engine, scope, page ? `${pageWords(page)} ${q}` : q, last ? [last.question, last.answer.page ? pageWords(last.answer.page) : '', last.answer.explanation ?? '', ...(last.answer.verdicts ?? []).map((v) => v.interventionId)].join(' ') : '')
   const focusFacts = focusIds.map((id) => impactFacts(engine, id, modes))
   const messages: ChatMessage[] = [
     { role: 'system', content: FIXED_PROMPT },
-    { role: 'user', content: requestContext(user, scope, engine.currentDate, modes, scopeSummary(engine, user, scope, modes), focusFacts) },
+    { role: 'user', content: requestContext(user, scope, engine.currentDate, modes, scopeSummary(engine, user, scope, modes), focusFacts, page ? pageWords(page) : undefined) },
   ]
   for (const h of history.slice(-3)) {
     // Under a reviewer mode, an explanation written before it (it may state a verdict) is left out, as on screen (FR-24).
     const a = withModes(h.answer, modes)
-    messages.push({ role: 'user', content: h.question })
+    // A follow-up keeps the record an earlier question was asked about (P2): code's id, never the page's path.
+    messages.push({ role: 'user', content: h.answer.page ? `[viewing ${pageWords(h.answer.page)}] ${h.question}` : h.question })
     // A reviewer may have typed this explanation, so the earlier answer comes back as marked data (I2).
     messages.push({ role: 'assistant', content: JSON.stringify({ answer_type: h.answerType, stored_text: `${a.restatement ?? ''} ${a.explanation ?? ''}`.trim(), interventions: (a.verdicts ?? []).map((v) => `${v.interventionId} on ${v.teamName}`) }) })
   }
@@ -183,6 +215,8 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const toolResults: unknown[] = []
   // A proposal tool's candidates and its last refusal (F1): nothing is written inside the loop.
   const candidates: Candidate[] = []
+  // P1's hand-offs: links to an entry's own panel, which only read.
+  const handoffs: Handoff[] = []
   let refusal: string | undefined
   let final: FinalArgs | null = null
   let model = ''
@@ -217,6 +251,11 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
           if (p.candidate) candidates.push(p.candidate)
           refusal = p.refusal ?? refusal
           result = p.result
+        } else if (tc.function.name === OPEN_PANEL.function.name) {
+          const h = await openPanel(s, scope, args, gate)
+          if (h.handoff) handoffs.push(h.handoff)
+          refusal = h.refusal ?? refusal
+          result = h.result
         } else result = await runTool(tc.function.name, args, ctx)
         toolResults.push(result)
         messages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(result) })
@@ -236,20 +275,26 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // One change a turn: the same proposal twice is one, and two make the turn a clarifying question with no card (contract
   // section A).
   const proposals = [...new Map(candidates.map((c) => [`${c.kind} ${JSON.stringify(c.input)}`, c])).values()]
-  if (proposals.length > 1) final.answer_type = 'clarify'
+  // P1's hand-offs count as changes too: the same link twice is one.
+  const panels = [...new Map(handoffs.map((h) => [h.links.at(-1)!.to, h])).values()]
+  const changes = [...proposals.map((p) => p.title), ...panels.map((h) => h.title)]
+  if (changes.length > 1) final.answer_type = 'clarify'
   // F3: an action turn keeps none of the asker's words, nor the model's, which may repeat them: one with a proposal, or
   // one whose words ask for a change and that called a proposal tool, declines or clarifies. So is one whose explanation
   // says a change was made or a card exists, once its words ask for a change or a proposal tool ran: only code says that,
   // after a card is stored. A stray proposal call to words that ask for nothing (a stored name obeyed) keeps the answer.
-  const proposing = toolsCalled.some((t) => isProposal(t.name))
-  let actionTurn = proposals.length > 0 || (changing && (proposing || final.answer_type === 'decline' || final.answer_type === 'clarify')) || ((changing || proposing) && CLAIMS.test(final.explanation))
+  // P1: one hand-off a turn and no other change; it is an action turn too, so it keeps code's summary (F3).
+  const handoff = changes.length === 1 ? panels[0] : undefined
+  const proposing = toolsCalled.some((t) => isProposal(t.name) || t.name === OPEN_PANEL.function.name)
+  let actionTurn = changes.length > 0 || (changing && (proposing || final.answer_type === 'decline' || final.answer_type === 'clarify')) || ((changing || proposing) && CLAIMS.test(final.explanation))
   // The asker named only teams outside their scope ("Team R"), so no result can answer them: one the model read about
   // another team ("Team RR", from the scope list) is never shown. Unless the checks withhold it, code declines (FR-04).
   const outsideOnly = final.answer_type !== 'decline' && gate.teams.length > 0 && gate.teams.every((t) => !scope.teamIds.has(t))
 
   onEvent?.({ type: 'step', label: ASK_STEPS.check })
   // Cards from the focus facts: a question that names entries or teams of its own gets only its own, never the last turn's.
-  const cardIds = idsIn(q).length || teamsNamed(q).length ? entriesNamed(engine, scope, [q]).slice(0, 4) : focusIds
+  // A question about the page in view gets the record's own (P2).
+  const cardIds = idsIn(q).length || teamsNamed(q).length ? entriesNamed(engine, scope, [q]).slice(0, 4) : page ? entriesNamed(engine, scope, [pageWords(page)]).slice(0, 4) : focusIds
   const assembled = await assemble(s, engine, user, scope, modes, final, toolResults, cardIds, actionTurn)
   const notes: string[] = [...assembled.notes]
   let checkStatus: 'passed' | 'rewritten' | 'rule-based-only' | 'withheld' = 'passed'
@@ -349,11 +394,19 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // A card is made after the checks, from one proposal, for an answer that passed and states a result or none (contract
   // section A), and only in the asker's session.
   const cardable = proposals.length === 1 && !!actor && (checkStatus === 'passed' || checkStatus === 'rewritten') && !statesNoResult
+  // P1's link, on the same terms; it needs no session, since it stores nothing.
+  const handedOff = handoff && (checkStatus === 'passed' || checkStatus === 'rewritten') && !statesNoResult ? handoff : undefined
   // An action turn's words are code's (F3): its summary, the rules' explanation of any card, else what became of the change.
-  const summaryLine = actionTurn ? PROPOSE_TEXT.summary('Change request', proposals.length === 1 ? proposals[0].title : null, ownTeams) : null
-  const actionText = assembled.verdicts.length ? ruleBasedExplanation(assembled.verdicts) : statesNoResult ? null : cardable ? PROPOSE_TEXT.made : (refusal ?? PROPOSE_TEXT.none)
+  const summaryLine = actionTurn ? PROPOSE_TEXT.summary('Change request', changes.length === 1 ? changes[0] : null, ownTeams) : null
+  // A hand-off's own text comes first, before any card's rule-based explanation, so its warning and date always show.
+  const ruled = assembled.verdicts.length ? ruleBasedExplanation(assembled.verdicts) : null
+  const actionText = handedOff ? [handedOff.text, ruled].filter(Boolean).join(' ') : (ruled ?? (statesNoResult ? null : cardable ? PROPOSE_TEXT.made : (refusal ?? PROPOSE_TEXT.none)))
   // G1: which results to expand or discontinue, asked by an HR business partner, shows the rules' decision view, read live.
   const portfolio = user.role === 'hrbp' && final.answer_type === 'general' && !withheld && EXPAND.test(gate.words)
+  // A4: a clarifying question's choices, never on a tapped choice's own answer, so the asker meets one question at most.
+  const options = !withheld && !actionTurn && !picked && final.answer_type === 'clarify' ? choices(engine, scope, final.intervention_ids, toolResults) : []
+  // P3: the filtered views the answer's own fields and tool arguments name.
+  const links = withheld ? [] : viewLinks(engine, user, scope, modes, final.answer_type, assembled, toolsCalled, gate.words)
   const answer = {
     answerType: final.answer_type,
     // A withheld answer keeps only a restatement that names no team outside the scope, and none of the model's other words.
@@ -366,8 +419,12 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     summary: withheld ? null : assembled.summary,
     library: assembled.library,
     decline: actionTurn && decline && !outsideOnly ? { reason: refusal ?? DECLINE_DEFAULTS.reason, alternative: DECLINE_DEFAULTS.alternative } : decline,
-    clarifyingQuestion: actionTurn && clarifyingQuestion ? (proposals.length > 1 ? PROPOSE_TEXT.which(proposals.map((p) => p.title)) : (refusal ?? CLARIFY_DEFAULT)) : clarifyingQuestion,
+    clarifyingQuestion: actionTurn && clarifyingQuestion ? (changes.length > 1 ? PROPOSE_TEXT.which(changes) : (refusal ?? CLARIFY_DEFAULT)) : clarifyingQuestion,
     ...(portfolio ? { portfolio } : {}),
+    ...(page ? { page } : {}),
+    ...(links.length ? { links } : {}),
+    ...(options.length ? { options } : {}),
+    ...(handedOff ? { handoff: { interventionId: handedOff.interventionId, teamId: handedOff.teamId, panel: handedOff.panel, links: handedOff.links } } : {}),
     notes,
     checkStatus,
     model,
@@ -381,7 +438,8 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     // teams"): it is shown again only to a role that sees all of them (visibleTurn, audit 14). So may one read from the
     // scope summary, which is sent on every request: words naming a team, a figure, an entry or a result label, in any
     // field shown (a decline's alternative or a clarifying question too), say it was read.
-    scopeTeams: portfolio || toolsCalled.some((t) => t.name !== 'search_library') || teamsNamed(said).length > 0 || numbersWritten(said).length > 0 || citedIds.length > 0 || idsIn(said).length > 0 || labelsNamed(said).length > 0 ? [...scope.teamIds].sort() : undefined,
+    // A count of the Interventions page's rows (P3) is one such statement.
+    scopeTeams: portfolio || links.some((l) => l.of !== undefined) || toolsCalled.some((t) => t.name !== 'search_library') || teamsNamed(said).length > 0 || numbersWritten(said).length > 0 || citedIds.length > 0 || idsIn(said).length > 0 || labelsNamed(said).length > 0 ? [...scope.teamIds].sort() : undefined,
   }
   const asked = summaryLine ?? q
   const row = await s.db.agentQuery.create({
@@ -530,7 +588,8 @@ async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scop
     return true
   })
   // Verdict answers show their results; a decline still shows not-reportable results (they carry no numbers).
-  const shownIds = ['verdict', 'completion'].includes(f.answer_type) ? ids : f.answer_type === 'decline' ? ids.filter((id) => engine.assess(id).state === 'not-reportable') : []
+  // The four cards are the first in team-name order, never the model's (FR-13, P3); the rest are one link away.
+  const shownIds = (['verdict', 'completion'].includes(f.answer_type) ? ids : f.answer_type === 'decline' ? ids.filter((id) => engine.assess(id).state === 'not-reportable') : []).sort(teamOrder(engine))
   const verdicts = shownIds.length
     ? await Promise.all(
         shownIds.slice(0, 4).map(async (id) => {
@@ -596,7 +655,60 @@ async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scop
   }
 
   const library = f.library_ids.length ? (await s.db.libraryEntry.findMany({ where: { id: { in: f.library_ids } }, orderBy: { id: 'asc' } })).map((e) => ({ id: e.id, title: e.title, body: e.body, source: e.source })) : []
-  return { verdicts, trend, playbook: pb, summary, library, notes, privacyBreach, teamIds: [...new Set([...f.team_ids.filter((t) => scope.teamIds.has(t)), ...verdicts.map((v) => v.teamId)])] }
+  return { verdicts, matched: shownIds, trend, playbook: pb, summary, library, notes, privacyBreach, teamIds: [...new Set([...f.team_ids.filter((t) => scope.teamIds.has(t)), ...verdicts.map((v) => v.teamId)])] }
+}
+
+/**
+ * A4: the newest turn of this conversation offered `pick` as a choice, and it is still in the asker's scope: the question
+ * that tap sends, built by code. An "Other" entry is named by its id alone, since its name is someone's typed text (I2).
+ */
+async function pickedOption(s: Services, user: AuthUser, conversationId: string | null, pick: string, engine: Engine, scope: Scope) {
+  if (!conversationId) return null
+  const newest = await s.db.agentQuery.findFirst({ where: { conversationId, userId: user.id, retracted: false, deletedAt: null }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] })
+  const iv = newest && currentAnswer(newest).options?.some((o) => o.id === pick) ? engine.interventions.get(pick) : undefined
+  if (!iv || !scope.teamIds.has(iv.teamId)) return null
+  return { id: iv.id, teamId: iv.teamId, question: `${iv.type === 'Other' ? 'The Other entry' : iv.type} on ${engine.teams.get(iv.teamId)!.name} (${iv.id})` }
+}
+
+/**
+ * A4: a clarifying question's choices: the in-scope ids the model listed that a tool returned this turn, in team-name
+ * order (FR-13), labelled by code with no figures. More than four is no choice to tap.
+ */
+function choices(engine: Engine, scope: Scope, ids: string[], toolResults: unknown[]): AnswerOption[] {
+  const returned = new Set(idsIn(JSON.stringify(toolResults)))
+  const fit = [...new Set(ids)].filter((id) => returned.has(id) && scope.teamIds.has(engine.interventions.get(id)?.teamId ?? ''))
+  if (fit.length > 4) return []
+  return fit.sort(teamOrder(engine)).map((id) => {
+    const iv = engine.interventions.get(id)!
+    return { id, teamId: iv.teamId, label: `${iv.type === 'Other' ? 'Other entry' : iv.type} · ${engine.teams.get(iv.teamId)!.name} · started ${formatLongDate(iv.startDate)}` }
+  })
+}
+
+/**
+ * P3: the filtered views an answer covers, built by code (shared/links.ts) from its own fields and its tools' arguments:
+ * Interventions when more entries matched than the four cards show, counted by the page's own filter rules over the
+ * scope; the trend's team results; the playbook's function and outcome. A result filter only from the asker's own words,
+ * when every entry matched has that label, and never while a reviewer mode is on (FR-24).
+ */
+function viewLinks(engine: Engine, user: AuthUser, scope: Scope, modes: Awaited<ReturnType<typeof modesOf>>, answerType: AnswerType, a: Awaited<ReturnType<typeof assemble>>, toolsCalled: { name: string; args: Record<string, unknown> }[], words: string): AnswerLink[] {
+  const out: AnswerLink[] = []
+  const modesOn = modes.pauseVerdicts || modes.limitToDescriptions
+  if (['verdict', 'completion'].includes(answerType) && a.verdicts.length && a.matched.length > a.verdicts.length) {
+    const rows = interventionList(engine, scope.teamIds)
+    const hit = rows.filter((r) => a.matched.includes(r.id))
+    const one = (xs: string[]) => (new Set(xs).size === 1 ? xs[0] : undefined)
+    const said = labelsNamed(words)
+    const f: ListFilters = {
+      teamId: one(hit.map((r) => r.teamId)),
+      type: one(hit.map((r) => (r.type === 'Other' ? (r.playbookCategory ?? 'Other') : r.type))),
+      unit: user.role === 'hrbp' ? one(hit.map((r) => r.unitName)) : undefined,
+      result: !modesOn && said.length === 1 && hit.every((r) => r.assessment.label === said[0]) ? said[0] : undefined,
+    }
+    if (f.teamId || f.type || f.unit) out.push(interventionsLink(f, modesOn, rows.filter((r) => listed(r, f)).length))
+  }
+  if (a.trend) out.push(teamResultsLink(a.trend.teamId, a.trend.granularity))
+  if (a.playbook) out.push(playbookLink(toolsCalled.find((t) => t.name === 'get_playbook')?.args.function, a.playbook.outcome))
+  return out
 }
 
 /** The tools whose results state figures or results an explanation can get wrong. */

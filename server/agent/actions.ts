@@ -3,9 +3,11 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { quarterById } from '../../shared/calendar'
-import { formatLongDate } from '../../shared/dates'
-import { CHECK_IN_RESPONSES, LOCK_DAYS, measureName, NAME_REFUSALS, type Role } from '../../shared/domain'
-import type { ActionPreview, FieldSource, LogFormState } from '../../shared/api'
+import { addDays, datePhrasesIn, formatLongDate, resolveRelativeDate } from '../../shared/dates'
+import { CHECK_IN_RESPONSES, LOCK_DAYS, MAX_FUTURE_START_DAYS, MAX_PAST_START_DAYS, measureName, NAME_REFUSALS, type Role } from '../../shared/domain'
+import { correctable, stoppable } from '../../shared/links'
+import type { ActionPreview, AnswerHandoff, FieldSource, LogFormState } from '../../shared/api'
+import { interventionSummary } from '../analysis/reports'
 import type { AuthUser } from '../auth'
 import type { Engine } from '../analysis/engine'
 import type { Services } from '../services'
@@ -71,6 +73,11 @@ export interface Gate {
   words: string
   ids: string[]
   teams: string[]
+  /**
+   * Where the ids and teams came from when the words name none (S7a): the record on the asker's screen, resolved by code
+   * (P2), or a clarifying question's choice the asker tapped (A4). Neither adds words, so neither can ask for a change.
+   */
+  via?: 'page' | 'pick'
 }
 
 export function yourWords(engine: Engine, question: string, scopeTeams: Set<string>): Gate {
@@ -178,7 +185,7 @@ export const ACTIONS = new Map<string, ActionKind>([
           // The entry's earliest one.
           const row = due.find((c) => c.intervention.id === iv.id)
           if (!row) return { error: PROPOSE_TEXT.noCheckIn(iv.id) }
-          return { input: { checkInId: row.id, response: said[0] }, gate: { intervention: gate.ids.includes(iv.id) ? 'text' : 'reading', team: 'text', response: 'text' } }
+          return { input: { checkInId: row.id, response: said[0] }, gate: { intervention: gate.ids.includes(iv.id) ? (gate.via ?? 'text') : 'reading', team: gate.via ?? 'text', response: 'text' } }
         },
       },
     },
@@ -331,7 +338,7 @@ export const ACTIONS = new Map<string, ActionKind>([
           // The option the asker named, never a guess (Q17a), in the menu's own spelling.
           const option = typeof args.category === 'string' && inWords(gate.words, args.category) ? (await s.menuTypes()).find((t) => t.toLowerCase() === (args.category as string).trim().toLowerCase()) : undefined
           if (!option) return { error: PROPOSE_TEXT.category }
-          return { input: { interventionId: iv.id, category: option }, gate: { intervention: gate.ids.includes(iv.id) ? 'text' : 'reading', team: 'text', category: 'text' } }
+          return { input: { interventionId: iv.id, category: option }, gate: { intervention: gate.ids.includes(iv.id) ? (gate.via ?? 'text') : 'reading', team: gate.via ?? 'text', category: 'text' } }
         },
       },
     },
@@ -373,6 +380,76 @@ export async function propose(s: Services, user: AuthUser, tool: string, args: R
   if (!plan.ok) return no(plan.body.error)
   const { teams, title } = plan.about!
   return { result: { proposed: title, note: PROPOSE_TEXT.proposed }, candidate: { kind: name, input: parsed.data, gate: read.gate, teams, title } }
+}
+
+/**
+ * P1: a link to an entry's own Stop or Correct panel, in the one fixed tool list. Stopping is no kind of change Loopy makes
+ * (contract section A): the page's own Confirm stop or Save correction is the only write, so this tool only reads.
+ */
+export const OPEN_PANEL = fn('open_panel', "Offer a link to one intervention's own Stop or Correct panel, for a stop or correction the user describes in their own words. It changes nothing: only the user's Confirm stop or Save correction on that page does.", obj({ intervention_id: { type: 'string', description: 'IL id' }, panel: { type: 'string', enum: ['stop', 'correct'] } }))
+
+/** New copy (S7a): what a hand-off says, built by code from the rules' fields, never the model's words. */
+export const HANDOFF_TEXT = {
+  stopped: 'A stopped intervention cannot be corrected.',
+  stopEnded: 'Check-ins have ended, so this intervention can no longer be stopped.',
+  alreadyStopped: 'This intervention is already stopped.',
+  correctEnded: 'Its check-ins have ended, so this intervention can no longer be corrected.',
+  /** To the model only. */
+  offered: 'Code shows this link under your answer. Nothing changes until the user confirms on that page: never say it is stopped or corrected.',
+  stop: (who: string, overdue: number, date: string | undefined) =>
+    `That is ${who}. A stop cannot be undone${overdue ? `, and ${overdue === 1 ? 'its overdue check-in' : `its ${overdue} overdue check-ins`} can no longer be recorded after it` : ''}. ${date ? `The Stop panel opens with ${formatLongDate(date)} as the stop date: check it, then press Confirm stop.` : 'Set the stop date in the Stop panel, then press Confirm stop.'} Nothing changes until you do.`,
+  correct: (who: string, date: string | undefined) =>
+    `That is ${who}. ${date ? `The Correct panel opens with ${formatLongDate(date)} as the start date: check it, then press Save correction.` : 'Make the correction in the Correct panel, then press Save correction.'} Nothing changes until you do.`,
+}
+
+export type Handoff = AnswerHandoff & { title: string; text: string }
+
+/** F4's gate for a hand-off, as `asked` is for a proposal: words that ask for the stop or the correction. */
+const PANEL_ASKED = { stop: /\b(?:stop(?:s|ped|ping)?|ended)\b/i, correct: /\b(?:correct(?:s|ed|ing|ion)?|wrong(?:ly)?)\b/i }
+/** A date said of the start ("began on January 12", "the start date should be Monday"): a few words at most before it. */
+const START_SAID = /\b(?:start(?:s|ed)?|began|begins?|launched)\b(?:\W+\w+){0,3}\W*$/i
+
+/**
+ * P1: the panel for an entry the asker named (F4's gate: its IL id, or the one entry on a team they named, here or on the
+ * screen), in the scope and open to that panel now, as the page itself decides. A date the asker's words hold, read by
+ * code on the app's clock (F15), travels to the panel once in router state; the stop date only within the panel's limits.
+ */
+export async function openPanel(s: Services, scope: { teamIds: Set<string> }, args: Record<string, unknown>, gate: Gate): Promise<{ result: unknown; handoff?: Handoff; refusal?: string }> {
+  const no = (refusal: string) => ({ result: { error: refusal }, refusal })
+  const panel = args.panel === 'stop' || args.panel === 'correct' ? args.panel : null
+  if (!panel) return no(PROPOSE_TEXT.notNamed)
+  // A page or a tapped choice adds no words, so the stop or correction must be in the asker's own (SM-2).
+  if (!PANEL_ASKED[panel].test(gate.words)) return { result: { error: PROPOSE_TEXT.notAsked, note: PROPOSE_TEXT.answerInstead }, refusal: PROPOSE_TEXT.notAsked }
+  const engine = await s.data.engine()
+  const today = engine.currentDate
+  const rows = [...engine.interventions.values()].filter((iv) => scope.teamIds.has(iv.teamId)).map((iv) => interventionSummary(engine, iv))
+  const open = rows.filter((r) => (panel === 'stop' ? stoppable(r) : correctable(r, today)))
+  const iv = await entryNamed(s, gate, args.intervention_id, open.map((r) => ({ id: r.id, teamId: r.teamId, type: r.type })))
+  // An entry outside the scope reads as one not named, so the reply says nothing about it.
+  if (typeof iv === 'string' || !scope.teamIds.has(iv.teamId)) return no(typeof iv === 'string' ? iv : PROPOSE_TEXT.notNamed)
+  const row = rows.find((r) => r.id === iv.id)!
+  if (panel === 'stop' && !stoppable(row)) return no(row.status === 'Stopped' ? HANDOFF_TEXT.alreadyStopped : HANDOFF_TEXT.stopEnded)
+  if (panel === 'correct' && !correctable(row, today)) return no(row.status === 'Stopped' ? HANDOFF_TEXT.stopped : HANDOFF_TEXT.correctEnded)
+  const phrases = datePhrasesIn(gate.words)
+  const readings = phrases.length === 1 ? resolveRelativeDate(phrases[0], today) : []
+  // Within the panel's own limits; a correction's date only when the words say it is the start.
+  const fits = (d: string) =>
+    panel === 'stop' ? d >= row.startDate && d <= today : START_SAID.test(gate.words.slice(0, gate.words.indexOf(phrases[0]))) && d >= addDays(row.loggedDate, -MAX_PAST_START_DAYS) && d <= addDays(today, MAX_FUTURE_START_DAYS)
+  const date = readings.length === 1 && fits(readings[0]) ? readings[0] : undefined
+  // An "Other" entry's name is someone's typed text, so code's sentences name it by its id alone (I2).
+  const who = `${row.id}, ${row.type === 'Other' ? 'an Other entry' : row.type} on ${row.teamName}`
+  const label = panel === 'stop' ? 'Stop panel' : 'Correct panel'
+  return {
+    result: { link: `Open the ${label}`, note: HANDOFF_TEXT.offered },
+    handoff: {
+      interventionId: row.id,
+      teamId: row.teamId,
+      panel,
+      links: [...(panel === 'stop' && row.overdue ? [{ text: 'Record the check-ins first', to: `/check-ins?intervention=${row.id}` }] : []), { text: `Open the ${label}`, to: `/interventions/${row.id}?panel=${panel}`, state: date ? { date } : {} }],
+      title: `${label} for ${row.id} on ${row.teamName}`,
+      text: panel === 'stop' ? HANDOFF_TEXT.stop(who, row.overdue, date) : HANDOFF_TEXT.correct(who, date),
+    },
+  }
 }
 
 /** The changes the role may ask Loopy for now, from the table Confirm enforces (N3 a): a kind that waits drops out while verdicts are paused. */

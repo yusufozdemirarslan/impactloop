@@ -15,6 +15,7 @@ import { EmptyState, Loadable } from '../components/ui/states'
 import { TeamBrief } from '../components/ui/TeamBrief'
 import NotFoundPage from './NotFoundPage'
 import { ConfidenceMeter, TierBadge, VerdictBadge } from '../components/ui/verdict'
+import { listed as matchesFilters } from '../../shared/links'
 
 /** The same views the success metrics accept (shared/metrics.ts), so the two cannot drift. */
 type View = InterventionView
@@ -115,10 +116,10 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
     write({ teamId: null })
   }
 
-  // A menu type also takes in the "Other" entries categorized as it, as the playbook groups them (FR-01); entries logged
-  // during use are listed too but stay out of the playbook (D27).
-  const ofType = (iv: ShownIntervention) => type === 'all' || iv.type === type || iv.playbookCategory === type
-  const filtered = rows.filter((iv) => (unit === 'all' || iv.unitName === unit) && ofType(iv) && (result === 'all' || iv.assessment.label === result) && teamMatches(iv.teamName, team) && (!exact || iv.teamId === exact.id))
+  // The shared rule Loopy counts with (P3): a menu type also takes in the "Other" entries categorized as it, as the
+  // playbook groups them (FR-01); entries logged during use are listed too but stay out of the playbook (D27).
+  const filters = { unit: unit === 'all' ? undefined : unit, type: type === 'all' ? undefined : type, result: result === 'all' ? undefined : result, teamId: exact?.id }
+  const filtered = rows.filter((iv) => matchesFilters(iv, filters) && teamMatches(iv.teamName, team))
   const shown = filtered.filter((iv) => inView(iv, view.value))
   const filtering = unit !== 'all' || type !== 'all' || result !== 'all' || team.trim() !== '' || !!exact
   const list = useRef<HTMLTableSectionElement>(null)

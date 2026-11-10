@@ -2,7 +2,7 @@
 // zero reads "0.0", never "−0.0" or "+0.0", on the screens, in the answer check's notes and in the downloaded summary.
 import { describe, expect, it } from 'vitest'
 import { formatChange, signedFixed } from '../../shared/format'
-import { formatNumber, formatRange } from '../../src/lib/format'
+import { formatNumber, formatRange, resultLine } from '../../src/lib/format'
 
 describe('signed figures', () => {
   it('never show a signed zero', () => {
@@ -24,5 +24,15 @@ describe('signed figures', () => {
     expect(formatNumber(4405, 0)).toBe('4,405')
     expect(signedFixed(-2.5, 1, false)).toBe('−2.5')
     expect(signedFixed(2.5, 1, false)).toBe('2.5')
+  })
+})
+
+// One line for a rules result on Loopy's cards, the review brief and earlier results (S6b): a verdict's label, tier and
+// confidence, or the state alone when there is no verdict (below the privacy minimum, or while verdicts are paused).
+describe('a result in one line', () => {
+  it('names a verdict by label, tier and confidence, and anything else by its state', () => {
+    expect(resultLine({ label: 'Decline', tier: 2, confidence: 'High', stateLabel: 'Decline' })).toBe('Decline · Tier 2 · High confidence')
+    expect(resultLine({ label: 'Mixed result', tier: 3, confidence: null, stateLabel: 'Mixed result' })).toBe('Mixed result · Tier 3')
+    expect(resultLine({ label: null, tier: 1, confidence: 'Moderate', stateLabel: 'Not reportable' })).toBe('Not reportable')
   })
 })

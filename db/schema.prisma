@@ -504,3 +504,24 @@ model PendingAction {
   @@index([sessionHash, status])
   @@index([expiresAt])
 }
+
+/// E4: each intervention's result as the rules showed it just before a quarter was added, kept as history (PRD Section 7,
+/// Updates). Written only inside addNextQuarter's transaction and cleared by resetData; never read by counts or the model.
+model ResultSnapshot {
+  id             Int     @id @default(autoincrement())
+  interventionId String
+  /// The quarter whose arrival replaced this result.
+  quarterId      String
+  state          String
+  stateLabel     String
+  label          String?
+  tier           Int
+  confidence     String?
+  /// The confidence reasons, as the rules wrote them.
+  reasons        Json
+  completion     String
+  isFinal        Boolean
+  ruleVersion    String
+
+  @@unique([interventionId, quarterId])
+}

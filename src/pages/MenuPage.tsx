@@ -5,6 +5,7 @@ import { measureName, type MenuDto } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate } from '../lib/format'
 import { useUnsavedChanges } from '../lib/unsaved'
+import { categorizeText } from '../../shared/briefing'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
 import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, ScrollRegion, TEXT_ACTION, useFocusHandoff } from '../components/ui/primitives'
@@ -713,9 +714,7 @@ function EntryRow({
           <p id={`${id}-ask`} className="text-sm font-semibold text-ink">Categorize as {category}?</p>
           {/* Entries logged during use never join the playbook (PRD Section 8, D27), so the sentence says so for them. */}
           <p id={`${id}-means`} className="mt-1 text-sm leading-relaxed text-ink">
-            {entry.loggedDuringUse
-              ? `${name} is categorized as ${category} and keeps its own name, focus item and intended outcome. Entries logged during use stay out of the playbook.`
-              : `${name} joins the playbook as ${category} and keeps its own name, focus item and intended outcome.`}
+            {categorizeText(name, category, entry.loggedDuringUse)}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button ref={confirmRef} size="sm" disabled={saving} onClick={save} aria-describedby={`${id}-means`}>

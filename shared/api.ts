@@ -71,6 +71,26 @@ export interface InterventionDetailDto {
   checkIns: Omit<CheckInDto, 'quarter'>[]
   history: { at: string; kind: string; field: string; from: string | null; to: string | null; affectsAssessment: boolean }[]
   discussion: DiscussionDto | null
+  /** E4: the results this entry showed before each quarter add, newest first; none for a team below the privacy minimum. */
+  earlierResults: EarlierResultDto[]
+}
+
+/**
+ * E4: a result kept as history, replaced by the latest one when `quarterLabel`'s results arrived on `until`; dated by
+ * when it stood, never "as of" a quarter, and under the reviewer modes as the live result is.
+ */
+export interface EarlierResultDto {
+  quarterId: string
+  quarterLabel: string
+  until: string
+  stateLabel: string
+  label: VerdictLabel | null
+  tier: Tier
+  confidence: Confidence | null
+  /** Section 7's caution flags it carried, by name. */
+  flags: string[]
+  completion: string
+  isFinal: boolean
 }
 
 export interface CheckInRowDto {
@@ -319,6 +339,62 @@ export interface BriefingDto {
   /** G5: a tap posts `request` to POST /api/ask/actions, making a card that only Confirm runs. */
   summary: { text: string; link: string; request: { kind: 'summary.request'; input: { quarterId: string } } } | null
   kickoff: KickoffDto | null
+  /** E4: what moved between each entry's result just before the quarter arrived and its result now, in team-name order. */
+  moved: MovedDto[]
+}
+
+/** E4: one entry whose result moved when the quarter arrived, each change one code-built sentence (shared/briefing.ts MOVED_TEXT). */
+export interface MovedDto {
+  interventionId: string
+  typeLabel: string
+  teamId: string
+  teamName: string
+  changes: string[]
+}
+
+/** One result in a rules-only card (E1, G1), after the reviewer modes, with its next step's reason and links (A2). */
+export interface RulesResult {
+  interventionId: string
+  typeLabel: string
+  teamId: string
+  teamName: string
+  stateLabel: string
+  label: VerdictLabel | null
+  tier: Tier
+  confidence: Confidence | null
+  nextStep: string
+  nextStepReason: string
+  links: NextStepLink[]
+}
+
+/**
+ * GET /api/ask/team-brief/:teamId (E1, F7): one team's review brief in the order of Gallup's two review questions, built
+ * by rules: each active entry's completion and the check-ins open to record now, then each result through the pause, as
+ * on the entry's page, with its next step and FR-14's discussion paragraphs. No totals, shares or comparisons; a team below the privacy
+ * minimum shows states and dates only.
+ */
+export interface TeamBriefDto {
+  team: { id: string; name: string; suppressed: boolean }
+  /** The two review questions, word for word: the headings of `completion` and `results`. */
+  reviewQuestions: string[]
+  answerInLoopy: boolean
+  completion: { interventionId: string; typeLabel: string; completion: string; nextDue: string | null; due: CheckInRowDto[]; link: string }[]
+  results: (RulesResult & { earliestVerdictDate: string | null; finalVerdictDate: string | null; discussion: { item: { id: string; name: string; wording: string }; paragraphs: string[] } | null })[]
+  gallupNotice: string
+  notes: string[]
+  /** The printable page view of the same brief (E1). */
+  link: string
+}
+
+/**
+ * GET /api/ask/portfolio (G1, F7), HR business partners only: each type as leadership summaries put it, then the in-scope
+ * results under each next step in Section 7's table order, teams by name inside each. Nothing while a reviewer mode is on.
+ */
+export interface PortfolioDto {
+  paused: boolean
+  note: string | null
+  types: { type: string; recommendation: string; reason: string }[]
+  groups: { nextStep: string; results: RulesResult[] }[]
 }
 
 /** GET /api/ask/capabilities (N3 a): the active role's Loopy actions from the registry the server enforces, and starters the fixed rules read. */

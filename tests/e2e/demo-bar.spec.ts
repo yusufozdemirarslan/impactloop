@@ -62,7 +62,8 @@ test('while the demo bar is hidden, the Ask window opens below its tab and the t
   expect((await ask.boundingBox())!.y - (tab.y + tab.height), 'the gap between the tab and the Ask window').toBeGreaterThanOrEqual(24)
   // The covering view's strip, the demo bar's copy, is hidden with it: its Help link, and any Synthetic data label but
   // the one Loopy's "What needs you" block carries (C1).
-  await ask.getByRole('button', { name: 'Expand' }).click()
+  // Exact since S6b: an HR business partner's starter "Results by next step: expand or discontinue" also holds the word.
+  await ask.getByRole('button', { name: 'Expand', exact: true }).click()
   await expect(ask.getByRole('button', { name: 'Collapse' })).toBeVisible()
   const agenda = ask.getByRole('region', { name: 'What needs you', exact: true })
   await expect(agenda.getByText('Synthetic data', { exact: true })).toBeVisible()

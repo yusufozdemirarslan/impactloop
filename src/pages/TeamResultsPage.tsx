@@ -297,24 +297,30 @@ function InterventionList({ r }: { r: TeamResultsDto }) {
       {/* One "Log intervention" per card: with no interventions yet, the empty state carries it. */}
       <CardHeader eyebrow="Results" title="Interventions on this team" action={canLog && rows.length > 0 ? <TextLink to={logTo}>Log intervention</TextLink> : undefined} />
       {rows.length ? (
-        <ul className="@container divide-y divide-line">
-          {rows.map((iv) => (
-            <li key={iv.id}>
-              <Link to={`/interventions/${iv.id}`} className="block break-words px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline active:bg-surface">
-                <p className="text-sm font-semibold">{iv.typeLabel}</p>
-                <p className="text-xs text-muted">
-                  Started {formatShortDate(iv.startDate)} · {iv.status}
-                </p>
-                {/* The tier sits under the chip, so every row in the narrow rail and on phones has one layout; side by side only
-                    where the list is wide (32rem and up: the card spanning the page, or a team with no rail). */}
-                <div className="mt-2 flex flex-col flex-wrap items-start gap-2 @lg:flex-row @lg:items-center @lg:gap-3">
-                  <VerdictBadge a={iv.assessment} size="sm" />
-                  <TierBadge a={iv.assessment} />
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="@container divide-y divide-line">
+            {rows.map((iv) => (
+              <li key={iv.id}>
+                <Link to={`/interventions/${iv.id}`} className="block break-words px-6 py-4 text-ink no-underline hover:bg-surface hover:no-underline active:bg-surface">
+                  <p className="text-sm font-semibold">{iv.typeLabel}</p>
+                  <p className="text-xs text-muted">
+                    Started {formatShortDate(iv.startDate)} · {iv.status}
+                  </p>
+                  {/* The tier sits under the chip, so every row in the narrow rail and on phones has one layout; side by side only
+                      where the list is wide (32rem and up: the card spanning the page, or a team with no rail). */}
+                  <div className="mt-2 flex flex-col flex-wrap items-start gap-2 @lg:flex-row @lg:items-center @lg:gap-3">
+                    <VerdictBadge a={iv.assessment} size="sm" />
+                    <TierBadge a={iv.assessment} />
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {/* E1: the team's review brief sits on Interventions, where next steps show (D39); FR-15 keeps them off this page. */}
+          <div className="border-t border-line px-6 py-4">
+            <TextLink to={`/interventions?team=${r.team.id}&view=review`}>Open {r.team.name}’s review brief</TextLink>
+          </div>
+        </>
       ) : (
         <div className="p-6">
           <EmptyState

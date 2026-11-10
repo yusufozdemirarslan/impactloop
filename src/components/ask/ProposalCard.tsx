@@ -32,6 +32,8 @@ type Act = 'confirm' | 'cancel' | 'undo'
 interface ActionReply extends Partial<LogSaved> {
   action: PendingActionDto
   message?: string | null
+  /** G3's receipt: the option an "Other" entry was categorized as. */
+  category?: string
 }
 
 export function CardAlert({
@@ -316,7 +318,8 @@ export function ProposalCard({
       onSettled?.(res.action)
       if (what !== 'confirm' && onDismiss) return onDismiss(true)
       setAction(res.action)
-      setMessage(res.message ?? null)
+      // Menu's own saved line for a categorized entry (G3).
+      setMessage(res.message ?? (what === 'confirm' && res.category ? `Categorized as ${res.category}.` : null))
       if (what === 'confirm' && res.created) setSaved({ created: res.created, reason: res.reason ?? null })
       focusNext.current = 'end'
     } catch (e) {

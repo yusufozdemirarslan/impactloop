@@ -1,15 +1,16 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleMinus, CircleX, EyeOff, LoaderCircle } from 'lucide-react'
 import { LOCK_DAYS, MAX_FUTURE_START_DAYS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
-import { formatDate, formatShortDate, plural } from '../lib/format'
+import { formatDate, formatShortDate, plural, resultLine } from '../lib/format'
 import { logLink, type LogLinkState } from '../lib/logLink'
 import { useWide } from '../lib/media'
 import { useTrack } from '../lib/metrics'
 import { useUnsavedChanges } from '../lib/unsaved'
 import { useUrlChoice } from '../lib/urlState'
 import { wholeDates } from '../lib/wholeDates'
+import { MOVED_TEXT } from '../../shared/briefing'
 import { correctionWarnings } from '../../shared/corrections'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
@@ -77,7 +78,7 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
   useFocusHandoff(shown !== null, { onClose: () => panelButtons[opened.current].current, fallback: () => result.current?.querySelector('h2') })
   // A2: Loopy's "Open the Stop panel" link (?panel=stop) opens it, here or from another page; only Confirm stop writes.
   // An entry that can no longer be stopped says so instead, until the next page change.
-  const { search, key } = useLocation()
+  const { search, key, hash } = useLocation()
   const [stopRefused, setStopRefused] = useState(false)
   useEffect(() => {
     const asked = new URLSearchParams(search).get('panel') === 'stop'
@@ -85,6 +86,15 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
     if (!asked || !stoppable) return
     opened.current = 'stop'
     setPanel('stop')
+  }, [key])
+  // E4: the briefing's "What moved" lines open the entry at its earlier results (#earlier-results), as Home's dashboard link opens its table.
+  const earlier = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    const el = earlier.current
+    if (hash !== '#earlier-results' || !el) return
+    el.open = true
+    el.scrollIntoView({ block: 'start' })
+    el.querySelector('summary')?.focus({ preventScroll: true })
   }, [key])
   const toggle = (p: 'correct' | 'stop') => {
     opened.current = p
@@ -125,6 +135,21 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
       <Disclosure eyebrow="Change history" title={d.history.length ? `${plural(d.history.length, 'change')} since logging` : 'No changes since logging'}>
         <HistoryList history={d.history} />
       </Disclosure>
+      {/* E4: the results this entry showed before each quarter add, kept as history (PRD Section 7, Updates). */}
+      {d.earlierResults.length > 0 && (
+        <Disclosure ref={earlier} id="earlier-results" eyebrow="Earlier results" title={plural(d.earlierResults.length, 'earlier result')}>
+          <ul className="space-y-4 text-sm leading-snug">
+            {d.earlierResults.map((e) => (
+              <li key={e.quarterId}>
+                <p className="font-semibold text-ink">{resultLine(e)}</p>
+                <p className="mt-0.5 text-ink-soft">{e.completion}</p>
+                {e.flags.length > 0 && <p className="mt-0.5 text-ink-soft">Why confidence was lowered: {e.flags.join('; ')}</p>}
+                <p className="mt-0.5 text-xs text-muted">{MOVED_TEXT.stood(formatDate(e.until), e.quarterLabel)}</p>
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
+      )}
     </>
   )
   const side = (
@@ -265,11 +290,11 @@ function DetailsCard({ d }: { d: InterventionDetailDto }) {
  * also a heading for screen readers, outside the summary, whose content is read as one button, so heading navigation
  * finds the section (A11Y-05).
  */
-function Disclosure({ eyebrow, title, children, flush = false }: { eyebrow: string; title: ReactNode; children: ReactNode; flush?: boolean }) {
+function Disclosure({ eyebrow, title, children, flush = false, id, ref }: { eyebrow: string; title: ReactNode; children: ReactNode; flush?: boolean; id?: string; ref?: Ref<HTMLDetailsElement> }) {
   return (
     <>
       <h2 className="sr-only">{eyebrow}</h2>
-      <details className="group bg-canvas">
+      <details ref={ref} id={id} className="group bg-canvas">
         <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">
             <span className="block text-xs font-semibold text-muted">{eyebrow}</span>

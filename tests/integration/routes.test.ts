@@ -96,6 +96,8 @@ const ROUTES: RouteCase[] = [
   { method: 'GET', route: '/api/ask/suggestions', path: '/api/ask/suggestions', roles: WORK, admit: 200 },
   { method: 'GET', route: '/api/ask/agenda', path: '/api/ask/agenda', roles: WORK, admit: 200 },
   { method: 'GET', route: '/api/ask/briefing', path: '/api/ask/briefing', roles: WORK, admit: 200 },
+  { method: 'GET', route: '/api/ask/team-brief/:teamId', path: '/api/ask/team-brief/C', roles: WORK, admit: 200 },
+  { method: 'GET', route: '/api/ask/portfolio', path: '/api/ask/portfolio', roles: ['hrbp'], admit: 200 },
   { method: 'GET', route: '/api/ask/capabilities', path: '/api/ask/capabilities', roles: WORK, admit: 200 },
   { method: 'GET', route: '/api/ask/history', path: '/api/ask/history?conversationId={conversation}', roles: WORK, admit: 200 },
   { method: 'GET', route: '/api/ask/conversations', path: '/api/ask/conversations', roles: WORK, admit: 200 },

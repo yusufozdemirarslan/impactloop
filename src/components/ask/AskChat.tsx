@@ -26,6 +26,7 @@ import { Briefing, useSummaryTap } from './Briefing'
 import { AGENDA_ROWS, CheckInRowsProvider, InlineCheckIns, useAgendaRowCount, useCheckInRows, WithoutCheckInRows } from './CheckInRows'
 import { DESCRIBE_MIN, LogReplyView, requestLog, type LogReply } from './LogRequest'
 import { AnswerCard } from './ProposalCard'
+import { briefLink, CategorizeBlock, Collapsible, PortfolioBlock } from './RulesCards'
 
 // Ask's conversation, as the Ask widget shows it (D165): the Ask page's content and behavior, moved here when Ask left the
 // top bar. One instance is mounted when the widget first opens and stays mounted while it is closed, so the conversation,
@@ -161,7 +162,8 @@ export function AskChat({
   // none), with a negative key of its own, and goes with the conversation on screen.
   const [logging, setLogging] = useState(false)
   // N3 (a): "What can you do?" is answered here too, as a local turn ("said") with no model call and nothing stored.
-  const [logTurns, setLogTurns] = useState<{ key: number; after: number; text: string; reply: LogReply | { kind: 'said'; text: string } }[]>([])
+  // G1 and G3: an HR business partner's rules-only cards open the same way, as a local turn read live from the server.
+  const [logTurns, setLogTurns] = useState<{ key: number; after: number; text: string; reply: LogReply | { kind: 'said'; text: string } | { kind: 'portfolio' } | { kind: 'categorize' } }[]>([])
   // Keys from -3 down: -1 and -2 are the agenda's and the briefing's places for check-in cards (CheckInRows).
   const logKeys = useRef(2)
   // The answer on its way (S3): the step it has reached and, once the code check has passed, the rules-built card.
@@ -389,6 +391,16 @@ export function AskChat({
     if (chat && box && starters) startersAt.current = box.getClientRects().length ? starters.offsetHeight : null
   }, [view])
 
+  /** A local turn answered on screen with no model call and nothing stored (N3 a, G1, G3). */
+  const say = (text: string, reply: (typeof logTurns)[number]['reply']) => {
+    const key = -++logKeys.current
+    setLogTurns((l) => [...l, { key, after: thread[thread.length - 1]?.id ?? 0, text, reply }])
+    setError(null)
+    setPaused(null)
+    setLatestId(key)
+    onAnswer()
+  }
+
   const ask = async (text: string) => {
     const question = text.trim()
     // While the open conversation's deletion is on its way (D171) a question waits: the empty conversation that follows
@@ -399,13 +411,8 @@ export function AskChat({
     // N3 (a): these few whole sentences are answered on screen from the server's own table: no model call, nothing stored.
     // Any other wording, or the table not loaded, goes to Ask as before (D173).
     if (isCapabilityQuestion(question) && capabilities.data) {
-      const key = -++logKeys.current
-      setLogTurns((l) => [...l, { key, after: thread[thread.length - 1]?.id ?? 0, text: question, reply: { kind: 'said', text: capabilityText(capabilities.data!.actions) } }])
+      say(question, { kind: 'said', text: capabilityText(capabilities.data.actions) })
       setDraft((d) => (d === question ? '' : d))
-      setError(null)
-      setPaused(null)
-      setLatestId(key)
-      onAnswer()
       return
     }
     setDraft(question)
@@ -763,6 +770,13 @@ export function AskChat({
   const [agendaOpen, setAgendaOpen] = useState(true)
   const [showAllAttention, setShowAllAttention] = useState(false)
   const [showAllCloses, setShowAllCloses] = useState(false)
+  // N3 (a)'s starters for a manager; for an HR business partner the decision view (G1) and, while any wait, the "Other"
+  // entries to categorize (G3): each read by rules, so none waits on the AI.
+  const rulesStarters = [
+    ...(capabilities.data?.starters ?? []).map((text) => ({ text, run: () => void describe(text) })),
+    ...(user.role === 'hrbp' ? [{ text: PORTFOLIO_STARTER, run: () => say(PORTFOLIO_STARTER, { kind: 'portfolio' }) }] : []),
+    ...(user.role === 'hrbp' && agenda.data?.attention.some((n) => n.kind === 'uncategorized') ? [{ text: CATEGORIZE_STARTER, run: () => say(CATEGORIZE_STARTER, { kind: 'categorize' }) }] : []),
+  ]
   const starters = (asChat: boolean) => (
     <>
       {briefing && (
@@ -783,14 +797,14 @@ export function AskChat({
             <Plus className="h-4 w-4" aria-hidden /> Log an intervention
           </Button>
           {/* N3 (a): a manager's starters, in Home's order, which fixed rules read with no AI: a tap sends one to the rules'
-              reader, never to Ask, so they stay at every pause and limit. */}
-          {!!capabilities.data?.starters.length && (
+              reader, never to Ask, so they stay at every pause and limit. An HR business partner's open rules-only cards (G1, G3). */}
+          {rulesStarters.length > 0 && (
             <ul className="mt-2 divide-y divide-line">
-              {capabilities.data.starters.map((t) => (
-                <li key={t}>
-                  <button type="button" onClick={() => void describe(t)} disabled={busy} className={LIST_ROW}>
+              {rulesStarters.map((s) => (
+                <li key={s.text}>
+                  <button type="button" onClick={s.run} disabled={busy} className={LIST_ROW}>
                     <span aria-hidden className="shrink-0 border-l-3 border-line" />
-                    <span className="py-3">{t}</span>
+                    <span className="py-3">{s.text}</span>
                   </button>
                 </li>
               ))}
@@ -821,6 +835,10 @@ export function AskChat({
           <AgentBubble>
             {l.reply.kind === 'said' ? (
               <p className="max-w-xl text-pretty text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{l.reply.text}</p>
+            ) : l.reply.kind === 'portfolio' ? (
+              <PortfolioBlock />
+            ) : l.reply.kind === 'categorize' ? (
+              <CategorizeBlock />
             ) : (
               <LogReplyView reply={l.reply} rowsAt={l.key} />
             )}
@@ -1022,7 +1040,11 @@ function NewConversation({ onClick, busy, quiet = false }: { onClick: () => void
   )
 }
 
-/** A row of Loopy's lists of things to tap: Suggested questions, and a manager's starters (N3 a). */
+/** An HR business partner's rules-only starters (G1, G3), shown as the asker's words on the turn they open. */
+const PORTFOLIO_STARTER = 'Results by next step: expand or discontinue'
+const CATEGORIZE_STARTER = 'Categorize the waiting “Other” entries'
+
+/** A row of Loopy's lists of things to tap: Suggested questions, and the rules' starters (N3 a, G1, G3). */
 const LIST_ROW = 'flex w-full gap-3 pr-3 text-left text-sm leading-snug text-ink transition-colors not-disabled:hover:bg-surface not-disabled:active:bg-surface disabled:cursor-not-allowed disabled:text-on-disabled'
 
 function Suggestions({
@@ -1459,18 +1481,6 @@ function AgentBubble({ children }: { children: ReactNode }) {
   )
 }
 
-function Collapsible({ title, children }: { title: ReactNode; children: ReactNode }) {
-  return (
-    <details className="group border-t border-line first:border-t-0">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold text-ink hover:text-brand-strong active:text-brand-strong [&::-webkit-details-marker]:hidden">
-        <span>{title}</span>
-        <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
-      </summary>
-      <div className="pb-4">{children}</div>
-    </details>
-  )
-}
-
 function RetractedNotice({ onAskAgain, busy }: { onAskAgain: () => void; busy: boolean }) {
   return (
     <div className="flex items-start gap-3 bg-surface p-4">
@@ -1563,6 +1573,8 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
   const verdictType = answer.answerType === 'verdict' || answer.answerType === 'completion'
   const single = verdictType && verdicts.length === 1
   const several = verdictType && verdicts.length > 1
+  // E1: every card is one team's, so that team's review brief is one link away, once, under the last card.
+  const oneTeam = verdictType && verdicts.length > 0 && verdicts.every((v) => v.teamId === verdicts[0].teamId)
   const clarify = answer.answerType === 'clarify'
   const showExplanation = !!answer.explanation && !single && !(clarify && answer.explanation === answer.clarifyingQuestion)
   return (
@@ -1581,12 +1593,12 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
         </div>
       )}
       {answer.proposal && <AnswerCard proposal={answer.proposal} />}
-      {single && <VerdictBlock v={verdicts[0]} answer={answer} single />}
+      {single && <VerdictBlock v={verdicts[0]} answer={answer} single brief={oneTeam} />}
       {several && (
         <div className="space-y-8">
           {/* Teams are listed alphabetically, never ranked. */}
-          {[...verdicts].sort((x, y) => x.teamName.localeCompare(y.teamName) || x.typeLabel.localeCompare(y.typeLabel)).map((v) => (
-            <VerdictBlock key={v.interventionId} v={v} answer={answer} />
+          {[...verdicts].sort((x, y) => x.teamName.localeCompare(y.teamName) || x.typeLabel.localeCompare(y.typeLabel)).map((v, i, all) => (
+            <VerdictBlock key={v.interventionId} v={v} answer={answer} brief={oneTeam && i === all.length - 1} />
           ))}
         </div>
       )}
@@ -1618,7 +1630,7 @@ const NARROW_RULE = '@max-[40rem]/ask:border-t-3 @max-[40rem]/ask:border-ink @ma
 const NARROW_RULED_CARD = '@max-[40rem]/ask:border-x-0 @max-[40rem]/ask:border-b-0 @max-[40rem]/ask:border-t-3 @max-[40rem]/ask:border-ink @max-[40rem]/ask:px-0 @max-[40rem]/ask:pt-3 @max-[40rem]/ask:pb-0'
 const NARROW_FLAT_CARD = '@max-[40rem]/ask:border-0 @max-[40rem]/ask:p-0'
 
-function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer: AnswerDto; single?: boolean }) {
+function VerdictBlock({ v, answer, single = false, brief = false }: { v: AnswerVerdict; answer: AnswerDto; single?: boolean; brief?: boolean }) {
   const { user, meta } = useAuth()
   const hidden = v.assessment.state === 'not-reportable'
   const a: ShownAssessment = single ? { ...v.assessment, explanation: answer.explanation ?? v.assessment.explanation } : v.assessment
@@ -1761,6 +1773,7 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
       {answerHere && descriptive && <InlineCheckIns v={v} answerId={answer.id} question={answer.question} />}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <TextLink to={`/interventions/${v.interventionId}`}>Open intervention</TextLink>
+        {brief && <TextLink to={briefLink(v.teamId)}>Open {v.teamName}’s review brief</TextLink>}
       </div>
     </section>
   )

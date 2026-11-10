@@ -195,14 +195,38 @@ test.describe('C6, N1 and N3 (a): what closes, typed check-ins, and what Loopy c
     const block = widget(page).getByRole('region', { name: 'What needs you', exact: true })
     const heading = CLOSES_TEXT.heading(closes.next!.label, formatLongDate(closes.next!.arrives))
     await expect(block.getByText(heading, { exact: true })).toBeVisible()
-    // Five at first, as Home's lists, then the rest.
+    // Five at first, as Home's lists, then the rest. Since S6b an HR business partner's kind of two or more is one count
+    // with one link (to Check-ins or Interventions), so the seed's dozens of rows read as one line each.
     const part = block.locator('div', { has: page.getByText(heading, { exact: true }) }).last()
     await expect(part.getByRole('link')).toHaveCount(Math.min(5, closes.items.length))
-    expect(closes.items.length, 'more than five close in the seed').toBeGreaterThan(5)
-    await part.getByRole('button', { name: `Show ${closes.items.length - 5} more`, exact: true }).click()
+    expect(closes.items.some((i) => i.link === '/check-ins' || i.link === '/interventions'), 'a kind of two or more as one count').toBe(true)
+    if (closes.items.length > 5) await part.getByRole('button', { name: `Show ${closes.items.length - 5} more`, exact: true }).click()
     for (const item of closes.items) await expect(part.getByRole('link', { name: item.text, exact: true })).toHaveAttribute('href', item.link)
     for (const note of closes.notes) await expect(block.getByText(note, { exact: true })).toBeVisible()
     await axeAtBothSizes(page)
+  })
+
+  test('a long list of what closes shows five, then the rest, then five again', async ({ page }) => {
+    // A manager keeps a row per item; seven served rows stand in for a long list (an HR business partner's has two at most since S6b).
+    await signIn(page, 'sam')
+    const agenda = await get<AgendaDto>(page, '/api/ask/agenda')
+    expect(agenda.closes.next, 'a prepared quarter is left to add').not.toBeNull()
+    const items = Array.from({ length: 7 }, (_, i) => ({ date: '2026-10-26', text: `Closing row ${i + 1}`, link: `/interventions/IL-${1050 + i}` }))
+    await page.route((url) => url.pathname === '/api/ask/agenda', (route) => route.fulfill({ json: { ...agenda, closes: { ...agenda.closes, items } } satisfies AgendaDto }))
+    await page.goto('/app')
+    await openLoopy(page)
+    const heading = CLOSES_TEXT.heading(agenda.closes.next!.label, formatLongDate(agenda.closes.next!.arrives))
+    const part = widget(page).getByRole('region', { name: 'What needs you', exact: true }).locator('div', { has: page.getByText(heading, { exact: true }) }).last()
+    await expect(part.getByRole('link')).toHaveText(items.slice(0, 5).map((i) => i.text))
+    const more = part.getByRole('button', { name: 'Show 2 more', exact: true })
+    await expect(more).toHaveAttribute('aria-expanded', 'false')
+    await more.click()
+    await expect(part.getByRole('link')).toHaveText(items.map((i) => i.text))
+    for (const item of items) await expect(part.getByRole('link', { name: item.text, exact: true })).toHaveAttribute('href', item.link)
+    const fewer = part.getByRole('button', { name: 'Show fewer', exact: true })
+    await expect(fewer).toHaveAttribute('aria-expanded', 'true')
+    await fewer.click()
+    await expect(part.getByRole('link')).toHaveText(items.slice(0, 5).map((i) => i.text))
   })
 
   test('a manager’s starters are read by fixed rules: one opens its check-in’s row, whose answer makes a card; "What can you do?" calls no model', async ({ page }) => {

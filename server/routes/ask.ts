@@ -2,10 +2,10 @@
 // fill (FR-02), whose description is used once and never stored, and whether the AI is paused before either is tried.
 import { Router, type NextFunction, type Request, type Response } from 'express'
 import rateLimit from 'express-rate-limit'
-import type { AgendaDto, AiStatusDto, AskStreamEvent, BriefingDto, CapabilitiesDto, DeletedConversationDto, ReviewOutcome } from '../../shared/api'
+import type { AgendaDto, AiStatusDto, AskStreamEvent, BriefingDto, CapabilitiesDto, DeletedConversationDto, PortfolioDto, ReviewOutcome, TeamBriefDto } from '../../shared/api'
 import { quarterById } from '../../shared/calendar'
 import { requireRole } from '../auth'
-import { agenda, annualKickoff, cameDue, checkInStarters, nextQuarterForecast, quarterResults } from '../analysis/briefing'
+import { agenda, annualKickoff, cameDue, checkInStarters, nextQuarterForecast, portfolio, quarterResults, teamBrief, whatMoved } from '../analysis/briefing'
 import { capabilities } from '../agent/actions'
 import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
 import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, rechecked, resultChanged, retractedTurn, visibleTurn, withModes } from '../agent/history'
@@ -42,6 +42,8 @@ export function askRoutes(s: Services) {
   // Loopy's cards (contract section A), on the same terms, from a budget of their own.
   const actions = readsOf('ask-actions')
   const send = (res: Response, r: { status: number; body: unknown }) => void res.status(r.status).json(r.body)
+  /** The menu options a Log link may offer (A2): the active ones. */
+  const activeTypes = async () => new Set((await s.db.menuOption.findMany({ where: { status: 'Active' }, select: { type: true } })).map((m) => m.type))
 
   r.post('/ask/actions', askers, actions, async (req, res) => send(res, await createAction(s, req, req.body)))
   r.get('/ask/actions', askers, actions, async (req, res) => void res.json({ actions: await listActions(s, req) }))
@@ -105,7 +107,7 @@ export function askRoutes(s: Services) {
       answerInLoopy: checkIns.answerInLoopy,
       summary: await summaryDue(s, user),
       // Only a quarter with a bundle can be added (Administration's Add needs it), so none prepared means nothing closes.
-      closes: nextQuarterForecast(engine, teamIds, next?.prepared ? { id: next.id, label: next.label, arrives: next.arrives } : null, checkIns.due),
+      closes: nextQuarterForecast(engine, teamIds, next?.prepared ? { id: next.id, label: next.label, arrives: next.arrives } : null, checkIns.due, user.role),
     }
     res.json(body)
   })
@@ -120,22 +122,57 @@ export function askRoutes(s: Services) {
     const quarterId = typeof req.query.quarter === 'string' ? req.query.quarter : loadedThrough
     if (!engine.loaded.has(quarterId)) return void res.status(400).json({ error: 'Choose a quarter whose data has arrived.' })
     const head = { quarterId, label: quarterById(quarterId)!.label }
-    if (quarterId !== loadedThrough) return void res.json({ ...head, replaced: true, results: [], due: [], reviewQuestions: [], answerInLoopy: false, summary: null, kickoff: null } satisfies BriefingDto)
+    if (quarterId !== loadedThrough) return void res.json({ ...head, replaced: true, results: [], due: [], reviewQuestions: [], answerInLoopy: false, summary: null, kickoff: null, moved: [] } satisfies BriefingDto)
     const { teamIds } = await s.scope(user)
     const checkIns = await dueCheckIns(s, user)
-    const loggable = new Set((await s.db.menuOption.findMany({ where: { status: 'Active' }, select: { type: true } })).map((m) => m.type))
     const summary = await summaryDue(s, user)
+    const modes = await modesOf(s)
     const body: BriefingDto = {
       ...head,
       replaced: false,
-      results: quarterResults(engine, teamIds, quarterId, await modesOf(s), user.role, loggable),
+      results: quarterResults(engine, teamIds, quarterId, modes, user.role, await activeTypes()),
       due: cameDue(engine, quarterId, checkIns.due),
       reviewQuestions: checkIns.reviewQuestions,
       answerInLoopy: checkIns.answerInLoopy,
       summary: summary && { ...summary, request: { kind: 'summary.request', input: { quarterId } } },
       kickoff: annualKickoff(engine, teamIds, user.role, quarterId),
+      moved: whatMoved(engine, teamIds, await s.db.resultSnapshot.findMany({ where: { quarterId } }), modes),
     }
     res.json(body)
+  })
+
+  // One team's review brief (E1, F7): rules only, with no model call, spending or query-log row, a view and never a stored
+  // turn. The team must be in the asker's scope, as on Team results; the pause (as on the entry's page) and the privacy minimum apply.
+  r.get('/ask/team-brief/:teamId', askers, reads, async (req, res) => {
+    const user = userOf(req)
+    const teamId = String(req.params.teamId)
+    const engine = await s.data.engine()
+    if (!engine.teams.has(teamId)) return void res.status(404).json({ error: 'No team with that id.' })
+    const { teamIds } = await s.scope(user)
+    if (!teamIds.has(teamId)) return void res.status(403).json({ error: 'This team is outside your scope.' })
+    const checkIns = await dueCheckIns(s, user)
+    const items = new Map((await s.db.gallupItem.findMany()).map((i) => [i.id, i]))
+    const gallup = JSON.parse((await s.db.referenceDoc.findUniqueOrThrow({ where: { key: 'gallup' } })).content)
+    // FR-14: the first three of Gallup's paragraphs for the focus item, in order and unaltered, with Gallup's notice.
+    const discussionOf = (id: string) => {
+      const i = items.get(id)
+      return i ? { item: { id: i.id, name: i.name, wording: i.wording }, paragraphs: (JSON.parse(i.discussion) as string[]).slice(0, 3) } : null
+    }
+    const body: TeamBriefDto = {
+      ...teamBrief(engine, teamId, await modesOf(s), user.role, await activeTypes(), teamIds.size, checkIns.due, discussionOf),
+      reviewQuestions: checkIns.reviewQuestions,
+      answerInLoopy: checkIns.answerInLoopy,
+      gallupNotice: gallup.notice,
+    }
+    res.json(body)
+  })
+
+  // The HR business partner's decision view (G1, F7): rules only, so no model call, spending or query-log row; nothing
+  // is grouped while a reviewer mode is on.
+  r.get('/ask/portfolio', requireRole('hrbp'), reads, async (req, res) => {
+    const { teamIds, unitIds } = await s.scope(userOf(req))
+    const { loadedThrough } = await s.data.state()
+    res.json(portfolio(await s.data.engine(), teamIds, unitIds, loadedThrough, await modesOf(s), await activeTypes(), await s.menuTypes()) satisfies PortfolioDto)
   })
 
   // What the active role may ask Loopy to change, from the table Confirm enforces, and, for managers, who answer check-ins

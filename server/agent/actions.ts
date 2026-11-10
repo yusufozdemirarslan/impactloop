@@ -12,7 +12,7 @@ import type { MetricDetail } from '../services/metrics'
 import type { MetricEvent } from '../../shared/metrics'
 import { planned, refuse, type Planned, type Refused } from '../routes/read'
 import { peoplePatterns, requestSummary, requestSummaryCounted } from '../routes/summaries'
-import { duplicateTeams, logIntervention, logSchema, previewLog, recordCheckIn, removeLoggedIntervention, undoCheckIn } from '../routes/write'
+import { categorizeIntervention, categorizeUndo, duplicateTeams, logIntervention, logSchema, previewLog, recordCheckIn, removeLoggedIntervention, undoCheckIn } from '../routes/write'
 import { ACTION_TEXT } from './pending'
 
 type Committed = (undo: unknown) => Promise<void>
@@ -186,6 +186,41 @@ export const ACTIONS = new Map<string, ActionKind>([
       },
       execute: (s, user, p, { committed, epoch }) => requestSummaryCounted(s, user, p, { committed, epoch }),
       nextStep: 'Open Leadership summary to request it there.',
+    },
+  ],
+  [
+    // G3: one waiting "Other" entry filed under a menu option, as Menu's Categorize saves it (from: null, so only while it
+    // still waits), HR business partners only, as the route requires. The card shows the option's own description and
+    // definition of done beside the entry, never a mark or a guess (Q17a). Its Undo is D51's, by the change id saved.
+    'categorize',
+    {
+      roles: ['hrbp'],
+      tier: 'confirm',
+      whenModes: 'unchanged',
+      does: 'categorize "Other" entries',
+      fromTap: true,
+      input: z.object({ interventionId: z.string(), category: z.string() }).strict(),
+      validate: (s, user, p) => categorizeIntervention(s, user, p.interventionId, { category: p.category, from: null }, { dryRun: true }) as Promise<Refused | Planned>,
+      preview: (plan) => {
+        const a = plan.plan.after as { playbookCategory: string; name: string; description: string; definitionOfDone: string }
+        return {
+          title: plan.about!.title,
+          question: `Categorize as ${a.playbookCategory}?`,
+          form: plan.about!.form!,
+          rows: [
+            { label: 'Name', before: null, after: a.name },
+            { label: 'Category', before: 'Waiting to be categorized', after: a.playbookCategory },
+            { label: 'Description', before: null, after: a.description },
+            { label: 'Done means', before: null, after: a.definitionOfDone },
+          ],
+          notes: plan.about!.notes!,
+        }
+      },
+      execute: (s, user, p, { committed, epoch }) => categorizeIntervention(s, user, p.interventionId, { category: p.category, from: null }, { committed, epoch }),
+      undo: (s, user, a, { committed, epoch }) => categorizeUndo(s, user, a.payload.interventionId, { changeId: a.undo.changeId }, { committed, epoch }),
+      nextStep: 'Open Menu to categorize it there.',
+      undoNextStep: 'Open Menu to see the entry as it is now.',
+      receipt: (body) => ({ category: body.category }),
     },
   ],
 ])

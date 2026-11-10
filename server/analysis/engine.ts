@@ -92,6 +92,21 @@ export const PREDICTED_FLAGS = {
 } as const
 
 /**
+ * Section 7's caution flags, each by the start of the confidence reason assessInternal writes for it and the name results
+ * are compared by as quarters arrive (E4), whatever the reason's own figures or entries.
+ */
+const CAUTION_FLAGS: [start: string, name: string][] = [
+  ['Fewer than four after quarters', 'Fewer than four after quarters'],
+  ['Partly carried out', 'Partly carried out'],
+  ['Overlaps with ', 'An overlapping intervention'],
+  ['A survey quarter used had a response rate below 60%', 'A survey quarter used below 60% response'],
+  ['Logged ', 'Logged more than seven days after the start'],
+  ['Headline measures show different results', 'Headline measures show different results'],
+]
+/** The caution flag a confidence reason names (E4). */
+export const cautionFlag = (reason: string) => CAUTION_FLAGS.find(([start]) => reason.startsWith(start))?.[1] ?? reason
+
+/**
  * One verdict date for entries logged together, one per team (FR-02): the earliest any of them gets. When none gets one,
  * why, if every team has a reason: theirs when they share it, "not reportable" for teams below the privacy minimum or
  * with too few reportable baseline quarters, and otherwise that no chosen team can get a verdict.

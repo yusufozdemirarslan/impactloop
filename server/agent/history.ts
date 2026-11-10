@@ -59,6 +59,12 @@ export function moded(a: ShownAssessment, modes: Modes): ShownAssessment {
   return modes.pauseVerdicts ? { ...shown, stateLabel: LIMITED_WORDS.stateLabel } : { ...shown, ...LIMITED_WORDS }
 }
 
+/** A result kept as history (E4) under moded()'s rule: a verdict loses its label, tier, confidence and flags, and its state names the mode. */
+export function modedResult<T extends { state: string; stateLabel: string; label: string | null; tier: number; confidence: string | null; flags: string[] }>(r: T, modes: Modes): T {
+  if (!(modes.pauseVerdicts || modes.limitToDescriptions) || r.state !== 'verdict') return r
+  return { ...r, stateLabel: modes.limitToDescriptions ? LIMITED_WORDS.stateLabel : PAUSED_STATE_LABEL, label: null, tier: 1, confidence: null, flags: [] }
+}
+
 /** The rules' own explanation in the fixed format's order (S3): the result, its numbers, a caveat, the next step, within 80 words each; the caveat gives way first. */
 export const ruleBasedExplanation = (verdicts: { assessment: ShownAssessment }[]) =>
   verdicts

@@ -4,17 +4,17 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ASK_PAUSED, FILL_PAUSED } from '../../shared/ai'
 import { ATTENTION_KINDS } from '../../shared/attention'
-import { BRIEFING_TEXT, briefingNotice, capabilityText, checkInStarter, CLOSES_TEXT, isCapabilityQuestion, KICKOFF_TEXT, loggingText, noCheckInText, RESULT_CHANGED_NOTE, summaryMissingText } from '../../shared/briefing'
+import { BRIEF_TEXT, BRIEFING_TEXT, briefingNotice, capabilityText, categorizeText, checkInStarter, CLOSES_TEXT, isCapabilityQuestion, KICKOFF_TEXT, loggingText, MOVED_TEXT, noCheckInText, PORTFOLIO_TEXT, RESULT_CHANGED_NOTE, summaryMissingText } from '../../shared/briefing'
 import { nextStepLinks, type NextStepEntry, type NextStepResult } from '../../shared/links'
 import { correctionWarnings, lockNote, loggedLateNote, START_TOO_EARLY } from '../../shared/corrections'
 import { causalPhrasesIn, MENU_TYPES, type Role, type VerdictLabel } from '../../shared/domain'
 import type { AnswerVerdict, CheckInRowDto } from '../../shared/api'
 import { quarterOf } from '../../shared/dates'
-import { agenda, cameDue, checkInStarters, nextQuarterForecast, quarterResults } from '../../server/analysis/briefing'
+import { agenda, cameDue, checkInStarters, NEXT_STEP_ORDER, nextQuarterForecast, portfolio, quarterResults, teamBrief, whatMoved } from '../../server/analysis/briefing'
 import { ACTIONS, capabilities, SUMMARY_NOTE } from '../../server/agent/actions'
 import { CHECK_IN_NOTE } from '../../server/agent/logFill'
-import { Engine, NO_VERDICT_DATE, PREDICTED_FLAGS } from '../../server/analysis/engine'
-import { interventionSummary } from '../../server/analysis/reports'
+import { cautionFlag, Engine, NO_VERDICT_DATE, PREDICTED_FLAGS } from '../../server/analysis/engine'
+import { interventionList, interventionSummary } from '../../server/analysis/reports'
 import type { RawIntervention } from '../../server/analysis/types'
 import { moded, PAUSED_ENDED_NOTE, resultChanged, withModes, type StoredAnswer } from '../../server/agent/history'
 import { pageContext } from '../../server/agent/pageContext'
@@ -385,5 +385,114 @@ describe('the quarter briefing’s rules (C2, C6, N3 a) on the seed data', () =>
     const attention = agenda(renamed, MANAGER, 'manager', []).attention
     expect(attention.some((n) => n.kind === 'overdue' && n.interventionId === 'IL-1050')).toBe(true)
     expect(checkInStarters(renamed, attention, [...MENU_TYPES, 'Huddle (pilot)'])).toEqual([])
+  })
+})
+
+describe('S6b rules-only cards (C6, E1, G1, E4) and their sentences', () => {
+  const ALL = new Set(engine.teams.keys())
+  const MANAGER = new Set(['C', 'G'])
+  const menu = new Set<string>(MENU_TYPES)
+  const LIMIT = { pauseVerdicts: false, limitToDescriptions: true }
+  const FLAGS = ['Fewer than four after quarters', 'Partly carried out', 'An overlapping intervention', 'A survey quarter used below 60% response', 'Logged more than seven days after the start', 'Headline measures show different results']
+  const row = (id: number, iv: string, team: string, dueDate: string) => ({ id, number: 1, dueDate, recordedDate: null, response: null, late: false, lateIfNow: false, overdue: false, intervention: { id: iv, typeLabel: 'Coaching', teamId: team, teamName: `Team ${team}`, status: 'Active' } }) as CheckInRowDto
+
+  it('use no causal words (hard rule 5)', () => {
+    const sentences = [
+      CLOSES_TEXT.checkIns(12),
+      CLOSES_TEXT.endings(3, 'Q4 2026'),
+      BRIEF_TEXT.nextDue('Thursday, November 12, 2026'),
+      BRIEF_TEXT.privacy('Team K'),
+      ...Object.values(PORTFOLIO_TEXT.reasons),
+      PORTFOLIO_TEXT.paused,
+      PORTFOLIO_TEXT.limited,
+      MOVED_TEXT.heading('Q4 2026'),
+      MOVED_TEXT.state('Below the evidence minimum', 'Meaningful improvement'),
+      MOVED_TEXT.tier(2, 3),
+      MOVED_TEXT.confidence('Moderate', 'High'),
+      MOVED_TEXT.final,
+      ...FLAGS.flatMap((f) => [MOVED_TEXT.flagGone(f), MOVED_TEXT.flagNew(f)]),
+      MOVED_TEXT.stood('Friday, January 1, 2027', 'Q4 2026'),
+      categorizeText('Weekly team huddle', 'Recognition routine', false),
+      categorizeText('Desk rotation', 'Coaching', true),
+      ...[...ACTIONS.values()].flatMap((k) => k.undoNextStep ?? []),
+      ...NEXT_STEP_ORDER,
+    ]
+    for (const s of sentences) expect(causalPhrasesIn(s), s).toEqual([])
+  })
+
+  it('C6: an HR business partner reads two or more of a kind as one count with one link; one stays its own row; a manager keeps rows', () => {
+    const next = { id: '2026Q4', label: 'Q4 2026', arrives: '2027-01-01' }
+    const due = [row(1, 'IL-1050', 'G', '2026-10-26'), row(2, 'IL-1', 'A', '2026-10-19')]
+    const rows = nextQuarterForecast(engine, ALL, next, due)
+    const endings = rows.items.filter((i) => i.link.startsWith('/interventions/')).length
+    expect(endings).toBeGreaterThan(1)
+    expect(nextQuarterForecast(engine, ALL, next, due, 'hrbp').items).toEqual([
+      { date: '2026-10-19', text: CLOSES_TEXT.checkIns(2), link: '/check-ins' },
+      { date: '2027-01-01', text: CLOSES_TEXT.endings(endings, 'Q4 2026'), link: '/interventions' },
+    ])
+    expect(nextQuarterForecast(engine, MANAGER, next, due.slice(0, 1), 'hrbp').items).toEqual(nextQuarterForecast(engine, MANAGER, next, due.slice(0, 1)).items)
+    expect(nextQuarterForecast(engine, ALL, next, due, 'manager')).toEqual(rows)
+  })
+
+  it('E1: one team’s brief, its active entries’ completion with their own due rows, then every result after the modes', () => {
+    const due = [row(1, 'IL-1042', 'C', '2026-11-02'), row(2, 'IL-1050', 'G', '2026-10-26')]
+    const discussion = { item: { id: 'Q05', name: 'Q05', wording: 'x' }, paragraphs: ['a', 'b', 'c'] }
+    const b = teamBrief(engine, 'C', OFF, 'manager', menu, 2, due, (id) => (id === 'Q05' ? discussion : null))
+    expect(b.team).toEqual({ id: 'C', name: 'Team C', suppressed: false })
+    expect(b.completion.map((x) => [x.interventionId, x.due.map((r) => r.id)])).toEqual([['IL-1042', [1]]])
+    expect(b.results.map((r) => [r.interventionId, r.discussion])).toEqual([['IL-1042', discussion]])
+    expect(b.results[0].label).toBe(engine.assess('IL-1042').label)
+    expect(b.notes).toEqual([])
+    // Team G's entry from 2025 has ended; only its active one waits on check-ins.
+    const g = teamBrief(engine, 'G', OFF, 'manager', menu, 2, due, () => null)
+    expect(g.results.length).toBeGreaterThan(g.completion.length)
+    for (const x of g.completion) expect(interventionSummary(engine, engine.interventions.get(x.interventionId)!).status, x.interventionId).toBe('Active')
+    const k = teamBrief(engine, 'K', OFF, 'hrbp', menu, 48, [], () => null)
+    expect(k.notes).toEqual([BRIEF_TEXT.privacy('Team K')])
+    for (const r of k.results) expect(r, r.interventionId).toMatchObject({ label: null, confidence: null, tier: 1 })
+    expect(teamBrief(engine, 'C', PAUSE, 'manager', menu, 2, [], () => null).results[0]).toMatchObject({ label: null, confidence: null, links: [] })
+    // A page, so it follows the pause only, as the entry's page does; limiting answers to descriptions is Loopy's.
+    const limited = teamBrief(engine, 'C', LIMIT, 'manager', menu, 2, [], () => null)
+    expect(limited.results).toEqual(teamBrief(engine, 'C', OFF, 'manager', menu, 2, [], () => null).results)
+    expect(limited.notes).toEqual([])
+  })
+
+  it('G1: every next step the rules give has its place in Section 7’s order; groups follow it, teams by name inside each; nothing under a mode', () => {
+    for (const id of engine.interventions.keys()) expect(NEXT_STEP_ORDER, id).toContain(engine.assess(id).nextStep)
+    const units = new Set([...engine.teams.values()].map((t) => t.unitId))
+    const p = portfolio(engine, ALL, units, '2026Q3', OFF, menu, MENU_TYPES)
+    expect(p.groups.map((g) => g.nextStep)).toEqual(NEXT_STEP_ORDER.filter((s) => p.groups.some((g) => g.nextStep === s)))
+    expect(p.groups.flatMap((g) => g.results).length).toBe(interventionList(engine, ALL).length)
+    for (const g of p.groups) expect(g.results.map((r) => r.teamName), g.nextStep).toEqual(g.results.map((r) => r.teamName).sort(byName))
+    expect(p.types.length).toBeGreaterThan(0)
+    expect(portfolio(engine, ALL, units, '2026Q3', PAUSE, menu, MENU_TYPES)).toEqual({ paused: true, note: PORTFOLIO_TEXT.paused, types: [], groups: [] })
+    expect(portfolio(engine, ALL, units, '2026Q3', LIMIT, menu, MENU_TYPES)).toEqual({ paused: true, note: PORTFOLIO_TEXT.limited, types: [], groups: [] })
+  })
+
+  it('E4: names each caution flag by its kind, whatever its figures or entries', () => {
+    const reasons = [...engine.interventions.keys()].flatMap((id) => engine.assess(id).confidenceReasons)
+    expect(reasons.length).toBeGreaterThan(0)
+    for (const r of reasons) expect(FLAGS, r).toContain(cautionFlag(r))
+    expect(cautionFlag('Fewer than four after quarters (two of four so far)')).toBe(cautionFlag('Fewer than four after quarters (three of four so far)'))
+    expect(cautionFlag('Logged 9 days after the start')).toBe('Logged more than seven days after the start')
+    expect(cautionFlag('Overlaps with Coaching (IL-1), which shares the focus item')).toBe('An overlapping intervention')
+  })
+
+  it('E4: says what moved between a result kept before the add and the result now, only in scope, after the modes, never for a team below the privacy minimum', () => {
+    const a = engine.assess('IL-1042')
+    const flags = a.confidenceReasons.map(cautionFlag)
+    const gone = FLAGS.find((f) => !flags.includes(f))!
+    const other = a.confidence === 'Low' ? 'High' : 'Low'
+    const kept = (over: object = {}) => ({ interventionId: 'IL-1042', state: a.state, stateLabel: a.stateLabel, label: a.label ?? null, tier: a.tier, confidence: a.confidence ?? null, reasons: a.confidenceReasons, isFinal: a.isFinal, ...over })
+    expect(whatMoved(engine, MANAGER, [kept()], OFF)).toEqual([])
+    expect(whatMoved(engine, MANAGER, [kept({ confidence: other, reasons: [...a.confidenceReasons, gone] })], OFF)).toEqual([
+      { interventionId: 'IL-1042', typeLabel: 'Weekly one-on-ones', teamId: 'C', teamName: 'Team C', changes: [MOVED_TEXT.confidence(other, a.confidence!), MOVED_TEXT.flagGone(gone)] },
+    ])
+    // From no verdict to a verdict: the state alone, never a tier, confidence or flag line beside it.
+    expect(whatMoved(engine, MANAGER, [kept({ state: 'descriptive', stateLabel: 'Below the evidence minimum', label: null, tier: 1, confidence: null, reasons: [] })], OFF)[0].changes).toEqual([MOVED_TEXT.state('Below the evidence minimum', a.stateLabel)])
+    for (const modes of [PAUSE, LIMIT]) expect(whatMoved(engine, MANAGER, [kept({ confidence: other, tier: a.tier === 3 ? 2 : 3 })], modes), JSON.stringify(modes)).toEqual([])
+    expect(whatMoved(engine, new Set(['D']), [kept({ confidence: other })], OFF)).toEqual([])
+    // Team K is below the privacy minimum: an earlier verdict is never set beside its result now.
+    expect(whatMoved(engine, new Set(['K']), [{ interventionId: 'IL-1051', state: 'verdict', stateLabel: 'Meaningful improvement', label: 'Meaningful improvement', tier: 3, confidence: 'High', reasons: [], isFinal: false }], OFF)).toEqual([])
   })
 })

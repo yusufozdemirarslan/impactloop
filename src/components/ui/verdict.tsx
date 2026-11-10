@@ -145,7 +145,7 @@ export function VerdictCard({ a, source = 'rule-based', ref }: { a: ShownAssessm
 }
 
 /** FR-08: the rules' next step, with an optional way to act on it (the intervention page offers to log for more teams, R-12). */
-export function NextStepCard({ a, action }: { a: ShownAssessment; action?: ReactNode }) {
+export function NextStepCard({ a, action }: { a: Pick<ShownAssessment, 'nextStep' | 'nextStepReason'>; action?: ReactNode }) {
   return (
     <div className="border-l-3 border-brand bg-brand-tint px-5 py-4 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3">
       <p className="text-xs font-semibold text-muted">Recommended next step</p>

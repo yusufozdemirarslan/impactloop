@@ -3,14 +3,15 @@ import { Link } from 'react-router'
 import { ChevronDown, Loader2 } from 'lucide-react'
 import type { BriefingDto, PendingActionDto } from '../../types'
 import { api, type useApi } from '../../lib/api'
-import { formatDate, plural, quarterLabel } from '../../lib/format'
+import { formatDate, plural, quarterLabel, resultLine } from '../../lib/format'
 import { refusalOf, type Refusal } from '../../lib/refusals'
-import { BRIEFING_TEXT } from '../../../shared/briefing'
+import { BRIEFING_TEXT, MOVED_TEXT } from '../../../shared/briefing'
 import { useAuth } from '../layout/AuthContext'
 import { Button, Chip, TextLink } from '../ui/primitives'
 import { ErrorState, LoadingState } from '../ui/states'
 import { BRIEFING_ROWS, InlineCheckIns } from './CheckInRows'
 import { CardAlert, ProposalCard } from './ProposalCard'
+import { Collapsible, Links } from './RulesCards'
 
 // The quarter briefing (C2, C5, G5), which the bell's notice opens after a quarter add (F8): built by rules on the server,
 // with no model call, and drawn here in the opening block, ahead of what needs the asker. Nothing on it writes: a check-in
@@ -88,7 +89,7 @@ export function Briefing({
   const results = d ? (showAll ? d.results : d.results.slice(0, LIMIT)) : []
   const tap = summary.tap.quarter === d?.quarterId ? summary.tap : IDLE
   const card = tap.action
-  const empty = !!d && !d.replaced && !d.results.length && !d.due.length && !d.summary && !d.kickoff && !card
+  const empty = !!d && !d.replaced && !d.results.length && !d.due.length && !d.summary && !d.kickoff && !d.moved.length && !card
   return (
     <section ref={ref} aria-labelledby={`${id}-title`} className={chat ? undefined : 'mb-8'}>
       <h2 id={`${id}-title`} className={chat ? 'mb-1 font-sans text-xs font-semibold text-muted' : 'mb-2 font-serif text-xl font-semibold leading-tight text-ink'}>
@@ -128,7 +129,7 @@ export function Briefing({
                         <Link to={`/interventions/${r.interventionId}`} className="break-words font-semibold">
                           {r.typeLabel} on {r.teamName} ({r.interventionId})
                         </Link>
-                        <p className="mt-0.5 text-ink">{r.label ? [r.label, `Tier ${r.tier}`, r.confidence && `${r.confidence} confidence`].filter(Boolean).join(' · ') : r.stateLabel}</p>
+                        <p className="mt-0.5 text-ink">{resultLine(r)}</p>
                         <p className="mt-0.5 text-ink-soft">Next step: {r.nextStep}</p>
                         <Links links={r.links} />
                       </li>
@@ -143,6 +144,23 @@ export function Briefing({
               {showAll ? 'Show fewer' : `Show ${d.results.length - LIMIT} more`}
               <ChevronDown className={showAll ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
             </Button>
+          )}
+          {/* E4: what moved since the result just before the add, in team-name order with no counts (the card's guardrail); folded. */}
+          {d.moved.length > 0 && (
+            <div className="border-y border-line">
+              <Collapsible title={MOVED_TEXT.heading(d.label)}>
+                <ul className="space-y-2">
+                  {d.moved.map((m) => (
+                    <li key={m.interventionId} className="border-l-3 border-line px-3 py-1 text-sm leading-snug">
+                      <Link to={`/interventions/${m.interventionId}#earlier-results`} className="break-words font-semibold">
+                        {m.typeLabel} on {m.teamName} ({m.interventionId})
+                      </Link>
+                      <p className="mt-0.5 text-ink">{m.changes.join('; ')}</p>
+                    </li>
+                  ))}
+                </ul>
+              </Collapsible>
+            </div>
           )}
           {d.due.length > 0 && (
             <div>
@@ -193,18 +211,5 @@ export function Briefing({
         </div>
       )}
     </section>
-  )
-}
-
-function Links({ links }: { links: { text: string; to: string; state?: unknown }[] }) {
-  if (!links.length) return null
-  return (
-    <div className="mt-1 flex flex-wrap gap-x-6 gap-y-1">
-      {links.map((l) => (
-        <TextLink key={l.to} to={l.to} state={l.state}>
-          {l.text}
-        </TextLink>
-      ))}
-    </div>
   )
 }

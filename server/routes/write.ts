@@ -5,6 +5,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import type { Intervention, Prisma } from '../../generated/prisma/client'
 import type { PreviewDto } from '../../shared/api'
+import { categorizeText } from '../../shared/briefing'
 import { quarterById } from '../../shared/calendar'
 import { lockNote } from '../../shared/corrections'
 import { addDays, daysBetween, formatDate, isIsoDate } from '../../shared/dates'
@@ -385,7 +386,19 @@ export async function categorizeIntervention(s: Services, user: AuthUser, id: st
   if (sent !== undefined && sent !== null && typeof sent !== 'string') return refuse(400, 'Choose a menu type.')
   const from: string | null = opts.from ? opts.from.playbookCategory : sent === undefined ? iv.playbookCategory : sent
   if (from === menu.type) return refuse(400, `This entry is already categorized as ${menu.type}.`)
-  if (opts.dryRun) return planned({ playbookCategory: iv.playbookCategory }, { playbookCategory: menu.type })
+  const changed = 'The category of this entry changed meanwhile. Reload the page to see it as it is now.'
+  if (opts.dryRun) {
+    // The write below lands only over the category `from` names, so a plan is refused here as that write would be (G3).
+    if (iv.playbookCategory !== from) return refuse(409, changed)
+    const team = (await s.db.team.findUniqueOrThrow({ where: { id: iv.teamId } })).name
+    const name = iv.otherName ?? 'Unnamed entry'
+    // A name is a value, so it stays out of the title (contract section A); Menu's own question and sentence (D51, D27).
+    return planned(
+      { playbookCategory: iv.playbookCategory },
+      { playbookCategory: menu.type, name, description: menu.description, definitionOfDone: menu.definitionOfDone },
+      { target: `categorize:${iv.id}`, teams: [iv.teamId], title: `Other entry on ${team}`, form: `/menu?entry=${iv.id}`, notes: [categorizeText(name, menu.type, iv.loggedDuringUse)] },
+    )
+  }
   const st = await s.data.state()
   // Only while the entry still has that category, so two categorizations sent at once, or one from a stale tab, never
   // stack: the later one is refused, and Undo always has its own step to take back. The change is saved in the same
@@ -397,7 +410,7 @@ export async function categorizeIntervention(s: Services, user: AuthUser, id: st
     await s.data.bump(tx, opts.epoch)
     return change.id
   })
-  if (changeId === null) return refuse(409, 'The category of this entry changed meanwhile. Reload the page to see it as it is now.')
+  if (changeId === null) return refuse(409, changed)
   await opts.committed?.({ changeId })
   await s.audit(user.id, 'categorize other entry', iv.id, { category: menu.type })
   return { ok: true as const, status: 200, body: { category: menu.type, changeId }, undo: { changeId } }

@@ -5,13 +5,14 @@ import { Router, type Response } from 'express'
 import { quarterById } from '../../shared/calendar'
 import { addDays, formatDate } from '../../shared/dates'
 import { OUTCOMES, REVIEW_QUESTIONS, SYNTHETIC_NOTICE, isItem, type MeasureId } from '../../shared/domain'
-import type { CheckInsDto } from '../../shared/api'
+import type { CheckInsDto, EarlierResultDto } from '../../shared/api'
+import type { Confidence, Tier, VerdictLabel } from '../../shared/domain'
 import type { Assessment, InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
 import { requireRole } from '../auth'
-import { askerView, correctionsFor, currentAnswer, earlierQuestions, rechecked, visibleTurn } from '../agent/history'
+import { askerView, correctionsFor, currentAnswer, earlierQuestions, modedResult, rechecked, visibleTurn, type Modes } from '../agent/history'
 import { isLate } from '../analysis/checkins'
-import { typeLabel, type Engine } from '../analysis/engine'
+import { cautionFlag, typeLabel, type Engine } from '../analysis/engine'
 import { dashboard, interventionList, interventionSummary, leaderDashboard, playbook, quarterTrend, teamResults, weekTrend } from '../analysis/reports'
 import { WORKSPACE } from '../data/org'
 import type { Services } from '../services'
@@ -368,6 +369,19 @@ export function readRoutes(s: Services) {
 }
 
 
+/**
+ * An entry's earlier results (E4), newest first, each dated by the arrival that replaced it, under the reviewer modes as
+ * the live result beside them. Kept as history only: no count, summary, playbook or tool reads them.
+ */
+export async function earlierResults(s: Services, id: string, modes: Modes): Promise<EarlierResultDto[]> {
+  const rows = await s.db.resultSnapshot.findMany({ where: { interventionId: id }, orderBy: { quarterId: 'desc' } })
+  return rows.map((r) => {
+    const q = quarterById(r.quarterId)!
+    const shown = modedResult({ state: r.state, stateLabel: r.stateLabel, label: r.label, tier: r.tier, confidence: r.confidence, flags: (r.reasons as string[]).map(cautionFlag) }, modes)
+    return { quarterId: r.quarterId, quarterLabel: q.label, until: q.arrives, stateLabel: shown.stateLabel, label: shown.label as VerdictLabel | null, tier: shown.tier as Tier, confidence: shown.confidence as Confidence | null, flags: shown.flags, completion: r.completion, isFinal: r.isFinal }
+  })
+}
+
 /** Everything the intervention detail screen needs (FR-05 to FR-10, FR-14). */
 export async function interventionDetail(s: Services, engine: Engine, id: string) {
   const iv = engine.interventions.get(id)!
@@ -380,11 +394,13 @@ export async function interventionDetail(s: Services, engine: Engine, id: string
   // whatever their dates, which follow the app's clock (UX-04).
   const changes = await s.db.interventionChange.findMany({ where: { interventionId: id }, orderBy: { id: 'asc' } })
   const checkIns = await s.db.checkIn.findMany({ where: { interventionId: id }, orderBy: { number: 'asc' } })
+  const suppressed = engine.panel.belowMinimum(iv.teamId)
   return {
     intervention: { ...summary, assessment },
-    team: { id: iv.teamId, name: engine.teams.get(iv.teamId)!.name, function: engine.teams.get(iv.teamId)!.function, unitName: engine.teams.get(iv.teamId)!.unitName, suppressed: engine.panel.belowMinimum(iv.teamId) },
+    team: { id: iv.teamId, name: engine.teams.get(iv.teamId)!.name, function: engine.teams.get(iv.teamId)!.function, unitName: engine.teams.get(iv.teamId)!.unitName, suppressed },
     // No chart for a team below the privacy minimum, whatever the intervention's state (stopped included).
-    charts: assessment.state === 'not-reportable' || engine.panel.belowMinimum(iv.teamId) ? [] : [engine.chart(id, iv.assessedOutcome as MeasureId), engine.chart(id, iv.assessedFocusItem)].filter((c): c is InterventionChart => !!c),
+    charts: assessment.state === 'not-reportable' || suppressed ? [] : [engine.chart(id, iv.assessedOutcome as MeasureId), engine.chart(id, iv.assessedFocusItem)].filter((c): c is InterventionChart => !!c),
+    earlierResults: suppressed ? [] : await earlierResults(s, id, { pauseVerdicts: modes.pauseVerdicts, limitToDescriptions: false }),
     checkIns: checkIns.map((c) => {
       const recorded = c.recordedDate && c.recordedDate <= engine.currentDate
       return { id: c.id, number: c.number, dueDate: c.dueDate, recordedDate: recorded ? c.recordedDate : null, response: recorded ? c.response : null, late: !!recorded && isLate(c.dueDate, c.recordedDate!, c.recordedById !== null), overdue: !recorded && summary.checkInsOpen && c.dueDate < engine.currentDate }

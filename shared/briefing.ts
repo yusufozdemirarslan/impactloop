@@ -1,4 +1,4 @@
-// Rules-only Loopy's own sentences (F7, C1, A5, C2, C5, C6, N1, N3): built by code from the engine's results, never by the
+// Rules-only Loopy's own sentences (F7, C1, A5, C2, C5, C6, N1, N3, E1, G1, G3, E4): built by code from the engine's results, never by the
 // model, and checked against the banned causal phrases in tests/unit/briefing.test.ts, since the content check reads only src/.
 import type { CheckInRowDto } from './api'
 import { LOCK_DAYS, LOG_CAUTION_DAYS, LOG_LIMIT_DAYS } from './domain'
@@ -47,7 +47,45 @@ export const CLOSES_TEXT = {
   undo: 'Answers recorded today can be undone until the add.',
   lock: `Entries logged in the last ${LOCK_DAYS} days: a corrected start date, focus item or outcome changes what is assessed only until the add.`,
   none: 'No prepared quarter is left to add.',
+  /** HR business partners (S6b): two or more of a kind as one count with one link, never dozens of rows. */
+  checkIns: (n: number) => `${n} check-ins due by today: on time if recorded now, marked late if recorded after the add.`,
+  endings: (n: number, quarter: string) => `${n} entries whose fourth after quarter arrives with ${quarter}: their check-ins end and they can no longer be stopped.`,
 }
+
+/** The team review brief (E1): the rules' dates and the privacy minimum's limit, never a figure. */
+export const BRIEF_TEXT = {
+  nextDue: (date: string) => `Next check-in due ${date}; it can be recorded from 14 days before.`,
+  privacy: (team: string) => `${team} is below the privacy minimum, so this brief shows states and dates only.`,
+}
+
+/** The decision view (G1): each summary recommendation's rule in PRD Section 7's words, and why nothing is grouped under a reviewer mode. */
+export const PORTFOLIO_TEXT = {
+  reasons: {
+    'Consider expanding': 'Verdicts qualifying for expansion outnumber those with no meaningful change, and none is a High- or Moderate-confidence decline.',
+    'Review or retire': 'It has High- or Moderate-confidence verdicts, and all show no meaningful change or decline.',
+    'Keep testing': 'Its verdicts meet neither the rule to consider expanding nor the rule to review or retire.',
+  } as Record<string, string>,
+  paused: 'Reviewers have paused verdicts, so results are not grouped by next step for now.',
+  limited: 'Reviewers have limited answers to descriptions, so results are not grouped by next step for now.',
+}
+
+/** Earlier results (E4): what moved between an entry's result before a quarter arrived and its result now, and when each stood. */
+export const MOVED_TEXT = {
+  heading: (quarter: string) => `What moved when ${quarter} results arrived`,
+  state: (from: string, to: string) => `${from} to ${to}`,
+  tier: (from: number, to: number) => `Tier ${from} to Tier ${to}`,
+  confidence: (from: string, to: string) => `Confidence ${from} to ${to}`,
+  final: 'Now final',
+  flagGone: (flag: string) => `Flag no longer shown: ${flag}`,
+  flagNew: (flag: string) => `New flag: ${flag}`,
+  stood: (until: string, quarter: string) => `Shown until ${until}, when ${quarter} results arrived; replaced by the latest result.`,
+}
+
+/** Menu's confirmation sentence for categorizing an "Other" entry (D51), with D27's variant for entries logged during use; G3's card says it word for word. */
+export const categorizeText = (name: string, category: string, loggedDuringUse: boolean) =>
+  loggedDuringUse
+    ? `${name} is categorized as ${category} and keeps its own name, focus item and intended outcome. Entries logged during use stay out of the playbook.`
+    : `${name} joins the playbook as ${category} and keeps its own name, focus item and intended outcome.`
 
 /** N1: a typed check-in whose entry has no check-in open to record now. */
 export const noCheckInText = (entry: string, team: string) => `No check-in of ${entry} on ${team} can be recorded now.`

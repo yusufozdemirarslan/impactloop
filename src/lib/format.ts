@@ -39,5 +39,9 @@ export const joinWords = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs
  */
 export const shortDay = (iso: string | null | undefined) => (iso ? formatShortDate(iso.slice(0, 10)) : '')
 
+/** A rules result in one line: "Decline · Tier 2 · High confidence" for a verdict, otherwise its state ("Too early to judge"). */
+export const resultLine = (r: { label: string | null; tier: number; confidence: string | null; stateLabel: string }) =>
+  r.label ? [r.label, `Tier ${r.tier}`, r.confidence && `${r.confidence} confidence`].filter(Boolean).join(' · ') : r.stateLabel
+
 /** Lower-cases a leading capital for use mid-sentence; codes and acronyms such as "Q00" or "HR" stay as they are. */
 export const midSentence = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s)

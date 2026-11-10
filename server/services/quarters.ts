@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { briefingNotice } from '../../shared/briefing'
 import { quarterById } from '../../shared/calendar'
 import { RULE_VERSION } from '../../shared/domain'
+import type { Assessment } from '../../shared/types'
 import { parseCsv } from '../data/csv'
 import { LOAD_CHECKS, checkTable, type BundleManifest, type CheckResult } from '../data/contract'
 import { CURRENT_DATE } from '../data/generator'
@@ -82,6 +83,11 @@ export const QUARTER_CHANGED = 'The quarterly data changed meanwhile, in another
 
 /** Thrown inside the load's transaction when another add has claimed the quarter first, which undoes the load. */
 class QuarterTaken extends Error {}
+/** Thrown inside the load's transaction when a change was saved after E4's engine was built, which undoes the load. */
+class RevisionMoved extends Error {}
+
+/** What a result kept as history holds (E4): only what the rules showed, never a figure beyond its confidence reasons. */
+const snapshotOf = (a: Assessment, quarterId: string) => ({ interventionId: a.interventionId, quarterId, state: a.state, stateLabel: a.stateLabel, label: a.label ?? null, tier: a.tier, confidence: a.confidence ?? null, reasons: a.confidenceReasons, completion: a.completion, isFinal: a.isFinal, ruleVersion: RULE_VERSION })
 
 /**
  * Loads the next prepared quarter. `expected` is the quarter the confirmation named (govern-2): when it is no longer the
@@ -105,27 +111,39 @@ export async function addNextQuarter(s: Services, userId: number, dirOverride?: 
   }
   const q = quarterById(next.id)!
   const loadedAt = onAppDate(q.arrives)
-  try {
-    await s.db.$transaction(async (tx) => {
-      // Waits for a reset in progress (it holds this row), so an add never lands between a reset's delete and its reseed.
-      await tx.$queryRaw`SELECT id FROM "AppState" WHERE id = 1 FOR UPDATE`
-      // The first write decides, never the read above: of two adds of one quarter sent at once, only one finds it not yet
-      // loaded; the other waits for it, then finds the quarter loaded and loads nothing (govern-2).
-      const claimed = await tx.quarter.updateMany({ where: { id: next.id, loaded: false }, data: { loaded: true, loadedAt } })
-      if (!claimed.count) throw new QuarterTaken()
-      await tx.teamWeek.createMany({ data: tables.team_weeks.rows.map(weekRecord) })
-      await tx.teamQuarter.createMany({ data: tables.team_quarter_surveys.rows.map(surveyRecord) as never })
-      for (const r of tables.check_ins.rows) {
-        if (!r.recorded_date) continue
-        await tx.checkIn.updateMany({ where: { interventionId: r.intervention_id, dueDate: r.due_date, recordedDate: null }, data: { recordedDate: r.recorded_date, response: r.response || null } })
-      }
-      await tx.appState.update({ where: { id: 1 }, data: { loadedThrough: next.id, currentDate: q.arrives, dataRevision: { increment: 1 }, actionEpoch: { increment: 1 } } })
-      await tx.dataLoad.create({ data: { quarterId: next.id, action: 'add', status: 'loaded', checks: JSON.stringify(results), userId, createdAt: loadedAt } })
-    })
-  } catch (e) {
-    // A quarter's weeks already stored (P2002) mean another add got there first, as the claim does.
-    if (e instanceof QuarterTaken || (e as { code?: string }).code === 'P2002') return { ok: false as const, status: 409, error: QUARTER_CHANGED }
-    throw e
+  for (let tries = 1; ; tries++) {
+    // E4's results as they stand before this load, built here: while the transaction below holds the lock every write
+    // waits on, holding a connection each, it uses no connection but its own.
+    const { dataRevision } = await s.data.state()
+    const before = await s.data.engine()
+    try {
+      await s.db.$transaction(async (tx) => {
+        // Waits for a reset in progress (it holds this row), so an add never lands between a reset's delete and its reseed.
+        const [locked] = await tx.$queryRaw<{ dataRevision: number }[]>`SELECT "dataRevision" FROM "AppState" WHERE id = 1 FOR UPDATE`
+        // The first write decides, never the read above: of two adds of one quarter sent at once, only one finds it not yet
+        // loaded; the other waits for it, then finds the quarter loaded and loads nothing (govern-2).
+        const claimed = await tx.quarter.updateMany({ where: { id: next.id, loaded: false }, data: { loaded: true, loadedAt } })
+        if (!claimed.count) throw new QuarterTaken()
+        // Every other change moves the revision under this lock, so an unchanged one means none saved since the engine above was built.
+        if (locked.dataRevision !== dataRevision) throw new RevisionMoved()
+        await tx.resultSnapshot.createMany({ data: [...before.interventions.keys()].map((id) => snapshotOf(before.assess(id), next.id)) })
+        await tx.teamWeek.createMany({ data: tables.team_weeks.rows.map(weekRecord) })
+        await tx.teamQuarter.createMany({ data: tables.team_quarter_surveys.rows.map(surveyRecord) as never })
+        for (const r of tables.check_ins.rows) {
+          if (!r.recorded_date) continue
+          await tx.checkIn.updateMany({ where: { interventionId: r.intervention_id, dueDate: r.due_date, recordedDate: null }, data: { recordedDate: r.recorded_date, response: r.response || null } })
+        }
+        await tx.appState.update({ where: { id: 1 }, data: { loadedThrough: next.id, currentDate: q.arrives, dataRevision: { increment: 1 }, actionEpoch: { increment: 1 } } })
+        await tx.dataLoad.create({ data: { quarterId: next.id, action: 'add', status: 'loaded', checks: JSON.stringify(results), userId, createdAt: loadedAt } })
+      })
+      break
+    } catch (e) {
+      // A change saved since the engine was built: build it again and retry, a few times, then say the data changed.
+      if (e instanceof RevisionMoved && tries < 3) continue
+      // A quarter's weeks already stored (P2002) mean another add got there first, as the claim does.
+      if (e instanceof QuarterTaken || e instanceof RevisionMoved || (e as { code?: string }).code === 'P2002') return { ok: false as const, status: 409, error: QUARTER_CHANGED }
+      throw e
+    }
   }
   await s.notifyEveryone('quarter', `${q.label} results arrived. Every intervention was reassessed; check-ins due now count as on time if recorded before the next quarter is added.`)
   // The clock moves only here and at a reset, so the briefing needs no scheduled job (F8): one notice per account that
@@ -165,6 +183,8 @@ export async function resetData(s: Services, userId: number) {
       await tx.risk.deleteMany()
       await tx.libraryEntry.deleteMany()
       await tx.playbookWithdrawal.deleteMany()
+      // E4: earlier results describe entries and quarters the reset takes back (FR-16 keeps no history of them).
+      await tx.resultSnapshot.deleteMany()
       // Ratings, flags and review items go with their answers (onDelete: Cascade).
       await tx.agentQuery.deleteMany()
       await tx.notification.deleteMany({ where: { kind: { in: [...RESET_REMOVES] } } })

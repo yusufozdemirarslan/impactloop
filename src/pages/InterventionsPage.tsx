@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { Plus, X } from 'lucide-react'
-import { measureName, VERDICT_LABELS, type InterventionsDto, type InterventionView, type ShownAssessment, type ShownIntervention } from '../types'
+import { measureName, VERDICT_LABELS, type InterventionsDto, type InterventionView, type ShownAssessment, type ShownIntervention, type TeamBriefDto } from '../types'
 import { useApi } from '../lib/api'
 import { formatShortDate, plural } from '../lib/format'
 import { inView } from '../lib/interventionViews'
@@ -9,8 +9,11 @@ import { useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { useDefaultsLeftOut, useUrlSearch, useWriteParams } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
+import { NotAvailable } from '../components/layout/RoleGate'
 import { Button, ButtonLink, Card, Container, cx, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs, TOGGLE_ON, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
+import { TeamBrief } from '../components/ui/TeamBrief'
+import NotFoundPage from './NotFoundPage'
 import { ConfidenceMeter, TierBadge, VerdictBadge } from '../components/ui/verdict'
 
 /** The same views the success metrics accept (shared/metrics.ts), so the two cannot drift. */
@@ -25,10 +28,26 @@ const VIEWS: { value: View; label: string; empty: { title: string; text: string 
 ]
 
 export default function InterventionsPage() {
-  const state = useApi<InterventionsDto>('/interventions', { live: true })
+  // E1: ?team=<id>&view=review is one team's printable review brief, built by the rules on the server.
+  const [params] = useSearchParams()
+  const review = params.get('view') === 'review' ? params.get('team') : null
+  const state = useApi<InterventionsDto>(review ? null : '/interventions', { live: true })
+  if (review) return <TeamReview teamId={review} />
   return (
     <Loadable state={state} skeleton label="Loading interventions">
       {(d) => <InterventionsView rows={d.interventions} />}
+    </Loadable>
+  )
+}
+
+function TeamReview({ teamId }: { teamId: string }) {
+  const state = useApi<TeamBriefDto>(`/ask/team-brief/${encodeURIComponent(teamId)}`, { live: true })
+  // A team that does not exist, or one outside the scope, gets Page not found or Not available, as Team results does.
+  if (state.error?.status === 404) return <NotFoundPage />
+  if (state.error?.status === 403) return <NotAvailable reason={state.error.message} />
+  return (
+    <Loadable state={state} skeleton="crumb" label="Loading the review brief">
+      {(d) => <TeamBrief d={d} />}
     </Loadable>
   )
 }

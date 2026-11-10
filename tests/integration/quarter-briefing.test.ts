@@ -75,6 +75,8 @@ describe('before a quarter is added', () => {
     for (const k of ['managerD', 'hrbp2'] as const) {
       const teams = await teamsOf(c[k])
       for (const item of (await closesOf(c[k])).items) {
+        // S6b: an HR business partner's kind of two or more is one count, linked to its page (team-review.test.ts).
+        if (k === 'hrbp2' && ['/check-ins', '/interventions'].includes(item.link)) continue
         const id = /IL-\d+/.exec(item.link)![0]
         expect(teams.has((await app.db.intervention.findUniqueOrThrow({ where: { id } })).teamId), `${k} ${id}`).toBe(true)
       }
@@ -185,7 +187,7 @@ describe('a quarter add (F8) and its briefing (C2, C5, A2)', () => {
   })
 
   it('says a newer briefing replaced an older quarter’s, listing nothing', async () => {
-    expect(await briefingOf(c.manager, '2026Q3')).toEqual({ quarterId: '2026Q3', label: 'Q3 2026', replaced: true, results: [], due: [], reviewQuestions: [], answerInLoopy: false, summary: null, kickoff: null })
+    expect(await briefingOf(c.manager, '2026Q3')).toEqual({ quarterId: '2026Q3', label: 'Q3 2026', replaced: true, results: [], due: [], reviewQuestions: [], answerInLoopy: false, summary: null, kickoff: null, moved: [] })
     expect((await c.manager.get('/api/ask/briefing?quarter=2027Q1')).status).toBe(400)
   })
 
@@ -278,7 +280,7 @@ describe('one-tap summary request (G5)', () => {
 describe('what Loopy can do (N3 a)', () => {
   it('lists the role’s actions from the registry, and a manager’s starters that the fixed rules read', async () => {
     const hrbp = (await rulesOnly(() => c.hrbp.get('/api/ask/capabilities'))).json as CapabilitiesDto
-    expect(hrbp).toEqual({ actions: ['record check-ins', 'prepare log entries for you to check', 'request leadership summaries'], starters: [] })
+    expect(hrbp).toEqual({ actions: ['record check-ins', 'prepare log entries for you to check', 'request leadership summaries', 'categorize "Other" entries'], starters: [] })
     const manager = (await c.manager.get('/api/ask/capabilities')).json as CapabilitiesDto
     expect(manager.actions).toEqual(['record check-ins', 'prepare log entries for you to check'])
     expect(manager.starters.length).toBeGreaterThan(0)

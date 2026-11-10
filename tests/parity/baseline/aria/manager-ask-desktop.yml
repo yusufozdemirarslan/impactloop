@@ -39,7 +39,7 @@
   - heading "Ask about your interventions" [level=1]
   - paragraph: Answers cover your teams and organization-wide playbook results. Please don’t type names.
   - region "Conversation":
-    - paragraph: Hello Jordan, I’m Loopy. I can tell you whether a meaningful improvement followed an intervention, how complete it was, and what has worked for similar teams. Fixed, tested rules produce every number and verdict; I explain them.
+    - paragraph: Hello Jordan, I’m Loopy. I can tell you whether a meaningful improvement followed an intervention, how complete it was, and what has worked for similar teams. Fixed, tested rules produce every number and verdict; I explain them. For your teams I can also record check-ins and prepare log entries for you to check. Nothing changes until you confirm.
     - text: Your question
     - textbox "Your question":
       - /placeholder: Ask about an intervention, a team, or the playbook

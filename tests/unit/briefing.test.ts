@@ -1,18 +1,22 @@
-// Rules-only Loopy (S4: F7, C1, F13, A5, P5, N2) as pure functions over the engine built from the seed data, with no
+// Rules-only Loopy (S4: F7, C1, F13, A5, P5, N2; S6: C2, C6, A2, N3 a) as pure functions over the engine built from the seed data, with no
 // database and no model: its sentences, the agenda, the rules' predicted flags, the result-changed check and the page a
 // path names. Routes and roles are in tests/integration/rules-loopy.test.ts.
 import { describe, expect, it, vi } from 'vitest'
 import { ASK_PAUSED, FILL_PAUSED } from '../../shared/ai'
 import { ATTENTION_KINDS } from '../../shared/attention'
-import { loggingText, RESULT_CHANGED_NOTE, summaryMissingText } from '../../shared/briefing'
+import { BRIEFING_TEXT, briefingNotice, capabilityText, checkInStarter, CLOSES_TEXT, isCapabilityQuestion, KICKOFF_TEXT, loggingText, noCheckInText, RESULT_CHANGED_NOTE, summaryMissingText } from '../../shared/briefing'
+import { nextStepLinks, type NextStepEntry, type NextStepResult } from '../../shared/links'
 import { correctionWarnings, lockNote, loggedLateNote, START_TOO_EARLY } from '../../shared/corrections'
-import { causalPhrasesIn } from '../../shared/domain'
+import { causalPhrasesIn, MENU_TYPES, type Role, type VerdictLabel } from '../../shared/domain'
 import type { AnswerVerdict, CheckInRowDto } from '../../shared/api'
-import { agenda } from '../../server/analysis/briefing'
+import { quarterOf } from '../../shared/dates'
+import { agenda, cameDue, checkInStarters, nextQuarterForecast, quarterResults } from '../../server/analysis/briefing'
+import { ACTIONS, capabilities, SUMMARY_NOTE } from '../../server/agent/actions'
+import { CHECK_IN_NOTE } from '../../server/agent/logFill'
 import { Engine, NO_VERDICT_DATE, PREDICTED_FLAGS } from '../../server/analysis/engine'
 import { interventionSummary } from '../../server/analysis/reports'
 import type { RawIntervention } from '../../server/analysis/types'
-import { PAUSED_ENDED_NOTE, resultChanged, withModes, type StoredAnswer } from '../../server/agent/history'
+import { moded, PAUSED_ENDED_NOTE, resultChanged, withModes, type StoredAnswer } from '../../server/agent/history'
 import { pageContext } from '../../server/agent/pageContext'
 import { rawFromCsv } from '../../server/data/load'
 import type { Scope } from '../../server/scope'
@@ -205,5 +209,181 @@ describe('pageContext (P5)', () => {
 
   it('is no page for anything else: outside the scope, unknown, another screen or none', () => {
     for (const at of ['/interventions/IL-0984', '/teams/D', '/teams/ZZ', '/interventions/IL-9999', '/check-ins?intervention=IL-1050', '/app', '', undefined]) expect(pageContext(engine, scope, at), String(at)).toBeNull()
+  })
+})
+
+const ENTRY: NextStepEntry = { id: 'IL-1042', type: 'Weekly one-on-ones', otherName: null, focusItem: 'Q05', outcome: 'turnover', teamFunction: 'Customer service', open: true }
+
+describe('S6 rules-only sentences (C2, C5, C6, G5, N1, N3, A2)', () => {
+  it('use no causal words (hard rule 5)', () => {
+    const link = (a: Partial<NextStepResult>, role: Role = 'manager') => nextStepLinks({ state: 'verdict', expansionQualifies: false, ...a }, ENTRY, { role, canLog: true, teams: 3 })
+    const sentences = [
+      briefingNotice('Q4 2026'),
+      ...Object.values(BRIEFING_TEXT).map((t) => (typeof t === 'function' ? t('Q4 2026') : t)),
+      KICKOFF_TEXT.arrived('Q4 2026'),
+      KICKOFF_TEXT.rule,
+      KICKOFF_TEXT.logged(0, 2, 'Q4 2026'),
+      KICKOFF_TEXT.teamResults('Team C'),
+      KICKOFF_TEXT.logFor('Team C'),
+      CLOSES_TEXT.heading('Q4 2026', 'Friday, January 1, 2027'),
+      CLOSES_TEXT.checkIn('Recognition routine', 'Team G', 'Monday, October 26, 2026'),
+      CLOSES_TEXT.ending('Weekly one-on-ones', 'Team C', 'IL-1042', 'Q4 2026'),
+      CLOSES_TEXT.undo,
+      CLOSES_TEXT.lock,
+      CLOSES_TEXT.none,
+      noCheckInText('Coaching', 'Team C'),
+      CHECK_IN_NOTE,
+      checkInStarter('Recognition routine', 'Team G'),
+      capabilityText([]),
+      capabilityText(capabilities('hrbp', OFF)),
+      SUMMARY_NOTE,
+      ...[...ACTIONS.values()].map((k) => k.nextStep),
+      ...[{ expansionQualifies: true, label: 'Meaningful improvement' as const }, { label: 'Decline' as const }, { state: 'completion-unknown' }].flatMap((a) => link(a).map((l) => l.text)),
+      ...quarterResults(engine, new Set(engine.teams.keys()), '2026Q3', OFF, 'hrbp', new Set<string>(MENU_TYPES)).flatMap((r) => r.links.map((l) => l.text)),
+    ]
+    for (const s of sentences) expect(causalPhrasesIn(s), s).toEqual([])
+  })
+
+  it('know the few whole capability questions, and only those', () => {
+    for (const q of ['What can you do?', 'what can you do', 'How can you help me?', 'What can Loopy do?']) expect(isCapabilityQuestion(q), q).toBe(true)
+    for (const q of ['What can you do about Team C?', 'Can you do it?', 'What did the coaching do?']) expect(isCapabilityQuestion(q), q).toBe(false)
+  })
+})
+
+describe('nextStepLinks (A2): the rules’ state and label pick each next step’s one action', () => {
+  const MANAGER = { role: 'manager' as const, canLog: true, teams: 2 }
+  const verdict = (label: VerdictLabel, more: Partial<NextStepResult> = {}): NextStepResult => ({ state: 'verdict', label, confidence: 'High', expansionQualifies: false, ...more })
+
+  it('expands with D48’s Log link: the entry’s own plan and no team, an "Other" name kept out of the address', () => {
+    expect(nextStepLinks(verdict('Meaningful improvement', { expansionQualifies: true }), ENTRY, MANAGER)).toEqual([{ kind: 'log', text: 'Log the same intervention for another team', to: '/log?type=Weekly+one-on-ones&focus=Q05&outcome=turnover' }])
+    const other = nextStepLinks(verdict('Meaningful improvement', { expansionQualifies: true }), { ...ENTRY, type: 'Other', otherName: 'Walking meetings' }, { ...MANAGER, teams: 5 })
+    expect(other).toEqual([{ kind: 'log', text: 'Log the same intervention for more teams', to: '/log?type=Other&focus=Q05&outcome=turnover', state: { name: 'Walking meetings' } }])
+    for (const l of other) expect(l.to).not.toMatch(/team=|Walking/)
+    // No other team to log for, or no Log form for the role or option: nothing.
+    expect(nextStepLinks(verdict('Meaningful improvement', { expansionQualifies: true }), ENTRY, { ...MANAGER, teams: 1 })).toEqual([])
+    expect(nextStepLinks(verdict('Meaningful improvement', { expansionQualifies: true }), ENTRY, { ...MANAGER, canLog: false })).toEqual([])
+  })
+
+  it('gives the discontinue steps a filtered playbook link, and a manager the Stop panel only while the entry is open', () => {
+    const playbook = { kind: 'playbook', text: 'See playbook alternatives (Customer service, voluntary turnover)', to: '/playbook?fn=Customer+service&outcome=turnover' }
+    const stop = { kind: 'stop', text: 'Open the Stop panel', to: '/interventions/IL-1042?panel=stop' }
+    for (const label of ['No meaningful change', 'Decline'] as const) {
+      expect(nextStepLinks(verdict(label), ENTRY, MANAGER), label).toEqual([playbook, stop])
+      expect(nextStepLinks(verdict(label), { ...ENTRY, open: false }, MANAGER), label).toEqual([playbook])
+      // No Stop link for HR business partners.
+      expect(nextStepLinks(verdict(label), ENTRY, { ...MANAGER, role: 'hrbp' }), label).toEqual([playbook])
+    }
+    // A mixed result is adjusted, never stopped, whatever its confidence.
+    expect(nextStepLinks(verdict('Mixed result', { confidence: 'Low' }), ENTRY, MANAGER)).toEqual([playbook])
+  })
+
+  it('offers nothing where the step is to continue, and no Correct link anywhere', () => {
+    expect(nextStepLinks(verdict('Meaningful improvement'), ENTRY, MANAGER)).toEqual([])
+    // Low confidence continues, even for a decline (Section 7).
+    expect(nextStepLinks(verdict('Decline', { confidence: 'Low' }), ENTRY, MANAGER)).toEqual([])
+    for (const state of ['descriptive', 'not-reportable', 'unreliable', 'stopped']) expect(nextStepLinks({ state, expansionQualifies: false }, ENTRY, MANAGER), state).toEqual([])
+  })
+
+  it('opens the entry’s check-ins where one is missing or it was not carried out, while they are open', () => {
+    for (const state of ['completion-unknown', 'not-carried-out']) {
+      expect(nextStepLinks({ state, expansionQualifies: false }, ENTRY, MANAGER), state).toEqual([{ kind: 'checkins', text: 'Record check-ins', to: '/check-ins?intervention=IL-1042' }])
+      expect(nextStepLinks({ state, expansionQualifies: false }, { ...ENTRY, open: false }, MANAGER), state).toEqual([])
+    }
+  })
+
+  it('offers no verdict-based link while a reviewer mode is on, reading the result after the modes', () => {
+    const a = interventionSummary(engine, engine.interventions.get('IL-1042')!).assessment
+    expect(nextStepLinks(a, ENTRY, MANAGER).length).toBeGreaterThan(0)
+    for (const modes of [PAUSE, { pauseVerdicts: false, limitToDescriptions: true }]) expect(nextStepLinks(moded(a, modes), ENTRY, MANAGER), JSON.stringify(modes)).toEqual([])
+  })
+})
+
+describe('the quarter briefing’s rules (C2, C6, N3 a) on the seed data', () => {
+  const MANAGER = new Set(['C', 'G'])
+  const menu = new Set<string>(MENU_TYPES)
+
+  it('lists results the quarter moved, only in the scope, after the modes', () => {
+    // At the seed date, Q3 2026 is IL-1050's second after quarter: its earliest verdict date came, with completion unknown.
+    const seen = quarterResults(engine, MANAGER, '2026Q3', OFF, 'manager', menu)
+    expect(seen.map((r) => [r.why, r.interventionId])).toEqual([['reached', 'IL-1050']])
+    expect(seen[0]).toMatchObject({ stateLabel: 'Completion unknown', links: [{ kind: 'checkins' }] })
+    expect(quarterResults(engine, new Set(['D']), '2026Q3', OFF, 'manager', menu).every((r) => r.teamId === 'D')).toBe(true)
+    const all = quarterResults(engine, new Set(engine.teams.keys()), '2026Q3', PAUSE, 'hrbp', menu)
+    expect(all.length).toBeGreaterThan(1)
+    for (const r of all) expect(r.label, r.interventionId).toBeNull()
+    for (const r of all) expect(r.links.filter((l) => l.kind !== 'checkins'), r.interventionId).toEqual([])
+    // FR-14: each verdict shown links its discussion questions on the entry's page; a result with no verdict shown has none.
+    const open = quarterResults(engine, new Set(engine.teams.keys()), '2026Q3', OFF, 'hrbp', menu)
+    expect(open.some((r) => r.label)).toBe(true)
+    for (const r of open) expect(r.links.filter((l) => l.kind === 'discussion'), r.interventionId).toEqual(r.label ? [{ kind: 'discussion', text: 'Discussion questions', to: `/interventions/${r.interventionId}` }] : [])
+    // Never a result that can get no verdict (Team K and L below the privacy minimum), nor one stopped before (IL-1055).
+    for (const id of ['IL-1051', 'IL-1048', 'IL-1055']) expect(all.map((r) => r.interventionId), id).not.toContain(id)
+    // Kinds in order, team names in order inside each.
+    const order = ['final', 'reached', 'unknown']
+    for (let i = 1; i < all.length; i++) {
+      const [x, y] = [all[i - 1], all[i]]
+      expect(order.indexOf(x.why) <= order.indexOf(y.why), y.interventionId).toBe(true)
+      if (x.why === y.why) expect(byName(x.teamName, y.teamName), y.interventionId).toBeLessThanOrEqual(0)
+    }
+  })
+
+  it('says completion became unknown only where this quarter is the one after quarter with no check-in', () => {
+    /** The seed data less one entry's check-ins due in these quarters. */
+    const without = (id: string, quarters: string[]) => {
+      const raw = rawFromCsv()
+      return new Engine({ ...raw, checkIns: raw.checkIns.filter((x) => !(x.interventionId === id && quarters.includes(quarterOf(x.dueDate)))) })
+    }
+    // IL-1042's third after quarter is Q3 2026: its earliest verdict date came before it.
+    expect(quarterResults(without('IL-1042', ['2026Q3']), MANAGER, '2026Q3', OFF, 'manager', menu).map((r) => [r.why, r.interventionId])).toContainEqual(['unknown', 'IL-1042'])
+    expect(quarterResults(without('IL-1042', ['2026Q2', '2026Q3']), MANAGER, '2026Q3', OFF, 'manager', menu).map((r) => r.interventionId)).not.toContain('IL-1042')
+  })
+
+  it('lists check-ins that came due since the clock last moved, each with its own on-time state', () => {
+    const row = (id: number, dueDate: string) => ({ id, number: 1, dueDate, recordedDate: null, response: null, late: false, lateIfNow: false, overdue: false, intervention: { id: 'IL-1', typeLabel: 'Coaching', teamId: 'C', teamName: 'Team C', status: 'Active' } }) as CheckInRowDto
+    // With no add yet, since Q3 2026's data arrived (October 1, 2026), up to today.
+    expect(cameDue(engine, '2026Q3', [row(1, '2026-09-28'), row(2, '2026-10-05'), row(3, '2026-10-26'), row(4, '2026-11-02')]).map((r) => r.id)).toEqual([2, 3])
+  })
+
+  it('says what closes at the next add: on-time check-ins, then entries whose fourth after quarter arrives with it', () => {
+    const next = { id: '2026Q4', label: 'Q4 2026', arrives: '2027-01-01' }
+    const row = (id: number, dueDate: string, lateIfNow: boolean) => ({ id, number: 1, dueDate, recordedDate: null, response: null, late: false, lateIfNow, overdue: dueDate < engine.currentDate, intervention: { id: 'IL-1050', typeLabel: 'Recognition routine', teamId: 'G', teamName: 'Team G', status: 'Active' } }) as CheckInRowDto
+    const c = nextQuarterForecast(engine, MANAGER, next, [row(1, '2026-10-26', false), row(2, '2026-09-28', true), row(3, '2026-11-02', false)])
+    expect(c.items.map((i) => i.text)).toEqual([CLOSES_TEXT.checkIn('Recognition routine', 'Team G', 'Monday, October 26, 2026'), CLOSES_TEXT.ending('Weekly one-on-ones', 'Team C', 'IL-1042', 'Q4 2026')])
+    expect(c.items.map((i) => i.link)).toEqual(['/check-ins?intervention=IL-1050', '/interventions/IL-1042'])
+    expect(nextQuarterForecast(engine, new Set(['D']), next, []).items.every((i) => !/Team [CG]\b/.test(i.text))).toBe(true)
+    expect(nextQuarterForecast(engine, MANAGER, null, [])).toEqual({ next: null, items: [], notes: [] })
+    // A stopped entry's check-ins have already ended.
+    const raw = rawFromCsv()
+    const stopped = new Engine({ ...raw, interventions: raw.interventions.map((iv) => (iv.id === 'IL-1042' ? { ...iv, stoppedDate: '2026-10-20' } : iv)) })
+    expect(nextQuarterForecast(stopped, MANAGER, next, []).items).toEqual([])
+    // Only an answer recorded in the app today can be undone (D38), never one the prepared data holds.
+    const answered = (recordedInApp: boolean, stoppedDate: string | null = null) => {
+      const at = raw.checkIns.findIndex((x) => x.interventionId === 'IL-1050' && !x.recordedDate)
+      const interventions = raw.interventions.map((iv) => (iv.id === 'IL-1050' ? { ...iv, stoppedDate } : iv))
+      return new Engine({ ...raw, interventions, checkIns: raw.checkIns.map((x, i) => (i === at ? { ...x, recordedDate: engine.currentDate, response: 'Done as planned', recordedInApp } : x)) })
+    }
+    expect(nextQuarterForecast(answered(false), MANAGER, next, []).notes).toEqual([])
+    expect(nextQuarterForecast(answered(true), MANAGER, next, []).notes).toEqual([CLOSES_TEXT.undo])
+    // Stopped today after the answer: undoCheckIn refuses it, so the note says nothing (only what can still be done).
+    expect(nextQuarterForecast(answered(true, engine.currentDate), MANAGER, next, []).notes).toEqual([])
+  })
+
+  it('starts from Home’s overdue check-ins, up to three, never an "Other" entry', () => {
+    const attention = agenda(engine, MANAGER, 'manager', []).attention
+    const all = [...MENU_TYPES]
+    expect(checkInStarters(engine, attention, all)).toEqual([checkInStarter('Recognition routine', 'Team G')])
+    // IL-0995 is Team G's "Other" entry.
+    expect(checkInStarters(engine, [{ kind: 'overdue', interventionId: 'IL-0995' }, ...attention], all)).toEqual([checkInStarter('Recognition routine', 'Team G')])
+    const many = [...engine.interventions.values()].filter((iv) => iv.type !== 'Other').map((iv) => ({ kind: 'overdue' as const, interventionId: iv.id }))
+    expect(checkInStarters(engine, many, all)).toHaveLength(3)
+  })
+
+  it('offers only starters the fixed rules read whole, so a tap never reaches the AI fill', () => {
+    // A menu name may end in punctuation (OTHER_NAME_PATTERN), which the reader's word edges do not read.
+    const raw = rawFromCsv()
+    const renamed = new Engine({ ...raw, interventions: raw.interventions.map((iv) => (iv.id === 'IL-1050' ? { ...iv, type: 'Huddle (pilot)' } : iv)) })
+    const attention = agenda(renamed, MANAGER, 'manager', []).attention
+    expect(attention.some((n) => n.kind === 'overdue' && n.interventionId === 'IL-1050')).toBe(true)
+    expect(checkInStarters(renamed, attention, [...MENU_TYPES, 'Huddle (pilot)'])).toEqual([])
   })
 })

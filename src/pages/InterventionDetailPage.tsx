@@ -1,5 +1,5 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
 import { ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleMinus, CircleX, EyeOff, LoaderCircle } from 'lucide-react'
 import { LOCK_DAYS, MAX_FUTURE_START_DAYS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
@@ -75,6 +75,17 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
   // Cancel, Keep it running and a saved correction close the panel: focus goes back to the button that opened it. A
   // confirmed stop removes both buttons, and focus goes to the result's title, which now reads Stopped (A11Y-01).
   useFocusHandoff(shown !== null, { onClose: () => panelButtons[opened.current].current, fallback: () => result.current?.querySelector('h2') })
+  // A2: Loopy's "Open the Stop panel" link (?panel=stop) opens it, here or from another page; only Confirm stop writes.
+  // An entry that can no longer be stopped says so instead, until the next page change.
+  const { search, key } = useLocation()
+  const [stopRefused, setStopRefused] = useState(false)
+  useEffect(() => {
+    const asked = new URLSearchParams(search).get('panel') === 'stop'
+    setStopRefused(asked && !stoppable)
+    if (!asked || !stoppable) return
+    opened.current = 'stop'
+    setPanel('stop')
+  }, [key])
   const toggle = (p: 'correct' | 'stop') => {
     opened.current = p
     setPanel((current) => (current === p ? null : p))
@@ -174,6 +185,11 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
         )}
       </header>
 
+      {stopRefused && (
+        <p className="mb-8 bg-surface p-4 text-sm text-ink-soft">
+          {iv.status === 'Stopped' ? 'This intervention is already stopped.' : 'Check-ins have ended, so this intervention can no longer be stopped.'}
+        </p>
+      )}
       {shown === 'correct' && <CorrectForm iv={iv} onDone={finish} onCancel={() => setPanel(null)} />}
       {/* A confirmed stop keeps its panel, busy, until the page shows the stopped result. */}
       {shown === 'stop' && <StopForm iv={iv} onDone={reload} onCancel={() => setPanel(null)} />}

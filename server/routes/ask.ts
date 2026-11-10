@@ -2,9 +2,11 @@
 // fill (FR-02), whose description is used once and never stored, and whether the AI is paused before either is tried.
 import { Router, type NextFunction, type Request, type Response } from 'express'
 import rateLimit from 'express-rate-limit'
-import type { AgendaDto, AiStatusDto, AskStreamEvent, DeletedConversationDto, ReviewOutcome } from '../../shared/api'
+import type { AgendaDto, AiStatusDto, AskStreamEvent, BriefingDto, CapabilitiesDto, DeletedConversationDto, ReviewOutcome } from '../../shared/api'
+import { quarterById } from '../../shared/calendar'
 import { requireRole } from '../auth'
-import { agenda } from '../analysis/briefing'
+import { agenda, annualKickoff, cameDue, checkInStarters, nextQuarterForecast, quarterResults } from '../analysis/briefing'
+import { capabilities } from '../agent/actions'
 import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
 import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, rechecked, resultChanged, retractedTurn, visibleTurn, withModes } from '../agent/history'
 import { aiDeadline } from '../agent/llm'
@@ -15,6 +17,7 @@ import { aiRateLimits, dayLimitReached } from '../ratelimit'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { changeSession, recordMetric, verdictView } from '../services/metrics'
+import { nextPreparedQuarter } from '../services/quarters'
 import { dueCheckIns, modesOf } from './read'
 import { dueBy, onAppDate } from './review'
 import { summaryDue } from './summaries'
@@ -93,13 +96,56 @@ export function askRoutes(s: Services) {
   r.get('/ask/agenda', askers, reads, async (req, res) => {
     const user = userOf(req)
     const checkIns = await dueCheckIns(s, user)
+    const engine = await s.data.engine()
+    const { teamIds } = await s.scope(user)
+    const next = await nextPreparedQuarter(s)
     const body: AgendaDto = {
-      ...agenda(await s.data.engine(), (await s.scope(user)).teamIds, user.role, checkIns.due),
+      ...agenda(engine, teamIds, user.role, checkIns.due),
       reviewQuestions: checkIns.reviewQuestions,
       answerInLoopy: checkIns.answerInLoopy,
       summary: await summaryDue(s, user),
+      // Only a quarter with a bundle can be added (Administration's Add needs it), so none prepared means nothing closes.
+      closes: nextQuarterForecast(engine, teamIds, next?.prepared ? { id: next.id, label: next.label, arrives: next.arrives } : null, checkIns.due),
     }
     res.json(body)
+  })
+
+  // The newest quarter's briefing (C2, C5, G5, F7), which the bell's notice opens after an add (F8): rules only, live
+  // from the engine with no snapshot, so no model call, spending or query-log row, and it answers while Ask is paused.
+  // Scope, role and reviewer modes come from the server; an older quarter's link says a newer briefing replaced it.
+  r.get('/ask/briefing', askers, reads, async (req, res) => {
+    const user = userOf(req)
+    const engine = await s.data.engine()
+    const { loadedThrough } = await s.data.state()
+    const quarterId = typeof req.query.quarter === 'string' ? req.query.quarter : loadedThrough
+    if (!engine.loaded.has(quarterId)) return void res.status(400).json({ error: 'Choose a quarter whose data has arrived.' })
+    const head = { quarterId, label: quarterById(quarterId)!.label }
+    if (quarterId !== loadedThrough) return void res.json({ ...head, replaced: true, results: [], due: [], reviewQuestions: [], answerInLoopy: false, summary: null, kickoff: null } satisfies BriefingDto)
+    const { teamIds } = await s.scope(user)
+    const checkIns = await dueCheckIns(s, user)
+    const loggable = new Set((await s.db.menuOption.findMany({ where: { status: 'Active' }, select: { type: true } })).map((m) => m.type))
+    const summary = await summaryDue(s, user)
+    const body: BriefingDto = {
+      ...head,
+      replaced: false,
+      results: quarterResults(engine, teamIds, quarterId, await modesOf(s), user.role, loggable),
+      due: cameDue(engine, quarterId, checkIns.due),
+      reviewQuestions: checkIns.reviewQuestions,
+      answerInLoopy: checkIns.answerInLoopy,
+      summary: summary && { ...summary, request: { kind: 'summary.request', input: { quarterId } } },
+      kickoff: annualKickoff(engine, teamIds, user.role, quarterId),
+    }
+    res.json(body)
+  })
+
+  // What the active role may ask Loopy to change, from the table Confirm enforces, and, for managers, who answer check-ins
+  // in Loopy (Q15b), up to three starters the fixed rules read (N3 a).
+  r.get('/ask/capabilities', askers, reads, async (req, res) => {
+    const user = userOf(req)
+    const engine = await s.data.engine()
+    const menu = (await s.db.menuOption.findMany({ select: { type: true } })).map((m) => m.type)
+    const starters = user.role === 'manager' ? checkInStarters(engine, agenda(engine, (await s.scope(user)).teamIds, user.role, []).attention, menu) : []
+    res.json({ actions: capabilities(user.role, await modesOf(s)), starters } satisfies CapabilitiesDto)
   })
 
   // The asker's earlier conversations, newest first, counting only the turns the active role may see (PRD Section 4) and

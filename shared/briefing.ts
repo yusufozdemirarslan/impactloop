@@ -1,6 +1,7 @@
-// Rules-only Loopy's own sentences (F7, C1, A5): built by code from the engine's results, never by the model, and
-// checked against the banned causal phrases in tests/unit/briefing.test.ts, since the content check reads only src/.
+// Rules-only Loopy's own sentences (F7, C1, A5, C2, C5, C6, N1, N3): built by code from the engine's results, never by the
+// model, and checked against the banned causal phrases in tests/unit/briefing.test.ts, since the content check reads only src/.
 import type { CheckInRowDto } from './api'
+import { LOCK_DAYS, LOG_CAUTION_DAYS, LOG_LIMIT_DAYS } from './domain'
 
 /** The agenda's order of due check-ins (C1, S4-2): overdue first, then by team name and due date; the server and Loopy share it. */
 export const byAgendaDue = (a: CheckInRowDto, b: CheckInRowDto) =>
@@ -14,3 +15,50 @@ export const summaryMissingText = (quarter: string) => `No leadership summary fo
 
 /** On a reopened answer whose result card no longer matches the rules' current result (A5), as the ended-mode notes say it (D177). */
 export const RESULT_CHANGED_NOTE = 'The result has changed since this answer was given. Ask again for the current result.'
+
+/** The bell's notice for HR business partners and managers after a quarter add (C2, F8); it names no result. */
+export const briefingNotice = (quarter: string) => `Your ${quarter} briefing is ready in Loopy.`
+
+/** The quarter briefing (C2): its heading, a heading for each kind of item, and an older link's line. */
+export const BRIEFING_TEXT = {
+  heading: (quarter: string) => `Since ${quarter} arrived`,
+  final: 'Now final',
+  reached: 'Reached the earliest verdict date',
+  unknown: 'Completion became unknown',
+  due: (quarter: string) => `Came due with ${quarter}`,
+  none: 'Nothing new on your teams with this quarter.',
+  replaced: 'A newer briefing replaced this one.',
+}
+
+/** The State of the Team season kickoff (C5), when the newest quarter is an annual survey: the rules, never a suggestion. */
+export const KICKOFF_TEXT = {
+  arrived: (survey: string) => `The ${survey} annual survey results are in.`,
+  rule: `Logged more than ${LOG_CAUTION_DAYS} days after the start, a verdict's confidence is one level lower; more than ${LOG_LIMIT_DAYS} days after, no verdict is possible.`,
+  logged: (logged: number, teams: number, survey: string) => `Teams logged since the ${survey} survey: ${logged} of ${teams} so far`,
+  teamResults: (team: string) => `${team} results`,
+  logFor: (team: string) => `Log intervention for ${team}`,
+}
+
+/** What closes at the next quarter add (C6): facts as of today only, never a predicted result. */
+export const CLOSES_TEXT = {
+  heading: (quarter: string, arrives: string) => `Before ${quarter} arrives (${arrives})`,
+  checkIn: (entry: string, team: string, due: string) => `${entry} on ${team}, due ${due}: on time if recorded now, marked late if recorded after the add.`,
+  ending: (entry: string, team: string, id: string, quarter: string) => `${entry} on ${team} (${id}): its fourth after quarter arrives with ${quarter}, so its check-ins end and it can no longer be stopped.`,
+  undo: 'Answers recorded today can be undone until the add.',
+  lock: `Entries logged in the last ${LOCK_DAYS} days: a corrected start date, focus item or outcome changes what is assessed only until the add.`,
+  none: 'No prepared quarter is left to add.',
+}
+
+/** N1: a typed check-in whose entry has no check-in open to record now. */
+export const noCheckInText = (entry: string, team: string) => `No check-in of ${entry} on ${team} can be recorded now.`
+
+/** N3 (a): a starter that names one due check-in, worded so the fixed rules read it (server/agent/readRequest.ts). */
+export const checkInStarter = (entry: string, team: string) => `Record the check-in for ${entry} on ${team}`
+
+/** N3 (a): what the role may do through Loopy, from the registry the server enforces. */
+export const capabilityText = (actions: string[]) =>
+  `For your teams I can ${actions.length > 1 ? `${actions.slice(0, -1).join(', ')} and ${actions.at(-1)}` : (actions[0] ?? 'answer questions')}${actions.length ? ', and I answer questions about results' : ' about results'}. Fixed rules produce every number and verdict. Nothing changes until you confirm.`
+
+/** N3 (a): the few whole sentences that show the role's list on screen, with no model call and nothing stored. */
+const CAPABILITY_QUESTIONS = new Set(['what can you do', 'what can loopy do', 'what can you do for me', 'what can you help with', 'how can you help', 'how can you help me'])
+export const isCapabilityQuestion = (text: string) => CAPABILITY_QUESTIONS.has(text.toLowerCase().replace(/[?.!\s]+$/, '').replace(/\s+/g, ' ').trim())

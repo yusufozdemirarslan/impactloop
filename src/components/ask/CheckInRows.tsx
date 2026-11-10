@@ -35,6 +35,8 @@ const sameEntry =
 
 /** The slots of the agenda's rows (C1): an id no answer has, so its cards and notes stay its own. */
 export const AGENDA_ROWS = -1
+/** The slots of the quarter briefing's rows (C2), as the agenda's. Loopy's local turns number their own below both. */
+export const BRIEFING_ROWS = -2
 const everyRow: RowMatch = () => true
 
 interface RowsValue {
@@ -156,11 +158,14 @@ function TapRefusal({ refusal, title, form, onRetry, onAgain }: { refusal: Refus
   )
 }
 
-/** `v`: an answer card's own rows, with "Ask again" once one is recorded; none: every due row, as the agenda shows them (C1). */
-export function InlineCheckIns({ v, answerId, question }: { v?: AnswerVerdict; answerId: number; question?: string }) {
+/**
+ * `v`: an answer card's own rows, with "Ask again" once one is recorded; `ids`: those rows only, as the briefing (C2) and a
+ * typed check-in (N1) name them; neither: every due row, as the agenda shows them (C1).
+ */
+export function InlineCheckIns({ v, ids, answerId, question, noteOf }: { v?: AnswerVerdict; ids?: number[]; answerId: number; question?: string; noteOf?: (row: CheckInRowDto) => string }) {
   const c = useContext(Ctx)
   const place = useRef<HTMLDivElement>(null)
-  const match = v ? sameEntry(v) : everyRow
+  const match: RowMatch = v ? sameEntry(v) : ids ? (r) => ids.includes(r.id) : everyRow
   const count = c ? c.rowsFor(match, answerId).length : 0
   // A row that leaves the list with focus in it (recorded elsewhere) hands focus to this block, not the page.
   const lastCount = useRef(count)
@@ -202,6 +207,7 @@ export function InlineCheckIns({ v, answerId, question }: { v?: AnswerVerdict; a
                   currentDate={c.data.currentDate}
                   sending={slot?.tapped}
                   highlighted={false}
+                  note={noteOf?.(row)}
                   onRecord={(r) => c.tap(row, r, answerId)}
                   card={
                     slot?.action ? (

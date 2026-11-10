@@ -360,6 +360,12 @@ export function ProposalCard({
         </ul>
       )}
       {!pending && (action.status === 'done' && saved ? <LogReceipt ref={ending} action={action} saved={saved} /> : <Ended ref={ending} status={action.status} message={message} />)}
+      {/* G5: the requested draft waits on the Leadership summary page, where its editing and approval stay. */}
+      {action.kind === 'summary.request' && action.status === 'done' && form && (
+        <TextLink to={form} className={LINK_TARGET}>
+          Open the draft
+        </TextLink>
+      )}
       {refusal && <CardAlert ref={alertBox} refusal={refusal} form={form} formState={formState} entry={saved?.created[0]?.id} title={title} onRetry={() => void run(lastAct.current)} onAgain={onDismiss && (() => onDismiss(false))} />}
       {pending && (
         <div className="mt-3 flex flex-wrap items-center gap-3">

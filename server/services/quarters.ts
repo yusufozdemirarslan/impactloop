@@ -3,6 +3,7 @@
 // data, the registers and the reviewer modes, removes conversations, and keeps accounts, test reports and audit logs.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { briefingNotice } from '../../shared/briefing'
 import { quarterById } from '../../shared/calendar'
 import { RULE_VERSION } from '../../shared/domain'
 import { parseCsv } from '../data/csv'
@@ -127,16 +128,20 @@ export async function addNextQuarter(s: Services, userId: number, dirOverride?: 
     throw e
   }
   await s.notifyEveryone('quarter', `${q.label} results arrived. Every intervention was reassessed; check-ins due now count as on time if recorded before the next quarter is added.`)
+  // The clock moves only here and at a reset, so the briefing needs no scheduled job (F8): one notice per account that
+  // asks Loopy, the all-roles account (D35) once, opening the quarter's briefing, which is read live from the rules (C2).
+  await s.notify([...new Set([...(await s.roleHolders('hrbp')), ...(await s.roleHolders('manager'))])], 'briefing', briefingNotice(q.label), `/ask?briefing=${next.id}`)
   await s.audit(userId, 'add quarter', next.id)
   return { ok: true as const, quarter: next.id, label: q.label, currentDate: q.arrives, checks: results }
 }
 
 /**
- * The notices about what a reset removes: added quarters, interventions logged since, approved leadership summaries, and
- * Ask answers with their flags and reviews. They go with it, so no bell keeps a quarter's arrival dated after the restored
- * current date, a logged entry whose id a new entry takes again (B19), or a link to a conversation that is gone.
+ * The notices about what a reset removes: added quarters and their briefings (C2), interventions logged since, approved
+ * leadership summaries, and Ask answers with their flags and reviews. They go with it, so no bell keeps a quarter's
+ * arrival dated after the restored current date, a logged entry whose id a new entry takes again (B19), or a link to a
+ * conversation that is gone.
  */
-export const RESET_REMOVES = ['quarter', 'logged', 'summary', 'review', 'flag'] as const satisfies readonly NoticeKind[]
+export const RESET_REMOVES = ['quarter', 'logged', 'summary', 'review', 'flag', 'briefing'] as const satisfies readonly NoticeKind[]
 
 /**
  * Restores the original data, with the example leadership summary where the seed profile has it (R-08; SEED_PROFILE,

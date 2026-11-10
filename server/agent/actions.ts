@@ -2,6 +2,7 @@
 // write stays in the service the page's own route uses. How a card is stored and confirmed is in pending.ts.
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { quarterById } from '../../shared/calendar'
 import { formatLongDate } from '../../shared/dates'
 import { CHECK_IN_RESPONSES, LOCK_DAYS, measureName, NAME_REFUSALS, type Role } from '../../shared/domain'
 import type { ActionPreview, FieldSource, LogFormState } from '../../shared/api'
@@ -10,8 +11,9 @@ import type { Services } from '../services'
 import type { MetricDetail } from '../services/metrics'
 import type { MetricEvent } from '../../shared/metrics'
 import { planned, refuse, type Planned, type Refused } from '../routes/read'
-import { peoplePatterns } from '../routes/summaries'
+import { peoplePatterns, requestSummary, requestSummaryCounted } from '../routes/summaries'
 import { duplicateTeams, logIntervention, logSchema, previewLog, recordCheckIn, removeLoggedIntervention, undoCheckIn } from '../routes/write'
+import { ACTION_TEXT } from './pending'
 
 type Committed = (undo: unknown) => Promise<void>
 type Done = { ok: true; status: number; body: { message?: string } & Record<string, unknown>; undo?: unknown }
@@ -23,8 +25,10 @@ export interface ActionKind {
   roles: readonly Role[]
   /** F4's tier: 'confirm' is shown on a card and runs only on Confirm. */
   tier: 'confirm'
-  /** F4: what each reviewer mode does to this kind. */
-  whenModes: 'unchanged'
+  /** F4: what each reviewer mode does to this kind: 'waits' while verdicts are paused, as summaries do (FR-24). */
+  whenModes: 'unchanged' | 'waits'
+  /** What the kind lets the role do, as Loopy lists it (N3 a); a kind without it is not listed. */
+  does?: string
   /** May be created by a rules-built tap (POST /api/ask/actions); never from model text. */
   fromTap: boolean
   input: z.ZodType
@@ -63,6 +67,8 @@ export function logFormLink(p: Partial<LogInput>): { form: string; formState: Lo
 
 /** How a card says a field was not in the asker's words (B1: "Defaults are labeled"). */
 const DEFAULTED: Record<string, string> = { menu: ' (menu default)', default: ' (default)' }
+/** A summary card's note (G5): the page's own rules, said before Confirm. */
+export const SUMMARY_NOTE = 'Its wording is drafted with AI and checked; its figures come from the rules. Editing and approval stay on the Leadership summary page.'
 /** The Log form's own sentence (LogInterventionPage). */
 const LOCK_NOTE = `After ${LOCK_DAYS} days, changes to the start date, focus item, or outcome no longer alter what is assessed.`
 
@@ -73,6 +79,7 @@ export const ACTIONS = new Map<string, ActionKind>([
       roles: ['hrbp', 'manager'],
       tier: 'confirm',
       whenModes: 'unchanged',
+      does: 'record check-ins',
       fromTap: true,
       input: z.object({ checkInId: z.number().int(), response: z.enum(CHECK_IN_RESPONSES) }).strict(),
       validate: (s, user, p) => recordCheckIn(s, user, p.checkInId, { response: p.response }, { dryRun: true }) as Promise<Refused | Planned>,
@@ -94,6 +101,7 @@ export const ACTIONS = new Map<string, ActionKind>([
       roles: ['hrbp', 'manager'],
       tier: 'confirm',
       whenModes: 'unchanged',
+      does: 'prepare log entries for you to check',
       fromTap: true,
       input: logSchema,
       validate: async (s, user, p: LogPayload) => {
@@ -154,4 +162,33 @@ export const ACTIONS = new Map<string, ActionKind>([
       receipt: (body) => ({ created: body.created, reason: body.reason }),
     },
   ],
+  [
+    // G5: a quarter's leadership summary, as the page's Request summary makes it (POST /summaries), offered by the quarter
+    // briefing. Its wording is an AI request: Confirm counts it on the account's shared AI limits and keeps the model call
+    // inside the request deadline; over a limit, or when the model fails, the rule-based wording, as on the page. No Undo.
+    'summary.request',
+    {
+      roles: ['hrbp'],
+      tier: 'confirm',
+      whenModes: 'waits',
+      does: 'request leadership summaries',
+      fromTap: true,
+      input: z.object({ quarterId: z.string() }).strict(),
+      validate: async (s, user, p) => {
+        const plan = (await requestSummary(s, user, p, false, { dryRun: true })) as Refused | Planned
+        if (!plan.ok) return plan
+        const { quarterId, units } = plan.plan.after as { quarterId: string; units: string[] }
+        return planned({}, { quarterId, units }, { target: `summary:${quarterId}`, teams: [], title: `Leadership summary for ${quarterById(quarterId)!.label}`, form: '/summary', notes: [SUMMARY_NOTE, ACTION_TEXT.noUndo] })
+      },
+      preview: (plan) => {
+        const a = plan.plan.after as { quarterId: string; units: string[] }
+        return { title: plan.about!.title, question: 'Request this leadership summary?', form: plan.about!.form!, rows: [{ label: 'Quarter', before: null, after: quarterById(a.quarterId)!.label }, { label: 'Units', before: null, after: a.units.join(', ') }], notes: plan.about!.notes! }
+      },
+      execute: (s, user, p, { committed, epoch }) => requestSummaryCounted(s, user, p, { committed, epoch }),
+      nextStep: 'Open Leadership summary to request it there.',
+    },
+  ],
 ])
+
+/** The changes the role may ask Loopy for now, from the table Confirm enforces (N3 a): a kind that waits drops out while verdicts are paused. */
+export const capabilities = (role: Role, modes: { pauseVerdicts: boolean }) => [...ACTIONS.values()].flatMap((k) => (k.does && k.roles.includes(role) && !(k.whenModes === 'waits' && modes.pauseVerdicts) ? [k.does] : []))

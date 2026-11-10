@@ -118,6 +118,22 @@ export function aiRateLimits(db: Db, cfg: Config, mode: 'refuse' | 'fallback' = 
 
 const userKey = (userId: number) => `user-${userId}`
 
+/**
+ * Counts one AI request on the account's two shared counts outside a route's limiters, as a Loopy card's Confirm makes
+ * one (contract section A: a summary request), with aiRateLimits' own rule: true when it passes either limit, so the
+ * caller goes on without a model call, as the 'fallback' mode does.
+ */
+export async function aiLimitPassed(db: Db, cfg: Config, userId: number) {
+  const over = await Promise.all(
+    ([['ai-minute', 60_000, cfg.aiRateLimitPerMinute], ['ai-day', 24 * 3_600_000, cfg.aiRateLimitPerDay]] as const).map(async ([prefix, windowMs, limit]) => {
+      const store = new DbRateLimitStore(db, prefix)
+      store.init({ windowMs } as Options)
+      return (await store.increment(userKey(userId))).totalHits > limit
+    }),
+  )
+  return over.some(Boolean)
+}
+
 /** Whether this account has used its AI requests for the day, read from the day's stored count without counting one (N2). */
 export async function dayLimitReached(db: Db, cfg: Config, userId: number) {
   return ((await new DbRateLimitStore(db, 'ai-day').get(userKey(userId)))?.totalHits ?? 0) >= cfg.aiRateLimitPerDay

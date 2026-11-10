@@ -1,7 +1,8 @@
 // Response shapes of the JSON API, shared by the server and the front end.
 import type { dashboard, leaderDashboard, PlaybookCell, SummaryFacts, teamResults } from '../server/analysis/reports'
 import type { AiPauseReason } from './ai'
-import type { CheckInResponse, FunctionName, ItemId, OutcomeDef, Role } from './domain'
+import type { CheckInResponse, Confidence, FunctionName, ItemId, OutcomeDef, Role, Tier, VerdictLabel } from './domain'
+import type { NextStepLink } from './links'
 import type { Device, FirstRunStep, WorkRole } from './metrics'
 import type { Assessment, CheckInDto, InterventionChart, InterventionSummary, SessionUser, TeamSummary, TrendPoint } from './types'
 
@@ -259,6 +260,71 @@ export interface AgendaDto {
   logging: { text: string; link: string } | null
   /** HR business partners: the newest quarter has no leadership summary of theirs yet, unless reviewers pause verdicts. */
   summary: { text: string; link: string } | null
+  /** What the next quarter add closes (C6). */
+  closes: ClosesDto
+}
+
+/**
+ * C6: what the asker can still do today and loses when the next prepared quarter is added, as of today; `next` is null
+ * when no prepared quarter is left. Items by date, then team name: due check-ins on time only until the add, then entries
+ * whose fourth after quarter arrives with it. Notes: answers recorded today (undoable until the add) and entries whose
+ * corrections count only until the add (LOCK_DAYS).
+ */
+export interface ClosesDto {
+  next: { id: string; label: string; arrives: string } | null
+  items: { date: string; text: string; link: string }[]
+  notes: string[]
+}
+
+/** One result the newest quarter moved on the asker's teams (C2), after the reviewer modes, with its next step's links (A2). */
+export interface BriefingResult {
+  /** final: its fourth after quarter arrived; reached: its earliest verdict date came; unknown: this quarter's missing check-in left completion unknown. */
+  why: 'final' | 'reached' | 'unknown'
+  interventionId: string
+  typeLabel: string
+  teamId: string
+  teamName: string
+  stateLabel: string
+  label: VerdictLabel | null
+  tier: Tier
+  confidence: Confidence | null
+  nextStep: string
+  links: NextStepLink[]
+}
+
+/** C5: links and the rules' sentences when the newest quarter is an annual survey; a count for HR business partners, never a list of teams. */
+export interface KickoffDto {
+  text: string
+  /** Team results (each of a manager's teams, or the Team results page) and the Playbook. */
+  links: { text: string; to: string }[]
+  rule: string
+  logged: string
+  /** A manager's Log links, each with only its team; HR business partners get the intervention dashboard. */
+  logLinks: { text: string; to: string }[]
+}
+
+/**
+ * GET /api/ask/briefing?quarter= (C2, C5, G5, F7): what the newest quarter brought for the asker's teams, built by rules
+ * from the engine with no model call: results by kind in team-name order, check-ins that came due with it, a missing
+ * summary to request (HR business partners), and the season kickoff. An older loaded quarter is `replaced`, with nothing listed.
+ */
+export interface BriefingDto {
+  quarterId: string
+  label: string
+  replaced: boolean
+  results: BriefingResult[]
+  due: CheckInRowDto[]
+  reviewQuestions: string[]
+  answerInLoopy: boolean
+  /** G5: a tap posts `request` to POST /api/ask/actions, making a card that only Confirm runs. */
+  summary: { text: string; link: string; request: { kind: 'summary.request'; input: { quarterId: string } } } | null
+  kickoff: KickoffDto | null
+}
+
+/** GET /api/ask/capabilities (N3 a): the active role's Loopy actions from the registry the server enforces, and starters the fixed rules read. */
+export interface CapabilitiesDto {
+  actions: string[]
+  starters: string[]
 }
 
 /** Whether the AI is paused, and why, as far as the server knows without calling the model (B17); nothing else. */
@@ -401,6 +467,12 @@ export type LogRequestDto =
   | { kind: 'card'; action: PendingActionDto; note: string; readBy: LogReadBy; datePhrase?: string }
   | { kind: 'cards'; items: LogRequestItem[]; note: string; readBy: LogReadBy; datePhrase?: string }
   | { kind: 'clarify'; question: string; choices: { startDate: string; label: string }[]; pick: string; note: string; readBy: LogReadBy }
+  /**
+   * N1: a check-in typed plainly opens only that check-in's row (`row`, with FR-03's questions and three equal answers),
+   * or says why none can be recorded now (`text`); nothing is recorded until a tapped answer's card is confirmed. Q15b:
+   * `answerInLoopy` false gives the Check-ins `link` instead of the answers.
+   */
+  | { kind: 'checkin'; readBy: 'rules'; row: CheckInRowDto | null; text: string | null; reviewQuestions: string[]; answerInLoopy: boolean; link: string; note: string }
 export type LogReadBy = 'rules' | 'fill'
 /** One intervention of a sentence that names several (B2): its card, or why it has none, under `title`, the intervention it was for (never an "Other" name). */
 export type LogRequestItem = { kind: 'card'; action: PendingActionDto } | { kind: 'refused'; title?: string; error: string; code?: string; interventionId?: string; form: string; formState: LogFormState }

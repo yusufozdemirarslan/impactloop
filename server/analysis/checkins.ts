@@ -9,7 +9,7 @@ import { CURRENT_DATE, PREPARED_QUARTERS } from '../data/generator'
 let clock: string[] | null = null
 
 /** The synthetic clock: the starting date, then each prepared quarter's arrival. */
-function clockDates() {
+export function clockDates() {
   clock ??= [CURRENT_DATE, ...PREPARED_QUARTERS.map((q) => quarterById(q)!.arrives)]
   return clock
 }

@@ -16,8 +16,8 @@ const MIN_CALL_MS = 5_000
 export function aiDeadline(ms: number): RequestHandler {
   return (_req, _res, next) => (ms > 0 ? deadlines.run(Date.now() + ms, next) : next())
 }
-/** Runs fn with a deadline `ms` from now, as aiDeadline does for a request. */
-export const withAiDeadline = <T>(ms: number, fn: () => Promise<T>) => deadlines.run(Date.now() + ms, fn)
+/** Runs fn with a deadline `ms` from now, as aiDeadline does for a request (none for 0, as there). */
+export const withAiDeadline = <T>(ms: number, fn: () => Promise<T>) => (ms > 0 ? deadlines.run(Date.now() + ms, fn) : fn())
 const timeLeft = () => {
   const deadline = deadlines.getStore()
   return deadline === undefined ? Infinity : deadline - Date.now()

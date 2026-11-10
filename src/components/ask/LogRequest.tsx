@@ -2,7 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { AlertCircle, Info, Loader2 } from 'lucide-react'
 import type { LogFormState, LogRequestDto, PendingActionDto } from '../../types'
 import { api, ApiError } from '../../lib/api'
+import { formatDate } from '../../lib/format'
 import { Button, moveFocus, TextLink } from '../ui/primitives'
+import { InlineCheckIns } from './CheckInRows'
 import { ProposalCard } from './ProposalCard'
 
 // Logging by telling Loopy (B1, F15, N1, B2). The sentence goes to POST /api/ask/log-request, which fixed rules read or,
@@ -50,7 +52,8 @@ function Refusal({ reply }: { reply: Extract<LogReply, { kind: 'refused' }> }) {
             </TextLink>
           )}
           <TextLink to={reply.form} state={reply.formState} className={LINK_TARGET}>
-            Edit in the form
+            {/* N1: a typed check-in's refusal goes to the Check-ins page, which is no form. */}
+            {reply.form.startsWith('/check-ins') ? 'Go to check-ins' : 'Edit in the form'}
           </TextLink>
         </div>
       </div>
@@ -58,8 +61,11 @@ function Refusal({ reply }: { reply: Extract<LogReply, { kind: 'refused' }> }) {
   )
 }
 
-/** Loopy's side of a logging turn. A date picked here makes the card in its place; "Same for another team" adds cards under it. */
-export function LogReplyView({ reply: first }: { reply: LogReply }) {
+/**
+ * Loopy's side of a logging turn. A date picked here makes the card in its place; "Same for another team" adds cards under
+ * it. A typed check-in (N1) opens only its row, live, whose answers make cards kept under `rowsAt` (the turn's own place).
+ */
+export function LogReplyView({ reply: first, rowsAt }: { reply: LogReply; rowsAt: number }) {
   const id = useId()
   const [reply, setReply] = useState(first)
   const [failed, setFailed] = useState<Extract<LogReply, { kind: 'refused' }> | null>(null)
@@ -124,6 +130,19 @@ export function LogReplyView({ reply: first }: { reply: LogReply }) {
         </div>
       )}
       {reply.kind === 'refused' && <Refusal reply={reply} />}
+      {/* N1: a manager answers the row here with FR-03's three equal answers (Q15b); otherwise the Check-ins page, where
+          the row is marked. Nothing is recorded until a tapped answer's card is confirmed. */}
+      {reply.kind === 'checkin' &&
+        (reply.row && reply.answerInLoopy ? (
+          <InlineCheckIns ids={[reply.row.id]} answerId={rowsAt} />
+        ) : (
+          <div className="text-sm text-ink">
+            <p>{reply.row ? `Check-in due ${formatDate(reply.row.dueDate)} for ${reply.row.intervention.typeLabel} on ${reply.row.intervention.teamName}` : reply.text}</p>
+            <TextLink to={reply.link} className={LINK_TARGET}>
+              {reply.row ? 'Open its row' : 'Go to check-ins'}
+            </TextLink>
+          </div>
+        ))}
       {reply.kind === 'card' && <ProposalCard action={reply.action} takeFocus={tapped} onMore={add} datePhrase={reply.datePhrase} />}
       {/* B2: a card or a refusal for each intervention, each card saved, cancelled and receipted on its own; a tapped date's
           first card takes focus. */}

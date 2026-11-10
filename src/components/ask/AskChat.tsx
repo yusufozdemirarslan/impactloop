@@ -1,7 +1,7 @@
 import { createContext, Fragment, memo, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { Link, useLocation } from 'react-router'
 import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, ShieldAlert, Trash2, Undo2 } from 'lucide-react'
-import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AgendaDto, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type AskProgress, type ConversationsDto, type DeletedConversationDto, type InterventionChart, type ShownAssessment } from '../../types'
+import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AgendaDto, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type AskProgress, type BriefingDto, type CapabilitiesDto, type ConversationsDto, type DeletedConversationDto, type InterventionChart, type MetaDto, type ShownAssessment } from '../../types'
 import { useAiPause } from '../../lib/aiPause'
 import { api, ApiError, apiStream, useApi } from '../../lib/api'
 import { formatDate, joinWords, plural } from '../../lib/format'
@@ -9,7 +9,9 @@ import { confirmWidgetDiscard } from '../../lib/unsaved'
 import { wholeDates } from '../../lib/wholeDates'
 import { AI_PAUSE_REASONS, ASK_PAUSED, ASK_STEPS } from '../../../shared/ai'
 import { attentionLink } from '../../../shared/attention'
-import { RESULT_CHANGED_NOTE } from '../../../shared/briefing'
+import { capabilityText, CLOSES_TEXT, isCapabilityQuestion, RESULT_CHANGED_NOTE } from '../../../shared/briefing'
+import { formatLongDate } from '../../../shared/dates'
+import { nextStepLinks, type NextStepEntry } from '../../../shared/links'
 import { useAuth } from '../layout/AuthContext'
 import { FooterContent } from '../layout/FooterContent'
 import { LoopMark } from '../layout/Logo'
@@ -20,6 +22,7 @@ import { useToast } from '../ui/Toast'
 import { CaveatsList, ConfidenceMeter, DiscussionQuestions, explanationSourceLabel, NextStepCard, RateFlag, ResultLineRow, ShowYourWork, TierBadge, VerdictBadge, VerdictCard } from '../ui/verdict'
 import { BeforeAfterChart, TrendChart, VerdictBars } from '../charts/charts'
 import { CONVERSATION_ID, QUESTION_MAX } from './address'
+import { Briefing, useSummaryTap } from './Briefing'
 import { AGENDA_ROWS, CheckInRowsProvider, InlineCheckIns, useAgendaRowCount, useCheckInRows, WithoutCheckInRows } from './CheckInRows'
 import { DESCRIBE_MIN, LogReplyView, requestLog, type LogReply } from './LogRequest'
 import { AnswerCard } from './ProposalCard'
@@ -74,11 +77,12 @@ function mergeTurns(history: AnswerDto[], local: AnswerDto[]) {
 /** The widget's views. Compact is the small window; expanded covers the page; full is the whole screen of a phone. */
 export type AskView = 'compact' | 'expanded' | 'full'
 
-/** A conversation to open, or a question to type in, from an /ask address or link (src/components/ask/address.ts). */
+/** A conversation to open, a question to type in or a quarter's briefing to show, from an /ask address or link (src/components/ask/address.ts). */
 export interface AskRequest {
   id: number
   conversation: string | null
   draft: string | null
+  briefing: string | null
 }
 
 /** What the widget asks of the conversation. */
@@ -137,6 +141,16 @@ export function AskChat({
   // C1: what needs the asker, built by rules; it loads again after a Loopy save, as the pages do (F11).
   const agenda = useApi<AgendaDto>('/ask/agenda', { recall: false, live: true })
   const conversations = useApi<ConversationsDto>('/ask/conversations', { recall: false })
+  // N3 (a): what the role may ask Loopy to change, from the table the server enforces, and a manager's starters.
+  const capabilities = useApi<CapabilitiesDto>('/ask/capabilities', { recall: false, live: true })
+  // C2: the quarter briefing the bell's notice asked for (?briefing=), shown ahead of what needs the asker, read live.
+  const [briefing, setBriefing] = useState<string | null>(request?.briefing ?? null)
+  const briefingState = useApi<BriefingDto>(briefing ? `/ask/briefing?quarter=${briefing}` : null, { recall: false, live: true })
+  const summaryTap = useSummaryTap()
+  const [showAllBriefing, setShowAllBriefing] = useState(false)
+  // The briefing comes into view once it has loaded after its notice was opened, wherever the conversation was.
+  const revealBriefing = useRef(!!request?.briefing)
+  const briefingRef = useRef<HTMLElement>(null)
   // useApi keeps the last response while the next loads, so the one on screen when another conversation opened never
   // counts again: reopening a conversation waits for its turns as they are now.
   const [superseded, setSuperseded] = useState<AskHistoryDto | undefined>(undefined)
@@ -146,8 +160,10 @@ export function AskChat({
   // back. Its turns are local, never stored: each sits after the turn that was newest when it was sent (`after`, 0 for
   // none), with a negative key of its own, and goes with the conversation on screen.
   const [logging, setLogging] = useState(false)
-  const [logTurns, setLogTurns] = useState<{ key: number; after: number; text: string; reply: LogReply }[]>([])
-  const logKeys = useRef(0)
+  // N3 (a): "What can you do?" is answered here too, as a local turn ("said") with no model call and nothing stored.
+  const [logTurns, setLogTurns] = useState<{ key: number; after: number; text: string; reply: LogReply | { kind: 'said'; text: string } }[]>([])
+  // Keys from -3 down: -1 and -2 are the agenda's and the briefing's places for check-in cards (CheckInRows).
+  const logKeys = useRef(2)
   // The answer on its way (S3): the step it has reached and, once the code check has passed, the rules-built card.
   const [pending, setPending] = useState<{ step: string; card: AnswerDto | null } | null>(null)
   // A question handed over in a link (?q=, from Home's Start here card) is typed in for the asker, never sent.
@@ -239,8 +255,10 @@ export function AskChat({
     const last = articles[articles.length - 1]
     // The message list's end: on the full screen the footer's statement follows it, ahead of the box.
     const end = listRef.current
+    // With no turn yet the conversation opens at its top; in logging mode, at its end instead, where the docked box, taller
+    // by its logging line, stands in its own place below the starters and covers none of them (S5b-17).
     if (!last || !end) {
-      scrollBoxTo(box, 0, false)
+      scrollBoxTo(box, logging ? box.scrollHeight : 0, false)
       return
     }
     if (last.getBoundingClientRect().height > box.clientHeight - form.offsetHeight - 32) reveal(last, 'start', false)
@@ -378,6 +396,18 @@ export function AskChat({
     if (busy || (deleting && confirming === current.current) || question.length < QUESTION_MIN) return
     setShortChecked(false)
     setLogging(false)
+    // N3 (a): these few whole sentences are answered on screen from the server's own table: no model call, nothing stored.
+    // Any other wording, or the table not loaded, goes to Ask as before (D173).
+    if (isCapabilityQuestion(question) && capabilities.data) {
+      const key = -++logKeys.current
+      setLogTurns((l) => [...l, { key, after: thread[thread.length - 1]?.id ?? 0, text: question, reply: { kind: 'said', text: capabilityText(capabilities.data!.actions) } }])
+      setDraft((d) => (d === question ? '' : d))
+      setError(null)
+      setPaused(null)
+      setLatestId(key)
+      onAnswer()
+      return
+    }
     setDraft(question)
     setBusy(true)
     setError(null)
@@ -451,8 +481,19 @@ export function AskChat({
     setLogging(true)
     setShortChecked(false)
     boxRef.current?.focus({ preventScroll: true })
-    showNewest()
   }
+  // Once the box has grown by its logging line, the newest turn shows above it (S5b-17). With no turn yet the conversation
+  // stays at its end while the window changes size (a change of view), never as the reader scrolls.
+  const noTurns = !thread.length && !logTurns.length && !pending
+  useLayoutEffect(() => {
+    const box = scroller.current
+    if (!logging || !box) return
+    showNewest()
+    if (!noTurns) return
+    const resized = new ResizeObserver(() => scrollBoxTo(box, box.scrollHeight, false))
+    resized.observe(box)
+    return () => resized.disconnect()
+  }, [logging, noTurns])
   const stopLogging = () => {
     setLogging(false)
     setShortChecked(false)
@@ -621,12 +662,17 @@ export function AskChat({
     if (initialId && initialId === request?.conversation) saveConversation(key, initialId)
   }, [])
 
-  // A link or address asked for a conversation or a question: open it (asking first about a typed flag reason), and type
-  // the question in.
+  // A link or address asked for a conversation, a question or a briefing: open it (asking first about a typed flag reason),
+  // type the question in, or show the briefing.
   const handled = useRef(request?.id ?? 0)
   useEffect(() => {
     if (!request || request.id === handled.current) return
     handled.current = request.id
+    if (request.briefing) {
+      revealBriefing.current = true
+      if (request.briefing === briefing) briefingState.reload()
+      else setBriefing(request.briefing)
+    }
     if (request.conversation && request.conversation !== current.current) {
       if (!confirmWidgetDiscard()) return
       openConversation(request.conversation)
@@ -636,6 +682,17 @@ export function AskChat({
       setShortChecked(false)
     }
   }, [request])
+
+  // The briefing a notice opened comes into view as it arrives, from its start (C2).
+  useEffect(() => {
+    if (!revealBriefing.current || briefingState.data?.quarterId !== briefing) return
+    revealBriefing.current = false
+    reveal(briefingRef.current, 'start', false)
+  }, [briefingState.data])
+  // A quarter no longer loaded (a reset since its notice) has no briefing to retry: the section leaves, as its notice did.
+  useEffect(() => {
+    if (briefingState.error?.status === 400) setBriefing(null)
+  }, [briefingState.error])
 
   // Each opening of the widget is a visit, as each visit to the Ask page was: what the server holds now (reviewer
   // outcomes, new suggestions, the pause) loads again, and the last question's outcome is cleared.
@@ -647,6 +704,8 @@ export function AskChat({
     suggestions.reload()
     agenda.reload()
     conversations.reload()
+    capabilities.reload()
+    if (briefing) briefingState.reload()
     const id = current.current
     if (id && opened !== id) {
       // A conversation started here has no stored turns loaded yet: load them, as reopening it would.
@@ -703,23 +762,54 @@ export function AskChat({
   const [showAllConversations, setShowAllConversations] = useState(false)
   const [agendaOpen, setAgendaOpen] = useState(true)
   const [showAllAttention, setShowAllAttention] = useState(false)
+  const [showAllCloses, setShowAllCloses] = useState(false)
   const starters = (asChat: boolean) => (
     <>
+      {briefing && (
+        <Briefing
+          quarter={briefing}
+          state={briefingState}
+          chat={asChat}
+          shown={asChat === chat}
+          showAll={showAllBriefing}
+          onShowAll={setShowAllBriefing}
+          summary={summaryTap}
+          ref={asChat === chat ? briefingRef : undefined}
+        />
+      )}
       {user.screens.includes('log') && (
         <div className={asChat ? undefined : 'mb-8'}>
           <Button variant="secondary" size="sm" onClick={startLogging} disabled={busy}>
             <Plus className="h-4 w-4" aria-hidden /> Log an intervention
           </Button>
+          {/* N3 (a): a manager's starters, in Home's order, which fixed rules read with no AI: a tap sends one to the rules'
+              reader, never to Ask, so they stay at every pause and limit. */}
+          {!!capabilities.data?.starters.length && (
+            <ul className="mt-2 divide-y divide-line">
+              {capabilities.data.starters.map((t) => (
+                <li key={t}>
+                  <button type="button" onClick={() => void describe(t)} disabled={busy} className={LIST_ROW}>
+                    <span aria-hidden className="shrink-0 border-l-3 border-line" />
+                    <span className="py-3">{t}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} chat={asChat} off={suggestionsOff} />
-      <Agenda state={agenda} chat={asChat} shown={asChat === chat} open={agendaOpen} onOpen={setAgendaOpen} showAll={showAllAttention} onShowAll={setShowAllAttention} />
+      <Agenda state={agenda} chat={asChat} shown={asChat === chat} open={agendaOpen} onOpen={setAgendaOpen} showAll={showAllAttention} onShowAll={setShowAllAttention} showAllCloses={showAllCloses} onShowAllCloses={setShowAllCloses} />
       <Conversations state={conversations} openId={conversationId} busy={busy} chat={asChat} showAll={showAllConversations} onShowAll={setShowAllConversations} deletion={deletion} />
     </>
   )
   // A1's live rows load once an answer shows a result card, or once the agenda lets a manager answer check-ins here (C1),
   // due ones or not, so the list stays live after the last one is recorded.
-  const needRows = thread.some((t) => !t.retracted && !!t.verdicts?.length) || !!agenda.data?.answerInLoopy
+  const needRows =
+    thread.some((t) => !t.retracted && !!t.verdicts?.length) ||
+    !!agenda.data?.answerInLoopy ||
+    !!briefingState.data?.answerInLoopy ||
+    logTurns.some((l) => l.reply.kind === 'checkin' && l.reply.answerInLoopy)
   // B1's local turns, each after the turn it followed; one whose turn is no longer shown goes at the end.
   const shownIds = new Set(thread.map((t) => t.id))
   const logsAfter = (after: number | 'end') =>
@@ -729,7 +819,11 @@ export function AskChat({
         <article key={l.key} ref={l.key === latestId ? latestRef : undefined} className="space-y-4 @max-[40rem]/ask:space-y-3">
           <UserBubble text={l.text} />
           <AgentBubble>
-            <LogReplyView reply={l.reply} />
+            {l.reply.kind === 'said' ? (
+              <p className="max-w-xl text-pretty text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{l.reply.text}</p>
+            ) : (
+              <LogReplyView reply={l.reply} rowsAt={l.key} />
+            )}
           </AgentBubble>
         </article>
       ))
@@ -928,6 +1022,9 @@ function NewConversation({ onClick, busy, quiet = false }: { onClick: () => void
   )
 }
 
+/** A row of Loopy's lists of things to tap: Suggested questions, and a manager's starters (N3 a). */
+const LIST_ROW = 'flex w-full gap-3 pr-3 text-left text-sm leading-snug text-ink transition-colors not-disabled:hover:bg-surface not-disabled:active:bg-surface disabled:cursor-not-allowed disabled:text-on-disabled'
+
 function Suggestions({
   state,
   asked,
@@ -965,12 +1062,7 @@ function Suggestions({
             const done = asked.has(q)
             return (
               <li key={q}>
-                <button
-                  type="button"
-                  onClick={() => onAsk(q)}
-                  disabled={busy}
-                  className="flex w-full gap-3 pr-3 text-left text-sm leading-snug text-ink transition-colors not-disabled:hover:bg-surface not-disabled:active:bg-surface disabled:cursor-not-allowed disabled:text-on-disabled"
-                >
+                <button type="button" onClick={() => onAsk(q)} disabled={busy} className={LIST_ROW}>
                   {/* Gallup's list rule instead of number badges: teal once asked in this conversation. */}
                   <span aria-hidden className={cx('shrink-0 border-l-3', done ? 'border-brand' : 'border-line')} />
                   <span className="py-3">{q}</span>
@@ -1154,6 +1246,8 @@ function Agenda({
   onOpen,
   showAll,
   onShowAll,
+  showAllCloses,
+  onShowAllCloses,
 }: {
   state: ReturnType<typeof useApi<AgendaDto>>
   chat: boolean
@@ -1162,6 +1256,8 @@ function Agenda({
   onOpen: (open: boolean) => void
   showAll: boolean
   onShowAll: (showAll: boolean) => void
+  showAllCloses: boolean
+  onShowAllCloses: (showAll: boolean) => void
 }) {
   const { user } = useAuth()
   const id = useId()
@@ -1169,7 +1265,10 @@ function Agenda({
   // A manager's rows stay while one holds a card, so recording the last due one keeps its receipt and Undo (F2, F18).
   const rowCount = useAgendaRowCount()
   const hasDue = !!d && (d.due.length > 0 || (d.answerInLoopy && rowCount > 0))
-  const items = d ? d.attention.length + d.due.length : 0
+  // C6: what the next quarter add closes, by date; with no prepared quarter left, a sentence says so.
+  const closes = d?.closes
+  const closing = !!closes && (!closes.next || closes.items.length + closes.notes.length > 0)
+  const items = d ? d.attention.length + d.due.length + d.closes.items.length : 0
   const lines = d ? [d.logging, d.summary].flatMap((l) => (l ? [l] : [])) : []
   const title = 'What needs you'
   const heading = (
@@ -1190,7 +1289,7 @@ function Agenda({
         </section>
       ) : (
         d &&
-        (items + lines.length > 0 || hasDue) && (
+        (items + lines.length > 0 || hasDue || closing) && (
           <section aria-labelledby={`${id}-title`} className={chat ? undefined : 'mt-8'}>
             <div className={cx('flex items-center justify-between gap-3', chat ? 'mb-1' : 'mb-2')}>
               {heading}
@@ -1255,6 +1354,36 @@ function Agenda({
                   ))}
                 </ul>
               )}
+              {closing &&
+                (closes!.next ? (
+                  <div>
+                    <p className="text-xs font-semibold text-muted">{CLOSES_TEXT.heading(closes!.next.label, formatLongDate(closes!.next.arrives))}</p>
+                    {closes!.items.length > 0 && (
+                      <ul className="mt-1 divide-y divide-line">
+                        {(showAllCloses ? closes!.items : closes!.items.slice(0, AGENDA_LIMIT)).map((c) => (
+                          <li key={c.text}>
+                            <Link to={c.link} className="block border-l-3 border-line px-3 py-2.5 text-sm leading-snug text-ink no-underline transition-colors hover:bg-surface hover:no-underline active:bg-surface">
+                              {wholeDates(c.text)}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {closes!.items.length > AGENDA_LIMIT && (
+                      <Button variant="ghost" size="sm" className="mt-1" onClick={() => onShowAllCloses(!showAllCloses)} aria-expanded={showAllCloses}>
+                        {showAllCloses ? 'Show fewer' : `Show ${closes!.items.length - AGENDA_LIMIT} more`}
+                        <ChevronDown className={showAllCloses ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
+                      </Button>
+                    )}
+                    {closes!.notes.map((n) => (
+                      <p key={n} className="mt-2 text-sm leading-snug text-ink-soft">
+                        {n}
+                      </p>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-ink-soft">{CLOSES_TEXT.none}</p>
+                ))}
               <Chip tone="neutral">Synthetic data</Chip>
             </div>
           </section>
@@ -1521,6 +1650,14 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
       body: <InlineCheckIns v={v} answerId={answer.id} question={answer.question} />,
     })
 
+  // A2: the next step's own links, picked by code from the card's own fields after the reviewer modes, never from the model
+  // or the next-step text. A manager who answers check-ins here gets A1's rows instead of Record check-ins, and the link
+  // shows only while rows may be due (D178): as they load, or once one is.
+  const entry = entryOf(v, a, meta)
+  const links = nextStepLinks(a, entry, { role: user.role, canLog: user.screens.includes('log') && (entry.type === 'Other' || meta.menu.some((m) => m.type === entry.type && m.status === 'Active')), teams: meta.teams.length }).filter((l) =>
+    l.kind === 'checkins' ? !answerHere && (!checkIns || checkIns.rows.length > 0) : !!(entry.focusItem && entry.outcome && entry.teamFunction),
+  )
+
   // A5: on a reopened answer, a card whose rules-based result has moved on since says so first, with Ask again.
   const askAgain = useContext(AskAgain)
   const changed = !!answer.resultChanged?.includes(v.interventionId)
@@ -1598,7 +1735,20 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
           </section>
         )
       )}
-      <NextStepCard a={a} />
+      <NextStepCard
+        a={a}
+        action={
+          links.length > 0 && (
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
+              {links.map((l) => (
+                <TextLink key={l.kind} to={l.to} state={l.state} className="text-balance">
+                  {l.text}
+                </TextLink>
+              ))}
+            </div>
+          )
+        }
+      />
       {details.length > 0 && (
         <div className="border-y border-line">
           {details.map((d) => (
@@ -1611,11 +1761,27 @@ function VerdictBlock({ v, answer, single = false }: { v: AnswerVerdict; answer:
       {answerHere && descriptive && <InlineCheckIns v={v} answerId={answer.id} question={answer.question} />}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <TextLink to={`/interventions/${v.interventionId}`}>Open intervention</TextLink>
-        {/* No promise to record once check-ins end (D178): the link follows the same open rows, and stands while they load. */}
-        {a.state === 'completion-unknown' && user.screens.includes('checkins') && !answerHere && (!checkIns || checkIns.rows.length > 0) && <TextLink to={`/check-ins?intervention=${v.interventionId}`}>Record check-ins</TextLink>}
       </div>
     </section>
   )
+}
+
+/**
+ * A2: the entry as its card carries it: its type (an "Other" entry's name follows "Other: " in its label, as the engine
+ * writes it), the result's focus item and outcome lines, its team's function, and whether its check-ins are open (active,
+ * before its final verdict date). A field the card lacks stays empty, and no link is built from it.
+ */
+function entryOf(v: AnswerVerdict, a: ShownAssessment, meta: MetaDto): NextStepEntry {
+  const other = v.typeLabel.startsWith('Other: ')
+  return {
+    id: v.interventionId,
+    type: other ? 'Other' : v.typeLabel,
+    otherName: other ? v.typeLabel.slice('Other: '.length) : null,
+    focusItem: a.lines.find((l) => l.role === 'Focus item')?.measure ?? '',
+    outcome: a.lines.find((l) => l.role === 'Intended outcome')?.measure ?? '',
+    teamFunction: meta.teams.find((t) => t.id === v.teamId)?.function ?? ('' as NextStepEntry['teamFunction']),
+    open: v.status === 'Active' && !(a.finalVerdictDate && a.finalVerdictDate <= meta.currentDate),
+  }
 }
 
 /**

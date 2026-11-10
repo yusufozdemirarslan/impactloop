@@ -16,10 +16,10 @@ import { requireRole, type AuthUser } from '../auth'
 import { readSummaryFacts, storeSummaryFacts, summaryFacts, type SummaryFacts } from '../analysis/reports'
 import { overstates, teamsNamed, withoutDays } from '../agent/check'
 import { PAUSED_SUMMARY_NOTE } from '../agent/history'
-import { aiDeadline } from '../agent/llm'
+import { aiDeadline, withAiDeadline } from '../agent/llm'
 import { STORED_TEXT_RULE } from '../agent/prompt'
 import { TEAMS } from '../data/org'
-import { aiLimited, aiRateLimits } from '../ratelimit'
+import { aiLimited, aiLimitPassed, aiRateLimits } from '../ratelimit'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { appNow, onAppDate } from '../services/clock'
@@ -281,6 +281,16 @@ export async function requestSummary(s: Services, user: AuthUser, input: unknown
   await opts.committed?.(null)
   await s.audit(user.id, 'request leadership summary', String(x.id), { quarterId })
   return { ok: true as const, status: 201, body: view(x), undo: null }
+}
+
+/**
+ * A summary requested from a Loopy card's Confirm (G5): its AI request counts on the account's shared limits as the
+ * route's limiters count it, a request over either gets the rule-based wording with no model call, and the model call
+ * keeps to the request deadline (contract section A).
+ */
+export async function requestSummaryCounted(s: Services, user: AuthUser, input: unknown, opts: WriteOpts<null>) {
+  const useAi = s.llm.available() && !(await aiLimitPassed(s.db, s.cfg, user.id))
+  return withAiDeadline(s.cfg.aiRequestDeadlineMs, () => requestSummary(s, user, input, useAi, opts))
 }
 
 type SummaryEditUndo = { id: number; input: { wording: Wording }; from: { wording: string } }

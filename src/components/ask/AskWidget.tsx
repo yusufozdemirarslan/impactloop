@@ -250,7 +250,7 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
   })
 
   const nextRequest = (address: AskAddress | null): AskRequest | null => {
-    if (!address || (!address.conversation && address.draft === null)) return null
+    if (!address || (!address.conversation && address.draft === null && !address.briefing)) return null
     requests.current += 1
     return { id: requests.current, ...address }
   }

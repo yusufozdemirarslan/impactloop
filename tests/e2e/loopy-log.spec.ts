@@ -115,33 +115,39 @@ function countModelCalls(page: Page) {
  * axe on `include` at a computer's and a phone's width, opening Loopy again where a width change closed it. For a page, the
  * sticky header and the closed Loopy launcher stand aside meanwhile, as in rules-loopy.spec.ts: they float over whatever the
  * scroll has put under them. Colors are read at rest: transitions take no time (base.css under reduced motion), so a
- * button a width change has just put under the pointer is never read halfway through its hover. `undock`, for one scan
- * only (OWNER REVIEW, decisions.md S5b-17): Loopy's docked question box sits in the flow meanwhile, still read with the rest.
+ * button a width change has just put under the pointer is never read halfway through its hover.
  */
-async function axeAtBothSizes(page: Page, include = '[role="dialog"]', undock = false) {
+async function axeAtBothSizes(page: Page, include = '[role="dialog"]') {
   const dialog = include === '[role="dialog"]'
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const aside = (hidden: boolean) =>
     page.evaluate((hidden) => {
       for (const el of document.querySelectorAll<HTMLElement>('div.sticky.top-0.z-30, button[title="Open Loopy"]')) el.style.visibility = hidden ? 'hidden' : ''
     }, hidden)
-  const docked = (on: boolean) =>
-    page.evaluate((on) => {
-      for (const el of document.querySelectorAll<HTMLElement>('[role="dialog"] form.sticky')) el.style.position = on ? '' : 'static'
-    }, on)
   for (const size of SIZES) {
     await page.setViewportSize(size)
     if (dialog) await openLoopy(page)
     else await aside(true)
-    if (undock) await docked(false)
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
     const found = (await new AxeBuilder({ page }).include(include).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations
     if (!dialog) await aside(false)
-    if (undock) await docked(true)
     expect(found.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), `${include} at ${size.width} px`).toEqual([])
   }
   await page.setViewportSize(SIZES[0])
 }
+
+/** The controls in Loopy that its docked question box covers, wholly or in part, at the place the conversation is shown. */
+const underTheBox = (page: Page) =>
+  page.evaluate(() => {
+    const box = document.querySelector('[role="dialog"] form:has(#ask-question)')!.getBoundingClientRect()
+    return [...document.querySelectorAll<HTMLElement>('[role="dialog"] :is(a[href], button, summary, [tabindex="0"])')]
+      .filter((el) => !el.closest('form') && el.checkVisibility())
+      .filter((el) => {
+        const r = el.getBoundingClientRect()
+        return r.height > 0 && r.bottom > box.top && r.top < box.bottom
+      })
+      .map((el) => el.getAttribute('aria-label') ?? el.textContent?.trim() ?? el.tagName)
+  })
 
 // The labels "(default)" and "(menu default)" come from the server's gate with the row's text, which the card shows as it
 // is: tests/integration/log-request.test.ts pins them, since a card made here comes from a tap, which labels nothing.
@@ -153,9 +159,16 @@ test('Log an intervention takes descriptions; one becomes a card with every fiel
   await widget(page).getByRole('button', { name: 'Log an intervention', exact: true }).first().click()
   await expect(widget(page).getByText('Logging an intervention.', { exact: false })).toBeVisible()
   await expect(widget(page).getByLabel('Your description', { exact: true })).toHaveAttribute('placeholder', 'The team, the intervention and its start')
-  // At the conversation's top in logging mode, the docked box covers all but 2 px of the "What needs you" toggle at 390 px,
-  // by chance of the greeting's length (N3): this scan alone reads the box in the flow (OWNER REVIEW, S5b-17).
-  await axeAtBothSizes(page, '[role="dialog"]', true)
+  // Logging mode with no turn yet shows the conversation's end, where the docked box covers nothing (S5b-17), whatever the
+  // greeting's length, and keeps that place through a change of window size.
+  await axeAtBothSizes(page)
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    await openLoopy(page)
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    expect(await underTheBox(page), `covered at ${size.width} px`).toEqual([])
+  }
+  await page.setViewportSize(SIZES[0])
   // A description too short to fill anything is said under the box, and nothing is sent.
   await widget(page).getByLabel('Your description', { exact: true }).fill('Team G')
   await widget(page).getByRole('button', { name: 'Send', exact: true }).click()

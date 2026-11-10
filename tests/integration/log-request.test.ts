@@ -4,9 +4,10 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { FILL_PAUSED } from '../../shared/ai'
 import { formatLongDate } from '../../shared/dates'
-import { BANNED_PHRASES, NAME_REFUSALS } from '../../shared/domain'
+import { BANNED_PHRASES, MENU_TYPES, NAME_REFUSALS, REVIEW_QUESTIONS } from '../../shared/domain'
+import { noCheckInText } from '../../shared/briefing'
 import { LlmError } from '../../server/agent/llm'
-import { FILL_NOTE, LOG_REQUEST_TEXT, type LogFill } from '../../server/agent/logFill'
+import { CHECK_IN_NOTE, FILL_NOTE, LOG_REQUEST_TEXT, type LogFill } from '../../server/agent/logFill'
 import { ACTIONS } from '../../server/agent/actions'
 import { TEAM_SET_TEXT } from '../../server/agent/teamSets'
 import { ACTION_TEXT } from '../../server/agent/pending'
@@ -441,6 +442,38 @@ describe('a request read by fixed rules (N1)', () => {
     expect(r.json.readBy).toBe('fill')
     expect(llm.calls.length).toBe(calls + 1)
     expect((await manager.post(`/api/ask/actions/${r.json.action.id}/cancel`)).status).toBe(200)
+  })
+})
+
+describe('a check-in typed plainly (N1)', () => {
+  const SAID = "Team G's recognition routine was done as planned this week"
+  const recorded = () => app.db.checkIn.count({ where: { recordedById: { not: null } } })
+
+  it('opens only that check-in’s row for a manager, with FR-03’s questions, and records nothing, with no model call', async () => {
+    fill = new Error('A typed check-in is read by fixed rules, so the fill is never asked.')
+    vi.spyOn(llm, 'available').mockReturnValue(false)
+    const [calls, before, made] = [llm.calls.length, await recorded(), await cards()]
+    const r = await send(manager, SAID)
+    expect(r.status, r.text).toBe(200)
+    // The entry's earliest check-in open to record now, as Check-ins lists it.
+    const row = (await manager.get('/api/check-ins')).json.due.find((x: { intervention: { id: string } }) => x.intervention.id === 'IL-1050')
+    expect(r.json).toEqual({ kind: 'checkin', readBy: 'rules', row, text: null, reviewQuestions: REVIEW_QUESTIONS, answerInLoopy: true, link: '/check-ins?intervention=IL-1050', note: CHECK_IN_NOTE })
+    expect([llm.calls.length, await recorded(), await cards()]).toEqual([calls, before, made])
+    expect(await tablesHolding('recognition routine was done as planned')).toEqual([])
+  })
+
+  it('gives an HR business partner the Check-ins link instead of the answers (Q15b)', async () => {
+    const r = await send(hrbp, SAID)
+    expect(r.json).toMatchObject({ kind: 'checkin', answerInLoopy: false, link: '/check-ins?intervention=IL-1050', row: { intervention: { id: 'IL-1050' } } })
+  })
+
+  it('refuses a team outside the scope with the save’s own sentence, and says when no check-in can be recorded now', async () => {
+    expect(await send(manager, "Team D's coaching was done as planned")).toMatchObject({ status: 403, json: { error: 'Team D is outside your scope.', form: '/check-ins' } })
+    // An option no entry on Team C runs, whatever earlier tests logged.
+    const used = new Set((await app.db.intervention.findMany({ where: { teamId: 'C' }, select: { type: true } })).map((x) => x.type))
+    const type = MENU_TYPES.find((t) => !used.has(t))!
+    const none = await send(manager, `Record the check-in for ${type} on Team C`)
+    expect(none.json).toMatchObject({ kind: 'checkin', row: null, text: noCheckInText(type, 'Team C'), link: '/check-ins' })
   })
 })
 

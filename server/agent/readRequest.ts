@@ -71,3 +71,36 @@ export function readLogRequest(text: string, menuTypes: string[]): RulesRead | '
   if (types.length > 1 && (teamIds.length + (said ? 1 : 0) > 1 || datePhrasesIn(text).length > 1)) return null
   return { types, teamIds: [...new Set(teamIds)], set: said?.set ?? null, focusItem: focus[0], outcome: outcomes[0], owner: owners[0], checkInWeeks: weeks[0] }
 }
+
+/** FR-03's three answers. */
+const ANSWER = /\b(?:done\s+as\s+planned|partly\s+done|not\s+done)\b/gi
+/** Words a typed check-in may hold beside its team, its option and its own words: none of them changes which check-in. */
+const CHECK_IN_FILLER = new Set('record recorded mark please the a an our its it this that last week today yesterday so far was were is are has have had been got we as for on of in'.split(' '))
+
+/**
+ * N1: a check-in typed plainly, every word read: one team, one menu option (retired ones too, as entries keep them) and a
+ * check-in's own words, FR-03's answer ("done as planned", "partly done", "not done") or "check-in", as in "Team G's
+ * recognition routine was done as planned this week" or "Record the check-in for Recognition routine on Team G". The
+ * answer is never taken: the row opens with its three equal answers (R-02), and only a confirmed card records one.
+ */
+export function readCheckIn(text: string, menuTypes: string[]): { teamId: string; type: string } | null {
+  if (text.includes('?')) return null
+  // A possessive ("Team G's") names the team.
+  let rest = text.replace(/\b(teams?\s+[a-z]{1,2})['’]s\b/gi, '$1')
+  // Options first, so one whose name holds a check-in's own words ("Pulse check-in") is still read whole.
+  const types = [...menuTypes].sort((a, b) => b.length - a.length).filter((type) => {
+    const re = new RegExp(`\\b${escape(type).replace(/[-\s]+/g, '[-\\s]+')}s?\\b`, 'gi')
+    const hit = re.test(rest)
+    rest = rest.replace(re, ' ')
+    return hit
+  })
+  // Two different answers leave which one open.
+  const answers = new Set([...rest.matchAll(ANSWER)].map((m) => m[0].toLowerCase().replace(/\s+/g, ' ')))
+  if (answers.size > 1 || (!answers.size && !/\bcheck[-\s]?ins?\b/i.test(rest))) return null
+  rest = rest.replace(ANSWER, ' ').replace(/\bcheck[-\s]?ins?\b/gi, ' ')
+  const ids = [...rest.matchAll(SAID_LIST)].flatMap((m) => m[1].toUpperCase().split(/[^A-Z]+/).filter((w) => w && w !== 'AND' && w !== 'TEAM' && w !== 'TEAMS'))
+  rest = rest.replace(SAID_LIST, ' ')
+  const words = rest.toLowerCase().match(/[a-z0-9'’]+/g) ?? []
+  if (types.length !== 1 || ids.length !== 1 || !KNOWN_TEAMS.has(ids[0]) || words.some((w) => !CHECK_IN_FILLER.has(w))) return null
+  return { teamId: ids[0], type: types[0] }
+}

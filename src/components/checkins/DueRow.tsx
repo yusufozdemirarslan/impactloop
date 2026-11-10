@@ -33,6 +33,7 @@ export function DueRow({
   onRecord,
   onUndo,
   card,
+  note,
 }: {
   row: CheckInRowDto
   currentDate: string
@@ -42,6 +43,8 @@ export function DueRow({
   onRecord: (response: CheckInResponse) => void
   onUndo?: () => void
   card?: ReactNode
+  /** Said after the due date: the quarter briefing's on-time state (C2). */
+  note?: string
 }) {
   const { intervention: iv } = row
   const busy = sending !== undefined
@@ -82,7 +85,10 @@ export function DueRow({
             </Chip>
           )}
         </p>
-        <p className="mt-1 text-sm text-ink-soft">Due {formatDate(row.dueDate)}</p>
+        <p className="mt-1 text-sm text-ink-soft">
+          Due {formatDate(row.dueDate)}
+          {note && `: ${note}`}
+        </p>
       </div>
       {card ? (
         card

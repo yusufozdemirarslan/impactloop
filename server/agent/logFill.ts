@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto'
 import type { Request } from 'express'
 import { z } from 'zod'
 import { FILL_PAUSED } from '../../shared/ai'
+import { noCheckInText } from '../../shared/briefing'
 import type { LogReadBy, LogRequestDto, LogRequestItem, PendingActionDto } from '../../shared/api'
 import { COUNTS, datePhrasesIn, formatLongDate, resolveRelativeDate } from '../../shared/dates'
 import { ITEM_IDS, ITEM_META, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, outcomeDef, type ItemId } from '../../shared/domain'
@@ -16,6 +17,7 @@ import { userOf } from '../services'
 import { changeSession } from '../services/metrics'
 import { peoplePatterns } from '../routes/summaries'
 import { duplicateTeams, logIntervention, logSchema } from '../routes/write'
+import { dueCheckIns } from '../routes/read'
 import { plainError } from '../validation'
 import { logFormLink } from './actions'
 import { teamsSaid } from './check'
@@ -23,7 +25,7 @@ import { LlmError } from './llm'
 import { MeteredLlm } from './metered'
 import { ACTION_TEXT, insertAction } from './pending'
 import { STORED_TEXT_RULE } from './prompt'
-import { readLogRequest } from './readRequest'
+import { readCheckIn, readLogRequest } from './readRequest'
 import { resolveTeamSet, TEAM_SET_TEXT, teamSetSaid, type TeamSet } from './teamSets'
 
 /** The fill's reply to every description it filled. */
@@ -299,7 +301,7 @@ export async function logRequestByRules(s: Services, req: Request): Promise<Repl
   if (text.length < 10 || text.length > 600) return null
   const menu = await s.db.menuOption.findMany({ where: { status: 'Active' } })
   const read = readLogRequest(text, menu.map((m) => m.type))
-  if (!read) return null
+  if (!read) return checkInRequest(s, req, text)
   if (read === 'results') return answer(s, req, { readBy: 'rules', text, items: [{ input: {}, gate: {} }], set: 'results', sawDate: false })
   const items = read.types.map((type) => {
     const m = menu.find((x) => x.type === type)!
@@ -308,6 +310,29 @@ export async function logRequestByRules(s: Services, req: Request): Promise<Repl
     return { input, gate }
   })
   return answer(s, req, { readBy: 'rules', text, items, set: read.set, sawDate: false })
+}
+
+/** A typed check-in's note: the sentence went nowhere else. */
+export const CHECK_IN_NOTE = 'Your description was not stored.'
+
+/**
+ * N1: a check-in typed plainly opens only that check-in's row, read live: the entry's earliest one open to record now, for
+ * a manager to answer with FR-03's three equal answers, or a link to it for an HR business partner (Q15b). Nothing is
+ * recorded here: a tapped answer makes a card that only Confirm saves. Null when fixed rules do not read the sentence whole.
+ */
+async function checkInRequest(s: Services, req: Request, text: string): Promise<Reply | null> {
+  const read = readCheckIn(text, (await s.db.menuOption.findMany({ select: { type: true } })).map((m) => m.type))
+  if (!read) return null
+  const user = userOf(req)
+  // The save's own refusal, so a team outside the scope is never looked up.
+  if (!(await s.scope(user)).teamIds.has(read.teamId)) return { status: 403, body: { error: `Team ${read.teamId} is outside your scope.`, form: '/check-ins', formState: {}, note: CHECK_IN_NOTE } }
+  const list = await dueCheckIns(s, user)
+  const row = list.due.find((c) => c.intervention.teamId === read.teamId && c.intervention.typeLabel === read.type) ?? null
+  const team = (await s.data.engine()).teams.get(read.teamId)!.name
+  return {
+    status: 200,
+    body: { kind: 'checkin', readBy: 'rules', row, text: row ? null : noCheckInText(read.type, team), reviewQuestions: list.reviewQuestions, answerInLoopy: list.answerInLoopy, link: row ? `/check-ins?intervention=${row.intervention.id}` : '/check-ins', note: CHECK_IN_NOTE } satisfies LogRequestDto,
+  }
 }
 
 /** POST /api/ask/log-request's AI fill (B1, B2), for a sentence the rules did not read whole. Nothing is written when the fill fails. */

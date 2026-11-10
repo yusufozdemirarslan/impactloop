@@ -10,6 +10,7 @@ describe('notice links', () => {
     expect(noticeTarget('/ask', 'hrbp')).toBe('/ask')
     // A reviewer's outcome opens the asker's conversation (R-13); the query string does not change the screen.
     expect(noticeTarget('/ask?c=conv-1', 'manager')).toBe('/ask?c=conv-1')
+    expect(noticeTarget('/ask?briefing=2026Q4', 'hrbp')).toBe('/ask?briefing=2026Q4')
     expect(noticeTarget('/review', 'reviewer')).toBe('/review')
     expect(noticeTarget('/admin', 'admin')).toBe('/admin')
     expect(noticeTarget('/summary', 'leader')).toBe('/summary')
@@ -35,6 +36,7 @@ describe('notice links', () => {
     expect(noticeTarget('/admin', 'manager')).toBeNull()
     expect(noticeTarget('/interventions/IL-1042', 'leader')).toBeNull()
     expect(noticeTarget('/ask?c=conv-1', 'leader')).toBeNull()
+    expect(noticeTarget('/ask?briefing=2026Q4', 'reviewer')).toBeNull()
     expect(noticeTarget('/no-such-page', 'hrbp')).toBeNull()
     expect(noticeTarget(null, 'reviewer')).toBeNull()
   })
@@ -46,9 +48,10 @@ describe('notice kinds', () => {
   it('show only in the roles they are for', () => {
     expect(hiddenNoticeKinds('hrbp')).toEqual(['summary', 'ai-spend', 'flag'])
     expect(hiddenNoticeKinds('manager')).toEqual(['summary', 'ai-spend', 'flag'])
-    expect(hiddenNoticeKinds('leader')).toEqual(['logged', 'review', 'ai-spend', 'flag'])
-    expect(hiddenNoticeKinds('reviewer')).toEqual(['logged', 'review', 'summary', 'ai-spend'])
-    expect(hiddenNoticeKinds('admin')).toEqual(['logged', 'review', 'summary', 'flag'])
+    // A quarter's briefing opens Loopy (C2, F8), which only HR business partners and managers use.
+    expect(hiddenNoticeKinds('leader')).toEqual(['logged', 'review', 'ai-spend', 'flag', 'briefing'])
+    expect(hiddenNoticeKinds('reviewer')).toEqual(['logged', 'review', 'summary', 'ai-spend', 'briefing'])
+    expect(hiddenNoticeKinds('admin')).toEqual(['logged', 'review', 'summary', 'flag', 'briefing'])
   })
 
   it('are only the listed ones', () => {

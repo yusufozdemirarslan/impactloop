@@ -4,9 +4,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { LogRequestCase } from '../../scripts/eval-log-fill-score'
-import { readLogRequest } from '../../server/agent/readRequest'
+import { readCheckIn, readLogRequest } from '../../server/agent/readRequest'
 import { resolveTeamSet } from '../../server/agent/teamSets'
 import { TEAMS } from '../../server/data/org'
+import { checkInStarter } from '../../shared/briefing'
 import { addDays, datePhrasesIn, resolveRelativeDate } from '../../shared/dates'
 import { MENU_TYPES } from '../../shared/domain'
 
@@ -93,5 +94,44 @@ describe('F20’s requests read by rules (free)', () => {
     }
     // Most plain requests are read here, at no cost.
     expect(readCount).toBeGreaterThan(10)
+  })
+})
+
+describe('readCheckIn (N1: a typed check-in only opens its row)', () => {
+  const checkIn = (text: string) => readCheckIn(text, MENU)
+
+  it('reads one team, one option and a check-in’s own words, every word read', () => {
+    expect(checkIn("Team G's recognition routine was done as planned this week")).toEqual({ teamId: 'G', type: 'Recognition routine' })
+    expect(checkIn('Record the check-in for Recognition routine on Team G')).toEqual({ teamId: 'G', type: 'Recognition routine' })
+    expect(checkIn('coaching on team cc was partly done today.')).toEqual({ teamId: 'CC', type: 'Coaching' })
+    expect(checkIn('Team C’s weekly one-on-ones: not done this week')).toEqual({ teamId: 'C', type: 'Weekly one-on-ones' })
+    // Its own starter sentence (N3 a).
+    expect(checkIn(checkInStarter('Workload rebalancing', 'Team D'))).toEqual({ teamId: 'D', type: 'Workload rebalancing' })
+    // An option whose name holds a check-in's own words (menu names are free text) is read whole, starter and all.
+    const pulse = [...MENU, 'Pulse check-in']
+    expect(readCheckIn(checkInStarter('Pulse check-in', 'Team G'), pulse)).toEqual({ teamId: 'G', type: 'Pulse check-in' })
+    expect(readCheckIn("Team G's pulse check-in was done as planned", pulse)).toEqual({ teamId: 'G', type: 'Pulse check-in' })
+    expect(readCheckIn('Team G pulse check-in this week', pulse)).toBeNull()
+  })
+
+  it('never guesses: no check-in words, two answers, two teams or options, a question or any other word reads nothing', () => {
+    for (const text of [
+      'Log coaching for Team G from next Monday.',
+      'Team G recognition routine was done as planned but coaching was not done',
+      'Team G recognition routine done as planned, not done',
+      'Team C and Team G recognition routine was done as planned',
+      'Was Team G recognition routine done as planned?',
+      'Team G recognition routine was done as planned by Priya',
+      'Log coaching for Team G, done as planned',
+      'Team OO coaching was done as planned',
+      'the recognition routine was done as planned',
+      'Team G recognition routine this week',
+    ])
+      expect(checkIn(text), text).toBeNull()
+  })
+
+  it('reads none of F20’s logging requests as a check-in', () => {
+    const set = JSON.parse(readFileSync('data/eval/log-requests.json', 'utf8')) as { requests: LogRequestCase[] }
+    for (const c of set.requests) expect(checkIn(c.text), c.id).toBeNull()
   })
 })

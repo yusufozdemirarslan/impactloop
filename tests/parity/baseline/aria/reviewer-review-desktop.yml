@@ -32,6 +32,7 @@
   - tablist "Review sections":
     - tab "Answers to review 0" [selected]
     - tab "Risk register 11"
+    - tab "Loopy actions 0"
   - tabpanel "Answers to review 0":
     - heading "Open answers" [level=2]
     - paragraph: No answers need review
@@ -48,6 +49,10 @@
         - paragraph: Pause verdicts
         - paragraph: Every screen and answer shows changes without verdict labels until you resume.
         - switch "Pause verdicts"
+      - listitem:
+        - paragraph: Pause Loopy’s actions
+        - paragraph: Loopy prepares and saves no changes until you resume; answers and every page keep working.
+        - switch "Pause Loopy’s actions"
       - listitem:
         - paragraph: Withdraw a playbook entry
         - paragraph: Hides one intervention type for one function from the playbook and its answers.

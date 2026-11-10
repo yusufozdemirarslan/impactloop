@@ -135,6 +135,19 @@
  },
  {
   "tag": "button",
+  "role": "tab",
+  "name": "Loopy actions 0",
+  "attributes": {
+   "type": "button",
+   "role": "tab",
+   "id": "_r_0_-tab-actions",
+   "aria-selected": "false",
+   "aria-controls": "_r_0_",
+   "tabindex": "-1"
+  }
+ },
+ {
+  "tag": "button",
   "role": "button",
   "name": "Check the risk register",
   "attributes": {
@@ -161,6 +174,17 @@
    "role": "switch",
    "aria-checked": "false",
    "aria-label": "Pause verdicts"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "switch",
+  "name": "Pause Loopy’s actions",
+  "attributes": {
+   "type": "button",
+   "role": "switch",
+   "aria-checked": "false",
+   "aria-label": "Pause Loopy’s actions"
   }
  },
  {

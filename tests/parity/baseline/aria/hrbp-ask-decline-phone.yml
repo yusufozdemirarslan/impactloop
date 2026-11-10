@@ -55,7 +55,7 @@
           - button "How is weekly one-on-ones on Team UU going so far?"
         - listitem:
           - button "What has worked for similar teams to reduce turnover?"
-    - text: "What needs you: 55 items"
+    - text: "What needs you: 78 items"
     - region "What needs you":
       - heading "What needs you" [level=2]
       - button "Hide what needs you" [expanded]: Hide
@@ -84,6 +84,24 @@
         - listitem:
           - link "36 / 48 teams with an intervention logged since the Q4 2025 survey":
             - /url: /app#intervention-dashboard
+      - paragraph: Before Q4 2026 arrives (Friday, January 1, 2027)
+      - list:
+        - listitem:
+          - 'link "Other: Flexible start times on Team A, due Monday, October 26, 2026: on time if recorded now, marked late if recorded after the add."':
+            - /url: /check-ins?intervention=IL-0976
+        - listitem:
+          - 'link "Other: Stay conversations on Team DD, due Monday, October 26, 2026: on time if recorded now, marked late if recorded after the add."':
+            - /url: /check-ins?intervention=IL-1025
+        - listitem:
+          - 'link "Workload rebalancing on Team EE, due Monday, October 26, 2026: on time if recorded now, marked late if recorded after the add."':
+            - /url: /check-ins?intervention=IL-0998
+        - listitem:
+          - 'link "Workload rebalancing on Team FF, due Monday, October 26, 2026: on time if recorded now, marked late if recorded after the add."':
+            - /url: /check-ins?intervention=IL-0991
+        - listitem:
+          - 'link "Recognition routine on Team G, due Monday, October 26, 2026: on time if recorded now, marked late if recorded after the add."':
+            - /url: /check-ins?intervention=IL-1050
+      - button "Show 18 more"
       - text: Synthetic data
     - region "Your conversations":
       - heading "Your conversations" [level=2]

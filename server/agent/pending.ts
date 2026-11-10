@@ -1,16 +1,17 @@
 // Pending actions (contract section A): a change Loopy offers is stored here and only a Confirm click runs it, once, as
 // its owner (same user and session), through the same service the page uses. Every step is written to the audit log.
-import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { Request } from 'express'
 import type { PendingAction, Prisma } from '../../generated/prisma/client'
-import type { ActionPreview, ActionStatus, PendingActionDto } from '../../shared/api'
+import { ACTION_KINDS, ACTIONS_PAUSED, CARD_FIELDS, type ActionKindId, type CardField } from '../../shared/actions'
+import type { ActionPreview, ActionReviewDto, ActionStatus, PendingActionDto } from '../../shared/api'
 import type { AuthUser } from '../auth'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { EpochMoved } from '../services/data'
 import { recordMetric, type MetricDetail } from '../services/metrics'
 import type { MetricEvent } from '../../shared/metrics'
+import { sessionHashOf } from '../ratelimit'
 import type { Refused } from '../routes/read'
 import { ACTIONS, type ServiceResult } from './actions'
 import { modedPreview, type Modes } from './history'
@@ -36,15 +37,22 @@ export const ACTION_TEXT = {
   followUp: 'Saved. A later step did not finish; the change stands.',
   notLatest: 'Only the last confirmed change to this record can be undone.',
   noUndo: 'This cannot be undone.',
+  /** I5 (new copy), shared with the card that shows it while paused. */
+  paused: ACTIONS_PAUSED,
+  /** I6's "Tell reviewers" (new copy): the asker's outcome and the reviewers' notice. */
+  told: 'Sent. Reviewers will look at this card in their list.',
+  toldNotice: 'A cancelled Loopy card was sent to reviewers. Open Loopy actions to see it.',
 }
 
 type Reply = { status: number; body: unknown }
 const reply = (status: number, error: string, code: string, extra?: object): Reply => ({ status, body: { error, code, ...extra } })
 const notFound = () => reply(404, ACTION_TEXT.notFound, 'ACTION_NOT_FOUND')
+/** I5: the kind's own page is the next step, as for any refusal (F19). */
+const paused = (kind: { nextStep: string }) => reply(409, ACTION_TEXT.paused, 'ACTION_PAUSED', { nextStep: kind.nextStep })
 const previewOf = (a: PendingAction) => a.preview as unknown as ActionPreview
 
 /** The one ownership test: confirm, cancel, undo and the list all use it. */
-const ownerOf = (req: Request) => ({ userId: userOf(req).id, sessionHash: createHash('sha256').update(req.sessionID).digest('hex') })
+const ownerOf = (req: Request) => ({ userId: userOf(req).id, sessionHash: sessionHashOf(req) })
 type Owner = ReturnType<typeof ownerOf>
 
 /** Who makes or decides a card: the user, their session (only its hash) and their visit, for the audit row. Ask's turn carries it in (SM). */
@@ -78,7 +86,33 @@ function toDto(a: PendingAction, st: Modes & { actionEpoch: number }, now: Date,
     decidedAt: a.decidedAt?.toISOString() ?? null,
     undoneAt: a.status === 'undone' ? (a.undoneAt?.toISOString() ?? null) : null,
     canUndo: status === 'done' && a.epoch === st.actionEpoch && a.undo !== null && !!ACTIONS.get(a.kind)?.undo && latest,
+    open: a.epoch === st.actionEpoch ? openOf(a) : null,
   }
+}
+
+/**
+ * I4: the page of the record a card changed: a saved log's first entry, the entry its target names, else the card's own
+ * page. A log with no stored entries (one that may have saved) opens Interventions at its team, where any entry it made is;
+ * a removed log has none.
+ */
+function openOf(a: PendingAction) {
+  if (a.kind === 'log') {
+    const ids = (a.undo as { ids?: string[] } | null)?.ids
+    if (a.status === 'undone') return null
+    if (a.status === 'done' && ids?.length) return `/interventions/${ids[0]}`
+    const teams = a.targetTeams as string[]
+    return teams.length === 1 ? `/interventions?teamId=${teams[0]}` : '/interventions'
+  }
+  const entry = /\bIL-\d+/.exec(a.target)?.[0]
+  return entry ? `/interventions/${entry}` : previewOf(a).form
+}
+
+/** How a card was made, for the metrics (F12, I6): a tap's gate says so (insertAction), else its source. */
+const madeOf = (a: PendingAction) => (Object.values((a.gate ?? {}) as Record<string, unknown>).includes('tap') ? 'tap' : a.source)
+
+/** I6: a card's event, with its kind and fixed values only (D47); as recordMetric writes it, for a turn that has no request. */
+async function cardMetric(s: Services, { user, visit }: Actor, event: MetricEvent, detail: MetricDetail) {
+  await s.audit(user.id, event, undefined, { ...detail, role: user.role, visit }).catch((e: unknown) => logged(event, e))
 }
 
 /** Who did what, with the values on the card; an undo reads the card backwards. */
@@ -110,6 +144,7 @@ export async function insertAction(s: Services, actor: Actor, name: string, payl
   if (!kind.roles.includes(user.role)) return reply(403, ACTION_TEXT.roleCreate, 'ACTION_ROLE')
   // Read before the dry run: a reset landing between the two leaves a card that is already void, never a live stale one.
   const st = await s.data.state()
+  if (st.pauseActions) return paused(kind)
   const epoch = st.actionEpoch
   const plan = await kind.validate(s, user, payload)
   if (!plan.ok) return { status: plan.status, body: plan.body }
@@ -126,6 +161,7 @@ export async function insertAction(s: Services, actor: Actor, name: string, payl
     return a
   })
   if (!row) return reply(429, ACTION_TEXT.cap, 'ACTION_CAP')
+  await cardMetric(s, actor, 'action_proposed', { kind: name, source: madeOf(row) })
   return { status: 201, body: { action: toDto(row, st, now) } }
 }
 
@@ -183,8 +219,9 @@ async function followUps(s: Services, req: Request, a: PendingAction, event: 'do
   return { message, extra: ok ? {} : { followUpFailed: true } }
 }
 
-async function settle(s: Services, req: Request, a: PendingAction, status: 'failed' | 'unknown', message: string, event: string, reversed = false) {
-  await s.db.pendingAction.update({ where: { id: a.id }, data: { status, result: { message } } })
+/** `result.code`: the F19 code of a refusal, so the reviewers' counts tell one from a Confirm that threw (I4, I6). */
+async function settle(s: Services, req: Request, a: PendingAction, status: 'failed' | 'unknown', result: { message: string; code?: string }, event: string, reversed = false) {
+  await s.db.pendingAction.update({ where: { id: a.id }, data: { status, result } })
   await s.db.auditLog.create({ data: auditRow(actorOf(req), a, event, reversed) })
 }
 
@@ -200,10 +237,22 @@ export async function confirmAction(s: Services, req: Request, id: string): Prom
   const now = new Date()
   const claimed = await s.db.$transaction(async (tx) => {
     const { count } = await tx.pendingAction.updateMany({ where: { id, ...owner, ...decidable(user, epoch, now) }, data: { status: 'running', decidedAt: now } })
-    if (count) await tx.auditLog.create({ data: auditRow(actorOf(req), a, 'confirm') })
-    return count
+    if (!count) return null
+    await tx.auditLog.create({ data: auditRow(actorOf(req), a, 'confirm') })
+    // I5: a pause turned on since the card was made ends it unsaved. Read after the claim, so a pause set before it is
+    // seen, and in its transaction, so a failed read leaves the card pending rather than claimed for good.
+    if (!(await tx.appState.findUniqueOrThrow({ where: { id: 1 } })).pauseActions) return 'claimed'
+    await tx.pendingAction.update({ where: { id }, data: { status: 'failed', result: { message: ACTION_TEXT.paused, code: 'ACTION_PAUSED' } } })
+    await tx.auditLog.create({ data: auditRow(actorOf(req), a, 'paused') })
+    return 'paused'
   })
   if (!claimed) return claimRefusal(s, id, owner, user, epoch, now)
+  /** I6: the app refused the card at Confirm, by its F19 code. */
+  const refused = (code: string) => cardMetric(s, actorOf(req), 'action_refused', { kind: a.kind, code })
+  if (claimed === 'paused') {
+    await refused('ACTION_PAUSED')
+    return paused(kind)
+  }
 
   const stored = previewOf(a).rows
   let undo: unknown = null
@@ -222,22 +271,24 @@ export async function confirmAction(s: Services, req: Request, id: string): Prom
       const rows = kind.preview(fresh, a.payload).rows
       if (!isDeepStrictEqual(rows.map((r) => r.before), stored.map((r) => r.before))) return { ok: false, status: 409, body: { error: ACTION_TEXT.changed, code: 'ACTION_CHANGED', fresh: rows } } as Refused
       tried = true
-      return kind.execute(s, user, a.payload, { from: stored, committed, epoch })
+      return kind.execute(s, user, a.payload, { from: stored, committed, epoch, sessionHash: owner.sessionHash })
     },
   )
   if (outcome.kind === 'refused') {
-    await settle(s, req, a, 'failed', outcome.body.error, 'failed')
-    return { status: outcome.status, body: { ...outcome.body, code: outcome.body.code ?? 'ACTION_REFUSED', nextStep: kind.nextStep } }
+    const code = outcome.body.code ?? 'ACTION_REFUSED'
+    await settle(s, req, a, 'failed', { message: outcome.body.error, code }, 'failed')
+    await refused(code)
+    return { status: outcome.status, body: { ...outcome.body, code, nextStep: kind.nextStep } }
   }
   if (outcome.kind === 'threw') {
     // A throw before the service ran tried nothing, whatever the error was.
     const failed = outcome.rolledBack || !tried
-    await settle(s, req, a, failed ? 'failed' : 'unknown', failed ? ACTION_TEXT.failed : ACTION_TEXT.unknown, failed ? 'failed' : 'unknown')
+    await settle(s, req, a, failed ? 'failed' : 'unknown', { message: failed ? ACTION_TEXT.failed : ACTION_TEXT.unknown }, failed ? 'failed' : 'unknown')
     return failed ? reply(500, ACTION_TEXT.failed, 'ACTION_FAILED') : reply(500, ACTION_TEXT.unknown, 'ACTION_UNKNOWN')
   }
-  // How the card was made: a tap's gate says so (insertAction), else its source.
-  const made = Object.values((a.gate ?? {}) as Record<string, unknown>).includes('tap') ? 'tap' : a.source
+  const made = madeOf(a)
   const { message, extra } = await followUps(s, req, a, 'done', outcome, kind.metricDone && ((body) => kind.metricDone!(a.payload, body, made)))
+  await cardMetric(s, actorOf(req), 'action_saved', { kind: a.kind, source: made })
   const receipt = outcome.kind === 'ok' && kind.receipt ? kind.receipt(outcome.body) : {}
   return { status: 200, body: { action: toDto({ ...a, status: 'done', decidedAt: now, undo: undo as Prisma.JsonValue }, st, now), message, ...receipt, ...extra } }
 }
@@ -256,6 +307,7 @@ export async function cancelAction(s: Services, req: Request, id: string): Promi
     return n
   })
   if (!count) return claimRefusal(s, id, owner, user, epoch, now)
+  await cardMetric(s, actorOf(req), 'action_cancelled', { kind: a.kind, source: madeOf(a) })
   return { status: 200, body: { action: toDto({ ...a, status: 'cancelled', decidedAt: now }, st, now) } }
 }
 
@@ -300,7 +352,7 @@ export async function undoAction(s: Services, req: Request, id: string): Promise
       await putBack('undo failed')
       return reply(500, ACTION_TEXT.failed, 'ACTION_FAILED')
     }
-    await settle(s, req, a, 'unknown', ACTION_TEXT.unknown, 'undo unknown', true)
+    await settle(s, req, a, 'unknown', { message: ACTION_TEXT.unknown }, 'undo unknown', true)
     return reply(500, ACTION_TEXT.unknown, 'ACTION_UNKNOWN')
   }
   const { message, extra } = await followUps(s, req, a, 'undone', outcome, kind.metricUndone && (() => kind.metricUndone!(a.payload)))
@@ -325,4 +377,71 @@ export async function listActions(s: Services, req: Request): Promise<PendingAct
   const newest = new Map<string, number>()
   for (const a of rows) if (a.decidedAt && ['running', 'done', 'undoing', 'undone'].includes(a.status)) newest.set(a.target, Math.max(newest.get(a.target) ?? 0, a.decidedAt.getTime()))
   return rows.filter((a) => (a.targetTeams as string[]).every((t) => scope.teamIds.has(t))).map((a) => toDto(a, st, now, newest.get(a.target) === a.decidedAt?.getTime()))
+}
+
+const dayOf = (d: Date) => d.toISOString().slice(0, 10)
+
+/**
+ * I4: what reviewers see of Loopy's cards since the last reset or quarter add (the current epoch): counts by kind, and the
+ * cards that may have been wrong, worded about the card: one its asker cancelled and sent to reviewers (I6), one saved
+ * and then undone the same real day, or a log card whose field Loopy read from the words (I3) was corrected since. The
+ * app's date moves only with the epoch (a quarter add or a reset), so every card here was decided on today's app date: a
+ * row is dated so, and "within two app days" of the log reads as "before the next quarter". Never a name, a person or a
+ * team, and never a check-in as a row (counted only). Rows a reviewer noted leave the list. Section 11: no random
+ * spot-check of actions and no 14-day correction flag.
+ */
+export async function actionReview(s: Services): Promise<ActionReviewDto> {
+  const st = await s.data.state()
+  const now = new Date()
+  const rows = await s.db.pendingAction.findMany({ where: { epoch: st.actionEpoch }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] })
+  const counts = ACTION_KINDS.flatMap((kind) => {
+    const of = rows.filter((a) => a.kind === kind)
+    const shown = of.map((a) => shownStatus(a, st.actionEpoch, now))
+    const n = (...statuses: ActionStatus[]) => shown.filter((x) => statuses.includes(x)).length
+    // Refused at Confirm by an F19 code, as the action_refused event counts them; a Confirm that threw is not a refusal.
+    const refused = of.filter((a) => a.status === 'failed' && (a.result as { code?: string } | null)?.code).length
+    return of.length ? [{ kind, made: of.length, saved: n('done', 'undoing', 'undone'), undone: n('undone'), cancelled: n('cancelled'), refused, expired: n('expired') }] : []
+  })
+  const open = rows.filter((a) => !a.notedAt && a.kind !== 'check-in.record' && a.decidedAt)
+  // Log cards still saved, with the fields Loopy read and the entries they made; the field of a correction of one since.
+  const logs = open.flatMap((a) => {
+    const read = Object.entries((a.gate ?? {}) as Record<string, unknown>).flatMap(([f, v]) => (v === 'reading' && f in CARD_FIELDS ? [f as CardField] : []))
+    const ids = (a.undo as { ids?: string[] } | null)?.ids
+    return a.kind === 'log' && a.status === 'done' && read.length && ids?.length ? [{ a, read, ids }] : []
+  })
+  const changes = logs.length ? await s.db.interventionChange.findMany({ where: { interventionId: { in: logs.flatMap((l) => l.ids) }, kind: 'correct' }, orderBy: { id: 'asc' } }) : []
+  const corrected = new Map(
+    logs.flatMap(({ a, read, ids }) => {
+      const fix = changes.find((c) => ids.includes(c.interventionId) && read.includes(c.field as CardField))
+      return fix ? [[a.id, CARD_FIELDS[fix.field as CardField]] as const] : []
+    }),
+  )
+  const signalOf = (a: PendingAction): Pick<ActionReviewDto['signals'][number], 'signal' | 'field'> | null =>
+    a.toldAt ? { signal: 'told', field: null } : a.status === 'undone' && a.undoneAt && dayOf(a.undoneAt) === dayOf(a.decidedAt!) ? { signal: 'undone', field: null } : corrected.has(a.id) ? { signal: 'corrected', field: corrected.get(a.id)! } : null
+  const signals = open.flatMap((a) => {
+    const x = signalOf(a)
+    return x ? [{ id: a.id, date: st.currentDate, kind: a.kind as ActionKindId, ...x }] : []
+  })
+  return { counts, signals }
+}
+
+/**
+ * I6's "Tell reviewers": a card its owner cancelled joins the reviewers' Needs a look (I4) and they get a notice, once.
+ * Never a check-in card (counted, never listed) or one from before a reset or new quarter, which the list no longer reads.
+ */
+export async function tellReviewers(s: Services, req: Request, id: string): Promise<Reply> {
+  const { actionEpoch } = await s.data.state()
+  const { count } = await s.db.pendingAction.updateMany({ where: { id, ...ownerOf(req), status: 'cancelled', toldAt: null, epoch: actionEpoch, kind: { not: 'check-in.record' } }, data: { toldAt: new Date() } })
+  if (!count) return notFound()
+  await s.notify(await s.roleHolders('reviewer'), 'flag', ACTION_TEXT.toldNotice, '/review?tab=actions')
+  await s.audit(userOf(req).id, 'tell reviewers about loopy card', id)
+  return { status: 200, body: { told: true, message: ACTION_TEXT.told } }
+}
+
+/** I4's one outcome for a row: "Noted; add as a test case". Once, audited; an unknown or already noted card is 404. */
+export async function noteAction(s: Services, req: Request, id: string): Promise<Reply> {
+  const { count } = await s.db.pendingAction.updateMany({ where: { id, notedAt: null, decidedAt: { not: null } }, data: { notedAt: new Date() } })
+  if (!count) return notFound()
+  await s.audit(userOf(req).id, 'note loopy action', id)
+  return { status: 200, body: { noted: true } }
 }

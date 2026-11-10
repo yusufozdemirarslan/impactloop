@@ -190,7 +190,7 @@ export async function resetData(s: Services, userId: number) {
       await tx.notification.deleteMany({ where: { kind: { in: [...RESET_REMOVES] } } })
       await tx.quarter.updateMany({ data: { loaded: false, loadedAt: null } })
       await tx.quarter.updateMany({ where: { id: { lte: '2026Q3' } }, data: { loaded: true } })
-      await tx.appState.update({ where: { id: 1 }, data: { currentDate: CURRENT_DATE, loadedThrough: '2026Q3', ruleVersion: RULE_VERSION, limitToDescriptions: false, pauseVerdicts: false, dataRevision: { increment: 1 }, actionEpoch: { increment: 1 } } })
+      await tx.appState.update({ where: { id: 1 }, data: { currentDate: CURRENT_DATE, loadedThrough: '2026Q3', ruleVersion: RULE_VERSION, limitToDescriptions: false, pauseVerdicts: false, pauseActions: false, dataRevision: { increment: 1 }, actionEpoch: { increment: 1 } } })
       await seedMenu(tx)
       await seedLibraryAndRisks(tx)
       await seedOriginalData(tx)

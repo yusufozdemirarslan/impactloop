@@ -1,5 +1,6 @@
 // The AI request limits (server/ratelimit.ts; AI_RATE_LIMIT_PER_MINUTE and AI_RATE_LIMIT_PER_DAY, 20 and 300 by default):
-// per signed-in account, shared by Ask, the Log form's AI fill and a leadership summary's wording, and counted in the
+// per signed-in session (Q11b, D70: demo visitors share one account), shared by Ask, the Log form's AI fill and a
+// leadership summary's wording, and counted in the
 // RateLimit table, so every server instance of the deployment shares one count. Low limits come in through startApp's cfg;
 // the scripted model stands in for Azure, so no real model is called.
 //
@@ -118,6 +119,16 @@ describe('the minute limit', () => {
     passed(await fillProbe(manager))
   })
 
+  it('counts each session on its own: two visitors signed in to one account do not use up each other’s (Q11b)', async () => {
+    const visitor = await app.as(EMAIL.hrbp)
+    for (let i = 0; i < 3; i++) passed(await askProbe(hrbp))
+    expect((await askProbe(hrbp)).json).toEqual(MINUTE_QUESTIONS)
+    for (let i = 0; i < 3; i++) passed(await (i % 2 ? fillProbe : askProbe)(visitor))
+    expect((await fillProbe(visitor)).json).toEqual(MINUTE_QUESTIONS)
+    // One count per session for each limit.
+    expect((await app.db.rateLimit.findMany({ where: { key: { startsWith: 'ai-minute:' } } })).map((r) => r.hits).sort()).toEqual([4, 4])
+  })
+
   it('lets exactly the limit through when requests arrive together', async () => {
     const statuses = (await Promise.all(Array.from({ length: 8 }, (_, i) => (i % 2 ? fillProbe(hrbp) : askProbe(hrbp))))).map((r) => r.status).sort()
     expect(statuses).toEqual([400, 400, 400, 429, 429, 429, 429, 429])
@@ -175,25 +186,34 @@ describe('the minute limit', () => {
     expect(await app.db.rateLimit.count()).toBe(0)
   })
 
-  it('keys each count by a hash, never by an email, a name or a user id', async () => {
+  it('counts Loopy’s card requests per session in the database, which every instance shares (Q11b)', async () => {
+    expect((await hrbp.get('/api/ask/actions')).status).toBe(200)
+    expect((await hrbp.post('/api/ask/actions', {})).status).toBe(400)
+    expect((await (await app.as(EMAIL.hrbp)).get('/api/ask/actions')).status).toBe(200)
+    expect((await app.db.rateLimit.findMany({ where: { key: { startsWith: 'ask-actions:' } } })).map((r) => r.hits).sort()).toEqual([1, 2])
+  })
+
+  it('keys each count by a hash, never by an email, a name, a user id or a session id', async () => {
     passed(await askProbe(hrbp))
     passed(await fillProbe(manager))
     const rows = await app.db.rateLimit.findMany()
-    // A minute's and a day's count for each of the two accounts.
-    expect(rows).toHaveLength(4)
+    // A minute's and a day's count for each of the two sessions, and the day's ceiling of each of the two accounts.
+    expect(rows).toHaveLength(6)
     const users = await app.db.user.findMany({ where: { email: { in: [EMAIL.hrbp, EMAIL.manager] } } })
     expect(users).toHaveLength(2)
+    const sessions = [hrbp, manager].map((c) => decodeURIComponent(c.cookie.slice('impactloop.sid='.length)).slice(2).split('.')[0])
     for (const { key } of rows) {
-      // The limit's name and 40 hex digits: no room for an email, a name or a plain id.
-      expect(key).toMatch(/^ai-(minute|day):[0-9a-f]{40}$/)
+      // The limit's name and 40 hex digits: no room for an email, a name, a plain id or a session id.
+      expect(key).toMatch(/^ai-(minute|day|account-day):[0-9a-f]{40}$/)
       for (const u of users) {
         expect(key).not.toContain(u.email)
         expect(key).not.toContain(u.email.split('@')[0])
         expect(key).not.toContain(`user-${u.id}`)
       }
+      for (const sid of sessions) expect(key).not.toContain(sid)
     }
-    // Two accounts, a key of its own for each limit.
-    expect(new Set(rows.map((r) => r.key)).size).toBe(4)
+    // Two sessions and two accounts, a key of its own for each limit.
+    expect(new Set(rows.map((r) => r.key)).size).toBe(6)
     expect(rows.filter((r) => r.key.startsWith('ai-minute:')).map((r) => r.hits)).toEqual([1, 1])
   })
 })
@@ -207,8 +227,8 @@ describe('the day limit', () => {
   })
   afterAll(async () => app?.close())
 
-  // The day's own code (N2): the message is unchanged.
-  const dayMessage = (hours: string) => ({ error: `This account has reached its limit of 2 AI requests a day. Try again in ${hours}.`, code: 'DAY_LIMIT' })
+  // The day's own code (N2); the message names the session, whose count it is (Q11b).
+  const dayMessage = (hours: string) => ({ error: `This session has reached its limit of 2 AI requests a day. Try again in ${hours}.`, code: 'DAY_LIMIT' })
   const dayHits = async () => (await app.db.rateLimit.findMany({ where: { key: { startsWith: 'ai-day:' } }, orderBy: { key: 'asc' } })).map((r) => r.hits)
   const dayEndsIn = (ms: number) => app.db.rateLimit.updateMany({ where: { key: { startsWith: 'ai-day:' } }, data: { resetAt: new Date(Date.now() + ms) } })
 
@@ -229,8 +249,11 @@ describe('the day limit', () => {
     const before = await dayHits()
     expect((await hrbp.get('/api/ai/status')).json).toEqual({ paused: true, reason: 'day' })
     expect(await dayHits()).toEqual(before)
-    // Another account has its own day.
+    // Another account has its own day, and so has another session of this account (Q11b).
     expect((await (await app.as(EMAIL.hrbp2)).get('/api/ai/status')).json).toEqual({ paused: false, reason: null })
+    const visitor = await app.as(EMAIL.hrbp)
+    expect((await visitor.get('/api/ai/status')).json).toEqual({ paused: false, reason: null })
+    passed(await askProbe(visitor))
   })
 
   it('names the hours left as the day goes on, and counts afresh once it is over', async () => {
@@ -252,5 +275,24 @@ describe('the day limit', () => {
     passed(await askProbe(manager))
     passed(await fillProbe(manager))
     expect((await askProbe(manager)).status).toBe(429)
+  })
+})
+
+describe('an account’s day ceiling (Q11b)', () => {
+  let app: Awaited<ReturnType<typeof startApp>>
+  beforeAll(async () => {
+    app = await startApp({ cfg: { aiRateLimitPerMinute: 100, aiRateLimitPerDay: 1 } })
+  })
+  afterAll(async () => app?.close())
+
+  it('stops an account at three sessions’ day, so signing in again and again cannot run past it; another account keeps its own', async () => {
+    // Each sign-in is a new session with a day of its own: three get their one request each.
+    for (let i = 0; i < 3; i++) passed(await askProbe(await app.as(EMAIL.hrbp)))
+    const refused = await askProbe(await app.as(EMAIL.hrbp))
+    expect(refused.status).toBe(429)
+    expect(refused.json).toEqual({ error: 'This account has reached its limit of 3 AI requests a day. Try again in about 24 hours.', code: 'DAY_LIMIT' })
+    // A summary is never refused: over the ceiling it goes on without the model.
+    passed(await summaryProbe(await app.as(EMAIL.hrbp)))
+    passed(await askProbe(await app.as(EMAIL.manager)))
   })
 })

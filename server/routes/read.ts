@@ -214,7 +214,7 @@ export function readRoutes(s: Services) {
       syntheticNotice: SYNTHETIC_NOTICE,
       gallupNotice: gallup.notice,
       reviewQuestions: REVIEW_QUESTIONS,
-      modes: { pauseVerdicts: st.pauseVerdicts, limitToDescriptions: st.limitToDescriptions },
+      modes: { pauseVerdicts: st.pauseVerdicts, limitToDescriptions: st.limitToDescriptions, pauseActions: st.pauseActions },
       items: items.map((i) => ({ id: i.id, name: i.name, level: i.level, foundation: i.foundation, wording: i.wording })),
       outcomes: OUTCOMES,
       menu: menu.map((m) => ({ id: m.id, type: m.type, description: m.description, definitionOfDone: m.definitionOfDone, focusItem: m.focusItem, outcome: m.outcome, status: m.status })),

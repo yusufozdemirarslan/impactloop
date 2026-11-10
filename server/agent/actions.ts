@@ -44,8 +44,8 @@ export interface ActionKind {
   validate(s: Services, user: AuthUser, payload: any): Promise<Refused | Planned>
   /** `gate` says where each field came from (contract section A), so a default can say it is one. */
   preview(plan: Planned, payload: any, gate?: Record<string, string>): ActionPreview
-  /** `epoch` goes to the service, whose write then lands only under the epoch the card was claimed in. */
-  execute(s: Services, user: AuthUser, payload: any, opts: { from: ActionPreview['rows']; committed: Committed; epoch: number }): Promise<ServiceResult>
+  /** `epoch` goes to the service, whose write then lands only under the epoch the card was claimed in. `sessionHash`: whose AI limits count a model call (Q11b). */
+  execute(s: Services, user: AuthUser, payload: any, opts: { from: ActionPreview['rows']; committed: Committed; epoch: number; sessionHash: string }): Promise<ServiceResult>
   undo?(s: Services, user: AuthUser, action: { payload: any; undo: any }, opts: { committed: Committed; epoch: number }): Promise<ServiceResult>
   /** Where a refusal sends the person next (F19). */
   nextStep: string
@@ -309,7 +309,7 @@ export const ACTIONS = new Map<string, ActionKind>([
         const a = plan.plan.after as { quarterId: string; units: string[] }
         return { title: plan.about!.title, question: 'Request this leadership summary?', form: plan.about!.form!, rows: [{ label: 'Quarter', before: null, after: quarterById(a.quarterId)!.label }, { label: 'Units', before: null, after: a.units.join(', ') }], notes: plan.about!.notes! }
       },
-      execute: (s, user, p, { committed, epoch }) => requestSummaryCounted(s, user, p, { committed, epoch }),
+      execute: (s, user, p, { committed, epoch, sessionHash }) => requestSummaryCounted(s, user, p, sessionHash, { committed, epoch }),
       nextStep: 'Open Leadership summary to request it there.',
       propose: {
         tool: fn('propose_summary_request', "Propose requesting the leadership summary for the quarter the user named, as a card the user confirms. It saves nothing.", obj({ quarter_id: { type: 'string', description: 'Quarter id such as "2026Q3"' } })),

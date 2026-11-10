@@ -4,6 +4,7 @@
 // (UX-21), accepted only from HR business partners and managers, and reviewers read the counts, never shares
 // (GET /api/success-metrics).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { ACTION_KINDS, CANCEL_REASONS } from '../../shared/actions'
 import { CHECK_IN_RESPONSES, VERDICT_LABELS } from '../../shared/domain'
 import { FIRST_RUN_STEPS, INTERVENTION_VIEWS, METRIC_EVENTS, METRIC_SOURCES, WORK_ROLES } from '../../shared/metrics'
 import { EMAIL, startApp, type Client } from '../helpers/app'
@@ -268,6 +269,59 @@ describe('R-11 list filters and first-run steps', () => {
   })
 })
 
+describe('I6 Loopy’s cards as quality signals', () => {
+  /** Open check-ins on the manager's teams, each used once. */
+  const open = async () => {
+    const due = (await c.manager.get('/api/check-ins')).json.due as { id: number }[]
+    return (await app.db.checkIn.findMany({ where: { id: { in: due.map((x) => x.id) }, intervention: { stoppedDate: null } }, select: { id: true }, orderBy: { id: 'desc' } })).map((x) => x.id)
+  }
+  const cardFor = async (checkInId: number) => {
+    const r = await c.manager.post('/api/ask/actions', { kind: 'check-in.record', input: { checkInId, response: 'Not done' } })
+    expect(r.status, r.text).toBe(201)
+    return r.json.action.id as string
+  }
+  const loopyCounts = async () => (await c.reviewer.get('/api/success-metrics')).json.loopy
+
+  it('records each card made, saved, cancelled and refused on the server, with its kind, how it was made and a refusal’s code only', async () => {
+    const before = await loopyCounts()
+    const [a, b, d] = await open()
+    const one = { kind: 'check-in.record', source: 'tap', role: 'manager', visit: visit.manager }
+    const saved = await cardFor(a)
+    expect(detail(await latest('action_proposed'))).toEqual(one)
+    expect((await c.manager.post(`/api/ask/actions/${saved}/confirm`)).status).toBe(200)
+    expect(detail(await latest('action_saved'))).toEqual(one)
+    expect((await c.manager.post(`/api/ask/actions/${await cardFor(b)}/cancel`)).status).toBe(200)
+    expect(detail(await latest('action_cancelled'))).toEqual(one)
+    // Recorded on the page meanwhile, so the card's Confirm is refused.
+    const refused = await cardFor(d)
+    expect((await c.manager.post(`/api/check-ins/${d}`, { response: 'Done as planned' })).status).toBe(200)
+    expect((await c.manager.post(`/api/ask/actions/${refused}/confirm`)).status).toBe(409)
+    expect(detail(await latest('action_refused'))).toEqual({ kind: 'check-in.record', code: 'ACTION_REFUSED', role: 'manager', visit: visit.manager })
+    expect(await loopyCounts()).toMatchObject({ proposed: before.proposed + 3, saved: before.saved + 1, cancelled: before.cancelled + 1, refused: before.refused + 1 })
+  })
+
+  it('takes a card opened in its form and a cancel’s reason from the page, as fixed values only', async () => {
+    const before = await loopyCounts()
+    expect((await c.hrbp.post('/api/events', { event: 'action_edited', kind: 'log' })).status).toBe(204)
+    expect(detail(await latest('action_edited'))).toEqual({ kind: 'log', role: 'hrbp', visit: visit.hrbp })
+    expect((await c.hrbp.post('/api/events', { event: 'action_cancel_reason', kind: 'log', reason: 'team' })).status).toBe(204)
+    expect(detail(await latest('action_cancel_reason'))).toEqual({ kind: 'log', reason: 'team', role: 'hrbp', visit: visit.hrbp })
+    const rows = await metricRows()
+    for (const bad of [
+      { event: 'action_edited', kind: 'Team C' },
+      { event: 'action_edited', kind: 'log', title: 'Coaching for Team C' },
+      { event: 'action_cancel_reason', kind: 'log', reason: 'Wrong team, should be C' },
+      { event: 'action_cancel_reason', kind: 'log' },
+      { event: 'action_saved', kind: 'log' },
+    ])
+      expect((await c.hrbp.post('/api/events', bad)).json, JSON.stringify(bad)).toEqual(UNKNOWN)
+    expect(await metricRows()).toBe(rows)
+    const after = await loopyCounts()
+    expect(after.edited).toBe(before.edited + 1)
+    expect(after.reasons.find((r: { reason: string }) => r.reason === 'team').count).toBe(before.reasons.find((r: { reason: string }) => r.reason === 'team').count + 1)
+  })
+})
+
 describe('R-11 what a page may send', () => {
   it('accepts only the listed events, fields and values', async () => {
     const before = await metricRows()
@@ -317,7 +371,8 @@ describe('R-11 what a page may send', () => {
 
   it('stores no names, ids or free text: only closed sets, numbers, booleans, the sending role and visit keys', async () => {
     const menuTypes = (await app.db.menuOption.findMany({ select: { type: true } })).map((m) => m.type)
-    const allowed = new Set<unknown>(['detail', 'ask', 'phone', 'desktop', 'all', 'Other', ...menuTypes, ...STATES, ...VERDICT_LABELS, ...CHECK_IN_RESPONSES, ...INTERVENTION_VIEWS, ...FIRST_RUN_STEPS, ...METRIC_SOURCES])
+    // I6: a card's kind, how it was made, a cancel's reason and a refusal's code are fixed lists too.
+    const allowed = new Set<unknown>(['detail', 'ask', 'phone', 'desktop', 'all', 'Other', ...menuTypes, ...STATES, ...VERDICT_LABELS, ...CHECK_IN_RESPONSES, ...INTERVENTION_VIEWS, ...FIRST_RUN_STEPS, ...METRIC_SOURCES, ...ACTION_KINDS, ...CANCEL_REASONS, 'tap', 'rules', 'fill', 'model', 'ACTION_REFUSED'])
     const roles = new Set<unknown>(WORK_ROLES)
     const names = (await app.db.user.findMany({ select: { name: true } })).flatMap((u) => u.name.split(/\s+/))
     const rows = await app.db.auditLog.findMany({ where: { action: { in: [...METRIC_EVENTS] } } })
@@ -391,6 +446,7 @@ describe('R-11 reviewer figures', () => {
       ],
     })
     expect(r.json.checkIns).toEqual({ recorded: 0, responses: CHECK_IN_RESPONSES.map((response) => ({ response, count: 0 })), late: 0, onPhone: 0, undone: 0 })
+    expect(r.json.loopy).toEqual({ proposed: 0, saved: 0, cancelled: 0, refused: 0, edited: 0, reasons: CANCEL_REASONS.map((reason) => ({ reason, count: 0 })) })
     // Three sign-ins with a visit key and three events.
     expect(r.json.events).toBe(6)
     expect(r.text).not.toMatch(/share|rate|percent/i)

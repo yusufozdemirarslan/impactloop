@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ChevronDown, Loader2 } from 'lucide-react'
 import { measureName, type MenuDto, type PendingActionDto, type PortfolioDto } from '../../types'
-import { api, useApi } from '../../lib/api'
+import { api, dataChanged, useApi } from '../../lib/api'
 import { plural, resultLine } from '../../lib/format'
 import { refusalOf, type Refusal } from '../../lib/refusals'
 import { useAuth } from '../layout/AuthContext'
@@ -10,7 +10,7 @@ import { Button, Chip, KeyValue, moveFocus, TextLink } from '../ui/primitives'
 import { ErrorState, LoadingState } from '../ui/states'
 import { CardAlert, ProposalCard } from './ProposalCard'
 
-// Rules-only Loopy cards an HR business partner opens from the opening block (G1, G3): built by the rules on the server
+// Rules-only Loopy cards opened from the opening block (G1, G3; I4 for every asker): built by the rules on the server
 // with no model call, drawn as a local turn that is never stored, and read live, so a replay is always current.
 
 export function Collapsible({ title, children }: { title: ReactNode; children: ReactNode }) {
@@ -221,6 +221,92 @@ export function CategorizeBlock() {
         )
       )}
       <Chip tone="neutral">Synthetic data</Chip>
+    </div>
+  )
+}
+
+/** I4: a card's state once Loopy changed something, or may have. */
+const CHANGE_STATUS: Partial<Record<PendingActionDto['status'], string>> = {
+  running: 'Saving',
+  done: 'Saved',
+  unknown: 'May have saved. Open the record to check.',
+  undoing: 'Undoing',
+  undone: 'Undone',
+}
+/** The cards that changed something in this session, as the server lists them (its owner and the current scope). */
+export const changedThroughLoopy = (actions: PendingActionDto[]) => actions.filter((a) => a.status in CHANGE_STATUS)
+
+/**
+ * I4: what Loopy changed in this session, newest first, rules only, with Open and the card's own Undo where each exists;
+ * a card from before a reset or a new quarter has neither. A log's removal stays on its own card and the Log page, which
+ * name every entry before removing it (H3).
+ */
+export function ChangesBlock() {
+  const { user } = useAuth()
+  const id = useId()
+  const state = useApi<{ actions: PendingActionDto[] }>('/ask/actions', { recall: false, live: true })
+  const [sending, setSending] = useState<string | null>(null)
+  const [said, setSaid] = useState<{ id: string; text: string } | null>(null)
+  const [refused, setRefused] = useState<{ id: string; refusal: Refusal } | null>(null)
+  // The tapped Undo leaves with its row's change, so focus goes to what the server said.
+  useEffect(() => {
+    if (said) moveFocus(document.getElementById(`${id}-said`))
+  }, [said])
+  if (state.error) return <ErrorState error={state.error} onRetry={state.reload} />
+  if (!state.data) return <LoadingState label="Loading what Loopy changed" className="py-3" />
+  const rows = changedThroughLoopy(state.data.actions)
+  const undo = (a: PendingActionDto) => {
+    if (sending) return
+    setSending(a.id)
+    setSaid(null)
+    setRefused(null)
+    api<{ message?: string | null }>(`/ask/actions/${a.id}/undo`, { body: {} })
+      .then((r) => setSaid({ id: a.id, text: r.message ?? 'Undone.' }))
+      .catch((e: unknown) => setRefused({ id: a.id, refusal: refusalOf(e, user.role) }))
+      .finally(() => {
+        setSending(null)
+        dataChanged()
+      })
+  }
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold text-muted">Changed through Loopy in this session, newest first</p>
+      {rows.length ? (
+        <ul className="divide-y divide-line border-y border-line">
+          {rows.map((a) => {
+            const label = a.kind === 'correct' ? 'Change it back' : 'Undo'
+            return (
+              <li key={a.id} className="py-3 text-sm leading-snug">
+                <p className="break-words font-semibold text-ink">{a.preview.title}</p>
+                <p className="mt-0.5 text-ink-soft">{CHANGE_STATUS[a.status]}</p>
+                {said?.id === a.id && (
+                  <p id={`${id}-said`} role="status" className="mt-1 text-ink">
+                    {said.text}
+                  </p>
+                )}
+                {(a.open || (a.canUndo && a.kind !== 'log')) && (
+                  <div className="mt-1 flex flex-wrap items-center gap-3">
+                    {a.open && (
+                      <TextLink to={a.open} className="max-sm:block max-sm:py-3">
+                        Open<span className="sr-only"> {a.preview.title}</span>
+                      </TextLink>
+                    )}
+                    {a.canUndo && a.kind !== 'log' && (
+                      <Button variant="ghost" size="sm" className="max-sm:h-11 max-sm:w-full" onClick={() => undo(a)} disabled={!!sending} aria-label={`${label}: ${a.preview.title}`}>
+                        {sending === a.id && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                        {label}
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {refused?.id === a.id && <CardAlert refusal={refused.refusal} form={a.open} title={a.preview.title} onRetry={() => undo(a)} />}
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="text-sm text-ink-soft">Nothing changed through Loopy in this session yet.</p>
+      )}
     </div>
   )
 }

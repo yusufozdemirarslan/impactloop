@@ -7,8 +7,9 @@ const page = (file: string) => fileURLToPath(new URL(file, import.meta.url))
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  // _cache/ is the local, gitignored archive: the dev server never watches it.
-  server: { watch: { ignored: ['**/_cache/**'] } },
+  // _cache/ is the local, gitignored archive, and db/pgdata the local database's files, which change on every write: the
+  // dev server never watches them.
+  server: { watch: { ignored: ['**/_cache/**', '**/db/pgdata/**', '**/db/pgdata.log'] } },
   build: {
     chunkSizeWarningLimit: 1200,
     // Two pages: the app (index.html) and the public landing page (landing.html), which the server sends at / with its

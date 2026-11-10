@@ -3,6 +3,7 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import { z } from 'zod'
+import { ACTION_KINDS, CANCEL_REASONS } from '../../shared/actions'
 import { VERDICT_LABELS } from '../../shared/domain'
 import { DEVICES, FIRST_RUN_STEPS, INTERVENTION_VIEWS, METRIC_EVENTS } from '../../shared/metrics'
 import { successMetrics } from '../analysis/successMetrics'
@@ -20,6 +21,9 @@ const eventSchema = z.discriminatedUnion('event', [
   z.strictObject({ event: z.literal('log_form_opened'), device: z.enum(DEVICES) }),
   z.strictObject({ event: z.literal('interventions_filtered'), view: z.enum(INTERVENTION_VIEWS), result: z.enum(['all', ...VERDICT_LABELS]), type: z.string().min(1).max(60), searched: z.boolean() }),
   z.strictObject({ event: z.literal('first_run_step'), step: z.enum(FIRST_RUN_STEPS) }),
+  // I6: a Loopy card opened in its form instead, and why one was cancelled: fixed lists only, never the card or its words.
+  z.strictObject({ event: z.literal('action_edited'), kind: z.enum(ACTION_KINDS) }),
+  z.strictObject({ event: z.literal('action_cancel_reason'), kind: z.enum(ACTION_KINDS), reason: z.enum(CANCEL_REASONS) }),
 ])
 
 export function metricRoutes(s: Services) {
@@ -45,7 +49,9 @@ export function metricRoutes(s: Services) {
       // A type is a menu option (retired ones included) or Other, never typed text.
       if (e.type !== 'all' && e.type !== 'Other' && !(await s.menuTypes()).includes(e.type)) return void res.status(400).json({ error: UNKNOWN })
       await recordMetric(s, req, 'interventions_filtered', { view: e.view, result: e.result, type: e.type, searched: e.searched })
-    } else await recordMetric(s, req, 'first_run_step', { step: e.step })
+    } else if (e.event === 'first_run_step') await recordMetric(s, req, 'first_run_step', { step: e.step })
+    else if (e.event === 'action_edited') await recordMetric(s, req, 'action_edited', { kind: e.kind })
+    else await recordMetric(s, req, 'action_cancel_reason', { kind: e.kind, reason: e.reason })
     res.status(204).end()
   })
 

@@ -1,16 +1,17 @@
 // Logging by telling Loopy (B1, F9, F15, H3, N1, I3, B2, B4, B5, N3): the "Log an intervention" starter, the card with
 // every field and where each came from, Save and its receipt, Remove this log, Same for another team, a date pick,
 // refusals, expiry, Edit in the form's prefill, the Log page's own Remove this log, several interventions in one message,
-// a site's teams on one card, and what Loopy says it can do. No live model: POST /api/ask/log-request is answered in the
+// a site's teams on one card, what Loopy says it can do, and cards while reviewers pause Loopy's actions. No live model: POST /api/ask/log-request is answered in the
 // browser, its card made by the server's own tap path (POST /api/ask/actions) from the fields the test names, so Save,
 // Undo and every rule run for real; or, for sentences fixed rules read whole, by the server with an invalid AI key.
 // Every new state passes axe at a computer's and a phone's width. Each test removes what it logged.
 import AxeBuilder from '@axe-core/playwright'
 import type { Locator, Page, Route } from '@playwright/test'
+import { ACTIONS_PAUSED } from '../../shared/actions'
 import type { FieldSource, MetaDto, PendingActionDto } from '../../shared/api'
 import { addDays, formatLongDate } from '../../shared/dates'
 import { measureName } from '../../shared/domain'
-import { allowed, expect, signIn, test } from './fixtures'
+import { ACCOUNT, allowed, expect, signIn, test } from './fixtures'
 
 const SIZES = [
   { width: 1280, height: 800 },
@@ -586,6 +587,76 @@ test.describe('requests read by fixed rules', () => {
     logged.push(id)
     return id
   }
+
+  test('a cancelled card asks once what was wrong and sends only the reason, and Tell reviewers sends it to them; a saved one appears in What I changed through Loopy (I6, I4)', async ({ page }) => {
+    await begin(page, 'sam')
+    const events: unknown[] = []
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/events') events.push(r.postDataJSON())
+    })
+    await byRules(page, 'Log weekly one-on-ones for Team G from next Monday.')
+    const card = cardOf(page)
+    await card.getByRole('button', { name: 'Cancel: Weekly one-on-ones for Team G', exact: true }).click()
+    const why = card.getByRole('group', { name: 'What was wrong? (optional)', exact: true })
+    await expect(why.getByRole('button')).toHaveCount(4)
+    await axeAtBothSizes(page)
+    await why.getByRole('button', { name: 'Team was wrong: Weekly one-on-ones for Team G', exact: true }).click()
+    await expect(why.getByRole('status')).toHaveText('Noted: Team. Reviewers see only a count.')
+    await expect.poll(() => events).toContainEqual({ event: 'action_cancel_reason', kind: 'log', reason: 'team' })
+    // Sending it to reviewers is its own labelled choice, which says it notifies them and shows its outcome (I6, I4).
+    const tell = card.getByRole('button', { name: 'Tell reviewers: Weekly one-on-ones for Team G', exact: true })
+    await expect(tell).toHaveAccessibleDescription('Sends this card to the reviewers’ list and notifies them.')
+    await tell.click()
+    await expect(card.getByRole('status').filter({ hasText: 'Sent.' })).toHaveText('Sent. Reviewers will look at this card in their list.')
+    await expect(tell).toHaveCount(0)
+    // No saved change yet: no list to open.
+    await expect(widget(page).getByRole('button', { name: 'What I changed through Loopy', exact: true })).toHaveCount(0)
+    await byRules(page, 'Log weekly one-on-ones for Team G from November 20.')
+    const saved = cardOf(page).last()
+    await saved.getByRole('button', { name: 'Save: Weekly one-on-ones for Team G', exact: true }).click()
+    await expect(saved.getByText('Intervention logged: Weekly one-on-ones for Team G.', { exact: true })).toBeVisible()
+    await widget(page).getByRole('button', { name: 'What I changed through Loopy', exact: true }).click()
+    const open = widget(page).getByRole('link', { name: 'Open Weekly one-on-ones for Team G', exact: true })
+    await expect(open).toHaveAttribute('href', `/interventions/${logged.at(-1)}`)
+    // A log's removal stays on its own card, which names every entry first (H3).
+    await expect(widget(page).getByRole('button', { name: /^Undo: Weekly one-on-ones/ })).toHaveCount(0)
+    await axeAtBothSizes(page)
+  })
+
+  test('while reviewers pause Loopy’s actions, a Save already sent is refused and every card still shown says so with Save off; Edit in the form still opens the form (I5, I6)', { annotation: { type: 'expect-4xx' } }, async ({ page, playwright, baseURL }) => {
+    await begin(page, 'sam')
+    const events: unknown[] = []
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/events') events.push(r.postDataJSON())
+    })
+    const reviewer = await playwright.request.newContext({ baseURL })
+    expect((await reviewer.post('/api/auth/login', { data: { email: ACCOUNT.morgan.email, password: ACCOUNT.morgan.password } })).ok()).toBe(true)
+    await reviewer.post('/api/auth/accept-notice', { data: {} })
+    try {
+      await byRules(page, `Log weekly one-on-ones for Team G from ${spoken(addDays(today, 24))}.`)
+      await byRules(page, `Log weekly one-on-ones for Team G from ${spoken(addDays(today, 25))}.`)
+      const [first, second] = [cardOf(page).first(), cardOf(page).last()]
+      const save = (card: Locator) => card.getByRole('button', { name: 'Save: Weekly one-on-ones for Team G', exact: true })
+      await expect(save(second)).toBeEnabled()
+      expect((await reviewer.patch('/api/reviewer-modes', { data: { pauseActions: true } })).ok()).toBe(true)
+      // This browser has not heard of the pause yet: the server refuses the Save, and nothing is saved.
+      await save(first).click()
+      await expect(first.getByRole('alert')).toContainText(ACTIONS_PAUSED)
+      // The refusal brings the pause to the card still shown: Save is off and says why; Cancel and the form stay.
+      await expect(save(second)).toBeDisabled()
+      await expect(save(second)).toHaveAccessibleDescription(ACTIONS_PAUSED)
+      await expect(second.getByText(ACTIONS_PAUSED, { exact: true })).toBeVisible()
+      await expect(second.getByRole('button', { name: 'Cancel: Weekly one-on-ones for Team G', exact: true })).toBeEnabled()
+      await axeAtBothSizes(page)
+      expect(logged).toEqual([])
+      await second.getByRole('link', { name: 'Edit in the form', exact: true }).click()
+      await expect(page).toHaveURL(/\/log\?/)
+      await expect.poll(() => events).toContainEqual({ event: 'action_edited', kind: 'log' })
+    } finally {
+      await reviewer.patch('/api/reviewer-modes', { data: { pauseActions: false } })
+      await reviewer.dispose()
+    }
+  })
 
   test('a plain request makes the card with no AI, each field saying where it came from, and Loopy says what it can do (N1, I3, N3)', async ({ page }) => {
     await begin(page, 'sam')

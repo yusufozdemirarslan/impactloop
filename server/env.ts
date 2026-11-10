@@ -35,7 +35,7 @@ export interface Config {
   aiMonthlyLimitUsd: number
   aiPriceInputPerMTok: number
   aiPriceOutputPerMTok: number
-  /** AI requests (Ask, the Log form's AI fill, a summary's wording) each account may make per minute and per day, counted in the database. */
+  /** AI requests (Ask, the Log form's AI fill, a summary's wording) each signed-in session may make per minute and per day (Q11b), counted in the database; an account's day is at most three sessions' (server/ratelimit.ts). */
   aiRateLimitPerMinute: number
   aiRateLimitPerDay: number
   /** How long one AI request may run before its remaining model calls give up (0 = no limit); on Vercel it stays under the function's 300 s. */

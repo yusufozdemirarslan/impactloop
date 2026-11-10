@@ -24,6 +24,7 @@ const CASES: [string, number, string, Pick<NextStep, 'text' | 'action'>][] = [
   ['ACTION_UNKNOWN_KIND', 400, 'That is not a change Loopy can offer.', { text: 'Ask again, or make the change on its own page.', action: 'again' }],
   ['ACTION_BAD_INPUT', 400, 'Send a known change with its listed fields.', { text: 'Ask again, or make the change on its own page.', action: 'again' }],
   ['RATE_LIMITED', 429, 'Too many requests in a minute. Wait a moment and try again.', { text: 'Wait a moment, then try again.', action: 'retry' }],
+  ['ACTION_PAUSED', 409, 'Reviewers have paused Loopy’s actions, so Loopy cannot prepare or save changes for now. Every page still works.', { text: 'Make the change on its own page.', action: 'open' }],
 ]
 
 describe('refusalOf', () => {

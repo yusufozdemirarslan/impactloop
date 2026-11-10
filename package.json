@@ -39,6 +39,7 @@
     "test:e2e": "tsx scripts/e2e-prep.ts && playwright test --project=chromium --grep-invert @live",
     "test:e2e:full": "tsx scripts/e2e-prep.ts && playwright test",
     "test:parity": "playwright test -c tests/parity/playwright.config.ts",
+    "journeys": "tsx scripts/e2e-prep.ts && playwright test -c tests/journeys/playwright.config.ts",
     "parity:rerecord": "tsx tests/parity/rerecord.ts",
     "design:shoot": "tsx design-review/shoot.ts",
     "landing:shots": "tsx scripts/landing-shots.ts",

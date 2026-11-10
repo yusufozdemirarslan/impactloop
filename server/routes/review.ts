@@ -6,7 +6,7 @@ import { riskDateProblems } from '../../shared/risks'
 import { requireRole } from '../auth'
 import { answerFacts, checkExplanation, type SummaryCounts } from '../agent/check'
 import { currentAnswer, directionNotes, rechecked } from '../agent/history'
-import { cardOutcomes } from '../agent/pending'
+import { actionReview, cardOutcomes, noteAction } from '../agent/pending'
 import { startedCounts, summaryForModel } from '../agent/tools'
 import { playbookTypes } from '../analysis/reports'
 import type { Services } from '../services'
@@ -217,13 +217,22 @@ export function reviewRoutes(s: Services) {
     res.json(updated)
   })
 
-  // ---- Reviewer modes (FR-24): limit answers to descriptions, pause verdicts.
+  // ---- Reviewer modes (FR-24): limit answers to descriptions, pause verdicts; and pause Loopy's actions (I5, a recorded
+  // departure from FR-24's list, Q12b): no card can be made or confirmed while it is on (server/agent/pending.ts).
   r.patch('/reviewer-modes', reviewer, async (req, res) => {
-    const parsed = z.object({ limitToDescriptions: z.boolean().optional(), pauseVerdicts: z.boolean().optional() }).safeParse(req.body)
+    const parsed = z.object({ limitToDescriptions: z.boolean().optional(), pauseVerdicts: z.boolean().optional(), pauseActions: z.boolean().optional() }).safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({ error: 'Check the modes.' })
     const st = await s.db.appState.update({ where: { id: 1 }, data: { ...parsed.data, dataRevision: { increment: 1 } } })
     await s.audit(userOf(req).id, 'set reviewer modes', undefined, parsed.data)
-    res.json({ limitToDescriptions: st.limitToDescriptions, pauseVerdicts: st.pauseVerdicts })
+    res.json({ limitToDescriptions: st.limitToDescriptions, pauseVerdicts: st.pauseVerdicts, pauseActions: st.pauseActions })
+  })
+
+  // ---- Loopy's cards as review signals (I4): counts by kind since the last reset or quarter add, and the saved cards that
+  // may have been wrong, each with one outcome. Rules only, no names, no person or team.
+  r.get('/loopy-actions', reviewer, async (_req, res) => void res.json(await actionReview(s)))
+  r.post('/loopy-actions/:id/noted', reviewer, async (req, res) => {
+    const out = await noteAction(s, req, String(req.params.id))
+    res.status(out.status).json(out.body)
   })
 
   // ---- Withdraw a playbook entry (FR-24).

@@ -1,7 +1,7 @@
 import { createContext, Fragment, memo, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { Link, useLocation } from 'react-router'
 import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, ShieldAlert, Trash2, Undo2 } from 'lucide-react'
-import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AgendaDto, type AnswerDto, type AnswerLink, type AnswerVerdict, type AskHistoryDto, type AskProgress, type BriefingDto, type CapabilitiesDto, type ConversationsDto, type DeletedConversationDto, type InterventionChart, type MetaDto, type ShownAssessment } from '../../types'
+import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AgendaDto, type AnswerDto, type AnswerLink, type AnswerVerdict, type AskHistoryDto, type AskProgress, type BriefingDto, type CapabilitiesDto, type ConversationsDto, type DeletedConversationDto, type InterventionChart, type MetaDto, type PendingActionDto, type ShownAssessment } from '../../types'
 import { useAiPause } from '../../lib/aiPause'
 import { api, ApiError, apiStream, useApi } from '../../lib/api'
 import { formatDate, joinWords, plural } from '../../lib/format'
@@ -26,7 +26,7 @@ import { Briefing, useSummaryTap } from './Briefing'
 import { AGENDA_ROWS, CheckInRowsProvider, InlineCheckIns, useAgendaRowCount, useCheckInRows, WithoutCheckInRows } from './CheckInRows'
 import { DESCRIBE_MIN, LogReplyView, requestLog, type LogReply } from './LogRequest'
 import { AnswerCard } from './ProposalCard'
-import { briefLink, CategorizeBlock, Collapsible, PortfolioBlock } from './RulesCards'
+import { briefLink, CategorizeBlock, ChangesBlock, changedThroughLoopy, Collapsible, PortfolioBlock } from './RulesCards'
 
 // Ask's conversation, as the Ask widget shows it (D165): the Ask page's content and behavior, moved here when Ask left the
 // top bar. One instance is mounted when the widget first opens and stays mounted while it is closed, so the conversation,
@@ -148,6 +148,8 @@ export function AskChat({
   const conversations = useApi<ConversationsDto>('/ask/conversations', { recall: false })
   // N3 (a): what the role may ask Loopy to change, from the table the server enforces, and a manager's starters.
   const capabilities = useApi<CapabilitiesDto>('/ask/capabilities', { recall: false, live: true })
+  // I4: this session's cards, so "What I changed through Loopy" shows once something changed.
+  const mine = useApi<{ actions: PendingActionDto[] }>('/ask/actions', { recall: false, live: true })
   // C2: the quarter briefing the bell's notice asked for (?briefing=), shown ahead of what needs the asker, read live.
   const [briefing, setBriefing] = useState<string | null>(request?.briefing ?? null)
   const briefingState = useApi<BriefingDto>(briefing ? `/ask/briefing?quarter=${briefing}` : null, { recall: false, live: true })
@@ -167,7 +169,7 @@ export function AskChat({
   const [logging, setLogging] = useState(false)
   // N3 (a): "What can you do?" is answered here too, as a local turn ("said") with no model call and nothing stored.
   // G1 and G3: an HR business partner's rules-only cards open the same way, as a local turn read live from the server.
-  const [logTurns, setLogTurns] = useState<{ key: number; after: number; text: string; reply: LogReply | { kind: 'said'; text: string } | { kind: 'portfolio' } | { kind: 'categorize' } }[]>([])
+  const [logTurns, setLogTurns] = useState<{ key: number; after: number; text: string; reply: LogReply | { kind: 'said'; text: string } | { kind: 'portfolio' } | { kind: 'categorize' } | { kind: 'changes' } }[]>([])
   // Keys from -3 down: -1 and -2 are the agenda's and the briefing's places for check-in cards (CheckInRows).
   const logKeys = useRef(2)
   // The answer on its way (S3): the step it has reached and, once the code check has passed, the rules-built card.
@@ -456,7 +458,8 @@ export function AskChat({
     } catch (e) {
       if (switches.current !== sent) return
       if (e instanceof ApiError && e.body.code === 'AI_UNAVAILABLE') setPaused(e.message)
-      // This account's AI requests for the day are used up: Ask pauses until the day is over, never predicting when (N2).
+      // This session's AI requests for the day, or the account's day ceiling, are used up: Ask pauses until the day is over,
+      // never predicting when (N2, Q11b).
       else if (e instanceof ApiError && e.body.code === 'DAY_LIMIT') setPaused(ASK_PAUSED.day)
       else setError(e instanceof ApiError ? e.message : 'The server could not be reached. Check your connection and try again.')
     } finally {
@@ -782,6 +785,7 @@ export function AskChat({
     ...(capabilities.data?.starters ?? []).map((text) => ({ text, run: () => void describe(text) })),
     ...(user.role === 'hrbp' ? [{ text: PORTFOLIO_STARTER, run: () => say(PORTFOLIO_STARTER, { kind: 'portfolio' }) }] : []),
     ...(user.role === 'hrbp' && agenda.data?.attention.some((n) => n.kind === 'uncategorized') ? [{ text: CATEGORIZE_STARTER, run: () => say(CATEGORIZE_STARTER, { kind: 'categorize' }) }] : []),
+    ...(mine.data && changedThroughLoopy(mine.data.actions).length ? [{ text: CHANGES_STARTER, run: () => say(CHANGES_STARTER, { kind: 'changes' }) }] : []),
   ]
   const starters = (asChat: boolean) => (
     <>
@@ -845,6 +849,8 @@ export function AskChat({
               <PortfolioBlock />
             ) : l.reply.kind === 'categorize' ? (
               <CategorizeBlock />
+            ) : l.reply.kind === 'changes' ? (
+              <ChangesBlock />
             ) : (
               <LogReplyView reply={l.reply} rowsAt={l.key} />
             )}
@@ -892,8 +898,11 @@ export function AskChat({
               Hello {user.name.split(' ')[0]}, I&rsquo;m Loopy. I can tell you whether a meaningful improvement followed an intervention, how complete it was,{' '}
               {user.screens.includes('summary') ? 'what has worked for similar teams, and summarize results for leaders' : 'and what has worked for similar teams'}. Fixed, tested
               rules produce every number and verdict; I explain them.
-              {/* N3 (a): the changes Loopy can prepare, only those the role's own screens allow, which the server enforces too. */}
-              {actions.length > 0 && ` For ${user.role === 'manager' ? 'your teams' : 'the teams in your units'} I can also ${joinWords(actions)}. Nothing changes until you confirm.`}
+              {/* N3 (a): the changes Loopy can prepare, only those the role's own screens allow, which the server enforces too;
+                  I5: none while reviewers pause them. */}
+              {capabilities.data?.paused
+                ? ' Reviewers have paused my actions for now, so I cannot prepare changes. Every page still works.'
+                : actions.length > 0 && ` For ${user.role === 'manager' ? 'your teams' : 'the teams in your units'} I can also ${joinWords(actions)}. Nothing changes until you confirm.`}
             </p>
           </AgentBubble>
           {/* In a chat, the starters follow the greeting, ahead of the conversation's turns. */}
@@ -1051,6 +1060,8 @@ function NewConversation({ onClick, busy, quiet = false }: { onClick: () => void
 /** An HR business partner's rules-only starters (G1, G3), shown as the asker's words on the turn they open. */
 const PORTFOLIO_STARTER = 'Results by next step: expand or discontinue'
 const CATEGORIZE_STARTER = 'Categorize the waiting “Other” entries'
+/** I4: every asker's, once Loopy changed something in this session. */
+const CHANGES_STARTER = 'What I changed through Loopy'
 
 /** A row of Loopy's lists of things to tap: Suggested questions, and the rules' starters (N3 a, G1, G3). */
 const LIST_ROW = 'flex w-full gap-3 pr-3 text-left text-sm leading-snug text-ink transition-colors not-disabled:hover:bg-surface not-disabled:active:bg-surface disabled:cursor-not-allowed disabled:text-on-disabled'

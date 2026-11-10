@@ -528,9 +528,9 @@ describe('FR-24 reviewer modes', () => {
     const logged = (await audits('set reviewer modes')).length
     const on = await modes({ pauseVerdicts: true })
     expect(on.status).toBe(200)
-    expect(on.json).toEqual({ pauseVerdicts: true, limitToDescriptions: false })
+    expect(on.json).toEqual({ pauseVerdicts: true, limitToDescriptions: false, pauseActions: false })
     try {
-      expect((await c.hrbp.get('/api/meta')).json.modes).toEqual({ pauseVerdicts: true, limitToDescriptions: false })
+      expect((await c.hrbp.get('/api/meta')).json.modes).toEqual({ pauseVerdicts: true, limitToDescriptions: false, pauseActions: false })
       const r = await c.hrbp.get('/api/interventions/IL-1042')
       expect(r.status).toBe(200)
       const a = r.json.intervention.assessment
@@ -549,7 +549,7 @@ describe('FR-24 reviewer modes', () => {
       expect(asked.verdicts[0].assessment).toMatchObject({ paused: true, tier: 1, stateLabel: 'Verdicts paused by reviewers' })
       expect(asked.verdicts[0].assessment.label).toBeUndefined()
     } finally {
-      expect((await modes({ pauseVerdicts: false })).json).toEqual({ pauseVerdicts: false, limitToDescriptions: false })
+      expect((await modes({ pauseVerdicts: false })).json).toEqual({ pauseVerdicts: false, limitToDescriptions: false, pauseActions: false })
     }
     const back = (await c.hrbp.get('/api/interventions/IL-1042')).json.intervention.assessment
     expect(back).toMatchObject({ label: 'Meaningful improvement', tier: 3, confidence: 'Moderate', stateLabel: 'Meaningful improvement' })
@@ -578,7 +578,7 @@ describe('FR-24 reviewer modes', () => {
     const q = 'Did weekly one-on-ones on Team C lower turnover?'
     const before = await ask(hrbpC, q)
     expect(before.verdicts[0].assessment).toMatchObject({ label: 'Meaningful improvement', tier: 3 })
-    expect((await modes({ limitToDescriptions: true })).json).toEqual({ pauseVerdicts: false, limitToDescriptions: true })
+    expect((await modes({ limitToDescriptions: true, pauseActions: false })).json).toEqual({ pauseVerdicts: false, limitToDescriptions: true, pauseActions: false })
     try {
       const limited = await ask(hrbpC, q)
       expect(limited.fromCache).toBe(false)
@@ -600,7 +600,7 @@ describe('FR-24 reviewer modes', () => {
   it('lets only reviewers set modes, and only to on or off', async () => {
     for (const role of [c.hrbp, c.manager, c.leader, c.admin]) expect((await role.patch('/api/reviewer-modes', { pauseVerdicts: true })).status).toBe(403)
     expect((await modes({ pauseVerdicts: 'yes' })).status).toBe(400)
-    expect((await c.hrbp.get('/api/meta')).json.modes).toEqual({ pauseVerdicts: false, limitToDescriptions: false })
+    expect((await c.hrbp.get('/api/meta')).json.modes).toEqual({ pauseVerdicts: false, limitToDescriptions: false, pauseActions: false })
   })
 })
 

@@ -1,6 +1,6 @@
 // Rules-only Loopy (S4): exact-row links (P7), the result-changed note (A5), suggestions for the page in view (P5), Loopy
-// while Ask is paused (N2), what needs the asker (C1), rule warnings before Save (H1) and the Log form's group buttons
-// (B4). No live model: every question is answered in the browser or refused there, and each new state passes axe at a
+// while Ask is paused (N2), what needs the asker (C1) and what Loopy changed (I4), rule warnings before Save (H1) and the
+// Log form's group buttons (B4). No live model: every question is answered in the browser or refused there, and each new state passes axe at a
 // computer's and a phone's width.
 import { randomUUID } from 'node:crypto'
 import AxeBuilder from '@axe-core/playwright'
@@ -415,6 +415,42 @@ test.describe('C1: what needs the asker, as Loopy opens', () => {
     }
   })
 
+  test('a check-in confirmed in Loopy is listed in What I changed through Loopy, whose Undo takes it back and says so (I4)', async ({ page }) => {
+    await signIn(page, 'sam')
+    const row = (await get<AgendaDto>(page, '/api/ask/agenda')).due.find((r) => r.intervention.status !== 'Stopped')!
+    const isOpen = async () => (await get<{ due: CheckInRowDto[] }>(page, '/api/check-ins')).due.some((r) => r.id === row.id)
+    const name = `Record the check-in due ${formatDate(row.dueDate)} for ${row.intervention.typeLabel}, ${row.intervention.teamName}`
+    const starter = widget(page).getByRole('button', { name: 'What I changed through Loopy', exact: true })
+    try {
+      await page.goto('/app')
+      await openLoopy(page)
+      const block = agendaOf(page)
+      await block.locator('summary', { hasText: 'Check-ins due' }).click()
+      // Nothing changed through Loopy in this session yet, so there is no list to open.
+      await expect(block.getByRole('group', { name, exact: true })).toBeVisible()
+      await expect(starter).toHaveCount(0)
+      await block.getByRole('group', { name, exact: true }).getByRole('button', { name: 'Done as planned', exact: true }).click()
+      const card = block.getByRole('group', { name: 'Record this check-in?', exact: true })
+      await card.getByRole('button', { name: /^Confirm: / }).click()
+      const title = (await card.getByRole('button', { name: /^Undo: / }).getAttribute('aria-label'))!.slice('Undo: '.length)
+      await starter.click()
+      const list = widget(page).locator('div:has(> p:text-is("Changed through Loopy in this session, newest first"))')
+      const item = list.getByRole('listitem').filter({ hasText: title })
+      await expect(item.getByText('Saved', { exact: true })).toBeVisible()
+      await expect(item.getByRole('link', { name: `Open ${title}`, exact: true })).toBeVisible()
+      await axeAtBothSizes(page, '[role="dialog"]')
+      await item.getByRole('button', { name: `Undo: ${title}`, exact: true }).click()
+      // The button goes with the change; focus goes to what the server said.
+      await expect(item.getByRole('status')).toBeFocused()
+      await expect(item.getByText('Undone', { exact: true })).toBeVisible()
+      await expect(item.getByRole('button')).toHaveCount(0)
+      await expect.poll(isOpen).toBe(true)
+      await axeAtBothSizes(page, '[role="dialog"]')
+    } finally {
+      if (!(await isOpen())) await page.request.post(`/api/check-ins/${row.id}/undo`, { data: {} })
+    }
+  })
+
   test('an HR business partner gets links, the logging count and no answer buttons (Q15b)', async ({ page }) => {
     await signIn(page, 'jordan')
     const agenda = await get<AgendaDto>(page, '/api/ask/agenda')
@@ -482,7 +518,7 @@ test.describe('N2: paused, but still useful', () => {
     await reportStatus(page, { paused: false, reason: null })
     await page.route(
       (url) => url.pathname === '/api/ask',
-      (route) => route.fulfill({ status: 429, json: { error: 'This account has reached its limit of 300 AI requests a day. Try again in about 5 hours.', code: 'DAY_LIMIT' } }),
+      (route) => route.fulfill({ status: 429, json: { error: 'This session has reached its limit of 300 AI requests a day. Try again in about 5 hours.', code: 'DAY_LIMIT' } }),
     )
     await page.goto('/app')
     await openLoopy(page)

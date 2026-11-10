@@ -284,12 +284,12 @@ export async function requestSummary(s: Services, user: AuthUser, input: unknown
 }
 
 /**
- * A summary requested from a Loopy card's Confirm (G5): its AI request counts on the account's shared limits as the
- * route's limiters count it, a request over either gets the rule-based wording with no model call, and the model call
+ * A summary requested from a Loopy card's Confirm (G5): its AI request counts on the session's shared limits (Q11b) as
+ * the route's limiters count it, a request over either gets the rule-based wording with no model call, and the model call
  * keeps to the request deadline (contract section A).
  */
-export async function requestSummaryCounted(s: Services, user: AuthUser, input: unknown, opts: WriteOpts<null>) {
-  const useAi = s.llm.available() && !(await aiLimitPassed(s.db, s.cfg, user.id))
+export async function requestSummaryCounted(s: Services, user: AuthUser, input: unknown, sessionHash: string, opts: WriteOpts<null>) {
+  const useAi = s.llm.available() && !(await aiLimitPassed(s.db, s.cfg, sessionHash, user.id))
   return withAiDeadline(s.cfg.aiRequestDeadlineMs, () => requestSummary(s, user, input, useAi, opts))
 }
 
@@ -351,7 +351,7 @@ export function summaryRoutes(s: Services) {
     res.json({ summaries: list.map((x) => view(x, x.approvedById ? names.get(x.approvedById) : null)), quarters, paused: false })
   })
 
-  // A new summary's wording is an AI request: it counts toward the account's AI limits with Ask and the AI fill
+  // A new summary's wording is an AI request: it counts toward the session's AI limits (Q11b) with Ask and the AI fill
   // (server/ratelimit.ts), and its model call keeps to the deployment's time limit. Over a limit no model is called and
   // the summary gets its rule-based wording, as whenever the AI is not used, so requesting a summary always works.
   r.post('/summaries', hrbp, ...aiRateLimits(s.db, s.cfg, 'fallback', () => !s.llm.available()), aiDeadline(s.cfg.aiRequestDeadlineMs), async (req, res) => {

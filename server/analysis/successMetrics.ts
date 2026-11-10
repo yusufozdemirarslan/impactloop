@@ -1,5 +1,6 @@
 // Success metrics (PRD Section 10, R-11), counted from first-party events in the audit log. Counts only, never
 // shares: one account holds every role (D35), so a percentage of a handful of sign-ins would read as more than it is.
+import { CANCEL_REASONS } from '../../shared/actions'
 import type { SuccessMetricsDto } from '../../shared/api'
 import { CHECK_IN_RESPONSES } from '../../shared/domain'
 import { DEVICES, FIRST_RUN_STEPS, METRIC_EVENTS, WORK_ROLES } from '../../shared/metrics'
@@ -100,5 +101,14 @@ export function successMetrics(rows: Row[]): SuccessMetricsDto {
     },
     // Each step counts a visit once, however often the card showed in it.
     firstRun: FIRST_RUN_STEPS.map((step) => ({ step, signIns: new Set(keyed(steps.filter((d) => d.step === step)).filter((v) => shownIn.has(v))).size })),
+    // I6: Loopy's cards. Counts only, as every block here; no breakdown by person or team, on any screen or export.
+    loopy: {
+      proposed: rowsOf('action_proposed').length,
+      saved: rowsOf('action_saved').length,
+      cancelled: rowsOf('action_cancelled').length,
+      refused: rowsOf('action_refused').length,
+      edited: rowsOf('action_edited').length,
+      reasons: CANCEL_REASONS.map((reason) => ({ reason, count: rowsOf('action_cancel_reason').filter((d) => d.reason === reason).length })),
+    },
   }
 }

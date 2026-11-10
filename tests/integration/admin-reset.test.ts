@@ -119,16 +119,16 @@ describe('POST /api/admin/reset', () => {
         risks: await app.db.risk.findMany({ omit: { updatedAt: true }, orderBy: { id: 'asc' } }),
         library: await app.db.libraryEntry.findMany({ omit: { updatedAt: true }, orderBy: { id: 'asc' } }),
         withdrawals: await app.db.playbookWithdrawal.count(),
-        modes: await app.db.appState.findUniqueOrThrow({ where: { id: 1 }, select: { limitToDescriptions: true, pauseVerdicts: true } }),
+        modes: await app.db.appState.findUniqueOrThrow({ where: { id: 1 }, select: { limitToDescriptions: true, pauseVerdicts: true, pauseActions: true } }),
       })
       const seeded = await registers()
       expect(seeded.withdrawals).toBe(0)
-      expect(seeded.modes).toEqual({ limitToDescriptions: false, pauseVerdicts: false })
+      expect(seeded.modes).toEqual({ limitToDescriptions: false, pauseVerdicts: false, pauseActions: false })
 
       expect((await reviewer.patch('/api/risks/R-05', { status: 'Correction active', reviewDate: '2027-02-15' })).status).toBe(200)
       expect((await admin.patch('/api/library/L-01', { title: 'An edited title' })).status).toBe(200)
       expect((await reviewer.post('/api/playbook/withdrawals', { type: 'Coaching', function: 'Customer service', reason: 'Checking an outlier.' })).status).toBe(201)
-      expect((await reviewer.patch('/api/reviewer-modes', { limitToDescriptions: true, pauseVerdicts: true })).status).toBe(200)
+      expect((await reviewer.patch('/api/reviewer-modes', { limitToDescriptions: true, pauseVerdicts: true, pauseActions: true })).status).toBe(200)
       const { id: userId } = await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.hrbp } })
       const turn = { userId, conversationId: randomUUID(), question: 'How is Team C?', answerType: 'general', answer: '{}', model: 'fake-model', toolsCalled: '[]', latencyMs: 1, checkStatus: 'passed' }
       const { id: queryId } = await app.db.agentQuery.create({ data: { ...turn, cacheKey: 'reset-open' } })

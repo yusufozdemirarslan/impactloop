@@ -56,9 +56,10 @@ const briefingOf = async (who: Client, quarter?: string) => {
 const teamsOf = async (who: Client) => new Set(((await who.get('/api/meta')).json.teams as { id: string }[]).map((t) => t.id))
 const userId = async (k: (typeof WHO)[number]) => (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL[k] } })).id
 const modes = async (body: Record<string, boolean>) => expect((await c.reviewer.patch('/api/reviewer-modes', body)).status).toBe(200)
-/** The account's AI request count in a window, as server/ratelimit.ts stores it. */
+/** The session's AI request count in a window, as server/ratelimit.ts stores it (Q11b). */
 const aiCount = async (prefix: 'ai-minute' | 'ai-day', k: (typeof WHO)[number]) => {
-  const key = `${prefix}:${createHash('sha256').update(`user-${await userId(k)}`).digest('hex').slice(0, 40)}`
+  const sid = decodeURIComponent(c[k].cookie.slice('impactloop.sid='.length)).slice(2).split('.')[0]
+  const key = `${prefix}:${createHash('sha256').update(`session-${createHash('sha256').update(sid).digest('hex')}`).digest('hex').slice(0, 40)}`
   return { key, hits: (await app.db.rateLimit.findUnique({ where: { key } }))?.hits ?? 0 }
 }
 
@@ -220,7 +221,7 @@ describe('one-tap summary request (G5)', () => {
     expect(action.preview).toEqual({ title: 'Leadership summary for Q4 2026', question: 'Request this leadership summary?', form: '/summary', rows: [{ label: 'Quarter', before: null, after: 'Q4 2026' }, expect.objectContaining({ label: 'Units', before: null })], notes: [SUMMARY_NOTE, ACTION_TEXT.noUndo] })
     expect(action.canUndo).toBe(false)
     expect(await drafts()).toEqual([])
-    // The AI request is counted on the account's shared limits at Confirm, once, with Ask's and the fill's.
+    // The AI request is counted on the session's shared limits at Confirm (Q11b), once, with Ask's and the fill's.
     const [minute, day] = [await aiCount('ai-minute', 'hrbp'), await aiCount('ai-day', 'hrbp')]
     const calls = wordingCalls()
     const done = await c.hrbp.post(`/api/ask/actions/${action.id}/confirm`)
@@ -280,7 +281,7 @@ describe('one-tap summary request (G5)', () => {
 describe('what Loopy can do (N3 a)', () => {
   it('lists the role’s actions from the registry, and a manager’s starters that the fixed rules read', async () => {
     const hrbp = (await rulesOnly(() => c.hrbp.get('/api/ask/capabilities'))).json as CapabilitiesDto
-    expect(hrbp).toEqual({ actions: ['record check-ins', 'prepare log entries for you to check', 'request leadership summaries', 'categorize "Other" entries'], starters: [] })
+    expect(hrbp).toEqual({ actions: ['record check-ins', 'prepare log entries for you to check', 'request leadership summaries', 'categorize "Other" entries'], starters: [], paused: false })
     const manager = (await c.manager.get('/api/ask/capabilities')).json as CapabilitiesDto
     expect(manager.actions).toEqual(['record check-ins', 'prepare log entries for you to check'])
     expect(manager.starters.length).toBeGreaterThan(0)

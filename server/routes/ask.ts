@@ -1,7 +1,7 @@
 // Ask (FR-04): questions, suggestions, earlier conversations and their history; plus the plain-language logging
 // fill (FR-02), whose description is used once and never stored, and whether the AI is paused before either is tried.
 import { Router, type NextFunction, type Request, type Response } from 'express'
-import rateLimit from 'express-rate-limit'
+import rateLimit, { type Store } from 'express-rate-limit'
 import type { AgendaDto, AiStatusDto, AskStreamEvent, BriefingDto, CapabilitiesDto, DeletedConversationDto, PortfolioDto, ReviewOutcome, TeamBriefDto } from '../../shared/api'
 import { quarterById } from '../../shared/calendar'
 import { requireRole } from '../auth'
@@ -12,8 +12,8 @@ import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuesti
 import { aiDeadline } from '../agent/llm'
 import { FILL_NOTE, fillLogForm, formWeeks, logRequest, logRequestByRules } from '../agent/logFill'
 import { MeteredLlm } from '../agent/metered'
-import { actorOf, cancelAction, cardOutcomes, confirmAction, createAction, listActions, undoAction } from '../agent/pending'
-import { aiRateLimits, dayLimitReached } from '../ratelimit'
+import { actorOf, cancelAction, cardOutcomes, confirmAction, createAction, listActions, tellReviewers, undoAction } from '../agent/pending'
+import { aiRateLimits, dayLimitReached, DbRateLimitStore, sessionHashOf } from '../ratelimit'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { changeSession, recordMetric, verdictView } from '../services/metrics'
@@ -25,22 +25,23 @@ import { summaryDue } from './summaries'
 export function askRoutes(s: Services) {
   const r = Router()
   const askers = requireRole('hrbp', 'manager')
-  // Caps AI use per signed-in account, per minute and per day, counted in the database so every server instance shares
-  // the count (PRD Section 11 spending limit; server/ratelimit.ts). Ask and the AI fill share one count, and the deadline
-  // keeps a slow model inside the deployment's time limit (server/agent/llm.ts).
+  // Caps AI use per signed-in session (Q11b), per minute and per day, counted in the database so every server instance
+  // shares the count (PRD Section 11 spending limit; server/ratelimit.ts). Ask and the AI fill share one count, and the
+  // deadline keeps a slow model inside the deployment's time limit (server/agent/llm.ts).
   const perUser = [...aiRateLimits(s.db, s.cfg, 'refuse'), aiDeadline(s.cfg.aiRequestDeadlineMs)]
   // Reads (suggestions, the conversation list, one conversation) share at most 120 a minute per session, so a page stuck
   // in a loop cannot keep the server reading the query log (UX-22). Demo viewers share one account (D35), so the key is
-  // the session, as for events (routes/metrics.ts), never the user.
-  const readsOf = (name: string) => rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: (req) => `${name}-${req.sessionID}`, message: { error: 'Too many requests in a minute. Wait a moment and try again.', code: 'RATE_LIMITED' } })
+  // the session, as for events (routes/metrics.ts), never the user. `store`: counted in the database, for every instance.
+  const readsOf = (name: string, store?: Store) => rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: (req) => `${name}-${req.sessionID}`, ...(store ? { store } : {}), message: { error: 'Too many requests in a minute. Wait a moment and try again.', code: 'RATE_LIMITED' } })
   const reads = readsOf('ask-reads')
   // The AI's status is read on the same terms, from a budget of its own, so opening Ask or the Log form takes nothing
   // from Ask's reads (B17).
   const statusReads = readsOf('ai-status')
   // Deleting conversations (D171) on the same terms, from a budget of its own.
   const deletes = readsOf('ask-deletes')
-  // Loopy's cards (contract section A), on the same terms, from a budget of their own.
-  const actions = readsOf('ask-actions')
+  // Loopy's cards (contract section A), on the same terms, from a budget of their own, counted per session in the
+  // database (Q11b), as the AI limits are, so a visitor cannot reach past it through another server instance.
+  const actions = readsOf('ask-actions', new DbRateLimitStore(s.db, 'ask-actions'))
   const send = (res: Response, r: { status: number; body: unknown }) => void res.status(r.status).json(r.body)
   /** The menu options a Log link may offer (A2): the active ones. */
   const activeTypes = async () => new Set((await s.db.menuOption.findMany({ where: { status: 'Active' }, select: { type: true } })).map((m) => m.type))
@@ -50,6 +51,7 @@ export function askRoutes(s: Services) {
   r.post('/ask/actions/:id/confirm', askers, actions, async (req, res) => send(res, await confirmAction(s, req, String(req.params.id))))
   r.post('/ask/actions/:id/cancel', askers, actions, async (req, res) => send(res, await cancelAction(s, req, String(req.params.id))))
   r.post('/ask/actions/:id/undo', askers, actions, async (req, res) => send(res, await undoAction(s, req, String(req.params.id))))
+  r.post('/ask/actions/:id/tell', askers, actions, async (req, res) => send(res, await tellReviewers(s, req, String(req.params.id))))
 
   r.post('/ask', askers, ...perUser, async (req, res, next) => {
     const question = typeof req.body?.question === 'string' ? req.body.question : ''
@@ -180,13 +182,14 @@ export function askRoutes(s: Services) {
   })
 
   // What the active role may ask Loopy to change, from the table Confirm enforces, and, for managers, who answer check-ins
-  // in Loopy (Q15b), up to three starters the fixed rules read (N3 a).
+  // in Loopy (Q15b), up to three starters the fixed rules read (N3 a). Nothing while reviewers pause Loopy's actions (I5).
   r.get('/ask/capabilities', askers, reads, async (req, res) => {
     const user = userOf(req)
     const engine = await s.data.engine()
     const menu = (await s.db.menuOption.findMany({ select: { type: true } })).map((m) => m.type)
     const starters = user.role === 'manager' ? checkInStarters(engine, agenda(engine, (await s.scope(user)).teamIds, user.role, []).attention, menu) : []
-    res.json({ actions: capabilities(user.role, await modesOf(s)), starters } satisfies CapabilitiesDto)
+    const paused = (await s.data.state()).pauseActions
+    res.json({ actions: paused ? [] : capabilities(user.role, await modesOf(s)), starters: paused ? [] : starters, paused } satisfies CapabilitiesDto)
   })
 
   // The asker's earlier conversations, newest first, counting only the turns the active role may see (PRD Section 4) and
@@ -284,7 +287,7 @@ export function askRoutes(s: Services) {
     const status: AiStatusDto = s.llm instanceof MeteredLlm ? await s.llm.pause() : { paused: !s.llm.available(), reason: s.llm.available() ? null : 'config' }
     // This account's day of AI requests used up refuses every question until it ends, stored answers too, as the month's
     // spending limit does, so it comes after that limit and before the causes a stored answer survives (N2, D140).
-    if (status.reason !== 'limit' && (await dayLimitReached(s.db, s.cfg, userOf(req).id))) return void res.json({ paused: true, reason: 'day' } satisfies AiStatusDto)
+    if (status.reason !== 'limit' && (await dayLimitReached(s.db, s.cfg, sessionHashOf(req)))) return void res.json({ paused: true, reason: 'day' } satisfies AiStatusDto)
     res.json(status)
   })
 

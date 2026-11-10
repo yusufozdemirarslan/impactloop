@@ -2,7 +2,8 @@
 // register; reviewer modes; and playbook withdrawals. The server saves, logs and notifies.
 import { Fragment, useEffect, useId, useRef, useState, type ComponentProps, type FormEvent, type ReactNode, type Ref } from 'react'
 import { ChevronRight } from 'lucide-react'
-import type { MetaDto, PlaybookDto, ReviewItemDto, RiskDto } from '../types'
+import type { ActionReviewDto, MetaDto, PlaybookDto, ReviewItemDto, RiskDto } from '../types'
+import { ACTION_KIND_LABELS } from '../../shared/actions'
 import { ROLE_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate, shortDay } from '../lib/format'
@@ -16,7 +17,7 @@ import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, RAIL_GRID, S
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
-type Tab = 'queue' | 'risks'
+type Tab = 'queue' | 'risks' | 'actions'
 type Tone = ComponentProps<typeof Chip>['tone']
 type Action = 'confirm' | 'correct' | 'retract'
 type Modes = MetaDto['modes']
@@ -60,6 +61,11 @@ const MODE_CONFIRM: Record<keyof Modes, { on: ModeConfirm; off: ModeConfirm }> =
     on: { title: 'Pause verdicts?', text: 'Every screen and answer, for every user, shows changes without verdict labels until a reviewer resumes them.', submit: 'Pause for everyone' },
     off: { title: 'Resume verdicts?', text: 'Verdict labels, tiers and confidence return to every screen and answer, for every user.', submit: 'Resume for everyone' },
   },
+  // I5: a recorded departure from FR-24's list of modes (Q12b).
+  pauseActions: {
+    on: { title: 'Pause Loopy’s actions?', text: 'For every user, Loopy prepares no changes and cards already shown cannot be saved until a reviewer resumes them. Answers and every page keep working.', submit: 'Pause for everyone' },
+    off: { title: 'Resume Loopy’s actions?', text: 'For every user, Loopy can prepare changes again, each saved only when its asker confirms it.', submit: 'Resume for everyone' },
+  },
 }
 const LEVELS: RiskDto['likelihood'][] = ['Low', 'Medium', 'High']
 const RISK_STATUSES = ['Monitored', 'Correction active', 'Closed']
@@ -74,10 +80,11 @@ const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.m
 
 export default function ReviewQueuePage() {
   // The tab lives in the address (UX-07), so a reload, Back and a shared link keep it.
-  const [tab, setTab] = useUrlChoice<Tab>('tab', 'queue', ['queue', 'risks'])
+  const [tab, setTab] = useUrlChoice<Tab>('tab', 'queue', ['queue', 'risks', 'actions'])
   const panelId = useId()
   const review = useApi<{ items: ReviewItemDto[] }>('/review')
   const risks = useApi<{ risks: RiskDto[] }>('/risks')
+  const loopy = useApi<ActionReviewDto>('/loopy-actions')
   return (
     <Container>
       <PageHeader
@@ -96,6 +103,7 @@ export default function ReviewQueuePage() {
         options={[
           { value: 'queue', label: 'Answers to review', count: review.data?.items.filter((i) => i.status === 'Open').length },
           { value: 'risks', label: 'Risk register', count: risks.data?.risks.length },
+          { value: 'actions', label: 'Loopy actions', count: loopy.data?.signals.length },
         ]}
         panelId={panelId}
       />
@@ -109,10 +117,16 @@ export default function ReviewQueuePage() {
           </div>
           <ModesCard />
         </div>
-      ) : (
+      ) : tab === 'risks' ? (
         <div {...tabPanelProps(panelId, tab)} className="mt-8 [&>.max-w-page]:px-0">
           <Loadable state={risks} label="Loading the risk register">
             {(d) => <RiskRegister risks={d.risks} reload={risks.reload} />}
+          </Loadable>
+        </div>
+      ) : (
+        <div {...tabPanelProps(panelId, tab)} className="mt-8">
+          <Loadable state={loopy} label="Loading Loopy’s actions">
+            {(d) => <LoopyActions data={d} reload={loopy.reload} />}
           </Loadable>
         </div>
       )}
@@ -432,6 +446,82 @@ function ReviewedItem({ item }: { item: ReviewItemDto }) {
   )
 }
 
+// ---------------------------------------------------------------- Loopy's cards as review signals (I4)
+
+/** Why a card may have been wrong, worded about Loopy's card, never about who saved or cancelled it. */
+const signalText = (x: ActionReviewDto['signals'][number]) =>
+  x.signal === 'told'
+    ? 'Cancelled and sent to reviewers: Loopy’s card may not have matched what was meant.'
+    : x.signal === 'undone'
+      ? 'Saved, then undone the same day: Loopy’s card may not have matched what was meant.'
+      : `Its ${x.field?.toLowerCase()} field, which Loopy read from the words, was corrected after the save: Loopy’s card may have read it wrong.`
+
+function LoopyActions({ data, reload }: { data: ActionReviewDto; reload: () => void }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState<string | null>(null)
+  const note = async (id: string) => {
+    setBusy(id)
+    try {
+      await api(`/loopy-actions/${id}/noted`, { body: {} })
+      toast('Noted. Add it as a test case.')
+      reload()
+    } catch (e) {
+      toast(errorText(e, 'It could not be noted. Try again.'), 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+  return (
+    <div className="space-y-10">
+      <section aria-labelledby="loopy-counts">
+        <h2 id="loopy-counts" className="font-serif text-2xl">
+          Since the last reset or new quarter
+        </h2>
+        <p className="mt-1 max-w-xl text-pretty text-sm text-ink-soft">Loopy’s cards by kind. Counts only: no names, and no counts by person or team.</p>
+        {data.counts.length ? (
+          <dl className="mt-3 max-w-3xl">
+            {data.counts.map((c) => (
+              <div key={c.kind} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line py-2 text-sm">
+                <dt className="font-semibold text-ink">{ACTION_KIND_LABELS[c.kind]}</dt>
+                <dd className="tabular text-ink-soft">
+                  {c.made} made · {c.saved} saved · {c.undone} undone · {c.cancelled} cancelled · {c.refused} refused · {c.expired} expired
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <EmptyState className="mt-3" title="No cards yet" text="Counts start with the first card Loopy makes." />
+        )}
+      </section>
+      <section aria-labelledby="loopy-signals">
+        <h2 id="loopy-signals" className="font-serif text-2xl">
+          Needs a look
+        </h2>
+        <p className="mt-1 max-w-xl text-pretty text-sm text-ink-soft">
+          A card cancelled and sent to reviewers, a card saved and then undone the same day, or a log whose field Loopy read from the words was corrected since. Check-in answers are counted, never listed.
+        </p>
+        {data.signals.length ? (
+          <ul className="mt-3 max-w-3xl divide-y divide-line border-y border-line">
+            {data.signals.map((x) => (
+              <li key={x.id} className="py-4">
+                <p className="text-xs font-semibold text-muted">
+                  {formatShortDate(x.date)} · {ACTION_KIND_LABELS[x.kind]} card
+                </p>
+                <p className="mt-1 max-w-xl text-pretty text-sm text-ink">{signalText(x)}</p>
+                <Button variant="secondary" size="sm" className="mt-2 max-sm:h-11 max-sm:w-full" onClick={() => void note(x.id)} disabled={!!busy} aria-label={`Noted; add as a test case: ${ACTION_KIND_LABELS[x.kind]} card, ${formatShortDate(x.date)}`}>
+                  {busy === x.id ? 'Saving…' : 'Noted; add as a test case'}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState className="mt-3" title="Nothing needs a look" text="Cards that may have been wrong appear here." />
+        )}
+      </section>
+    </div>
+  )
+}
+
 // ---------------------------------------------------------------- reviewer modes and withdrawals (FR-24)
 
 function ModesCard() {
@@ -461,9 +551,13 @@ function ModesCard() {
           ? on
             ? 'Answers are now limited to descriptions.'
             : 'Answers can show verdicts again.'
-          : on
-            ? 'Verdicts are paused everywhere in ImpactLoop.'
-            : 'Verdicts are shown again.',
+          : key === 'pauseActions'
+            ? on
+              ? 'Loopy’s actions are paused for everyone.'
+              : 'Loopy can prepare changes again.'
+            : on
+              ? 'Verdicts are paused everywhere in ImpactLoop.'
+              : 'Verdicts are shown again.',
       )
       reloadMeta()
     } catch (e) {
@@ -498,6 +592,16 @@ function ModesCard() {
           confirm={confirmFor('pauseVerdicts')}
           onToggle={() => toggleConfirm('pauseVerdicts')}
           onConfirm={() => toggle('pauseVerdicts')}
+          onCancel={() => setConfirming(null)}
+        />
+        <ModeSwitch
+          label="Pause Loopy’s actions"
+          text="Loopy prepares and saves no changes until you resume; answers and every page keep working."
+          on={modes.pauseActions}
+          busy={busy === 'pauseActions'}
+          confirm={confirmFor('pauseActions')}
+          onToggle={() => toggleConfirm('pauseActions')}
+          onConfirm={() => toggle('pauseActions')}
           onCancel={() => setConfirming(null)}
         />
         <li className="px-6 py-4">

@@ -13,6 +13,7 @@ import { lockNote } from '../../shared/corrections'
 import { addDays } from '../../shared/dates'
 import { NAME_REFUSALS } from '../../shared/domain'
 import { EMAIL, startApp, type Client } from '../helpers/app'
+import { twoArrivals } from '../helpers/barrier'
 import { defaultScript, FakeLlm, final, reply, toolCall, type Script } from '../helpers/fake-llm'
 
 const TODAY = '2026-10-26'
@@ -142,6 +143,65 @@ describe('H4: undoing a stop saved today', () => {
     expect(first.json.error).toBe(STOP_UNDO_TEXT.changed)
     expect(await kinds(id)).toEqual(['stop', 'unstop'])
     expect(await checkIns(id)).toEqual(before)
+  })
+
+  it('an undo and a log of the same plan at the same instant: only one goes through (S8)', async () => {
+    const plan = { startDate: '2026-10-07', type: 'Weekly one-on-ones', focusItem: 'Q05', outcome: 'turnover' }
+    const [first] = await logged(manager, plan)
+    await stop(manager, first)
+    // Each holds right after its duplicate check until the other has made its own, so both would read "no running copy".
+    const gate = twoArrivals(2000)
+    afterRead = async (model, operation, args) => {
+      if (model === 'Intervention' && operation === 'findMany' && args?.where?.startDate === plan.startDate && args?.where?.stoppedDate === null) await gate.arrive()
+    }
+    const [undo, log] = await Promise.all([undoStop(manager, first), manager.post('/api/interventions', { teamIds: ['G'], owner: 'Manager', checkInWeeks: 4, ...plan })])
+    // Both checks run under the AppState lock, so the second waits for the first to commit and never meets it.
+    expect(gate.met).toBe(false)
+    expect([undo.status, log.status].sort(), `${undo.text} ${log.text}`).toContain(409)
+    expect(await app.db.intervention.count({ where: { teamId: 'G', ...plan, stoppedDate: null, removedDate: null } })).toBe(1)
+  })
+
+  it('a summary of its unit approved after the undo read its checks, before its write, refuses it (S8)', async () => {
+    const quarterId = (await app.db.quarter.findFirstOrThrow({ where: { loaded: true }, orderBy: { id: 'desc' } })).id
+    const unitG = (await app.db.unit.findFirstOrThrow({ where: { teams: { some: { id: 'G' } } } })).name
+    const draft = await app.db.leadershipSummary.create({ data: { quarterId, unitIds: JSON.stringify([unitG]), status: 'Draft', facts: '{}', wording: '{}', requestedById: 1 } })
+    try {
+      const [id] = await logged(manager)
+      await stop(manager, id)
+      // The approval commits as the undo starts its write.
+      afterRead = async (model, operation, args) => {
+        if (model !== 'Intervention' || operation !== 'updateMany' || args?.where?.id !== id || args?.data?.stoppedDate !== null) return
+        afterRead = null
+        await app.db.leadershipSummary.updateMany({ where: { id: draft.id, status: 'Draft' }, data: { status: 'Approved', approvedById: 1, approvedAt: new Date() } })
+      }
+      expect(await undoStop(manager, id)).toMatchObject({ status: 409, json: { error: STOP_UNDO_TEXT.summary } })
+      expect(afterRead).toBeNull()
+      expect((await entry(id)).stoppedDate).not.toBeNull()
+      expect(await kinds(id)).toEqual(['stop'])
+    } finally {
+      await app.db.leadershipSummary.delete({ where: { id: draft.id } })
+    }
+  })
+
+  it('a quarter added after the undo read its checks, before its write, refuses it: the stop is no longer today’s (S8)', async () => {
+    const [id] = await logged(manager)
+    await stop(manager, id)
+    const before = await app.db.appState.findUniqueOrThrow({ where: { id: 1 } })
+    const next = addDays(TODAY, 91)
+    // A quarter add commits as the undo starts its write: the app's date and the epoch move, as addNextQuarter moves them.
+    afterRead = async (model, operation, args) => {
+      if (model !== 'Intervention' || operation !== 'updateMany' || args?.where?.id !== id || args?.data?.stoppedDate !== null) return
+      afterRead = null
+      await app.db.appState.update({ where: { id: 1 }, data: { currentDate: next, actionEpoch: { increment: 1 }, dataRevision: { increment: 1 } } })
+    }
+    try {
+      expect(await undoStop(manager, id)).toMatchObject({ status: 409, json: { error: STOP_UNDO_TEXT.notToday(next) } })
+      expect(afterRead).toBeNull()
+      expect((await entry(id)).stoppedDate).not.toBeNull()
+      expect(await kinds(id)).toEqual(['stop'])
+    } finally {
+      await app.db.appState.update({ where: { id: 1 }, data: { currentDate: before.currentDate, actionEpoch: before.actionEpoch, dataRevision: { increment: 1 } } })
+    }
   })
 
   it('is refused once check-ins would have ended, the same plan was logged again, or a summary was approved since the stop', async () => {

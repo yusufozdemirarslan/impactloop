@@ -1,7 +1,10 @@
-// The AI request limits each account has (Ask, the Log form's AI fill, a summary's wording): AI_RATE_LIMIT_PER_MINUTE and
-// AI_RATE_LIMIT_PER_DAY, 20 and 300 by default (server/env.ts). They are counted in the database, not in memory, because
-// the deployed app runs on as many server instances as its traffic needs and each one's memory would count only its own
-// share. They run after the sign-in check, so a visitor who is not signed in never reaches them, and before any model call.
+// The AI request limits each signed-in session has (Ask, the Log form's AI fill, a summary's wording): AI_RATE_LIMIT_PER_MINUTE
+// and AI_RATE_LIMIT_PER_DAY, 20 and 300 by default (server/env.ts). Per session, not per account (Q11b; D70, ENG-26 option
+// B): every demo visitor shares one account (D35), so one visitor's questions never use up another's. They are counted in
+// the database, not in memory, because the deployed app runs on as many server instances as its traffic needs and each
+// one's memory would count only its own share. They run after the sign-in check, so a visitor who is not signed in never
+// reaches them, and before any model call. A sign-in starts a new session and so new counts, so each account also has a
+// day's ceiling of ACCOUNT_DAY_SESSIONS sessions' worth; the month's spending limit (server/agent/metered.ts) stays the backstop.
 import { createHash } from 'node:crypto'
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
 import rateLimit, { type ClientRateLimitInfo, type Options, type Store } from 'express-rate-limit'
@@ -75,8 +78,18 @@ const hoursLeft = (req: Request) => {
 /** Whether an AI limit stopped this request's model call (the 'fallback' mode of aiRateLimits). */
 export const aiLimited = (res: Response) => res.locals.aiLimited === true
 
+/** The hash of the session id, which keys a session's counts and Loopy's cards (server/agent/pending.ts); never the id itself. */
+export const sessionHashOf = (req: Request) => createHash('sha256').update(req.sessionID).digest('hex')
+const sessionKey = (sessionHash: string) => `session-${sessionHash}`
+const accountKey = (userId: number) => `user-${userId}`
+const DAY_MS = 24 * 3_600_000
+/** An account's day of AI requests is at most this many sessions' days, so signing in again and again cannot run past it. */
+const ACCOUNT_DAY_SESSIONS = 3
+const accountDayLimit = (cfg: Config) => cfg.aiRateLimitPerDay * ACCOUNT_DAY_SESSIONS
+const hoursText = (hours: number) => (hours === 1 ? 'about an hour' : `about ${hours} hours`)
+
 /**
- * An account's AI limits, a minute's and a day's. Every AI route shares the same two counts, so an account's Ask
+ * A session's AI limits, a minute's and a day's. Every AI route shares the same two counts, so a session's Ask
  * questions, form fills and summary requests add up together.
  * - 'refuse' (Ask, the AI fill): a request over a limit gets 429 and a message on screen, before any model call.
  * - 'fallback' (a summary's wording, which has its rule-based template whenever the AI is not used): a request over a
@@ -85,7 +98,7 @@ export const aiLimited = (res: Response) => res.locals.aiLimited === true
  *   logging request's date pick, B1).
  */
 export function aiRateLimits(db: Db, cfg: Config, mode: 'refuse' | 'fallback' = 'refuse', skip?: (req: Request) => boolean): RequestHandler[] {
-  const key = (req: Request) => userKey(req.user?.id ?? 0)
+  const key = (req: Request) => sessionKey(sessionHashOf(req))
   const common = {
     standardHeaders: 'draft-8',
     legacyHeaders: false,
@@ -104,37 +117,45 @@ export function aiRateLimits(db: Db, cfg: Config, mode: 'refuse' | 'fallback' = 
     rateLimit({ ...common, windowMs: 60_000, limit: cfg.aiRateLimitPerMinute, store: new DbRateLimitStore(db, 'ai-minute'), message: { error: MINUTE_MESSAGE, code: 'RATE_LIMITED' } }),
     rateLimit({
       ...common,
-      windowMs: 24 * 3_600_000,
+      windowMs: DAY_MS,
       limit: cfg.aiRateLimitPerDay,
       store: new DbRateLimitStore(db, 'ai-day'),
-      message: (req: Request) => {
-        const hours = hoursLeft(req)
-        // A code of its own (N2), so Ask can pause until the day is over instead of asking for a moment's wait.
-        return { error: `This account has reached its limit of ${cfg.aiRateLimitPerDay} AI requests a day. Try again in ${hours === 1 ? 'about an hour' : `about ${hours} hours`}.`, code: 'DAY_LIMIT' }
-      },
+      // A code of its own (N2), so Ask can pause until the day is over instead of asking for a moment's wait.
+      message: (req: Request) => ({ error: `This session has reached its limit of ${cfg.aiRateLimitPerDay} AI requests a day. Try again in ${hoursText(hoursLeft(req))}.`, code: 'DAY_LIMIT' }),
+    }),
+    rateLimit({
+      ...common,
+      keyGenerator: (req: Request) => accountKey(req.user?.id ?? 0),
+      windowMs: DAY_MS,
+      limit: accountDayLimit(cfg),
+      store: new DbRateLimitStore(db, 'ai-account-day'),
+      message: (req: Request) => ({ error: `This account has reached its limit of ${accountDayLimit(cfg)} AI requests a day. Try again in ${hoursText(hoursLeft(req))}.`, code: 'DAY_LIMIT' }),
     }),
   ]
 }
 
-const userKey = (userId: number) => `user-${userId}`
-
 /**
- * Counts one AI request on the account's two shared counts outside a route's limiters, as a Loopy card's Confirm makes
+ * Counts one AI request on the session's two shared counts outside a route's limiters, as a Loopy card's Confirm makes
  * one (contract section A: a summary request), with aiRateLimits' own rule: true when it passes either limit, so the
  * caller goes on without a model call, as the 'fallback' mode does.
  */
-export async function aiLimitPassed(db: Db, cfg: Config, userId: number) {
+export async function aiLimitPassed(db: Db, cfg: Config, sessionHash: string, userId: number) {
+  const counts = [
+    ['ai-minute', 60_000, cfg.aiRateLimitPerMinute, sessionKey(sessionHash)],
+    ['ai-day', DAY_MS, cfg.aiRateLimitPerDay, sessionKey(sessionHash)],
+    ['ai-account-day', DAY_MS, accountDayLimit(cfg), accountKey(userId)],
+  ] as const
   const over = await Promise.all(
-    ([['ai-minute', 60_000, cfg.aiRateLimitPerMinute], ['ai-day', 24 * 3_600_000, cfg.aiRateLimitPerDay]] as const).map(async ([prefix, windowMs, limit]) => {
+    counts.map(async ([prefix, windowMs, limit, key]) => {
       const store = new DbRateLimitStore(db, prefix)
       store.init({ windowMs } as Options)
-      return (await store.increment(userKey(userId))).totalHits > limit
+      return (await store.increment(key)).totalHits > limit
     }),
   )
   return over.some(Boolean)
 }
 
-/** Whether this account has used its AI requests for the day, read from the day's stored count without counting one (N2). */
-export async function dayLimitReached(db: Db, cfg: Config, userId: number) {
-  return ((await new DbRateLimitStore(db, 'ai-day').get(userKey(userId)))?.totalHits ?? 0) >= cfg.aiRateLimitPerDay
+/** Whether this session has used its AI requests for the day, read from the day's stored count without counting one (N2). */
+export async function dayLimitReached(db: Db, cfg: Config, sessionHash: string) {
+  return ((await new DbRateLimitStore(db, 'ai-day').get(sessionKey(sessionHash)))?.totalHits ?? 0) >= cfg.aiRateLimitPerDay
 }

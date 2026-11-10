@@ -19,7 +19,7 @@ import { userOf } from '../services'
 import { onAppDate } from '../services/clock'
 import { changeSession, deviceOf, recordMetric } from '../services/metrics'
 import { isRowId, plainError } from '../validation'
-import { findScopedIntervention, planned, refuse, teamInScope, type WriteOpts } from './read'
+import { findScopedIntervention, planned, refuse, teamInScope, type Refused, type WriteOpts } from './read'
 import { peoplePatterns } from './summaries'
 
 const focusItem = z.enum(ITEM_IDS.filter((i) => i !== 'Q00') as [string, ...string[]])
@@ -109,6 +109,13 @@ const MENU_FIELDS = { type: 'Give the option a name of 3 to 60 characters.' }
 /** A stop landed between a route's read and its write, so the write would act on a stopped intervention (audit 5). */
 class AlreadyStopped extends Error {}
 
+/** A refusal found inside a transaction: thrown, so everything the transaction wrote rolls back. */
+class Blocked extends Error {
+  constructor(readonly refused: Refused) {
+    super('refused')
+  }
+}
+
 /** An identical intervention already exists (same team, type, start, focus item and outcome). */
 class Duplicate extends Error {
   constructor(
@@ -172,6 +179,8 @@ export async function logIntervention(s: Services, user: AuthUser, input: unknow
   for (let attempt = 1; ; attempt++) {
     try {
       created = await s.db.$transaction(async (tx) => {
+        // The lock the save's bump takes anyway, taken first, so an undone stop (H4) committed meanwhile is seen as running.
+        if (!opts.dryRun) await tx.$queryRaw`SELECT id FROM "AppState" WHERE id = 1 FOR UPDATE`
         // One intervention per team, type, start, focus item and outcome: a double submit or a second entry for the same plan is refused.
         const same = await findDuplicate(tx, b)
         if (same) throw new Duplicate(same.id, same.teamId)
@@ -495,17 +504,20 @@ export async function undoStop(s: Services, user: AuthUser, id: string, opts: Wr
   const engine = await s.data.engine()
   const raw = engine.interventions.get(iv.id)
   if (raw && engine.endDate({ ...raw, stoppedDate: null }) <= st.currentDate) return no(STOP_UNDO_TEXT.ended)
-  // The duplicate check skips stopped entries, so the same plan may have been logged again since the stop.
-  // shortcut: this guard and the summary's are read before the transaction, so a log or approval saved in the same instant
-  // can slip past; lock the entry and AppState in the transaction if that ever matters.
-  const again = await findDuplicate(s.db, { teamIds: [iv.teamId], type: iv.type, otherName: iv.otherName, startDate: iv.startDate, focusItem: iv.focusItem, outcome: iv.outcome, except: iv.id })
-  if (again) return no(STOP_UNDO_TEXT.loggedAgain(again.id), { interventionId: again.id })
-  // A summary of the entry's unit approved since may rest on the stop. Real time on both sides: approval sets updatedAt and
-  // the stop keeps its own, as the app clock's stamps (the example summary's noon) cannot be compared to the hour.
   const unit = engine.teams.get(iv.teamId)?.unitName
-  const since = await s.db.leadershipSummary.findMany({ where: { status: 'Approved', updatedAt: { gt: new Date(kept.at) } }, select: { unitIds: true } })
-  if (since.some((x) => (JSON.parse(x.unitIds) as string[]).includes(unit!))) return no(STOP_UNDO_TEXT.summary)
+  /** What happened since the stop, read on `db`: the write reads it again inside its transaction, under the AppState lock. */
+  const since = async (db: Prisma.TransactionClient) => {
+    // The duplicate check skips stopped entries, so the same plan may have been logged again since the stop.
+    const again = await findDuplicate(db, { teamIds: [iv.teamId], type: iv.type, otherName: iv.otherName, startDate: iv.startDate, focusItem: iv.focusItem, outcome: iv.outcome, except: iv.id })
+    if (again) return no(STOP_UNDO_TEXT.loggedAgain(again.id), { interventionId: again.id })
+    // A summary of the entry's unit approved since may rest on the stop. Real time on both sides: approval sets updatedAt and
+    // the stop keeps its own, as the app clock's stamps (the example summary's noon) cannot be compared to the hour.
+    const approved = await db.leadershipSummary.findMany({ where: { status: 'Approved', updatedAt: { gt: new Date(kept.at) } }, select: { unitIds: true } })
+    return approved.some((x) => (JSON.parse(x.unitIds) as string[]).includes(unit!)) ? no(STOP_UNDO_TEXT.summary) : null
+  }
   if (opts.dryRun) {
+    const blocked = await since(s.db)
+    if (blocked) return blocked
     const team = engine.teams.get(iv.teamId)?.name ?? `Team ${iv.teamId}`
     // An "Other" entry's name is someone's typed text, so a title names it by its id alone (I2).
     const title = `${iv.id}, ${iv.type === 'Other' ? 'an Other entry' : iv.type} on ${team}`
@@ -517,12 +529,20 @@ export async function undoStop(s: Services, user: AuthUser, id: string, opts: Wr
       // Only while it is stopped on that date and the stop is still its latest stop step, so two undos sent at once act once;
       // a later step of another kind (a category) leaves it open, as the dry run does.
       if (!(await tx.intervention.updateMany({ where: { id: iv.id, stoppedDate: iv.stoppedDate, removedDate: null, changes: { none: { field: 'stoppedDate', id: { gt: last.id } } } }, data: { stoppedDate: null } })).count) throw new AlreadyStopped()
+      // A log takes this lock before its duplicate check, and an approval holds it until it commits, so neither lands unseen
+      // between this read and the commit: whichever comes second sees the other. So does a quarter add or a reset: one
+      // since the checks above moved the epoch (and the app's date), and the stop is no longer today's.
+      const [now] = await tx.$queryRaw<{ currentDate: string; actionEpoch: number }[]>`SELECT "currentDate", "actionEpoch" FROM "AppState" WHERE id = 1 FOR UPDATE`
+      if (now.actionEpoch !== st.actionEpoch) throw new Blocked(no(STOP_UNDO_TEXT.notToday(now.currentDate)))
+      const blocked = await since(tx)
+      if (blocked) throw new Blocked(blocked)
       await tx.checkIn.createMany({ data: kept.rows.map((c) => ({ interventionId: iv.id, number: c.number, dueDate: c.dueDate })) })
       await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'unstop', field: 'stoppedDate', oldValue: iv.stoppedDate, newValue: null, affectsAssessment: true, changedAt: onAppDate(st.currentDate) } })
       await s.data.bump(tx, opts.epoch)
     })
   } catch (e) {
     if (e instanceof AlreadyStopped) return no(STOP_UNDO_TEXT.changed)
+    if (e instanceof Blocked) return e.refused
     throw e
   }
   await opts.committed?.(null)

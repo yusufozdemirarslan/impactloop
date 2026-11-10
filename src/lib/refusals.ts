@@ -27,6 +27,8 @@ const STEPS: Record<string, NextStep> = {
   ACTION_UNKNOWN_KIND: { text: 'Ask again, or make the change on its own page.', action: 'again' },
   ACTION_BAD_INPUT: { text: 'Ask again, or make the change on its own page.', action: 'again' },
   RATE_LIMITED: { text: 'Wait a moment, then try again.', action: 'retry' },
+  // I5: the server sends the kind's own page as its next step, which replaces this text.
+  ACTION_PAUSED: { text: 'Make the change on its own page.', action: 'open', ended: 'failed' },
 }
 
 export interface Refusal {

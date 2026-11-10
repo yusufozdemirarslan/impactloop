@@ -167,6 +167,20 @@ describe('turns that make no card (contract section A)', () => {
     }
   })
 
+  it('a proposal while reviewers pause Loopy’s actions: no card, the paused sentence and the kind’s next step (I5, F19)', async () => {
+    const reviewer = await app.as(EMAIL.reviewer)
+    expect((await reviewer.patch('/api/reviewer-modes', { pauseActions: true })).status).toBe(200)
+    try {
+      script = scripted([CHECK_IN], GENERAL)
+      const r = await noCard(await app.as(EMAIL.manager), 'Record IL-1050 as done as planned')
+      const said = `${ACTION_TEXT.paused} ${ACTIONS.get('check-in.record')!.nextStep}`
+      expect(r.json.explanation).toBe(said)
+      expect(JSON.parse((await app.db.agentQuery.findUniqueOrThrow({ where: { id: r.json.id } })).answer).explanation).toBe(said)
+    } finally {
+      expect((await reviewer.patch('/api/reviewer-modes', { pauseActions: false })).status).toBe(200)
+    }
+  })
+
   it('a turn whose conversation was deleted while it ran', async () => {
     script = scripted([], { answer_type: 'general', explanation: 'Hello.' })
     const first = await noCard(manager, 'Hello Loopy')

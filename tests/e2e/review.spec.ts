@@ -1,6 +1,7 @@
 // The reviewer loop (FR-22 to FR-24, R-16): a flag reaches reviewers as a notice that opens the review queue,
 // reviewer modes apply only after the reviewer confirms, and "page not found" leads to the reader's own home.
 // The loop flags a stored answer, so it asks no model; flagging a new live answer is checked in the full check (@live).
+import AxeBuilder from '@axe-core/playwright'
 import type { Route } from '@playwright/test'
 import { allowed, BELL, expect, noticeLinks, signIn, signOut, test } from './fixtures'
 import { askQuestion, storeAnswer } from './helpers'
@@ -158,6 +159,30 @@ test('reviewer modes change nothing until the reviewer confirms', async ({ page 
   } finally {
     await page.request.patch('/api/reviewer-modes', { data: { pauseVerdicts: false, limitToDescriptions: false } })
   }
+})
+
+test('Loopy’s actions pause in two taps, and the Loopy actions tab lists counts and signals with no name, team or entry (I5, I4)', async ({ page }) => {
+  await signIn(page, 'morgan')
+  const modes = page.locator('section').filter({ hasText: 'Corrections in effect' })
+  const pause = modes.getByRole('switch', { name: 'Pause Loopy’s actions' })
+  try {
+    await pause.click()
+    await expect(modes.getByText('Pause Loopy’s actions?', { exact: true })).toBeVisible()
+    await modes.getByRole('button', { name: 'Pause for everyone' }).click()
+    await expect(pause).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByRole('status').filter({ hasText: 'Loopy’s actions are paused for everyone.' })).toBeVisible()
+    expect((await (await page.request.get('/api/meta')).json()).modes.pauseActions).toBe(true)
+  } finally {
+    await page.request.patch('/api/reviewer-modes', { data: { pauseActions: false } })
+  }
+  await page.getByRole('tab', { name: /^Loopy actions/ }).click()
+  await expect(page).toHaveURL(/[?&]tab=actions/)
+  const panel = page.getByRole('tabpanel')
+  await expect(panel.getByRole('heading', { name: 'Since the last reset or new quarter' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'Needs a look' })).toBeVisible()
+  await expect(panel).not.toContainText(/Team [A-Z]{1,2}\b|IL-\d+/)
+  const { violations } = await new AxeBuilder({ page }).include('[role="tabpanel"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  expect(violations.map((v) => v.id)).toEqual([])
 })
 
 test('a page that does not exist leads to the reader’s own home', async ({ page }) => {

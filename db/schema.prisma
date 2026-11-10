@@ -22,6 +22,8 @@ model AppState {
   ruleVersion         String
   limitToDescriptions Boolean  @default(false)
   pauseVerdicts       Boolean  @default(false)
+  /// I5: reviewers paused Loopy's actions, so no card can be made or confirmed; answers and every page keep working.
+  pauseActions        Boolean  @default(false)
   /// Moves inside every reset and quarter add: work begun before it no longer applies (contract section A).
   actionEpoch         Int      @default(0)
   updatedAt           DateTime @updatedAt
@@ -502,6 +504,10 @@ model PendingAction {
   result         Json?
   undo           Json?
   undoneAt       DateTime?
+  /// I4: when a reviewer marked the card's signal "Noted; add as a test case".
+  notedAt        DateTime?
+  /// I6: when its owner sent the cancelled card to reviewers ("Tell reviewers").
+  toldAt         DateTime?
 
   @@index([sessionHash, status])
   @@index([expiresAt])

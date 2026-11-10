@@ -1,8 +1,10 @@
 import { Fragment, useEffect, useId, useRef, useState, type Ref } from 'react'
-import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Loader2, PauseCircle } from 'lucide-react'
 import type { ActionPreview, ActionStatus, AnswerProposal, FieldSource, PendingActionDto } from '../../types'
 import { api, ApiError, dataChanged, useApi } from '../../lib/api'
 import { joinWords } from '../../lib/format'
+import { track } from '../../lib/metrics'
+import { ACTION_KINDS, ACTIONS_PAUSED, CANCEL_REASON_LABELS, CANCEL_REASONS, type ActionKindId, type CancelReason } from '../../../shared/actions'
 import { refusalOf, type Refusal } from '../../lib/refusals'
 import { useAuth } from '../layout/AuthContext'
 import { Button, cx, KeyValue, moveFocus, TextLink } from '../ui/primitives'
@@ -221,7 +223,10 @@ export function ProposalCard({
   onMore?: (made: PendingActionDto) => void
   datePhrase?: string
 }) {
-  const { user } = useAuth()
+  const { user, meta } = useAuth()
+  // I5: while reviewers pause Loopy's actions, a card on screen cannot be saved (the server refuses its Confirm either
+  // way); Cancel and Edit in the form stay.
+  const paused = meta.modes.pauseActions
   const id = useId()
   const [action, setAction] = useState(initial)
   const [message, setMessage] = useState<string | null>(null)
@@ -241,6 +246,13 @@ export function ProposalCard({
   const removeButton = useRef<HTMLButtonElement>(null)
   const removeConfirm = useRef<HTMLButtonElement>(null)
   const focusNext = useRef<'alert' | 'end' | 'confirm' | 'remove' | null>(null)
+  // I6: a card cancelled here (never one reopened) asks, once and optionally, what was wrong; only the fixed reason is sent.
+  const [cancelledHere, setCancelledHere] = useState(false)
+  const [reason, setReason] = useState<CancelReason | null>(null)
+  // I6: "Tell reviewers" on that card, its own labelled choice; the server's sentence once sent, or why it was not.
+  const [told, setTold] = useState<{ sent: boolean; text: string } | null>(null)
+  const telling = useRef(false)
+  const kind =(ACTION_KINDS as readonly string[]).includes(action.kind) ? (action.kind as ActionKindId) : null
   const { title, question, rows, notes, form, formState } = action.preview
   // A log card names its Save, and its Undo is the same-day removal (B1, H3).
   const log = action.kind === 'log'
@@ -319,6 +331,7 @@ export function ProposalCard({
     try {
       const res = await api<ActionReply>(`/ask/actions/${action.id}/${what}`, { body: {} })
       if (what !== 'cancel') dataChanged()
+      else setCancelledHere(true)
       onSettled?.(res.action)
       if (what !== 'confirm' && onDismiss) return onDismiss(true)
       setAction(res.action)
@@ -332,6 +345,22 @@ export function ProposalCard({
       running.current = null
       setSending(null)
       if (what === 'undo') setAsking(false)
+    }
+  }
+
+  const tell = async () => {
+    if (telling.current) return
+    telling.current = true
+    setTold(null)
+    try {
+      const res = await api<{ message: string }>(`/ask/actions/${action.id}/tell`, { body: {} })
+      // The button goes with the sentence, so focus goes back to the card's closing line, as a reason chip's does.
+      moveFocus(ending.current)
+      setTold({ sent: true, text: res.message })
+    } catch (e) {
+      setTold({ sent: false, text: e instanceof ApiError ? e.message : 'The server could not be reached. Try again.' })
+    } finally {
+      telling.current = false
     }
   }
 
@@ -367,6 +396,63 @@ export function ProposalCard({
         </ul>
       )}
       {!pending && (action.status === 'done' && saved ? <LogReceipt ref={ending} action={action} saved={saved} /> : <Ended ref={ending} status={action.status} message={message} />)}
+      {action.status === 'cancelled' && cancelledHere && kind && (
+        <div role="group" aria-labelledby={`${id}-why`} className="mt-2">
+          <p id={`${id}-why`} className="text-xs font-semibold text-muted">
+            What was wrong? (optional)
+          </p>
+          {reason ? (
+            <p role="status" className="mt-1 text-sm text-ink-soft">
+              Noted: {CANCEL_REASON_LABELS[reason]}. Reviewers see only a count.
+            </p>
+          ) : (
+            <div className="mt-1 flex flex-wrap gap-2">
+              {CANCEL_REASONS.map((r) => (
+                <Button
+                  key={r}
+                  variant="secondary"
+                  size="sm"
+                  className={TARGET}
+                  aria-label={`${CANCEL_REASON_LABELS[r]} was wrong: ${title}`}
+                  onClick={() => {
+                    // The tapped chip goes with the row, so focus goes back to the card's closing line.
+                    moveFocus(ending.current)
+                    setReason(r)
+                    track({ event: 'action_cancel_reason', kind, reason: r })
+                  }}
+                >
+                  {CANCEL_REASON_LABELS[r]}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {/* I6: sending the card to reviewers is its own choice, never a side effect of a reason; a check-in is counted, never listed (I4). */}
+      {action.status === 'cancelled' && cancelledHere && kind && kind !== 'check-in.record' && (
+        <div className="mt-3">
+          {told?.sent ? (
+            <p role="status" className="text-sm text-ink-soft">
+              {told.text}
+            </p>
+          ) : (
+            <>
+              <Button variant="secondary" size="sm" className={TARGET} onClick={() => void tell()} aria-label={`Tell reviewers: ${title}`} aria-describedby={`${id}-tell`}>
+                Tell reviewers
+              </Button>
+              <p id={`${id}-tell`} className="mt-1 max-w-md text-xs text-muted">
+                Sends this card to the reviewers’ list and notifies them.
+              </p>
+              {told && (
+                <p role="alert" className="mt-2 flex items-start gap-2 border-l-3 border-danger px-3 py-2 text-sm text-danger">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                  {told.text}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      )}
       {/* G5: the requested draft waits on the Leadership summary page, where its editing and approval stay. */}
       {action.kind === 'summary.request' && action.status === 'done' && form && (
         <TextLink to={form} className={LINK_TARGET}>
@@ -374,10 +460,23 @@ export function ProposalCard({
         </TextLink>
       )}
       {refusal && <CardAlert ref={alertBox} refusal={refusal} form={form} formState={formState} entry={saved?.created[0]?.id} title={title} onRetry={() => void run(lastAct.current)} onAgain={onDismiss && (() => onDismiss(false))} />}
+      {pending && paused && (
+        <p id={`${id}-paused`} className="mt-3 flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
+          <PauseCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
+          {ACTIONS_PAUSED}
+        </p>
+      )}
       {pending && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {/* A log's Save names what it saves (B1), wrapping where the window is narrow. */}
-          <Button size="sm" className={log ? `${TARGET} h-auto! min-h-8 py-1.5 whitespace-normal! max-sm:min-h-11` : TARGET} onClick={() => void run('confirm')} aria-label={log ? undefined : `${confirmLabel}: ${title}`}>
+          <Button
+            size="sm"
+            className={log ? `${TARGET} h-auto! min-h-8 py-1.5 whitespace-normal! max-sm:min-h-11` : TARGET}
+            onClick={() => void run('confirm')}
+            disabled={paused}
+            aria-describedby={paused ? `${id}-paused` : undefined}
+            aria-label={log ? undefined : `${confirmLabel}: ${title}`}
+          >
             {spin('confirm')}
             {log ? `Save: ${title}` : confirmLabel}
           </Button>
@@ -387,7 +486,7 @@ export function ProposalCard({
           </Button>
           {form && (
             // F9: what the address must not hold (start, owner, interval, an "Other" name) goes in router state.
-            <TextLink to={form} state={formState} className={LINK_TARGET}>
+            <TextLink to={form} state={formState} className={LINK_TARGET} onClick={() => kind && track({ event: 'action_edited', kind })}>
               Edit in the form
             </TextLink>
           )}

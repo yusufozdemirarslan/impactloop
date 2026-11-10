@@ -1,5 +1,6 @@
 // Response shapes of the JSON API, shared by the server and the front end.
 import type { dashboard, leaderDashboard, PlaybookCell, SummaryFacts, teamResults } from '../server/analysis/reports'
+import type { ActionKindId, CancelReason } from './actions'
 import type { AiPauseReason } from './ai'
 import type { CheckInResponse, Confidence, FunctionName, ItemId, OutcomeDef, Role, Tier, VerdictLabel } from './domain'
 import type { NextStepLink } from './links'
@@ -17,7 +18,8 @@ export interface MetaDto {
   syntheticNotice: string
   gallupNotice: string
   reviewQuestions: string[]
-  modes: { pauseVerdicts: boolean; limitToDescriptions: boolean }
+  /** FR-24's reviewer modes, and I5's pause of Loopy's actions (Q12b). */
+  modes: { pauseVerdicts: boolean; limitToDescriptions: boolean; pauseActions: boolean }
   items: { id: ItemId; name: string; level: string; foundation: boolean; wording: string }[]
   outcomes: OutcomeDef[]
   menu: { id: number; type: string; description: string; definitionOfDone: string; focusItem: ItemId; outcome: string; status: string }[]
@@ -440,6 +442,8 @@ export interface PortfolioDto {
 export interface CapabilitiesDto {
   actions: string[]
   starters: string[]
+  /** I5: reviewers paused Loopy's actions, so `actions` and `starters` are empty and Loopy's opening line says so. */
+  paused: boolean
 }
 
 /** Whether the AI is paused, and why, as far as the server knows without calling the model (B17); nothing else. */
@@ -606,6 +610,21 @@ export interface PendingActionDto {
   decidedAt: string | null
   undoneAt: string | null
   canUndo: boolean
+  /** I4: the page of the record the card changed (a log's first entry), or null once a reset or a new quarter voided the card. */
+  open: string | null
+}
+
+/**
+ * GET /api/loopy-actions (reviewers, I4): Loopy's cards since the last reset or quarter add, counted by kind, and the
+ * saved cards that may have been wrong, worded about the card: no names, no person or team, no check-in answer as a row.
+ */
+export interface ActionReviewDto {
+  counts: { kind: ActionKindId; made: number; saved: number; undone: number; cancelled: number; refused: number; expired: number }[]
+  /**
+   * On today's app date. `told`: cancelled and sent to reviewers (I6). `undone`: saved, then undone the same day.
+   * `corrected`: `field`, which Loopy read from the words, corrected since the save (before the next quarter).
+   */
+  signals: { id: string; date: string; kind: ActionKindId; signal: 'told' | 'undone' | 'corrected'; field: string | null }[]
 }
 
 /** GET /api/success-metrics (reviewers, R-11): counts only, never shares. */
@@ -620,4 +639,6 @@ export interface SuccessMetricsDto {
   filters: { listViews: number; withResult: number; improvements: number; searched: number; byRole: { role: WorkRole; listViews: number; improvements: number }[] }
   /** Visits that reached each step, counted only in visits whose card was shown. */
   firstRun: { step: FirstRunStep; signIns: number }[]
+  /** I6: Loopy's cards: made, saved, cancelled and refused (the server's counts), opened in the form instead and why one was cancelled (reported by the browser). */
+  loopy: { proposed: number; saved: number; cancelled: number; refused: number; edited: number; reasons: { reason: CancelReason; count: number }[] }
 }

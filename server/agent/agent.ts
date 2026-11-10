@@ -472,7 +472,9 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
           return null
         })
     const action = made?.status === 201 ? (made.body as { action: PendingActionDto }).action : null
-    const why = (made?.body as { error?: string } | undefined)?.error ?? PROPOSE_TEXT.none
+    // A refusal says its next step too (F19), as a paused card names the kind's page (I5).
+    const refused = made?.body as { error?: string; nextStep?: string } | undefined
+    const why = refused?.error ? [refused.error, refused.nextStep].filter(Boolean).join(' ') : PROPOSE_TEXT.none
     shown = action ? { ...answer, proposal: { actionId: action.id, kind: action.kind, targetTeams: c.teams, preview: action.preview } } : answer.verdicts.length ? { ...answer, notes: [...notes, why] } : { ...answer, explanation: why }
     await s.db.agentQuery.update({ where: { id: row.id }, data: { answer: JSON.stringify(shown) } })
   }

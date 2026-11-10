@@ -2,6 +2,7 @@ import { Fragment, useId, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, EyeOff } from 'lucide-react'
 import { measureMeta, WORK_ROLES, type DataGuideDto, type FirstRunStep, type MetaDto, type SuccessMetricsDto, type WorkRole } from '../types'
 import { useApi } from '../lib/api'
+import { CANCEL_REASON_LABELS } from '../../shared/actions'
 import { andList, formatChange, formatDate, formatRange, midSentence, plural, quarterLabel } from '../lib/format'
 import { evaluationFacts, SAID_ELSEWHERE, type EvaluationFacts } from '../lib/testReports'
 import { useUrlChoice } from '../lib/urlState'
@@ -761,8 +762,8 @@ function SuccessMetrics() {
   )
 }
 
-/** The five groups, each counted on the server (server/analysis/successMetrics.ts) and only worded here. */
-function metricGroups({ activation: a, logging: l, checkIns: c, filters: f, firstRun }: SuccessMetricsDto): { title: string; note: string; rows: MetricRow[] }[] {
+/** The six groups, each counted on the server (server/analysis/successMetrics.ts) and only worded here. */
+function metricGroups({ activation: a, logging: l, checkIns: c, filters: f, firstRun, loopy: y }: SuccessMetricsDto): { title: string; note: string; rows: MetricRow[] }[] {
   const reached = (step: FirstRunStep) => firstRun.find((x) => x.step === step)?.signIns ?? 0
   const shown = reached('shown')
   return [
@@ -826,6 +827,19 @@ function metricGroups({ activation: a, logging: l, checkIns: c, filters: f, firs
         ['Opened Ask with the example question', outOf(reached('ask'), shown)],
         ['Opened Log intervention', outOf(reached('log'), shown)],
         ['Dismissed the card', outOf(reached('dismissed'), shown)],
+      ],
+    },
+    {
+      // I6: the browser reports two of these, and they say so.
+      title: 'Loopy’s cards',
+      note: 'Changes Loopy prepared and what became of them. Cards opened in the form instead, and why one was cancelled, are reported by the browser; a cancel’s reason is an optional tap.',
+      rows: [
+        ['Cards made', String(y.proposed)],
+        ['Saved with Confirm', outOf(y.saved, y.proposed)],
+        ['Cancelled', outOf(y.cancelled, y.proposed)],
+        ['Refused by the app', outOf(y.refused, y.proposed)],
+        ['Opened in the form instead (reported by the browser)', outOf(y.edited, y.proposed)],
+        ...y.reasons.map((r): MetricRow => [`Why cancelled: ${CANCEL_REASON_LABELS[r.reason]} (reported by the browser)`, outOf(r.count, y.cancelled)]),
       ],
     },
   ]

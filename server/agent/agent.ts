@@ -242,7 +242,10 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // says a change was made or a card exists, once its words ask for a change or a proposal tool ran: only code says that,
   // after a card is stored. A stray proposal call to words that ask for nothing (a stored name obeyed) keeps the answer.
   const proposing = toolsCalled.some((t) => isProposal(t.name))
-  const actionTurn = proposals.length > 0 || (changing && (proposing || final.answer_type === 'decline' || final.answer_type === 'clarify')) || ((changing || proposing) && CLAIMS.test(final.explanation))
+  let actionTurn = proposals.length > 0 || (changing && (proposing || final.answer_type === 'decline' || final.answer_type === 'clarify')) || ((changing || proposing) && CLAIMS.test(final.explanation))
+  // The asker named only teams outside their scope ("Team R"), so no result can answer them: one the model read about
+  // another team ("Team RR", from the scope list) is never shown. Unless the checks withhold it, code declines (FR-04).
+  const outsideOnly = final.answer_type !== 'decline' && gate.teams.length > 0 && gate.teams.every((t) => !scope.teamIds.has(t))
 
   onEvent?.({ type: 'step', label: ASK_STEPS.check })
   // Cards from the focus facts: a question that names entries or teams of its own gets only its own, never the last turn's.
@@ -261,7 +264,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // the asker's own teams, as when it offers them instead ("You can ask about Team C or Team G"). Any answer may name a
   // team the asker named (`named`); a team outside the scope that the asker did not name is still a privacy problem, and the
   // answer is withheld (FR-21).
-  const statesNoResult = final.answer_type === 'decline' || final.answer_type === 'clarify'
+  let statesNoResult = final.answer_type === 'decline' || final.answer_type === 'clarify'
   const anyOwnTeam = statesNoResult || final.answer_type === 'general'
   const allowedTeams = [...new Set([...assembled.teamIds, ...assembled.verdicts.map((v) => v.teamId), ...[...scope.teamIds].filter((t) => anyOwnTeam || named.includes(t))]), ...named.filter((t) => !scope.teamIds.has(t))]
   // A verdict's label, tier, confidence and the direction of each change (FR-21), and the started counts of each
@@ -283,6 +286,13 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   if (problems.some(isPrivacyProblem) || assembled.privacyBreach) {
     checkStatus = 'withheld'
     notes.push('This answer was withheld because it may have shown information outside your scope or below the privacy minimum. A reviewer will check it.')
+  } else if (outsideOnly) {
+    // Code declines below: no card is streamed and no review is needed for words that are never shown.
+    Object.assign(final, { answer_type: 'decline', restatement: '', decline_reason: PROPOSE_TEXT.outsideScope(gate.teams), alternative: DECLINE_DEFAULTS.alternative })
+    Object.assign(assembled, { verdicts: [], trend: null, playbook: null, summary: null })
+    explanation = ''
+    statesNoResult = true
+    actionTurn ||= changing
   } else {
     const factsText = JSON.stringify(assembled.verdicts.map((v) => impactFacts(engine, v.interventionId, modes)))
     // An answer built from a data tool with no result card (a trend, the playbook, a summary, a general reading of
@@ -349,13 +359,13 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     // A withheld answer keeps only a restatement that names no team outside the scope, and none of the model's other words.
     restatement: summaryLine ?? (withheld && outside(restatement).length ? '' : restatement),
     explanation: withheld ? null : actionTurn ? actionText : explanation,
-    explanationSource: (actionTurn || checkStatus === 'rule-based-only' ? 'rule-based' : 'ai') as 'ai' | 'rule-based',
+    explanationSource: (actionTurn || outsideOnly || checkStatus === 'rule-based-only' ? 'rule-based' : 'ai') as 'ai' | 'rule-based',
     verdicts: withheld ? [] : assembled.verdicts,
     trend: withheld ? null : assembled.trend,
     playbook: withheld ? null : assembled.playbook,
     summary: withheld ? null : assembled.summary,
     library: assembled.library,
-    decline: actionTurn && decline ? { reason: refusal ?? DECLINE_DEFAULTS.reason, alternative: DECLINE_DEFAULTS.alternative } : decline,
+    decline: actionTurn && decline && !outsideOnly ? { reason: refusal ?? DECLINE_DEFAULTS.reason, alternative: DECLINE_DEFAULTS.alternative } : decline,
     clarifyingQuestion: actionTurn && clarifyingQuestion ? (proposals.length > 1 ? PROPOSE_TEXT.which(proposals.map((p) => p.title)) : (refusal ?? CLARIFY_DEFAULT)) : clarifyingQuestion,
     ...(portfolio ? { portfolio } : {}),
     notes,

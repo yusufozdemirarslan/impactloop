@@ -265,6 +265,9 @@ describe('F3: an action turn stays out of the answer store', () => {
     const r = await noCard(manager, q)
     expect(r.json).toMatchObject({ explanation: 'It is under way.', explanationSource: 'ai' })
     expect((await app.db.agentQuery.findUniqueOrThrow({ where: { id: r.json.id } })).question).toBe(q)
+    // The tool tells the model to answer the question itself ("I need the steering committee summary" is no request).
+    const toolSaid = JSON.parse(llm.calls.filter((c) => c.tools?.length).at(-1)!.messages.find((m) => m.role === 'tool')!.content!)
+    expect(toolSaid).toEqual({ error: PROPOSE_TEXT.notAsked, note: PROPOSE_TEXT.answerInstead })
   })
 
   it('a reviewer sees the card a turn made and how it ended (FR-23)', async () => {
@@ -338,5 +341,20 @@ describe('F4: an entry named only by its team', () => {
     expect((await card(c, "Record Team G's recognition routine check-in as done as planned")).json.proposal).toMatchObject({ kind: 'check-in.record', targetTeams: ['G'] })
     script = scripted([['propose_check_in', { intervention_id: id, response: 'Done as planned' }]], GENERAL)
     expect((await card(c, 'Record the Team G weekly one-on-ones check-in as done as planned')).json.proposal.preview.title).toContain(id)
+  })
+})
+
+describe('a question that names only teams outside the asker’s scope (FR-04)', () => {
+  it('is declined by code, never answered about one of their teams with a similar id', async () => {
+    // FR-25's paid run: "Team F", outside the Carrow and Dunmore HR business partner's scope, read as their Team FF.
+    const c = await app.as(EMAIL.hrbp2)
+    script = scripted([['compute_impact', { intervention_id: 'IL-0991', team_id: null, intervention_type: null }]], { answer_type: 'verdict', restatement: 'You asked about Team FF.', explanation: 'Team FF’s workload rebalancing coincided with No meaningful change. Next step: Adjust how it is done, or discontinue.', intervention_ids: ['IL-0991'], team_ids: ['FF'] })
+    const r = await c.post('/api/ask', { question: 'Did anything work on Team F?' })
+    expect(r.json).toMatchObject({ answerType: 'decline', verdicts: [], trend: null, restatement: '', explanation: '', explanationSource: 'rule-based', decline: { reason: 'Team F is outside your scope, so Loopy shows no results for it.', alternative: DECLINE_DEFAULTS.alternative } })
+    expect(JSON.stringify({ ...r.json, question: undefined })).not.toMatch(/IL-0991|Team FF/)
+    expect((await app.db.agentQuery.findUniqueOrThrow({ where: { id: r.json.id } })).answerType).toBe('decline')
+    // Naming one of their own teams too, the question is the model's to answer.
+    const own = await c.post('/api/ask', { question: 'Did anything work on Team F or Team FF?' })
+    expect(own.json).toMatchObject({ answerType: 'verdict', verdicts: [expect.objectContaining({ interventionId: 'IL-0991' })] })
   })
 })

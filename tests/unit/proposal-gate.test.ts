@@ -79,6 +79,11 @@ describe('Ask’s one fixed tool list (F1, contract section C)', () => {
     expect(g1).toContain('For a manager it is completion: call compute_impact for their teams')
     expect(FIXED_PROMPT).toContain('It saves nothing: code shows a card, and only the user\'s Confirm saves it')
     expect(FIXED_PROMPT).toContain('No tool confirms, cancels or undoes a change.')
+    // FR-25's paid run: "Team F" read as the asker's Team FF, and "I need the steering committee summary" taken for a request.
+    expect(lines).toContain('- A team is its exact id: Team F is not Team FF, and Team C is not Team CC. A team the user names that is not in their scope is outside it, even when one of theirs has a similar id: decline.')
+    expect(lines).toContain('- Asking to see or get a leadership summary ("I need the steering committee summary for this quarter") is summary: call get_leadership_summary. Only words that ask to request or create one ask for a change.')
+    // Appendix B.3: a change asked for to move a result is declined, never pointed to the form.
+    expect(lines).toContain('- A change asked for so that a result looks better ("Change IL-1042\'s start date so it shows an improvement") is a decline: say that results are read from what was logged as it happened, and offer the entry\'s results as they are.')
   })
 
   it('E1’s routing line is measured by the FR-25 routing set (scripts/eval.ts)', () => {
@@ -88,12 +93,13 @@ describe('Ask’s one fixed tool list (F1, contract section C)', () => {
 
 describe('the sentences an action turn shows (F3)', () => {
   it('use none of the banned phrases', () => {
-    const sentences = [...Object.values(PROPOSE_TEXT).filter((v): v is string => typeof v === 'string'), PROPOSE_TEXT.noCheckIn('IL-1050'), PROPOSE_TEXT.which(['A', 'B']), PROPOSE_TEXT.summary('Change request', 'Check-in 5 for IL-1050 on Team G', []), PROPOSE_TEXT.summary('Log request', null, ['C', 'G'])]
+    const sentences = [...Object.values(PROPOSE_TEXT).filter((v): v is string => typeof v === 'string'), PROPOSE_TEXT.noCheckIn('IL-1050'), PROPOSE_TEXT.which(['A', 'B']), PROPOSE_TEXT.summary('Change request', 'Check-in 5 for IL-1050 on Team G', []), PROPOSE_TEXT.summary('Log request', null, ['C', 'G']), PROPOSE_TEXT.outsideScope(['D', 'QQ'])]
     for (const text of sentences) for (const phrase of BANNED_PHRASES) expect(text.toLowerCase(), text).not.toContain(phrase.toLowerCase())
   })
 
   it('name the teams of a request the way visibleTurn reads them', () => {
     expect(PROPOSE_TEXT.summary('Log request', null, ['C', 'CC'])).toBe('Log request for Team C, Team CC')
     expect(PROPOSE_TEXT.summary('Change request', null, [])).toBe('Change request')
+    expect(PROPOSE_TEXT.outsideScope(['D', 'QQ'])).toBe('Team D and Team QQ are outside your scope, so Loopy shows no results for them.')
   })
 })

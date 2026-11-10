@@ -107,11 +107,15 @@ export const PROPOSE_TEXT = {
   noCheckIn: (id: string) => `${id} has no check-in to record now.`,
   category: 'Say the menu option to file the entry under.',
   quarter: 'Say the quarter, such as Q3 2026.',
+  /** To the model only, after a proposal tool called for words that ask for no change. */
+  answerInstead: 'The user asked for no change: answer their question with the other tools, as if this tool had not been called.',
   /** To the model only, with a proposal's title. */
   proposed: 'Code shows this card under your answer, and only the user’s Confirm saves it: never say the change is made.',
   made: 'Check the card: nothing changes until you confirm it.',
   none: 'No card was made. Ask again, naming the team and the change.',
   which: (titles: string[]) => `Which change do you mean: ${titles.join(', or ')}? Ask for one at a time.`,
+  /** A question that names only teams outside the asker's scope: code's decline, whatever the model read (FR-04). */
+  outsideScope: (teams: string[]) => `${teams.map((t) => `Team ${t}`).join(' and ')} ${teams.length > 1 ? 'are' : 'is'} outside your scope, so Loopy shows no results for ${teams.length > 1 ? 'them' : 'it'}.`,
   /** Q3a: a logging request typed into Ask. */
   logging: 'Loopy logs interventions in its own mode: choose "Log an intervention" in Loopy and describe it there, or open the Log form. What you typed here was not stored.',
   /** What an action turn stores in place of the asker's words, naming its teams so a role switch hides it (visibleTurn). */
@@ -358,7 +362,8 @@ export interface Candidate {
 export async function propose(s: Services, user: AuthUser, tool: string, args: Record<string, unknown>, gate: Gate): Promise<{ result: unknown; candidate?: Candidate; refusal?: string }> {
   const [name, kind] = byTool(tool)!
   const no = (refusal: string) => ({ result: { error: refusal }, refusal })
-  if (!kind.propose!.asked.test(gate.words)) return no(PROPOSE_TEXT.notAsked)
+  // A call for words that ask for no change: the model is told to answer the question itself.
+  if (!kind.propose!.asked.test(gate.words)) return { result: { error: PROPOSE_TEXT.notAsked, note: PROPOSE_TEXT.answerInstead }, refusal: PROPOSE_TEXT.notAsked }
   if (!kind.roles.includes(user.role)) return no(ACTION_TEXT.roleCreate)
   const read = await kind.propose!.input(s, user, args, gate)
   if ('error' in read) return no(read.error)

@@ -185,6 +185,8 @@
               - button "Not done"
         - link "Open intervention":
           - /url: /interventions/IL-1050
+        - link "Open Team G’s review brief":
+          - /url: /interventions?team=G&view=review
       - text: Was this answer helpful?
       - button "Helpful"
       - button "Not helpful"

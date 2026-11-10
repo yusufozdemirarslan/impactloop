@@ -556,6 +556,15 @@
   }
  },
  {
+  "tag": "a",
+  "role": "link",
+  "name": "Open Team G’s review brief",
+  "attributes": {
+   "href": "/interventions?team=G&view=review",
+   "data-discover": "true"
+  }
+ },
+ {
   "tag": "button",
   "role": "button",
   "name": "Helpful",

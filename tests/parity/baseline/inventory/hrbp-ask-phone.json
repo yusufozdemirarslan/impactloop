@@ -202,6 +202,22 @@
  {
   "tag": "button",
   "role": "button",
+  "name": "Results by next step: expand or discontinue",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Categorize the waiting “Other” entries",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
   "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
   "attributes": {
    "type": "button"
@@ -317,55 +333,19 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Other: Flexible start times on Team A, due Monday, October 26, 2026: on time if recorded now, marked late if recorded after the add.",
+  "name": "10 check-ins due by today: on time if recorded now, marked late if recorded after the add.",
   "attributes": {
-   "href": "/check-ins?intervention=IL-0976",
+   "href": "/check-ins",
    "data-discover": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Other: Stay conversations on Team DD, due Monday, October 26, 2026: on time if recorded now, marked late if recorded after the add.",
+  "name": "13 entries whose fourth after quarter arrives with Q4 2026: their check-ins end and they can no longer be stopped.",
   "attributes": {
-   "href": "/check-ins?intervention=IL-1025",
+   "href": "/interventions",
    "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Workload rebalancing on Team EE, due Monday, October 26, 2026: on time if recorded now, marked late if recorded after the add.",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-0998",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Workload rebalancing on Team FF, due Monday, October 26, 2026: on time if recorded now, marked late if recorded after the add.",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-0991",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Recognition routine on Team G, due Monday, October 26, 2026: on time if recorded now, marked late if recorded after the add.",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-1050",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "button",
-  "role": "button",
-  "name": "Show 18 more",
-  "attributes": {
-   "type": "button",
-   "aria-expanded": "false"
   }
  },
  {

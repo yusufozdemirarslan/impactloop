@@ -971,6 +971,15 @@
   }
  },
  {
+  "tag": "a",
+  "role": "link",
+  "name": "Open Team C’s review brief",
+  "attributes": {
+   "href": "/interventions?team=C&view=review",
+   "data-discover": "true"
+  }
+ },
+ {
   "tag": "summary",
   "role": "button",
   "name": "Discussion questionsFor the team review on Q05 Someone Cares About Me",

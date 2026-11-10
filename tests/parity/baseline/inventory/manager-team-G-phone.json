@@ -183,6 +183,15 @@
   }
  },
  {
+  "tag": "a",
+  "role": "link",
+  "name": "Open Team G’s review brief",
+  "attributes": {
+   "href": "/interventions?team=G&view=review",
+   "data-discover": "true"
+  }
+ },
+ {
   "tag": "summary",
   "role": "button",
   "name": "Discussion questionsFor the team review on Q04 Recognition or Praise",

@@ -104,7 +104,7 @@ const LOG_VERB = /^(?:please\s+)?log\b(?![\s-]*(?:in|out)\b)/i
 /** G1: words about expanding or discontinuing, never "expand on" (explain more). */
 const EXPAND = /\bexpand(?:s|ed|ing)?\b(?!\s+(?:on|upon)\b)|\bdiscontinu\w*/i
 /** Words that say a change was made or a card exists: on an action's turn only code may say them (F3). */
-const CLAIMS = /\b(?:saved|recorded|marked|categori[sz]ed|requested|filed|stopped|corrected)\b|\bcards?\b/i
+const CLAIMS = /\b(?:saved|recorded|marked|categori[sz]ed|requested|filed|stopped|corrected|undone|undid)\b|\bcards?\b/i
 
 /**
  * `actor` is the asker's session (contract section A): a model's proposal becomes a card only with one, so a script that

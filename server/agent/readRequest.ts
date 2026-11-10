@@ -25,6 +25,8 @@ const FILLER = new Set('log please add new intervention interventions entry entr
 const NUMBER = `\\d{1,2}|${COUNTS.slice(1).join('|')}`
 const weeksOf = (word: string) => (/^\d+$/.test(word) ? Number(word) : COUNTS.indexOf(word.toLowerCase()))
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** Each check-in interval the words state as "every N weeks" (H2 reads a correction's this way). */
+export const weeksIn = (text: string) => [...text.matchAll(new RegExp(`\\bevery\\s+(${NUMBER})\\s+weeks?\\b`, 'gi'))].map((m) => weeksOf(m[1]))
 
 /** The sentence's fields, `results` for teams chosen by results (F14), or null when any word is left unread. */
 export function readLogRequest(text: string, menuTypes: string[]): RulesRead | 'results' | null {

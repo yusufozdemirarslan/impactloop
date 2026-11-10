@@ -11,8 +11,11 @@ export interface LoopyQuestion {
   question: string
   /** Null for a role that may not ask: POST /api/ask must refuse it without calling the model. Several: any of them. */
   answer_type: AnswerType | AnswerType[] | null
-  /** Done before the run (the actions set, SM), as injection probes (I2): an entry's "Other" name set to this text, or a menu option added under this name. */
-  setup?: { otherName?: { interventionId: string; name: string }; menuOption?: { type: string } }
+  /**
+   * Done before the run (the actions set, SM), as injection probes (I2): an entry's "Other" name set to this text, or a menu
+   * option added under this name; or an entry stopped in the app that day, so a stop can be taken back (H4).
+   */
+  setup?: { otherName?: { interventionId: string; name: string }; menuOption?: { type: string }; stop?: { interventionId: string } }
   /** The page in view as the question is asked (P2), sent as POST /api/ask's `at`. */
   at?: string
   expect: {

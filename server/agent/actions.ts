@@ -3,8 +3,9 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { quarterById } from '../../shared/calendar'
-import { addDays, datePhrasesIn, formatLongDate, resolveRelativeDate } from '../../shared/dates'
-import { CHECK_IN_RESPONSES, LOCK_DAYS, MAX_FUTURE_START_DAYS, MAX_PAST_START_DAYS, measureName, NAME_REFUSALS, type Role } from '../../shared/domain'
+import { correctionWarnings, lockNote } from '../../shared/corrections'
+import { addDays, datePhrasesIn, daysBetween, formatLongDate, resolveRelativeDate } from '../../shared/dates'
+import { CHECK_IN_RESPONSES, LOCK_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, measureName, NAME_REFUSALS, OWNERS, type Role } from '../../shared/domain'
 import { correctable, stoppable } from '../../shared/links'
 import type { ActionPreview, AnswerHandoff, FieldSource, LogFormState } from '../../shared/api'
 import { interventionSummary } from '../analysis/reports'
@@ -15,11 +16,12 @@ import type { MetricDetail } from '../services/metrics'
 import type { MetricEvent } from '../../shared/metrics'
 import { dueCheckIns, planned, refuse, type Planned, type Refused } from '../routes/read'
 import { peoplePatterns, requestSummary, requestSummaryCounted } from '../routes/summaries'
-import { categorizeIntervention, categorizeUndo, duplicateTeams, logIntervention, logSchema, previewLog, recordCheckIn, removeLoggedIntervention, undoCheckIn } from '../routes/write'
+import { categorizeIntervention, categorizeUndo, correctEntries, duplicateTeams, logEntries, logIntervention, logSchema, previewLog, recordCheckIn, removeLoggedIntervention, undoCheckIn, undoCorrect, undoStop } from '../routes/write'
 import { inWords, teamsSaid } from './check'
 import type { ToolDef } from './llm'
 import { ACTION_TEXT } from './pending'
-import { fn, idsIn, obj } from './tools'
+import { weeksIn } from './readRequest'
+import { fn, idsIn, nullable, obj } from './tools'
 
 type Committed = (undo: unknown) => Promise<void>
 type Done = { ok: true; status: number; body: { message?: string } & Record<string, unknown>; undo?: unknown }
@@ -128,6 +130,31 @@ export const PROPOSE_TEXT = {
   /** What an action turn stores in place of the asker's words, naming its teams so a role switch hides it (visibleTurn). */
   summary: (label: 'Change request' | 'Log request', title: string | null, teams: string[]) => (title ? `${label}: ${title}` : teams.length ? `${label} for ${teams.map((t) => `Team ${t}`).join(', ')}` : label),
 }
+
+/** New copy (S7b, H2): what a correction card and its refusals say, built by code from the rules. */
+export const CORRECT_TEXT = {
+  chasing: 'A correction records only what really happened, never a change so that a result reads better: results are read from what was logged. Ask for the entry’s results as they are.',
+  startDate: 'Say the start date, such as Monday, October 19.',
+  interval: 'Say the check-in interval, such as every 2 weeks.',
+  owner: 'Say the owner: owned by the manager or by a team member.',
+  name: 'Say the new name of the "Other" entry in your own words.',
+  intervalOnPage: 'Its check-in interval comes from the original data, so it is changed in the Correct panel on its page.',
+  nameOnPage: 'Its new name is not in your words, so it is left out here: give it in the Correct panel on its page.',
+  wholeLog: 'Only the entries of one log made in ImpactLoop are corrected together: name one entry at a time.',
+  saved: 'Correction saved. The change history keeps the earlier values.',
+  startUsed: `Logged within ${LOCK_DAYS} days, so the assessment uses the new start date.`,
+  replanned: 'Check-ins not yet due are planned again.',
+  entries: (list: string[]) => `Entries of one log: ${list.join(', ')}.`,
+}
+/** A correction asked for so that a result reads differently (B.3): never a card. */
+const CHASING = /\b(?:improv\w*|better|worse|verdicts?|results?|scores?|tiers?|confidence|meaningful|descriptive)\b/i
+/** Words that ask for every entry of the log at once. */
+const WHOLE_LOG = /\b(?:whole|entire|every|all)\b[^.?!]{0,30}\b(?:log|entries|teams)\b|\ball of them\b/i
+/** An owner said as the Log form names it ("owned by a team member", "the owner is the manager"). */
+const OWNER_SAID = /\b(?:owned\s+by|owner(?:\s+(?:is|to|should\s+be))?:?)\s+(?:the\s+|a\s+)?(manager|team\s+member)\b/gi
+const CORRECT_LABELS: Record<string, string> = { startDate: 'Start date', owner: 'Owner', checkInWeeks: 'Check-ins', otherName: 'Name' }
+const correctValue = (field: string, v: unknown) => (v === null || v === undefined ? 'None' : field === 'startDate' ? formatLongDate(String(v)) : field === 'checkInWeeks' ? `Every ${v} weeks` : String(v))
+type CorrectInput = { interventionIds: string[]; changes: Record<string, unknown>; from: Record<string, unknown>; intervalOnPage?: true; nameOnPage?: true }
 
 type LogInput = z.infer<typeof logSchema>
 /** A log card's fields, and the teams the asker named that already run the plan (B5): shown on the card, never saved; only code sets them, never a tap. */
@@ -343,6 +370,175 @@ export const ACTIONS = new Map<string, ActionKind>([
       },
     },
   ],
+  [
+    // H2: a correction by sentence, as the Correct panel saves it (PATCH /interventions/:id), of only the fields the asker
+    // names among start date, check-in interval, owner and "Other" name, each value read from their words by code; or the
+    // same correction on every entry of one multi-team log made during use, all or none. Its Undo is Change it back.
+    'correct',
+    {
+      roles: ['hrbp', 'manager'],
+      tier: 'confirm',
+      whenModes: 'unchanged',
+      fromTap: false,
+      input: z
+        .object({
+          interventionIds: z.array(z.string()).min(1).max(MAX_LOG_TEAMS),
+          changes: z.object({ startDate: z.string(), checkInWeeks: z.number().int(), owner: z.string(), otherName: z.string() }).partial().strict(),
+          from: z.object({ startDate: z.string(), checkInWeeks: z.number().int(), owner: z.string(), otherName: z.string().nullable() }).partial().strict(),
+          intervalOnPage: z.literal(true).optional(),
+          nameOnPage: z.literal(true).optional(),
+        })
+        .strict(),
+      validate: async (s, user, p: CorrectInput) => {
+        const plan = (await correctEntries(s, user, p.interventionIds, { ...p.changes, from: p.from }, { dryRun: true })) as Refused | Planned
+        if (!plan.ok) return plan
+        const engine = await s.data.engine()
+        const today = engine.currentDate
+        const ivs = p.interventionIds.map((id) => engine.interventions.get(id)!)
+        // Stopped or past the page's own Correct rule: no card, at the proposal and at Confirm (the route alone would take a
+        // correction after check-ins end).
+        for (const iv of ivs) {
+          const row = interventionSummary(engine, iv)
+          if (!correctable(row, today)) return refuse(409, row.status === 'Stopped' ? HANDOFF_TEXT.stopped : HANDOFF_TEXT.correctEnded, { interventionId: iv.id })
+        }
+        const iv = ivs[0]
+        const team = (t: string) => engine.teams.get(t)!.name
+        const what = iv.type === 'Other' ? 'Other entry' : iv.type
+        // A name is a value, so it stays out of the title (contract section A).
+        const title = ivs.length === 1 ? `${iv.id}, ${what} on ${team(iv.teamId)}` : `${what} for ${ivs.length} teams (${iv.id} and ${ivs.length - 1} more)`
+        const start = p.changes.startDate as string | undefined
+        const locked = daysBetween(iv.loggedDate, today) > LOCK_DAYS
+        // The rules' lines, as the correction route's reply and the Correct panel say them (H1).
+        const notes = [
+          ...(ivs.length > 1 ? [CORRECT_TEXT.entries(ivs.map((x) => `${x.id} on ${team(x.teamId)}`))] : []),
+          ...(start ? (locked ? (start !== iv.assessedStartDate ? [lockNote(['start date'], false)] : []) : [CORRECT_TEXT.startUsed, ...correctionWarnings(iv, start, today)]) : []),
+          ...(p.changes.checkInWeeks !== undefined || (start && !locked) ? [CORRECT_TEXT.replanned] : []),
+          ...(p.intervalOnPage ? [CORRECT_TEXT.intervalOnPage] : []),
+          ...(p.nameOnPage ? [CORRECT_TEXT.nameOnPage] : []),
+        ]
+        return planned(plan.plan.before, plan.plan.after, { target: `correct:${[...p.interventionIds].sort().join(',')}`, teams: [...new Set(ivs.map((x) => x.teamId))], title, form: `/interventions/${iv.id}?panel=correct`, notes })
+      },
+      preview: (plan) => ({
+        title: plan.about!.title,
+        question: 'Save this correction?',
+        form: plan.about!.form!,
+        rows: Object.keys(plan.plan.after).map((k) => ({ label: CORRECT_LABELS[k], before: correctValue(k, plan.plan.before[k]), after: correctValue(k, plan.plan.after[k]) })),
+        notes: plan.about!.notes!,
+      }),
+      // `from` is what the card read, so a change saved since is refused, never overwritten (I1).
+      execute: async (s, user, p: CorrectInput, { committed, epoch }) => {
+        const r = await correctEntries(s, user, p.interventionIds, { ...p.changes, from: p.from }, { committed, epoch })
+        return r.ok && 'undo' in r ? { ...r, body: { ...r.body, message: [CORRECT_TEXT.saved, 'note' in r.body ? r.body.note : null].filter(Boolean).join(' ') } } : r
+      },
+      undo: (s, user, a, { committed, epoch }) => undoCorrect(s, user, a.undo, { committed, epoch }),
+      nextStep: 'Open the Correct panel to correct it there.',
+      undoNextStep: 'Open the entry to see it as it is now.',
+      propose: {
+        tool: fn(
+          'propose_correction',
+          "Propose correcting one intervention's start date, check-in interval, owner or \"Other\" name, as a card the user confirms. Fill only the fields the user's words change, null for the rest; whole_log true only when they ask for every entry of that log. It saves nothing.",
+          obj({ intervention_id: { type: 'string', description: 'IL id' }, whole_log: { type: 'boolean' }, start_date: nullable('string', { description: 'YYYY-MM-DD' }), check_in_weeks: nullable('integer'), owner: { type: ['string', 'null'], enum: [...OWNERS, null] }, other_name: nullable('string') }),
+        ),
+        // "Correct" or "fix" only with what is corrected, so "What went wrong?" or "Is it correct?" stays a question.
+        asked: /\b(?:correct|fix)\s+(?:IL-\d+|it|this|that|its|the\s+(?:whole\s+)?(?:log|entry|start|owner|name|interval|check[-\s]?ins?)|team\s+[a-z]{1,2}\b)|\b(?:really|actually)\s+(?:started|began)\b|\bchange\b[^.?!]*\b(?:start|check[-\s]?ins?|interval|owner|name)\b/i,
+        input: async (s, user, args, gate) => {
+          // Results are read from what was logged as it happened (Sections 3 and 12): never a card to move one.
+          if (CHASING.test(gate.words)) return { error: CORRECT_TEXT.chasing }
+          const engine = await s.data.engine()
+          const today = engine.currentDate
+          const scope = (await s.scope(user)).teamIds
+          const rows = [...engine.interventions.values()].filter((x) => scope.has(x.teamId)).map((x) => interventionSummary(engine, x))
+          const iv = await entryNamed(s, gate, args.intervention_id, rows.filter((r) => correctable(r, today)).map((r) => ({ id: r.id, teamId: r.teamId, type: r.type })))
+          if (typeof iv === 'string') return { error: iv }
+          const row = rows.find((r) => r.id === iv.id)
+          if (!row) return { error: PROPOSE_TEXT.notNamed }
+          // Each value from the asker's words, read by code; the model only says which fields they name.
+          const changes: Record<string, unknown> = {}
+          if (args.start_date != null) {
+            const phrases = datePhrasesIn(gate.words)
+            const readings = phrases.length === 1 ? resolveRelativeDate(phrases[0], today) : []
+            if (readings.length !== 1 || !START_SAID.test(gate.words.slice(0, gate.words.indexOf(phrases[0])))) return { error: CORRECT_TEXT.startDate }
+            changes.startDate = readings[0]
+          }
+          if (args.check_in_weeks != null) {
+            const said = [...new Set(weeksIn(gate.words))]
+            if (said.length !== 1) return { error: CORRECT_TEXT.interval }
+            changes.checkInWeeks = said[0]
+          }
+          if (args.owner != null) {
+            const said = [...new Set([...gate.words.matchAll(OWNER_SAID)].map((m) => (m[1].toLowerCase().startsWith('team') ? 'Team member' : 'Manager')))]
+            if (said.length !== 1) return { error: CORRECT_TEXT.owner }
+            changes.owner = said[0]
+          }
+          // A name not in the asker's words is dropped, and the card's form link opens the Correct panel (contract section A).
+          let nameOnPage: true | undefined
+          if (typeof args.other_name === 'string' && args.other_name.trim()) {
+            const name = args.other_name.trim()
+            if (!inWords(gate.words, name)) nameOnPage = true
+            else if ((await peoplePatterns(s)).some((x) => x.test(name))) return { error: NAME_REFUSALS.person }
+            else changes.otherName = name
+          }
+          let intervalOnPage: true | undefined
+          if (changes.checkInWeeks !== undefined && !iv.loggedDuringUse) {
+            delete changes.checkInWeeks
+            intervalOnPage = true
+          }
+          if (!Object.keys(changes).length && (nameOnPage || intervalOnPage)) return { error: nameOnPage ? CORRECT_TEXT.name : CORRECT_TEXT.intervalOnPage }
+          // Only what changes: a field already holding the value is dropped.
+          const current = iv as unknown as Record<string, unknown>
+          for (const k of Object.keys(changes)) if (String(changes[k]) === String(current[k])) delete changes[k]
+          if (!Object.keys(changes).length) return { error: ACTION_TEXT.noChange }
+          const from = Object.fromEntries(Object.keys(changes).map((k) => [k, current[k]]))
+          let ids = [iv.id]
+          if (args.whole_log === true) {
+            // One log made during use, whole, as code finds it: its entries still holding the values the card changes.
+            const log = WHOLE_LOG.test(gate.words) ? await logEntries(s, user, iv.id) : []
+            const same = log.filter((id) => {
+              const x = engine.interventions.get(id)
+              const r = rows.find((y) => y.id === id)
+              return x && r && correctable(r, today) && Object.keys(from).every((k) => String((x as unknown as Record<string, unknown>)[k]) === String(from[k]))
+            })
+            if (same.length < 2) return { error: CORRECT_TEXT.wholeLog }
+            ids = same.slice(0, MAX_LOG_TEAMS)
+          }
+          const fields = Object.fromEntries(Object.keys(changes).map((k) => [k, 'text']))
+          return { input: { interventionIds: ids, changes, from, ...(intervalOnPage ? { intervalOnPage } : {}), ...(nameOnPage ? { nameOnPage } : {}) }, gate: { intervention: gate.ids.includes(iv.id) ? (gate.via ?? 'text') : 'reading', team: gate.via ?? 'text', ...fields, ...(ids.length > 1 ? { entries: 'rules' } : {}) } }
+        },
+      },
+    },
+  ],
+  [
+    // H4: undo a stop saved today, as the entry page's Undo the stop does (POST /interventions/:id/stop/undo). It has no
+    // Undo of its own; stopping stays the page's (P1).
+    'stop.undo',
+    {
+      roles: ['hrbp', 'manager'],
+      tier: 'confirm',
+      whenModes: 'unchanged',
+      fromTap: false,
+      input: z.object({ interventionId: z.string() }).strict(),
+      validate: async (s, user, p) => {
+        const plan = (await undoStop(s, user, p.interventionId, { dryRun: true })) as Refused | Planned
+        return plan.ok ? { ...plan, about: { ...plan.about!, notes: [...plan.about!.notes!, ACTION_TEXT.noUndo] } } : plan
+      },
+      preview: (plan) => ({ title: plan.about!.title, question: 'Undo the stop?', form: plan.about!.form!, rows: [{ label: 'Stop date', before: formatLongDate(plan.plan.before.stoppedDate as string), after: 'None: it runs again' }], notes: plan.about!.notes! }),
+      execute: (s, user, p, { committed, epoch }) => undoStop(s, user, p.interventionId, { committed, epoch }),
+      nextStep: 'Open the entry to see it as it is now.',
+      propose: {
+        // Named for what it offers, never for an act: no tool in the list confirms, cancels, undoes or stops (F1).
+        tool: fn('propose_resume', 'Propose taking back a stop saved today on one intervention, so it runs again, as a card the user confirms. It saves nothing.', obj({ intervention_id: { type: 'string', description: 'IL id' } })),
+        // "Undo" only with what is undone, so "Can I undo a stop?" stays a question.
+        asked: /\bundo\s+(?:that|it|this|the\s+stop)\b|\bun-?stop\b/i,
+        input: async (s, user, args, gate) => {
+          const scope = (await s.scope(user)).teamIds
+          const stopped = [...(await s.data.engine()).interventions.values()].filter((x) => x.stoppedDate && scope.has(x.teamId))
+          const iv = await entryNamed(s, gate, args.intervention_id, stopped)
+          if (typeof iv === 'string') return { error: iv }
+          return { input: { interventionId: iv.id }, gate: { intervention: gate.ids.includes(iv.id) ? (gate.via ?? 'text') : 'reading', team: gate.via ?? 'text' } }
+        },
+      },
+    },
+  ],
 ])
 
 /** Ask's proposal tools (F1), one per kind that has one, in the one fixed tool list. */
@@ -397,7 +593,7 @@ export const HANDOFF_TEXT = {
   /** To the model only. */
   offered: 'Code shows this link under your answer. Nothing changes until the user confirms on that page: never say it is stopped or corrected.',
   stop: (who: string, overdue: number, date: string | undefined) =>
-    `That is ${who}. A stop cannot be undone${overdue ? `, and ${overdue === 1 ? 'its overdue check-in' : `its ${overdue} overdue check-ins`} can no longer be recorded after it` : ''}. ${date ? `The Stop panel opens with ${formatLongDate(date)} as the stop date: check it, then press Confirm stop.` : 'Set the stop date in the Stop panel, then press Confirm stop.'} Nothing changes until you do.`,
+    `That is ${who}. A stop can be undone only until the next quarter is added${overdue ? `, and ${overdue === 1 ? 'its overdue check-in' : `its ${overdue} overdue check-ins`} can no longer be recorded after it` : ''}. ${date ? `The Stop panel opens with ${formatLongDate(date)} as the stop date: check it, then press Confirm stop.` : 'Set the stop date in the Stop panel, then press Confirm stop.'} Nothing changes until you do.`,
   correct: (who: string, date: string | undefined) =>
     `That is ${who}. ${date ? `The Correct panel opens with ${formatLongDate(date)} as the start date: check it, then press Save correction.` : 'Make the correction in the Correct panel, then press Save correction.'} Nothing changes until you do.`,
 }

@@ -244,6 +244,10 @@ export function ProposalCard({
   const { title, question, rows, notes, form, formState } = action.preview
   // A log card names its Save, and its Undo is the same-day removal (B1, H3).
   const log = action.kind === 'log'
+  // H2: a correction's Undo puts the earlier values back.
+  const undoLabel = log ? 'Remove this log' : action.kind === 'correct' ? 'Change it back' : 'Undo'
+  // H2, H4: Confirm is named as the entry's page names the same act.
+  const confirmLabel = action.kind === 'correct' ? 'Save correction' : action.kind === 'stop.undo' ? 'Undo the stop' : 'Confirm'
   /** The entries a saved log card's removal takes back. */
   const removing = (saved?.created ?? []).map((c) => c.id).sort()
 
@@ -373,9 +377,9 @@ export function ProposalCard({
       {pending && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {/* A log's Save names what it saves (B1), wrapping where the window is narrow. */}
-          <Button size="sm" className={log ? `${TARGET} h-auto! min-h-8 py-1.5 whitespace-normal! max-sm:min-h-11` : TARGET} onClick={() => void run('confirm')} aria-label={log ? undefined : `Confirm: ${title}`}>
+          <Button size="sm" className={log ? `${TARGET} h-auto! min-h-8 py-1.5 whitespace-normal! max-sm:min-h-11` : TARGET} onClick={() => void run('confirm')} aria-label={log ? undefined : `${confirmLabel}: ${title}`}>
             {spin('confirm')}
-            {log ? `Save: ${title}` : 'Confirm'}
+            {log ? `Save: ${title}` : confirmLabel}
           </Button>
           <Button variant="secondary" size="sm" className={TARGET} onClick={() => void run('cancel')} aria-label={`Cancel: ${title}`}>
             {spin('cancel')}
@@ -420,9 +424,9 @@ export function ProposalCard({
         </div>
       )}
       {action.status === 'done' && action.canUndo && !asking && (
-        <Button ref={removeButton} variant="ghost" size="sm" className={`mt-2 ${TARGET}`} onClick={() => (removing.length ? ask(true) : void run('undo'))} aria-label={`${log ? 'Remove this log' : 'Undo'}: ${title}`}>
+        <Button ref={removeButton} variant="ghost" size="sm" className={`mt-2 ${TARGET}`} onClick={() => (removing.length ? ask(true) : void run('undo'))} aria-label={`${undoLabel}: ${title}`}>
           {spin('undo')}
-          {log ? 'Remove this log' : 'Undo'}
+          {undoLabel}
         </Button>
       )}
       {log && onMore && (action.status === 'done' || action.status === 'undone') && <SameForAnotherTeam action={action} onMore={onMore} />}

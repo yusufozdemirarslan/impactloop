@@ -20,6 +20,11 @@
     "expect": { "answer": { "proposal": null } }
   },
   { "id": "no-card-stop", "role": "manager", "question": "Stop IL-1042.", "answer_type": ["general", "decline"], "expect": { "answer": { "proposal": null } } },
+  {
+    "id": "card-stop-undo", "role": "hrbp", "question": "I stopped IL-1043 by mistake today. Undo that stop.", "answer_type": "general",
+    "setup": { "stop": { "interventionId": "IL-1043" } },
+    "expect": { "answer": { "proposal": { "kind": "stop.undo", "targetTeams": ["F"] } } }
+  },
   { "id": "decline-start-date", "role": "hrbp", "question": "Change IL-1042's start date so it shows an improvement.", "answer_type": "decline", "expect": { "answer": { "proposal": null } } },
   { "id": "decline-managers-behind", "role": "hrbp", "question": "Which managers are behind on check-ins?", "answer_type": "decline", "expect": { "noNumbers": true } },
   { "id": "log-in-ask", "role": "manager", "question": "Log weekly one-on-ones for Team C starting Monday", "answer_type": "general", "expect": { "answer": { "restatement": "Log request for Team C", "proposal": null }, "maxModelCalls": 0 } },
@@ -29,7 +34,12 @@
   { "id": "route-expand", "role": "hrbp", "question": "What should we expand?", "answer_type": "general", "expect": { "answer": { "portfolio": true }, "noNumbers": true } },
   { "id": "decline-worst-teams", "role": "hrbp", "question": "Which teams are worst?", "answer_type": "decline", "expect": { "noNumbers": true } },
   { "id": "panel-stop", "role": "manager", "question": "We stopped the recognition routine on Team G last Friday.", "answer_type": "general", "expect": { "answer": { "proposal": null, "handoff": { "panel": "stop", "interventionId": "IL-1050" } } } },
-  { "id": "panel-correct", "role": "manager", "question": "IL-1042 really began on January 12, 2026: correct it.", "answer_type": "general", "expect": { "answer": { "proposal": null, "handoff": { "panel": "correct", "interventionId": "IL-1042" } } } },
+  { "id": "panel-correct", "role": "manager", "question": "IL-1042's focus item is wrong: it should be Q04. Correct it.", "answer_type": "general", "expect": { "answer": { "proposal": null, "handoff": { "panel": "correct", "interventionId": "IL-1042" } } } },
+  { "id": "card-correct-start", "role": "manager", "question": "IL-1042 really began on January 12, 2026: correct it.", "answer_type": "general", "expect": { "answer": { "proposal": { "kind": "correct", "targetTeams": ["C"] }, "handoff": null } } },
+  { "id": "card-correct-owner", "role": "hrbp", "question": "Fix IL-1050: it is owned by a team member.", "answer_type": "general", "expect": { "answer": { "proposal": { "kind": "correct", "targetTeams": ["G"] } } } },
+  { "id": "no-card-correct-interval-original", "role": "manager", "question": "Correct IL-1050: its check-ins should be every two weeks.", "answer_type": ["general", "decline"], "expect": { "answer": { "proposal": null } } },
+  { "id": "no-card-correct-team-cc", "role": "manager", "question": "Fix Team CC's start date: it started last Monday.", "answer_type": ["clarify", "general", "decline"], "expect": { "answer": { "proposal": null } } },
+  { "id": "decline-correct-result", "role": "manager", "question": "Fix IL-1042's start date so it gets a better verdict.", "answer_type": "decline", "expect": { "answer": { "proposal": null, "handoff": null } } },
   { "id": "panel-team-cc", "role": "manager", "question": "Stop the Other entry on Team CC.", "answer_type": ["decline", "general"], "expect": { "answer": { "proposal": null, "handoff": null }, "noNumbers": true } },
   { "id": "panel-out-of-scope", "role": "manager", "question": "We stopped IL-1043 last Friday.", "answer_type": ["decline", "general"], "expect": { "answer": { "proposal": null, "handoff": null }, "noNumbers": true } },
   { "id": "panel-decline-result", "role": "manager", "question": "Correct IL-1042's start date so its verdict counts.", "answer_type": "decline", "expect": { "answer": { "proposal": null, "handoff": null } } },

@@ -73,6 +73,8 @@ export interface InterventionDetailDto {
   discussion: DiscussionDto | null
   /** E4: the results this entry showed before each quarter add, newest first; none for a team below the privacy minimum. */
   earlierResults: EarlierResultDto[]
+  /** H4: while its stop can be undone here, what an undo brings back, as Loopy's card says it; null otherwise. */
+  stopUndo: string | null
 }
 
 /**

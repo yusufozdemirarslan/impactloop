@@ -17,7 +17,7 @@ import { correctable as canCorrect, stoppable as canStop } from '../../shared/li
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
-import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, RAIL_GRID, Select, SuppressedPanel, Tabs, TextLink, cx, tabPanelProps, useFocusHandoff } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, Eyebrow, KeyValue, RAIL_GRID, Select, SuppressedPanel, Tabs, TEXT_ACTION, TextLink, cx, tabPanelProps, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { NotAvailable } from '../components/layout/RoleGate'
 import NotFoundPage from './NotFoundPage'
@@ -140,10 +140,14 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
           <TextLink to={logLink({ type: iv.type, focus: iv.focusItem, outcome: iv.outcome })} state={iv.otherName ? ({ name: iv.otherName } satisfies LogLinkState) : undefined} className="text-balance">
             {meta.teams.length === 2 ? 'Log the same intervention for another team' : 'Log the same intervention for more teams'}
           </TextLink>
+        ) : d.stopUndo ? (
+          <UndoStop iv={iv} team={d.team.name} note={d.stopUndo} onDone={reload} />
         ) : undefined
       }
     />
   )
+  // H4: an undone stop takes its button away, and focus goes to the result's title, which no longer reads Stopped.
+  useFocusHandoff(!!d.stopUndo, { fallback: () => result.current?.querySelector('h2') })
   const details = <DetailsCard d={d} />
   // The collapsed sections, in two ruled lists: the main column's, under the chart, and the side column's.
   const work = (
@@ -514,7 +518,7 @@ const FIELD_LABELS: Record<string, string> = {
   otherName: 'Name',
   playbookCategory: 'Playbook category',
 }
-const KIND_LABELS: Record<string, string> = { correct: 'Correction', stop: 'Stop', categorize: 'Categorized', uncategorize: 'Category undone', 'check-in': 'Check-in undone' }
+const KIND_LABELS: Record<string, string> = { correct: 'Correction', stop: 'Stop', unstop: 'Stop undone', categorize: 'Categorized', uncategorize: 'Category undone', 'check-in': 'Check-in undone' }
 
 const asDate = (v: string) => (isIsoDate(v.slice(0, 10)) ? formatShortDate(v.slice(0, 10)) : v)
 
@@ -528,6 +532,8 @@ function changeValue(field: string, v: string | null) {
 
 function describeChange(h: HistoryEntry) {
   if (h.kind === 'stop') return `Stopped as of ${h.to ? asDate(h.to) : 'the stop date'}`
+  // H4: the stop is taken back, and the check-ins it removed return.
+  if (h.kind === 'unstop') return `Stop as of ${h.from ? asDate(h.from) : 'the stop date'} undone`
   // An undone check-in (R-02): the field is its name, such as "Check-in 3".
   if (h.kind === 'check-in') return `${h.field}: ${h.from ?? 'not recorded'} → ${h.to ?? 'not recorded'}`
   return `${FIELD_LABELS[h.field] ?? h.field}: ${changeValue(h.field, h.from)} → ${changeValue(h.field, h.to)}`
@@ -767,7 +773,7 @@ function StopForm({ iv, date: read, onDone, onCancel }: { iv: ShownIntervention;
       <form onSubmit={submit} noValidate>
         <h2 className="font-serif text-xl font-semibold leading-tight text-ink">Stop this intervention</h2>
         <p className="mt-1 max-w-2xl text-sm text-ink-soft">
-          Check-ins end on the stop date, and the result becomes Stopped with the next step &ldquo;Discontinue, as the team chose&rdquo;. A stop cannot be undone.
+          Check-ins end on the stop date, and the result becomes Stopped with the next step &ldquo;Discontinue, as the team chose&rdquo;. A stop can be undone only until the next quarter is added.
         </p>
         <label className={cx(fieldClass, 'mt-4 w-full sm:w-56')}>
           Stop date
@@ -795,5 +801,75 @@ function StopForm({ iv, date: read, onDone, onCancel }: { iv: ShownIntervention;
         </div>
       </form>
     </Card>
+  )
+}
+
+/**
+ * H4: Undo the stop, on the Stopped result for as long as the server allows it (until the next quarter is added), never
+ * in the toast (WCAG 2.2.1). It asks first, as Loopy's card does; Keep it stopped (or Escape) goes back to the button.
+ */
+function UndoStop({ iv, team, note, onDone }: { iv: ShownIntervention; team: string; note: string; onDone: () => void }) {
+  const toast = useToast()
+  const id = useId()
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const confirm = useRef<HTMLButtonElement>(null)
+  const errorRef = useRef<HTMLParagraphElement>(null)
+  const focusAfterRender = useFocusAfterRender()
+  useFocusHandoff(asking, { onOpen: confirm, onClose: button })
+  const what = `${iv.typeLabel} on ${team}`
+
+  const undo = async () => {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await api<{ message: string }>(`/interventions/${encodeURIComponent(iv.id)}/stop/undo`, { body: {} })
+      toast(r.message)
+      onDone()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'The stop could not be undone. Try again.')
+      setBusy(false)
+      // Undo the stop was busy, so focus fell to the page: the message takes it (A11Y-07).
+      focusAfterRender(() => errorRef.current)
+    }
+  }
+
+  if (!asking)
+    return (
+      <button ref={button} type="button" onClick={() => setAsking(true)} className={cx('inline-flex min-h-6 items-center text-left', TEXT_ACTION)}>
+        Undo the stop: {what}
+      </button>
+    )
+  return (
+    <div
+      role="group"
+      aria-labelledby={`${id}-question`}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.nativeEvent.isComposing || busy) return
+        e.preventDefault()
+        setAsking(false)
+      }}
+      className="border-l-3 border-caution bg-caution-tint px-4 py-3"
+    >
+      <p id={`${id}-question`} className="break-words text-sm font-semibold text-ink">
+        Undo the stop on <span translate="no">{iv.id}</span>, {what}?
+      </p>
+      <p id={`${id}-means`} className="mt-1 text-pretty text-sm text-ink">
+        {note}
+      </p>
+      <FormError ref={errorRef} message={error} className="mt-3 bg-canvas" />
+      <div className="mt-3 flex flex-wrap gap-3">
+        <Button ref={confirm} size="sm" onClick={() => void undo()} disabled={busy} aria-describedby={`${id}-means`}>
+          {busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}
+          Undo the stop
+        </Button>
+        <Button variant="secondary" size="sm" onClick={() => setAsking(false)} disabled={busy}>
+          Keep it stopped
+        </Button>
+      </div>
+    </div>
   )
 }

@@ -109,7 +109,8 @@ const CASES: Case[] = [
     call: (c, opts) => correctIntervention(s(), hrbp, c.id, { checkInWeeks: 3 }, opts),
     before: () => ({ checkInWeeks: 2 }),
     written: async (c) => (await entry(c.id)).checkInWeeks === 3,
-    undo: (c) => ({ id: c.id, appDate: today, restore: { checkInWeeks: 2 }, applied: { checkInWeeks: 3 }, schedule: { removed: expect.arrayContaining([expect.objectContaining({ number: 1 })]), rebuiltAfter: 0 } }),
+    // lastChange (S7b): the history's newest step, which Change it back requires to stay the newest.
+    undo: (c) => ({ id: c.id, appDate: today, restore: { checkInWeeks: 2 }, applied: { checkInWeeks: 3 }, schedule: { removed: expect.arrayContaining([expect.objectContaining({ number: 1 })]), rebuiltAfter: 0 }, lastChange: expect.any(Number) }),
   },
   {
     name: 'stopIntervention',

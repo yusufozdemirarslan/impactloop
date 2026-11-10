@@ -56,6 +56,8 @@ const ROUTES: RouteCase[] = [
   { method: 'POST', route: '/api/interventions', path: '/api/interventions', roles: WORK, body: {}, admit: 400 },
   { method: 'PATCH', route: '/api/interventions/:id', path: '/api/interventions/IL-1042', roles: WORK, body: {}, admit: 400 },
   { method: 'POST', route: '/api/interventions/:id/stop', path: '/api/interventions/IL-1042/stop', roles: WORK, body: { stoppedDate: '2020-01-06' }, admit: 400 },
+  // IL-1042 is not stopped, so there is no stop to undo.
+  { method: 'POST', route: '/api/interventions/:id/stop/undo', path: '/api/interventions/IL-1042/stop/undo', roles: WORK, admit: 409 },
   { method: 'POST', route: '/api/interventions/:id/categorize', path: '/api/interventions/IL-0995/categorize', roles: ['hrbp'], body: { category: 'Not a menu type' }, admit: 400 },
   // IL-0995 is not categorized, so there is nothing to undo.
   { method: 'POST', route: '/api/interventions/:id/categorize/undo', path: '/api/interventions/IL-0995/categorize/undo', roles: ['hrbp'], admit: 409 },

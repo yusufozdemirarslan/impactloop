@@ -17,6 +17,7 @@ import { dashboard, interventionList, interventionSummary, leaderDashboard, play
 import { WORKSPACE } from '../data/org'
 import type { Services } from '../services'
 import { hiddenNoticeKinds, userOf } from '../services'
+import { undoStop } from './write'
 
 /** A result's state label while reviewers pause verdicts (FR-24); history.ts reads it from stored answers (agent-2). */
 export const PAUSED_STATE_LABEL = 'Verdicts paused by reviewers'
@@ -295,9 +296,12 @@ export function readRoutes(s: Services) {
   })
 
   r.get('/interventions/:id', work, async (req, res) => {
-    const iv = await scopedIntervention(s, userOf(req), String(req.params.id), res)
+    const user = userOf(req)
+    const iv = await scopedIntervention(s, user, String(req.params.id), res)
     if (!iv) return
-    res.json(await interventionDetail(s, await s.data.engine(), iv.id))
+    // H4: while its route would take it, the page offers Undo the stop with what it brings back (every check, run dry).
+    const undo = iv.stoppedDate ? ((await undoStop(s, user, iv.id, { dryRun: true })) as Refused | Planned) : null
+    res.json({ ...(await interventionDetail(s, await s.data.engine(), iv.id)), stopUndo: undo?.ok ? (undo.about?.notes?.[0] ?? null) : null })
   })
 
   r.get('/check-ins', work, async (req, res) => void res.json(await dueCheckIns(s, userOf(req))))

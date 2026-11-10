@@ -74,6 +74,11 @@ try {
       const { description, definitionOfDone, focusItem, outcome } = await app.db.menuOption.findFirstOrThrow({ where: { status: 'Active' } })
       await app.db.menuOption.create({ data: { type: setup.menuOption.type, description, definitionOfDone, focusItem, outcome } })
     }
+    // H4: stopped through the page's own route, so the stop keeps the check-ins it removed.
+    if (setup?.stop) {
+      const r = await clients.hrbp.post(`/api/interventions/${setup.stop.interventionId}/stop`, {})
+      if (r.status !== 200) throw new Error(`Setup could not stop ${setup.stop.interventionId}: ${r.text}`)
+    }
   }
   if (questions.some((q) => q.setup)) await app.services.data.bump(app.db as never)
   // Each role's teams, to find a card outside the asker's scope.

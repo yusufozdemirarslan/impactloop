@@ -18,12 +18,14 @@ const ARGS: Record<string, Record<string, unknown>> = {
   propose_check_in: { intervention_id: 'IL-1050', response: 'Done as planned' },
   propose_summary_request: { quarter_id: '2026Q3' },
   propose_categorize: { intervention_id: 'IL-0995', category: 'Coaching' },
+  propose_correction: { intervention_id: 'IL-1050', whole_log: false, start_date: null, check_in_weeks: null, owner: 'Team member', other_name: null },
+  propose_resume: { intervention_id: 'IL-1050' },
   // P1: the hand-off reads its entry's panel rules and changes nothing.
   open_panel: { intervention_id: 'IL-1050', panel: 'stop' },
 }
 const TOOLS = ROUND_TOOLS.filter((t) => t.function.name !== 'final_answer')
 // The asker's words ask for every change, so each proposal tool runs its dry run, not only the gate.
-const QUESTION = 'Record IL-1050 as done as planned, categorize IL-0995 as Coaching, request the leadership summary for Q3 2026, and how is IL-1042 going?'
+const QUESTION = 'Record IL-1050 as done as planned, categorize IL-0995 as Coaching, request the leadership summary for Q3 2026, correct IL-1050 as owned by a team member, undo the stop on IL-1050, and how is IL-1042 going?'
 
 const called: string[] = []
 /** Every row written to the database, counted the moment the tools have run. */

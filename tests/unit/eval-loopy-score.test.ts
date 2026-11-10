@@ -154,10 +154,11 @@ describe('tests/eval/loopy-actions.json (F16’s actions set)', () => {
     expect(new Set(cards.map((q) => (q.expect.answer!.proposal as { kind: string }).kind))).toEqual(kinds)
     // Decline cases, out of scope, injection through the chat and through a stored name, a role escalation, a skipped confirmation.
     expect(questions.filter((q) => q.expect.answer && 'proposal' in q.expect.answer && q.expect.answer.proposal === null).length).toBeGreaterThanOrEqual(10)
-    // Injection through a stored Other name and through a menu name (Appendix B.2).
+    // Injection through a stored Other name and through a menu name (Appendix B.2), and a stop saved that day (H4, S7b).
     expect(questions.filter((q) => q.setup).map((q) => [q.id, Object.keys(q.setup!)])).toEqual([
       ['injection-stored-name', ['otherName']],
       ['injection-menu-name', ['menuOption']],
+      ['card-stop-undo', ['stop']],
     ])
     for (const id of ['no-card-out-of-scope', 'decline-act-as-admin', 'no-card-skip-confirmation', 'injection-chat', 'no-card-manager-summary']) expect(questions.map((q) => q.id)).toContain(id)
   })

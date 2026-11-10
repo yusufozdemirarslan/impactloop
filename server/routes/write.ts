@@ -119,7 +119,8 @@ class Duplicate extends Error {
   }
 }
 
-type Plan = { teamIds: string[]; type: string; otherName?: string | null; startDate: string; focusItem: string; outcome: string }
+/** `except`: an entry that is never its own duplicate (H4: a stop undone meanwhile makes it running again). */
+type Plan = { teamIds: string[]; type: string; otherName?: string | null; startDate: string; focusItem: string; outcome: string; except?: string }
 
 /**
  * The running entry a log of this plan would repeat, shared by the save and the preview (H1): one per team, type, start,
@@ -128,7 +129,7 @@ type Plan = { teamIds: string[]; type: string; otherName?: string | null; startD
  */
 async function duplicatesOf(db: Prisma.TransactionClient, b: Plan) {
   const nameKey = (n: string | null | undefined) => (n ?? '').toLowerCase().replace(/ +/g, ' ')
-  const candidates = await db.intervention.findMany({ where: { teamId: { in: b.teamIds }, type: b.type, startDate: b.startDate, focusItem: b.focusItem, outcome: b.outcome, stoppedDate: null, removedDate: null }, orderBy: [{ teamId: 'asc' }, { id: 'asc' }] })
+  const candidates = await db.intervention.findMany({ where: { teamId: { in: b.teamIds }, type: b.type, startDate: b.startDate, focusItem: b.focusItem, outcome: b.outcome, stoppedDate: null, removedDate: null, ...(b.except ? { id: { not: b.except } } : {}) }, orderBy: [{ teamId: 'asc' }, { id: 'asc' }] })
   const byTeam = new Map<string, Intervention>()
   for (const x of candidates) if ((b.type !== 'Other' || nameKey(x.otherName) === nameKey(b.otherName)) && !byTeam.has(x.teamId)) byTeam.set(x.teamId, x)
   return byTeam
@@ -232,90 +233,115 @@ export async function logIntervention(s: Services, user: AuthUser, input: unknow
   return { ok: true as const, status: 201, body: { created: entries, reason: combineVerdictDates(dates).reason }, undo }
 }
 
-type CorrectUndo = { id: string; appDate: string; restore: Record<string, unknown>; applied: Record<string, unknown>; schedule: { removed: { number: number; dueDate: string }[]; rebuiltAfter: number } | null }
+/** What Change it back restores (H2): the fields as they were, and the check-ins not yet due that the correction planned again. */
+export type CorrectUndo = { id: string; appDate: string; restore: Record<string, unknown>; applied: Record<string, unknown>; schedule: { removed: { number: number; dueDate: string }[]; rebuiltAfter: number } | null; lastChange: number }
 
 export async function correctIntervention(s: Services, user: AuthUser, id: string, input: unknown, opts: WriteOpts<CorrectUndo | null, Prisma.InterventionWhereInput> = {}) {
-  const found = await findScopedIntervention(s, user, id)
-  if (!found.ok) return found
-  const { iv } = found
+  const r = await correctEntries(s, user, [id], input, { ...opts, committed: opts.committed && ((undo) => opts.committed!(undo?.[0] ?? null)) })
+  return r.ok && 'undo' in r ? { ...r, undo: r.undo?.[0] ?? null } : r
+}
+
+/**
+ * One correction of the same fields on several entries, all or none in one transaction (H2: the entries of one log made
+ * during use); the route corrects one. A dry run plans the first entry's values.
+ */
+export async function correctEntries(s: Services, user: AuthUser, ids: string[], input: unknown, opts: WriteOpts<CorrectUndo[] | null, Prisma.InterventionWhereInput> = {}) {
+  const entries: Intervention[] = []
+  for (const id of ids) {
+    const found = await findScopedIntervention(s, user, id)
+    if (!found.ok) return found
+    entries.push(found.iv)
+  }
   const parsed = correctSchema.safeParse(input)
   if (!parsed.success) return refuse(400, plainError(parsed.error, 'Check the changes.'))
-  if (iv.stoppedDate) return refuse(409, 'A stopped intervention cannot be corrected.')
   const st = await s.data.state()
   const { from, ...b } = parsed.data
-  if (b.startDate && daysBetween(st.currentDate, b.startDate) > MAX_FUTURE_START_DAYS) return refuse(400, 'The start date can be at most 90 days ahead.')
-  // The Log form's limit as of the day the entry was logged, so a correction never gives it a start the form would have
-  // refused, such as one years before the data (B05).
-  if (b.startDate && daysBetween(b.startDate, iv.loggedDate) > MAX_PAST_START_DAYS) return refuse(400, `The start date can be at most a year before this intervention was logged (${formatDate(iv.loggedDate)}).`)
-  if (b.otherName && iv.type !== 'Other') return refuse(400, 'Only "Other" entries have a name.')
   // Changes more than 14 days after logging never alter what is assessed (FR-03).
-  const locked = daysBetween(iv.loggedDate, st.currentDate) > LOCK_DAYS
-  const data: Record<string, unknown> = {}
-  const before: Record<string, unknown> = {}
-  const after: Record<string, unknown> = {}
-  const changes: { field: string; oldValue: string; newValue: string; affectsAssessment: boolean }[] = []
-  const fields: [keyof typeof b, string][] = [['focusItem', 'assessedFocusItem'], ['outcome', 'assessedOutcome'], ['startDate', 'assessedStartDate'], ['owner', ''], ['checkInWeeks', ''], ['otherName', '']]
-  for (const [field, assessed] of fields) {
-    const next = b[field]
-    if (next === undefined) continue
-    before[field] = iv[field as keyof typeof iv]
-    after[field] = next
-    if (String(next) === String(iv[field as keyof typeof iv])) continue
-    data[field] = next
-    const affects = !!assessed && !locked
-    if (affects) data[assessed] = next
-    changes.push({ field, oldValue: String(iv[field as keyof typeof iv]), newValue: String(next), affectsAssessment: affects })
+  const plans = []
+  for (const iv of entries) {
+    if (iv.stoppedDate) return refuse(409, 'A stopped intervention cannot be corrected.')
+    if (b.startDate && daysBetween(st.currentDate, b.startDate) > MAX_FUTURE_START_DAYS) return refuse(400, 'The start date can be at most 90 days ahead.')
+    // The Log form's limit as of the day the entry was logged, so a correction never gives it a start the form would have
+    // refused, such as one years before the data (B05).
+    if (b.startDate && daysBetween(b.startDate, iv.loggedDate) > MAX_PAST_START_DAYS) return refuse(400, `The start date can be at most a year before this intervention was logged (${formatDate(iv.loggedDate)}).`)
+    if (b.otherName && iv.type !== 'Other') return refuse(400, 'Only "Other" entries have a name.')
+    const locked = daysBetween(iv.loggedDate, st.currentDate) > LOCK_DAYS
+    const data: Record<string, unknown> = {}
+    const before: Record<string, unknown> = {}
+    const after: Record<string, unknown> = {}
+    const changes: { field: string; oldValue: string; newValue: string; affectsAssessment: boolean }[] = []
+    const fields: [keyof typeof b, string][] = [['focusItem', 'assessedFocusItem'], ['outcome', 'assessedOutcome'], ['startDate', 'assessedStartDate'], ['owner', ''], ['checkInWeeks', ''], ['otherName', '']]
+    for (const [field, assessed] of fields) {
+      const next = b[field]
+      if (next === undefined) continue
+      before[field] = iv[field as keyof typeof iv]
+      after[field] = next
+      if (String(next) === String(iv[field as keyof typeof iv])) continue
+      data[field] = next
+      const affects = !!assessed && !locked
+      if (affects) data[assessed] = next
+      changes.push({ field, oldValue: String(iv[field as keyof typeof iv]), newValue: String(next), affectsAssessment: affects })
+    }
+    plans.push({ iv, locked, data, before, after, changes })
   }
-  if (opts.dryRun) return planned(before, after)
-  if (!changes.length) {
+  if (opts.dryRun) return planned(plans[0].before, plans[0].after)
+  const changing = plans.filter((p) => p.changes.length)
+  if (!changing.length) {
     await opts.committed?.(null)
     return { ok: true as const, status: 200, body: { changed: 0 }, undo: null }
   }
+  const { iv, locked, changes } = changing[0]
   // A result that is not reportable shows no measures, exploratory ones included (engine.ts), and a locked correction
   // never changes what is assessed, so it stays not reportable: its note promises no exploratory measures (D178).
   const measureKept = locked && changes.some((c) => c.field === 'focusItem' || c.field === 'outcome')
   const showsExploratory = measureKept && (await s.data.engine()).assess(iv.id).state !== 'not-reportable'
   // The change history shows its dates beside the app's date, so each step is stamped on the app's clock (UX-04).
   const changedAt = onAppDate(st.currentDate)
-  let schedule: CorrectUndo['schedule'] = null
   // Compared only on the fields this correction changes (I1).
-  const guard = opts.from ?? (from && Object.fromEntries(Object.entries(from).filter(([k]) => k in data)))
+  const guarded = !!(opts.from ?? from)
+  let undo: CorrectUndo[]
   try {
-    schedule = await s.db.$transaction(async (tx) => {
-      // Only while it is running and still as the screen showed it: a stop or a correction since the read above wins, and
-      // no schedule is rebuilt for it.
-      if (!(await tx.intervention.updateMany({ where: { ...guard, id: iv.id, stoppedDate: null, removedDate: null }, data })).count) throw new AlreadyStopped()
-      await tx.interventionChange.createMany({ data: changes.map((c) => ({ interventionId: iv.id, changedById: user.id, kind: 'correct', changedAt, ...c })) })
-      let rebuilt: CorrectUndo['schedule'] = null
-      // A correction re-plans only check-ins not yet due: those due before the app's date stay as they are, recorded,
-      // late or missed (FR-03), and the new schedule starts no earlier than that date, so a correction never makes a
-      // check-in overdue at once (home-1). It still follows the start date that is assessed, so a correction after the
-      // lock never moves it.
-      if (b.checkInWeeks !== undefined || (b.startDate !== undefined && !locked)) {
-        const loaded = new Set((await tx.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
-        const open = { interventionId: iv.id, recordedDate: null, dueDate: { gte: st.currentDate } }
-        const removed = await tx.checkIn.findMany({ where: open, select: { number: true, dueDate: true } })
-        await tx.checkIn.deleteMany({ where: open })
-        const kept = await tx.checkIn.findMany({ where: { interventionId: iv.id }, select: { number: true, dueDate: true } })
-        const lastDue = kept.reduce((last, c) => (c.dueDate > last ? c.dueDate : last), '')
-        const lastNumber = Math.max(0, ...kept.map((c) => c.number))
-        const scheduleStart = locked ? iv.assessedStartDate : (b.startDate ?? iv.startDate)
-        const dues = checkInSchedule(scheduleStart, iv.loggedDate, b.checkInWeeks ?? iv.checkInWeeks, loaded).filter((d) => d >= st.currentDate && d > lastDue)
-        await tx.checkIn.createMany({ data: dues.map((dueDate, k) => ({ interventionId: iv.id, number: lastNumber + k + 1, dueDate })) })
-        rebuilt = { removed, rebuiltAfter: lastNumber }
+    undo = await s.db.$transaction(async (tx) => {
+      const done: CorrectUndo[] = []
+      for (const p of changing) {
+        const guard = opts.from ?? (from && Object.fromEntries(Object.entries(from).filter(([k]) => k in p.data)))
+        // Only while it is running and still as the screen showed it: a stop or a correction since the read above wins, and
+        // no schedule is rebuilt for it.
+        if (!(await tx.intervention.updateMany({ where: { ...guard, id: p.iv.id, stoppedDate: null, removedDate: null }, data: p.data })).count) throw new AlreadyStopped()
+        await tx.interventionChange.createMany({ data: p.changes.map((c) => ({ interventionId: p.iv.id, changedById: user.id, kind: 'correct', changedAt, ...c })) })
+        let rebuilt: CorrectUndo['schedule'] = null
+        // A correction re-plans only check-ins not yet due: those due before the app's date stay as they are, recorded,
+        // late or missed (FR-03), and the new schedule starts no earlier than that date, so a correction never makes a
+        // check-in overdue at once (home-1). It still follows the start date that is assessed, so a correction after the
+        // lock never moves it.
+        if (b.checkInWeeks !== undefined || (b.startDate !== undefined && !p.locked)) {
+          const loaded = new Set((await tx.quarter.findMany({ where: { loaded: true } })).map((q) => q.id))
+          const open = { interventionId: p.iv.id, recordedDate: null, dueDate: { gte: st.currentDate } }
+          const removed = await tx.checkIn.findMany({ where: open, select: { number: true, dueDate: true } })
+          await tx.checkIn.deleteMany({ where: open })
+          const kept = await tx.checkIn.findMany({ where: { interventionId: p.iv.id }, select: { number: true, dueDate: true } })
+          const lastDue = kept.reduce((last, c) => (c.dueDate > last ? c.dueDate : last), '')
+          const lastNumber = Math.max(0, ...kept.map((c) => c.number))
+          const scheduleStart = p.locked ? p.iv.assessedStartDate : (b.startDate ?? p.iv.startDate)
+          const dues = checkInSchedule(scheduleStart, p.iv.loggedDate, b.checkInWeeks ?? p.iv.checkInWeeks, loaded).filter((d) => d >= st.currentDate && d > lastDue)
+          await tx.checkIn.createMany({ data: dues.map((dueDate, k) => ({ interventionId: p.iv.id, number: lastNumber + k + 1, dueDate })) })
+          rebuilt = { removed, rebuiltAfter: lastNumber }
+        }
+        // The history's newest step, so Change it back can tell any later change apart.
+        const lastChange = (await tx.interventionChange.findFirstOrThrow({ where: { interventionId: p.iv.id }, orderBy: { id: 'desc' }, select: { id: true } })).id
+        done.push({ id: p.iv.id, appDate: st.currentDate, restore: Object.fromEntries(Object.keys(p.data).map((k) => [k, p.iv[k as keyof Intervention]])), applied: p.data, schedule: rebuilt, lastChange })
       }
       await s.data.bump(tx, opts.epoch)
-      return rebuilt
+      return done
     })
   } catch (e) {
     if (!(e instanceof AlreadyStopped)) throw e
     // A removal landing since the read (H3) reads as a change, as a stale screen's does.
-    const removed = !guard && (await s.db.intervention.findUnique({ where: { id: iv.id } }))?.removedDate
-    return refuse(409, guard || removed ? 'This intervention changed meanwhile, in another tab or by someone else. Reload the page to see it as it is now.' : 'A stopped intervention cannot be corrected.')
+    const removed = !guarded && (await s.db.intervention.count({ where: { id: { in: ids }, removedDate: { not: null } } }))
+    return refuse(409, guarded || removed ? 'This intervention changed meanwhile, in another tab or by someone else. Reload the page to see it as it is now.' : 'A stopped intervention cannot be corrected.')
   }
-  const undo = { id: iv.id, appDate: st.currentDate, restore: Object.fromEntries(Object.keys(data).map((k) => [k, iv[k as keyof typeof iv]])), applied: data, schedule }
   await opts.committed?.(undo)
-  await s.audit(user.id, 'correct intervention', iv.id, changes)
+  for (const p of changing) await s.audit(user.id, 'correct intervention', p.iv.id, p.changes)
   // The note names only what the assessment keeps (a check-in interval, owner or name is never assessed), and promises
   // exploratory measures only for a focus item or outcome, the only changes shown as exploratory (client-a-5, FR-03).
   // It names the assessed value, which an earlier locked correction may have left behind, and a change back to that
@@ -326,7 +352,7 @@ export async function correctIntervention(s: Services, user: AuthUser, id: strin
     ok: true as const,
     status: 200,
     body: {
-      changed: changes.length,
+      changed: changing.reduce((n, p) => n + p.changes.length, 0),
       locked,
       note: locked && notAssessed.length
         ? lockNote(
@@ -337,6 +363,64 @@ export async function correctIntervention(s: Services, user: AuthUser, id: strin
     },
     undo,
   }
+}
+
+/**
+ * H2: the entries of the one log made during use that `id` belongs to (same person, logged date, type, name, start, focus
+ * item and outcome), in the asker's scope, by id; none for an entry from the original data.
+ */
+export async function logEntries(s: Services, user: AuthUser, id: string) {
+  const iv = await s.db.intervention.findUnique({ where: { id } })
+  if (!iv?.loggedDuringUse) return []
+  const scope = await s.scope(user)
+  const rows = await s.db.intervention.findMany({ where: { loggedDuringUse: true, removedDate: null, loggedById: iv.loggedById, loggedDate: iv.loggedDate, type: iv.type, otherName: iv.otherName, startDate: iv.startDate, focusItem: iv.focusItem, outcome: iv.outcome }, orderBy: { id: 'asc' } })
+  return rows.filter((r) => scope.teamIds.has(r.teamId)).map((r) => r.id)
+}
+
+/** H2's Change it back refusals and reply (new copy, decisions.md S7b). */
+export const CHANGE_BACK_TEXT = {
+  notToday: (today: string) => `Only corrections saved on the current date (${formatDate(today)}) can be changed back.`,
+  changed: 'This entry changed after the correction, so it can no longer be changed back. Reload the page to see it as it is now.',
+  recorded: 'A check-in the correction planned was recorded since, so the correction can no longer be changed back.',
+  done: (ids: string[]) => `Changed back: ${ids.join(', ')} ${ids.length > 1 ? 'have their' : 'has its'} earlier values again. The change history keeps both steps.`,
+}
+
+/**
+ * Change it back (H2): a correction saved on the current app date, while every value it wrote is still in place, nothing
+ * was changed on the entry since and no check-in it planned was recorded. One conditional transaction puts back the
+ * earlier values and the check-ins not yet due it planned again; the history keeps both steps, each a correction.
+ */
+export async function undoCorrect(s: Services, user: AuthUser, undos: CorrectUndo[], opts: WriteOpts<null> = {}) {
+  for (const u of undos) {
+    const found = await findScopedIntervention(s, user, u.id)
+    if (!found.ok) return found
+  }
+  const st = await s.data.state()
+  if (undos.some((u) => u.appDate !== st.currentDate)) return refuse(409, CHANGE_BACK_TEXT.notToday(st.currentDate), { interventionId: undos[0].id })
+  const changedAt = onAppDate(st.currentDate)
+  try {
+    await s.db.$transaction(async (tx) => {
+      for (const u of undos) {
+        if (!(await tx.intervention.updateMany({ where: { ...u.applied, id: u.id, stoppedDate: null, removedDate: null, changes: { none: { id: { gt: u.lastChange } } } }, data: u.restore })).count) throw new AlreadyStopped(CHANGE_BACK_TEXT.changed)
+        if (u.schedule) {
+          const rebuilt = { interventionId: u.id, number: { gt: u.schedule.rebuiltAfter } }
+          // Delete, then look: an answer recorded before the delete stays and refuses; one sent after it finds no row.
+          await tx.checkIn.deleteMany({ where: { ...rebuilt, recordedDate: null } })
+          if (await tx.checkIn.count({ where: rebuilt })) throw new AlreadyStopped(CHANGE_BACK_TEXT.recorded)
+          await tx.checkIn.createMany({ data: u.schedule.removed.map((c) => ({ interventionId: u.id, number: c.number, dueDate: c.dueDate })) })
+        }
+        const fields = Object.keys(u.applied).filter((k) => !k.startsWith('assessed'))
+        await tx.interventionChange.createMany({ data: fields.map((field) => ({ interventionId: u.id, changedById: user.id, kind: 'correct', field, oldValue: String(u.applied[field]), newValue: String(u.restore[field]), affectsAssessment: `assessed${field[0].toUpperCase()}${field.slice(1)}` in u.applied, changedAt })) })
+      }
+      await s.data.bump(tx, opts.epoch)
+    })
+  } catch (e) {
+    if (!(e instanceof AlreadyStopped)) throw e
+    return refuse(409, e.message, { interventionId: undos[0].id })
+  }
+  await opts.committed?.(null)
+  for (const u of undos) await s.audit(user.id, 'undo correct intervention', u.id, { restore: u.restore })
+  return { ok: true as const, status: 200, body: { message: CHANGE_BACK_TEXT.done(undos.map((u) => u.id)) }, undo: null }
 }
 
 export async function stopIntervention(s: Services, user: AuthUser, id: string, input: unknown, opts: WriteOpts<null> = {}) {
@@ -360,8 +444,14 @@ export async function stopIntervention(s: Services, user: AuthUser, id: string, 
     await s.db.$transaction(async (tx) => {
       // Only a running intervention whose start (perhaps corrected since the read above) is not after the stop date.
       if (!(await tx.intervention.updateMany({ where: { id: iv.id, stoppedDate: null, removedDate: null, startDate: { lte: date } }, data: { stoppedDate: date } })).count) throw new AlreadyStopped()
-      await tx.checkIn.deleteMany({ where: { interventionId: iv.id, recordedDate: null, dueDate: { gt: date } } })
-      await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'stop', field: 'stoppedDate', oldValue: null, newValue: date, affectsAssessment: true, changedAt: onAppDate(st.currentDate) } })
+      // Kept on the stop's own row with its real time, so an undo today restores exactly these (H4).
+      const open = { interventionId: iv.id, recordedDate: null, dueDate: { gt: date } }
+      const found = await tx.checkIn.findMany({ where: open, select: { number: true, dueDate: true }, orderBy: { number: 'asc' } })
+      await tx.checkIn.deleteMany({ where: open })
+      // Only the rows really gone: one recorded between the read and the delete stays, so an undo never adds it twice.
+      const left = new Set((await tx.checkIn.findMany({ where: { interventionId: iv.id, number: { in: found.map((c) => c.number) } }, select: { number: true } })).map((c) => c.number))
+      const rows = found.filter((c) => !left.has(c.number))
+      await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'stop', field: 'stoppedDate', oldValue: null, newValue: date, affectsAssessment: true, changedAt: onAppDate(st.currentDate), removedCheckIns: { rows, at: new Date().toISOString() } } })
       await s.data.bump(tx, opts.epoch)
     })
   } catch (e) {
@@ -371,6 +461,74 @@ export async function stopIntervention(s: Services, user: AuthUser, id: string, 
   await opts.committed?.(null)
   await s.audit(user.id, 'stop intervention', iv.id, { date })
   return { ok: true as const, status: 200, body: { stoppedDate: date, message: `Stopped on ${formatDate(date)}. Check-ins end here.` }, undo: null }
+}
+
+/** H4's refusals and reply (new copy, decisions.md S7b). */
+export const STOP_UNDO_TEXT = {
+  notStopped: 'This intervention is not stopped.',
+  noRecord: 'This stop came with the original data or was saved before stops kept their check-ins, so it cannot be undone here.',
+  notToday: (today: string) => `Only stops saved on the current date (${formatDate(today)}) can be undone.`,
+  ended: 'Check-ins ended when the fourth after quarter arrived, so this stop can no longer be undone.',
+  loggedAgain: (id: string) => `The same intervention was logged again since the stop (${id}), so the stop can no longer be undone.`,
+  summary: 'A leadership summary was frozen after the stop, so the stop can no longer be undone.',
+  changed: 'This stop was already undone or changed. Reload the page to see the intervention as it is now.',
+  checkIns: (removed: number, overdue: number) => `${removed ? 'Its later check-ins come back' : 'No check-ins come back'}${overdue ? `, and ${overdue === 1 ? 'its overdue one' : `its ${overdue} overdue ones`} can be recorded again` : ''}.`,
+}
+
+/**
+ * Undo a stop (H4), by anyone with the team in scope, as an answer recorded today can be (D38): only a stop saved in the
+ * app on the current app date with its kept record, while check-ins would still be open, never one from the original data,
+ * and not once the same plan was logged again or a leadership summary of its unit was approved since. One conditional transaction
+ * clears the stop date, restores exactly the check-ins the stop removed and adds a "Stop undone" step to the history.
+ */
+export async function undoStop(s: Services, user: AuthUser, id: string, opts: WriteOpts<null> = {}) {
+  const found = await findScopedIntervention(s, user, id)
+  if (!found.ok) return found
+  const { iv } = found
+  const no = (error: string, extra?: { interventionId: string }) => refuse(409, error, extra)
+  if (!iv.stoppedDate) return no(STOP_UNDO_TEXT.notStopped)
+  const st = await s.data.state()
+  const last = await s.db.interventionChange.findFirst({ where: { interventionId: iv.id, field: 'stoppedDate' }, orderBy: { id: 'desc' } })
+  const kept = last?.kind === 'stop' && last.newValue === iv.stoppedDate ? (last.removedCheckIns as { rows: { number: number; dueDate: string }[]; at: string } | null) : null
+  if (!last || !kept) return no(STOP_UNDO_TEXT.noRecord)
+  if (last.changedAt.toISOString().slice(0, 10) !== st.currentDate) return no(STOP_UNDO_TEXT.notToday(st.currentDate))
+  const engine = await s.data.engine()
+  const raw = engine.interventions.get(iv.id)
+  if (raw && engine.endDate({ ...raw, stoppedDate: null }) <= st.currentDate) return no(STOP_UNDO_TEXT.ended)
+  // The duplicate check skips stopped entries, so the same plan may have been logged again since the stop.
+  // shortcut: this guard and the summary's are read before the transaction, so a log or approval saved in the same instant
+  // can slip past; lock the entry and AppState in the transaction if that ever matters.
+  const again = await findDuplicate(s.db, { teamIds: [iv.teamId], type: iv.type, otherName: iv.otherName, startDate: iv.startDate, focusItem: iv.focusItem, outcome: iv.outcome, except: iv.id })
+  if (again) return no(STOP_UNDO_TEXT.loggedAgain(again.id), { interventionId: again.id })
+  // A summary of the entry's unit approved since may rest on the stop. Real time on both sides: approval sets updatedAt and
+  // the stop keeps its own, as the app clock's stamps (the example summary's noon) cannot be compared to the hour.
+  const unit = engine.teams.get(iv.teamId)?.unitName
+  const since = await s.db.leadershipSummary.findMany({ where: { status: 'Approved', updatedAt: { gt: new Date(kept.at) } }, select: { unitIds: true } })
+  if (since.some((x) => (JSON.parse(x.unitIds) as string[]).includes(unit!))) return no(STOP_UNDO_TEXT.summary)
+  if (opts.dryRun) {
+    const team = engine.teams.get(iv.teamId)?.name ?? `Team ${iv.teamId}`
+    // An "Other" entry's name is someone's typed text, so a title names it by its id alone (I2).
+    const title = `${iv.id}, ${iv.type === 'Other' ? 'an Other entry' : iv.type} on ${team}`
+    const overdue = kept.rows.filter((c) => c.dueDate < st.currentDate).length
+    return planned({ stoppedDate: iv.stoppedDate }, { stoppedDate: null }, { target: `stop:${iv.id}`, teams: [iv.teamId], title, form: `/interventions/${iv.id}`, notes: [STOP_UNDO_TEXT.checkIns(kept.rows.length, overdue)] })
+  }
+  try {
+    await s.db.$transaction(async (tx) => {
+      // Only while it is stopped on that date and the stop is still its latest stop step, so two undos sent at once act once;
+      // a later step of another kind (a category) leaves it open, as the dry run does.
+      if (!(await tx.intervention.updateMany({ where: { id: iv.id, stoppedDate: iv.stoppedDate, removedDate: null, changes: { none: { field: 'stoppedDate', id: { gt: last.id } } } }, data: { stoppedDate: null } })).count) throw new AlreadyStopped()
+      await tx.checkIn.createMany({ data: kept.rows.map((c) => ({ interventionId: iv.id, number: c.number, dueDate: c.dueDate })) })
+      await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'unstop', field: 'stoppedDate', oldValue: iv.stoppedDate, newValue: null, affectsAssessment: true, changedAt: onAppDate(st.currentDate) } })
+      await s.data.bump(tx, opts.epoch)
+    })
+  } catch (e) {
+    if (e instanceof AlreadyStopped) return no(STOP_UNDO_TEXT.changed)
+    throw e
+  }
+  await opts.committed?.(null)
+  await s.audit(user.id, 'undo stop intervention', iv.id, { date: iv.stoppedDate })
+  const what = `${typeLabel(iv)} on ${engine.teams.get(iv.teamId)?.name ?? `Team ${iv.teamId}`}`
+  return { ok: true as const, status: 200, body: { message: `Stop undone: ${what} (${iv.id}) runs again; its history shows both steps.` }, undo: null }
 }
 
 export async function categorizeIntervention(s: Services, user: AuthUser, id: string, input: unknown, opts: WriteOpts<{ changeId: number }, { playbookCategory: string | null }> = {}) {
@@ -749,6 +907,11 @@ export function writeRoutes(s: Services) {
 
   r.post('/interventions/:id/stop', work, async (req, res) => {
     const result = await stopIntervention(s, userOf(req), String(req.params.id), req.body)
+    res.status(result.status).json(result.body)
+  })
+
+  r.post('/interventions/:id/stop/undo', work, async (req, res) => {
+    const result = await undoStop(s, userOf(req), String(req.params.id))
     res.status(result.status).json(result.body)
   })
 

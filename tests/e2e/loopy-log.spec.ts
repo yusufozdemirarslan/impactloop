@@ -1,11 +1,13 @@
-// Logging by telling Loopy (B1, F9, F15, H3): the "Log an intervention" starter, the card with every field, Save and its
-// receipt, Remove this log, Same for another team, a date pick, refusals, expiry, Edit in the form's prefill, and the Log
-// page's own Remove this log. No live model: POST /api/ask/log-request is answered in the browser, its card made by the
-// server's own tap path (POST /api/ask/actions) from the fields the test names, so Save, Undo and every rule run for real.
+// Logging by telling Loopy (B1, F9, F15, H3, N1, I3, B2, B4, B5, N3): the "Log an intervention" starter, the card with
+// every field and where each came from, Save and its receipt, Remove this log, Same for another team, a date pick,
+// refusals, expiry, Edit in the form's prefill, the Log page's own Remove this log, several interventions in one message,
+// a site's teams on one card, and what Loopy says it can do. No live model: POST /api/ask/log-request is answered in the
+// browser, its card made by the server's own tap path (POST /api/ask/actions) from the fields the test names, so Save,
+// Undo and every rule run for real; or, for sentences fixed rules read whole, by the server with an invalid AI key.
 // Every new state passes axe at a computer's and a phone's width. Each test removes what it logged.
 import AxeBuilder from '@axe-core/playwright'
-import type { Page, Route } from '@playwright/test'
-import type { MetaDto, PendingActionDto } from '../../shared/api'
+import type { Locator, Page, Route } from '@playwright/test'
+import type { FieldSource, MetaDto, PendingActionDto } from '../../shared/api'
 import { addDays, formatLongDate } from '../../shared/dates'
 import { measureName } from '../../shared/domain'
 import { allowed, expect, signIn, test } from './fixtures'
@@ -113,22 +115,29 @@ function countModelCalls(page: Page) {
  * axe on `include` at a computer's and a phone's width, opening Loopy again where a width change closed it. For a page, the
  * sticky header and the closed Loopy launcher stand aside meanwhile, as in rules-loopy.spec.ts: they float over whatever the
  * scroll has put under them. Colors are read at rest: transitions take no time (base.css under reduced motion), so a
- * button a width change has just put under the pointer is never read halfway through its hover.
+ * button a width change has just put under the pointer is never read halfway through its hover. `undock`, for one scan
+ * only (OWNER REVIEW, decisions.md S5b-17): Loopy's docked question box sits in the flow meanwhile, still read with the rest.
  */
-async function axeAtBothSizes(page: Page, include = '[role="dialog"]') {
+async function axeAtBothSizes(page: Page, include = '[role="dialog"]', undock = false) {
   const dialog = include === '[role="dialog"]'
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const aside = (hidden: boolean) =>
     page.evaluate((hidden) => {
       for (const el of document.querySelectorAll<HTMLElement>('div.sticky.top-0.z-30, button[title="Open Loopy"]')) el.style.visibility = hidden ? 'hidden' : ''
     }, hidden)
+  const docked = (on: boolean) =>
+    page.evaluate((on) => {
+      for (const el of document.querySelectorAll<HTMLElement>('[role="dialog"] form.sticky')) el.style.position = on ? '' : 'static'
+    }, on)
   for (const size of SIZES) {
     await page.setViewportSize(size)
     if (dialog) await openLoopy(page)
     else await aside(true)
+    if (undock) await docked(false)
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
     const found = (await new AxeBuilder({ page }).include(include).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations
     if (!dialog) await aside(false)
+    if (undock) await docked(true)
     expect(found.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), `${include} at ${size.width} px`).toEqual([])
   }
   await page.setViewportSize(SIZES[0])
@@ -144,7 +153,9 @@ test('Log an intervention takes descriptions; one becomes a card with every fiel
   await widget(page).getByRole('button', { name: 'Log an intervention', exact: true }).first().click()
   await expect(widget(page).getByText('Logging an intervention.', { exact: false })).toBeVisible()
   await expect(widget(page).getByLabel('Your description', { exact: true })).toHaveAttribute('placeholder', 'The team, the intervention and its start')
-  await axeAtBothSizes(page)
+  // At the conversation's top in logging mode, the docked box covers all but 2 px of the "What needs you" toggle at 390 px,
+  // by chance of the greeting's length (N3): this scan alone reads the box in the flow (OWNER REVIEW, S5b-17).
+  await axeAtBothSizes(page, '[role="dialog"]', true)
   // A description too short to fill anything is said under the box, and nothing is sent.
   await widget(page).getByLabel('Your description', { exact: true }).fill('Team G')
   await widget(page).getByRole('button', { name: 'Send', exact: true }).click()
@@ -473,4 +484,162 @@ test('the Log page offers Remove this log after a save, with its own confirmatio
   await expect(page.getByText(`Removed: ${id} (Coaching, Team G). It no longer counts, and a record of the removal is kept.`, { exact: true })).toBeFocused()
   expect((await page.request.get(`/api/interventions/${id}`)).status()).toBe(404)
   await axeAtBothSizes(page, 'main')
+})
+
+/** A card's field by its label. */
+const field = (card: Locator, label: string) => card.locator(`dt:text-is("${label}") + dd`)
+
+test('a field Loopy read is tagged so and named on a Check: line, and the others say where they came from (I3)', async ({ page }) => {
+  await begin(page, 'sam')
+  // The fill's tags, as tests/integration/log-request.test.ts pins them: a type read from words that do not name it, a
+  // team said, a start date the asker chose.
+  const source: Record<string, FieldSource> = { Intervention: 'reading', Team: 'text', 'Start date': 'pick' }
+  await page.route(
+    (url) => url.pathname === '/api/ask/log-request',
+    async (route) => {
+      const { action } = (await (await page.request.post('/api/ask/actions', { data: { kind: 'log', input: WORKLOAD() } })).json()) as { action: PendingActionDto }
+      action.preview.rows = action.preview.rows.map((r) => (source[r.label] ? { ...r, source: source[r.label] } : r))
+      return route.fulfill({ status: 201, json: { kind: 'card', action, note: NOTE, readBy: 'fill' } })
+    },
+  )
+  await describe(page, 'Team G shares out the heavy cases from today.')
+  const card = cardOf(page)
+  await expect(card.getByText('Check: Intervention.', { exact: true })).toBeVisible()
+  await expect(field(card, 'Intervention')).toContainText('Loopy’s reading')
+  await expect(field(card, 'Team')).toContainText('from your words')
+  await expect(field(card, 'Start date')).toContainText('your choice')
+  // A default says so in its own value, and the rules' date carries no tag.
+  await expect(field(card, 'Owner')).toHaveText('Manager')
+  await expect(field(card, 'Done means')).toHaveText(meta.menu.find((m) => m.type === 'Workload rebalancing')!.definitionOfDone)
+  // Only the rules' own reading says it was theirs.
+  await expect(widget(page).getByText(NOTE, { exact: true })).toBeVisible()
+  await expect(widget(page).getByText(/^Read by fixed rules/)).toHaveCount(0)
+  await axeAtBothSizes(page)
+  await card.getByRole('button', { name: 'Cancel: Workload rebalancing for Team G', exact: true }).click()
+})
+
+test('a date tapped for several interventions makes each card, and the first card takes focus, or the first refusal when none was made (B2)', async ({ page }) => {
+  await begin(page, 'sam')
+  let picks = 0
+  const refused = (title: string) => ({ kind: 'refused', title, error: 'Choose an active menu option or Other.', form: '/log', formState: {} })
+  const make = async (type: string) => ((await (await page.request.post('/api/ask/actions', { data: { kind: 'log', input: WORKLOAD({ type }) } })).json()) as { action: PendingActionDto }).action
+  await page.route(
+    (url) => url.pathname === '/api/ask/log-request',
+    async (route) => {
+      const body = route.request().postDataJSON() as { text?: string }
+      if (body.text) return route.fulfill({ json: { kind: 'clarify', question: 'Which start date do you mean?', choices: [{ startDate: today, label: 'Today' }], pick: 'p', note: NOTE, readBy: 'fill' } })
+      if (++picks === 2) return route.fulfill({ json: { kind: 'cards', items: [refused('Coaching'), refused('Recognition routine')], note: NOTE, readBy: 'fill' } })
+      const items = [refused('Coaching'), { kind: 'card', action: await make('Workload rebalancing') }, { kind: 'card', action: await make('Recognition routine') }]
+      return route.fulfill({ status: 201, json: { kind: 'cards', items, note: NOTE, readBy: 'fill' } })
+    },
+  )
+  await describe(page, 'Team G starts three things on Monday.')
+  await widget(page).getByRole('button', { name: 'Today', exact: true }).click()
+  await expect(cardOf(page).filter({ hasText: 'Workload rebalancing for Team G' })).toBeFocused()
+  await expect(cardOf(page)).toHaveCount(2)
+  const coaching = widget(page).getByRole('alert').filter({ hasText: 'Choose an active menu option or Other.' })
+  await expect(coaching.getByText('Coaching', { exact: true })).toBeVisible()
+  await axeAtBothSizes(page)
+
+  await describe(page, 'Team G starts two things on Monday.')
+  const turn = widget(page).locator('article').last()
+  await turn.getByRole('button', { name: 'Today', exact: true }).click()
+  await expect(turn.getByRole('alert').first()).toBeFocused()
+  await expect(turn.getByRole('alert').last().getByText('Recognition routine', { exact: true })).toBeVisible()
+  expect(logged).toEqual([])
+})
+
+// N1, B2, B4 and B5 as the server reads them: fixed rules read these sentences whole, with no model call. On the server
+// with an invalid AI key, so a sentence the rules did not read could reach no working model either, and each reply must
+// say the rules read it.
+test.describe('requests read by fixed rules', () => {
+  test.use({ baseURL: 'http://localhost:3101' })
+
+  /** "November 16": a date as people say it, which the rules read on the app's clock. */
+  const spoken = (date: string) => formatLongDate(date).replace(/^\w+, /, '').replace(/, \d{4}$/, '')
+
+  /** Sends a description the rules must read whole, and resolves once the reply is drawn. */
+  async function byRules(page: Page, text: string) {
+    const reply = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/ask/log-request')
+    await describe(page, text)
+    expect(((await (await reply).json()) as { readBy?: string }).readBy, text).toBe('rules')
+  }
+
+  /** Logs a plan straight away, as the Log page would, so a request can meet it as a duplicate; removed after the test. */
+  async function logNow(page: Page, team: string, startDate: string) {
+    const saved = await page.request.post('/api/interventions', { data: { teamIds: [team], type: 'Coaching', focusItem: 'Q06', outcome: 'csat', startDate, owner: 'Manager', checkInWeeks: 4 } })
+    expect(saved.status()).toBe(201)
+    const [{ id }] = ((await saved.json()) as { created: { id: string }[] }).created
+    logged.push(id)
+    return id
+  }
+
+  test('a plain request makes the card with no AI, each field saying where it came from, and Loopy says what it can do (N1, I3, N3)', async ({ page }) => {
+    await begin(page, 'sam')
+    await openLoopy(page)
+    await expect(widget(page).getByText('For your teams I can also record check-ins and prepare log entries for you to check. Nothing changes until you confirm.', { exact: false })).toBeVisible()
+    await byRules(page, 'Log weekly one-on-ones for Team G from next Monday.')
+    await expect(widget(page).getByText(`Read by fixed rules, with no AI. ${NOTE}`, { exact: true })).toBeVisible()
+    const card = cardOf(page)
+    await expect(field(card, 'Intervention')).toContainText('Weekly one-on-ones')
+    await expect(field(card, 'Intervention')).toContainText('from your words')
+    await expect(field(card, 'Team')).toContainText('from your words')
+    // The words the date was read from show on this live card only.
+    await expect(field(card, 'Start date')).toContainText('from your words: “next Monday”')
+    await expect(field(card, 'Focus item')).toHaveText(`${measureName('Q05')} (menu default)`)
+    await expect(field(card, 'Owner')).toHaveText('Manager (default)')
+    // Nothing here was Loopy's reading, so there is nothing to check first.
+    await expect(card.getByText(/^Check:/)).toHaveCount(0)
+    await axeAtBothSizes(page)
+    await card.getByRole('button', { name: 'Cancel: Weekly one-on-ones for Team G', exact: true }).click()
+    await expect(card.getByText('Cancelled. Nothing changed.', { exact: true })).toBeVisible()
+  })
+
+  test('a site named in words becomes one card for its teams, each with its verdict date, a privacy reason or the entry it already runs (B4, B5)', async ({ page }) => {
+    await begin(page, 'jordan')
+    const start = addDays(today, 10)
+    const id = await logNow(page, 'G', start)
+    await byRules(page, `Coaching for every team in Ashford Center from ${spoken(start)}.`)
+    const card = cardOf(page)
+    await expect(card.getByText('Coaching for 11 teams', { exact: true })).toBeVisible()
+    // The teams code listed for the site, to check before Save; the one already running the plan is not among them.
+    await expect(card.getByText('Check: Teams.', { exact: true })).toBeVisible()
+    await expect(field(card, 'Teams')).toContainText('from the group you named')
+    await expect(field(card, 'Teams').getByRole('listitem')).toHaveCount(11)
+    await expect(field(card, 'Teams')).not.toContainText('Team G (')
+    await expect(card.getByText('Earliest verdict date by team', { exact: true })).toBeVisible()
+    for (const t of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M']) await expect(field(card, `Team ${t}`)).toHaveCount(1)
+    await expect(field(card, 'Team G')).toContainText(`(${id}). Open it to correct it instead.`)
+    await expect(field(card, 'Team G').getByRole('link', { name: `Open ${id}`, exact: true })).toHaveAttribute('href', `/interventions/${id}`)
+    await expect(field(card, 'Team K')).toHaveText(/^None: .*privacy minimum/)
+    await expect(field(card, 'Team A')).toHaveText(/^[A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}, \d{4}$/)
+    await expect(field(card, 'Team A').getByRole('link')).toHaveCount(0)
+    await expect(card.getByRole('button', { name: 'Save: Coaching for 11 teams', exact: true })).toBeVisible()
+    await axeAtBothSizes(page)
+    await card.getByRole('button', { name: 'Cancel: Coaching for 11 teams', exact: true }).click()
+  })
+
+  test('several interventions in one message: a card or a refusal each, every card saved or cancelled on its own (B2)', async ({ page }) => {
+    await begin(page, 'sam')
+    const start = addDays(today, 14)
+    const id = await logNow(page, 'C', start)
+    await byRules(page, `Log coaching, a recognition routine and workload rebalancing for Team C from ${spoken(start)}.`)
+    const refusal = widget(page).getByRole('alert').filter({ hasText: `(${id}). Open it to correct it instead.` })
+    await expect(refusal.getByText('Coaching', { exact: true })).toBeVisible()
+    await expect(refusal.getByRole('link', { name: `Open ${id}`, exact: true })).toHaveAttribute('href', `/interventions/${id}`)
+    await expect(cardOf(page)).toHaveCount(2)
+    const recognition = cardOf(page).filter({ hasText: 'Recognition routine for Team C' })
+    const workload = cardOf(page).filter({ hasText: 'Workload rebalancing for Team C' })
+    await expect(field(recognition, 'Start date')).toContainText(`from your words: “${spoken(start)}”`)
+    await axeAtBothSizes(page)
+    await recognition.getByRole('button', { name: 'Save: Recognition routine for Team C', exact: true }).click()
+    await expect(recognition.getByText('Intervention logged: Recognition routine for Team C.', { exact: true })).toBeVisible()
+    expect(logged).toHaveLength(2)
+    // The other card still waits for its own Save or Cancel.
+    await expect(workload.getByRole('button', { name: 'Save: Workload rebalancing for Team C', exact: true })).toBeVisible()
+    await axeAtBothSizes(page)
+    await workload.getByRole('button', { name: 'Cancel: Workload rebalancing for Team C', exact: true }).click()
+    await expect(workload.getByText('Cancelled. Nothing changed.', { exact: true })).toBeVisible()
+    expect(logged).toHaveLength(2)
+  })
 })

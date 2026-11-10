@@ -206,6 +206,114 @@ describe('what cannot be removed', () => {
   })
 })
 
+describe('a write that lands right after a removal commits: each write checks for it again', () => {
+  /** Runs `removal` once the write's read of `model` returns, then lets the write go on. */
+  async function raced(model: 'Intervention' | 'CheckIn', removal: () => Promise<void>, write: () => Promise<{ status: number; json: any }>) {
+    afterRead = async (m, operation) => {
+      if (m !== model || operation !== 'findUnique') return
+      afterRead = null
+      await removal()
+    }
+    try {
+      return await write()
+    } finally {
+      afterRead = null
+    }
+  }
+  /** The real removal, by the person who logged the entry. */
+  const removeBy = (c: Client, id: string) => async () => expect((await remove(c, [id])).status).toBe(200)
+  /** A removal's mark alone, where the real one would be refused (a change row or a recorded check-in) or would delete the row the write reads. */
+  const markRemoved = (id: string) => async () => void (await app.db.intervention.update({ where: { id }, data: { removedDate: TODAY } }))
+  const entry = (id: string) => app.db.intervention.findUniqueOrThrow({ where: { id } })
+  const firstCheckIn = (id: string) => app.db.checkIn.findFirstOrThrow({ where: { interventionId: id }, orderBy: { number: 'asc' } })
+  const otherLogged = async () => {
+    const r = await hrbp.post('/api/interventions', { teamIds: ['C'], type: 'Other', otherName: `Peer shadowing ${day}`, focusItem: 'Q07', outcome: 'csat', startDate: `2026-10-${String(day--).padStart(2, '0')}`, owner: 'Manager', checkInWeeks: 2 })
+    expect(r.status, r.text).toBe(201)
+    return r.json.created[0].id as string
+  }
+
+  it('a correction', async () => {
+    const [id] = await logged(manager)
+    const r = await raced('Intervention', removeBy(manager, id), () => manager.patch(`/api/interventions/${id}`, { owner: 'Team member' }))
+    expect(r.status).toBe(409)
+    expect(r.json.error).toBe('This intervention changed meanwhile, in another tab or by someone else. Reload the page to see it as it is now.')
+    expect((await entry(id)).owner).toBe('Manager')
+  })
+
+  it('a stop', async () => {
+    const [id] = await logged(manager)
+    const r = await raced('Intervention', removeBy(manager, id), () => manager.post(`/api/interventions/${id}/stop`, {}))
+    expect(r.status).toBe(409)
+    expect(r.json.error).toBe('This intervention is already stopped, or its start date changed. Reload it and try again.')
+    expect((await entry(id)).stoppedDate).toBeNull()
+  })
+
+  it('a category', async () => {
+    const id = await otherLogged()
+    const r = await raced('Intervention', removeBy(hrbp, id), () => hrbp.post(`/api/interventions/${id}/categorize`, { category: 'Coaching' }))
+    expect(r.status).toBe(409)
+    expect(r.json.error).toBe('The category of this entry changed meanwhile. Reload the page to see it as it is now.')
+    expect((await entry(id)).playbookCategory).toBeNull()
+  })
+
+  it('a category’s Undo', async () => {
+    const id = await otherLogged()
+    expect((await hrbp.post(`/api/interventions/${id}/categorize`, { category: 'Coaching' })).status).toBe(200)
+    const r = await raced('Intervention', markRemoved(id), () => hrbp.post(`/api/interventions/${id}/categorize/undo`, {}))
+    expect(r.status).toBe(409)
+    expect((await entry(id)).playbookCategory).toBe('Coaching')
+  })
+
+  it('a check-in', async () => {
+    const [id] = await logged(manager)
+    const c = await firstCheckIn(id)
+    const r = await raced('CheckIn', markRemoved(id), () => manager.post(`/api/check-ins/${c.id}`, { response: 'Done as planned' }))
+    expect(r.status).toBe(409)
+    expect((await firstCheckIn(id)).recordedDate).toBeNull()
+  })
+
+  it('a check-in’s Undo', async () => {
+    const [id] = await logged(manager)
+    const c = await firstCheckIn(id)
+    expect((await manager.post(`/api/check-ins/${c.id}`, { response: 'Done as planned' })).status).toBe(200)
+    const r = await raced('CheckIn', markRemoved(id), () => manager.post(`/api/check-ins/${c.id}/undo`, {}))
+    expect(r.status).toBe(409)
+    expect(r.json.error).toBe('This answer was already undone or changed. Reload the page to see the check-in as it is now.')
+    expect((await firstCheckIn(id)).response).toBe('Done as planned')
+  })
+})
+
+describe('a removal that meets a change still being saved', () => {
+  it('waits for it, then sees its change row and removes nothing', async () => {
+    const [id] = await logged(manager)
+    let removal: Promise<{ status: number; json: any }> | undefined
+    // Once the correction has written its change row, uncommitted: the removal starts, and the correction commits only
+    // when the removal is waiting for the entry's row.
+    afterRead = async (model, operation) => {
+      if (model !== 'InterventionChange' || operation !== 'createMany') return
+      afterRead = null
+      removal = remove(manager, [id])
+      for (let i = 0; ; i++) {
+        const [{ n }] = await app.db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`
+        if (n) break
+        if (i > 250) throw new Error('The removal never waited for the entry.')
+        await new Promise((done) => setTimeout(done, 20))
+      }
+    }
+    try {
+      const corrected = await manager.patch(`/api/interventions/${id}`, { owner: 'Team member' })
+      expect(corrected.status, corrected.text).toBe(200)
+    } finally {
+      afterRead = null
+    }
+    const r = await removal!
+    expect(r.status).toBe(409)
+    expect(r.json.error).toBe(REMOVE_TEXT.changed)
+    expect(await removedDate(id)).toBeNull()
+    expect(await app.db.checkIn.count({ where: { interventionId: id } })).toBeGreaterThan(0)
+  })
+})
+
 describe('a reset after a removal', () => {
   it('restores the original data: the removed entry, its record and its notice are gone, and ids start again', async () => {
     const [id] = await logged(manager)

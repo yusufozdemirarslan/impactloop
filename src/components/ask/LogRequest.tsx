@@ -5,13 +5,13 @@ import { api, ApiError } from '../../lib/api'
 import { Button, moveFocus, TextLink } from '../ui/primitives'
 import { ProposalCard } from './ProposalCard'
 
-// Logging by telling Loopy (B1, F15). The sentence goes to POST /api/ask/log-request, the no-store AI fill (FR-02), and
-// comes back as a card that only its Save writes, a pick between the readings of an unclear start date, or why no card
-// was made, with the Log form one tap away. A local turn: nothing of it is stored, and it goes with the conversation on
-// screen.
+// Logging by telling Loopy (B1, F15, N1, B2). The sentence goes to POST /api/ask/log-request, which fixed rules read or,
+// failing them, the no-store AI fill (FR-02), and comes back as a card that only its Save writes (one per intervention
+// when it names several), a pick between the readings of an unclear start date, or why no card was made, with the Log
+// form one tap away. A local turn: nothing of it is stored, and it goes with the conversation on screen.
 
 /** What the server said to a sentence or a date pick; a refusal of either keeps the Log form to go on in. */
-export type LogReply = LogRequestDto | { kind: 'refused'; error: string; form: string; formState?: LogFormState; note?: string; interventionId?: string }
+export type LogReply = LogRequestDto | { kind: 'refused'; title?: string; error: string; form: string; formState?: LogFormState; note?: string; interventionId?: string }
 
 /** The shortest description the fill takes (the server's rule, which the Log form's Fill the form checks too). */
 export const DESCRIBE_MIN = 10
@@ -40,6 +40,8 @@ function Refusal({ reply }: { reply: Extract<LogReply, { kind: 'refused' }> }) {
     <div role="alert" className="flex items-start gap-2 border-l-3 border-danger bg-canvas px-3 py-2.5 text-sm text-danger">
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
+        {/* B2: one of several interventions, named as its card would be. */}
+        {reply.title && <p className="font-semibold">{reply.title}</p>}
         <p className="break-words">{reply.error}</p>
         <div className="mt-1 flex flex-wrap gap-x-6">
           {reply.interventionId && (
@@ -66,10 +68,16 @@ export function LogReplyView({ reply: first }: { reply: LogReply }) {
   const [tapped, setTapped] = useState(false)
   const [more, setMore] = useState<PendingActionDto[]>([])
   const alertBox = useRef<HTMLDivElement>(null)
+  const items = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (failed) moveFocus(alertBox.current?.querySelector<HTMLElement>('[role="alert"]'))
   }, [failed])
+  // A tapped date that made only refusals (B2) gives focus to the first, as a card would take it.
+  useEffect(() => {
+    if (tapped && reply.kind === 'cards' && !reply.items.some((i) => i.kind === 'card')) moveFocus(items.current?.querySelector<HTMLElement>('[role="alert"]'))
+  }, [reply])
   const add = (made: PendingActionDto) => setMore((m) => [...m, made])
+  const firstCard = reply.kind === 'cards' ? reply.items.findIndex((i) => i.kind === 'card') : -1
 
   const pick = async (startDate: string) => {
     if (reply.kind !== 'clarify' || picking) return
@@ -87,7 +95,11 @@ export function LogReplyView({ reply: first }: { reply: LogReply }) {
       {reply.note && (
         <p className="flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
-          {reply.note}
+          {/* N1: a sentence fixed rules read whole made no model call. */}
+          <span>
+            {reply.kind !== 'refused' && reply.readBy === 'rules' && 'Read by fixed rules, with no AI. '}
+            {reply.note}
+          </span>
         </p>
       )}
       {reply.kind === 'clarify' && (
@@ -112,14 +124,19 @@ export function LogReplyView({ reply: first }: { reply: LogReply }) {
         </div>
       )}
       {reply.kind === 'refused' && <Refusal reply={reply} />}
-      {reply.kind === 'card' && (
-        <>
-          <ProposalCard action={reply.action} takeFocus={tapped} onMore={add} />
-          {more.map((a) => (
-            <ProposalCard key={a.id} action={a} takeFocus onMore={add} />
-          ))}
-        </>
+      {reply.kind === 'card' && <ProposalCard action={reply.action} takeFocus={tapped} onMore={add} datePhrase={reply.datePhrase} />}
+      {/* B2: a card or a refusal for each intervention, each card saved, cancelled and receipted on its own; a tapped date's
+          first card takes focus. */}
+      {reply.kind === 'cards' && (
+        <div ref={items} className="space-y-4">
+          {reply.items.map((it, i) =>
+            it.kind === 'card' ? <ProposalCard key={it.action.id} action={it.action} takeFocus={tapped && i === firstCard} onMore={add} datePhrase={reply.datePhrase} /> : <Refusal key={i} reply={it} />,
+          )}
+        </div>
       )}
+      {more.map((a) => (
+        <ProposalCard key={a.id} action={a} takeFocus onMore={add} />
+      ))}
     </div>
   )
 }

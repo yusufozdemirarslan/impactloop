@@ -4,14 +4,14 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { formatLongDate } from '../../shared/dates'
 import { CHECK_IN_RESPONSES, LOCK_DAYS, measureName, NAME_REFUSALS, type Role } from '../../shared/domain'
-import type { ActionPreview, LogFormState } from '../../shared/api'
+import type { ActionPreview, FieldSource, LogFormState } from '../../shared/api'
 import type { AuthUser } from '../auth'
 import type { Services } from '../services'
 import type { MetricDetail } from '../services/metrics'
 import type { MetricEvent } from '../../shared/metrics'
 import { planned, refuse, type Planned, type Refused } from '../routes/read'
 import { peoplePatterns } from '../routes/summaries'
-import { logIntervention, logSchema, previewLog, recordCheckIn, removeLoggedIntervention, undoCheckIn } from '../routes/write'
+import { duplicateTeams, logIntervention, logSchema, previewLog, recordCheckIn, removeLoggedIntervention, undoCheckIn } from '../routes/write'
 
 type Committed = (undo: unknown) => Promise<void>
 type Done = { ok: true; status: number; body: { message?: string } & Record<string, unknown>; undo?: unknown }
@@ -39,15 +39,21 @@ export interface ActionKind {
   nextStep: string
   /** Where a refused Undo sends the person next, when it is not `nextStep`. */
   undoNextStep?: string
-  /** R-11 events, always with source 'loopy'. */
-  metricDone?(payload: any, body: Record<string, unknown>): Metric
+  /** R-11 events, always with source 'loopy'; `made` is how the card was made: 'fill', 'rules' (N1) or 'tap'. */
+  metricDone?(payload: any, body: Record<string, unknown>, made: string): Metric
   metricUndone?(payload: any): Metric
   /** Parts of the service's reply a receipt needs, added to Confirm's reply (a log's new ids and verdict dates). */
   receipt?(body: Record<string, unknown>): Record<string, unknown>
 }
 
 type LogInput = z.infer<typeof logSchema>
-type LogPlan = LogInput & { teams: string[]; definitionOfDone: string | null; earliestVerdictDate: string | null; verdictReason: string | null }
+/** A log card's fields, and the teams the asker named that already run the plan (B5): shown on the card, never saved; only code sets them, never a tap. */
+type LogPayload = LogInput & { left?: string[] }
+type LogPlan = LogInput & { teams: string[]; definitionOfDone: string | null; earliestVerdictDate: string | null; verdictReason: string | null; perTeam: { name: string; after: string; entry?: string }[] | null }
+
+/** The Log page's words for a verdict date, none, or one not yet known (LoggedPanel). */
+const verdictText = (date: string | null, reason: string | null) => (date ? formatLongDate(date) : reason ? `None: ${reason}` : 'Not yet known')
+const SOURCES = new Set<string>(['text', 'reading', 'menu', 'default', 'pick', 'set', 'rules'] satisfies FieldSource[])
 
 /** The Log form with a log's fields (F9, D48): menu fields in the address, the rest in router state, never the "Other" name in a link. */
 export function logFormLink(p: Partial<LogInput>): { form: string; formState: LogFormState } {
@@ -90,7 +96,7 @@ export const ACTIONS = new Map<string, ActionKind>([
       whenModes: 'unchanged',
       fromTap: true,
       input: logSchema,
-      validate: async (s, user, p: LogInput) => {
+      validate: async (s, user, p: LogPayload) => {
         // An "Other" name on a card is a name, never a person's (contract section A), whichever way the card was made.
         if (p.type === 'Other' && p.otherName && (await peoplePatterns(s)).some((x) => x.test(p.otherName!))) return refuse(400, NAME_REFUSALS.person)
         const plan = (await logIntervention(s, user, p, { dryRun: true })) as Refused | Planned
@@ -99,34 +105,42 @@ export const ACTIONS = new Map<string, ActionKind>([
         const engine = await s.data.engine()
         const preview = await previewLog(s, user, { startDate: b.startDate, focusItem: b.focusItem, outcome: b.outcome, teamIds: b.teamIds, type: b.type, otherName: b.otherName })
         const teams = b.teamIds.map((t) => engine.teams.get(t)!).sort((x, y) => x.name.localeCompare(y.name, 'en', { numeric: true }))
+        // B5: a card for several teams says, team by team, its own verdict date or the reason it has none, and the save's
+        // refusal for each team left out as already running the plan; predicted flags stay on the Log form (section 11).
+        const left = p.left?.length ? await duplicateTeams(s, user, { ...b, teamIds: p.left }) : []
+        const rollout = teams.length + left.length > 1
+        const perTeam = rollout
+          ? [...preview.teams.map((t) => ({ name: t.teamName, after: verdictText(t.earliestVerdictDate, t.reason) })), ...left.map((d) => ({ name: engine.teams.get(d.teamId)!.name, after: d.text, entry: d.id }))].sort((x, y) => x.name.localeCompare(y.name, 'en', { numeric: true }))
+          : null
         // The other teams' own lines, by name; a reason none of them gets a date is said once, under the date.
         const own = preview.teams.flatMap((t) => [...(t.reason && t.reason !== preview.reason ? [t.reason] : []), ...t.warnings].map((w) => `${t.teamName}: ${w}`))
-        const after: LogPlan = { ...b, teams: teams.map((t) => `${t.name} (${t.unitName}, ${t.function})`), earliestVerdictDate: preview.earliestVerdictDate, verdictReason: preview.reason }
+        const after: LogPlan = { ...b, teams: teams.map((t) => `${t.name} (${t.unitName}, ${t.function})`), earliestVerdictDate: preview.earliestVerdictDate, verdictReason: preview.reason, perTeam }
         // A name is a value, so it stays out of the title (contract section A).
         const title = `${b.type === 'Other' ? 'Other entry' : b.type} for ${teams.length === 1 ? teams[0].name : `${teams.length} teams`}`
         // Each log card is a record of its own, so a second log for the same team never stands in the way of the first's Undo.
-        return planned({}, after, { target: `log:${[...b.teamIds].sort().join(',')}:${randomUUID()}`, teams: b.teamIds, title, notes: [...preview.warnings, ...own, LOCK_NOTE] })
+        // Its teams for the scope checks on reading the card are every team it names, those left out included.
+        return planned({}, after, { target: `log:${[...b.teamIds].sort().join(',')}:${randomUUID()}`, teams: [...b.teamIds, ...left.map((d) => d.teamId)], title, notes: rollout ? [LOCK_NOTE] : [...preview.warnings, ...own, LOCK_NOTE] })
       },
       preview: (plan, p: LogInput, gate = {}) => {
         const a = plan.plan.after as LogPlan
         const tag = (field: string) => DEFAULTED[gate[field]] ?? ''
-        const row = (label: string, after: string) => ({ label, before: null, after })
+        // I3: where each field came from, as code set it; a tapped card's fields carry none.
+        const row = (label: string, after: string, source?: string, entry?: string) => ({ label, before: null, after, ...(source && SOURCES.has(source) ? { source: source as FieldSource } : {}), ...(entry ? { entry } : {}) })
         return {
           title: plan.about!.title,
           question: 'Log this intervention?',
           ...logFormLink(p),
           rows: [
-            row('Intervention', p.type),
-            ...(p.type === 'Other' ? [row('Name', p.otherName!)] : []),
-            row(a.teams.length === 1 ? 'Team' : 'Teams', a.teams.join('; ')),
-            row('Start date', formatLongDate(p.startDate) + tag('startDate')),
-            row('Focus item', measureName(p.focusItem) + tag('focusItem')),
-            row('Intended outcome', measureName(p.outcome) + tag('outcome')),
-            row('Owner', p.owner + tag('owner')),
-            row('Check-ins', `Every ${p.checkInWeeks} weeks${tag('checkInWeeks')}`),
-            ...(a.definitionOfDone ? [row('Done means', a.definitionOfDone)] : []),
-            // The Log page's words for a date, none, or one not yet known (LoggedPanel).
-            row('Earliest verdict date', a.earliestVerdictDate ? formatLongDate(a.earliestVerdictDate) : a.verdictReason ? `None: ${a.verdictReason}` : 'Not yet known'),
+            row('Intervention', p.type, gate.type),
+            ...(p.type === 'Other' ? [row('Name', p.otherName!, gate.otherName)] : []),
+            row(a.teams.length === 1 ? 'Team' : 'Teams', a.teams.join('; '), gate.teamIds),
+            row('Start date', formatLongDate(p.startDate) + tag('startDate'), gate.startDate),
+            row('Focus item', measureName(p.focusItem) + tag('focusItem'), gate.focusItem),
+            row('Intended outcome', measureName(p.outcome) + tag('outcome'), gate.outcome),
+            row('Owner', p.owner + tag('owner'), gate.owner),
+            row('Check-ins', `Every ${p.checkInWeeks} weeks${tag('checkInWeeks')}`, gate.checkInWeeks),
+            ...(a.definitionOfDone ? [row('Done means', a.definitionOfDone, 'menu')] : []),
+            ...(a.perTeam ? a.perTeam.map((t) => row(t.name, t.after, 'rules', t.entry)) : [row('Earliest verdict date', verdictText(a.earliestVerdictDate, a.verdictReason), 'rules')]),
           ],
           notes: plan.about!.notes ?? [],
         }
@@ -135,7 +149,7 @@ export const ACTIONS = new Map<string, ActionKind>([
       undo: (s, user, a, { committed, epoch }) => removeLoggedIntervention(s, user, { ids: a.undo.ids }, { committed, epoch }),
       nextStep: 'Open the Log form to check the fields and save from there.',
       undoNextStep: 'Open the entry to see it as it is now.',
-      metricDone: (_p, body) => ['log_saved', { durationSeconds: null, teamCount: (body.created as unknown[]).length, device: null, aiFillUsed: true, source: 'loopy' }],
+      metricDone: (_p, body, made) => ['log_saved', { durationSeconds: null, teamCount: (body.created as unknown[]).length, device: null, aiFillUsed: made !== 'rules', source: 'loopy' }],
       metricUndone: (p) => ['log_removed', { teamCount: p.teamIds.length, device: null, source: 'loopy' }],
       receipt: (body) => ({ created: body.created, reason: body.reason }),
     },

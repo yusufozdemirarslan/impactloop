@@ -4,7 +4,7 @@ import { causalPhrasesIn, ITEM_IDS, ITEM_META, VERDICT_LABELS, measureMeta } fro
 import { formatChange } from '../../shared/format'
 import { TEAMS } from '../data/org'
 
-const KNOWN_TEAMS = new Set(TEAMS.map((t) => t.id))
+export const KNOWN_TEAMS = new Set(TEAMS.map((t) => t.id))
 
 /** One list of teams in text ("Team C", "Teams C, F, and AA", "teams AA and C"), with where it ends. */
 const TEAM_LIST = /\b[Tt]eams?\s+([A-Z]{1,2}(?:(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or|&)\s+)[A-Z]{1,2})*)\b/g
@@ -17,10 +17,15 @@ export function teamsNamed(text: string) {
   return [...new Set(out)]
 }
 
+// An id in an asker's words, in any letter case, but never the article "a" ("Team C and a check-in", "team a routine").
+const SAID_ID = '(?:[A-Z]{1,2}|(?!a\\b)[a-z]{1,2})'
+/** One list of teams in an asker's words, in any letter case ("teams c and g", "Team C and team D"); an id joined to more ("team Q&A") is a word. */
+export const SAID_LIST = new RegExp(`\\b[Tt]eams?\\s+(${SAID_ID}(?:(?:\\s*,\\s*(?:and\\s+|or\\s+)?|\\s+(?:and|or|&)\\s+)(?:[Tt]eams?\\s+)?${SAID_ID})*)\\b(?![&'’-]\\w)`, 'g')
+
 /** Team ids an asker's own words name in any letter case ("team c", "Teams cc and D"), Team C still apart from Team CC (F4's gate). */
 export function teamsSaid(text: string) {
   const out: string[] = []
-  for (const m of text.matchAll(new RegExp(TEAM_LIST.source, 'gi'))) out.push(...teamIdsIn(m[1].toUpperCase()))
+  for (const m of text.matchAll(SAID_LIST)) out.push(...teamIdsIn(m[1].toUpperCase()))
   return [...new Set(out)]
 }
 

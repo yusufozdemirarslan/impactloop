@@ -53,12 +53,15 @@ const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'satur
 export const formatLongDate = (iso: string) => `${WEEKDAYS[(toDate(iso).getUTCDay() + 6) % 7].replace(/^./, (c) => c.toUpperCase())}, ${formatDate(iso)}`
 
 const MONTH_WORDS = 'january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec'
-const COUNTS = ['a', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
+/** Counts in words, each at its own index ("a" is one). */
+export const COUNTS = ['a', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
 const COUNT = `\\d{1,2}|an|${COUNTS.join('|')}`
 const DAY_OF_MONTH = '(\\d{1,2})(?:st|nd|rd|th)?'
+const MONTH_DAY = `(?:${MONTH_WORDS})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:${MONTH_WORDS})(?:,?\\s+\\d{4})?`
+const ON_WEEKDAY = `(?:(?:next|this|last|since|from|starting|beginning|on)\\s+)?(?:${WEEKDAYS.join('|')})`
 /** The date phrases read below; a weekday in the plural ("on Mondays") is a routine, never a start. */
 const PHRASE = new RegExp(
-  `\\b(?:today|tomorrow|yesterday|(?:${COUNT})\\s+(?:day|week)s?\\s+from\\s+now|now|immediately|right\\s+away|(?:(?:next|this|last|since|from|starting|beginning|on)\\s+)?(?:${WEEKDAYS.join('|')})|(?:next|this|last)\\s+week|(?:${COUNT})\\s+(?:day|week)s?\\s+ago|in\\s+(?:${COUNT})\\s+(?:day|week)s?|(?:${MONTH_WORDS})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:${MONTH_WORDS})(?:,?\\s+\\d{4})?|\\d{4}-\\d{2}-\\d{2})\\b`,
+  `\\b(?:today|tomorrow|yesterday|(?:${COUNT})\\s+(?:day|week)s?\\s+from\\s+now|now|immediately|right\\s+away|${ON_WEEKDAY},?\\s+(?:${MONTH_DAY})|${ON_WEEKDAY}|(?:next|this|last)\\s+week|(?:${COUNT})\\s+(?:day|week)s?\\s+ago|in\\s+(?:${COUNT})\\s+(?:day|week)s?|${MONTH_DAY}|\\d{4}-\\d{2}-\\d{2})\\b`,
   'gi',
 )
 
@@ -85,7 +88,7 @@ const monthOf = (word: string) => MONTH_WORDS.split('|').findIndex((m) => m.slic
  *   "since Monday" the latest one on or before today.
  * - "next week", "this week" and "last week" are that week's Monday; "two weeks ago", "in 3 days" and "two weeks from
  *   now" count from today; "now", "immediately" and "right away" are today; a month and day with no year is the nearest
- *   such date, a year either way.
+ *   such date, a year either way, and with a weekday ("Monday, November 2") only if it falls on that day.
  */
 export function resolveRelativeDate(phrase: string, today: string): string[] {
   const p = phrase.trim().toLowerCase().replace(/\s+/g, ' ')
@@ -96,7 +99,13 @@ export function resolveRelativeDate(phrase: string, today: string): string[] {
   if (p === 'today' || p === 'now' || p === 'immediately' || p === 'right away') return [today]
   if (p === 'tomorrow') return [addDays(today, 1)]
   if (p === 'yesterday') return [addDays(today, -1)]
-  let m = new RegExp(`^(?:(next|this|last|since|from|starting|beginning|on) )?(${WEEKDAYS.join('|')})$`).exec(p)
+  // "Monday, November 2" is the date, if it falls on that weekday; a weekday the date does not fall on is no reading.
+  let m = new RegExp(`^(?:(?:next|this|last|since|from|starting|beginning|on) )?(${WEEKDAYS.join('|')}),? (.+)$`).exec(p)
+  if (m) {
+    const w = WEEKDAYS.indexOf(m[1])
+    return resolveRelativeDate(m[2], today).filter((d) => (toDate(d).getUTCDay() + 6) % 7 === w)
+  }
+  m = new RegExp(`^(?:(next|this|last|since|from|starting|beginning|on) )?(${WEEKDAYS.join('|')})$`).exec(p)
   if (m) {
     const w = WEEKDAYS.indexOf(m[2])
     if (m[1] === 'next') return w > t ? [addDays(monday, w), addDays(monday, 7 + w)] : [addDays(monday, 7 + w)]

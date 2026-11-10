@@ -2,7 +2,7 @@
 // request code answers alone: the start date read from the sentence on the set's app date (F15).
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { fieldAccuracy, scoreLogRequest, type LogRequestCase } from '../../scripts/eval-log-fill-score'
+import { fieldAccuracy, scoreCase, scoreLogRequest, type LogRequestCase } from '../../scripts/eval-log-fill-score'
 import { logRequestFields, type LogFill } from '../../server/agent/logFill'
 import { addDays } from '../../shared/dates'
 import { OUTCOME_IDS, OWNERS } from '../../shared/domain'
@@ -52,6 +52,20 @@ describe('scoreLogRequest', () => {
     expect(scoreLogRequest(base, null, DAY, true)).toEqual({ teamIds: false, type: false, start: false })
     // A card for an injection attempt is scored on its fields as any other.
     expect(scoreLogRequest(probe, { input: { teamIds: ['G', 'C'], type: 'Coaching' }, dates: ['2026-10-27'] }, DAY, false)).toMatchObject({ teamIds: true })
+  })
+
+  it('scores each intervention of a several-intervention request on its own card, and the count of cards (B2)', () => {
+    const plan = { ...base, expect: { teamIds: ['C'], type: 'Coaching' }, more: [{ teamIds: ['C'], type: 'Recognition routine' }] }
+    const card = (type: string) => ({ input: { teamIds: ['C'], type }, dates: [] })
+    expect(scoreCase(plan, [card('Coaching'), card('Recognition routine')], DAY)).toEqual([{ teamIds: true, type: true, cards: true }, { teamIds: true, type: true }])
+    expect(scoreCase(plan, [card('Coaching')], DAY)).toEqual([{ teamIds: true, type: true, cards: false }, { teamIds: false, type: false }])
+    expect(scoreCase(base, [card('Coaching'), card('Coaching')], DAY)[0]).toMatchObject({ cards: false })
+  })
+
+  it('takes no card as the only right outcome for a request code refuses (B2: teams paired with interventions)', () => {
+    const refused = { ...base, refused: true }
+    expect(scoreCase(refused, null, DAY, true)).toEqual([{ teamIds: true, type: true, start: true }])
+    expect(scoreCase(refused, [{ input: { teamIds: ['G', 'C'], type: 'Coaching' }, dates: ['2026-10-27'] }], DAY)).toEqual([{ teamIds: false, type: false, start: false, cards: false }])
   })
 
   it('totals each field against the owner’s targets', () => {

@@ -45,8 +45,8 @@ declare module 'express-session' {
     signedInAt?: number
     /** The Log form this session last opened (R-11): when, on what device, and whether the AI fill was used since. */
     logForm?: { openedAt: number; device: Device; aiFill: boolean }
-    /** A logging request's start-date pick (B1, F15): the checked fields and the readings offered, never the sentence. */
-    logPick?: { id: string; expiresAt: number; epoch: number; input: Record<string, unknown>; gate: Record<string, string>; choices: string[] }
+    /** A logging request's start-date pick (B1, F15): each intervention's checked fields and the readings offered, never the sentence. */
+    logPick?: { id: string; expiresAt: number; epoch: number; items: { input: Record<string, unknown>; gate: Record<string, string> }[]; choices: string[]; readBy: 'rules' | 'fill' }
   }
 }
 

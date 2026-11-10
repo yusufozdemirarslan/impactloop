@@ -372,9 +372,15 @@ export interface ActionPreview {
   form: string | null
   /** The Log form's fields kept out of `form`'s address, for its router state (F9, UX-23): a log card's start, owner, interval and "Other" name. */
   formState?: LogFormState
-  rows: { label: string; before: string | null; after: string | null }[]
+  /** `source`: where a field on a card made from the asker's words came from, set by code (I3). `entry`: the entry a team's row says it already runs (B5). */
+  rows: { label: string; before: string | null; after: string | null; source?: FieldSource; entry?: string }[]
   notes: string[]
 }
+/**
+ * Where a card's field came from (I3): the asker's words, the AI fill's reading of them, the menu option's default, the
+ * form's default, the asker's pick of a date, a team set they named (F14), or the rules (a verdict date or a duplicate).
+ */
+export type FieldSource = 'text' | 'reading' | 'menu' | 'default' | 'pick' | 'set' | 'rules'
 export interface LogFormState {
   startDate?: string
   owner?: string
@@ -383,14 +389,21 @@ export interface LogFormState {
 }
 
 /**
- * POST /api/ask/log-request (B1, F15): a sentence goes to the no-store fill (FR-02) and comes back as a card, a pick
- * between the readings of an unclear start date, or a refusal (4xx: the service's `error`, `code` and `interventionId`,
- * plus `form`, `formState` and `note`). Sending `{pick, startDate}` with one of the choices makes the card. The fill's own
- * failures answer as POST /api/interventions/parse does. The sentence itself is never stored or sent back.
+ * POST /api/ask/log-request (B1, F15, N1, B2): a sentence is read by fixed rules (`readBy` 'rules', no model call) or,
+ * when they cannot read all of it, by the no-store fill (FR-02), and comes back as a card, one card or refusal per
+ * intervention when it names several (`cards`, each saved on its own), a pick between the readings of an unclear start
+ * date, or a refusal (4xx: the service's `error`, `code` and `interventionId`, plus `form`, `formState` and `note`).
+ * Sending `{pick, startDate}` with one of the choices makes the cards. The fill's own failures answer as POST
+ * /api/interventions/parse does. The sentence itself is never stored; `datePhrase`, the words the start date was read
+ * from (I3), comes only in this reply, never in a stored card.
  */
 export type LogRequestDto =
-  | { kind: 'card'; action: PendingActionDto; note: string }
-  | { kind: 'clarify'; question: string; choices: { startDate: string; label: string }[]; pick: string; note: string }
+  | { kind: 'card'; action: PendingActionDto; note: string; readBy: LogReadBy; datePhrase?: string }
+  | { kind: 'cards'; items: LogRequestItem[]; note: string; readBy: LogReadBy; datePhrase?: string }
+  | { kind: 'clarify'; question: string; choices: { startDate: string; label: string }[]; pick: string; note: string; readBy: LogReadBy }
+export type LogReadBy = 'rules' | 'fill'
+/** One intervention of a sentence that names several (B2): its card, or why it has none, under `title`, the intervention it was for (never an "Other" name). */
+export type LogRequestItem = { kind: 'card'; action: PendingActionDto } | { kind: 'refused'; title?: string; error: string; code?: string; interventionId?: string; form: string; formState: LogFormState }
 /** POST and GET /api/ask/actions: never the payload, the undo snapshot or the stored result. */
 export interface PendingActionDto {
   id: string

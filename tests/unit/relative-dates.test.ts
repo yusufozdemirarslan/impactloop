@@ -69,6 +69,14 @@ describe('resolveRelativeDate', () => {
     expect(read('2026-10-01')).toEqual(['2026-10-01'])
   })
 
+  it('reads a weekday with its date as that date, and as nothing when the date falls on another day', () => {
+    expect(read('Monday, November 2')).toEqual(['2026-11-02'])
+    expect(read('starting Monday November 2nd, 2026')).toEqual(['2026-11-02'])
+    expect(read('Friday, 6 November')).toEqual(['2026-11-06'])
+    expect(read('Tuesday, November 2')).toEqual([])
+    expect(datePhrasesIn('Starting Monday, November 2: a recognition routine for Team C.')).toEqual(['Starting Monday, November 2'])
+  })
+
   it('reads nothing it cannot place', () => {
     expect(read('February 30')).toEqual([])
     expect(read('2026-02-30')).toEqual([])

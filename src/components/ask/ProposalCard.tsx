@@ -1,11 +1,11 @@
-import { useEffect, useId, useRef, useState, type Ref } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type Ref } from 'react'
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
-import type { ActionPreview, ActionStatus, AnswerProposal, PendingActionDto } from '../../types'
+import type { ActionPreview, ActionStatus, AnswerProposal, FieldSource, PendingActionDto } from '../../types'
 import { api, ApiError, dataChanged, useApi } from '../../lib/api'
 import { joinWords } from '../../lib/format'
 import { refusalOf, type Refusal } from '../../lib/refusals'
 import { useAuth } from '../layout/AuthContext'
-import { Button, KeyValue, moveFocus, TextLink } from '../ui/primitives'
+import { Button, cx, KeyValue, moveFocus, TextLink } from '../ui/primitives'
 import { ErrorState, LoadingState } from '../ui/states'
 import { LogReceipt, SameForAnotherTeam, type LogSaved } from './LogReceipt'
 
@@ -85,26 +85,105 @@ export function CardAlert({
   )
 }
 
-function Rows({ rows }: { rows: ActionPreview['rows'] }) {
+/**
+ * I3: where a field on a card made from the asker's words came from, as code set it. Menu options' and the form's defaults
+ * say so in their own value ("(menu default)", "(default)"), and the rules make every date and duplicate, so those carry
+ * no second tag.
+ */
+const SOURCE_TAG: Partial<Record<FieldSource, string>> = { text: 'from your words', reading: 'Loopy’s reading', pick: 'your choice', set: 'from the group you named' }
+/** The fields a person should look at before saving: Loopy's reading, and a group's teams, which code listed (I3, B4). */
+const TO_CHECK = new Set<FieldSource>(['reading', 'set'])
+
+function Rows({ rows, datePhrase }: { rows: ActionPreview['rows']; datePhrase?: string }) {
   // A new record (a log, B1) has nothing to change from: each row says its value alone.
   const fresh = rows.every((r) => r.before === null)
+  // B5: a card for several teams has one rules row per team, each its earliest verdict date, the reason it has none, or
+  // the entry it already runs; a card for one team has the single "Earliest verdict date" row.
+  const ruled = rows.filter((r) => r.source === 'rules')
+  const byTeam = ruled.length > 1 ? ruled : []
+  const check = rows.filter((r) => r.source && TO_CHECK.has(r.source)).map((r) => r.label)
+  /** A row's tag, after its value, or on a line of its own under a list. */
+  const tag = (r: ActionPreview['rows'][number], own = false) => {
+    const words = r.source && SOURCE_TAG[r.source]
+    if (!words) return null
+    // The words the start date was read from come with this reply only, never with a stored card (FR-02).
+    const said = r.label === 'Start date' && r.source === 'text' && datePhrase ? `: “${datePhrase}”` : ''
+    return (
+      <span className={cx('text-xs text-muted', own && 'block')}>
+        {!own && <span aria-hidden> · </span>}
+        <span className="sr-only">, </span>
+        {words}
+        {said}
+      </span>
+    )
+  }
   return (
-    <dl className="mt-2 space-y-1">
-      {rows.map((r) => (
-        <KeyValue key={r.label} label={r.label}>
-          {fresh ? (
-            <span className="wrap-anywhere">{r.after}</span>
-          ) : (
-            <>
-              {r.before ?? 'Not set'}
-              <span aria-hidden> → </span>
-              <span className="sr-only"> changes to </span>
-              <span className="font-semibold">{r.after ?? 'Not set'}</span>
-            </>
-          )}
-        </KeyValue>
-      ))}
-    </dl>
+    <>
+      {check.length > 0 && (
+        <p className="mt-2 text-sm text-ink">
+          <span className="font-semibold">Check:</span> {joinWords(check)}.
+        </p>
+      )}
+      <dl className="mt-2 space-y-1">
+        {rows
+          .filter((r) => !byTeam.includes(r))
+          .map((r) => (
+            <KeyValue key={r.label} label={r.label}>
+              {fresh ? (
+                <>
+                  {/* B4: a card for several teams lists them one to a line, so each can be checked before Save. */}
+                  {r.label === 'Teams' && r.after ? (
+                    <>
+                      <ul>
+                        {r.after.split('; ').map((t) => (
+                          <li key={t} className="wrap-anywhere">
+                            {t}
+                          </li>
+                        ))}
+                      </ul>
+                      {tag(r, true)}
+                    </>
+                  ) : (
+                    <>
+                      <span className="wrap-anywhere">{r.after}</span>
+                      {tag(r)}
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  {r.before ?? 'Not set'}
+                  <span aria-hidden> → </span>
+                  <span className="sr-only"> changes to </span>
+                  <span className="font-semibold">{r.after ?? 'Not set'}</span>
+                </>
+              )}
+            </KeyValue>
+          ))}
+      </dl>
+      {byTeam.length > 0 && (
+        <>
+          <p className="mt-3 text-xs font-semibold text-muted">Earliest verdict date by team</p>
+          <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm text-ink">
+            {byTeam.map((r) => (
+              <Fragment key={r.label}>
+                <dt className="font-semibold">{r.label}</dt>
+                <dd className="min-w-0 break-words">
+                  {r.after}
+                  {r.entry && (
+                    <div>
+                      <TextLink to={`/interventions/${r.entry}`} className={LINK_TARGET}>
+                        Open {r.entry}
+                      </TextLink>
+                    </div>
+                  )}
+                </dd>
+              </Fragment>
+            ))}
+          </dl>
+        </>
+      )}
+    </>
   )
 }
 
@@ -122,7 +201,8 @@ function Ended({ status, message, ref }: { status: ActionStatus; message: string
  * arriving in an answer never takes focus, since the reader may be typing. `onDismiss` goes back to whatever the card
  * replaced (A1's three answers): `keep` after a cancel or undo, when a reload may still be on its way, and not from the
  * Choose again button once it has ended. `onSettled` hears every status the card moves to, so a later mount starts from it.
- * `onMore` hears a new card that B1's "Same for another team" made from a saved log card.
+ * `onMore` hears a new card that B1's "Same for another team" made from a saved log card. `datePhrase`: the asker's words
+ * a log card's start date was read from (I3), which come with the reply only.
  */
 export function ProposalCard({
   action: initial,
@@ -130,12 +210,14 @@ export function ProposalCard({
   onDismiss,
   onSettled,
   onMore,
+  datePhrase,
 }: {
   action: PendingActionDto
   takeFocus?: boolean
   onDismiss?: (keep: boolean) => void
   onSettled?: (action: PendingActionDto) => void
   onMore?: (made: PendingActionDto) => void
+  datePhrase?: string
 }) {
   const { user } = useAuth()
   const id = useId()
@@ -269,7 +351,7 @@ export function ProposalCard({
         {question}
       </p>
       <p className="mt-0.5 break-words text-xs text-muted">{title}</p>
-      {(pending || (decided && action.status === 'failed')) && <Rows rows={rows} />}
+      {(pending || (decided && action.status === 'failed')) && <Rows rows={rows} datePhrase={datePhrase} />}
       {pending && notes.length > 0 && (
         <ul className="mt-2 space-y-1 text-sm text-ink-soft">
           {notes.map((n) => (

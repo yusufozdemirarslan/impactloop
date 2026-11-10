@@ -1,6 +1,6 @@
 // Ask (FR-04): questions, suggestions, earlier conversations and their history; plus the plain-language logging
 // fill (FR-02), whose description is used once and never stored, and whether the AI is paused before either is tried.
-import { Router, type Response } from 'express'
+import { Router, type NextFunction, type Request, type Response } from 'express'
 import rateLimit from 'express-rate-limit'
 import type { AgendaDto, AiStatusDto, AskStreamEvent, DeletedConversationDto, ReviewOutcome } from '../../shared/api'
 import { requireRole } from '../auth'
@@ -8,7 +8,7 @@ import { agenda } from '../analysis/briefing'
 import { AskError, ask, publicAnswer, suggestions } from '../agent/agent'
 import { askerView, correctionsFor, currentAnswer, directionFails, earlierQuestions, rechecked, resultChanged, retractedTurn, visibleTurn, withModes } from '../agent/history'
 import { aiDeadline } from '../agent/llm'
-import { FILL_NOTE, fillLogForm, formWeeks, logRequest } from '../agent/logFill'
+import { FILL_NOTE, fillLogForm, formWeeks, logRequest, logRequestByRules } from '../agent/logFill'
 import { MeteredLlm } from '../agent/metered'
 import { cancelAction, cardOutcomes, confirmAction, createAction, listActions, undoAction } from '../agent/pending'
 import { aiRateLimits, dayLimitReached } from '../ratelimit'
@@ -206,7 +206,7 @@ export function askRoutes(s: Services) {
     const user = userOf(req)
     const fill = await fillLogForm(s, user, req.body?.description)
     if (!fill.ok) return void res.status(fill.status).json(fill.body)
-    const fields = { ...fill.fields, check_in_weeks: formWeeks(fill.fields.check_in_weeks) }
+    const fields = { ...fill.fields[0], check_in_weeks: formWeeks(fill.fields[0].check_in_weeks) }
     await s.audit(user.id, 'ai form fill', undefined, { fields: Object.entries(fields).filter(([, v]) => v !== null).map(([k]) => k) })
     // R-11: the save that follows counts as filled from a description.
     await changeSession(req, () => {
@@ -215,10 +215,16 @@ export function askRoutes(s: Services) {
     res.json({ fields, note: FILL_NOTE })
   })
 
-  // Logging by telling Loopy (B1): the fill's limits, counted with Ask's, and its deadline. A date pick calls no model, so
-  // it is not counted. Nothing of the sentence is stored (FR-02); only Confirm saves the card (contract section A).
-  const logRequests = [...aiRateLimits(s.db, s.cfg, 'refuse', (req) => typeof req.body?.pick === 'string'), aiDeadline(s.cfg.aiRequestDeadlineMs)]
-  r.post('/ask/log-request', askers, ...logRequests, async (req, res) => send(res, await logRequest(s, req)))
+  // Logging by telling Loopy (B1, N1): a date pick or a sentence fixed rules read whole is answered first, with no model
+  // call, so it is not counted and works while Ask is paused; any other sentence goes to the fill, with its limits,
+  // counted with Ask's, and its deadline. Nothing of the sentence is stored (FR-02); only Confirm saves a card (contract
+  // section A). Cards come from the cards' own budget of reads.
+  const byRules = async (req: Request, res: Response, next: NextFunction) => {
+    const r = await logRequestByRules(s, req)
+    if (r) return send(res, r)
+    next()
+  }
+  r.post('/ask/log-request', askers, actions, byRules, ...perUser, async (req, res) => send(res, await logRequest(s, req)))
 
   return r
 }

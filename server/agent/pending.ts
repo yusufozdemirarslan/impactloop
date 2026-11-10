@@ -227,7 +227,9 @@ export async function confirmAction(s: Services, req: Request, id: string): Prom
     await settle(s, req, a, failed ? 'failed' : 'unknown', failed ? ACTION_TEXT.failed : ACTION_TEXT.unknown, failed ? 'failed' : 'unknown')
     return failed ? reply(500, ACTION_TEXT.failed, 'ACTION_FAILED') : reply(500, ACTION_TEXT.unknown, 'ACTION_UNKNOWN')
   }
-  const { message, extra } = await followUps(s, req, a, 'done', outcome, kind.metricDone && ((body) => kind.metricDone!(a.payload, body)))
+  // How the card was made: a tap's gate says so (insertAction), else its source.
+  const made = Object.values((a.gate ?? {}) as Record<string, unknown>).includes('tap') ? 'tap' : a.source
+  const { message, extra } = await followUps(s, req, a, 'done', outcome, kind.metricDone && ((body) => kind.metricDone!(a.payload, body, made)))
   const receipt = outcome.kind === 'ok' && kind.receipt ? kind.receipt(outcome.body) : {}
   return { status: 200, body: { action: toDto({ ...a, status: 'done', decidedAt: now, undo: undo as Prisma.JsonValue }, st, now), message, ...receipt, ...extra } }
 }

@@ -81,6 +81,21 @@ describe('the minute limit', () => {
     expect((await pickProbe()).status).toBe(410)
   })
 
+  it('neither counts nor refuses a logging sentence fixed rules read whole, which calls no model (N1)', async () => {
+    const read = () => hrbp.post('/api/ask/log-request', { text: 'Coaching for Team C from November 20.' })
+    const calls = llm.calls.length
+    for (const r of [await read(), await read()]) {
+      expect(r.status, r.text).toBe(201)
+      expect(r.json.readBy).toBe('rules')
+    }
+    for (let i = 0; i < 3; i++) passed(await askProbe(hrbp))
+    expect((await askProbe(hrbp)).json).toEqual(MINUTE_QUESTIONS)
+    expect((await read()).status).toBe(201)
+    expect(llm.calls.length).toBe(calls)
+    // A sentence the rules do not read whole goes to the fill, which the limit refuses.
+    expect((await hrbp.post('/api/ask/log-request', { text: 'Coaching for Team C from November 20, as agreed.' })).json).toEqual(MINUTE_QUESTIONS)
+  })
+
   it('counts a leadership summary’s request too, and over the limit makes the summary with its rule-based wording and no model call', async () => {
     const summary = await hrbp.post('/api/summaries', {})
     expect(summary.status, summary.text).toBe(201)

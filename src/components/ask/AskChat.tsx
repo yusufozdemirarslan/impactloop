@@ -4,7 +4,7 @@ import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, Shi
 import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AgendaDto, type AnswerDto, type AnswerVerdict, type AskHistoryDto, type AskProgress, type ConversationsDto, type DeletedConversationDto, type InterventionChart, type ShownAssessment } from '../../types'
 import { useAiPause } from '../../lib/aiPause'
 import { api, ApiError, apiStream, useApi } from '../../lib/api'
-import { formatDate, plural } from '../../lib/format'
+import { formatDate, joinWords, plural } from '../../lib/format'
 import { confirmWidgetDiscard } from '../../lib/unsaved'
 import { wholeDates } from '../../lib/wholeDates'
 import { AI_PAUSE_REASONS, ASK_PAUSED, ASK_STEPS } from '../../../shared/ai'
@@ -116,6 +116,7 @@ export function AskChat({
   ref?: Ref<AskChatHandle>
 }) {
   const { user } = useAuth()
+  const actions = [user.screens.includes('checkins') && 'record check-ins', user.screens.includes('log') && 'prepare log entries for you to check'].filter((a) => a !== false)
   const toast = useToast()
   const compact = view === 'compact'
   const phone = chat && view === 'full'
@@ -772,6 +773,8 @@ export function AskChat({
               Hello {user.name.split(' ')[0]}, I&rsquo;m Loopy. I can tell you whether a meaningful improvement followed an intervention, how complete it was,{' '}
               {user.screens.includes('summary') ? 'what has worked for similar teams, and summarize results for leaders' : 'and what has worked for similar teams'}. Fixed, tested
               rules produce every number and verdict; I explain them.
+              {/* N3 (a): the changes Loopy can prepare, only those the role's own screens allow, which the server enforces too. */}
+              {actions.length > 0 && ` For ${user.role === 'manager' ? 'your teams' : 'the teams in your units'} I can also ${joinWords(actions)}. Nothing changes until you confirm.`}
             </p>
           </AgentBubble>
           {/* In a chat, the starters follow the greeting, ahead of the conversation's turns. */}

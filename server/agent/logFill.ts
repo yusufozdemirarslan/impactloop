@@ -1,20 +1,21 @@
 // Logging from a sentence (FR-02, B1). The AI fill turns a description into the Log form's fields and keeps nothing:
 // the description goes to the model once and is never written to the database, the audit log, the query log or a log
-// line. POST /interventions/parse hands the fields to the Log form; POST /api/ask/log-request (Loopy) has code check
-// them, read the start date on the app's clock (F15) and store a card that only Confirm saves (contract section A).
+// line. POST /interventions/parse hands the fields to the Log form; POST /api/ask/log-request (Loopy) first tries fixed
+// rules (N1, no model call), then the fill, has code check every field, read the start date on the app's clock (F15) and
+// expand a team set (F14), and stores one card per intervention named (B2) that only Confirm saves (contract section A).
 import { randomUUID } from 'node:crypto'
 import type { Request } from 'express'
 import { z } from 'zod'
 import { FILL_PAUSED } from '../../shared/ai'
-import type { LogRequestDto, PendingActionDto } from '../../shared/api'
-import { datePhrasesIn, formatLongDate, resolveRelativeDate } from '../../shared/dates'
-import { ITEM_IDS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS } from '../../shared/domain'
+import type { LogReadBy, LogRequestDto, LogRequestItem, PendingActionDto } from '../../shared/api'
+import { COUNTS, datePhrasesIn, formatLongDate, resolveRelativeDate } from '../../shared/dates'
+import { ITEM_IDS, ITEM_META, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, outcomeDef, type ItemId } from '../../shared/domain'
 import type { AuthUser } from '../auth'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { changeSession } from '../services/metrics'
 import { peoplePatterns } from '../routes/summaries'
-import { logIntervention, logSchema } from '../routes/write'
+import { duplicateTeams, logIntervention, logSchema } from '../routes/write'
 import { plainError } from '../validation'
 import { logFormLink } from './actions'
 import { teamsSaid } from './check'
@@ -22,32 +23,47 @@ import { LlmError } from './llm'
 import { MeteredLlm } from './metered'
 import { ACTION_TEXT, insertAction } from './pending'
 import { STORED_TEXT_RULE } from './prompt'
+import { readLogRequest } from './readRequest'
+import { resolveTeamSet, TEAM_SET_TEXT, teamSetSaid, type TeamSet } from './teamSets'
 
 /** The fill's reply to every description it filled. */
 export const FILL_NOTE = 'Check each field before saving. Your description was not stored.'
-/** New copy for a logging request (decisions.md S5a). */
+/** New copy for a logging request (decisions.md S5a, S5b). */
 export const LOG_REQUEST_TEXT = {
   startUnread: 'Check the start date: say a day, such as next Monday or November 2, or choose it in the form.',
   chooseDate: 'Choose one of the dates offered.',
   whichDate: (today: string) => `Today is ${formatLongDate(today)}. Which start date do you mean?`,
+  tooMany: 'Log up to four interventions at a time.',
+  setAndSeveral: 'Log one intervention at a time for a group of teams.',
+  oneStart: 'Say one start date for all of them, or log them one at a time.',
 }
 const FILL_FAILED = 'The AI could not fill the form. Fill it in directly.'
 const PICK_MS = 5 * 60_000
+/** B2: a team's plan of three or four actions. */
+const MAX_PER_MESSAGE = 4
 
 // The interval as the description gives it, even one the form does not offer (2 to 8 weeks), as "weekly" or "every 10
 // weeks" gives: the Log form's fill leaves such a value unfilled (formWeeks, D48), and Loopy names it in the form's own
 // refusal, never swapping in the default (B1). Only a reply that is not the form fails the fill (D85, log-1).
 const fillReply = z.object({ type: z.string().nullable(), other_name: z.string().nullable(), team_ids: z.array(z.string()), start_date: z.string().nullable(), focus_item: z.string().nullable(), intended_outcome: z.string().nullable(), owner: z.string().nullable(), check_in_weeks: z.number().int().nullable().catch(null) })
 export type LogFill = z.infer<typeof fillReply>
+const BLANK: LogFill = { type: null, other_name: null, team_ids: [], start_date: null, focus_item: null, intended_outcome: null, owner: null, check_in_weeks: null }
 /** The interval for the Log form: one it offers, or none. */
 export const formWeeks = (weeks: number | null) => (weeks !== null && weeks >= 2 && weeks <= 8 ? weeks : null)
 type Failed = { ok: false; status: number; body: { error: string; code?: string } }
 
 const paused = (error: string): Failed => ({ ok: false, status: 503, body: { error, code: 'AI_UNAVAILABLE' } })
 const failed = (): Failed => ({ ok: false, status: 502, body: { error: FILL_FAILED } })
+// The Log form holds one intervention; Loopy takes each one a description names (B2).
+const ONE = 'The form holds one intervention: when the description names several, fill only the first one named, with only the teams it names.'
+// Which teams and focus each entry takes is code's (onePlan), whatever the entries say.
+const EACH = 'Fill one entry for each intervention the description names, in the order named, each with only the teams it names.'
 
-/** The AI fill (FR-02): the form's fields from a description, team ids only from the user's scope. */
-export async function fillLogForm(s: Services, user: AuthUser, description: unknown): Promise<{ ok: true; fields: LogFill } | Failed> {
+/**
+ * The AI fill (FR-02): the form's fields from a description, team ids only from the user's scope; with `several`, one
+ * set of fields per intervention named (B2), else only the first.
+ */
+export async function fillLogForm(s: Services, user: AuthUser, description: unknown, several = false): Promise<{ ok: true; fields: LogFill[] } | Failed> {
   const text = typeof description === 'string' ? description.trim() : ''
   if (text.length < 10 || text.length > 600) return { ok: false, status: 400, body: { error: 'Describe the intervention in a sentence or two.' } }
   // This month's spending limit before the configuration, in the order the AI's status gives them, as Ask meets them (B17).
@@ -56,7 +72,7 @@ export async function fillLogForm(s: Services, user: AuthUser, description: unkn
   const scope = await s.scope(user)
   const menu = await s.db.menuOption.findMany({ where: { status: 'Active' }, orderBy: { id: 'asc' } })
   const st = await s.data.state()
-  const schema = {
+  const form = {
     type: 'object',
     additionalProperties: false,
     required: ['type', 'other_name', 'team_ids', 'start_date', 'focus_item', 'intended_outcome', 'owner', 'check_in_weeks'],
@@ -71,19 +87,20 @@ export async function fillLogForm(s: Services, user: AuthUser, description: unkn
       check_in_weeks: { type: ['integer', 'null'] },
     },
   }
+  const schema = several ? { type: 'object', additionalProperties: false, required: ['interventions'], properties: { interventions: { type: 'array', items: form } } } : form
   try {
     const out = await s.llm.chat({
       messages: [
-        { role: 'system', content: `Fill an intervention-logging form from a manager's description. Today is ${st.currentDate}. Menu: ${JSON.stringify(menu.map((m) => ({ stored_name: m.type, focus: m.focusItem, outcome: m.outcome })))}. Use null when the description does not say. The form holds one intervention: when the description names several, fill only the first one named, with only the teams it names. Never copy people's names. ${STORED_TEXT_RULE}` },
+        { role: 'system', content: `Fill an intervention-logging form from a manager's description. Today is ${st.currentDate}. Menu: ${JSON.stringify(menu.map((m) => ({ stored_name: m.type, focus: m.focusItem, outcome: m.outcome })))}. Use null when the description does not say. ${several ? EACH : ONE} Never copy people's names. ${STORED_TEXT_RULE}` },
         { role: 'user', content: text },
       ],
       jsonSchema: { name: 'log_form', schema },
-      maxTokens: 800,
+      maxTokens: several ? 1600 : 800,
       reasoningEffort: 'low',
     })
-    const parsed = fillReply.safeParse(JSON.parse(out.content ?? '{}'))
+    const parsed = (several ? z.object({ interventions: z.array(fillReply) }).transform((r) => r.interventions) : fillReply.transform((r) => [r])).safeParse(JSON.parse(out.content ?? '{}'))
     if (!parsed.success) return failed()
-    return { ok: true, fields: { ...parsed.data, team_ids: parsed.data.team_ids.filter((t) => scope.teamIds.has(t)) } }
+    return { ok: true, fields: parsed.data.map((f) => ({ ...f, team_ids: f.team_ids.filter((t) => scope.teamIds.has(t)) })) }
   } catch (e) {
     // The service's safety filter, or a reply that is not the form, is this description's problem, not an outage.
     if (!(e instanceof LlmError) || e.kind === 'filtered') return failed()
@@ -91,84 +108,215 @@ export async function fillLogForm(s: Services, user: AuthUser, description: unkn
   }
 }
 
+/** The start date's readings on the app's clock (F15): today when no date is said, none when one is said and not read. */
+function startDates(text: string, today: string, sawDate: boolean) {
+  const read = datePhrasesIn(text).map((p) => resolveRelativeDate(p, today))
+  const readings = [...new Set(read.flat())].sort()
+  return read.some((r) => !r.length) ? [] : readings.length ? readings : sawDate ? [] : [today]
+}
+
+/** Whether the asker's words hold one of the values, as a whole word in any case, hyphens and spaces alike. */
+const inWords = (text: string, ...values: (string | null | undefined)[]) => values.some((v) => v && new RegExp(`\\b${v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[-\s]+/g, '[-\\s]+')}\\b`, 'i').test(text))
+/** The focus item or outcome the words hold, by id or name, or null. Section 3: Loopy never picks either. */
+const focusIn = (text: string, id: string | null) => (id && inWords(text, id, ITEM_META[id as ItemId]?.name) ? id : null)
+const outcomeIn = (text: string, id: string | null) => (id && inWords(text, id, outcomeDef(id)?.name) ? id : null)
+
 /**
  * The Log form's input from a fill, checked by code against the asker's own words (contract section A), with where each
- * field came from and the start date's readings on the app's clock (F15). Teams are the fill's teams the sentence names;
- * an "Other" name only as the sentence writes it, and only a name, never a person (G7); a field the sentence leaves out
- * takes the menu's or the form's default. No date phrase means today, unless the fill saw one no rule here reads: then
- * no reading, so the asker is asked to check it rather than given a guess. A phrase found that reads as no date (as
- * "February 30") gives no reading either, whatever the fill made of it.
+ * field came from (I3) and the start date's readings on the app's clock (F15). Teams are the fill's teams the sentence
+ * names, outside any team set it names (F14), which is returned for the asker's scope to expand; an "Other" name only as
+ * the sentence writes it, and only a name, never a person (G7); a field the sentence leaves out takes the menu's or the
+ * form's default; a value the fill gave that is not in the words is the fill's reading, except a focus item or outcome,
+ * which comes only from the words or the menu option (I3, Section 3), so an "Other" entry's is chosen in the form. `said`
+ * is the teams the words name outside any set. No date phrase means today,
+ * unless the fill saw one no rule here reads: then no reading, so the asker is asked to check it rather than given a
+ * guess. A phrase found that reads as no date (as "February 30") gives no reading either, whatever the fill made of it.
  */
 export async function logRequestFields(s: Pick<Services, 'db'>, text: string, f: LogFill, today: string) {
   const menu = f.type && f.type !== 'Other' ? await s.db.menuOption.findUnique({ where: { type: f.type } }) : null
-  const said = teamsSaid(text)
+  const team = teamSetSaid(text)
+  const set = team === 'results' ? null : team
+  const said = teamsSaid(set ? `${text.slice(0, set.start)} ${text.slice(set.end)}` : text)
   const name = f.type === 'Other' ? f.other_name?.trim() : undefined
   const ownName = name && text.toLowerCase().includes(name.toLowerCase()) && OTHER_NAME_PATTERN.test(name) && !(await peoplePatterns(s)).some((p) => p.test(name)) ? name : undefined
-  const read = datePhrasesIn(text).map((p) => resolveRelativeDate(p, today))
-  const readings = [...new Set(read.flat())].sort()
+  const dates = startDates(text, today, !!f.start_date)
+  const focus = focusIn(text, f.focus_item)
+  const outcome = outcomeIn(text, f.intended_outcome)
   const input = {
     teamIds: f.team_ids.filter((t) => said.includes(t)),
     ...(f.type ? { type: f.type } : {}),
     ...(ownName ? { otherName: ownName } : {}),
-    focusItem: f.focus_item ?? menu?.focusItem,
-    outcome: f.intended_outcome ?? menu?.outcome,
+    focusItem: focus ?? menu?.focusItem,
+    outcome: outcome ?? menu?.outcome,
     owner: f.owner ?? 'Manager',
     checkInWeeks: f.check_in_weeks ?? 4,
   }
-  const from = (filled: unknown, fallback: unknown, label: string) => (filled !== null && filled !== fallback ? 'text' : label)
+  const n = f.check_in_weeks
   const gate: Record<string, string> = {
     teamIds: 'text',
-    type: 'text',
+    type: f.type !== 'Other' && inWords(text, f.type) ? 'text' : 'reading',
     ...(ownName ? { otherName: 'text' } : {}),
-    focusItem: from(f.focus_item, menu?.focusItem, 'menu'),
-    outcome: from(f.intended_outcome, menu?.outcome, 'menu'),
-    owner: from(f.owner, null, 'default'),
-    checkInWeeks: from(f.check_in_weeks, null, 'default'),
-    startDate: readings.length ? 'text' : 'default',
+    // Said in the words, the asker's own even where it is the menu's too (B2: "as you said").
+    focusItem: focus ? 'text' : 'menu',
+    outcome: outcome ? 'text' : 'menu',
+    owner: f.owner === null ? 'default' : inWords(text, f.owner) ? 'text' : 'reading',
+    checkInWeeks: n === null ? 'default' : inWords(text, `${n} weeks`, `${n} week`, n > 0 ? `${COUNTS[n]} weeks` : null) ? 'text' : 'reading',
+    startDate: datePhrasesIn(text).length ? 'text' : 'default',
   }
-  return { input, gate, dates: read.some((r) => !r.length) ? [] : readings.length ? readings : f.start_date ? [] : [today] }
+  return { input, gate, dates, said, set: team === 'results' ? ('results' as const) : (set?.set ?? null) }
+}
+
+/**
+ * B2 in code, never the fill's pairing: several interventions are one team's plan, so each takes the one team the words
+ * name and the focus item and outcome they state, if they state one. Teams paired with interventions are not read
+ * (several teams go one intervention at a time, B5): that refusal, else null.
+ */
+export function onePlan(text: string, read: Awaited<ReturnType<typeof logRequestFields>>[]) {
+  if (read.length < 2) return null
+  if (read[0].said.length > 1) return LOG_REQUEST_TEXT.setAndSeveral
+  const only = (ids: readonly string[], of: (text: string, id: string) => string | null) => {
+    const found = ids.filter((id) => of(text, id))
+    return found.length === 1 ? found[0] : null
+  }
+  const focus = only(ITEM_IDS.filter((i) => i !== 'Q00'), focusIn)
+  const outcome = only(OUTCOME_IDS, outcomeIn)
+  for (const r of read) {
+    r.input.teamIds = read[0].said
+    if (focus) [r.input.focusItem, r.gate.focusItem] = [focus, 'text']
+    if (outcome) [r.input.outcome, r.gate.outcome] = [outcome, 'text']
+  }
+  return null
+}
+
+/** Every entry of Loopy's fill checked by code (logRequestFields, onePlan), as the route and F20's eval take it, or why it makes no card. */
+export async function fillChecked(s: Pick<Services, 'db'>, text: string, fields: LogFill[], today: string) {
+  const read = await Promise.all(fields.map((f) => logRequestFields(s, text, f, today)))
+  // The fill saw different starts for different interventions: which is which is not read here.
+  const error = new Set(fields.map((f) => f.start_date).filter(Boolean)).size > 1 ? LOG_REQUEST_TEXT.oneStart : onePlan(text, read)
+  return { read, error }
 }
 
 type Reply = { status: number; body: unknown }
+type Item = { input: Record<string, unknown>; gate: Record<string, string> }
+type Read = { readBy: LogReadBy; text: string; items: Item[]; set: TeamSet | 'results' | null; sawDate: boolean }
 
 /** A logging request that makes no card: the reason, and the Log form with what was understood. */
 const notCarded = (status: number, body: object, input: Record<string, unknown>): Reply => ({ status, body: { ...body, ...logFormLink(input), note: FILL_NOTE } })
 
-/** The card, after the Log form's own schema (contract section A: "re-validated by logSchema"). */
-async function card(s: Services, req: Request, input: Record<string, unknown>, gate: Record<string, string>): Promise<Reply> {
+/**
+ * One card, after the Log form's own schema (contract section A: "re-validated by logSchema"). B5: when the save would
+ * refuse a plan for several teams only because some of them already run it, those teams are named on the card and left
+ * out of its save; any other refusal stands for all of them.
+ */
+async function card(s: Services, req: Request, input: Record<string, unknown>, gate: Record<string, string>, readBy: LogReadBy): Promise<Reply> {
   const parsed = logSchema.safeParse(input)
   if (!parsed.success) return notCarded(400, { error: plainError(parsed.error, 'Check the form and try again.') }, input)
-  const made = await insertAction(s, req, 'log', parsed.data, 'fill', gate)
+  let payload: typeof parsed.data & { left?: string[] } = parsed.data
+  if (parsed.data.teamIds.length > 1) {
+    const whole = await logIntervention(s, userOf(req), parsed.data, { dryRun: true })
+    if (!whole.ok && whole.body.code === 'DUPLICATE') {
+      const left = (await duplicateTeams(s, userOf(req), parsed.data)).map((d) => d.teamId)
+      const rest = parsed.data.teamIds.filter((t) => !left.includes(t))
+      if (rest.length) payload = { ...parsed.data, teamIds: rest, left }
+    }
+  }
+  const made = await insertAction(s, req, 'log', payload, readBy, gate)
   if (made.status !== 201) return notCarded(made.status, made.body as object, input)
-  return { status: 201, body: { kind: 'card', action: (made.body as { action: PendingActionDto }).action, note: FILL_NOTE } satisfies LogRequestDto }
+  return { status: 201, body: { kind: 'card', action: (made.body as { action: PendingActionDto }).action, note: FILL_NOTE, readBy } satisfies LogRequestDto }
+}
+
+/** The cards for every intervention on one start date: one card's reply as it is, several as one card or refusal each (B2). */
+async function cards(s: Services, req: Request, items: Item[], startDate: string, readBy: LogReadBy, datePhrase?: string): Promise<Reply> {
+  const made: Reply[] = []
+  for (const it of items) made.push(await card(s, req, { ...it.input, startDate }, it.gate, readBy))
+  const phrase = datePhrase ? { datePhrase } : {}
+  if (made.length === 1) return made[0].status === 201 ? { status: 201, body: { ...(made[0].body as object), ...phrase } } : made[0]
+  // Which intervention a refusal is about, as its card's title would start: only a menu option's name or "Other entry",
+  // never the fill's own text or an "Other" name (contract section A).
+  const options = new Set((await s.db.menuOption.findMany({ select: { type: true } })).map((m) => m.type))
+  const each = made.map((r, i): LogRequestItem => {
+    if (r.status === 201) return { kind: 'card', action: (r.body as { action: PendingActionDto }).action }
+    const { error, code, interventionId, form, formState } = r.body as Extract<LogRequestItem, { kind: 'refused' }>
+    const type = items[i].input.type
+    const title = type === 'Other' ? { title: 'Other entry' } : typeof type === 'string' && options.has(type) ? { title: type } : {}
+    return { kind: 'refused', ...title, error, ...(code ? { code } : {}), ...(interventionId ? { interventionId } : {}), form, formState }
+  })
+  return { status: each.some((i) => i.kind === 'card') ? 201 : 200, body: { kind: 'cards', items: each, note: FILL_NOTE, readBy, ...phrase } satisfies LogRequestDto }
 }
 
 /**
- * POST /api/ask/log-request (B1): `{text}` is filled and checked into a card, or a pick between the readings of an unclear
- * start date; `{pick, startDate}` chooses one, which makes the card. A pick lives in the session for five minutes, holds
- * the checked fields and never the sentence, and is used once. Nothing is written when the fill fails.
+ * What every way of reading a sentence ends in: a team set expanded in the asker's scope (F14), the save's own checks
+ * before any question about the date (each intervention's, less the duplicate, which turns on the date), then the cards,
+ * or a pick between the readings of an unclear start date, which holds the checked fields and never the sentence.
  */
-export async function logRequest(s: Services, req: Request): Promise<Reply> {
-  const body = (req.body ?? {}) as { text?: unknown; pick?: unknown; startDate?: unknown }
+async function answer(s: Services, req: Request, r: Read): Promise<Reply> {
+  const user = userOf(req)
   const st = await s.data.state()
+  const first = r.items[0].input
+  if (r.set === 'results') return notCarded(400, { error: TEAM_SET_TEXT.byResults }, first)
+  if (r.items.length > MAX_PER_MESSAGE) return notCarded(400, { error: LOG_REQUEST_TEXT.tooMany }, first)
+  if (r.set) {
+    // Which intervention a set goes with is not read when there are several.
+    if (r.items.length > 1) return notCarded(400, { error: LOG_REQUEST_TEXT.setAndSeveral }, first)
+    const set = resolveTeamSet(r.set, user.role, (await s.scope(user)).teamIds)
+    if (!set.ok) return notCarded(400, { error: set.error }, first)
+    first.teamIds = [...new Set([...set.teamIds, ...(first.teamIds as string[])])]
+    r.items[0].gate.teamIds = 'set'
+  }
+  const early = await Promise.all(r.items.map((it) => logIntervention(s, user, { ...it.input, startDate: st.currentDate }, { dryRun: true })))
+  const refusal = (e: (typeof early)[number]) => !e.ok && e.body.code !== 'DUPLICATE'
+  if (early.every(refusal)) {
+    const e = early[0] as Extract<(typeof early)[number], { ok: false }>
+    if (r.items.length === 1) return notCarded(e.status, e.body, first)
+    return cards(s, req, r.items, st.currentDate, r.readBy)
+  }
+  const dates = startDates(r.text, st.currentDate, r.sawDate)
+  if (!dates.length) return notCarded(400, { error: LOG_REQUEST_TEXT.startUnread }, first)
+  const phrases = datePhrasesIn(r.text)
+  if (dates.length === 1) return cards(s, req, r.items, dates[0], r.readBy, phrases.length === 1 ? phrases[0] : undefined)
+  const id = randomUUID()
+  await changeSession(req, () => void (req.session.logPick = { id, expiresAt: Date.now() + PICK_MS, epoch: st.actionEpoch, items: r.items, choices: dates, readBy: r.readBy }))
+  const choices = dates.map((d) => ({ startDate: d, label: `${formatLongDate(d)}${d === st.currentDate ? ' (today)' : ''}` }))
+  return { status: 200, body: { kind: 'clarify', question: LOG_REQUEST_TEXT.whichDate(st.currentDate), choices, pick: id, note: FILL_NOTE, readBy: r.readBy } satisfies LogRequestDto }
+}
+
+/**
+ * POST /api/ask/log-request before any model call or AI limit: `{pick, startDate}` chooses a reading of an unclear date
+ * (the pick lives in the session for five minutes and is used once), and a sentence fixed rules read whole is answered
+ * here (N1), so it costs nothing and works while Ask is paused. Null hands the sentence to the fill.
+ */
+export async function logRequestByRules(s: Services, req: Request): Promise<Reply | null> {
+  const body = (req.body ?? {}) as { text?: unknown; pick?: unknown; startDate?: unknown }
   if (typeof body.pick === 'string') {
+    const st = await s.data.state()
     const pick = req.session.logPick
     if (!pick || pick.id !== body.pick || pick.expiresAt <= Date.now() || pick.epoch !== st.actionEpoch) return { status: 410, body: { error: ACTION_TEXT.expired, code: 'ACTION_EXPIRED' } }
     if (typeof body.startDate !== 'string' || !pick.choices.includes(body.startDate)) return { status: 400, body: { error: LOG_REQUEST_TEXT.chooseDate } }
     await changeSession(req, () => delete req.session.logPick)
-    return card(s, req, { ...pick.input, startDate: body.startDate }, { ...pick.gate, startDate: 'pick' })
+    return cards(s, req, pick.items.map((it) => ({ input: it.input, gate: { ...it.gate, startDate: 'pick' } })), body.startDate, pick.readBy)
   }
-  const fill = await fillLogForm(s, userOf(req), body.text)
+  const text = typeof body.text === 'string' ? body.text.trim() : ''
+  if (text.length < 10 || text.length > 600) return null
+  const menu = await s.db.menuOption.findMany({ where: { status: 'Active' } })
+  const read = readLogRequest(text, menu.map((m) => m.type))
+  if (!read) return null
+  if (read === 'results') return answer(s, req, { readBy: 'rules', text, items: [{ input: {}, gate: {} }], set: 'results', sawDate: false })
+  const items = read.types.map((type) => {
+    const m = menu.find((x) => x.type === type)!
+    const input = { teamIds: read.teamIds, type, focusItem: read.focusItem ?? m.focusItem, outcome: read.outcome ?? m.outcome, owner: read.owner ?? 'Manager', checkInWeeks: read.checkInWeeks ?? 4 }
+    const gate = { teamIds: 'text', type: 'text', focusItem: read.focusItem ? 'text' : 'menu', outcome: read.outcome ? 'text' : 'menu', owner: read.owner ? 'text' : 'default', checkInWeeks: read.checkInWeeks ? 'text' : 'default', startDate: datePhrasesIn(text).length ? 'text' : 'default' }
+    return { input, gate }
+  })
+  return answer(s, req, { readBy: 'rules', text, items, set: read.set, sawDate: false })
+}
+
+/** POST /api/ask/log-request's AI fill (B1, B2), for a sentence the rules did not read whole. Nothing is written when the fill fails. */
+export async function logRequest(s: Services, req: Request): Promise<Reply> {
+  const text = typeof req.body?.text === 'string' ? req.body.text.trim() : req.body?.text
+  const fill = await fillLogForm(s, userOf(req), text, true)
   if (!fill.ok) return fill
-  const { input, gate, dates } = await logRequestFields(s, String(body.text).trim(), fill.fields, st.currentDate)
-  // A field the save would refuse is said before any question about the date: the save's own checks, run on today's
-  // date, less the one that turns on the date (the duplicate, which the card's dry run checks once the date is known).
-  const early = await logIntervention(s, userOf(req), { ...input, startDate: st.currentDate }, { dryRun: true })
-  if (!early.ok && early.body.code !== 'DUPLICATE') return notCarded(early.status, early.body, input)
-  if (!dates.length) return notCarded(400, { error: LOG_REQUEST_TEXT.startUnread }, input)
-  if (dates.length === 1) return card(s, req, { ...input, startDate: dates[0] }, gate)
-  const id = randomUUID()
-  await changeSession(req, () => void (req.session.logPick = { id, expiresAt: Date.now() + PICK_MS, epoch: st.actionEpoch, input, gate, choices: dates }))
-  const choices = dates.map((d) => ({ startDate: d, label: `${formatLongDate(d)}${d === st.currentDate ? ' (today)' : ''}` }))
-  return { status: 200, body: { kind: 'clarify', question: LOG_REQUEST_TEXT.whichDate(st.currentDate), choices, pick: id, note: FILL_NOTE } satisfies LogRequestDto }
+  const fields = fill.fields.length ? fill.fields : [BLANK]
+  const { read, error } = await fillChecked(s, text, fields, (await s.data.state()).currentDate)
+  if (error) return notCarded(400, { error }, read[0].input)
+  return answer(s, req, { readBy: 'fill', text, items: read.map(({ input, gate }) => ({ input, gate })), set: read[0].set, sawDate: fields.some((f) => !!f.start_date) })
 }

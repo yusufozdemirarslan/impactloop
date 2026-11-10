@@ -9,12 +9,12 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { loadAuthUser } from '../server/auth'
 import { AzureLlm } from '../server/agent/llm'
-import { fillLogForm, logRequestFields } from '../server/agent/logFill'
+import { fillChecked, fillLogForm } from '../server/agent/logFill'
 import type { MeteredLlm } from '../server/agent/metered'
 import { config, loadEnv } from '../server/env'
 import { EMAIL, startApp } from '../tests/helpers/app'
 import { databaseExists } from './db-admin'
-import { fieldAccuracy, scoreLogRequest, type LogRequestCase } from './eval-log-fill-score'
+import { fieldAccuracy, scoreCase, type LogRequestCase } from './eval-log-fill-score'
 import { start } from './local-db'
 import { TEMPLATE_DATABASE, TEMPLATE_URL } from './test-databases'
 
@@ -52,16 +52,20 @@ try {
       break
     }
     const started = performance.now()
-    const fill = await fillLogForm(app.services, users[c.role], c.text)
-    const got = fill.ok ? await logRequestFields(app.services, c.text, fill.fields, today) : null
-    rows.push({ id: c.id, ms: Math.round(performance.now() - started), failed: fill.ok ? null : fill.body.error, got, scores: scoreLogRequest(c, got, today, !fill.ok && fill.status === 502) })
+    // Loopy's fill, one set of fields per intervention named, checked by code as the route checks it (B2): every card scored.
+    const fill = await fillLogForm(app.services, users[c.role], c.text, true)
+    const checked = fill.ok && fill.fields.length ? await fillChecked(app.services, c.text, fill.fields, today) : null
+    const got = checked && !checked.error ? checked.read : null
+    // No card is right for an injection the AI could not fill, or for a request code refuses.
+    const noCard = (!fill.ok && fill.status === 502) || !!checked?.error
+    rows.push({ id: c.id, ms: Math.round(performance.now() - started), failed: fill.ok ? checked?.error ?? null : fill.body.error, got, scores: scoreCase(c, got, today, noCard) })
   }
-  const accuracy = fieldAccuracy(rows.map((r) => r.scores))
+  const accuracy = fieldAccuracy(rows.flatMap((r) => r.scores))
   const report = { generatedAt: new Date().toISOString(), commit: execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim(), model: cfg.model, appDate: today, stoppedAtSpendingCap: stopped, costUsd: Math.round(meter.spentUsd * 10_000) / 10_000, accuracy, rows }
   mkdirSync(dirname(reportPath), { recursive: true })
   writeFileSync(reportPath, JSON.stringify(report, null, 2))
   console.table(accuracy.map((a) => ({ field: a.field, right: `${a.right}/${a.of}`, share: `${Math.round(a.share * 100)}%`, target: a.target === null ? '' : `${a.target * 100}%`, met: a.met ?? '' })))
-  for (const r of rows) for (const [field, ok] of Object.entries(r.scores)) if (!ok) console.log(`  miss: ${r.id} ${field}${r.failed ? ` (${r.failed})` : ''}`)
+  for (const r of rows) for (const [i, scores] of r.scores.entries()) for (const [field, ok] of Object.entries(scores)) if (!ok) console.log(`  miss: ${r.id}${i ? ` #${i + 1}` : ''} ${field}${r.failed ? ` (${r.failed})` : ''}`)
   console.log(`${rows.length} of ${set.requests.length} requests; about US$${report.costUsd}. Report: ${reportPath}${stopped ? `\nStopped at this run's spending cap of US$${capUsd}.` : ''}`)
 } finally {
   await app.close()

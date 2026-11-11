@@ -8,6 +8,7 @@ import { typeLabel, type Engine } from '../analysis/engine'
 import { interventionSummary, playbook, quarterTrend, summaryFacts, teamSummary, weekTrend, type SummaryFacts } from '../analysis/reports'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
+import { summaryList } from '../routes/summaries'
 import { teamsNamed, type SummaryCounts } from './check'
 import { moded } from './history'
 import type { ToolDef } from './llm'
@@ -50,6 +51,12 @@ export const TOOL_DEFS: ToolDef[] = [
   ),
   fn('get_leadership_summary', "Get the leadership summary figures for the user's units for a quarter (HR business partners only). Quarter like \"2026Q3\", or null for the latest.", obj({ quarter: nullable('string') })),
   fn('search_library', 'Search the reference library: Gallup Q12 item wording and discussion questions, measure definitions and method notes.', obj({ query: { type: 'string' } })),
+  fn('get_summaries', "List the leadership summaries the user has requested, drafts and approved, by quarter, with no figures (HR business partners only). Use it to find whether a quarter's draft exists.", obj({})),
+  fn(
+    'list_rollouts',
+    "List the saves that logged one intervention for several of the user's teams together (rollouts), optionally of one type or logged on one date, with no counts. Code links the save they ask about to its entries on Interventions.",
+    obj({ intervention_type: nullable('string', { description: 'Menu type or Other name, or null' }), logged_date: nullable('string', { description: 'YYYY-MM-DD, or null' }) }),
+  ),
 ]
 
 export const ANSWER_TYPES = ['verdict', 'completion', 'trend', 'playbook', 'summary', 'general', 'decline', 'clarify'] as const
@@ -215,6 +222,13 @@ export function scopeSummary(engine: Engine, user: AuthUser, scope: Scope, modes
   return summary
 }
 
+/** G6: each save of one intervention for several teams (its batch id) with two or more entries in these teams, newest first. */
+export function rollouts(engine: Engine, teamIds: Set<string>) {
+  const saves = new Map<string, ReturnType<typeof interventionSummary>[]>()
+  for (const iv of engine.interventions.values()) if (iv.batchId && teamIds.has(iv.teamId)) saves.set(iv.batchId, [...(saves.get(iv.batchId) ?? []), interventionSummary(engine, iv)])
+  return [...saves].filter(([, rows]) => rows.length > 1).map(([id, rows]) => ({ id, rows })).sort((a, b) => b.rows[0].loggedDate.localeCompare(a.rows[0].loggedDate) || b.id.localeCompare(a.id))
+}
+
 /** IL ids written in text, upper-cased. */
 export const idsIn = (text: string) => [...text.matchAll(/\bIL-\d+\b/gi)].map((m) => m[0].toUpperCase())
 
@@ -330,6 +344,20 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
       const q = typeof args.quarter === 'string' && engine.panel.quarterIds.includes(args.quarter) ? args.quarter : latest
       const e = await ctx.s.data.engineAsOf(q)
       return summaryForModel(summaryFacts(e, scope.unitIds, q, await ctx.s.menuTypes()))
+    }
+    case 'get_summaries': {
+      if (ctx.user.role !== 'hrbp') return { error: 'Leadership summaries are requested by HR business partners.' }
+      if (ctx.modes.pauseVerdicts) return { error: 'Reviewers have paused verdicts, so leadership summaries wait until they resume.' }
+      return { summaries: await summaryList(ctx.s, ctx.user) }
+    }
+    case 'list_rollouts': {
+      // G6: one save's entries for two or more of the user's teams, by its batch id; never a count, which code gives.
+      const type = typeof args.intervention_type === 'string' ? norm(args.intervention_type) : null
+      return {
+        rollouts: rollouts(engine, scope.teamIds)
+          .filter(({ rows: [x] }) => (!type || norm(x.typeLabel).includes(type) || type.includes(norm(x.type))) && (typeof args.logged_date !== 'string' || x.loggedDate === args.logged_date))
+          .map(({ id, rows: [x] }) => ({ rollout_id: id, ...named(x), logged_date: x.loggedDate })),
+      }
     }
     case 'search_library': {
       const words = norm(String(args.query ?? '')).split(' ').filter((w) => w.length > 2)

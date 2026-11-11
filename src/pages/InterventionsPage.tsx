@@ -10,7 +10,7 @@ import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { useDefaultsLeftOut, useUrlSearch, useWriteParams } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
 import { NotAvailable } from '../components/layout/RoleGate'
-import { Button, ButtonLink, Card, Container, cx, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs, TOGGLE_ON, useFocusHandoff } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, Container, cx, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs, TextLink, TOGGLE_ON, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { TeamBrief } from '../components/ui/TeamBrief'
 import NotFoundPage from './NotFoundPage'
@@ -80,8 +80,13 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   // removes it; ?intervention=IL-1042 marks that row and puts focus on its link. Both follow every change of address.
   const exact = meta.teams.find((t) => t.id === params.get('teamId'))
   const marked = rows.find((iv) => iv.id === params.get('intervention'))?.id
+  // G6: ?batch= lists one save's entries for several teams (a rollout) and nothing else, behind a control that removes
+  // it. Each stays its own entry: no figure, verdict or button covers the save. Only entries in scope are listed.
+  const saves = new Map<string, number>()
+  for (const iv of rows) if (iv.batchId) saves.set(iv.batchId, (saves.get(iv.batchId) ?? 0) + 1)
+  const rollout = rows.find((iv) => iv.batchId && iv.batchId === params.get('batch'))
   // A value the list does not offer, from an old or edited link, reads as all and leaves the address, as all does (B24).
-  useDefaultsLeftOut({ view: view.value === 'all', unit: unit === 'all', type: type === 'all', result: result === 'all', teamId: !exact, intervention: !marked })
+  useDefaultsLeftOut({ view: view.value === 'all', unit: unit === 'all', type: type === 'all', result: result === 'all', teamId: !exact, intervention: !marked, batch: !rollout })
   const searchable = new Set(rows.map((iv) => iv.teamId)).size > TEAM_SEARCH_ABOVE
   // The box keeps its own text, which reaches ?team= once typing pauses (UX-16), or as the box loses focus, so a search
   // typed just before following a link is there on Back (UX-07); a link, Back or Forward that changes ?team= while the
@@ -109,25 +114,31 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
   const showAll = () => {
     edited()
     search.clear()
-    write({ view: null, unit: null, type: null, result: null, team: null, teamId: null })
+    write({ view: null, unit: null, type: null, result: null, team: null, teamId: null, batch: null })
   }
   const showEveryTeam = () => {
     edited()
     write({ teamId: null })
   }
+  const showEverySave = () => {
+    edited()
+    write({ batch: null })
+  }
 
   // The shared rule Loopy counts with (P3): a menu type also takes in the "Other" entries categorized as it, as the
   // playbook groups them (FR-01); entries logged during use are listed too but stay out of the playbook (D27).
   const filters = { unit: unit === 'all' ? undefined : unit, type: type === 'all' ? undefined : type, result: result === 'all' ? undefined : result, teamId: exact?.id }
-  const filtered = rows.filter((iv) => matchesFilters(iv, filters) && teamMatches(iv.teamName, team))
+  const filtered = rows.filter((iv) => matchesFilters(iv, filters) && teamMatches(iv.teamName, team) && (!rollout || iv.batchId === rollout.batchId))
   const shown = filtered.filter((iv) => inView(iv, view.value))
-  const filtering = unit !== 'all' || type !== 'all' || result !== 'all' || team.trim() !== '' || !!exact
+  const filtering = unit !== 'all' || type !== 'all' || result !== 'all' || team.trim() !== '' || !!exact || !!rollout
   const list = useRef<HTMLTableSectionElement>(null)
+  const saveToggle = useRef<HTMLButtonElement>(null)
   const { key } = useLocation()
   const navigation = useNavigationType()
   useEffect(() => {
-    // Only on arrival by a link, Back or Forward: the page's own changes of filters keep focus where the reader is.
-    const link = navigation === 'REPLACE' ? null : list.current?.querySelector<HTMLElement>('tr[data-highlight] a')
+    // Only on arrival by a link, Back or Forward: the page's own changes of filters keep focus where the reader is. A
+    // save's link leaves with the rest of the list, so its control takes focus.
+    const link = navigation === 'REPLACE' ? null : (list.current?.querySelector<HTMLElement>('tr[data-highlight] a') ?? saveToggle.current)
     if (!link) return
     link.focus({ preventScroll: true })
     link.scrollIntoView({ block: 'center' })
@@ -188,6 +199,14 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
               {exact && (
                 <button type="button" aria-pressed onClick={showEveryTeam} className={cx('inline-flex h-11 w-full items-center justify-between gap-2 self-end rounded-sm border px-3 text-sm font-semibold transition-colors sm:h-10 lg:w-auto', TOGGLE_ON)}>
                   {exact.name} only
+                  <X className="h-4 w-4 shrink-0" aria-hidden />
+                </button>
+              )}
+              {rollout && (
+                <button ref={saveToggle} type="button" aria-pressed onClick={showEverySave} className={cx('inline-flex min-h-11 w-full items-center justify-between gap-2 self-end rounded-sm border px-3 py-1.5 text-left text-sm font-semibold transition-colors sm:min-h-10 lg:w-auto', TOGGLE_ON)}>
+                  <span className="min-w-0 wrap-anywhere">
+                    {rollout.typeLabel}, logged together {formatShortDate(rollout.loggedDate)}
+                  </span>
                   <X className="h-4 w-4 shrink-0" aria-hidden />
                 </button>
               )}
@@ -284,6 +303,12 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                             <div className="text-xs text-muted">
                               <span translate="no">{iv.id}</span> · {iv.status}
                             </div>
+                            {/* G6: the other entries of the save that logged it, in scope, listed together. */}
+                            {!rollout && iv.batchId && (saves.get(iv.batchId) ?? 0) > 1 && (
+                              <TextLink to={`/interventions?batch=${iv.batchId}`} className="mt-1">
+                                Logged together with {plural(saves.get(iv.batchId)! - 1, 'other team')}
+                              </TextLink>
+                            )}
                             {iv.playbookCategory && (
                               <div className="text-xs text-muted">
                                 {iv.loggedDuringUse ? `Categorized as ${iv.playbookCategory}; logged during use, so not in the playbook` : `In the playbook as ${iv.playbookCategory}`}

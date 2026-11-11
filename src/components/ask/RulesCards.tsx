@@ -9,6 +9,7 @@ import { useAuth } from '../layout/AuthContext'
 import { Button, Chip, KeyValue, moveFocus, TextLink } from '../ui/primitives'
 import { ErrorState, LoadingState } from '../ui/states'
 import { CardAlert, ProposalCard } from './ProposalCard'
+import type { MenuLinkState } from '../../pages/MenuPage'
 
 // Rules-only Loopy cards opened from the opening block (G1, G3; I4 for every asker): built by the rules on the server
 // with no model call, drawn as a local turn that is never stored, and read live, so a replay is always current.
@@ -200,9 +201,18 @@ export function CategorizeBlock() {
               </li>
             ))}
           </ul>
-          <Button variant="secondary" size="sm" className="max-sm:h-11 max-sm:w-full" onClick={() => leave(entry)} disabled={!!sending}>
-            Leave waiting
-          </Button>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+            <Button variant="secondary" size="sm" className="max-sm:h-11 max-sm:w-full" onClick={() => leave(entry)} disabled={!!sending}>
+              Leave waiting
+            </Button>
+            {/* G7: when no option fits, Menu's own Add an option, with the entry's name, focus item and intended outcome
+                copied by code (never the model); the person writes the rest and Menu's Add option saves it, with no notice. */}
+            {entry.otherName && (
+              <TextLink to="/menu" state={{ option: { name: entry.otherName, focusItem: entry.focusItem, outcome: entry.outcome } } satisfies MenuLinkState} className="max-sm:py-3">
+                Make this a menu option
+              </TextLink>
+            )}
+          </div>
         </div>
       ) : (
         !cards.some((c) => c.action.status === 'pending') && (

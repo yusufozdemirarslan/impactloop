@@ -4,6 +4,7 @@
 // (R-13).
 import type { ActionPreview, AnswerDto, ShownAssessment } from '../../shared/api'
 import { formatChange } from '../../shared/format'
+import { WORDING_PARTS } from '../../shared/summaries'
 import type { AuthUser } from '../auth'
 import { typeLabel, type Engine } from '../analysis/engine'
 import { interventionList, type PlaybookCell } from '../analysis/reports'
@@ -24,7 +25,10 @@ export type Modes = { pauseVerdicts: boolean; limitToDescriptions: boolean }
 
 /** Rows of a stored card that would state a result, which no card may show while a reviewer mode is on (contract section A). */
 const RESULT_ROWS = new Set(['State', 'Label', 'Tier'])
-export const modedPreview = (p: ActionPreview, modes: Modes): ActionPreview => (modes.pauseVerdicts || modes.limitToDescriptions ? { ...p, rows: p.rows.filter((r) => !RESULT_ROWS.has(r.label)) } : p)
+/** A summary's wording may give its verdict counts, so a wording card shows none of it while summaries wait (FR-24, G4). */
+const WORDING_ROWS = new Set<string>(Object.values(WORDING_PARTS))
+export const modedPreview = (p: ActionPreview, modes: Modes): ActionPreview =>
+  modes.pauseVerdicts || modes.limitToDescriptions ? { ...p, rows: p.rows.filter((r) => !RESULT_ROWS.has(r.label) && !(modes.pauseVerdicts && p.summary && WORDING_ROWS.has(r.label))) } : p
 
 export const LIMITED_NOTE = 'Reviewers have limited answers to descriptions: changes are shown with their ranges and no verdict.'
 export const PAUSED_PLAYBOOK_NOTE = 'Reviewers have paused verdicts, so the playbook shows no counts for now.'
@@ -97,6 +101,9 @@ export function askerView(engine: Engine, user: AuthUser, scope: Scope): AskerVi
   }
 }
 
+/** G4: a leadership summary's card (its wording names the units' verdict counts) only for a role that requests summaries, while its units stay in scope. */
+export const seesSummary = (kind: string, units: string[] | undefined, view: AskerView) => !kind.startsWith('summary.') || (view.summaries && (units ?? []).every((u) => view.unitNames.has(u)))
+
 /**
  * Whether a stored turn may be shown again: every team it shows results for or names, in the question or the answer, is
  * in the active role's scope now (in a decline, teams the asker named are their own words), and a leadership summary only
@@ -112,8 +119,10 @@ export function visibleTurn(question: string, a: StoredAnswer, view: AskerView, 
   const own = new Set(a.answerType === 'decline' ? [...named, ...earlier.flatMap(teamsNamed)] : [])
   const text = [a.restatement, a.explanation, a.clarifyingQuestion, a.decline?.reason, a.decline?.alternative, ...(a.notes ?? [])].filter(Boolean).join(' ')
   // S7a: the record on the screen (P2), a clarifying question's choices (A4) and a panel's hand-off (P1) name their teams too.
-  const teams = [...(a.verdicts ?? []).map((v) => v.teamId), ...(a.trend ? [a.trend.teamId] : []), ...(a.proposal?.targetTeams ?? []), ...(a.page ? [a.page.teamId] : []), ...(a.options ?? []).map((o) => o.teamId), ...(a.handoff ? [a.handoff.teamId] : []), ...[...named, ...teamsNamed(text)].filter((t) => !own.has(t))]
+  const teams = [...(a.verdicts ?? []).map((v) => v.teamId), ...(a.trend ? [a.trend.teamId] : []), ...(a.proposal?.targetTeams ?? []), ...(a.page ? [a.page.teamId] : []), ...(a.options ?? []).map((o) => o.teamId), ...(a.handoff?.teamId ? [a.handoff.teamId] : []), ...[...named, ...teamsNamed(text)].filter((t) => !own.has(t))]
   if (teams.some((t) => !view.teamIds.has(t))) return false
+  // G4: a summary's card or its draft's link, as a summary itself (below).
+  if ((a.proposal && !seesSummary(a.proposal.kind, a.proposal.preview.units, view)) || (a.handoff?.panel === 'summary' && !view.summaries)) return false
   // An answer read from the data under a wider scope may state results across teams it never names ("21 of your 24
   // teams"), and since every request carries the scope summary, any answer type may cite another entry's IL id and label
   // (audit 14, S4). Rows stored before scopeTeams existed keep the checks above.

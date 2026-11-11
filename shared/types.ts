@@ -166,6 +166,8 @@ export interface InterventionSummary {
   checkInWeeks: number
   status: 'Active' | 'Stopped' | 'Final verdict'
   loggedDuringUse: boolean
+  /** G6: the rollout it was logged in, one save for several teams (its first entry's id); null otherwise. */
+  batchId: string | null
   /** False once the intervention stopped or its final verdict's quarter arrived (FR-03). */
   checkInsOpen: boolean
   overdue: number

@@ -79,7 +79,7 @@ describe('P2: a page’s path resolves to a record in the scope, or to nothing',
     expect(FIXED_PROMPT).toContain('When it has viewing, that is the record on the user\'s screen (an IL id or a team)')
     expect(FIXED_PROMPT).toContain('- To stop or correct an intervention the user names, call open_panel once with its IL id and the panel')
     expect(FIXED_PROMPT).toContain('- For clarify, find the interventions the question could mean with list_decisions and put their IL ids in intervention_ids')
-    expect(PROMPT_VERSION).toBe('agent-v15')
+    expect(PROMPT_VERSION).toBe('agent-v17')
   })
 })
 

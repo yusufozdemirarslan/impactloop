@@ -46,12 +46,13 @@ describe('notice links', () => {
 // notifyEveryone() and the spending alert take only listed kinds: the type check refuses any other.
 describe('notice kinds', () => {
   it('show only in the roles they are for', () => {
-    expect(hiddenNoticeKinds('hrbp')).toEqual(['summary', 'ai-spend', 'flag'])
+    // G2: a reminder about overdue check-ins is for a team's managers alone, never an HR business partner's to read.
+    expect(hiddenNoticeKinds('hrbp')).toEqual(['summary', 'ai-spend', 'flag', 'reminder'])
     expect(hiddenNoticeKinds('manager')).toEqual(['summary', 'ai-spend', 'flag'])
     // A quarter's briefing opens Loopy (C2, F8), which only HR business partners and managers use.
-    expect(hiddenNoticeKinds('leader')).toEqual(['logged', 'review', 'ai-spend', 'flag', 'briefing'])
-    expect(hiddenNoticeKinds('reviewer')).toEqual(['logged', 'review', 'summary', 'ai-spend', 'briefing'])
-    expect(hiddenNoticeKinds('admin')).toEqual(['logged', 'review', 'summary', 'flag', 'briefing'])
+    expect(hiddenNoticeKinds('leader')).toEqual(['logged', 'review', 'ai-spend', 'flag', 'briefing', 'reminder'])
+    expect(hiddenNoticeKinds('reviewer')).toEqual(['logged', 'review', 'summary', 'ai-spend', 'briefing', 'reminder'])
+    expect(hiddenNoticeKinds('admin')).toEqual(['logged', 'review', 'summary', 'flag', 'briefing', 'reminder'])
   })
 
   it('are only the listed ones', () => {

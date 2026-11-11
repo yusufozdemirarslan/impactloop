@@ -9,10 +9,12 @@ import { logPrefill, logStatePrefill } from '../lib/logLink'
 import { deviceKind, useTrack } from '../lib/metrics'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { teamGroups, type TeamGroup } from '../lib/teamGroups'
+import { usePageHandler } from '../lib/pageBridge'
 import { useUnsavedChanges } from '../lib/unsaved'
 import { FILL_PAUSED } from '../../shared/ai'
 import { loggedLateNote } from '../../shared/corrections'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
+import { useAskWidget } from '../components/ask/AskWidget'
 import { useAuth } from '../components/layout/AuthContext'
 import { describedByProps, FieldError, goToField, invalidProps, useFocusAfterRender } from '../components/ui/fields'
 import { Button, Card, Container, cx, moveFocus, PageHeader, RAIL_GRID, TextLink, TOGGLE_ON, useFocusHandoff } from '../components/ui/primitives'
@@ -80,6 +82,10 @@ type Problems = Partial<Record<Field, string>>
 const LOG = 'log'
 /** The rule "Fill the form" checks before it sends a description (UX-06). */
 const DESCRIBE_MIN = 10
+/** Asked before Loopy's card fills a form that holds input not saved (B3). */
+const REPLACE_MESSAGE = 'Replace what is in the Log form with the card’s fields? Changes you have not saved will be lost.'
+/** A follow-up sentence that changed no field of the Log form beside Loopy (B3). */
+const REFINE_NONE = 'Nothing in the Log form changed. Say which field to change and how, or change it in the form.'
 
 /** The control a problem moves focus to: the first option, the team search (or else the first team), or the field itself. */
 const FOCUS: Record<Field, string> = { type: 'input[type="radio"]', other: 'input', teams: 'input[type="search"], [aria-labelledby="log-teams"] button', start: 'input', focus: 'select', outcome: 'select' }
@@ -200,17 +206,19 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
 
   // Until it is saved, a field changed from what the form opened with (a link's values or the defaults) asks before the
   // page changes (UX-03). The team search only narrows the list.
-  useUnsavedChanges(
+  const dirty =
     type !== prefill.type ||
-      otherName.trim() !== prefill.otherName ||
-      [...teamIds].sort().join() !== [...prefill.teamIds].sort().join() ||
-      start !== opened.start ||
-      focus !== prefill.focus ||
-      outcome !== prefill.outcome ||
-      owner !== opened.owner ||
-      weeks !== opened.weeks ||
-      description.trim() !== '',
-  )
+    otherName.trim() !== prefill.otherName ||
+    [...teamIds].sort().join() !== [...prefill.teamIds].sort().join() ||
+    start !== opened.start ||
+    focus !== prefill.focus ||
+    outcome !== prefill.outcome ||
+    owner !== opened.owner ||
+    weeks !== opened.weeks ||
+    description.trim() !== ''
+  useUnsavedChanges(dirty)
+  // F17: docked beside Loopy the page is narrower than the screen, so the form keeps its one column and the preview by Save.
+  const docked = !!useAskWidget()?.dock
 
   const option = menu.find((m) => m.type === type)
   // Chosen teams stay in view whatever is typed, so a selection never seems to disappear.
@@ -283,6 +291,89 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
 
   const describeProblem = describeChecked && description.trim().length < DESCRIBE_MIN ? `Describe it in at least ${DESCRIBE_MIN} characters.` : null
 
+  /** Puts each filled value the form offers into its field, as unsaved input; returns the fields it filled. */
+  const applyFill = (f: ParseDto['fields']) => {
+    const done: string[] = []
+    if (f.type === OTHER) {
+      setType(OTHER)
+      if (f.other_name) setOtherName(f.other_name.trim().slice(0, 60))
+      done.push('the intervention')
+    } else if (menu.some((m) => m.type === f.type)) {
+      chooseType(f.type)
+      done.push('the intervention')
+    }
+    const ids = teams.filter((t) => f.team_ids.includes(t.id)).map((t) => t.id)
+    if (ids.length) {
+      setTeamIds(multi ? ids : [ids[0]])
+      done.push(multi && ids.length > 1 ? 'teams' : 'team')
+    }
+    if (f.start_date && isIsoDate(f.start_date)) {
+      setStart(f.start_date)
+      done.push('start date')
+    }
+    if (f.focus_item && items.some((i) => i.id === f.focus_item)) {
+      setFocus(f.focus_item)
+      done.push('focus item')
+    }
+    if (f.intended_outcome && meta.outcomes.some((o) => o.id === f.intended_outcome)) {
+      setOutcome(f.intended_outcome)
+      done.push('intended outcome')
+    }
+    const ownerValue = OWNERS.find((o) => o === f.owner)
+    if (ownerValue) {
+      setOwner(ownerValue)
+      done.push('owner')
+    }
+    if (f.check_in_weeks !== null && WEEKS.includes(f.check_in_weeks)) {
+      setWeeks(f.check_in_weeks)
+      done.push('check-in interval')
+    }
+    return done
+  }
+
+  // B3: Loopy's card fills this form through the page bridge (F10) with the fields its Edit in the form carries, only when
+  // the reader taps Fill the form there. Input the reader has entered is replaced only once they agree; nothing is saved.
+  usePageHandler('fillLog', ({ form, state }) => {
+    if (dirty && !window.confirm(REPLACE_MESSAGE)) return null
+    const q = new URL(form, window.location.origin).searchParams
+    setSaveError(null)
+    return applyFill({
+      type: q.get('type') ?? '',
+      other_name: state?.name ?? null,
+      team_ids: q.getAll('team'),
+      start_date: state?.startDate ?? null,
+      focus_item: q.get('focus'),
+      intended_outcome: q.get('outcome'),
+      owner: state?.owner ?? null,
+      check_in_weeks: state?.checkInWeeks ?? null,
+    })
+  })
+
+  // B3: a sentence typed in Loopy beside the filled form ("Make it every 4 weeks") goes to the no-store fill with the form's
+  // current values only, never earlier words; the server checks them as it checks its own reply. Only what the reply
+  // changes is put in, as unsaved input, and Loopy says which fields changed. Nothing is saved.
+  usePageHandler('refineLog', async (sentence) => {
+    const now: ParseDto['fields'] = { type, other_name: type === OTHER ? otherName.trim() || null : null, team_ids: [...teamIds], start_date: start || null, focus_item: focus || null, intended_outcome: outcome || null, owner, check_in_weeks: weeks }
+    try {
+      const { fields: f } = await api<ParseDto>('/interventions/parse', { body: { description: sentence, current: now } })
+      const same = <K extends keyof ParseDto['fields']>(k: K) => JSON.stringify(k === 'team_ids' ? [...f.team_ids].sort() : f[k]) === JSON.stringify(k === 'team_ids' ? [...now.team_ids].sort() : now[k])
+      const done = applyFill({
+        type: same('type') && same('other_name') ? '' : f.type,
+        other_name: f.other_name,
+        team_ids: same('team_ids') ? [] : f.team_ids,
+        start_date: same('start_date') ? null : f.start_date,
+        focus_item: same('focus_item') ? null : f.focus_item,
+        intended_outcome: same('intended_outcome') ? null : f.intended_outcome,
+        owner: same('owner') ? null : f.owner,
+        check_in_weeks: same('check_in_weeks') ? null : f.check_in_weeks,
+      })
+      setSaveError(null)
+      return done.length ? `Changed the ${joinWords(done.map((d) => d.replace(/^the /, '')))} in the Log form.` : REFINE_NONE
+    } catch (e) {
+      return errorText(e, 'The form could not be filled. Fill it in directly.')
+    }
+  })
+
   const fill = async () => {
     const text = description.trim()
     // The button is disabled while the box is empty; a description that is too short is explained at the box (UX-06).
@@ -298,41 +389,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
     setDescribedHere(true)
     try {
       const { fields: f, note } = await api<ParseDto>('/interventions/parse', { body: { description: text } })
-      const done: string[] = []
-      if (f.type === OTHER) {
-        setType(OTHER)
-        if (f.other_name) setOtherName(f.other_name.trim().slice(0, 60))
-        done.push('the intervention')
-      } else if (menu.some((m) => m.type === f.type)) {
-        chooseType(f.type)
-        done.push('the intervention')
-      }
-      const ids = teams.filter((t) => f.team_ids.includes(t.id)).map((t) => t.id)
-      if (ids.length) {
-        setTeamIds(multi ? ids : [ids[0]])
-        done.push(multi && ids.length > 1 ? 'teams' : 'team')
-      }
-      if (f.start_date && isIsoDate(f.start_date)) {
-        setStart(f.start_date)
-        done.push('start date')
-      }
-      if (f.focus_item && items.some((i) => i.id === f.focus_item)) {
-        setFocus(f.focus_item)
-        done.push('focus item')
-      }
-      if (f.intended_outcome && meta.outcomes.some((o) => o.id === f.intended_outcome)) {
-        setOutcome(f.intended_outcome)
-        done.push('intended outcome')
-      }
-      const ownerValue = OWNERS.find((o) => o === f.owner)
-      if (ownerValue) {
-        setOwner(ownerValue)
-        done.push('owner')
-      }
-      if (f.check_in_weeks !== null && WEEKS.includes(f.check_in_weeks)) {
-        setWeeks(f.check_in_weeks)
-        done.push('check-in interval')
-      }
+      const done = applyFill(f)
       setDescription('')
       setFillNote(done.length ? `Filled ${joinWords(done)}. ${note}` : 'Nothing could be filled from that description. Fill in the form below instead.')
     } catch (e) {
@@ -411,7 +468,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
   const warnings = shared ? [...shared.warnings, ...[...teamsOf].map(([w, names]) => `${joinWords(names)}: ${w}`)] : []
 
   return (
-    <form ref={ref} onSubmit={submit} noValidate className={cx('grid grid-cols-1 gap-8', RAIL_GRID)}>
+    <form ref={ref} onSubmit={submit} noValidate className={cx('grid grid-cols-1 gap-8', !docked && RAIL_GRID)}>
       <div className="min-w-0 space-y-10">
         <details className="group border border-line bg-canvas">
           <summary className={cx(summaryCls, 'flex items-center gap-3 px-6 py-4 transition-colors hover:bg-surface active:bg-surface')}>
@@ -702,7 +759,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
         </fieldset>
 
         <div className="space-y-4 border-t border-line pt-6">
-          <div aria-live="polite" className={cx('flex items-start gap-3 border-l-3 border-brand bg-brand-tint px-4 py-3 transition-opacity lg:hidden', copy.loading && 'opacity-85')}>
+          <div aria-live="polite" className={cx('flex items-start gap-3 border-l-3 border-brand bg-brand-tint px-4 py-3 transition-opacity', !docked && 'lg:hidden', copy.loading && 'opacity-85')}>
             <p className="text-sm text-ink-soft">
               {copy.date ? (
                 <>
@@ -750,7 +807,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
         </div>
       </div>
 
-      <aside className="hidden lg:block">
+      <aside className={docked ? 'hidden' : 'hidden lg:block'}>
         <div className="sticky top-19">
           <Card as="div" className="p-6">
             <p className="text-xs font-semibold text-muted">When you&rsquo;ll get a verdict</p>

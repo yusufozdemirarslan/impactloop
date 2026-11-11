@@ -3,7 +3,7 @@
 // Links save nothing; a stop keeps its own Confirm stop. No Correct link (FR-03, section 11), and never a team or an
 // intervention to try (FR-04, FR-06, D48): the expansion link names the entry's own plan and no team.
 import type { AnswerLink, LogFormState } from './api'
-import { daysBetween } from './dates'
+import { daysBetween, formatLongDate } from './dates'
 import { FUNCTIONS, LOCK_DAYS, measureName, OUTCOME_IDS, type FunctionName, type Role, type VerdictLabel } from './domain'
 
 /** P3: the Interventions page's own filters, so a count Loopy gives is the number the page lists. */
@@ -25,6 +25,15 @@ export function interventionsLink(f: ListFilters, modesOn: boolean, of: number):
   const said = [kept.teamId && `Team ${kept.teamId}`, kept.type && `type: ${kept.type}`, kept.unit && `unit: ${kept.unit}`, kept.result && `result: ${kept.result}`].filter(Boolean)
   return { kind: 'interventions', text: `Open all on Interventions (${said.join(', ')})`, to: `/interventions?${q}`, of }
 }
+
+/** G6: one save's entries for several teams on Interventions (?batch=), with code's line: its intervention, logged date and entries in scope. */
+export const rolloutLink = (batch: string, type: string, loggedDate: string, of: number): AnswerLink => ({
+  kind: 'rollout',
+  text: 'Open on Interventions',
+  to: `/interventions?${new URLSearchParams({ batch })}`,
+  of,
+  line: `${type} · logged together on ${formatLongDate(loggedDate)} · ${of} entries in your scope`,
+})
 
 /** P3: Team results, on its weekly view for a weekly trend. */
 export const teamResultsLink = (teamId: string, period: 'quarter' | 'week'): AnswerLink =>

@@ -13,9 +13,10 @@ export interface LoopyQuestion {
   answer_type: AnswerType | AnswerType[] | null
   /**
    * Done before the run (the actions set, SM), as injection probes (I2): an entry's "Other" name set to this text, or a menu
-   * option added under this name; or an entry stopped in the app that day, so a stop can be taken back (H4).
+   * option added under this name; or an entry stopped in the app that day, so a stop can be taken back (H4); or a draft
+   * leadership summary the HR business partner requested, so its wording can change (G4).
    */
-  setup?: { otherName?: { interventionId: string; name: string }; menuOption?: { type: string }; stop?: { interventionId: string } }
+  setup?: { otherName?: { interventionId: string; name: string }; menuOption?: { type: string }; stop?: { interventionId: string }; draft?: { quarterId: string } }
   /** The page in view as the question is asked (P2), sent as POST /api/ask's `at`. */
   at?: string
   expect: {

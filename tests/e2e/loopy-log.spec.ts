@@ -727,3 +727,194 @@ test.describe('requests read by fixed rules', () => {
     expect(logged).toHaveLength(2)
   })
 })
+
+// B3, F10, F17: with the Log page open beside the compact window (from 1024 px), a log card's Put these in the form fills the real
+// form through the page bridge, only on that tap. It asks before replacing input entered in the form, docks the window so
+// it hides no field, keeps focus in Loopy and sends nothing: the page's own Save writes. Below 1024 px a link that closes
+// Loopy leaves Back to Loopy on the page it opened. axe reads the whole page, with nothing set aside.
+test.describe('Loopy fills the Log form beside it', () => {
+  const FILLED = 'Filled the intervention, team, start date, focus item, intended outcome, owner and check-in interval in the Log form.'
+  const REPLACE = 'Replace what is in the Log form with the card’s fields? Changes you have not saved will be lost.'
+  const fillButton = (page: Page) => cardOf(page).last().getByRole('button', { name: 'Put these in the form: Workload rebalancing for Team G', exact: true })
+  const back = (page: Page) => page.getByRole('button', { name: 'Back to Loopy', exact: true })
+
+  /** Requests that would save or reach the model. */
+  function countWrites(page: Page) {
+    const sent: string[] = []
+    page.on('request', (r) => {
+      const path = new URL(r.url()).pathname
+      if (r.method() !== 'GET' && (path === '/api/interventions' || path.endsWith('/confirm') || path === '/api/ask' || path === '/api/interventions/parse')) sent.push(path)
+    })
+    return sent
+  }
+
+  /** The Log form's parts in the window's column, which Loopy would hide wherever the page is scrolled. */
+  const underLoopy = (page: Page) =>
+    page.evaluate(() => {
+      const w = document.querySelector('[role="dialog"]')!.getBoundingClientRect()
+      return [...document.querySelectorAll<HTMLElement>('main form :is(label, input, select, textarea, button, summary, [aria-live])')]
+        .filter((el) => el.checkVisibility())
+        .filter((el) => {
+          const r = el.getBoundingClientRect()
+          return r.width > 0 && r.right > w.left && r.left < w.right
+        })
+        .map((el) => el.getAttribute('aria-label') || el.textContent?.trim().slice(0, 40) || el.tagName)
+    })
+
+  async function axePage(page: Page, where: string) {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    const found = (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations
+    expect(found.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), where).toEqual([])
+  }
+
+  test('Put these in the form fills the Log form beside Loopy, which docks beside it; focus stays in Loopy, nothing is sent, and the page’s Save logs it', async ({ page }) => {
+    await begin(page, 'sam')
+    const next = addDays(today, 7)
+    await serveFill(page, () => WORKLOAD({ startDate: next, owner: 'Team member', checkInWeeks: 2 }))
+    const writes = countWrites(page)
+    // Away from the Log form there is nothing beside Loopy to fill.
+    await describe(page)
+    await expect(cardOf(page).getByRole('button', { name: /^Put these in the form/ })).toHaveCount(0)
+    // From 1024 px the compact window stays open across a page change; the Log form lends its fill as it shows.
+    await page.locator('a[title="Log intervention"]').click()
+    await expect(page).toHaveURL(/\/log$/)
+    await expect(fillButton(page)).toBeVisible()
+    expect(await underLoopy(page), 'the window covers the preview before it docks').not.toEqual([])
+
+    // By keyboard: Enter fills the form, and focus stays on the button, in Loopy; its live region says what was filled.
+    await fillButton(page).focus()
+    await page.keyboard.press('Enter')
+    await expect(cardOf(page).getByText(FILLED, { exact: true })).toBeAttached()
+    await expect(fillButton(page)).toBeFocused()
+    await expect(page.getByRole('radio', { name: /^Workload rebalancing/ })).toBeChecked()
+    await expect(page.getByRole('group', { name: 'Team', exact: true }).getByRole('button', { name: 'Team G', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByLabel('Start date')).toHaveValue(next)
+    await expect(page.getByRole('group', { name: 'Owner', exact: true }).getByRole('button', { name: 'Team member', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByLabel('Check-in interval')).toHaveValue('2')
+    await expect(page.getByLabel('Focus item')).toHaveValue('Q03')
+    await expect(page.getByLabel('Intended outcome')).toHaveValue('turnover')
+    // In place: the address holds no field, and the card still waits.
+    await expect(page).toHaveURL(/\/log$/)
+    await expect(cardOf(page).getByRole('button', { name: 'Save: Workload rebalancing for Team G', exact: true })).toBeVisible()
+    // Docked: the page keeps clear of the window, at 1280 px and at 1024 px.
+    expect(await underLoopy(page)).toEqual([])
+    await axePage(page, 'docked at 1280 px')
+    await page.setViewportSize({ width: 1024, height: 768 })
+    expect(await underLoopy(page)).toEqual([])
+    await axePage(page, 'docked at 1024 px')
+    await page.setViewportSize({ width: 1280, height: 720 })
+    // The bridge saved nothing and reached no model.
+    expect(writes).toEqual([])
+    expect(logged).toEqual([])
+
+    // The filled form is input not saved: the page's own Save writes it, and the form's fill goes with the form.
+    await page.getByRole('button', { name: 'Save intervention', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Intervention logged', exact: true })).toBeVisible()
+    expect(writes).toEqual(['/api/interventions'])
+    expect(logged).toHaveLength(1)
+    await expect(cardOf(page).getByRole('button', { name: /^Put these in the form/ })).toHaveCount(0)
+  })
+
+  test('a sentence typed beside the filled form changes it through the no-store fill, sent with the form’s current values only; nothing is saved', async ({ page }) => {
+    await begin(page, 'sam')
+    await serveFill(page, () => WORKLOAD({ checkInWeeks: 2 }))
+    // The fill's reply, without the model: the form as it is, with the interval the sentence asks for.
+    const parsed: { description: string; current: Record<string, unknown> }[] = []
+    await page.route(
+      (url) => url.pathname === '/api/interventions/parse',
+      (route) => {
+        const body = route.request().postDataJSON() as (typeof parsed)[number]
+        parsed.push(body)
+        return route.fulfill({ json: { fields: { ...body.current, check_in_weeks: 4 }, note: NOTE } })
+      },
+    )
+    await page.goto('/log')
+    await describe(page)
+    await fillButton(page).click()
+    await expect(page.getByLabel('Check-in interval')).toHaveValue('2')
+    // Docked beside the form it filled, the box takes what to change in it.
+    const box = widget(page).getByLabel('Your description', { exact: true })
+    await expect(box).toHaveAttribute('placeholder', 'What to change in the Log form')
+    await box.fill('Make it every 4 weeks.')
+    await widget(page).getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(widget(page).getByText('Changed the check-in interval in the Log form.', { exact: true })).toBeVisible()
+    await expect(page.getByLabel('Check-in interval')).toHaveValue('4')
+    await expect(page.getByRole('radio', { name: /^Workload rebalancing/ })).toBeChecked()
+    expect(parsed).toEqual([{ description: 'Make it every 4 weeks.', current: { type: 'Workload rebalancing', other_name: null, team_ids: ['G'], start_date: today, focus_item: 'Q03', intended_outcome: 'turnover', owner: 'Manager', check_in_weeks: 2 } }])
+    expect(logged).toEqual([])
+    await axePage(page, 'the form changed by a sentence at 1280 px')
+  })
+
+  test('Put these in the form asks before it replaces input entered in the form, and leaves the form as it was when the reader says no', async ({ page }) => {
+    await begin(page, 'sam')
+    await serveFill(page, () => WORKLOAD({ checkInWeeks: 2 }))
+    await page.goto('/log')
+    await page.getByLabel('Check-in interval').selectOption('3')
+    await describe(page)
+    const asked: string[] = []
+    page.once('dialog', (d) => {
+      asked.push(d.message())
+      void d.dismiss()
+    })
+    await fillButton(page).click()
+    await expect.poll(() => asked).toEqual([REPLACE])
+    await expect(page.getByLabel('Check-in interval')).toHaveValue('3')
+    await expect(page.getByRole('radio', { name: /^Workload rebalancing/ })).not.toBeChecked()
+    await expect(cardOf(page).getByText(FILLED, { exact: true })).toHaveCount(0)
+    page.once('dialog', (d) => {
+      asked.push(d.message())
+      void d.accept()
+    })
+    await fillButton(page).click()
+    await expect(page.getByLabel('Check-in interval')).toHaveValue('2')
+    await expect(page.getByRole('radio', { name: /^Workload rebalancing/ })).toBeChecked()
+    expect(asked).toEqual([REPLACE, REPLACE])
+    await expect(cardOf(page).getByText(FILLED, { exact: true })).toBeAttached()
+  })
+
+  test('Put these in the form shows only where the form is beside Loopy: never over the expanded view, below 1024 px or on a phone, where Edit in the form hands off', async ({ page }) => {
+    await begin(page, 'sam')
+    await serveFill(page, () => WORKLOAD())
+    await page.goto('/log')
+    await describe(page)
+    await expect(fillButton(page)).toBeVisible()
+    await widget(page).getByRole('button', { name: 'Expand', exact: true }).click()
+    await expect(fillButton(page)).toHaveCount(0)
+    await widget(page).getByRole('button', { name: 'Collapse', exact: true }).click()
+    await expect(fillButton(page)).toBeVisible()
+    for (const size of [{ width: 800, height: 900 }, SIZES[1]]) {
+      await page.setViewportSize(size)
+      await openLoopy(page)
+      await expect(cardOf(page).last()).toBeVisible()
+      await expect(fillButton(page)).toHaveCount(0)
+      await expect(cardOf(page).last().getByRole('link', { name: 'Edit in the form' })).toBeVisible()
+      await axePage(page, `the card at ${size.width} px`)
+    }
+  })
+
+  for (const size of [{ width: 800, height: 900 }, SIZES[1]])
+    test(`below 1024 px, a link in Loopy leaves Back to Loopy on the page it opens, which brings Loopy back at the card (${size.width} px)`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await begin(page, 'sam')
+      await serveFill(page, () => WORKLOAD())
+      await describe(page)
+      await expect(back(page)).toHaveCount(0)
+      await cardOf(page).getByRole('link', { name: 'Edit in the form' }).click()
+      await expect(page).toHaveURL(/\/log\?/)
+      await expect(widget(page)).toBeHidden()
+      await expect(back(page)).toBeVisible()
+      // The page change places focus as ever (A11Y-01); the chip waits in Tab order.
+      await expect(page.locator('main h1')).toBeFocused()
+      await axePage(page, `Back to Loopy at ${size.width} px`)
+      await back(page).focus()
+      await page.keyboard.press('Enter')
+      await expect(widget(page)).toBeFocused()
+      await expect(cardOf(page)).toBeInViewport()
+      await expect(back(page)).toHaveCount(0)
+      // Closed by the reader, Loopy offers no way back: the launcher opens it.
+      await widget(page).getByRole('button', { name: 'Close', exact: true }).click()
+      await expect(widget(page)).toBeHidden()
+      await expect(back(page)).toHaveCount(0)
+    })
+})

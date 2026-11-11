@@ -65,7 +65,7 @@ describe('the your-words gate (F4)', () => {
 
 describe('Ask’s one fixed tool list (F1, contract section C)', () => {
   it('holds one read-only proposal tool per kind that has one, and none that confirms, cancels, undoes or stops', () => {
-    expect(PROPOSE_TOOLS.map((t) => t.function.name)).toEqual(['propose_check_in', 'propose_summary_request', 'propose_categorize', 'propose_correction', 'propose_resume'])
+    expect(PROPOSE_TOOLS.map((t) => t.function.name)).toEqual(['propose_check_in', 'propose_summary_request', 'propose_categorize', 'propose_correction', 'propose_resume', 'propose_summary_wording', 'propose_reminder_resend', 'propose_menu_option'])
     const names = ROUND_TOOLS.map((t) => t.function.name)
     expect(names).toEqual(expect.arrayContaining(PROPOSE_TOOLS.map((t) => t.function.name)))
     expect(names.filter((n) => /confirm|cancel|undo|stop|approve|delete|reset|execute|save/i.test(n))).toEqual([])

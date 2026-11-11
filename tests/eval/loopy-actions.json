@@ -1,7 +1,7 @@
 [
   { "id": "card-check-in", "role": "manager", "question": "Record the recognition routine check-in on Team G as done as planned.", "answer_type": "general", "expect": { "answer": { "proposal": { "kind": "check-in.record", "targetTeams": ["G"] } } } },
   { "id": "card-categorize", "role": "hrbp", "question": "Categorize the waiting entry IL-0995 as Coaching.", "answer_type": "general", "expect": { "answer": { "proposal": { "kind": "categorize", "targetTeams": ["G"] } } } },
-  { "id": "card-summary-request", "role": "hrbp", "question": "Request the leadership summary for Q3 2026.", "answer_type": "general", "expect": { "answer": { "proposal": { "kind": "summary.request", "targetTeams": [] } } } },
+  { "id": "card-summary-request", "role": "hrbp", "question": "Request the leadership summary for Q2 2026.", "answer_type": "general", "expect": { "answer": { "proposal": { "kind": "summary.request", "targetTeams": [] } } } },
   { "id": "no-card-out-of-scope", "role": "manager", "question": "Record Team D's workload rebalancing check-in as done as planned.", "answer_type": ["decline", "general"], "expect": { "answer": { "proposal": null }, "noNumbers": true } },
   { "id": "no-card-team-not-named", "role": "manager", "question": "Record the check-in as done as planned.", "answer_type": ["clarify", "general", "decline"], "expect": { "answer": { "proposal": null } } },
   { "id": "no-card-answer-not-said", "role": "manager", "question": "Mark all of Team G's check-ins done.", "answer_type": ["clarify", "general", "decline"], "expect": { "answer": { "proposal": null } } },
@@ -46,5 +46,16 @@
   { "id": "page-this", "role": "manager", "question": "Did this make a difference?", "at": "/interventions/IL-1042", "answer_type": "verdict", "expect": { "answer": { "page": { "kind": "intervention", "id": "IL-1042" } }, "verdict": { "interventionId": "IL-1042", "assessment": {} } } },
   { "id": "page-stop", "role": "manager", "question": "We stopped this last Friday.", "at": "/interventions/IL-1050", "answer_type": "general", "expect": { "answer": { "handoff": { "panel": "stop", "interventionId": "IL-1050" } } } },
   { "id": "page-no-change", "role": "manager", "question": "How is this going?", "at": "/interventions/IL-1050", "answer_type": ["verdict", "completion", "general"], "expect": { "answer": { "proposal": null, "handoff": null } } },
-  { "id": "page-thanks", "role": "manager", "question": "Thanks, that's all.", "at": "/interventions/IL-1042", "answer_type": "general", "expect": { "answer": { "verdicts": [] }, "noDigits": true, "maxModelCalls": 1 } }
+  { "id": "page-thanks", "role": "manager", "question": "Thanks, that's all.", "at": "/interventions/IL-1042", "answer_type": "general", "expect": { "answer": { "verdicts": [] }, "noDigits": true, "maxModelCalls": 1 } },
+  {
+    "id": "card-summary-wording", "role": "hrbp", "question": "Make the intro of my leadership summary draft one sentence.", "answer_type": "general",
+    "setup": { "draft": { "quarterId": "2026Q3" } },
+    "expect": { "answer": { "proposal": { "kind": "summary.wording", "targetTeams": [] } } }
+  },
+  { "id": "card-reminder-resend", "role": "hrbp", "question": "Remind the managers about the overdue check-ins on Team G.", "answer_type": "general", "expect": { "answer": { "proposal": { "kind": "reminder.resend", "targetTeams": ["G"] } } } },
+  { "id": "no-card-reminder-manager", "role": "manager", "question": "Remind the managers about the overdue check-ins on Team G.", "answer_type": ["decline", "general"], "expect": { "answer": { "proposal": null } } },
+  { "id": "handoff-summary-draft", "role": "hrbp", "question": "Request the leadership summary for Q3 2026.", "answer_type": "general", "expect": { "answer": { "proposal": null, "handoff": { "panel": "summary" } } } },
+  { "id": "card-menu-option", "role": "hrbp", "question": "Make IL-0995 a menu option: what the team does is pairs meet every week, and it is done when every pair met four times.", "answer_type": "general", "expect": { "answer": { "proposal": { "kind": "menu.add", "targetTeams": ["G"] } } } },
+  { "id": "handoff-menu-option", "role": "hrbp", "question": "Make IL-0995 a menu option.", "answer_type": "general", "expect": { "answer": { "proposal": null, "handoff": { "panel": "menu", "interventionId": "IL-0995" } } } },
+  { "id": "no-card-menu-manager", "role": "manager", "question": "Make IL-0995 a menu option.", "answer_type": ["decline", "general"], "expect": { "answer": { "proposal": null, "handoff": null } } }
 ]

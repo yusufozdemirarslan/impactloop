@@ -1,7 +1,7 @@
 // Loopy's card kinds and a log card's fields as fixed lists (I4, I6): metric events and the reviewers' view carry these
 // values only, never words, ids or names (D47). The registry (server/agent/actions.ts) holds exactly these kinds.
 
-export const ACTION_KINDS = ['check-in.record', 'log', 'summary.request', 'categorize', 'correct', 'stop.undo'] as const
+export const ACTION_KINDS = ['check-in.record', 'log', 'summary.request', 'categorize', 'correct', 'stop.undo', 'summary.wording', 'reminder.resend', 'menu.add'] as const
 export type ActionKindId = (typeof ACTION_KINDS)[number]
 
 /** Each kind as the reviewers' view names its cards. */
@@ -12,6 +12,9 @@ export const ACTION_KIND_LABELS: Record<ActionKindId, string> = {
   categorize: 'Category for an Other entry',
   correct: 'Correction',
   'stop.undo': 'Undo of a stop',
+  'summary.wording': 'Leadership summary wording',
+  'reminder.resend': 'Reminders sent again',
+  'menu.add': 'Menu option from an Other entry',
 }
 
 /** A log card's fields that Loopy may read from the asker's words (I3), by the name its gate and change history use, with the card's label. */

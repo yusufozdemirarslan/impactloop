@@ -260,12 +260,14 @@ describe('FR-16 reset', () => {
     const report = await app.db.testReport.create({ data: { kind: 'Integration suite (FR-25)', passed: true, summary: JSON.stringify({ note: 'Kept across a reset.' }) } })
     const added = await addAccount(app.db, { name: 'Casey Newhire', email: 'casey.newhire@example.com', role: 'manager', teamIds: ['A'] })
     // Notices about what a reset removes (an added quarter, an entry logged since, an approved summary, a flag and a review
-    // on an Ask answer) and one it keeps: AI spending.
+    // on an Ask answer, a reminder sent again) and one it keeps: AI spending.
     const summary = await c.hrbp.post('/api/summaries', { quarterId: '2027Q1' })
     expect((await c.hrbp.post(`/api/summaries/${summary.json.id}/approve`)).status).toBe(200)
     const reviewerId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.reviewer } })).id
     await app.db.notification.create({ data: { userId: reviewerId, kind: 'flag', text: 'An answer was flagged for review.', link: '/review' } })
     await app.db.notification.create({ data: { userId: reviewerId, kind: 'review', text: 'An answer was reviewed.', link: '/ask' } })
+    const managerId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.manager } })).id
+    await app.db.notification.create({ data: { userId: managerId, kind: 'reminder', text: 'Recognition routine on Team G has overdue check-ins. Open Check-ins to record them.', link: '/check-ins?intervention=IL-1050' } })
     const spend = await app.db.notification.create({ data: { userId: adminId, kind: 'ai-spend', text: "AI spending reached 80% of this month's limit.", link: '/admin' } })
     const kinds = async () => new Set((await app.db.notification.findMany({ select: { kind: true } })).map((n) => n.kind))
     expect([...(await kinds())]).toEqual(expect.arrayContaining([...RESET_REMOVES, 'ai-spend']))

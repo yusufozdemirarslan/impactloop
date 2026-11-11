@@ -188,7 +188,7 @@ describe('a quarter add (F8) and its briefing (C2, C5, A2)', () => {
   })
 
   it('says a newer briefing replaced an older quarter’s, listing nothing', async () => {
-    expect(await briefingOf(c.manager, '2026Q3')).toEqual({ quarterId: '2026Q3', label: 'Q3 2026', replaced: true, results: [], due: [], reviewQuestions: [], answerInLoopy: false, summary: null, kickoff: null, moved: [] })
+    expect(await briefingOf(c.manager, '2026Q3')).toEqual({ quarterId: '2026Q3', label: 'Q3 2026', replaced: true, results: [], due: [], reviewQuestions: [], answerInLoopy: false, summary: null, kickoff: null, moved: [], reminders: [] })
     expect((await c.manager.get('/api/ask/briefing?quarter=2027Q1')).status).toBe(400)
   })
 
@@ -218,7 +218,7 @@ describe('one-tap summary request (G5)', () => {
   it('is offered in an HR business partner’s briefing, makes a card that saves nothing until Confirm, and cannot be undone', async () => {
     expect((await briefingOf(c.hrbp)).summary).toEqual({ text: 'No leadership summary for Q4 2026 yet.', link: '/summary', request })
     const action = await card()
-    expect(action.preview).toEqual({ title: 'Leadership summary for Q4 2026', question: 'Request this leadership summary?', form: '/summary', rows: [{ label: 'Quarter', before: null, after: 'Q4 2026' }, expect.objectContaining({ label: 'Units', before: null })], notes: [SUMMARY_NOTE, ACTION_TEXT.noUndo] })
+    expect(action.preview).toEqual({ title: 'Leadership summary for Q4 2026', question: 'Request this leadership summary?', form: '/summary', rows: [{ label: 'Quarter', before: null, after: 'Q4 2026' }, expect.objectContaining({ label: 'Units', before: null })], notes: [SUMMARY_NOTE, ACTION_TEXT.noUndo], units: expect.any(Array) })
     expect(action.canUndo).toBe(false)
     expect(await drafts()).toEqual([])
     // The AI request is counted on the session's shared limits at Confirm (Q11b), once, with Ask's and the fill's.

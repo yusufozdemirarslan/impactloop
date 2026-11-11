@@ -232,10 +232,12 @@ export interface AnswerDto {
 
 /** P3: `of` is "Showing <cards> of <of>", counted with the Interventions page's own filters. */
 export interface AnswerLink {
-  kind: 'interventions' | 'team' | 'playbook'
+  /** 'rollout' (G6): one save's entries for several teams on Interventions, with `line` saying which save, built by code. */
+  kind: 'interventions' | 'team' | 'playbook' | 'rollout'
   text: string
   to: string
   of?: number
+  line?: string
 }
 
 export interface AnswerOption {
@@ -250,11 +252,18 @@ export interface PanelState {
 }
 
 export interface AnswerHandoff {
-  interventionId: string
-  teamId: string
-  panel: 'stop' | 'correct'
+  /** The entry and its team: none for a leadership summary's (G4). */
+  interventionId?: string
+  teamId?: string
+  /** An entry's Stop or Correct panel (P1); the asker's draft leadership summary (G4); Menu's Add an option with a waiting entry's fields (G7). */
+  panel: 'stop' | 'correct' | 'summary' | 'menu'
   /** Record check-ins first (when a stop would leave some overdue), then the panel itself, with its date in router state. */
-  links: { text: string; to: string; state?: PanelState }[]
+  links: { text: string; to: string; state?: PanelState | { summary: number } | MenuOptionState }[]
+}
+
+/** G7: Menu's Add an option opened with a waiting "Other" entry's name, focus item and intended outcome, in router state (UX-23). */
+export interface MenuOptionState {
+  option: { name: string; focusItem: string; outcome: string }
 }
 
 /** POST /api/ask with Accept: application/x-ndjson: progress lines, then done or error (S3). No model text is ever sent early. */
@@ -382,6 +391,12 @@ export interface BriefingDto {
   kickoff: KickoffDto | null
   /** E4: what moved between each entry's result just before the quarter arrived and its result now, in team-name order. */
   moved: MovedDto[]
+  /**
+   * G2, a manager's only: the app's reminders, in the same words for every team, each with its link: an intervention with
+   * overdue check-ins (Check-ins at its rows), and a full quarter after an annual survey's results, a team with nothing
+   * logged since it (the Log form with that team), never naming a type or a focus item.
+   */
+  reminders: { text: string; link: { text: string; to: string } }[]
 }
 
 /** E4: one entry whose result moved when the quarter arrived, each change one code-built sentence (shared/briefing.ts MOVED_TEXT). */
@@ -559,11 +574,15 @@ export interface ActionPreview {
   question: string
   /** The page where the same change can be made by hand, or null where no form exists (Q4a). */
   form: string | null
-  /** The Log form's fields kept out of `form`'s address, for its router state (F9, UX-23): a log card's start, owner, interval and "Other" name. */
-  formState?: LogFormState
+  /** The Log form's fields kept out of `form`'s address, for its router state (F9, UX-23): a log card's start, owner, interval and "Other" name; Menu's Add an option's (G7). */
+  formState?: LogFormState & Partial<MenuOptionState>
   /** `source`: where a field on a card made from the asker's words came from, set by code (I3). `entry`: the entry a team's row says it already runs (B5). */
   rows: { label: string; before: string | null; after: string | null; source?: FieldSource; entry?: string }[]
   notes: string[]
+  /** G4: the leadership summary a wording card changes, which Loopy sets beside the approved one before it. */
+  summary?: number
+  /** G4: a summary card's units, so it shows only to a role that requests summaries and still covers them (visibleTurn). */
+  units?: string[]
 }
 /**
  * Where a card's field came from (I3): the asker's words, the AI fill's reading of them, the menu option's default, the

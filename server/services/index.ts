@@ -27,6 +27,8 @@ export const NOTICE_ROLES = {
   flag: ['reviewer'],
   // A quarter's briefing in Loopy (C2, F8): Ask is theirs alone (CAN_ASK).
   briefing: ['hrbp', 'manager'],
+  // G2: the app's reminder about a team's overdue check-ins, to its managers only.
+  reminder: ['manager'],
 } as const satisfies Record<string, readonly Role[]>
 
 /** A kind of notice, as listed in NOTICE_ROLES. */

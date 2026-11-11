@@ -79,6 +79,11 @@ try {
       const r = await clients.hrbp.post(`/api/interventions/${setup.stop.interventionId}/stop`, {})
       if (r.status !== 200) throw new Error(`Setup could not stop ${setup.stop.interventionId}: ${r.text}`)
     }
+    // G4: a draft requested through the page's own route.
+    if (setup?.draft) {
+      const r = await clients.hrbp.post('/api/summaries', { quarterId: setup.draft.quarterId })
+      if (r.status !== 201) throw new Error(`Setup could not request the ${setup.draft.quarterId} summary: ${r.text}`)
+    }
   }
   if (questions.some((q) => q.setup)) await app.services.data.bump(app.db as never)
   // Each role's teams, to find a card outside the asker's scope.

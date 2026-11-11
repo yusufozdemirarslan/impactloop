@@ -26,6 +26,8 @@ export const BRIEFING_TEXT = {
   reached: 'Reached the earliest verdict date',
   unknown: 'Completion became unknown',
   due: (quarter: string) => `Came due with ${quarter}`,
+  /** G2: the app's reminders to a manager, in the briefing they ride in. */
+  reminders: 'Reminders',
   none: 'Nothing new on your teams with this quarter.',
   replaced: 'A newer briefing replaced this one.',
 }

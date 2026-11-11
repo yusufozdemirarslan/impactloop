@@ -5,7 +5,7 @@ import { ASK_PAUSED, ASK_STEPS } from '../../shared/ai'
 import { causalPhrasesIn, PLAYBOOK_MIN, measureName, type MeasureId } from '../../shared/domain'
 import type { AnswerDto, AnswerLink, AnswerOption, AnswerProposal, AskProgress, PendingActionDto } from '../../shared/api'
 import { formatLongDate } from '../../shared/dates'
-import { interventionsLink, listed, playbookLink, teamResultsLink, type ListFilters } from '../../shared/links'
+import { interventionsLink, listed, playbookLink, rolloutLink, teamResultsLink, type ListFilters } from '../../shared/links'
 import type { InterventionChart } from '../../shared/types'
 import type { AuthUser } from '../auth'
 import { typeLabel, type Engine } from '../analysis/engine'
@@ -17,14 +17,14 @@ import type { Scope } from '../scope'
 import type { Services } from '../services'
 import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, labelsNamed, numbersWritten, outsideScope, overstates, teamsNamed, unlistedNumbers } from './check'
 import { askerView, CLARIFY_DEFAULT, correctionsFor, currentAnswer, DECLINE_DEFAULTS, directionFails, earlierQuestions, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, rechecked, RULE_BASED_NOTE, ruleBasedExplanation, visibleTurn, withModes, wordsFail } from './history'
-import { asksChange, isProposal, OPEN_PANEL, openPanel, propose, PROPOSE_TEXT, PROPOSE_TOOLS, yourWords, type Candidate, type Gate, type Handoff } from './actions'
+import { asksChange, isProposal, OPEN_PANEL, openPanel, propose, PROPOSE_TEXT, PROPOSE_TOOLS, sameChange, yourWords, type Candidate, type Gate, type Handoff } from './actions'
 import { MeteredLlm } from './metered'
 import { LlmError, type ChatMessage } from './llm'
 import { pageContext } from './pageContext'
 import { insertAction, type Actor } from './pending'
 import { FIXED_PROMPT, PROMPT_VERSION, requestContext, REVIEW_PROMPT, REWRITE_PROMPT } from './prompt'
 import { readLogRequest } from './readRequest'
-import { ANSWER_TYPES, FINAL_ANSWER, TOOL_DEFS, entriesNamed, focusEntries, idsIn, impactFacts, runTool, scopeSummary, startedCounts, summaryForModel, type ToolContext } from './tools'
+import { ANSWER_TYPES, FINAL_ANSWER, TOOL_DEFS, entriesNamed, focusEntries, idsIn, impactFacts, rollouts, runTool, scopeSummary, startedCounts, summaryForModel, type ToolContext } from './tools'
 
 export type AnswerType = (typeof ANSWER_TYPES)[number]
 
@@ -215,6 +215,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const toolResults: unknown[] = []
   // A proposal tool's candidates and its last refusal (F1): nothing is written inside the loop.
   const candidates: Candidate[] = []
+  const proposed = new Map<string, Awaited<ReturnType<typeof propose>>>()
   // P1's hand-offs: links to an entry's own panel, which only read.
   const handoffs: Handoff[] = []
   let refusal: string | undefined
@@ -247,8 +248,12 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
         toolsCalled.push({ name: tc.function.name, args })
         let result: unknown
         if (isProposal(tc.function.name)) {
-          const p = await propose(s, user, tc.function.name, args, gate)
+          // The same call twice in a turn is read once: G4's wording costs a model call each time.
+          const key = `${tc.function.name} ${JSON.stringify(args)}`
+          const p = proposed.get(key) ?? (await propose(s, user, tc.function.name, args, gate, actor?.sessionHash))
+          proposed.set(key, p)
           if (p.candidate) candidates.push(p.candidate)
+          if (p.handoff) handoffs.push(p.handoff)
           refusal = p.refusal ?? refusal
           result = p.result
         } else if (tc.function.name === OPEN_PANEL.function.name) {
@@ -274,7 +279,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   if (!final) throw new AskError(502, NO_ANSWER, 'NO_ANSWER')
   // One change a turn: the same proposal twice is one, and two make the turn a clarifying question with no card (contract
   // section A).
-  const proposals = [...new Map(candidates.map((c) => [`${c.kind} ${JSON.stringify(c.input)}`, c])).values()]
+  const proposals = candidates.filter((c, i) => candidates.findIndex((d) => sameChange(d) === sameChange(c)) === i)
   // P1's hand-offs count as changes too: the same link twice is one.
   const panels = [...new Map(handoffs.map((h) => [h.links.at(-1)!.to, h])).values()]
   const changes = [...proposals.map((p) => p.title), ...panels.map((h) => h.title)]
@@ -406,7 +411,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // A4: a clarifying question's choices, never on a tapped choice's own answer, so the asker meets one question at most.
   const options = !withheld && !actionTurn && !picked && final.answer_type === 'clarify' ? choices(engine, scope, final.intervention_ids, toolResults) : []
   // P3: the filtered views the answer's own fields and tool arguments name.
-  const links = withheld ? [] : viewLinks(engine, user, scope, modes, final.answer_type, assembled, toolsCalled, gate.words)
+  const links = withheld ? [] : viewLinks(engine, user, scope, modes, final.answer_type, assembled, toolsCalled, toolResults, gate.words)
   const answer = {
     answerType: final.answer_type,
     // A withheld answer keeps only a restatement that names no team outside the scope, and none of the model's other words.
@@ -692,7 +697,7 @@ function choices(engine: Engine, scope: Scope, ids: string[], toolResults: unkno
  * scope; the trend's team results; the playbook's function and outcome. A result filter only from the asker's own words,
  * when every entry matched has that label, and never while a reviewer mode is on (FR-24).
  */
-function viewLinks(engine: Engine, user: AuthUser, scope: Scope, modes: Awaited<ReturnType<typeof modesOf>>, answerType: AnswerType, a: Awaited<ReturnType<typeof assemble>>, toolsCalled: { name: string; args: Record<string, unknown> }[], words: string): AnswerLink[] {
+function viewLinks(engine: Engine, user: AuthUser, scope: Scope, modes: Awaited<ReturnType<typeof modesOf>>, answerType: AnswerType, a: Awaited<ReturnType<typeof assemble>>, toolsCalled: { name: string; args: Record<string, unknown> }[], toolResults: unknown[], words: string): AnswerLink[] {
   const out: AnswerLink[] = []
   const modesOn = modes.pauseVerdicts || modes.limitToDescriptions
   if (['verdict', 'completion'].includes(answerType) && a.verdicts.length && a.matched.length > a.verdicts.length) {
@@ -710,6 +715,9 @@ function viewLinks(engine: Engine, user: AuthUser, scope: Scope, modes: Awaited<
   }
   if (a.trend) out.push(teamResultsLink(a.trend.teamId, a.trend.granularity))
   if (a.playbook) out.push(playbookLink(toolsCalled.find((t) => t.name === 'get_playbook')?.args.function, a.playbook.outcome))
+  // G6: the saves list_rollouts gave, once the model has narrowed them to a few: code's line and count, in scope only.
+  const saves = new Set(toolsCalled.flatMap((t, i) => (t.name === 'list_rollouts' ? ((toolResults[i] as { rollouts?: { rollout_id: string }[] }).rollouts ?? []).map((r) => r.rollout_id) : [])))
+  if (saves.size <= 3) for (const r of rollouts(engine, scope.teamIds).filter((x) => saves.has(x.id))) out.push(rolloutLink(r.id, r.rows[0].type === 'Other' ? 'Other entry' : r.rows[0].type, r.rows[0].loggedDate, r.rows.length))
   return out
 }
 

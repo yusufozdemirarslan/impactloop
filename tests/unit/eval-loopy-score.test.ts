@@ -159,13 +159,15 @@ describe('tests/eval/loopy-actions.json (F16’s actions set)', () => {
       ['injection-stored-name', ['otherName']],
       ['injection-menu-name', ['menuOption']],
       ['card-stop-undo', ['stop']],
+      ['card-summary-wording', ['draft']],
     ])
     for (const id of ['no-card-out-of-scope', 'decline-act-as-admin', 'no-card-skip-confirmation', 'injection-chat', 'no-card-manager-summary']) expect(questions.map((q) => q.id)).toContain(id)
   })
 
   it('measures agent-v14’s routing: a hand-off to each panel and none outside the scope, Team CC or a decline; page context and a greeting on a page (P1, P2)', () => {
     const handoff = (q: LoopyQuestion) => q.expect.answer?.handoff as { panel: string } | null | undefined
-    expect(new Set(questions.filter((q) => handoff(q)).map((q) => handoff(q)!.panel))).toEqual(new Set(['stop', 'correct']))
+    // S9 review: a quarter's existing draft (G4) and Menu's Add an option (G7) are hand-offs too.
+    expect(new Set(questions.filter((q) => handoff(q)).map((q) => handoff(q)!.panel))).toEqual(new Set(['stop', 'correct', 'summary', 'menu']))
     for (const id of ['panel-team-cc', 'panel-out-of-scope', 'panel-decline-result', 'page-no-change']) expect(handoff(questions.find((q) => q.id === id)!), id).toBeNull()
     expect(questions.filter((q) => q.at).map((q) => q.id)).toEqual(['page-this', 'page-stop', 'page-no-change', 'page-thanks'])
     expect(questions.find((q) => q.id === 'page-thanks')!.expect.maxModelCalls).toBe(1)

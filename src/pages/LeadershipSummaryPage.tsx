@@ -1,14 +1,15 @@
 // Leadership summary (FR-12). Every figure comes from the fixed rules on the server. HR business
 // partners request a draft, edit only its connecting wording (rechecked on save) and approve it,
 // which freezes it for leaders. Leaders read approved summaries only.
-import { Fragment, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { AlertCircle, CheckCircle2, Download, FilePlus2, PenLine, Printer } from 'lucide-react'
-import type { Confidence, SummariesDto, SummaryDto, VerdictLabel, Wording } from '../types'
+import type { Confidence, SummariesDto, SummaryDto, Wording } from '../types'
 import { outcomeDef, VERDICT_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { andList, formatChange, formatDate, pct, shortDay } from '../lib/format'
 import { useUnsavedChanges } from '../lib/unsaved'
-import { summaryVersion } from '../../shared/summaries'
+import { COUNT_LABEL, summaryVersion } from '../../shared/summaries'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, ButtonLink, Chip, Container, cx, Eyebrow, linkButtonClass, PageHeader, ScrollRegion, Select, useFocusHandoff, type ChipTone } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
@@ -23,13 +24,6 @@ const PARTS: Part[] = ['intro', 'results', 'caveats', 'closing']
 /** The server prefixes each wording problem with the part's name, for example "Intro: ...". */
 const partName = (p: Part) => `${p.charAt(0).toUpperCase()}${p.slice(1)}`
 const MAX_WORDS = 90
-
-const COUNT_LABEL: Record<VerdictLabel, string> = {
-  'Meaningful improvement': 'teams with a meaningful improvement',
-  'No meaningful change': 'teams with no meaningful change',
-  'Mixed result': 'teams with a mixed result',
-  Decline: 'teams with a decline',
-}
 
 const RECOMMENDATION_TONE: Record<string, ChipTone> = {
   'Consider expanding': 'brand',
@@ -60,7 +54,14 @@ export default function LeadershipSummaryPage() {
 function Summaries({ data, reload }: { data: SummariesDto; reload: () => void }) {
   const { user } = useAuth()
   const isHrbp = user.role === 'hrbp'
-  const [selectedId, setSelectedId] = useState<number | null>(null)
+  // G4: Loopy's Open the draft names the draft in router state, read once; one this list does not hold opens the newest, as ever.
+  const { state: linkState, pathname, key } = useLocation()
+  const navigate = useNavigate()
+  const opened = (linkState as { summary?: unknown } | null)?.summary
+  const [selectedId, setSelectedId] = useState<number | null>(() => data.summaries.find((x) => x.id === opened)?.id ?? null)
+  useEffect(() => {
+    if (opened !== undefined) void navigate(pathname, { replace: true, state: null, preventScrollReset: true })
+  }, [key])
   // The summary last chosen with the Summary select. Each summary draws its own view, the select with it, so the select of
   // the summary just chosen takes focus as it appears (A11Y-01).
   const [chosenId, setChosenId] = useState<number | null>(null)

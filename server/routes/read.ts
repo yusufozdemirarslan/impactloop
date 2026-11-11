@@ -65,7 +65,7 @@ export const refuse = (status: number, error: string, extra?: Omit<Refused['body
 /** What a dry run returns right before the first write: the values the write would change, as they stand and as it would leave them. */
 export type Planned = { ok: true; status: 200; body: null; plan: { before: Record<string, unknown>; after: Record<string, unknown> }; about?: PlanAbout }
 /** What a confirmation card needs to name: the record, the teams it touches and a code-built title. */
-export type PlanAbout = { target: string; teams: string[]; title: string; form?: string; notes?: string[] }
+export type PlanAbout = { target: string; teams: string[]; title: string; form?: string; notes?: string[]; units?: string[] }
 export const planned = (before: Record<string, unknown>, after: Record<string, unknown>, about?: PlanAbout): Planned => ({ ok: true, status: 200, body: null, plan: { before, after }, ...(about ? { about } : {}) })
 
 /**
@@ -144,7 +144,8 @@ export async function scopedIntervention(s: Services, user: AuthUser, id: string
  */
 async function visibleNotices(s: Services, user: AuthUser) {
   const all = await s.db.notification.findMany({ where: { userId: user.id, kind: { notIn: hiddenNoticeKinds(user.role) } }, orderBy: { id: 'desc' }, take: 300 })
-  const ivOf = (link: string | null) => /^\/interventions\/(IL-\d+)$/.exec(link ?? '')?.[1]
+  // An intervention's page, or its rows on Check-ins (a reminder, G2).
+  const ivOf = (link: string | null) => /^\/(?:interventions\/|check-ins\?intervention=)(IL-\d+)$/.exec(link ?? '')?.[1]
   // A review outcome links to the asker's conversation and, since R-16, names the reviewed turn. An account with one role
   // reads every outcome of its own questions (FR-22, FR-23); only the all-roles account (D35) acts in roles other than
   // the one it asked in.
@@ -166,10 +167,16 @@ async function visibleNotices(s: Services, user: AuthUser) {
   const corrections = await correctionsFor(s, turns)
   const earlier = earlierQuestions(turns)
   const visible = new Map(turns.map((q) => [q.id, !!view && visibleTurn(q.question, rechecked(currentAnswer(q, corrections), q.question, earlier.get(q.id)), view, earlier.get(q.id))]))
+  // G2: a reminder shows on the app date it was sent (until the next add), while its intervention has an overdue check-in.
+  const engine = all.some((n) => n.kind === 'reminder') ? await s.data.engine() : null
+  const due = (n: { kind: string; createdAt: Date }, id: string) => {
+    const iv = engine?.interventions.get(id)
+    return !!iv && n.createdAt.toISOString().slice(0, 10) === engine!.currentDate && interventionSummary(engine!, iv).overdue > 0
+  }
   return all
     .filter((n) => {
       const id = ivOf(n.link)
-      if (id) return scope.teamIds.has(teamOf.get(id) ?? '')
+      if (id) return scope.teamIds.has(teamOf.get(id) ?? '') && (n.kind !== 'reminder' || due(n, id))
       const ask = askOf(n)
       if (!ask) return true
       if (ask.turn !== null) return visible.get(ask.turn) === true

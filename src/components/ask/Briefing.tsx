@@ -89,7 +89,7 @@ export function Briefing({
   const results = d ? (showAll ? d.results : d.results.slice(0, LIMIT)) : []
   const tap = summary.tap.quarter === d?.quarterId ? summary.tap : IDLE
   const card = tap.action
-  const empty = !!d && !d.replaced && !d.results.length && !d.due.length && !d.summary && !d.kickoff && !d.moved.length && !card
+  const empty = !!d && !d.replaced && !d.results.length && !d.due.length && !d.summary && !d.kickoff && !d.moved.length && !d.reminders?.length && !card
   return (
     <section ref={ref} aria-labelledby={`${id}-title`} className={chat ? undefined : 'mb-8'}>
       <h2 id={`${id}-title`} className={chat ? 'mb-1 font-sans text-xs font-semibold text-muted' : 'mb-2 font-serif text-xl font-semibold leading-tight text-ink'}>
@@ -184,6 +184,20 @@ export function Briefing({
                   </TextLink>
                 </>
               )}
+            </div>
+          )}
+          {/* G2: the add's reminders, a manager's only, in the same words for every team, each with its own page. */}
+          {d.reminders?.length > 0 && (
+            <div>
+              <p className="text-xs font-semibold text-muted">{BRIEFING_TEXT.reminders}</p>
+              <ul className="mt-1 space-y-2">
+                {d.reminders.map((r) => (
+                  <li key={r.link.to} className="border-l-3 border-line px-3 py-1 text-sm leading-snug text-ink">
+                    <p>{r.text}</p>
+                    <TextLink to={r.link.to}>{r.link.text}</TextLink>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           {/* G5: the request makes a card, so nothing is written before its Confirm; the card stays once the summary exists.

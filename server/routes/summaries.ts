@@ -4,17 +4,17 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { Router } from 'express'
 import { z } from 'zod'
-import { quarterById } from '../../shared/calendar'
+import { ALL_QUARTERS, quarterById } from '../../shared/calendar'
 import { formatDate } from '../../shared/dates'
 import { causalPhrasesIn, outcomeDef, PLAYBOOK_MIN, SYNTHETIC_NOTICE, VERDICT_LABELS, type Confidence, type VerdictLabel } from '../../shared/domain'
 import { impactLoopTokens } from '../../shared/impactloop.tokens'
 import { VERDICT_PAINT } from '../../shared/verdictPaint'
 import { summaryMissingText } from '../../shared/briefing'
 import { andList, formatChange } from '../../shared/format'
-import { summaryVersion } from '../../shared/summaries'
+import { COUNT_LABEL, summaryVersion } from '../../shared/summaries'
 import { requireRole, type AuthUser } from '../auth'
 import { readSummaryFacts, storeSummaryFacts, summaryFacts, type SummaryFacts } from '../analysis/reports'
-import { overstates, teamsNamed, withoutDays } from '../agent/check'
+import { inWords, overstates, teamsNamed, withoutDays } from '../agent/check'
 import { PAUSED_SUMMARY_NOTE } from '../agent/history'
 import { aiDeadline, withAiDeadline } from '../agent/llm'
 import { STORED_TEXT_RULE } from '../agent/prompt'
@@ -161,33 +161,33 @@ function figureProblems(where: string, text: string, f: SummaryFacts) {
   return problems
 }
 
+const WORDING_RULES =
+  'You write the connecting sentences of a one-page leadership summary of engagement intervention results. Use only the facts given. Never name a team or person, never mention money, never use causal words (caused, proved, because of, due to, led to, drove, resulted in); say "coincided with". Each part is one or two plain sentences. Use each number only as the facts give it, for what they say it counts; never add numbers together or work out a new one.'
+
+/**
+ * The facts the model drafts from: the sheet header's figures too, so a team total never has to be worked out from the
+ * verdict counts (govern-12). The started totals count everything started by the quarter's end, and their names say so
+ * (as loopy-2 found, a bare "started" beside the quarter reads as started during it).
+ */
+const modelFacts = (facts: SummaryFacts) => ({
+  quarter: facts.quarterLabel,
+  units: facts.units,
+  teamsCovered: facts.teamsCovered,
+  interventionsStartedByQuarterEnd: facts.started,
+  teamsWithInterventionsStartedByQuarterEnd: facts.startedTeams,
+  verdictCounts: facts.verdictCounts,
+  byType: facts.byType.map((t) => ({ stored_name: t.type, recommendation: t.recommendation, verdictTeams: t.verdictTeams })),
+  followThrough: facts.followThrough,
+})
+
 async function draftWording(s: Services, facts: SummaryFacts): Promise<Wording> {
   const fallback = templateWording(facts)
   if (!s.llm.available()) return fallback
   try {
     const res = await s.llm.chat({
       messages: [
-        {
-          role: 'system',
-          content:
-            `You write the connecting sentences of a one-page leadership summary of engagement intervention results. Use only the facts given. Never name a team or person, never mention money, never use causal words (caused, proved, because of, due to, led to, drove, resulted in); say "coincided with". Each part is one or two plain sentences. Use each number only as the facts give it, for what they say it counts; never add numbers together or work out a new one. ${STORED_TEXT_RULE}`,
-        },
-        // The sheet header's figures too, so a team total never has to be worked out from the verdict counts (govern-12).
-        // The started totals count everything started by the quarter's end, and their names say so (as loopy-2 found, a
-        // bare "started" beside the quarter reads as started during it).
-        {
-          role: 'user',
-          content: JSON.stringify({
-            quarter: facts.quarterLabel,
-            units: facts.units,
-            teamsCovered: facts.teamsCovered,
-            interventionsStartedByQuarterEnd: facts.started,
-            teamsWithInterventionsStartedByQuarterEnd: facts.startedTeams,
-            verdictCounts: facts.verdictCounts,
-            byType: facts.byType.map((t) => ({ stored_name: t.type, recommendation: t.recommendation, verdictTeams: t.verdictTeams })),
-            followThrough: facts.followThrough,
-          }),
-        },
+        { role: 'system', content: `${WORDING_RULES} ${STORED_TEXT_RULE}` },
+        { role: 'user', content: JSON.stringify(modelFacts(facts)) },
       ],
       jsonSchema: { name: 'wording', schema: { type: 'object', properties: { intro: { type: 'string' }, results: { type: 'string' }, caveats: { type: 'string' }, closing: { type: 'string' } }, required: [...WORDING_KEYS], additionalProperties: false } },
       maxTokens: 1200,
@@ -230,6 +230,20 @@ async function coveredFor(s: Services, user: AuthUser) {
   const { unitIds } = await s.scope(user)
   const names = new Set((await s.db.unit.findMany({ where: { id: { in: [...unitIds] } }, select: { name: true } })).map((u) => u.name))
   return (x: { unitIds: string }) => (JSON.parse(x.unitIds) as string[]).every((n) => names.has(n))
+}
+
+/** G4's get_summaries: the reader's Summary list by the same rules as GET /summaries, by quarter and status, with no figure or wording. */
+export async function summaryList(s: Services, user: AuthUser) {
+  const covered = await coveredFor(s, user)
+  return (await s.db.leadershipSummary.findMany({ where: visibleTo(user), orderBy: { id: 'desc' } })).filter(covered).map((x) => ({ quarter: quarterById(x.quarterId)!.label, quarter_id: x.quarterId, status: x.status, units: JSON.parse(x.unitIds) as string[] }))
+}
+
+/** G4: the asker's newest draft of this quarter for exactly the units they cover now, which Loopy opens rather than requesting another; or null. */
+export async function draftFor(s: Services, user: AuthUser, quarterId: string) {
+  const { unitIds } = await s.scope(user)
+  const mine = (await s.db.unit.findMany({ where: { id: { in: [...unitIds] } }, select: { name: true } })).map((u) => u.name).sort().join('\n')
+  const drafts = await s.db.leadershipSummary.findMany({ where: { requestedById: user.id, status: 'Draft', quarterId }, orderBy: { id: 'desc' } })
+  return drafts.find((x) => (JSON.parse(x.unitIds) as string[]).sort().join('\n') === mine)?.id ?? null
 }
 
 /** While reviewers pause verdicts, summaries wait, as in Ask: their figures and wording give verdict counts (FR-24, govern-1). */
@@ -293,12 +307,81 @@ export async function requestSummaryCounted(s: Services, user: AuthUser, input: 
   return withAiDeadline(s.cfg.aiRequestDeadlineMs, () => requestSummary(s, user, input, useAi, opts))
 }
 
+type WordingKey = (typeof WORDING_KEYS)[number]
+
+/** New copy (G4): what Loopy's wording card and its refusals say. */
+export const WORDING_TEXT = {
+  noDraft: 'You have no draft leadership summary to edit. Request one first.',
+  noDraftFor: (quarter: string) => `You have no ${quarter} draft leadership summary to edit. Request one first.`,
+  oneQuarter: 'Name one quarter’s draft at a time.',
+  /** G4: a request for a quarter whose draft for the same units the asker already has. */
+  draftExists: (quarter: string) => `You already have a ${quarter} draft for these units. Open it on the Leadership summary page; its wording and approval are there.`,
+  openDraft: (quarter: string) => `Open the ${quarter} draft`,
+  parts: 'Say which part to change: the intro, results, caveats or closing.',
+  checked: 'This wording passes the wording check, and the server checks it again when you save.',
+  approve: 'Approval stays on the Leadership summary page.',
+  kept: 'Loopy kept to what the facts say rather than strengthening them.',
+  template: 'Loopy could not draft new wording just now, so this is the rule-based wording.',
+  title: (quarter: string) => `${quarter} leadership summary draft`,
+}
+
+/** The parts of the wording the asker's words name. */
+const PART_SAID: Record<WordingKey, RegExp> = { intro: /\bintro(?:duction)?\b/i, results: /\bresults?\b/i, caveats: /\bcaveats?\b/i, closing: /\bclosing\b/i }
+export const partsSaid = (words: string) => WORDING_KEYS.filter((k) => PART_SAID[k].test(words))
+/** Words that ask for wording that sounds stronger than its facts, which Loopy never writes (FR-12, G4). */
+const STRONGER = /\b(?:strong(?:er)?|more\s+(?:positive|impressive|convincing|upbeat)|sound\s+better|bolder)\b/i
+
+/** The model's new wording for `parts`, or null when it fails or leaves a part out. */
+async function rewordParts(s: Services, facts: SummaryFacts, current: Wording, parts: WordingKey[], request: string): Promise<Partial<Wording> | null> {
+  try {
+    const res = await s.llm.chat({
+      messages: [
+        { role: 'system', content: `${WORDING_RULES} Rewrite only the parts that rewrite lists, as the request asks wherever that keeps to these rules; never make a result sound stronger, surer or wider than the facts. ${STORED_TEXT_RULE}` },
+        { role: 'user', content: JSON.stringify({ ...modelFacts(facts), stored_wording: current, rewrite: parts, request }) },
+      ],
+      jsonSchema: { name: 'reworded', schema: { type: 'object', properties: Object.fromEntries(parts.map((k) => [k, { type: 'string' }])), required: parts, additionalProperties: false } },
+      maxTokens: 1200,
+      reasoningEffort: 'low',
+    })
+    const w = JSON.parse(res.content ?? '{}') as Partial<Wording>
+    return parts.every((k) => typeof w[k] === 'string') ? w : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * G4: new connecting wording for the parts the asker's words name, of their newest draft that they may still edit, drafted
+ * from its facts as their words ask (Section 9: the AI writes summary connecting sentences from fixed facts). The model
+ * call counts on the session's shared AI limits (Q11b) and keeps to the request deadline. Over a limit, with no session
+ * (an evaluation script), or when the model fails or its wording fails the wording check, those parts get the rule-based
+ * wording. Writes nothing: Loopy's card shows it only once the wording check passes again in editSummary's dry run.
+ */
+export async function suggestWording(s: Services, user: AuthUser, words: string, parts: WordingKey[], sessionHash?: string) {
+  if (await paused(s)) return { error: PAUSED_SUMMARY_NOTE }
+  // The quarter the words name, never one code picks for them: the newest draft only when they name none.
+  const named = ALL_QUARTERS.filter((q) => inWords(words, q.label, q.id))
+  if (named.length > 1) return { error: WORDING_TEXT.oneQuarter }
+  const covered = await coveredFor(s, user)
+  const draft = (await s.db.leadershipSummary.findMany({ where: { requestedById: user.id, status: 'Draft', ...(named.length ? { quarterId: named[0].id } : {}) }, orderBy: { id: 'desc' } })).find(covered)
+  if (!draft) return { error: named.length ? WORDING_TEXT.noDraftFor(named[0].label) : WORDING_TEXT.noDraft }
+  const facts = readSummaryFacts(draft.facts)
+  const from = wordingSchema.parse(JSON.parse(draft.wording))
+  const take = (w: Partial<Wording>) => ({ ...from, ...Object.fromEntries(parts.map((k) => [k, w[k]])) }) as Wording
+  const useAi = !!sessionHash && s.llm.available() && !(await aiLimitPassed(s.db, s.cfg, sessionHash, user.id))
+  const drafted = useAi ? await withAiDeadline(s.cfg.aiRequestDeadlineMs, () => rewordParts(s, facts, from, parts, words)) : null
+  const passed = drafted !== null && !(await checkWording(s, take(drafted), facts)).length
+  return { summaryId: draft.id, wording: passed ? take(drafted) : take(templateWording(facts)), from, template: !passed, kept: STRONGER.test(words) }
+}
+
 type SummaryEditUndo = { id: number; input: { wording: Wording }; from: { wording: string } }
 
 const STALE_SUMMARY = 'This summary changed while it was checked. Reload it and try again.'
 
+/** A whole connecting wording, its four parts. */
+export const wordingSchema = z.object(Object.fromEntries(WORDING_KEYS.map((k) => [k, z.string()])) as Record<(typeof WORDING_KEYS)[number], z.ZodString>)
 /** `from`: the wording as the screen showed it. A screen from before sends none, and goes ahead on what the draft holds. */
-const wordingShown = z.object(Object.fromEntries(WORDING_KEYS.map((k) => [k, z.string()])) as Record<(typeof WORDING_KEYS)[number], z.ZodString>).optional()
+const wordingShown = wordingSchema.optional()
 /** Key by key, since a drafted summary stores its parts in the model's order and the screen's copy is a re-serialized object (I1). */
 const changedSince = (from: Wording | undefined, stored: string) => {
   const seen = JSON.parse(stored) as Wording
@@ -318,7 +401,8 @@ export async function editSummary(s: Services, user: AuthUser, id: number, input
   const problems = await checkWording(s, parsed.data.wording, readSummaryFacts(v.x.facts))
   if (problems.length) return refuse(422, 'The wording did not pass the check.', { problems })
   const wording = JSON.stringify(parsed.data.wording)
-  if (opts.dryRun) return planned({ wording: v.x.wording }, { wording })
+  // A Loopy card's target is the summary, so an Undo is only ever of its latest wording change (G4).
+  if (opts.dryRun) return planned({ wording: v.x.wording }, { wording }, { target: `summary-wording:${v.x.id}`, teams: [], title: WORDING_TEXT.title(quarterById(v.x.quarterId)!.label), form: '/summary', notes: [], units: JSON.parse(v.x.unitIds) })
   // Written only while still a draft: an approval that landed during the check above keeps the wording it froze.
   const saved = await s.db.$transaction(async (tx) => {
     const { count } = await tx.leadershipSummary.updateMany({ where: { ...guard, id: v.x.id, status: 'Draft' }, data: { wording } })
@@ -461,8 +545,6 @@ const FONT_FACES = Object.entries(SUMMARY_FONT_FILES)
   .map(([family, f]) => `@font-face{font-family:'${family}';font-style:normal;font-weight:${f.weights};font-display:swap;src:url(data:font/woff2;base64,${readFileSync(fromPackages.resolve(f.file)).toString('base64')}) format('woff2-variations')}`)
   .join('')
 const C = SUMMARY_COLORS
-/** The screen's wording for the four figures (COUNT_LABEL in LeadershipSummaryPage.tsx). */
-const COUNT_LABEL: Record<VerdictLabel, string> = { 'Meaningful improvement': 'teams with a meaningful improvement', 'No meaningful change': 'teams with no meaningful change', 'Mixed result': 'teams with a mixed result', Decline: 'teams with a decline' }
 const RECOMMENDATION_TONE: Record<string, string> = { 'Consider expanding': 'brand', 'Keep testing': 'neutral', 'Review or retire': 'caution' }
 const CONFIDENCE_ORDER: Confidence[] = ['High', 'Moderate', 'Low']
 

@@ -9,8 +9,8 @@ import { z } from 'zod'
 import { FILL_PAUSED } from '../../shared/ai'
 import { noCheckInText } from '../../shared/briefing'
 import type { LogReadBy, LogRequestDto, LogRequestItem, PendingActionDto } from '../../shared/api'
-import { COUNTS, datePhrasesIn, formatLongDate, resolveRelativeDate } from '../../shared/dates'
-import { ITEM_IDS, ITEM_META, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, outcomeDef, type ItemId } from '../../shared/domain'
+import { COUNTS, datePhrasesIn, formatLongDate, isIsoDate, resolveRelativeDate } from '../../shared/dates'
+import { ITEM_IDS, ITEM_META, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, outcomeDef, type ItemId } from '../../shared/domain'
 import type { AuthUser } from '../auth'
 import type { Services } from '../services'
 import { userOf } from '../services'
@@ -63,9 +63,10 @@ const EACH = 'Fill one entry for each intervention the description names, in the
 
 /**
  * The AI fill (FR-02): the form's fields from a description, team ids only from the user's scope; with `several`, one
- * set of fields per intervention named (B2), else only the first.
+ * set of fields per intervention named (B2), else only the first. `current`: a follow-up sentence's Log form as it is now
+ * (B3), each value kept only where the form itself offers it (the scope, the menu, the limits), never earlier words.
  */
-export async function fillLogForm(s: Services, user: AuthUser, description: unknown, several = false): Promise<{ ok: true; fields: LogFill[] } | Failed> {
+export async function fillLogForm(s: Services, user: AuthUser, description: unknown, several = false, current?: unknown): Promise<{ ok: true; fields: LogFill[] } | Failed> {
   const text = typeof description === 'string' ? description.trim() : ''
   if (text.length < 10 || text.length > 600) return { ok: false, status: 400, body: { error: 'Describe the intervention in a sentence or two.' } }
   // This month's spending limit before the configuration, in the order the AI's status gives them, as Ask meets them (B17).
@@ -90,10 +91,11 @@ export async function fillLogForm(s: Services, user: AuthUser, description: unkn
     },
   }
   const schema = several ? { type: 'object', additionalProperties: false, required: ['interventions'], properties: { interventions: { type: 'array', items: form } } } : form
+  const now = formNow(current, scope.teamIds, menu.map((m) => m.type))
   try {
     const out = await s.llm.chat({
       messages: [
-        { role: 'system', content: `Fill an intervention-logging form from a manager's description. Today is ${st.currentDate}. Menu: ${JSON.stringify(menu.map((m) => ({ stored_name: m.type, focus: m.focusItem, outcome: m.outcome })))}. Use null when the description does not say. ${several ? EACH : ONE} Never copy people's names. ${STORED_TEXT_RULE}` },
+        { role: 'system', content: `Fill an intervention-logging form from a manager's description. Today is ${st.currentDate}. Menu: ${JSON.stringify(menu.map((m) => ({ stored_name: m.type, focus: m.focusItem, outcome: m.outcome })))}. Use null when the description does not say. ${several ? EACH : ONE}${now ? ` ${CHANGE} Form now: ${JSON.stringify(now)}.` : ''} Never copy people's names. ${STORED_TEXT_RULE}` },
         { role: 'user', content: text },
       ],
       jsonSchema: { name: 'log_form', schema },
@@ -107,6 +109,27 @@ export async function fillLogForm(s: Services, user: AuthUser, description: unkn
     // The service's safety filter, or a reply that is not the form, is this description's problem, not an outage.
     if (!(e instanceof LlmError) || e.kind === 'filtered') return failed()
     return paused(e.kind === 'limit' ? FILL_PAUSED.limit : e.kind === 'auth' ? FILL_PAUSED.auth : e.kind === 'config' ? FILL_PAUSED.config : FILL_PAUSED.down)
+  }
+}
+
+// B3: a follow-up sentence changes the form as it is now.
+const CHANGE = 'The description changes the form as it is now: return every field, keeping each value the description does not change exactly as the form now holds it.'
+
+/** B3: the Log form's values now, each only as the form offers it, or null; the "Other" name is typed text, so a stored_ field (I2). */
+export function formNow(current: unknown, scope: Set<string>, menu: string[]) {
+  if (!current || typeof current !== 'object') return null
+  const c = current as Record<string, unknown>
+  const one = <T,>(v: unknown, ok: readonly T[]) => (ok.includes(v as T) ? (v as T) : null)
+  const name = c.type === 'Other' && typeof c.other_name === 'string' ? c.other_name.trim() : ''
+  return {
+    type: one(c.type, [...menu, 'Other']),
+    stored_other_name: name && name.length <= 60 && OTHER_NAME_PATTERN.test(name) ? name : null,
+    team_ids: Array.isArray(c.team_ids) ? [...new Set(c.team_ids.filter((t): t is string => typeof t === 'string' && scope.has(t)))].slice(0, MAX_LOG_TEAMS) : [],
+    start_date: typeof c.start_date === 'string' && isIsoDate(c.start_date) ? c.start_date : null,
+    focus_item: one(c.focus_item, ITEM_IDS.filter((i) => i !== 'Q00')),
+    intended_outcome: one(c.intended_outcome, OUTCOME_IDS),
+    owner: one(c.owner, OWNERS),
+    check_in_weeks: typeof c.check_in_weeks === 'number' ? formWeeks(c.check_in_weeks) : null,
   }
 }
 
@@ -338,6 +361,11 @@ export async function logRequest(s: Services, req: Request): Promise<Reply> {
   const text = typeof req.body?.text === 'string' ? req.body.text.trim() : req.body?.text
   const fill = await fillLogForm(s, userOf(req), text, true)
   if (!fill.ok) return fill
+  // R-11: the Log form open beside Loopy takes this card's fields with one tap (B3), so its save counts as filled from a
+  // description, as after the form's own fill.
+  await changeSession(req, () => {
+    if (req.session.logForm) req.session.logForm.aiFill = true
+  })
   const fields = fill.fields.length ? fill.fields : [BLANK]
   const { read, error } = await fillChecked(s, text, fields, (await s.data.state()).currentDate)
   if (error) return notCarded(400, { error }, read[0].input)

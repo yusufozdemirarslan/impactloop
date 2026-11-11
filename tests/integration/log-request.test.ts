@@ -24,8 +24,10 @@ const llm = new FakeLlm(async (req) => {
   if (req.jsonSchema?.name !== 'log_form') throw new Error('A logging request calls the fill only.')
   if (fill instanceof Error) throw fill
   if (typeof fill === 'string') return reply([], fill)
-  // Loopy's fill answers one set of fields per intervention (B2).
-  return reply([], JSON.stringify({ interventions: [fill].flat().map((f) => ({ ...BLANK, ...f })) }))
+  // Loopy's fill answers one set of fields per intervention (B2); the Log form's, one set (FR-02, B3).
+  const all = [fill].flat().map((f) => ({ ...BLANK, ...f }))
+  const several = !!(req.jsonSchema.schema.properties as Record<string, unknown>).interventions
+  return reply([], JSON.stringify(several ? { interventions: all } : all[0]))
 })
 
 let app: Awaited<ReturnType<typeof startApp>>
@@ -724,5 +726,40 @@ describe('duplicateTeams (B5)', () => {
     const as = async (email: string, role: 'hrbp' | 'manager') => (await loadAuthUser(app.db, (await app.db.user.findUniqueOrThrow({ where: { email } })).id, role))!
     expect((await duplicateTeams(app.services, await as(EMAIL.hrbp, 'hrbp'), plan)).map((d) => d.teamId)).toEqual(['K'])
     expect(await duplicateTeams(app.services, await as(EMAIL.manager, 'manager'), plan)).toEqual([])
+  })
+})
+
+// B3: the Log form beside Loopy, filled from a card the fill read, then changed by a sentence typed in Loopy.
+describe('the Log form beside Loopy (B3)', () => {
+  it('a card the fill read counts the Log form’s save as filled from a description (R-11)', async () => {
+    const sam = await app.as(EMAIL.manager)
+    expect((await sam.post('/api/events', { event: 'log_form_opened', device: 'desktop' })).status).toBe(204)
+    fill = { ...WORKLOAD, start_date: '2026-11-30' }
+    const r = await send(sam, 'Team G starts workload rebalancing on November 30 as agreed.')
+    expect(r.status, r.text).toBe(201)
+    expect(r.json.readBy).toBe('fill')
+    // The page's own Save, with the card's fields put in the form.
+    const saved = await sam.post('/api/interventions', { teamIds: ['G'], type: 'Workload rebalancing', focusItem: 'Q03', outcome: 'turnover', startDate: '2026-11-30', owner: 'Manager', checkInWeeks: 4 })
+    expect(saved.status, saved.text).toBe(201)
+    try {
+      const metric = await app.db.auditLog.findFirstOrThrow({ where: { action: 'log_saved' }, orderBy: { id: 'desc' } })
+      expect(JSON.parse(metric.detail!)).toMatchObject({ aiFillUsed: true, source: 'ai-fill' })
+    } finally {
+      await sam.post('/api/interventions/remove', { ids: saved.json.created.map((c: { id: string }) => c.id) })
+    }
+  })
+
+  it('a follow-up sentence goes to the no-store fill with the form’s current values only, each kept only as the form offers it', async () => {
+    fill = { ...WORKLOAD, start_date: '2026-11-02', focus_item: 'Q03', intended_outcome: 'turnover', owner: 'Manager', check_in_weeks: 4 }
+    const sentence = 'Make it every four weeks for the team, as discussed.'
+    const current = { type: 'Workload rebalancing', other_name: 'Somebody', team_ids: ['G', 'MM', 'G'], start_date: '2026-11-02', focus_item: 'Q03', intended_outcome: 'turnover', owner: 'Manager', check_in_weeks: 3, extra: 'ignored' }
+    const r = await manager.post('/api/interventions/parse', { description: sentence, current })
+    expect(r.status, r.text).toBe(200)
+    expect(r.json.fields).toMatchObject({ type: 'Workload rebalancing', team_ids: ['G'], check_in_weeks: 4 })
+    const system = llm.calls.at(-1)!.messages[0].content!
+    // Team MM is outside the manager's teams; the name goes only with an "Other" entry; nothing else of what was sent.
+    expect(JSON.parse(/Form now: (\{.*?\})\./.exec(system)![1])).toEqual({ type: 'Workload rebalancing', stored_other_name: null, team_ids: ['G'], start_date: '2026-11-02', focus_item: 'Q03', intended_outcome: 'turnover', owner: 'Manager', check_in_weeks: 3 })
+    expect(llm.calls.at(-1)!.messages.at(-1)!.content).toBe(sentence)
+    expect(await tablesHolding('as discussed')).toEqual([])
   })
 })

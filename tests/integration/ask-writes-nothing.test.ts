@@ -15,17 +15,22 @@ const ARGS: Record<string, Record<string, unknown>> = {
   get_playbook: { outcome: 'all', function: 'all' },
   get_leadership_summary: { quarter: null },
   search_library: { query: 'recognition' },
+  get_summaries: {},
+  list_rollouts: { intervention_type: null, logged_date: null },
   propose_check_in: { intervention_id: 'IL-1050', response: 'Done as planned' },
   propose_summary_request: { quarter_id: '2026Q3' },
   propose_categorize: { intervention_id: 'IL-0995', category: 'Coaching' },
   propose_correction: { intervention_id: 'IL-1050', whole_log: false, start_date: null, check_in_weeks: null, owner: 'Team member', other_name: null },
   propose_resume: { intervention_id: 'IL-1050' },
+  propose_summary_wording: { parts: ['intro'] },
+  propose_reminder_resend: { team_ids: [] },
+  propose_menu_option: { intervention_id: 'IL-0995', description: 'Pairs meet weekly', definition_of_done: 'Every pair met four times' },
   // P1: the hand-off reads its entry's panel rules and changes nothing.
   open_panel: { intervention_id: 'IL-1050', panel: 'stop' },
 }
 const TOOLS = ROUND_TOOLS.filter((t) => t.function.name !== 'final_answer')
 // The asker's words ask for every change, so each proposal tool runs its dry run, not only the gate.
-const QUESTION = 'Record IL-1050 as done as planned, categorize IL-0995 as Coaching, request the leadership summary for Q3 2026, correct IL-1050 as owned by a team member, undo the stop on IL-1050, and how is IL-1042 going?'
+const QUESTION = 'Record IL-1050 as done as planned, categorize IL-0995 as Coaching, request the leadership summary for Q3 2026, correct IL-1050 as owned by a team member, undo the stop on IL-1050, make the intro of my summary draft one sentence, remind the managers about the overdue check-ins on Team G, make IL-0995 a menu option where pairs meet weekly and done when every pair met four times, and how is IL-1042 going?'
 
 const called: string[] = []
 /** Every row written to the database, counted the moment the tools have run. */
@@ -46,6 +51,8 @@ beforeAll(async () => {
   app = await startApp({ llm })
   clients.hrbp = await app.as(EMAIL.hrbp)
   clients.manager = await app.as(EMAIL.manager)
+  // A draft, so the wording tool (S9, G4) runs its dry run too.
+  expect((await clients.hrbp.post('/api/summaries', { quarterId: '2026Q3' })).status).toBe(201)
 })
 afterAll(async () => app?.close())
 

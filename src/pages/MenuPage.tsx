@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { AlertCircle, CheckCircle2, Loader2, Plus } from 'lucide-react'
 import { measureName, type MenuDto } from '../types'
+import type { MenuOptionState } from '../../shared/api'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatShortDate } from '../lib/format'
 import { useUnsavedChanges } from '../lib/unsaved'
@@ -50,6 +51,13 @@ function Alert({ children }: { children: ReactNode }) {
   )
 }
 
+/**
+ * G7: Loopy's "Make this a menu option" on a waiting "Other" entry: its name, focus item and intended outcome, in router
+ * state (UX-23). The page reads it once and opens Add an option with them; the person writes what the team does and the
+ * definition of done, and the form's own Add option saves, with every check of a typed option.
+ */
+export type MenuLinkState = MenuOptionState
+
 export default function MenuPage() {
   const { user, reloadMeta } = useAuth()
   const toast = useToast()
@@ -60,6 +68,29 @@ export default function MenuPage() {
   // Add option hides while its form is open, whose Name takes focus; Add option gets it back on Cancel or once the option
   // is added.
   useFocusHandoff(adding, { onClose: addButton })
+  // A link bringing an option opens the form afresh with it, once the blocker has asked about unsaved input (unsaved.tsx);
+  // the page's own clearing of that state leaves the form as it is.
+  const { key, state: linkState, pathname, search } = useLocation()
+  const navigate = useNavigate()
+  const [seen, setSeen] = useState<string | null>(null)
+  const [prefill, setPrefill] = useState<{ key: string; option?: MenuLinkState['option'] }>({ key })
+  if (key !== seen) {
+    setSeen(key)
+    const option = (linkState as Partial<MenuLinkState> | null)?.option
+    if (option && typeof option === 'object') {
+      setPrefill({ key, option })
+      setAdding(true)
+    }
+  }
+  // Read once: Back, Forward and a reload find the menu as it is.
+  useEffect(() => {
+    if (linkState != null) void navigate({ pathname, search }, { replace: true, state: null, preventScrollReset: true })
+  }, [key])
+  // The next Add option starts empty.
+  const closeForm = () => {
+    setAdding(false)
+    setPrefill((p) => ({ key: p.key }))
+  }
 
   // Menu changes also refresh the metadata the logging form reads its options from.
   const menuChanged = (message: string) => {
@@ -95,11 +126,13 @@ export default function MenuPage() {
                   <CardHeader title="Add an option" />
                   <div className="p-5 sm:p-6">
                     <OptionForm
+                      key={prefill.key}
                       taken={data.menu.map((m) => m.type)}
+                      prefill={prefill.option}
                       autoFocus
-                      onCancel={() => setAdding(false)}
+                      onCancel={closeForm}
                       onSaved={(message) => {
-                        setAdding(false)
+                        closeForm()
                         menuChanged(message)
                       }}
                     />
@@ -284,6 +317,9 @@ function Options({ menu, canEdit, onChanged, onStale, onAdd }: { menu: Option[];
 
 /** The message for an edit that changes nothing (UX-06), as the risk editor and Correct say it. */
 const NOTHING_TO_SAVE = 'Nothing to save yet: change at least one field.'
+/** G7: what an option made from a waiting "Other" entry starts with, and what adding it means (FR-01, D25). */
+const OPTION_FROM_ENTRY =
+  'The name, focus item and intended outcome are copied from the “Other” entry. Write what the team does and the definition of done. Once added, every team’s Log form offers it, and its name can never change.'
 /** The fields an edit can change. */
 const EDITABLE = ['description', 'definitionOfDone', 'focusItem', 'outcome'] as const
 
@@ -293,6 +329,7 @@ const EDITABLE = ['description', 'definitionOfDone', 'focusItem', 'outcome'] as 
  */
 function OptionForm({
   option,
+  prefill,
   taken = [],
   autoFocus = false,
   onCancel,
@@ -300,6 +337,8 @@ function OptionForm({
   onStale,
 }: {
   option?: Option
+  /** G7: a waiting "Other" entry's name, focus item and intended outcome for a new option; a value the form does not offer is left out. */
+  prefill?: MenuLinkState['option']
   taken?: string[]
   autoFocus?: boolean
   onCancel: () => void
@@ -310,16 +349,23 @@ function OptionForm({
   // The option as the form opened it. An edit is compared with it, and saved only while the option still holds it, so an
   // edit from a stale tab never overwrites a change saved meanwhile (B08, as categorizing does, UX-11).
   const [opened] = useState(option)
-  const [type, setType] = useState('')
+  const [start] = useState(() => ({
+    type: typeof prefill?.name === 'string' ? prefill.name.trim().slice(0, 60) : '',
+    description: '',
+    definitionOfDone: '',
+    focusItem: meta.items.some((i) => i.id !== 'Q00' && i.id === prefill?.focusItem) ? prefill!.focusItem : '',
+    outcome: meta.outcomes.some((o) => o.id === prefill?.outcome) ? prefill!.outcome : '',
+  }))
+  const [type, setType] = useState(start.type)
   const [description, setDescription] = useState(opened?.description ?? '')
   const [definitionOfDone, setDefinitionOfDone] = useState(opened?.definitionOfDone ?? '')
-  const [focusItem, setFocusItem] = useState<string>(opened?.focusItem ?? '')
-  const [outcome, setOutcome] = useState(opened?.outcome ?? '')
+  const [focusItem, setFocusItem] = useState<string>(opened?.focusItem ?? start.focusItem)
+  const [outcome, setOutcome] = useState(opened?.outcome ?? start.outcome)
   const fields = { description: description.trim(), definitionOfDone: definitionOfDone.trim(), focusItem, outcome }
   const changed = opened ? EDITABLE.filter((k) => fields[k] !== opened[k]) : []
-  // A field changed from what the form opened with (an option's own values, or empty) asks before the page changes, until
-  // the option is saved (UX-03).
-  useUnsavedChanges(type.trim() !== '' || (opened ? changed.length > 0 : EDITABLE.some((k) => fields[k] !== '')))
+  // A field changed from what the form opened with (an option's own values, or empty, or an entry's) asks before the page
+  // changes, until the option is saved (UX-03).
+  useUnsavedChanges(opened ? changed.length > 0 : type.trim() !== start.type || EDITABLE.some((k) => fields[k] !== start[k]))
   // Once Save changes has been pressed, an edit that changes nothing says so, checked again as the form changes (UX-06,
   // B23), as the library and risk editors do.
   const [checked, setChecked] = useState(false)
@@ -406,6 +452,11 @@ function OptionForm({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
+      {prefill && (
+        <p id={`${id}-copied`} className="max-w-xl text-pretty text-sm text-ink-soft">
+          {OPTION_FROM_ENTRY}
+        </p>
+      )}
       {!opened && (
         <div className="max-w-md">
           <label className="block">
@@ -417,7 +468,7 @@ function OptionForm({
               maxLength={60}
               autoComplete="off"
               placeholder="For example: Peer feedback circles"
-              autoFocus={autoFocus}
+              autoFocus={autoFocus && !prefill}
               className={cx(control, 'h-11 sm:h-10')}
               {...invalidProps(id, 'name', messageAt('name'))}
             />
@@ -430,14 +481,16 @@ function OptionForm({
         <div>
           <label className="block">
             <span className={labelCls}>What the team does</span>
-            {/* An edited option keeps its name, so this is its first field. */}
+            {/* An edited option keeps its name, so this is its first field; an entry's option starts here too, the first
+                field the person writes. */}
             <textarea
               ref={controls.description}
               rows={3}
               maxLength={300}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              autoFocus={autoFocus && !!opened}
+              autoFocus={autoFocus && (!!opened || !!prefill)}
+              aria-describedby={prefill ? `${id}-copied` : undefined}
               className={cx(control, 'py-2')}
               {...invalidProps(id, 'description', messageAt('description'))}
             />

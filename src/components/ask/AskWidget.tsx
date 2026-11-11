@@ -10,7 +10,7 @@ import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, CircleHelp, Maxi
 import { useAuth } from '../layout/AuthContext'
 import { FooterContent } from '../layout/FooterContent'
 import { FLAT_SYMBOL_SRC, SYMBOL_SRC } from '../layout/Logo'
-import { cx, Eyebrow } from '../ui/primitives'
+import { Button, cx, Eyebrow } from '../ui/primitives'
 import { setToastAvoid, ToastScope } from '../ui/Toast'
 import { useDemoBar } from '../../lib/demoBar'
 import { useMediaQuery } from '../../lib/media'
@@ -104,6 +104,12 @@ export interface AskWidgetState {
   covering: boolean
   /** Opens Ask as an /ask address asks (expanded, full screen on small screens), on the page the address is replaced with. */
   openFromAddress(address: AskAddress, at: string): void
+  /** The compact window shows beside the page, from 1024 px: where Loopy may fill the page's form (B3). */
+  beside: boolean
+  /** The side the docked window takes, which the page keeps clear of (F17), or null. */
+  dock: Side | null
+  /** Docks the compact window beside the page in view, until it closes, expands or the page changes (F17). */
+  dockBeside(): void
 }
 const PublicContext = createContext<AskWidgetState | null>(null)
 /** The Ask widget's state, or null for roles that do not ask. */
@@ -126,11 +132,14 @@ interface Internal {
   request: AskRequest | null
   unread: boolean
   fullBox: { top: number; height: number } | null
+  /** Back to Loopy shows (F17). */
+  resumable: boolean
   launcherRef: RefObject<HTMLButtonElement | null>
   dialogRef: RefObject<HTMLDivElement | null>
   scrollerRef: RefObject<HTMLDivElement | null>
   chatRef: RefObject<AskChatHandle | null>
   openFromLauncher(): void
+  resume(): void
   close(focusLauncher: boolean): void
   toggleExpanded(): void
   move(next: Placement | null): void
@@ -173,6 +182,10 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
   leaving.current = leaveFrom
   // The window failed to draw: it closes, and the next opening draws it afresh (WidgetBoundary's key).
   const [failures, setFailures] = useState(0)
+  // F17: the page Loopy filled a form on, which the docked window keeps beside it (B3).
+  const [dockAt, setDockAt] = useState<string | null>(null)
+  // F17: below 1024 px, the page whose showing closed the window offers Back to Loopy, until Loopy opens or the page changes.
+  const [resumeAt, setResumeAt] = useState<string | null>(null)
 
   const launcherRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -215,6 +228,8 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
   else shown = view === 'expanded' && coverAt === pathname ? 'expanded' : 'compact'
   if (shown === 'compact' && leaveFrom !== null && leaveFrom !== pathname) shown = 'closed'
   const covering = shown === 'expanded' || shown === 'full'
+  const beside = shown === 'compact' && wide
+  const dock = beside && dockAt === pathname ? placement.side : null
   const lastView = useRef<AskView>('compact')
   if (shown !== 'closed') lastView.current = shown
   const shownNow = useRef<Shown>(shown)
@@ -224,11 +239,14 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
   useLayoutEffect(() => {
     roomyBefore.current = roomy
     if (pendingAt !== null && pendingAt === pathname) setPendingAt(null)
+    if (resumeAt !== null && resumeAt !== pathname) setResumeAt(null)
+    if (dockAt !== null && dock === null) setDockAt(null)
     if (leaveFrom !== null && leaveFrom !== pathname) {
       setLeaveFrom(null)
       if (view === 'compact' && shown === 'closed') {
         setView('closed')
         setCoverAt(null)
+        setResumeAt(pathname)
         return
       }
     }
@@ -236,6 +254,8 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
     if (!roomy) {
       if (shown === 'full' && coverAt !== pathname) setCoverAt(pathname)
       else if (shown === 'closed') {
+        // A page change closed the full screen (not a window grown too small for it): Back to Loopy.
+        if (coverAt !== null && coverAt !== pathname) setResumeAt(pathname)
         setView('closed')
         setCoverAt(null)
       }
@@ -260,6 +280,7 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
     (how: 'compact' | 'expanded', at: string, address: AskAddress | null, wasClosed: boolean) => {
       setMounted(true)
       setUnread(false)
+      setResumeAt(null)
       setVisit((v) => v + 1)
       const req = nextRequest(address)
       if (req) setRequest(req)
@@ -274,6 +295,12 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
   )
 
   const openFromLauncher = () => show('compact', pathname, null, true)
+  // Back where the reader left it: the newest turn, as a touch screen's opening shows it (F17).
+  const resume = () => {
+    show('compact', pathname, null, true)
+    focusNext.current = 'dialog'
+  }
+  const dockBeside = useCallback(() => setDockAt(pathname), [pathname])
   const openFromAddress = useCallback(
     (address: AskAddress, at: string) => {
       show('expanded', at, address, true)
@@ -356,6 +383,8 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
       } else if (shown === 'full' || !wide) {
         focusTitleNext.current = true
         close(false)
+        // The page opens afresh (a Log link's fields, F9), so the way back is offered as after a page change.
+        setResumeAt(pathname)
       }
       return
     }
@@ -515,8 +544,8 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
   }, [shown, coarse])
 
   const publicState = useMemo<AskWidgetState>(
-    () => ({ open: shown !== 'closed', covering, openFromAddress }),
-    [shown, covering, openFromAddress],
+    () => ({ open: shown !== 'closed', covering, openFromAddress, beside, dock, dockBeside }),
+    [shown, covering, openFromAddress, beside, dock, dockBeside],
   )
   const internal: Internal = {
     shown,
@@ -533,11 +562,13 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
     request,
     unread,
     fullBox,
+    resumable: shown === 'closed' && resumeAt === pathname,
     launcherRef,
     dialogRef,
     scrollerRef,
     chatRef,
     openFromLauncher,
+    resume,
     close,
     toggleExpanded,
     move,
@@ -581,6 +612,7 @@ export function AskWidgetSlot() {
   return (
     <>
       <Launcher />
+      {w.resumable && <Resume />}
       {/* An answer that arrives while the widget is closed is announced here, outside the hidden conversation, in the
           assistant's name (D170). */}
       <div className="sr-only" aria-live="polite">
@@ -592,6 +624,28 @@ export function AskWidgetSlot() {
         </WidgetBoundary>
       )}
     </>
+  )
+}
+
+/** The launcher's bottom edge: where it was placed, kept below the page's header. */
+const launcherBottom = (edge: number, bottom: number) => `max(${edge}px, min(${bottom}px, calc(100dvh - var(--chrome-top, 90px) - ${GAP + LAUNCHER}px)))`
+
+/**
+ * F17: below 1024 px, a page change from a link in Loopy closes it; Back to Loopy, beside the launcher at its height, opens
+ * it again at the newest turn, until it opens or the page changes again. 44 px tall, centered on the 60 px launcher.
+ */
+function Resume() {
+  const w = useContext(InternalContext)!
+  return (
+    <Button
+      variant="secondary"
+      aria-haspopup="dialog"
+      onClick={w.resume}
+      className="no-print fixed z-20 h-11 shadow-pop"
+      style={{ [w.placement.side]: w.edge + LAUNCHER + 8, bottom: `calc(${launcherBottom(w.edge, w.placement.bottom)} + 8px)` }}
+    >
+      Back to Loopy
+    </Button>
   )
 }
 
@@ -700,10 +754,7 @@ function Launcher() {
         w.openFromLauncher()
       }}
       className="no-print fixed z-20 flex size-15 cursor-pointer touch-none select-none items-center justify-center rounded-full border-2 border-transparent bg-brand-deep shadow-pop transition-[background-color,transform] duration-150 ease-standard [-webkit-touch-callout:none] ring-2 ring-canvas hover:bg-brand-deep-hover active:bg-brand-deep-active"
-      style={{
-        [placement.side]: edge,
-        bottom: `max(${edge}px, min(${placement.bottom}px, calc(100dvh - var(--chrome-top, 90px) - ${GAP + LAUNCHER}px)))`,
-      }}
+      style={{ [placement.side]: edge, bottom: launcherBottom(edge, placement.bottom) }}
     >
       <img src={FLAT_SYMBOL_SRC} alt="" width={1008} height={500} draggable={false} className="pointer-events-none block h-auto w-12" />
       {/* A new answer arrived while the widget was closed: a mint dot, as the bell marks unread notices. */}

@@ -5,11 +5,14 @@ import { api, ApiError, dataChanged, useApi } from '../../lib/api'
 import { joinWords } from '../../lib/format'
 import { track } from '../../lib/metrics'
 import { ACTION_KINDS, ACTIONS_PAUSED, CANCEL_REASON_LABELS, CANCEL_REASONS, type ActionKindId, type CancelReason } from '../../../shared/actions'
+import { usePageHandlers } from '../../lib/pageBridge'
 import { refusalOf, type Refusal } from '../../lib/refusals'
 import { useAuth } from '../layout/AuthContext'
 import { Button, cx, KeyValue, moveFocus, TextLink } from '../ui/primitives'
 import { ErrorState, LoadingState } from '../ui/states'
+import { useAskWidget } from './AskWidget'
 import { LogReceipt, SameForAnotherTeam, type LogSaved } from './LogReceipt'
+import { SummaryCompare } from './SummaryCompare'
 
 // A change Loopy offers (F2, contract section A): only Confirm saves it, on the server, and the card shows what the
 // server says. Self-contained, as RateFlag is, so a memoized answer never needs to hear about it (F18 for its keyboard
@@ -36,6 +39,10 @@ interface ActionReply extends Partial<LogSaved> {
   message?: string | null
   /** G3's receipt: the option an "Other" entry was categorized as. */
   category?: string
+  /** G4's receipt: the leadership summary a request made. */
+  summary?: number
+  /** G7's receipt: the entry a new menu option came from, to file under it with G3's own card. */
+  categorize?: { interventionId: string; category: string }
 }
 
 export function CardAlert({
@@ -98,7 +105,7 @@ const SOURCE_TAG: Partial<Record<FieldSource, string>> = { text: 'from your word
 /** The fields a person should look at before saving: Loopy's reading, and a group's teams, which code listed (I3, B4). */
 const TO_CHECK = new Set<FieldSource>(['reading', 'set'])
 
-function Rows({ rows, datePhrase }: { rows: ActionPreview['rows']; datePhrase?: string }) {
+function Rows({ rows, datePhrase, paragraphs = false }: { rows: ActionPreview['rows']; datePhrase?: string; paragraphs?: boolean }) {
   // A new record (a log, B1) has nothing to change from: each row says its value alone.
   const fresh = rows.every((r) => r.before === null)
   // B5: a card for several teams has one rules row per team, each its earliest verdict date, the reason it has none, or
@@ -153,6 +160,16 @@ function Rows({ rows, datePhrase }: { rows: ActionPreview['rows']; datePhrase?: 
                       {tag(r)}
                     </>
                   )}
+                </>
+              ) : paragraphs ? (
+                // G4: a summary's wording, a paragraph before and after, one under the other.
+                <>
+                  <span className="block text-pretty text-ink-soft">{r.before}</span>
+                  <span className="mt-1 block text-pretty">
+                    <span aria-hidden>→ </span>
+                    <span className="sr-only">changes to </span>
+                    <span className="font-semibold">{r.after}</span>
+                  </span>
                 </>
               ) : (
                 <>
@@ -232,6 +249,22 @@ export function ProposalCard({
   const [message, setMessage] = useState<string | null>(null)
   // A log card's receipt: the route's reply, which Confirm passes on (B1).
   const [saved, setSaved] = useState<LogSaved | null>(null)
+  // G4: the summary a request card made, set beside the approved one before it.
+  const [requested, setRequested] = useState<number | null>(null)
+  // Only a role that reads the asker's drafts (a role switch leaves a card on screen).
+  const compareWith = user.role === 'hrbp' ? (action.preview.summary ?? requested) : null
+  // G7: once a menu option is added from a waiting "Other" entry, G3's card files the entry under it, on its own Confirm.
+  const [categorize, setCategorize] = useState<ActionReply['categorize'] | null>(null)
+  const [filed, setFiled] = useState<PendingActionDto | null>(null)
+  const [fileRefusal, setFileRefusal] = useState<Refusal | null>(null)
+  const fileUnder = async () => {
+    setFileRefusal(null)
+    try {
+      setFiled((await api<{ action: PendingActionDto }>('/ask/actions', { body: { kind: 'categorize', input: categorize } })).action)
+    } catch (e) {
+      setFileRefusal(refusalOf(e, user.role))
+    }
+  }
   const [refusal, setRefusal] = useState<Refusal | null>(null)
   const [sending, setSending] = useState<Act | null>(null)
   const [announced, setAnnounced] = useState('')
@@ -259,9 +292,21 @@ export function ProposalCard({
   // H2: a correction's Undo puts the earlier values back.
   const undoLabel = log ? 'Remove this log' : action.kind === 'correct' ? 'Change it back' : 'Undo'
   // H2, H4: Confirm is named as the entry's page names the same act.
-  const confirmLabel = action.kind === 'correct' ? 'Save correction' : action.kind === 'stop.undo' ? 'Undo the stop' : 'Confirm'
+  const confirmLabel = action.kind === 'correct' ? 'Save correction' : action.kind === 'stop.undo' ? 'Undo the stop' : action.kind === 'summary.wording' ? 'Save wording' : action.kind === 'menu.add' ? 'Add to menu' : 'Confirm'
   /** The entries a saved log card's removal takes back. */
   const removing = (saved?.created ?? []).map((c) => c.id).sort()
+  // B3: a log card's Put these in the form fills the Log form open beside the compact window (from 1024 px) through the page
+  // bridge (F10), only on this tap; the window docks so it hides none of the fields, focus stays here and the form's own Save writes.
+  const widget = useAskWidget()
+  const { fillLog } = usePageHandlers()
+  const fillTo = log && form && widget?.beside ? fillLog : undefined
+  const fillForm = () => {
+    const filled = fillTo?.({ form: form!, state: formState })
+    if (!filled) return
+    if (filled.length) widget?.dockBeside()
+    setAnnounced(filled.length ? `Filled ${joinWords(filled)} in the Log form.` : 'Nothing could be filled in the Log form.')
+    if (kind) track({ event: 'action_edited', kind })
+  }
 
   useEffect(() => {
     if (initial.status === 'pending') setAnnounced(`Card ready: ${question} ${title}. Confirm or cancel it.`)
@@ -338,6 +383,8 @@ export function ProposalCard({
       // Menu's own saved line for a categorized entry (G3).
       setMessage(res.message ?? (what === 'confirm' && res.category ? `Categorized as ${res.category}.` : null))
       if (what === 'confirm' && res.created) setSaved({ created: res.created, reason: res.reason ?? null })
+      if (what === 'confirm' && res.summary) setRequested(res.summary)
+      if (what === 'confirm' && res.categorize) setCategorize(res.categorize)
       focusNext.current = 'end'
     } catch (e) {
       fail(what, e)
@@ -387,7 +434,7 @@ export function ProposalCard({
         {question}
       </p>
       <p className="mt-0.5 break-words text-xs text-muted">{title}</p>
-      {(pending || (decided && action.status === 'failed')) && <Rows rows={rows} datePhrase={datePhrase} />}
+      {(pending || (decided && action.status === 'failed')) && <Rows rows={rows} datePhrase={datePhrase} paragraphs={action.kind === 'summary.wording'} />}
       {pending && notes.length > 0 && (
         <ul className="mt-2 space-y-1 text-sm text-ink-soft">
           {notes.map((n) => (
@@ -484,6 +531,11 @@ export function ProposalCard({
             {spin('cancel')}
             Cancel
           </Button>
+          {fillTo && (
+            <Button variant="secondary" size="sm" className={TARGET} onClick={fillForm} aria-label={`Put these in the form: ${title}`}>
+              Put these in the form
+            </Button>
+          )}
           {form && (
             // F9: what the address must not hold (start, owner, interval, an "Other" name) goes in router state.
             <TextLink to={form} state={formState} className={LINK_TARGET} onClick={() => kind && track({ event: 'action_edited', kind })}>
@@ -534,6 +586,19 @@ export function ProposalCard({
           Choose an answer again
         </Button>
       )}
+      {action.status === 'done' && categorize && !filed && (
+        <Button variant="secondary" size="sm" className={`mt-3 ${TARGET}`} onClick={() => void fileUnder()}>
+          Categorize {categorize.interventionId}
+        </Button>
+      )}
+      {fileRefusal && categorize && <CardAlert refusal={fileRefusal} form="/menu" title={`Categorize ${categorize.interventionId}`} onRetry={() => void fileUnder()} />}
+      {filed && (
+        <div className="mt-3">
+          <ProposalCard action={filed} takeFocus />
+        </div>
+      )}
+      {/* G4: last, after the card's own buttons: the draft beside the last approved summary for the same units, a wording card's while it is open or saved, a request's once made. */}
+      {(pending || action.status === 'done') && compareWith !== null && <SummaryCompare id={compareWith} />}
     </div>
   )
 }

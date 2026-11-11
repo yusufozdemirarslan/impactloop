@@ -241,6 +241,8 @@ model Intervention {
   stoppedDate       String?
   /// H3: the app date a mistaken log was removed, the day it was logged. Every read leaves the entry out; the row stays.
   removedDate       String?
+  /// G6: the save's first new id on every entry of one save for several teams; none for a one-team save or older entries.
+  batchId           String?
   assessedFocusItem String
   assessedOutcome   String
   assessedStartDate String

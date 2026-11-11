@@ -186,6 +186,8 @@ export async function logIntervention(s: Services, user: AuthUser, input: unknow
         if (same) throw new Duplicate(same.id, same.teamId)
         if (opts.dryRun) return null
         const max = Math.max(1100, ...(await tx.intervention.findMany({ select: { id: true } })).map((x) => Number(x.id.slice(3))))
+        // G6: one save for several teams is one rollout, named by its first new id on each entry; a one-team save has none.
+        const batchId = b.teamIds.length > 1 ? `IL-${String(max + 1).padStart(4, '0')}` : null
         const out: Created[] = []
         for (const [i, teamId] of b.teamIds.entries()) {
           const id = `IL-${String(max + i + 1).padStart(4, '0')}`
@@ -207,6 +209,7 @@ export async function logIntervention(s: Services, user: AuthUser, input: unknow
               assessedStartDate: b.startDate,
               loggedById: user.id,
               loggedDuringUse: true,
+              batchId,
             },
           })
           await tx.checkIn.createMany({ data: dues.map((dueDate, k) => ({ interventionId: id, number: k + 1, dueDate })) })

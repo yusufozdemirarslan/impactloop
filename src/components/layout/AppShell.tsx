@@ -7,6 +7,7 @@ import { ROLE_LABELS } from '../../types'
 import { api, ApiError, useApi } from '../../lib/api'
 import { formatShortDate, plural } from '../../lib/format'
 import { DemoBarProvider, useDemoBar } from '../../lib/demoBar'
+import { PageBridgeProvider } from '../../lib/pageBridge'
 import { cancelLeave, confirmLeave } from '../../lib/unsaved'
 import { wholeDates } from '../../lib/wholeDates'
 import { useAuth } from './AuthContext'
@@ -519,7 +520,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     // The Ask widget, for the roles that ask (the Ask tab's roles until D165); nothing of it exists for the others.
     <DemoBarProvider userId={user.id}>
       <AskWidgetProvider enabled={user.screens.includes('ask')}>
-        <Shell>{children}</Shell>
+        {/* F10: the page in main lends Loopy its fill handlers (B3). */}
+        <PageBridgeProvider>
+          <Shell>{children}</Shell>
+        </PageBridgeProvider>
       </AskWidgetProvider>
     </DemoBarProvider>
   )
@@ -528,7 +532,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 function Shell({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const { pathname } = useLocation()
-  const covering = !!useAskWidget()?.covering
+  const ask = useAskWidget()
+  const covering = !!ask?.covering
   const main = useRef<HTMLElement>(null)
   // The path last shown: null before the first, whose focus stays as the browser gives it to a newly loaded page.
   const shown = useRef<string | null>(null)
@@ -580,7 +585,14 @@ function Shell({ children }: { children: ReactNode }) {
       <TopNav />
       {/* Right after the main navigation, outside main: in Tab order where the Ask tab was, the same on every screen. */}
       <AskWidgetSlot />
-      <main id="main" ref={main} inert={covering} className={cx('flex-1', covering && 'print:hidden')}>
+      {/* F17: docked, the page keeps clear of the compact window (its 400 px, its 24 px edge and a 24 px gap), with the
+          page's own 24 px gutter on the other side from xl, where the container drops its own. */}
+      <main
+        id="main"
+        ref={main}
+        inert={covering}
+        className={cx('flex-1', covering && 'print:hidden', ask?.dock === 'right' && 'pr-112 xl:pl-6', ask?.dock === 'left' && 'pl-112 xl:pr-6')}
+      >
         {children}
       </main>
       <Footer />

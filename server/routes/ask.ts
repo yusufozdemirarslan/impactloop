@@ -18,6 +18,7 @@ import type { Services } from '../services'
 import { userOf } from '../services'
 import { changeSession, recordMetric, verdictView } from '../services/metrics'
 import { nextPreparedQuarter } from '../services/quarters'
+import { briefingReminders } from '../services/reminders'
 import { dueCheckIns, modesOf } from './read'
 import { dueBy, onAppDate } from './review'
 import { summaryDue } from './summaries'
@@ -128,7 +129,7 @@ export function askRoutes(s: Services) {
     const quarterId = typeof req.query.quarter === 'string' ? req.query.quarter : loadedThrough
     if (!engine.loaded.has(quarterId)) return void res.status(400).json({ error: 'Choose a quarter whose data has arrived.' })
     const head = { quarterId, label: quarterById(quarterId)!.label }
-    if (quarterId !== loadedThrough) return void res.json({ ...head, replaced: true, results: [], due: [], reviewQuestions: [], answerInLoopy: false, summary: null, kickoff: null, moved: [] } satisfies BriefingDto)
+    if (quarterId !== loadedThrough) return void res.json({ ...head, replaced: true, results: [], due: [], reviewQuestions: [], answerInLoopy: false, summary: null, kickoff: null, moved: [], reminders: [] } satisfies BriefingDto)
     const { teamIds } = await s.scope(user)
     const checkIns = await dueCheckIns(s, user)
     const summary = await summaryDue(s, user)
@@ -143,6 +144,7 @@ export function askRoutes(s: Services) {
       summary: summary && { ...summary, request: { kind: 'summary.request', input: { quarterId } } },
       kickoff: annualKickoff(engine, teamIds, user.role, quarterId),
       moved: whatMoved(engine, teamIds, await s.db.resultSnapshot.findMany({ where: { quarterId } }), modes),
+      reminders: briefingReminders(engine, teamIds, user.role),
     }
     res.json(body)
   })
@@ -291,10 +293,11 @@ export function askRoutes(s: Services) {
     res.json(status)
   })
 
-  // Plain-language logging (FR-02): the AI fills the form for confirmation; the text is discarded.
+  // Plain-language logging (FR-02): the AI fills the form for confirmation; the text is discarded. `current`: the form's
+  // values now, for a follow-up sentence typed in Loopy beside it (B3), checked like the fill's own reply.
   r.post('/interventions/parse', askers, ...perUser, async (req, res) => {
     const user = userOf(req)
-    const fill = await fillLogForm(s, user, req.body?.description)
+    const fill = await fillLogForm(s, user, req.body?.description, false, req.body?.current)
     if (!fill.ok) return void res.status(fill.status).json(fill.body)
     const fields = { ...fill.fields[0], check_in_weeks: formWeeks(fill.fields[0].check_in_weeks) }
     await s.audit(user.id, 'ai form fill', undefined, { fields: Object.entries(fields).filter(([, v]) => v !== null).map(([k]) => k) })

@@ -154,12 +154,12 @@ export async function addNextQuarter(s: Services, userId: number, dirOverride?: 
 }
 
 /**
- * The notices about what a reset removes: added quarters and their briefings (C2), interventions logged since, approved
+ * The notices about what a reset removes: added quarters and their briefings (C2), reminders sent again (G2), interventions logged since, approved
  * leadership summaries, and Ask answers with their flags and reviews. They go with it, so no bell keeps a quarter's
  * arrival dated after the restored current date, a logged entry whose id a new entry takes again (B19), or a link to a
  * conversation that is gone.
  */
-export const RESET_REMOVES = ['quarter', 'logged', 'summary', 'review', 'flag', 'briefing'] as const satisfies readonly NoticeKind[]
+export const RESET_REMOVES = ['quarter', 'logged', 'summary', 'review', 'flag', 'briefing', 'reminder'] as const satisfies readonly NoticeKind[]
 
 /**
  * Restores the original data, with the example leadership summary where the seed profile has it (R-08; SEED_PROFILE,

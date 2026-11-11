@@ -7,6 +7,7 @@ import { correctionWarnings, lockNote } from '../../shared/corrections'
 import { addDays, datePhrasesIn, daysBetween, formatLongDate, resolveRelativeDate } from '../../shared/dates'
 import { CHECK_IN_RESPONSES, LOCK_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, measureName, NAME_REFUSALS, OWNERS, type Role } from '../../shared/domain'
 import { correctable, stoppable } from '../../shared/links'
+import { WORDING_PARTS } from '../../shared/summaries'
 import type { ActionPreview, AnswerHandoff, FieldSource, LogFormState } from '../../shared/api'
 import { interventionSummary } from '../analysis/reports'
 import type { AuthUser } from '../auth'
@@ -14,9 +15,10 @@ import type { Engine } from '../analysis/engine'
 import type { Services } from '../services'
 import type { MetricDetail } from '../services/metrics'
 import type { MetricEvent } from '../../shared/metrics'
-import { dueCheckIns, planned, refuse, type Planned, type Refused } from '../routes/read'
-import { peoplePatterns, requestSummary, requestSummaryCounted } from '../routes/summaries'
-import { categorizeIntervention, categorizeUndo, correctEntries, duplicateTeams, logEntries, logIntervention, logSchema, previewLog, recordCheckIn, removeLoggedIntervention, undoCheckIn, undoCorrect, undoStop } from '../routes/write'
+import { dueCheckIns, findScopedIntervention, planned, refuse, type Planned, type Refused } from '../routes/read'
+import { draftFor, editSummary, partsSaid, peoplePatterns, requestSummary, requestSummaryCounted, suggestWording, WORDING_KEYS, WORDING_TEXT, wordingSchema } from '../routes/summaries'
+import { REMINDER_TEXT, reminderCandidates, resendInput, resendReminders } from '../services/reminders'
+import { addMenuOption, categorizeIntervention, categorizeUndo, correctEntries, duplicateTeams, logEntries, logIntervention, logSchema, previewLog, recordCheckIn, removeLoggedIntervention, undoCheckIn, undoCorrect, undoStop } from '../routes/write'
 import { inWords, teamsSaid } from './check'
 import type { ToolDef } from './llm'
 import { ACTION_TEXT } from './pending'
@@ -56,12 +58,15 @@ export interface ActionKind {
   metricUndone?(payload: any): Metric
   /** Parts of the service's reply a receipt needs, added to Confirm's reply (a log's new ids and verdict dates). */
   receipt?(body: Record<string, unknown>): Record<string, unknown>
+  /** What makes two proposals of one turn the same change when their inputs differ (G4's wording, drafted afresh on each call); else the whole input. */
+  same?(input: any): string
   /**
    * F1: the read-only tool a model may call to propose this kind, which joins Ask's one fixed tool list. `asked`: words
    * that ask for the change, which the asker's own words must hold (F4's gate). `input`: the kind's input from the tool's
    * arguments, every target and value taken from the asker's words, never chosen by the model; or why not. It only reads.
+   * `sessionHash`: the asker's session, whose AI limits count a model call the input makes (G4); none from a script.
    */
-  propose?: { tool: ToolDef; asked: RegExp; input(s: Services, user: AuthUser, args: Record<string, unknown>, gate: Gate): Promise<{ input: unknown; gate: Record<string, string> } | { error: string }> }
+  propose?: { tool: ToolDef; asked: RegExp; input(s: Services, user: AuthUser, args: Record<string, unknown>, gate: Gate, sessionHash?: string): Promise<{ input: unknown; gate: Record<string, string> } | { error: string } | { handoff: Handoff }> }
 }
 
 /**
@@ -307,16 +312,21 @@ export const ACTIONS = new Map<string, ActionKind>([
       },
       preview: (plan) => {
         const a = plan.plan.after as { quarterId: string; units: string[] }
-        return { title: plan.about!.title, question: 'Request this leadership summary?', form: plan.about!.form!, rows: [{ label: 'Quarter', before: null, after: quarterById(a.quarterId)!.label }, { label: 'Units', before: null, after: a.units.join(', ') }], notes: plan.about!.notes! }
+        return { title: plan.about!.title, question: 'Request this leadership summary?', form: plan.about!.form!, rows: [{ label: 'Quarter', before: null, after: quarterById(a.quarterId)!.label }, { label: 'Units', before: null, after: a.units.join(', ') }], notes: plan.about!.notes!, units: a.units }
       },
       execute: (s, user, p, { committed, epoch, sessionHash }) => requestSummaryCounted(s, user, p, sessionHash, { committed, epoch }),
       nextStep: 'Open Leadership summary to request it there.',
+      // G4: the new draft, which the card sets beside the approved summary before it.
+      receipt: (body) => ({ summary: body.id }),
       propose: {
         tool: fn('propose_summary_request', "Propose requesting the leadership summary for the quarter the user named, as a card the user confirms. It saves nothing.", obj({ quarter_id: { type: 'string', description: 'Quarter id such as "2026Q3"' } })),
         asked: /\b(?:request|create)\b[^.?!]*\bsummar/i,
-        input: async (_s, _user, args, gate) => {
+        input: async (s, user, args, gate) => {
           const q = typeof args.quarter_id === 'string' ? quarterById(args.quarter_id) : undefined
           if (!q || !inWords(gate.words, q.label, q.id)) return { error: PROPOSE_TEXT.quarter }
+          // G4: that quarter's draft for the same units is opened on its page, never requested a second time.
+          const draft = await draftFor(s, user, q.id)
+          if (draft !== null) return { handoff: { panel: 'summary', links: [{ text: WORDING_TEXT.openDraft(q.label), to: '/summary', state: { summary: draft } }], title: WORDING_TEXT.openDraft(q.label), text: WORDING_TEXT.draftExists(q.label) } }
           return { input: { quarterId: q.id }, gate: { quarter: 'text' } }
         },
       },
@@ -539,7 +549,169 @@ export const ACTIONS = new Map<string, ActionKind>([
       },
     },
   ],
+  [
+    // G4: new connecting wording for the asker's newest draft leadership summary, drafted from its facts as their words ask
+    // and shown only once the wording check passes; saved as the page's Save wording saves it (PATCH /summaries/:id), with
+    // `from` the wording the card read, so wording changed since is refused, never overwritten (I1). Its Undo is the same
+    // service with the earlier wording and `from` the new. No kind approves: approval stays the page's two steps.
+    'summary.wording',
+    {
+      roles: ['hrbp'],
+      tier: 'confirm',
+      whenModes: 'waits',
+      fromTap: false,
+      input: z.object({ summaryId: z.number().int(), wording: wordingSchema, from: wordingSchema, template: z.boolean(), kept: z.boolean() }).strict(),
+      validate: async (s, user, p) => {
+        const plan = (await editSummary(s, user, p.summaryId, { wording: p.wording, from: p.from }, { dryRun: true })) as Refused | Planned
+        return plan.ok ? { ...plan, about: { ...plan.about!, notes: [...(p.kept ? [WORDING_TEXT.kept] : []), ...(p.template ? [WORDING_TEXT.template] : []), WORDING_TEXT.checked, WORDING_TEXT.approve] } } : plan
+      },
+      // Each part it changes, before and after, as plain text in a row of its own (contract section A).
+      preview: (plan, p) => {
+        const [before, after] = [plan.plan.before, plan.plan.after].map((x) => JSON.parse(x.wording as string) as Record<string, string>)
+        const rows = WORDING_KEYS.filter((k) => before[k] !== after[k]).map((k) => ({ label: WORDING_PARTS[k], before: before[k], after: after[k] }))
+        return { title: plan.about!.title, question: 'Save this wording?', form: plan.about!.form!, rows, notes: plan.about!.notes!, summary: p.summaryId, units: plan.about!.units }
+      },
+      // One draft's same parts, whatever words each call drafted.
+      same: (p) => `${p.summaryId} ${WORDING_KEYS.filter((k) => p.wording[k] !== p.from[k])}`,
+      execute: (s, user, p, { committed, epoch }) => editSummary(s, user, p.summaryId, { wording: p.wording, from: p.from }, { committed, epoch }),
+      undo: (s, user, a, { committed, epoch }) => editSummary(s, user, a.undo.id, a.undo.input, { from: a.undo.from, committed, epoch }),
+      nextStep: 'Open Leadership summary to edit the wording there.',
+      undoNextStep: 'Open Leadership summary to see the draft as it is now.',
+      propose: {
+        tool: fn(
+          'propose_summary_wording',
+          "Propose new connecting wording for the parts the user names (intro, results, caveats or closing) of their newest draft leadership summary, as a card the user confirms. Code drafts it from the summary's facts as the user's words ask, and checks it. It saves nothing.",
+          obj({ parts: { type: 'array', items: { type: 'string', enum: [...WORDING_KEYS] } } }),
+        ),
+        // The results part only as a part ("the results paragraph"), so "How did the results change?" stays a question.
+        asked: /\b(?:make|change|edit|rewrite|reword|shorten|simplify|tighten)\b[^.?!]*\b(?:intro(?:duction)?|caveats?|closing|wording|results?\s+(?:part|paragraph|section|wording))\b|\b(?:rewrite|reword|shorten)\b[^.?!]*\bsummar/i,
+        input: async (s, user, args, gate, sessionHash) => {
+          // I5's pause makes no card, so no model call drafts wording for one.
+          if ((await s.data.state()).pauseActions) return { error: ACTION_TEXT.paused }
+          // The parts the asker's words name; the model's list can only narrow them.
+          const named: readonly unknown[] = Array.isArray(args.parts) && args.parts.length ? args.parts : WORDING_KEYS
+          const parts = partsSaid(gate.words).filter((k) => named.includes(k))
+          if (!parts.length) return { error: WORDING_TEXT.parts }
+          const r = await suggestWording(s, user, gate.words, parts, sessionHash)
+          return r.error !== undefined ? { error: r.error } : { input: r, gate: { summary: 'reading', wording: r.template ? 'rules' : 'model' } }
+        },
+      },
+    },
+  ],
+  [
+    // G2: the app's reminders about overdue check-ins sent again to the managers of the asker's teams (or of the teams their
+    // words name), HR business partners only and never in their name: the same words for every team, no sender, no counts.
+    // Once a quarter for each intervention beyond the add's own, counted from the stored notices. No Undo, and it says so.
+    'reminder.resend',
+    {
+      roles: ['hrbp'],
+      tier: 'confirm',
+      whenModes: 'unchanged',
+      fromTap: false,
+      input: resendInput.extend({ noManager: z.boolean(), capped: z.boolean(), more: z.boolean() }).strict(),
+      validate: async (s, user, p) => {
+        const plan = (await resendReminders(s, user, p, { dryRun: true })) as Refused | Planned
+        return plan.ok ? { ...plan, about: { ...plan.about!, notes: [...plan.about!.notes!, ...(p.noManager ? [REMINDER_TEXT.noManager] : []), ...(p.capped ? [REMINDER_TEXT.capped] : []), ...(p.more ? [REMINDER_TEXT.more] : []), ACTION_TEXT.noUndo] } } : plan
+      },
+      preview: (plan) => ({
+        title: plan.about!.title,
+        question: 'Send these reminders again?',
+        // No page sends reminders, so the card has no form to edit in (Q4a).
+        form: null,
+        rows: (plan.plan.after.reminders as { id: string; team: string; what: string }[]).map((r) => ({ label: `${r.team}, ${r.id}`, before: null, after: r.what })),
+        notes: plan.about!.notes!,
+      }),
+      execute: (s, user, p, { committed, epoch }) => resendReminders(s, user, p, { committed, epoch }),
+      nextStep: 'Open Check-ins to see what is overdue now.',
+      propose: {
+        tool: fn('propose_reminder_resend', "Propose sending the app's own reminders about overdue check-ins again to the managers of the user's teams, as a card the user confirms. Code lists them, on the teams the user's words name or all their teams. It saves nothing.", obj({ team_ids: { type: 'array', items: { type: 'string' } } })),
+        // "Remind" with what about, never "remind me"; or "resend".
+        asked: /\b(?:remind\b(?!\s+(?:me|us)\b)|re-?send\b)[^.?!]*\b(?:check[-\s]?ins?|overdue|reminders?)\b/i,
+        input: async (s, user, _args, gate) => {
+          // The teams from the asker's words (or the record on their screen), never the model's.
+          const c = await reminderCandidates(s, user, gate.teams)
+          if (!c.ids.length) return { error: c.overdue ? REMINDER_TEXT.allSent : REMINDER_TEXT.none }
+          return { input: { interventionIds: c.ids, noManager: c.noManager, capped: c.capped, more: c.more }, gate: { teams: gate.teams.length ? (gate.via ?? 'text') : 'rules' } }
+        },
+      },
+    },
+  ],
+  [
+    // G7: a waiting "Other" entry offered on the menu, as Menu's Add option saves it (POST /menu), HR business partners
+    // only. Code copies the entry's name, focus item and intended outcome; what the team does and when it is done are the
+    // asker's own typed words, never the model's: without both, Menu's Add an option opens with the copied fields instead.
+    // No Undo (every team's Log form offers it at once, and its name never changes, D25); its receipt offers G3's categorize.
+    'menu.add',
+    {
+      roles: ['hrbp'],
+      tier: 'confirm',
+      whenModes: 'unchanged',
+      fromTap: false,
+      input: z.object({ interventionId: z.string(), type: z.string(), focusItem: z.string(), outcome: z.string(), description: z.string(), definitionOfDone: z.string() }).strict(),
+      validate: async (s, user, { interventionId, ...option }) => {
+        const iv = await findScopedIntervention(s, user, interventionId)
+        if (!iv.ok) return iv
+        const plan = (await addMenuOption(s, user, option, { dryRun: true })) as Refused | Planned
+        if (!plan.ok) return plan
+        return planned({}, plan.plan.after, { target: `menu:${option.type.toLowerCase()}`, teams: [iv.iv.teamId], title: MENU_TEXT.title(interventionId), form: '/menu', notes: [MENU_TEXT.everyTeam, ACTION_TEXT.noUndo] })
+      },
+      preview: (plan, p) => ({
+        title: plan.about!.title,
+        question: 'Add this menu option?',
+        form: plan.about!.form!,
+        formState: { option: { name: p.type, focusItem: p.focusItem, outcome: p.outcome } },
+        rows: [
+          { label: 'Name', before: null, after: p.type },
+          { label: 'Focus item', before: null, after: measureName(p.focusItem) },
+          { label: 'Intended outcome', before: null, after: measureName(p.outcome) },
+          { label: 'What the team does', before: null, after: p.description },
+          { label: 'Done means', before: null, after: p.definitionOfDone },
+        ],
+        notes: plan.about!.notes!,
+      }),
+      execute: async (s, user, { interventionId, ...option }, { committed, epoch }) => {
+        const r = await addMenuOption(s, user, option, { committed, epoch })
+        return r.ok && 'undo' in r ? { ...r, body: { ...r.body, message: MENU_TEXT.added(option.type), entry: interventionId } } : r
+      },
+      nextStep: 'Open Menu to add it there.',
+      // G3's next step: the entry it came from, filed under it by its own card.
+      receipt: (body) => ({ categorize: { interventionId: body.entry, category: body.type } }),
+      propose: {
+        tool: fn(
+          'propose_menu_option',
+          'Propose adding one waiting "Other" entry the user names to the menu, as a card the user confirms. Code copies its name, focus item and intended outcome. Pass what the team does and its definition of done only as the user\'s own words state them, else null. It saves nothing.',
+          obj({ intervention_id: { type: 'string', description: 'IL id' }, description: nullable('string'), definition_of_done: nullable('string') }),
+        ),
+        asked: /\b(?:make|add|turn)\b[^.?!]*\bmenu\s+option\b|\badd\b[^.?!]*\bto\s+the\s+menu\b/i,
+        input: async (s, user, args, gate) => {
+          const scope = (await s.scope(user)).teamIds
+          const waiting = [...(await s.data.engine()).interventions.values()].filter((iv) => iv.type === 'Other' && !iv.playbookCategory && iv.otherName && scope.has(iv.teamId))
+          const iv = await entryNamed(s, gate, args.intervention_id, waiting)
+          if (typeof iv === 'string') return { error: iv }
+          const option = { name: iv.otherName!, focusItem: iv.focusItem, outcome: iv.outcome }
+          // Free text only as the asker typed it (contract section A); quotes and a closing stop are not part of it.
+          const own = (v: unknown) => {
+            const t = typeof v === 'string' ? v.trim().replace(/^["'“‘]+|["'”’.!?]+$/g, '') : ''
+            return t && inWords(gate.words, t) ? t : null
+          }
+          const [description, definitionOfDone] = [own(args.description), own(args.definition_of_done)]
+          if (!description || !definitionOfDone) return { handoff: { interventionId: iv.id, teamId: iv.teamId, panel: 'menu', links: [{ text: MENU_TEXT.open, to: '/menu', state: { option } }], title: MENU_TEXT.title(iv.id), text: MENU_TEXT.typeThem } }
+          const how = gate.ids.includes(iv.id) ? (gate.via ?? 'text') : 'reading'
+          return { input: { interventionId: iv.id, type: option.name, focusItem: option.focusItem, outcome: option.outcome, description, definitionOfDone }, gate: { intervention: how, team: gate.via ?? 'text', type: 'rules', description: 'text', definitionOfDone: 'text' } }
+        },
+      },
+    },
+  ],
 ])
+
+/** New copy (G7): a menu option from a waiting "Other" entry. */
+export const MENU_TEXT = {
+  title: (id: string) => `Menu option from ${id}`,
+  everyTeam: 'Once added, every team’s Log form offers it, and its name can never change.',
+  added: (name: string) => `${name} is on the menu.`,
+  open: 'Open Add an option on Menu',
+  typeThem: 'Loopy copies the entry’s name, focus item and intended outcome into Menu’s Add an option. Write what the team does and the definition of done there, then press Add option.',
+}
 
 /** Ask's proposal tools (F1), one per kind that has one, in the one fixed tool list. */
 export const PROPOSE_TOOLS = [...ACTIONS.values()].flatMap((k) => (k.propose ? [k.propose.tool] : []))
@@ -556,20 +728,24 @@ export interface Candidate {
   teams: string[]
   title: string
 }
+/** Two proposals of one turn are one change when this is equal. */
+export const sameChange = (c: Candidate) => `${c.kind} ${ACTIONS.get(c.kind)!.same?.(c.input) ?? JSON.stringify(c.input)}`
 
 /**
  * Runs a proposal tool (F1): F4's gate, the role, the kind's input (whose targets are the asker's), its schema and its dry
  * run. It writes nothing; a card is stored only after the answer's checks (agent.ts). `refusal` is said to the model and,
  * on an action turn, to the asker.
  */
-export async function propose(s: Services, user: AuthUser, tool: string, args: Record<string, unknown>, gate: Gate): Promise<{ result: unknown; candidate?: Candidate; refusal?: string }> {
+export async function propose(s: Services, user: AuthUser, tool: string, args: Record<string, unknown>, gate: Gate, sessionHash?: string): Promise<{ result: unknown; candidate?: Candidate; refusal?: string; handoff?: Handoff }> {
   const [name, kind] = byTool(tool)!
   const no = (refusal: string) => ({ result: { error: refusal }, refusal })
   // A call for words that ask for no change: the model is told to answer the question itself.
   if (!kind.propose!.asked.test(gate.words)) return { result: { error: PROPOSE_TEXT.notAsked, note: PROPOSE_TEXT.answerInstead }, refusal: PROPOSE_TEXT.notAsked }
   if (!kind.roles.includes(user.role)) return no(ACTION_TEXT.roleCreate)
-  const read = await kind.propose!.input(s, user, args, gate)
+  const read = await kind.propose!.input(s, user, args, gate, sessionHash)
   if ('error' in read) return no(read.error)
+  // A page where the person makes the change themselves (G4's existing draft, G7's descriptions to type), as P1's panels.
+  if ('handoff' in read) return { result: { link: read.handoff.links.at(-1)!.text, note: HANDOFF_TEXT.page }, handoff: read.handoff }
   const parsed = kind.input.safeParse(read.input)
   if (!parsed.success) return no(ACTION_TEXT.badInput)
   const plan = await kind.validate(s, user, parsed.data)
@@ -592,6 +768,8 @@ export const HANDOFF_TEXT = {
   correctEnded: 'Its check-ins have ended, so this intervention can no longer be corrected.',
   /** To the model only. */
   offered: 'Code shows this link under your answer. Nothing changes until the user confirms on that page: never say it is stopped or corrected.',
+  /** To the model only, for a page where the user makes the change (G4, G7). */
+  page: 'Code shows this link under your answer. Nothing changes until the user does it on that page: never say it is done.',
   stop: (who: string, overdue: number, date: string | undefined) =>
     `That is ${who}. A stop can be undone only until the next quarter is added${overdue ? `, and ${overdue === 1 ? 'its overdue check-in' : `its ${overdue} overdue check-ins`} can no longer be recorded after it` : ''}. ${date ? `The Stop panel opens with ${formatLongDate(date)} as the stop date: check it, then press Confirm stop.` : 'Set the stop date in the Stop panel, then press Confirm stop.'} Nothing changes until you do.`,
   correct: (who: string, date: string | undefined) =>

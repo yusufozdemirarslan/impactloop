@@ -14,7 +14,7 @@ import type { MetricEvent } from '../../shared/metrics'
 import { sessionHashOf } from '../ratelimit'
 import type { Refused } from '../routes/read'
 import { ACTIONS, type ServiceResult } from './actions'
-import { modedPreview, type Modes } from './history'
+import { askerView, modedPreview, seesSummary, type Modes } from './history'
 
 const OPEN_MS = 5 * 60_000
 const STUCK_MS = 2 * 60_000
@@ -368,15 +368,17 @@ export async function cardOutcomes(s: Services, userId: number, ids: string[]): 
   return new Map(rows.map((a) => [a.id, { status: shownStatus(a, st.actionEpoch, now), message: (a.result as { message?: string } | null)?.message ?? null }]))
 }
 
-/** The asker's cards in this session whose teams are all still in the current scope, newest first. */
+/** The asker's cards in this session whose teams are all still in the current scope, and a summary's only as visibleTurn shows one (G4), newest first. */
 export async function listActions(s: Services, req: Request): Promise<PendingActionDto[]> {
-  const scope = await s.scope(userOf(req))
+  const user = userOf(req)
+  const scope = await s.scope(user)
+  const view = askerView(await s.data.engine(), user, scope)
   const st = await s.data.state()
   const now = new Date()
   const rows = await s.db.pendingAction.findMany({ where: ownerOf(req), orderBy: { createdAt: 'desc' }, take: 50 })
   const newest = new Map<string, number>()
   for (const a of rows) if (a.decidedAt && ['running', 'done', 'undoing', 'undone'].includes(a.status)) newest.set(a.target, Math.max(newest.get(a.target) ?? 0, a.decidedAt.getTime()))
-  return rows.filter((a) => (a.targetTeams as string[]).every((t) => scope.teamIds.has(t))).map((a) => toDto(a, st, now, newest.get(a.target) === a.decidedAt?.getTime()))
+  return rows.filter((a) => (a.targetTeams as string[]).every((t) => scope.teamIds.has(t)) && seesSummary(a.kind, previewOf(a).units, view)).map((a) => toDto(a, st, now, newest.get(a.target) === a.decidedAt?.getTime()))
 }
 
 const dayOf = (d: Date) => d.toISOString().slice(0, 10)

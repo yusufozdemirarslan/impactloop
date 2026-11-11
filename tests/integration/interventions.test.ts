@@ -308,6 +308,26 @@ describe('FR-02 quick logging', () => {
     for (const link of [onC, onD, onE]) expect(await noticesFor(EMAIL.hrbp, link)).toHaveLength(0)
   })
 
+  it('names the entries of one save for several teams as one rollout, by its first new id; a one-team save and prepared data have none (G6)', async () => {
+    type Row = { id: string; teamId: string; batchId: string | null; loggedDuringUse: boolean }
+    const plan = { type: 'Coaching', focusItem: 'Q07', outcome: 'csat', startDate: '2026-11-09' }
+    const r = await hrbp.post('/api/interventions', form({ ...plan, teamIds: ['D', 'C', 'E'] }))
+    expect(r.status).toBe(201)
+    const ids = (r.json.created as { id: string }[]).map((c) => c.id)
+    const one = await logOne(hrbp, { ...plan, teamIds: ['G'] })
+    const rows = (await hrbp.get('/api/interventions')).json.interventions as Row[]
+    const of = (id: string) => rows.find((x) => x.id === id)!
+    for (const id of ids) expect(of(id).batchId).toBe(ids[0])
+    expect(of(one.id).batchId).toBeNull()
+    // No batch is guessed for entries saved before or with the original data.
+    expect(rows.filter((x) => x.batchId === ids[0]).map((x) => x.id).sort()).toEqual([...ids].sort())
+    expect(rows.filter((x) => !x.loggedDuringUse).every((x) => x.batchId === null)).toBe(true)
+    // Only entries in the reader's scope: Sam manages Team C of the three.
+    const mine = ((await manager.get('/api/interventions')).json.interventions as Row[]).filter((x) => x.batchId === ids[0])
+    expect(mine.map((x) => x.teamId)).toEqual(['C'])
+    expect((await detail(ids[1])).intervention.batchId).toBe(ids[0])
+  })
+
   it('accepts a start date up to 90 days ahead, a named "Other" entry and either owner', async () => {
     expect(await logOne(manager, { startDate: addDays(TODAY, 90) })).toMatchObject({ teamId: 'C' })
     const other = await logOne(manager, { type: 'Other', otherName: 'Peer lunch rota', focusItem: 'Q10', owner: 'Team member' })

@@ -56,6 +56,8 @@ export interface RawIntervention {
   assessedOutcome: string
   assessedStartDate: string
   loggedDuringUse: boolean
+  /** G6: the first entry's id when one save logged it for several teams; prepared data has none. */
+  batchId?: string | null
 }
 
 export interface RawCheckIn {

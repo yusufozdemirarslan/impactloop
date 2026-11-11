@@ -75,6 +75,13 @@ describe('the AI request deadline', () => {
     expect(r.ms).toBeLessThan(1_000)
   })
 
+  it('never runs past a deadline it is set inside: a model call within an Ask request keeps to that request’s (G4)', async () => {
+    const calls = silentService()
+    const r = await timed(() => withAiDeadline(4_000, () => withAiDeadline(60_000, () => new AzureLlm({ ...base, llmTimeoutMs: 200 }).chat(question))))
+    expect((r.error as LlmError).kind).toBe('timeout')
+    expect(calls).toEqual([])
+  })
+
   it('starts no retry, and no wait for one, that would fall in the last five seconds', async () => {
     const calls = failingService()
     const r = await timed(() => withAiDeadline(5_500, () => new AzureLlm({ ...base, llmTimeoutMs: 45_000 }).chat(question)))

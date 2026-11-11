@@ -55,6 +55,7 @@ export function interventionSummary(engine: Engine, iv: RawIntervention): Interv
     checkInWeeks: iv.checkInWeeks,
     status,
     loggedDuringUse: iv.loggedDuringUse,
+    batchId: iv.batchId ?? null,
     checkInsOpen,
     overdue: checkInsOpen ? ci.overdue.length : 0,
     nextDue: checkInsOpen ? (ci.upcoming?.dueDate ?? null) : null,

@@ -5,6 +5,7 @@ import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AgendaDto, type AnswerDto, ty
 import { useAiPause } from '../../lib/aiPause'
 import { api, ApiError, apiStream, useApi } from '../../lib/api'
 import { formatDate, joinWords, plural } from '../../lib/format'
+import { usePageHandlers } from '../../lib/pageBridge'
 import { confirmWidgetDiscard } from '../../lib/unsaved'
 import { wholeDates } from '../../lib/wholeDates'
 import { AI_PAUSE_REASONS, ASK_PAUSED, ASK_STEPS } from '../../../shared/ai'
@@ -22,6 +23,7 @@ import { useToast } from '../ui/Toast'
 import { CaveatsList, ConfidenceMeter, DiscussionQuestions, explanationSourceLabel, NextStepCard, RateFlag, ResultLineRow, ShowYourWork, TierBadge, VerdictBadge, VerdictCard } from '../ui/verdict'
 import { BeforeAfterChart, TrendChart, VerdictBars } from '../charts/charts'
 import { CONVERSATION_ID, QUESTION_MAX } from './address'
+import { useAskWidget } from './AskWidget'
 import { Briefing, useSummaryTap } from './Briefing'
 import { AGENDA_ROWS, CheckInRowsProvider, InlineCheckIns, useAgendaRowCount, useCheckInRows, WithoutCheckInRows } from './CheckInRows'
 import { DESCRIBE_MIN, LogReplyView, requestLog, type LogReply } from './LogRequest'
@@ -482,6 +484,16 @@ export function AskChat({
     setPaused(null)
     const sent = switches.current
     const after = thread[thread.length - 1]?.id ?? 0
+    // B3: docked beside the Log form a card filled, a sentence changes that form, with its current values only; the
+    // box keeps logging for the next one, and the page's own Save writes.
+    if (refining) {
+      const said = await refining(sentence)
+      setBusy(false)
+      if (switches.current !== sent || closed.current) return
+      setDraft((d) => (d === sentence ? '' : d))
+      say(sentence, { kind: 'said', text: said })
+      return
+    }
     const reply = await requestLog({ text: sentence })
     setBusy(false)
     if (switches.current !== sent || closed.current) return
@@ -492,6 +504,12 @@ export function AskChat({
     setLatestId(key)
     onAnswer()
   }
+  // B3: once a card fills the Log form beside the window (docked, F17), the box takes sentences that change that form.
+  const refineLog = usePageHandlers().refineLog
+  const refining = useAskWidget()?.dock ? refineLog : undefined
+  useEffect(() => {
+    if (refining) setLogging(true)
+  }, [!!refining])
   /** The "Log an intervention" starter: the box takes descriptions, and focus. Back to questions undoes it. */
   const startLogging = () => {
     setLogging(true)
@@ -989,7 +1007,7 @@ export function AskChat({
               rows={1}
               maxLength={QUESTION_MAX}
               enterKeyHint="send"
-              placeholder={logging ? 'The team, the intervention and its start' : awaitingClarification ? 'Answer the question above' : 'Ask about an intervention, a team, or the playbook'}
+              placeholder={logging ? (refining ? 'What to change in the Log form' : 'The team, the intervention and its start') : awaitingClarification ? 'Answer the question above' : 'Ask about an intervention, a team, or the playbook'}
               aria-invalid={tooShort || undefined}
               aria-describedby={cx(tooShort && SHORT_ID, logging && 'ask-logging', 'ask-hint')}
               className={cx(
@@ -1632,6 +1650,15 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
       {answer.clarifyingQuestion && <ClarifyBox answer={answer} />}
       {answer.proposal && <AnswerCard proposal={answer.proposal} />}
       {answer.handoff && <HandoffLinks handoff={answer.handoff} />}
+      {/* G6: one save's entries for several teams, the line and its count built by code. */}
+      {answer.links
+        ?.filter((l) => l.kind === 'rollout')
+        .map((l) => (
+          <div key={l.to} className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <p className="text-sm text-ink-soft">{l.line}</p>
+            <TextLink to={l.to}>{l.text}</TextLink>
+          </div>
+        ))}
       {single && <VerdictBlock v={verdicts[0]} answer={answer} single brief={oneTeam} />}
       {several && (
         <div className="space-y-8">

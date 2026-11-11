@@ -96,6 +96,7 @@ export class DataService {
           assessedOutcome: iv.assessedOutcome,
           assessedStartDate: iv.assessedStartDate,
           loggedDuringUse: iv.loggedDuringUse,
+          batchId: iv.batchId,
         })),
       checkIns: checkIns.map((c) => ({
         id: c.id,

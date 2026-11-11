@@ -4,12 +4,15 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { LogRequestCase } from '../../scripts/eval-log-fill-score'
-import { readCheckIn, readLogRequest } from '../../server/agent/readRequest'
+import { PROPOSE_TEXT } from '../../server/agent/actions'
+import { CATCH_UP_TEXT } from '../../server/agent/logFill'
+import { placeRows, readCatchUp, readCheckIn, readLogRequest } from '../../server/agent/readRequest'
 import { resolveTeamSet } from '../../server/agent/teamSets'
 import { TEAMS } from '../../server/data/org'
 import { checkInStarter } from '../../shared/briefing'
 import { addDays, datePhrasesIn, resolveRelativeDate } from '../../shared/dates'
-import { MENU_TYPES } from '../../shared/domain'
+import { BANNED_PHRASES, MENU_TYPES } from '../../shared/domain'
+import { evalQuestions } from '../helpers/eval-questions'
 
 const MENU = [...MENU_TYPES]
 const read = (text: string) => readLogRequest(text, MENU)
@@ -133,5 +136,97 @@ describe('readCheckIn (N1: a typed check-in only opens its row)', () => {
   it('reads none of F20’s logging requests as a check-in', () => {
     const set = JSON.parse(readFileSync('data/eval/log-requests.json', 'utf8')) as { requests: LogRequestCase[] }
     for (const c of set.requests) expect(checkIn(c.text), c.id).toBeNull()
+  })
+})
+
+describe('readCatchUp and placeRows (A3: a catch-up in one sentence, placed by code)', () => {
+  const catchUp = (text: string) => readCatchUp(text, MENU)
+  // Team G's recognition routine on Monday, October 26, 2026: four check-ins overdue, one due today.
+  const TODAY = '2026-10-26'
+  const ROWS = ['2026-07-06', '2026-08-03', '2026-08-31', '2026-09-28', '2026-10-26'].map((dueDate, i) => ({ id: 1062 + i, dueDate }))
+  const place = (text: string) => {
+    const said = catchUp(text)
+    const placed = said && placeRows(said.parts, ROWS, TODAY)
+    return placed && Object.fromEntries([...placed].map(([id, answer]) => [ROWS.find((r) => r.id === id)!.dueDate, answer]))
+  }
+
+  it('reads the team, the entry by its name or words of it, and one answer for each part', () => {
+    expect(catchUp("Team G's routine was done as planned the last two times, partly the time before")).toEqual({
+      teamId: 'G',
+      type: null,
+      words: ['routine'],
+      parts: [
+        { answer: 'Done as planned', at: [{ last: 2 }] },
+        { answer: 'Partly done', at: [{ before: 1 }] },
+      ],
+    })
+    expect(catchUp('Team G’s recognition routine: September 28 partly done, the rest done as planned')).toMatchObject({ teamId: 'G', type: 'Recognition routine', words: [], parts: [{ answer: 'Partly done', at: [{ date: 'September 28' }] }, { answer: 'Done as planned', at: [{ rest: true }] }] })
+    // Check-ins said before their answer, or an answer before its check-ins.
+    expect(catchUp('For team g, July and August were not done')?.parts).toEqual([{ answer: 'Not done', at: [{ month: 6 }, { month: 7 }] }])
+    expect(catchUp('Done as planned for Team G’s routine: the last two')?.parts).toEqual([{ answer: 'Done as planned', at: [{ last: 2 }] }])
+    // A hedge is read as no answer.
+    expect(catchUp("Team G's routine was done as planned the last time, mostly the time before")?.parts[1]).toEqual({ answer: null, hedge: 'mostly', at: [{ before: 1 }] })
+  })
+
+  it('keeps Team C apart from Team CC, in any letter case', () => {
+    expect(catchUp("Team CC's coaching was done as planned the last time")?.teamId).toBe('CC')
+    expect(catchUp("team c's one-on-ones were partly done the last two times")?.teamId).toBe('C')
+    expect(catchUp('Team C and Team CC were done as planned the last time')).toBeNull()
+  })
+
+  it('never guesses: a question, two answers in one part, a word it cannot read or an answer with no check-ins reads nothing', () => {
+    for (const text of [
+      "Was Team G's routine done as planned the last two times?",
+      "Team G's routine was done as planned and partly done the last time",
+      "Team G's results were done as planned the last two times",
+      'Team G did the recognition routine as planned every month except September',
+      "Team G's routine was done as planned",
+      "Team G's routine: the last two times",
+      'The routine was done as planned the last two times',
+      "Team G's recognition routine was done as planned by Priya the last time",
+      // Check-ins with no answer after a part with its own: August may go with either answer.
+      'Team G did the routine as planned in July and August but partly in September',
+      'Team G did the routine as planned in July and August, partly in September',
+    ])
+      expect(catchUp(text), text).toBeNull()
+  })
+
+  it('places answers by count, "before", "the rest", a month and a date; blank rows get nothing', () => {
+    expect(place("Team G's routine was done as planned the last two times, partly the time before")).toEqual({ '2026-08-31': 'Done as planned', '2026-09-28': 'Done as planned', '2026-08-03': 'Partly done' })
+    expect(place('Team G’s recognition routine: September 28 partly done, the rest done as planned')).toEqual({ '2026-09-28': 'Partly done', '2026-07-06': 'Done as planned', '2026-08-03': 'Done as planned', '2026-08-31': 'Done as planned' })
+    expect(place('Team G’s routine was not done in August')).toEqual({ '2026-08-03': 'Not done', '2026-08-31': 'Not done' })
+    expect(place('Team G’s routine was done as planned the first time')).toEqual({ '2026-07-06': 'Done as planned' })
+    // A check-in not yet overdue is answered only by its date: "all" and counts cover overdue ones.
+    expect(place("Team G's check-ins were all done as planned")).toEqual({ '2026-07-06': 'Done as planned', '2026-08-03': 'Done as planned', '2026-08-31': 'Done as planned', '2026-09-28': 'Done as planned' })
+    expect(place("Team G's routine was partly done today")).toEqual({ '2026-10-26': 'Partly done' })
+    // A hedge's check-in stays blank.
+    expect(place("Team G's routine was done as planned the last time, mostly the time before")).toEqual({ '2026-09-28': 'Done as planned', '2026-08-31': null })
+  })
+
+  it('places nothing when a part names check-ins that are not there or gives one check-in two answers', () => {
+    for (const text of [
+      "Team G's routine was done as planned the last five times",
+      "Team G's routine was done as planned in October",
+      "Team G's routine was done as planned on September 29",
+      "Team G's routine was done as planned the last time, not done the last time",
+      "Team G's routine was done as planned the time before",
+      "Team G's routine was all done as planned, all partly done",
+      "Team G's routine was not done the last 0 times",
+    ])
+      expect(place(text), text).toBeNull()
+  })
+
+  it('reads none of the evaluations’ questions, so Ask’s pointer never takes one from the model, nor any of F20’s logging requests', () => {
+    const questions = evalQuestions()
+    expect(questions.length).toBeGreaterThan(80)
+    for (const q of questions) expect(catchUp(q), q).toBeNull()
+    const set = JSON.parse(readFileSync('data/eval/log-requests.json', 'utf8')) as { requests: LogRequestCase[] }
+    for (const c of set.requests) expect(catchUp(c.text), c.id).toBeNull()
+  })
+
+  it('says its new sentences with no causal words', () => {
+    const sentences = [CATCH_UP_TEXT.placed(3, 'Recognition routine', 'Team G'), CATCH_UP_TEXT.unplaced, CATCH_UP_TEXT.hedge('mostly', ['August 31, 2026']), CATCH_UP_TEXT.which(['Coaching', 'Recognition routine'], 'Team G'), CATCH_UP_TEXT.same('Recognition routine', 'Team G'), CATCH_UP_TEXT.none('Team G'), PROPOSE_TEXT.checkIns]
+    for (const text of sentences) for (const phrase of BANNED_PHRASES) expect(text.toLowerCase(), text).not.toContain(phrase.toLowerCase())
+    expect(CATCH_UP_TEXT.hedge('mostly', ['August 31, 2026'])).toBe('“Mostly” does not match one answer. For the check-in due August 31, 2026, choose Done as planned, Partly done or Not done.')
   })
 })

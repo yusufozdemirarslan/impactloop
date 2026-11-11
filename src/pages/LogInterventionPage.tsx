@@ -1,9 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Info, Loader2, PauseCircle, Search } from 'lucide-react'
-import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OWNERS, type MetaDto, type PreviewDto } from '../types'
+import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OWNERS, type MetaDto, type PreviewDto, type TeamResultsDto } from '../types'
 import { useAiPause } from '../lib/aiPause'
-import { api, ApiError, dataChanged } from '../lib/api'
+import { api, ApiError, dataChanged, useApi } from '../lib/api'
 import { formatDate, joinWords, plural } from '../lib/format'
 import { logPrefill, logStatePrefill } from '../lib/logLink'
 import { deviceKind, useTrack } from '../lib/metrics'
@@ -14,11 +14,13 @@ import { useUnsavedChanges } from '../lib/unsaved'
 import { FILL_PAUSED } from '../../shared/ai'
 import { loggedLateNote } from '../../shared/corrections'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
+import { teamNote } from '../../shared/teamNote'
+import { CopyNote } from '../components/ui/CopyNote'
 import { useAskWidget } from '../components/ask/AskWidget'
 import { useAuth } from '../components/layout/AuthContext'
 import { describedByProps, FieldError, goToField, invalidProps, useFocusAfterRender } from '../components/ui/fields'
 import { Button, Card, Container, cx, moveFocus, PageHeader, RAIL_GRID, TextLink, TOGGLE_ON, useFocusHandoff } from '../components/ui/primitives'
-import { EmptyState } from '../components/ui/states'
+import { EmptyState, ErrorState, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
 type Team = MetaDto['teams'][number]
@@ -278,7 +280,8 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
     setType(t)
     const m = menu.find((x) => x.type === t)
     if (m) {
-      setFocus(m.focusItem)
+      // E2: the focus item a link chose on its own (the review meeting's, the team's choice) stays as each type is picked.
+      if (!prefill.focus || prefill.type) setFocus(m.focusItem)
       setOutcome(m.outcome)
     }
   }
@@ -772,6 +775,13 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
               )}
             </p>
           </div>
+          {copy.calendar.length > 0 && (
+            <ul className={cx('max-w-xl space-y-1 text-pretty text-sm leading-snug text-ink-soft', !docked && 'lg:hidden')}>
+              {copy.calendar.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          )}
           {warnings.length > 0 && (
             <div className="flex max-w-xl items-start gap-3 bg-surface p-4">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
@@ -829,6 +839,13 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                 <dd className="text-right text-ink">{copy.firstAfter ?? 'Not yet known'}</dd>
               </dl>
             )}
+            {copy.calendar.length > 0 && (
+              <ul className="mt-4 space-y-2 border-t border-line pt-4 text-pretty text-sm leading-snug text-ink-soft">
+                {copy.calendar.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            )}
           </Card>
         </div>
       </aside>
@@ -837,17 +854,62 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
 }
 
 /** What the verdict-date preview says, from the server's preview response. */
-function previewCopy(p: PreviewState, canPreview: boolean, type: string, focus: string): { date: string | null; firstAfter?: string | null; note: string | null; loading: boolean } {
-  if (!focus) return { date: null, note: `Choose ${type ? 'a focus item' : 'an intervention'} to see when a verdict could arrive.`, loading: false }
-  if (!canPreview) return { date: null, note: 'Choose a start date to see when a verdict could arrive.', loading: false }
-  if (p.error && !p.loading) return { date: null, note: p.error, loading: false }
-  if (!p.data) return { date: null, note: 'Working out the dates…', loading: true }
+function previewCopy(p: PreviewState, canPreview: boolean, type: string, focus: string): { date: string | null; firstAfter?: string | null; note: string | null; loading: boolean; calendar: string[] } {
+  if (!focus) return { date: null, note: `Choose ${type ? 'a focus item' : 'an intervention'} to see when a verdict could arrive.`, loading: false, calendar: [] }
+  if (!canPreview) return { date: null, note: 'Choose a start date to see when a verdict could arrive.', loading: false, calendar: [] }
+  if (p.error && !p.loading) return { date: null, note: p.error, loading: false, calendar: [] }
+  if (!p.data) return { date: null, note: 'Working out the dates…', loading: true, calendar: [] }
   return {
     date: verdictDateText(p.data.earliestVerdictDate, p.data.reason),
     firstAfter: p.data.firstAfter,
     note: p.data.reason ?? (focus === 'Q12' ? 'Q12 needs four after quarters' : null),
     loading: p.loading,
+    // E3: the evidence calendar's facts, under the date with no extra tap.
+    calendar: p.data.calendar,
   }
+}
+
+/**
+ * E5: a plan note for one team, from its stored entries (GET /api/teams/:id): every active entry on the saved entry's
+ * focus item, each of which can be left out, with owner roles and dates only. Read once it is opened; copied, never sent.
+ */
+function PlanNote({ id, teamId, team }: { id: string; teamId: string; team: string }) {
+  const [open, setOpen] = useState(false)
+  const state = useApi<TeamResultsDto>(open ? `/teams/${encodeURIComponent(teamId)}` : null, { recall: false })
+  const [left, setLeft] = useState<string[]>([])
+  const focus = state.data?.interventions.find((iv) => iv.id === id)?.focusItem
+  const actions = state.data?.interventions.filter((iv) => iv.status === 'Active' && iv.focusItem === focus) ?? []
+  const kept = actions.filter((a) => !left.includes(a.id))
+  return (
+    <details className="group mt-6 border-b border-line pb-4" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="flex min-h-6 cursor-pointer list-none items-center gap-1 text-sm font-semibold text-brand-strong hover:text-brand-hover active:text-brand-hover [&::-webkit-details-marker]:hidden">
+        A plan note for {team}
+        <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="mt-3 space-y-4">
+        {state.error ? (
+          <ErrorState error={state.error} onRetry={state.reload} />
+        ) : !state.data ? (
+          <LoadingState label="Loading the team’s plan" className="py-2" />
+        ) : (
+          <>
+            <fieldset>
+              <legend className="text-xs font-semibold text-muted">Include</legend>
+              <div className="mt-1 flex flex-col gap-1">
+                {actions.map((a) => (
+                  <label key={a.id} className="inline-flex min-h-6 items-center gap-2 text-sm text-ink">
+                    <input type="checkbox" checked={!left.includes(a.id)} onChange={() => setLeft((l) => (l.includes(a.id) ? l.filter((x) => x !== a.id) : [...l, a.id]))} className="h-4 w-4 accent-brand-strong" />
+                    {a.typeLabel} ({a.id})
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {kept.length > 0 && focus && <CopyNote label={`Plan note for ${team}`} text={teamNote(team, focus, kept)} />}
+          </>
+        )}
+      </div>
+    </details>
+  )
 }
 
 /** The earliest verdict date, "None" when the rules give a reason none applies, or "Not yet known". */
@@ -955,6 +1017,7 @@ function LoggedPanel({ logged, teams, onAnother, titleRef }: { logged: Logged; t
           </li>
         ))}
       </ul>
+      {rows.length === 1 && <PlanNote id={rows[0].id} teamId={rows[0].teamId} team={teamName(rows[0].teamId)} />}
       {asking && (
         <div
           role="group"

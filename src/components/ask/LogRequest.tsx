@@ -143,6 +143,14 @@ export function LogReplyView({ reply: first, rowsAt }: { reply: LogReply; rowsAt
             </TextLink>
           </div>
         ))}
+      {/* A3: the entry's open check-ins, each one a sentence gave an answer holding its own card to confirm or cancel (never
+          all at once, FR-03); the rest blank with the three answers. */}
+      {reply.kind === 'checkins' && (
+        <>
+          <p className="max-w-xl text-pretty text-sm leading-snug text-ink">{reply.text}</p>
+          <InlineCheckIns ids={reply.ids} answerId={rowsAt} placed={reply.placed} />
+        </>
+      )}
       {reply.kind === 'card' && <ProposalCard action={reply.action} takeFocus={tapped} onMore={add} datePhrase={reply.datePhrase} />}
       {/* B2: a card or a refusal for each intervention, each card saved, cancelled and receipted on its own; a tapped date's
           first card takes focus. */}

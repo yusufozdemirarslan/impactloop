@@ -5,7 +5,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import type { Intervention, Prisma } from '../../generated/prisma/client'
 import type { PreviewDto } from '../../shared/api'
-import { categorizeText } from '../../shared/briefing'
+import { categorizeText, PLAN_TEXT } from '../../shared/briefing'
 import { quarterById } from '../../shared/calendar'
 import { lockNote } from '../../shared/corrections'
 import { addDays, daysBetween, formatDate, isIsoDate } from '../../shared/dates'
@@ -810,6 +810,17 @@ export async function previewLog(s: Services, user: AuthUser, body: z.infer<type
     ...(same ? [duplicateText(same.teamId, startDate, same.id)] : []),
     ...(perTeam.length ? perTeam[0].flags.filter((f) => perTeam.every((t) => t.flags.includes(f))) : engine.predictedFlags(entry(''))),
   ]
+  // E3: the evidence calendar as facts, for a start not yet past that no rule rules out: a baseline quarter still to
+  // arrive, then when the first after quarter's survey opens and the six-week rule. Past starts get the 7- and 30-day
+  // rules only, and a team below the privacy minimum its reason only.
+  const first = plan.allAfter[0] ? quarterById(plan.allAfter[0])! : null
+  const calendar =
+    startDate >= st.currentDate && !reason
+      ? [
+          ...plan.baseline.filter((q) => !loaded.has(q)).map((q) => PLAN_TEXT.pending(quarterById(q)!.label, formatDate(quarterById(q)!.arrives))),
+          ...(first ? [PLAN_TEXT.cutoff(first.label, formatDate(first.surveyOpens))] : []),
+        ]
+      : []
   return {
     reason,
     baseline: plan.baseline.map((q) => quarterById(q)!.label),
@@ -820,6 +831,7 @@ export async function previewLog(s: Services, user: AuthUser, body: z.infer<type
     currentDate: st.currentDate,
     warnings,
     teams: perTeam.map(({ flags, ...t }) => ({ ...t, warnings: flags.filter((f) => !warnings.includes(f)) })),
+    calendar,
   }
 }
 

@@ -1,5 +1,5 @@
-import { useId, useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { measureName, type LibraryDto, type ShownIntervention, type TeamResultsDto, type TrendPoint } from '../types'
 import { useApi } from '../lib/api'
@@ -104,12 +104,32 @@ function TeamResults({ r }: { r: TeamResultsDto }) {
  * a visible size). Its short label is also a heading for screen readers, outside the summary, whose content is read as one
  * button, so heading navigation finds the section (A11Y-05).
  */
-function Disclosure({ eyebrow, title, children, onOpen, lazy = false, defaultOpen = false }: { eyebrow: string; title: ReactNode; children: ReactNode; onOpen?: () => void; lazy?: boolean; defaultOpen?: boolean }) {
+function Disclosure({
+  eyebrow,
+  title,
+  children,
+  onOpen,
+  lazy = false,
+  defaultOpen = false,
+  id,
+  ref,
+}: {
+  eyebrow: string
+  title: ReactNode
+  children: ReactNode
+  onOpen?: () => void
+  lazy?: boolean
+  defaultOpen?: boolean
+  id?: string
+  ref?: Ref<HTMLDetailsElement>
+}) {
   const [open, setOpen] = useState(defaultOpen)
   return (
     <>
       <h2 className="sr-only">{eyebrow}</h2>
       <details
+        ref={ref}
+        id={id}
         open={defaultOpen || undefined}
         className="group border border-line bg-canvas"
         onToggle={(e) => {
@@ -345,8 +365,19 @@ function TeamDiscussion({ iv }: { iv: ShownIntervention }) {
   const [opened, setOpened] = useState(false)
   const library = useApi<LibraryDto>(opened ? '/library' : null)
   const item = library.data?.items.find((i) => i.id === iv.focusItem)
+  // P6: Loopy's team review scene links here with #discussion, which opens the questions for the current focus item and
+  // brings them into view, as Home's #intervention-dashboard opens its table.
+  const ref = useRef<HTMLDetailsElement>(null)
+  const { hash, key } = useLocation()
+  useEffect(() => {
+    const el = ref.current
+    if (hash !== '#discussion' || !el) return
+    el.open = true
+    el.scrollIntoView({ block: 'start' })
+    el.querySelector('summary')?.focus({ preventScroll: true })
+  }, [key])
   return (
-    <Disclosure eyebrow="Discussion questions" title={`For the team review on ${measureName(iv.focusItem)}`} onOpen={() => setOpened(true)}>
+    <Disclosure ref={ref} id="discussion" eyebrow="Discussion questions" title={`For the team review on ${measureName(iv.focusItem)}`} onOpen={() => setOpened(true)}>
       {library.error ? (
         <ErrorState error={library.error} onRetry={library.reload} />
       ) : !library.data ? (

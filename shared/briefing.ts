@@ -1,6 +1,6 @@
-// Rules-only Loopy's own sentences (F7, C1, A5, C2, C5, C6, N1, N3, E1, G1, G3, E4): built by code from the engine's results, never by the
+// Rules-only Loopy's own sentences (F7, C1, A5, C2, C5, C6, N1, N3, E1, G1, G3, E4, P6, E2, E3): built by code from the engine's results, never by the
 // model, and checked against the banned causal phrases in tests/unit/briefing.test.ts, since the content check reads only src/.
-import type { CheckInRowDto } from './api'
+import type { AnswerDto, CheckInRowDto } from './api'
 import { LOCK_DAYS, LOG_CAUTION_DAYS, LOG_LIMIT_DAYS } from './domain'
 
 /** The agenda's order of due check-ins (C1, S4-2): overdue first, then by team name and due date; the server and Loopy share it. */
@@ -60,6 +60,45 @@ export const BRIEF_TEXT = {
   privacy: (team: string) => `${team} is below the privacy minimum, so this brief shows states and dates only.`,
 }
 
+/**
+ * The team review scene (P6) in Loopy: a rules-only card that sets the stage and links to the pages, never a focus item.
+ * The review meeting (E2) is the brief's ordinary page view for recording and showing, then logging the team's actions.
+ */
+export const SCENE_TEXT = {
+  starter: (team: string) => `Get ready for ${team}’s review`,
+  intro: (team: string) => `Here is ${team}’s review set, built by the rules. The manager and team decide.`,
+  discussion: (team: string) => `Open ${team}’s results with the discussion questions`,
+  results: (team: string) => `Open ${team}’s results`,
+  noActive: (team: string) => `${team} has no active intervention, so its results open without discussion questions.`,
+  checkIns: (id: string) => `Open Check-ins for ${id}`,
+  brief: (team: string) => `Open ${team}’s review brief`,
+  meeting: (team: string) => `Start ${team}’s review meeting`,
+}
+
+/** P6: the scene's own requests, read whole with no model ("Get me ready for Team C’s team review", "Prepare Team C’s review"); any other wording goes to Ask. */
+const SCENE_REQUEST = /^(?:please )?(?:get (?:me |us )?ready for|prepare(?: for)?) team ([a-z]{1,2})['’]s (?:team )?review$/i
+export const sceneTeam = (text: string) => SCENE_REQUEST.exec(text.replace(/[?.!\s]+$/, '').replace(/\s+/g, ' ').trim())?.[1].toUpperCase() ?? null
+
+/** The review meeting (E2): its steps, in the order of the two review questions, then the team's own actions. */
+export const MEETING_TEXT = {
+  title: (team: string) => `${team} review meeting`,
+  intro: 'Record each check-in as the team answers, then look at the results together. The manager and team decide.',
+  toResults: 'Continue to the second question',
+  noOpen: 'No check-in is open to record now.',
+  actions: '3. The team’s actions',
+  actionsIntro: 'Choose the team’s focus item, then log each action the team commits to. Each one is saved on its own in the Log form, where every field can be checked.',
+  log: (team: string) => `Log an action for ${team}`,
+}
+
+/**
+ * E3: the evidence calendar on the Log form's preview, facts from the survey calendar only: never a suggested start date
+ * and never a predicted result.
+ */
+export const PLAN_TEXT = {
+  cutoff: (quarter: string, opens: string) => `${quarter}’s survey opens ${opens}; after quarters need a survey opening at least six weeks after the start. Use the date the team actually starts.`,
+  pending: (quarter: string, arrives: string) => `The baseline includes ${quarter}, whose results arrive ${arrives}.`,
+}
+
 /** The decision view (G1): each summary recommendation's rule in PRD Section 7's words, and why nothing is grouped under a reviewer mode. */
 export const PORTFOLIO_TEXT = {
   reasons: {
@@ -94,6 +133,19 @@ export const noCheckInText = (entry: string, team: string) => `No check-in of ${
 
 /** N3 (a): a starter that names one due check-in, worded so the fixed rules read it (server/agent/readRequest.ts). */
 export const checkInStarter = (entry: string, team: string) => `Record the check-in for ${entry} on ${team}`
+
+/**
+ * N3 (b): the follow-ups under an answer, from the live starters (overdue check-ins, Home's order): only for a team the
+ * answer's cards or trend show, never for an entry with a card there (A1's rows are on it), and none after a decline or a
+ * clarifying question. Built when shown, never stored.
+ */
+export function followUps(starters: string[], answer: Pick<AnswerDto, 'answerType' | 'verdicts' | 'trend'>) {
+  if (answer.answerType === 'decline' || answer.answerType === 'clarify') return []
+  const cards = answer.verdicts ?? []
+  const teams = [...cards.map((v) => v.teamName), ...(answer.trend ? [answer.trend.teamName] : [])]
+  const onCards = new Set(cards.map((v) => checkInStarter(v.typeLabel, v.teamName)))
+  return starters.filter((s) => !onCards.has(s) && teams.some((t) => s.endsWith(` on ${t}`)))
+}
 
 /** N3 (a): what the role may do through Loopy, from the registry the server enforces. */
 export const capabilityText = (actions: string[]) =>

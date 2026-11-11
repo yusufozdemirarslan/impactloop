@@ -45,12 +45,15 @@ interface RowsValue {
   slots: Record<string, Slot>
   madeNow(actionId: string): boolean
   tap(row: CheckInRowDto, response: CheckInResponse, answerId: number): void
+  /** A3: cards the server made from a sentence, each in its row's place as a tap's card would be. */
+  place(placed: Placed[], answerId: number): void
   /** `keep`: the row is still open, so it stays put until the list next loads. */
   close(key: string, keep: boolean): void
   settle(key: string, action: PendingActionDto): void
   askAgain(question: string): void
 }
 
+type Placed = { row: CheckInRowDto; action: PendingActionDto }
 const Ctx = createContext<RowsValue | null>(null)
 const slotKey = (answerId: number, rowId: number) => `${answerId}:${rowId}`
 
@@ -113,6 +116,7 @@ export function CheckInRowsProvider({ need, visit, onAskAgain, children }: { nee
           })
           .finally(() => tapping.current.delete(key))
       },
+      place: (placed, answerId) => setSlots((s) => ({ ...s, ...Object.fromEntries(placed.map(({ row, action }) => [slotKey(answerId, row.id), { row, answerId, action }])) })),
       close: (key, keep) => setSlots((s) => {
         const next = { ...s }
         const slot = next[key]
@@ -160,11 +164,18 @@ function TapRefusal({ refusal, title, form, onRetry, onAgain }: { refusal: Refus
 
 /**
  * `v`: an answer card's own rows, with "Ask again" once one is recorded; `ids`: those rows only, as the briefing (C2) and a
- * typed check-in (N1) name them; neither: every due row, as the agenda shows them (C1).
+ * typed check-in (N1) name them; neither: every due row, as the agenda shows them (C1). `placed`: cards a catch-up
+ * sentence made (A3), shown once in their rows' places.
  */
-export function InlineCheckIns({ v, ids, answerId, question, noteOf }: { v?: AnswerVerdict; ids?: number[]; answerId: number; question?: string; noteOf?: (row: CheckInRowDto) => string }) {
+export function InlineCheckIns({ v, ids, answerId, question, noteOf, placed }: { v?: AnswerVerdict; ids?: number[]; answerId: number; question?: string; noteOf?: (row: CheckInRowDto) => string; placed?: Placed[] }) {
   const c = useContext(Ctx)
   const place = useRef<HTMLDivElement>(null)
+  const seeded = useRef(false)
+  useEffect(() => {
+    if (!c || !placed?.length || seeded.current) return
+    seeded.current = true
+    c.place(placed, answerId)
+  }, [c])
   const match: RowMatch = v ? sameEntry(v) : ids ? (r) => ids.includes(r.id) : everyRow
   const count = c ? c.rowsFor(match, answerId).length : 0
   // A row that leaves the list with focus in it (recorded elsewhere) hands focus to this block, not the page.

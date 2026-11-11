@@ -151,6 +151,7 @@ export function askRoutes(s: Services) {
 
   // One team's review brief (E1, F7): rules only, with no model call, spending or query-log row, a view and never a stored
   // turn. The team must be in the asker's scope, as on Team results; the pause (as on the entry's page) and the privacy minimum apply.
+  // ?in=loopy is P6's scene card in Loopy, where both reviewer modes apply, as to Loopy's answers.
   r.get('/ask/team-brief/:teamId', askers, reads, async (req, res) => {
     const user = userOf(req)
     const teamId = String(req.params.teamId)
@@ -167,7 +168,7 @@ export function askRoutes(s: Services) {
       return i ? { item: { id: i.id, name: i.name, wording: i.wording }, paragraphs: (JSON.parse(i.discussion) as string[]).slice(0, 3) } : null
     }
     const body: TeamBriefDto = {
-      ...teamBrief(engine, teamId, await modesOf(s), user.role, await activeTypes(), teamIds.size, checkIns.due, discussionOf),
+      ...teamBrief(engine, teamId, await modesOf(s), user.role, await activeTypes(), teamIds.size, checkIns.due, discussionOf, req.query.in === 'loopy'),
       reviewQuestions: checkIns.reviewQuestions,
       answerInLoopy: checkIns.answerInLoopy,
       gallupNotice: gallup.notice,

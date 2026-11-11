@@ -4,8 +4,8 @@
 // and an outcome by name, and a few words that change nothing ("log", "for", "starting"). Anything else, as a person,
 // "my team", "monthly" or a question, means the sentence is not read here and goes to the AI fill: half a reading is
 // never used. Several options are read only when they share one team and one date phrase.
-import { COUNTS, datePhrasesIn } from '../../shared/dates'
-import { OUTCOMES } from '../../shared/domain'
+import { COUNTS, datePhrasesIn, monthOf, MONTH_WORDS, resolveRelativeDate, toDate } from '../../shared/dates'
+import { OUTCOMES, type CheckInResponse } from '../../shared/domain'
 import { KNOWN_TEAMS, SAID_LIST } from './check'
 import { teamSetSaid, type TeamSet } from './teamSets'
 
@@ -105,4 +105,152 @@ export function readCheckIn(text: string, menuTypes: string[]): { teamId: string
   const words = rest.toLowerCase().match(/[a-z0-9'’]+/g) ?? []
   if (types.length !== 1 || ids.length !== 1 || !KNOWN_TEAMS.has(ids[0]) || words.some((w) => !CHECK_IN_FILLER.has(w))) return null
   return { teamId: ids[0], type: types[0] }
+}
+
+/** A3: which check-ins a part of a catch-up sentence is for, placed on the entry's open check-ins by placeRows. */
+export type Placement = { last: number } | { first: number } | { before: number } | { rest: true } | { month: number } | { date: string }
+/** A3: one answer and the check-ins it is for; a hedge ("mostly") has no answer, so its check-ins stay blank. */
+export interface CatchUpPart {
+  answer: CheckInResponse | null
+  hedge?: string
+  at: Placement[]
+}
+/** `type`: the menu option named whole; else `words`, words of an option's name ("routine"), which code matches to an open entry. */
+export interface CatchUp {
+  teamId: string
+  type: string | null
+  words: string[]
+  parts: CatchUpPart[]
+}
+
+/** FR-03's answers as a catch-up says them: "as planned" alone is Done as planned. */
+const SAID_ANSWERS: [RegExp, CheckInResponse][] = [
+  [/\b(?:done\s+)?as\s+planned\b/gi, 'Done as planned'],
+  [/\bpartly(?:\s+done)?\b/gi, 'Partly done'],
+  [/\bnot\s+done\b/gi, 'Not done'],
+]
+/** Words that match no one answer: their check-ins stay blank, and Loopy asks. */
+const HEDGE = /\b(mostly|largely|almost|nearly|half|somewhat)(?:\s+done)?\b/gi
+const COUNT = `\\d{1,2}|${COUNTS.slice(1).join('|')}`
+const TIMES = '(?:times?|check[-\\s]?ins?|ones?)'
+const LAST = new RegExp(`\\b(?:the\\s+)?(?:last|latest|most\\s+recent)(?:\\s+(${COUNT})(?:\\s+${TIMES})?|\\s+${TIMES})\\b`, 'gi')
+const FIRST = new RegExp(`\\b(?:the\\s+)?(?:first|earliest)(?:\\s+(${COUNT})(?:\\s+${TIMES})?|\\s+${TIMES})\\b`, 'gi')
+const BEFORE = new RegExp(`\\b(?:(?:the\\s+)?(?:(${COUNT})\\s+)?${TIMES}\\s+before(?:\\s+(?:that|those|them|then))?|before\\s+(?:that|those|them|then))\\b`, 'gi')
+const REST = /\b(?:all(?:\s+(?:the\s+)?(?:others?|other\s+ones|of\s+them|times|check[-\s]?ins))?|(?:every|each)\s+(?:time|one|check[-\s]?in)|the\s+rest|the\s+others?)\b/gi
+const MONTH = new RegExp(`\\b(?:in\\s+)?(${MONTH_WORDS})\\b`, 'gi')
+const countOf = (word?: string) => (!word ? 1 : /^\d+$/.test(word) ? Number(word) : COUNTS.indexOf(word.toLowerCase()))
+const stem = (w: string) => w.replace(/(?:['’]s|s)$/, '')
+/** Words a catch-up may hold beside its team, option, answers and check-ins: none changes which check-in. */
+const CATCH_UP_FILLER = new Set([...CHECK_IN_FILLER, ...'only just both they them those due did'.split(' ')])
+
+/**
+ * A3: a catch-up typed in one sentence, every word read: one team, at most one menu option (or words of an option's
+ * name), and parts that each give one of FR-03's answers ("as planned" alone is Done as planned) to check-ins named by
+ * count ("the last two times", "the time before"), "all" or "the rest", a month or a date phrase (F15). Parts are split
+ * at commas and "and", "but" or "then"; a part's check-ins may come before its answer ("September and October were
+ * partly done"). A hedge ("mostly") is read as no answer. Null for anything else, or a question: code never guesses.
+ */
+export function readCatchUp(text: string, menuTypes: string[]): CatchUp | null {
+  if (text.includes('?')) return null
+  let rest = text.replace(/\b(teams?\s+[a-z]{1,2})['’]s\b/gi, '$1')
+  const ids = [...rest.matchAll(SAID_LIST)].flatMap((m) => m[1].toUpperCase().split(/[^A-Z]+/).filter((w) => w && w !== 'AND' && w !== 'TEAM' && w !== 'TEAMS'))
+  if (ids.length !== 1 || !KNOWN_TEAMS.has(ids[0])) return null
+  rest = rest.replace(SAID_LIST, ' ')
+  const types = [...menuTypes].sort((a, b) => b.length - a.length).filter((type) => {
+    const re = new RegExp(`\\b${escape(type).replace(/[-\s]+/g, '[-\\s]+')}s?\\b`, 'gi')
+    const hit = re.test(rest)
+    rest = rest.replace(re, ' ')
+    return hit
+  })
+  if (types.length > 1) return null
+  // Each date phrase becomes a mark, so its commas ("Monday, November 2") never split a part.
+  const dates = datePhrasesIn(rest)
+  for (const [i, d] of dates.entries()) rest = rest.replace(d, ` @${i} `)
+  const named = new Set(menuTypes.flatMap((t) => t.toLowerCase().split(/[^a-z]+/)).filter(Boolean).map(stem))
+  const words: string[] = []
+  const parts: CatchUpPart[] = []
+  // An answer said before its check-ins ("done as planned: the last two"), and check-ins said before their answer.
+  let answer: Omit<CatchUpPart, 'at'> | null = null
+  let waiting: Placement[] = []
+  // Whether the last clause that said anything ended a part.
+  let ended = false
+  for (let clause of rest.split(/[,;:.!]|\b(?:and|but|then)\b/i)) {
+    const take = (re: RegExp) => {
+      const found = [...clause.matchAll(re)]
+      clause = clause.replace(re, ' ')
+      return found
+    }
+    const said: Omit<CatchUpPart, 'at'>[] = [...SAID_ANSWERS.flatMap(([re, a]) => take(re).map(() => ({ answer: a }))), ...take(HEDGE).map((m) => ({ answer: null, hedge: m[1].toLowerCase() }))]
+    const at: Placement[] = [
+      ...take(/@(\d+)/g).map((m) => ({ date: dates[Number(m[1])] })),
+      ...take(LAST).map((m) => ({ last: countOf(m[1]) })),
+      ...take(FIRST).map((m) => ({ first: countOf(m[1]) })),
+      ...take(BEFORE).map((m) => ({ before: countOf(m[1]) })),
+      ...take(REST).map(() => ({ rest: true as const })),
+      ...take(MONTH).map((m) => ({ month: monthOf(m[1]) })),
+    ]
+    for (const w of clause.replace(/\bcheck[-\s]?ins?\b/gi, ' ').toLowerCase().match(/[a-z0-9'’]+/g) ?? []) {
+      if (CATCH_UP_FILLER.has(w)) continue
+      if (types.length || !named.has(stem(w))) return null
+      words.push(w)
+    }
+    if (said.length > 1) return null
+    if (said.length) {
+      if (answer) return null
+      ended = !!(at.length || waiting.length)
+      if (ended) parts.push({ ...said[0], at: [...waiting, ...at] })
+      else answer = said[0]
+      waiting = []
+    } else if (at.length) {
+      // Check-ins with no answer just after a part with its own ("as planned in July and August but partly in September")
+      // may go with either answer: code asks.
+      if (ended) return null
+      ended = !!answer
+      if (answer) parts.push({ ...answer, at })
+      else waiting.push(...at)
+      answer = null
+    }
+  }
+  if (answer || waiting.length || !parts.length) return null
+  return { teamId: ids[0], type: types[0] ?? null, words, parts }
+}
+
+/**
+ * A3: the check-ins each part is for, among one entry's open ones (as Check-ins lists them), by code: "last", "first" and
+ * "before" (the ones just before the previous part's) count among the overdue ones, and "all" or "the rest" takes the
+ * overdue ones no other part named; a month takes the overdue ones due in it, and a date phrase the one due that day, so a
+ * check-in not yet overdue is answered only by its date. A hedge's check-ins map to null. Null when a part names
+ * check-ins that are not there or one check-in gets two answers.
+ */
+export function placeRows(parts: CatchUpPart[], rows: { id: number; dueDate: string }[], today: string): Map<number, CheckInResponse | null> | null {
+  const open = [...rows].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id - b.id)
+  const overdue = open.filter((r) => r.dueDate < today)
+  const placed = new Map<number, CheckInResponse | null>()
+  let earlier: typeof open = []
+  const rowsAt = (at: Exclude<Placement, { rest: true }>) => {
+    // "The last 0 times" names none (slice(-0) would take them all).
+    if ('last' in at) return at.last >= 1 && at.last <= overdue.length ? overdue.slice(-at.last) : []
+    if ('first' in at) return at.first <= overdue.length ? overdue.slice(0, at.first) : []
+    if ('before' in at) {
+      const i = earlier.length ? overdue.indexOf(earlier[0]) : -1
+      return i >= at.before ? overdue.slice(i - at.before, i) : []
+    }
+    if ('month' in at) return overdue.filter((r) => toDate(r.dueDate).getUTCMonth() === at.month)
+    const days = resolveRelativeDate(at.date, today)
+    return days.length === 1 ? open.filter((r) => r.dueDate === days[0]) : []
+  }
+  const put = (found: typeof open, answer: CheckInResponse | null) => found.every((r) => (placed.has(r.id) && placed.get(r.id) !== answer ? false : !!placed.set(r.id, answer)))
+  for (const p of parts) {
+    const found = p.at.flatMap((at) => ('rest' in at ? [] : [rowsAt(at)]))
+    if (found.some((f) => !f.length)) return null
+    const all = open.filter((r) => found.flat().includes(r))
+    if (all.length) earlier = all
+    if (!put(all, p.answer)) return null
+  }
+  // "The rest" once every other part is placed.
+  for (const p of parts.filter((x) => x.at.some((at) => 'rest' in at))) {
+    const left = overdue.filter((r) => !placed.has(r.id))
+    if (!left.length || !put(left, p.answer)) return null
+  }
+  return placed
 }

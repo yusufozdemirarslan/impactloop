@@ -395,7 +395,14 @@ export class Engine {
    */
   verdictDate(iv: RawIntervention, a: Assessment): VerdictDate {
     if (a.earliestVerdictDate) return { date: a.earliestVerdictDate, reason: null }
-    if (a.state === 'not-reportable') return { date: null, reason: this.panel.belowMinimum(iv.teamId) ? NO_VERDICT_DATE.privacy : NO_VERDICT_DATE.baseline }
+    if (a.state === 'not-reportable' && this.panel.belowMinimum(iv.teamId)) return { date: null, reason: NO_VERDICT_DATE.privacy }
+    if (a.state === 'not-reportable') {
+      // E3: a baseline quarter whose results have not arrived yet (a start after a survey still to load) may still meet
+      // the minimum, so the date is not known yet rather than refused.
+      const { baseline } = planQuarters(iv.assessedStartDate, this.loaded)
+      const met = baseline.filter((q) => this.counts2(iv.teamId, q, iv.assessedFocusItem, iv.assessedOutcome)).length
+      return { date: null, reason: met + baseline.filter((q) => !this.loaded.has(q)).length >= MIN_BASELINE_QUARTERS ? null : NO_VERDICT_DATE.baseline }
+    }
     if (a.state === 'unreliable') return { date: null, reason: daysBetween(iv.assessedStartDate, iv.loggedDate) > LOG_LIMIT_DAYS ? NO_VERDICT_DATE.late : NO_VERDICT_DATE.resized }
     return { date: null, reason: null }
   }

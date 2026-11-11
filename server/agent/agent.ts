@@ -23,7 +23,7 @@ import { LlmError, type ChatMessage } from './llm'
 import { pageContext } from './pageContext'
 import { insertAction, type Actor } from './pending'
 import { FIXED_PROMPT, PROMPT_VERSION, requestContext, REVIEW_PROMPT, REWRITE_PROMPT } from './prompt'
-import { readLogRequest } from './readRequest'
+import { readCatchUp, readCheckIn, readLogRequest } from './readRequest'
 import { ANSWER_TYPES, FINAL_ANSWER, TOOL_DEFS, entriesNamed, focusEntries, idsIn, impactFacts, rollouts, runTool, scopeSummary, startedCounts, summaryForModel, type ToolContext } from './tools'
 
 export type AnswerType = (typeof ANSWER_TYPES)[number]
@@ -137,8 +137,11 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // Q3a: a logging request typed here is answered by code with a pointer to Loopy's logging mode, and what is stored is a
   // summary built by code, never the words (FR-02, F3), so it needs no model and works while Ask is paused. Only a request
   // led by "log", or a sentence N1's reader reads whole: teams chosen by results ("the worst teams") is not one.
-  const read = picked ? null : readLogRequest(q, await s.menuTypes())
+  const menuTypes = await s.menuTypes()
+  const read = picked ? null : readLogRequest(q, menuTypes)
   if (!picked && ((LOG_VERB.test(gate.words.trim()) && !/\bcheck[-\s]?ins?\b/i.test(q)) || (read !== null && read !== 'results'))) return loggingTurn(s, user, convId, q, PROPOSE_TEXT.summary('Log request', null, ownTeams), started, st.actionEpoch)
+  // A3: a catch-up of check-ins N1 does not read alone gets the same pointer, so code, never the AI, places its answers.
+  if (!picked && !readCheckIn(q, menuTypes) && readCatchUp(q, menuTypes)) return loggingTurn(s, user, convId, q, PROPOSE_TEXT.summary('Change request', null, ownTeams), started, st.actionEpoch, PROPOSE_TEXT.checkIns)
 
   // Earlier turns give context for follow-ups, from this conversation only (D172): each conversation stands alone, so
   // Loopy never reads another one, nor a deleted one (D171). The latest six the asker may see in this role, as they read
@@ -491,8 +494,8 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
 }
 
 /** Q3a: a logging request typed into Ask, answered by code with a pointer to logging mode; only `summary` is kept (F3). */
-async function loggingTurn(s: Services, user: AuthUser, convId: string, q: string, summary: string, started: number, epoch: number): Promise<AnswerDto> {
-  const answer = { answerType: 'general' as const, restatement: summary, explanation: PROPOSE_TEXT.logging, explanationSource: 'rule-based' as const, verdicts: [], trend: null, playbook: null, summary: null, library: [], decline: null, clarifyingQuestion: null, notes: [], checkStatus: 'passed' as const, model: 'rules', synthetic: true, allowedNumbers: [], allowedTeams: [] }
+async function loggingTurn(s: Services, user: AuthUser, convId: string, q: string, summary: string, started: number, epoch: number, explanation = PROPOSE_TEXT.logging): Promise<AnswerDto> {
+  const answer = { answerType: 'general' as const, restatement: summary, explanation, explanationSource: 'rule-based' as const, verdicts: [], trend: null, playbook: null, summary: null, library: [], decline: null, clarifyingQuestion: null, notes: [], checkStatus: 'passed' as const, model: 'rules', synthetic: true, allowedNumbers: [], allowedTeams: [] }
   const row = await s.db.agentQuery.create({ data: { userId: user.id, conversationId: convId, question: summary, answerType: 'general', answer: JSON.stringify(answer), model: 'rules', toolsCalled: '[]', latencyMs: Date.now() - started, cacheKey: actionKey(), checkStatus: 'passed' } })
   await dropIfReset(s, row, epoch)
   await joinDeletion(s, row)

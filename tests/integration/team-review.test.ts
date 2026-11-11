@@ -10,11 +10,12 @@ import { PrismaClient } from '../../generated/prisma/client'
 import { poolUrl } from '../../server/pg-url'
 import { Services } from '../../server/services'
 import { addNextQuarter } from '../../server/services/quarters'
-import type { AgendaDto, BriefingDto, CheckInsDto, InterventionDetailDto, MenuDto, PendingActionDto, PortfolioDto, TeamBriefDto } from '../../shared/api'
-import { BRIEF_TEXT, categorizeText, CLOSES_TEXT, MOVED_TEXT, PORTFOLIO_TEXT } from '../../shared/briefing'
+import type { AgendaDto, BriefingDto, CheckInsDto, InterventionDetailDto, MenuDto, PendingActionDto, PortfolioDto, PreviewDto, TeamBriefDto } from '../../shared/api'
+import { BRIEF_TEXT, categorizeText, CLOSES_TEXT, MOVED_TEXT, PLAN_TEXT, PORTFOLIO_TEXT } from '../../shared/briefing'
 import { REVIEW_QUESTIONS } from '../../shared/domain'
 import { NEXT_STEP_ORDER } from '../../server/analysis/briefing'
-import { cautionFlag } from '../../server/analysis/engine'
+import { cautionFlag, NO_VERDICT_DATE } from '../../server/analysis/engine'
+import { LIMITED_NOTE } from '../../server/agent/history'
 import { PAUSED_STATE_LABEL } from '../../server/routes/read'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 import { defaultScript, FakeLlm } from '../helpers/fake-llm'
@@ -118,6 +119,56 @@ describe('a team review brief (E1)', () => {
       else expect(brief.results[0].label).not.toBeNull()
       expect(brief.notes, mode).toEqual([])
     })
+  })
+})
+
+describe('the team review scene in Loopy (P6)', () => {
+  const scene = (who: Client, team: string) => who.get(`/api/ask/team-brief/${team}?in=loopy`)
+  const LIMITED_STATE_LABEL = 'Descriptive only: reviewers limited answers to descriptions'
+
+  it('is the brief under both reviewer modes, as Loopy’s answers are, from the rules alone; the page keeps its own rule', async () => {
+    const shown = await rulesOnly(async () => (await scene(c.manager, 'C')).json as TeamBriefDto)
+    expect(shown).toEqual(await ok<TeamBriefDto>(c.manager, '/api/ask/team-brief/C'))
+    await underEachMode(async (mode) => {
+      const r = (await ok<TeamBriefDto>(c.manager, '/api/ask/team-brief/C?in=loopy')).results.find((x) => x.interventionId === 'IL-1042')!
+      expect(r, mode).toMatchObject({ stateLabel: mode === 'pauseVerdicts' ? PAUSED_STATE_LABEL : LIMITED_STATE_LABEL, label: null, tier: 1, confidence: null, links: [] })
+      expect((await ok<TeamBriefDto>(c.manager, '/api/ask/team-brief/C?in=loopy')).notes, mode).toEqual(mode === 'limitToDescriptions' ? [LIMITED_NOTE] : [])
+      if (mode === 'limitToDescriptions') expect((await ok<TeamBriefDto>(c.manager, '/api/ask/team-brief/C')).results[0].label, 'the page').not.toBeNull()
+    })
+  })
+
+  it('is only for a team in the asker’s scope, and shows a team below the privacy minimum by states and dates only', async () => {
+    const refused = await scene(c.managerD, 'C')
+    expect([refused.status, refused.json]).toEqual([403, { error: 'This team is outside your scope.' }])
+    for (const k of ['reviewer', 'admin'] as const) expect((await scene(c[k], 'C')).status, k).toBe(403)
+    const k = (await scene(c.hrbp, 'K')).json as TeamBriefDto
+    expect(k.notes).toEqual([BRIEF_TEXT.privacy('Team K')])
+    for (const r of k.results) expect(r, r.interventionId).toMatchObject({ label: null, tier: 1, confidence: null, earliestVerdictDate: null })
+  })
+})
+
+describe('the Log preview’s evidence calendar (E3)', () => {
+  const preview = async (body: Record<string, unknown>) => {
+    const r = await rulesOnly(() => c.hrbp.post('/api/interventions/preview', body))
+    expect(r.status, JSON.stringify(r.json)).toBe(200)
+    return r.json as PreviewDto
+  }
+
+  it('says when the first after quarter’s survey opens and the six-week rule, as calendar facts, for a start not yet past', async () => {
+    expect((await preview({ startDate: '2026-11-02', focusItem: 'Q04', teamIds: ['G'] })).calendar).toEqual([PLAN_TEXT.cutoff('Q1 2027', 'March 1, 2027')])
+    expect((await preview({ startDate: '2026-11-02', focusItem: 'Q04' })).calendar).toEqual([PLAN_TEXT.cutoff('Q1 2027', 'March 1, 2027')])
+  })
+
+  it('names a baseline quarter still to arrive, and refuses no date it may still give (Team GG in January)', async () => {
+    const p = await preview({ startDate: '2027-01-18', focusItem: 'Q04', teamIds: ['GG'] })
+    expect(p).toMatchObject({ earliestVerdictDate: null, reason: null, calendar: [PLAN_TEXT.pending('Q4 2026', 'January 1, 2027'), PLAN_TEXT.cutoff('Q1 2027', 'March 1, 2027')] })
+    expect(p.teams).toEqual([expect.objectContaining({ teamId: 'GG', earliestVerdictDate: null, reason: null })])
+  })
+
+  it('gives a start already past only the logging rules, and a team below the privacy minimum only its reason', async () => {
+    expect((await preview({ startDate: '2026-10-19', focusItem: 'Q04', teamIds: ['G'] })).calendar).toEqual([])
+    const k = await preview({ startDate: '2026-11-02', focusItem: 'Q04', teamIds: ['K'] })
+    expect([k.reason, k.calendar]).toEqual([NO_VERDICT_DATE.privacy, []])
   })
 })
 

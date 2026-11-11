@@ -132,6 +132,8 @@ export const PROPOSE_TEXT = {
   outsideScope: (teams: string[]) => `${teams.map((t) => `Team ${t}`).join(' and ')} ${teams.length > 1 ? 'are' : 'is'} outside your scope, so Loopy shows no results for ${teams.length > 1 ? 'them' : 'it'}.`,
   /** Q3a: a logging request typed into Ask. */
   logging: 'Loopy logs interventions in its own mode: choose "Log an intervention" in Loopy and describe it there, or open the Log form. What you typed here was not stored.',
+  /** A3: a catch-up of check-ins typed into Ask; code places it in that mode, so the AI never chooses which check-ins it is for. */
+  checkIns: 'Loopy places answers on several check-ins in its logging mode: choose "Log an intervention" in Loopy and say it there, or open the Check-ins page. What you typed here was not stored.',
   /** What an action turn stores in place of the asker's words, naming its teams so a role switch hides it (visibleTurn). */
   summary: (label: 'Change request' | 'Log request', title: string | null, teams: string[]) => (title ? `${label}: ${title}` : teams.length ? `${label} for ${teams.map((t) => `Team ${t}`).join(', ')}` : label),
 }

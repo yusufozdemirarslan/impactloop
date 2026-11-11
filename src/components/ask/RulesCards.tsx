@@ -1,9 +1,12 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ChevronDown, Loader2 } from 'lucide-react'
-import { measureName, type MenuDto, type PendingActionDto, type PortfolioDto } from '../../types'
+import { measureName, type MenuDto, type PendingActionDto, type PortfolioDto, type TeamBriefDto } from '../../types'
 import { api, dataChanged, useApi } from '../../lib/api'
-import { plural, resultLine } from '../../lib/format'
+import { GO_TEXT, type GoLink } from '../../lib/commands'
+import { formatDate, plural, resultLine } from '../../lib/format'
+import { BRIEF_TEXT, SCENE_TEXT } from '../../../shared/briefing'
+import { reviewLinks } from '../../../shared/links'
 import { refusalOf, type Refusal } from '../../lib/refusals'
 import { useAuth } from '../layout/AuthContext'
 import { Button, Chip, KeyValue, moveFocus, TextLink } from '../ui/primitives'
@@ -29,7 +32,8 @@ export function Collapsible({ title, children }: { title: ReactNode; children: R
 export function Links({ links }: { links: { text: string; to: string; state?: unknown }[] }) {
   if (!links.length) return null
   return (
-    <div className="mt-1 flex flex-wrap gap-x-6 gap-y-1">
+    // Wrapped rows 8 px apart, so each 20 px link keeps 24 px of room (WCAG 2.5.8's target spacing) whatever the width.
+    <div className="mt-1 flex flex-wrap gap-x-6 gap-y-2">
       {links.map((l) => (
         <TextLink key={l.to} to={l.to} state={l.state}>
           {l.text}
@@ -39,8 +43,86 @@ export function Links({ links }: { links: { text: string; to: string; state?: un
   )
 }
 
+/** P4: where a plain request to go somewhere leads, as links that never navigate by themselves, or Ask instead. */
+export function GoBlock({ links, busy, onAsk }: { links: GoLink[]; busy: boolean; onAsk: () => void }) {
+  return (
+    <div className="space-y-3">
+      <p className="max-w-xl text-pretty text-sm leading-snug text-ink">{GO_TEXT.intro}</p>
+      <Links links={links} />
+      <Button variant="secondary" size="sm" className="max-sm:h-11 max-sm:w-full" onClick={onAsk} disabled={busy}>
+        {GO_TEXT.ask}
+      </Button>
+    </div>
+  )
+}
+
 /** E1's printable brief for one team, on Interventions. */
-export const briefLink = (teamId: string) => `/interventions?team=${teamId}&view=review`
+export const briefLink = (teamId: string) => reviewLinks(teamId).brief
+
+/**
+ * P6: one team's review scene, from E1's brief read under Loopy's modes: each active entry's result line, next step and
+ * check-ins, with a link to record them on Check-ins; the two review questions with Gallup's notice; then Team results
+ * with the discussion questions for its current focus item open (#discussion), the brief and the meeting. Rules only,
+ * nothing is saved from it and it names no focus item; a team with no active entry opens its results without questions.
+ */
+export function SceneBlock({ teamId }: { teamId: string }) {
+  const state = useApi<TeamBriefDto>(`/ask/team-brief/${encodeURIComponent(teamId)}?in=loopy`, { recall: false, live: true })
+  const d = state.data
+  if (state.error) return <ErrorState error={state.error} onRetry={state.reload} />
+  if (!d) return <LoadingState label="Loading the review set" className="py-3" />
+  const name = d.team.name
+  const to = reviewLinks(d.team.id)
+  return (
+    <div className="space-y-4">
+      <p className="max-w-xl text-pretty text-sm leading-snug text-ink">{SCENE_TEXT.intro(name)}</p>
+      {d.notes.map((n) => (
+        <p key={n} className="max-w-xl text-pretty text-sm text-ink-soft">
+          {n}
+        </p>
+      ))}
+      {d.completion.length ? (
+        <ul className="space-y-2">
+          {d.completion.map((c) => {
+            const r = d.results.find((x) => x.interventionId === c.interventionId)
+            return (
+              <li key={c.interventionId} className="border-l-3 border-line px-3 py-1 text-sm leading-snug">
+                <Link to={`/interventions/${c.interventionId}`} className="break-words font-semibold">
+                  {c.typeLabel} ({c.interventionId})
+                </Link>
+                {r && <p className="mt-0.5 text-ink">{resultLine(r)}</p>}
+                {r && <p className="mt-0.5 text-ink-soft">Next step: {r.nextStep}</p>}
+                <p className="mt-0.5 text-ink-soft">{c.completion}</p>
+                {c.nextDue && <p className="mt-0.5 text-ink-soft">{BRIEF_TEXT.nextDue(formatDate(c.nextDue))}</p>}
+                <Links links={[{ text: SCENE_TEXT.checkIns(c.interventionId), to: c.link }]} />
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="max-w-xl text-pretty text-sm text-ink-soft">{SCENE_TEXT.noActive(name)}</p>
+      )}
+      <div>
+        <p className="text-xs font-semibold text-muted">The two review questions</p>
+        <ol className="mt-1 space-y-0.5 text-sm text-ink">
+          {d.reviewQuestions.map((q, i) => (
+            <li key={q}>
+              {i + 1}. &ldquo;{q}&rdquo;
+            </li>
+          ))}
+        </ol>
+        <p className="mt-1 max-w-md text-pretty text-xs text-muted">{d.gallupNotice}</p>
+      </div>
+      <Links
+        links={[
+          d.completion.length ? { text: SCENE_TEXT.discussion(name), to: to.discussion } : { text: SCENE_TEXT.results(name), to: to.results },
+          { text: SCENE_TEXT.brief(name), to: to.brief },
+          { text: SCENE_TEXT.meeting(name), to: to.meeting },
+        ]}
+      />
+      <Chip tone="neutral">Synthetic data</Chip>
+    </div>
+  )
+}
 
 /**
  * G1: each type as leadership summaries put it, then every result under its next step in PRD Section 7's order, teams by

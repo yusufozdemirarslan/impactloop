@@ -4,11 +4,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ASK_PAUSED, FILL_PAUSED } from '../../shared/ai'
 import { ATTENTION_KINDS } from '../../shared/attention'
-import { BRIEF_TEXT, BRIEFING_TEXT, briefingNotice, capabilityText, categorizeText, checkInStarter, CLOSES_TEXT, isCapabilityQuestion, KICKOFF_TEXT, loggingText, MOVED_TEXT, noCheckInText, PORTFOLIO_TEXT, RESULT_CHANGED_NOTE, summaryMissingText } from '../../shared/briefing'
+import { BRIEF_TEXT, BRIEFING_TEXT, briefingNotice, capabilityText, categorizeText, checkInStarter, CLOSES_TEXT, followUps, isCapabilityQuestion, KICKOFF_TEXT, loggingText, MOVED_TEXT, noCheckInText, PORTFOLIO_TEXT, RESULT_CHANGED_NOTE, summaryMissingText } from '../../shared/briefing'
 import { nextStepLinks, type NextStepEntry, type NextStepResult } from '../../shared/links'
 import { correctionWarnings, lockNote, loggedLateNote, START_TOO_EARLY } from '../../shared/corrections'
 import { causalPhrasesIn, MENU_TYPES, type Role, type VerdictLabel } from '../../shared/domain'
-import type { AnswerVerdict, CheckInRowDto } from '../../shared/api'
+import type { AnswerDto, AnswerVerdict, CheckInRowDto } from '../../shared/api'
 import { quarterOf } from '../../shared/dates'
 import { agenda, cameDue, checkInStarters, NEXT_STEP_ORDER, nextQuarterForecast, portfolio, quarterResults, teamBrief, whatMoved } from '../../server/analysis/briefing'
 import { ACTIONS, capabilities, SUMMARY_NOTE } from '../../server/agent/actions'
@@ -494,5 +494,33 @@ describe('S6b rules-only cards (C6, E1, G1, E4) and their sentences', () => {
     expect(whatMoved(engine, new Set(['D']), [kept({ confidence: other })], OFF)).toEqual([])
     // Team K is below the privacy minimum: an earlier verdict is never set beside its result now.
     expect(whatMoved(engine, new Set(['K']), [{ interventionId: 'IL-1051', state: 'verdict', stateLabel: 'Meaningful improvement', label: 'Meaningful improvement', tier: 3, confidence: 'High', reasons: [], isFinal: false }], OFF)).toEqual([])
+  })
+})
+
+describe('followUps (N3 b): the live starters an answer shows, for its own teams only', () => {
+  const G = checkInStarter('Recognition routine', 'Team G')
+  const C = checkInStarter('Coaching', 'Team C')
+  const CC = checkInStarter('Coaching', 'Team CC')
+  const card = (teamName: string, typeLabel: string) => ({ teamName, typeLabel }) as AnswerVerdict
+  const answer = (over: Partial<Parameters<typeof followUps>[1]>): Parameters<typeof followUps>[1] => ({ answerType: 'verdict', verdicts: [], trend: null, ...over })
+
+  it('offers a starter for a team on the answer’s cards, never one for another team (Team C apart from Team CC)', () => {
+    expect(followUps([G, C, CC], answer({ verdicts: [card('Team C', 'Weekly one-on-ones')] }))).toEqual([C])
+    expect(followUps([G, C, CC], answer({ verdicts: [card('Team CC', 'Weekly one-on-ones')] }))).toEqual([CC])
+  })
+
+  it('offers one for the team of a trend answer', () => {
+    expect(followUps([G, C], answer({ answerType: 'trend', trend: { teamId: 'G', teamName: 'Team G' } as NonNullable<AnswerDto['trend']> }))).toEqual([G])
+  })
+
+  it('leaves out an entry whose card the answer shows, since A1’s rows are on it', () => {
+    expect(followUps([G, C], answer({ verdicts: [card('Team G', 'Recognition routine'), card('Team C', 'Workload rebalancing')] }))).toEqual([C])
+  })
+
+  it('offers none after a decline or a clarifying question, or once the starter is gone (its check-in recorded)', () => {
+    expect(followUps([C], answer({ answerType: 'decline', verdicts: [card('Team C', 'Weekly one-on-ones')] }))).toEqual([])
+    expect(followUps([C], answer({ answerType: 'clarify', verdicts: [card('Team C', 'Weekly one-on-ones')] }))).toEqual([])
+    expect(followUps([], answer({ verdicts: [card('Team C', 'Weekly one-on-ones')] }))).toEqual([])
+    expect(followUps([C], answer({ answerType: 'playbook' }))).toEqual([])
   })
 })

@@ -12,7 +12,7 @@ import { useAuth } from '../components/layout/AuthContext'
 import { NotAvailable } from '../components/layout/RoleGate'
 import { Button, ButtonLink, Card, Container, cx, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs, TextLink, TOGGLE_ON, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
-import { TeamBrief } from '../components/ui/TeamBrief'
+import { TeamBrief, TeamMeeting } from '../components/ui/TeamBrief'
 import NotFoundPage from './NotFoundPage'
 import { ConfidenceMeter, TierBadge, VerdictBadge } from '../components/ui/verdict'
 import { listed as matchesFilters } from '../../shared/links'
@@ -29,11 +29,13 @@ const VIEWS: { value: View; label: string; empty: { title: string; text: string 
 ]
 
 export default function InterventionsPage() {
-  // E1: ?team=<id>&view=review is one team's printable review brief, built by the rules on the server.
+  // E1: ?team=<id>&view=review is one team's printable review brief, built by the rules on the server; E2's
+  // ?team=<id>&view=meeting is the same brief as the review meeting's page.
   const [params] = useSearchParams()
-  const review = params.get('view') === 'review' ? params.get('team') : null
+  const view = params.get('view')
+  const review = view === 'review' || view === 'meeting' ? params.get('team') : null
   const state = useApi<InterventionsDto>(review ? null : '/interventions', { live: true })
-  if (review) return <TeamReview teamId={review} />
+  if (review) return <TeamReview key={`${view}-${review}`} teamId={review} meeting={view === 'meeting'} />
   return (
     <Loadable state={state} skeleton label="Loading interventions">
       {(d) => <InterventionsView rows={d.interventions} />}
@@ -41,14 +43,14 @@ export default function InterventionsPage() {
   )
 }
 
-function TeamReview({ teamId }: { teamId: string }) {
+function TeamReview({ teamId, meeting }: { teamId: string; meeting: boolean }) {
   const state = useApi<TeamBriefDto>(`/ask/team-brief/${encodeURIComponent(teamId)}`, { live: true })
   // A team that does not exist, or one outside the scope, gets Page not found or Not available, as Team results does.
   if (state.error?.status === 404) return <NotFoundPage />
   if (state.error?.status === 403) return <NotAvailable reason={state.error.message} />
   return (
-    <Loadable state={state} skeleton="crumb" label="Loading the review brief">
-      {(d) => <TeamBrief d={d} />}
+    <Loadable state={state} skeleton="crumb" label={meeting ? 'Loading the review meeting' : 'Loading the review brief'}>
+      {(d) => (meeting ? <TeamMeeting d={d} /> : <TeamBrief d={d} />)}
     </Loadable>
   )
 }

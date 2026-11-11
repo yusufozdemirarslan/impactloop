@@ -316,6 +316,8 @@ export interface PreviewDto {
   warnings: string[]
   /** Each chosen team in the scope, by name, with its own date and the flags the others do not share. */
   teams: { teamId: string; teamName: string; earliestVerdictDate: string | null; reason: string | null; warnings: string[] }[]
+  /** E3: the evidence calendar as facts for a start not yet past (shared/briefing.ts PLAN_TEXT): a baseline quarter still to arrive, then the first after quarter's survey date and the six-week rule. */
+  calendar: string[]
 }
 
 /** GET /api/ask/agenda (C1, F7): what needs the asker, built by rules from Home's own rule and the live check-ins. */
@@ -615,6 +617,12 @@ export type LogRequestDto =
    * `answerInLoopy` false gives the Check-ins `link` instead of the answers.
    */
   | { kind: 'checkin'; readBy: 'rules'; row: CheckInRowDto | null; text: string | null; reviewQuestions: string[]; answerInLoopy: boolean; link: string; note: string }
+  /**
+   * A3: a catch-up sentence placed by code on one entry's open check-ins (`ids`, by due date): a card of its own for each
+   * one the words gave an answer (`placed`), which only that card's Confirm records; the rest stay blank with FR-03's three
+   * answers. `text` says what was placed, or what to choose. A manager's only (Q15b).
+   */
+  | { kind: 'checkins'; readBy: 'rules'; ids: number[]; placed: { row: CheckInRowDto; action: PendingActionDto }[]; text: string; note: string }
 export type LogReadBy = 'rules' | 'fill'
 /** One intervention of a sentence that names several (B2): its card, or why it has none, under `title`, the intervention it was for (never an "Other" name). */
 export type LogRequestItem = { kind: 'card'; action: PendingActionDto } | { kind: 'refused'; title?: string; error: string; code?: string; interventionId?: string; form: string; formState: LogFormState }

@@ -35,6 +35,17 @@ export const rolloutLink = (batch: string, type: string, loggedDate: string, of:
   line: `${type} · logged together on ${formatLongDate(loggedDate)} · ${of} entries in your scope`,
 })
 
+/**
+ * One team's review addresses (P6, E1, E2): Team results with the discussion questions for its current focus item open
+ * (#discussion), the printable review brief and the review meeting, both views of Interventions.
+ */
+export const reviewLinks = (teamId: string) => ({
+  discussion: `/teams/${teamId}#discussion`,
+  results: `/teams/${teamId}`,
+  brief: `/interventions?team=${teamId}&view=review`,
+  meeting: `/interventions?team=${teamId}&view=meeting`,
+})
+
 /** P3: Team results, on its weekly view for a weekly trend. */
 export const teamResultsLink = (teamId: string, period: 'quarter' | 'week'): AnswerLink =>
   period === 'week' ? { kind: 'team', text: 'Open team results (weekly view)', to: `/teams/${teamId}?period=week` } : { kind: 'team', text: 'Open team results', to: `/teams/${teamId}` }

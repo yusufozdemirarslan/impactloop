@@ -35,6 +35,9 @@ export interface AppOptions {
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
+/** J2: a page that loads its own address again at once (a meta refresh: no script, so the content security policy allows it). */
+const RELOAD_HERE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0"><title>Opening ImpactLoop</title></head><body><p>Opening ImpactLoop…</p></body></html>'
+
 /**
  * helmet's headers. The production build keeps helmet's default content security policy, but asks browsers to upgrade
  * requests to HTTPS only when the app is served over HTTPS (`https`, as for secure cookies). Over plain HTTP, a local
@@ -220,6 +223,10 @@ export async function createApp(opts: AppOptions) {
       // The public landing page, for everyone; its header offers Sign in, or Open app to a signed-in visitor.
       if (path === '/') return void res.status(200).set('Cache-Control', 'no-store').type('html').send(fillLanding(await landing(), landingValues(req)))
       if (path === '/login') return user?.noticeAccepted ? void res.redirect(302, ROLE_HOME[user.role]) : page(res, req.originalUrl)
+      // J2: a link from another site (an email, a calendar) comes without the session cookie, which is SameSite=Strict. The
+      // page asks for its own address once more from here, which sends the cookie: a signed-in visitor goes straight on,
+      // anyone else is sent to sign in below. Nothing in the address is read or kept.
+      if (!user && req.get('sec-fetch-site') === 'cross-site') return void res.status(200).set('Cache-Control', 'no-store').type('html').send(RELOAD_HERE)
       if (!user) return void res.redirect(302, `/login?next=${encodeURIComponent(req.originalUrl)}`)
       if (path === '/welcome') return user.noticeAccepted ? void res.redirect(302, ROLE_HOME[user.role]) : page(res, req.originalUrl)
       if (!user.noticeAccepted) return void res.redirect(302, `/welcome?next=${encodeURIComponent(req.originalUrl)}`)

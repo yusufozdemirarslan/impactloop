@@ -314,6 +314,16 @@ describe('F3: an action turn stays out of the answer store', () => {
     expect(await app.db.agentQuery.count({ where: { OR: ['Monday', 'started coaching', 'Maria'].flatMap((w) => [{ question: { contains: w } }, { answer: { contains: w } }]) } })).toBe(0)
   })
 
+  it('a catch-up of check-ins typed into Ask points to logging mode with no model call and no card, so the AI never places its answers (A3)', async () => {
+    const [calls, made] = [llm.calls.length, await app.db.pendingAction.count()]
+    const words = "Team G's routine was done as planned the last two times, partly the time before"
+    const r = await manager.post('/api/ask', { question: words })
+    expect(r.json).toMatchObject({ answerType: 'general', explanation: PROPOSE_TEXT.checkIns, restatement: 'Change request for Team G', question: words })
+    expect([llm.calls.length, await app.db.pendingAction.count()]).toEqual([calls, made])
+    expect((await app.db.agentQuery.findUniqueOrThrow({ where: { id: r.json.id } })).question).toBe('Change request for Team G')
+    expect(await app.db.agentQuery.count({ where: { OR: [{ question: { contains: 'time before' } }, { answer: { contains: 'time before' } }] } })).toBe(0)
+  })
+
   it('a question about logs, or one that picks teams by results, still reaches the model: Q3a is for logging requests', async () => {
     script = scripted([], { answer_type: 'general', explanation: 'It is under way.' })
     for (const q of ['Explain the results of similar teams for IL-1042', 'Show me the worst teams', 'Where is the audit log?', 'What did Team C log this quarter?', 'Show me the audit log']) {

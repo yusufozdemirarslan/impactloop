@@ -10,7 +10,7 @@ import { daysBetween, formatLongDate, quarterOf } from '../../shared/dates'
 import { LOCK_DAYS, type Role } from '../../shared/domain'
 import { nextStepLinks } from '../../shared/links'
 import type { InterventionSummary } from '../../shared/types'
-import { moded, modedResult, type Modes } from '../agent/history'
+import { LIMITED_NOTE, moded, modedResult, type Modes } from '../agent/history'
 import { readCheckIn } from '../agent/readRequest'
 import { clockDates } from './checkins'
 import { cautionFlag, requiredAfter, type Engine } from './engine'
@@ -152,13 +152,14 @@ export function nextQuarterForecast(engine: Engine, teamIds: Set<string>, next: 
  * check-ins open to record now, then every entry's result, its next step and FR-14's paragraphs for its assessed focus
  * item. It is a page, so results follow the pause only, as the entry's own page does (applyModes); limiting answers to
  * descriptions is for Loopy's answers. One team, so no totals, shares or comparisons; below the privacy minimum the
- * engine's results carry no figure, and the note says only states and dates show.
+ * engine's results carry no figure, and the note says only states and dates show. In Loopy (P6's scene) both modes
+ * apply, as they do to its answers.
  */
-export function teamBrief(engine: Engine, teamId: string, modes: Modes, role: Role, loggable: Set<string>, teams: number, due: CheckInRowDto[], discussionOf: (item: string) => TeamBriefDto['results'][number]['discussion']) {
+export function teamBrief(engine: Engine, teamId: string, modes: Modes, role: Role, loggable: Set<string>, teams: number, due: CheckInRowDto[], discussionOf: (item: string) => TeamBriefDto['results'][number]['discussion'], inLoopy = false) {
   const rows = interventionList(engine, new Set([teamId]))
   const team = engine.teams.get(teamId)!
   const suppressed = engine.panel.belowMinimum(teamId)
-  const page = { pauseVerdicts: modes.pauseVerdicts, limitToDescriptions: false }
+  const page = inLoopy ? modes : { pauseVerdicts: modes.pauseVerdicts, limitToDescriptions: false }
   const results = rows.map((r) => ({
     ...rulesResult(engine, r, page, role, loggable, teams),
     earliestVerdictDate: r.assessment.earliestVerdictDate ?? null,
@@ -169,7 +170,7 @@ export function teamBrief(engine: Engine, teamId: string, modes: Modes, role: Ro
     team: { id: teamId, name: team.name, suppressed },
     completion: rows.filter((r) => r.status === 'Active').map((r) => ({ interventionId: r.id, typeLabel: r.typeLabel, completion: r.assessment.completion, nextDue: r.nextDue, due: due.filter((c) => c.intervention.id === r.id), link: `/check-ins?intervention=${r.id}` })),
     results,
-    notes: suppressed ? [BRIEF_TEXT.privacy(team.name)] : [],
+    notes: [...(suppressed ? [BRIEF_TEXT.privacy(team.name)] : []), ...(inLoopy && modes.limitToDescriptions ? [LIMITED_NOTE] : [])],
     link: `/interventions?team=${teamId}&view=review`,
   }
 }

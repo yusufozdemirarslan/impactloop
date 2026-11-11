@@ -345,6 +345,27 @@ describe('Section 4 screens: every page path is guarded on the server', () => {
     expect(r.headers.get('location')).toBe(`/login?next=${encodeURIComponent(p)}`)
   })
 
+  it('loads a link from another site once more from the page itself, so the session cookie (SameSite=Strict) goes with it (J2)', async () => {
+    const p = `/ask?mode=log&q=${encodeURIComponent('Log weekly one-on-ones for Team G from November 2, 2026.')}`
+    const crossSite = { 'sec-fetch-site': 'cross-site' }
+    const r = await app.client().req('GET', p, undefined, crossSite)
+    expect(r.status).toBe(200)
+    expect(r.headers.get('cache-control')).toBe('no-store')
+    expect(r.text).toContain('<meta http-equiv="refresh" content="0">')
+    // The page names no address and keeps none of the link's words.
+    expect(r.text).not.toMatch(/Team G|one-on-ones|url=/i)
+    // That reload comes from the page itself: without a session it is sent to sign in, as any other visit.
+    for (const site of ['same-origin', 'none']) {
+      const again = await app.client().req('GET', p, undefined, { 'sec-fetch-site': site })
+      expect(again.status, site).toBe(302)
+      expect(again.headers.get('location'), site).toBe(`/login?next=${encodeURIComponent(p)}`)
+    }
+    // A signed-in visitor whose cookie came is served at once, and the API never reloads.
+    expect((await as.manager.req('GET', p, undefined, crossSite)).status).toBe(200)
+    expect((await as.manager.req('GET', p, undefined, crossSite)).text).not.toContain('http-equiv="refresh"')
+    expect((await app.client().req('GET', '/api/auth/me', undefined, crossSite)).status).toBe(401)
+  })
+
   it('sends signed-in users from /login and /welcome to their home page, which they may open', async () => {
     for (const role of ROLES) {
       for (const p of ['/login', '/welcome']) {

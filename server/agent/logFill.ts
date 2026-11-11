@@ -8,8 +8,8 @@ import type { Request } from 'express'
 import { z } from 'zod'
 import { FILL_PAUSED } from '../../shared/ai'
 import { noCheckInText } from '../../shared/briefing'
-import type { LogReadBy, LogRequestDto, LogRequestItem, PendingActionDto } from '../../shared/api'
-import { COUNTS, datePhrasesIn, formatLongDate, isIsoDate, resolveRelativeDate } from '../../shared/dates'
+import type { CheckInRowDto, CheckInsDto, LogReadBy, LogRequestDto, LogRequestItem, PendingActionDto } from '../../shared/api'
+import { COUNTS, datePhrasesIn, formatDate, formatLongDate, isIsoDate, resolveRelativeDate } from '../../shared/dates'
 import { ITEM_IDS, ITEM_META, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, outcomeDef, type ItemId } from '../../shared/domain'
 import type { AuthUser } from '../auth'
 import type { Services } from '../services'
@@ -25,7 +25,7 @@ import { LlmError } from './llm'
 import { MeteredLlm } from './metered'
 import { ACTION_TEXT, actorOf, insertAction } from './pending'
 import { STORED_TEXT_RULE } from './prompt'
-import { readCheckIn, readLogRequest } from './readRequest'
+import { placeRows, readCatchUp, readCheckIn, readLogRequest, type CatchUp } from './readRequest'
 import { resolveTeamSet, TEAM_SET_TEXT, teamSetSaid, type TeamSet } from './teamSets'
 
 /** The fill's reply to every description it filled. */
@@ -336,24 +336,79 @@ export async function logRequestByRules(s: Services, req: Request): Promise<Repl
 /** A typed check-in's note: the sentence went nowhere else. */
 export const CHECK_IN_NOTE = 'Your description was not stored.'
 
+/** New copy (A3): what a catch-up sentence's reply says, built by code. */
+export const CATCH_UP_TEXT = {
+  placed: (n: number, entry: string, team: string) =>
+    `Your words give answers for ${n} check-in${n === 1 ? '' : 's'} of ${entry} on ${team}. Each is recorded only when you confirm its card; the check-ins your words did not name stay blank.`,
+  unplaced: 'Your words did not say which check-in each answer is for. Choose an answer for each check-in below, or say its due date, such as September 28.',
+  hedge: (word: string, dates: string[]) => `“${word[0].toUpperCase()}${word.slice(1)}” does not match one answer. For the check-in due ${dates.join(' and ')}, choose Done as planned, Partly done or Not done.`,
+  which: (entries: string[], team: string) => `Which intervention on ${team} do you mean: ${entries.join(' or ')}? Say its name with the team.`,
+  same: (entry: string, team: string) => `${team} runs more than one ${entry} with check-ins open. Record them on Check-ins, where each check-in shows its due date and its entry.`,
+  none: (team: string) => `No check-in on ${team} can be recorded now.`,
+}
+
 /**
  * N1: a check-in typed plainly opens only that check-in's row, read live: the entry's earliest one open to record now, for
  * a manager to answer with FR-03's three equal answers, or a link to it for an HR business partner (Q15b). Nothing is
- * recorded here: a tapped answer makes a card that only Confirm saves. Null when fixed rules do not read the sentence whole.
+ * recorded here: a tapped answer makes a card that only Confirm saves. A3: a catch-up sentence the rules read whole is
+ * placed on the entry's open check-ins (catchUp). Null when fixed rules do not read the sentence whole.
  */
 async function checkInRequest(s: Services, req: Request, text: string): Promise<Reply | null> {
-  const read = readCheckIn(text, (await s.db.menuOption.findMany({ select: { type: true } })).map((m) => m.type))
-  if (!read) return null
+  const menuTypes = (await s.db.menuOption.findMany({ select: { type: true } })).map((m) => m.type)
+  const read = readCheckIn(text, menuTypes)
+  const said = read ? null : readCatchUp(text, menuTypes)
+  if (!read && !said) return null
+  const teamId = (read ?? said)!.teamId
   const user = userOf(req)
   // The save's own refusal, so a team outside the scope is never looked up.
-  if (!(await s.scope(user)).teamIds.has(read.teamId)) return { status: 403, body: { error: `Team ${read.teamId} is outside your scope.`, form: '/check-ins', formState: {}, note: CHECK_IN_NOTE } }
+  if (!(await s.scope(user)).teamIds.has(teamId)) return { status: 403, body: { error: `Team ${teamId} is outside your scope.`, form: '/check-ins', formState: {}, note: CHECK_IN_NOTE } }
   const list = await dueCheckIns(s, user)
+  if (!read) return catchUp(s, req, said!, list)
   const row = list.due.find((c) => c.intervention.teamId === read.teamId && c.intervention.typeLabel === read.type) ?? null
   const team = (await s.data.engine()).teams.get(read.teamId)!.name
   return {
     status: 200,
     body: { kind: 'checkin', readBy: 'rules', row, text: row ? null : noCheckInText(read.type, team), reviewQuestions: list.reviewQuestions, answerInLoopy: list.answerInLoopy, link: row ? `/check-ins?intervention=${row.intervention.id}` : '/check-ins', note: CHECK_IN_NOTE } satisfies LogRequestDto,
   }
+}
+
+/**
+ * A3: a catch-up sentence placed by code (placeRows) on the open check-ins of one entry on the named team: the option
+ * named, or the one whose name holds the words said. Each check-in it gives an answer becomes its own card, which only
+ * that card's Confirm records (FR-03: never all at once); the rest stay blank, with the three answers. An HR business
+ * partner gets the Check-ins link instead (Q15b), and words code cannot place make no card and say what to choose.
+ */
+async function catchUp(s: Services, req: Request, said: CatchUp, list: CheckInsDto): Promise<Reply> {
+  const team = (await s.data.engine()).teams.get(said.teamId)!.name
+  const onTeam = list.due.filter((c) => c.intervention.teamId === said.teamId)
+  const named = (type: string) => (said.type ? type === said.type : said.words.every((w) => inWords(type, w) || inWords(type, w.replace(/s$/, ''))))
+  const entries = [...new Map(onTeam.filter((c) => named(c.intervention.typeLabel)).map((c) => [c.intervention.id, c.intervention.typeLabel])).entries()]
+  const nothing = (text: string) => ({ status: 200, body: { kind: 'checkin', readBy: 'rules', row: null, text, reviewQuestions: list.reviewQuestions, answerInLoopy: list.answerInLoopy, link: '/check-ins', note: CHECK_IN_NOTE } satisfies LogRequestDto })
+  if (!entries.length) return nothing(said.type ? noCheckInText(said.type, team) : CATCH_UP_TEXT.none(team))
+  const types = [...new Set(entries.map(([, type]) => type))]
+  // Two entries of one option (B5's second entry): a name cannot tell them apart, so Check-ins, which lists each, does.
+  if (entries.length > 1) return nothing(types.length > 1 ? CATCH_UP_TEXT.which(types, team) : CATCH_UP_TEXT.same(types[0], team))
+  const [[id, entry]] = entries
+  const rows = onTeam.filter((c) => c.intervention.id === id)
+  if (!list.answerInLoopy) return { status: 200, body: { kind: 'checkin', readBy: 'rules', row: rows[0], text: null, reviewQuestions: list.reviewQuestions, answerInLoopy: false, link: `/check-ins?intervention=${id}`, note: CHECK_IN_NOTE } satisfies LogRequestDto }
+  const placed = placeRows(said.parts, rows, list.currentDate)
+  const made: { row: CheckInRowDto; action: PendingActionDto }[] = []
+  let refused: string | null = null
+  for (const row of rows) {
+    const response = placed?.get(row.id)
+    if (!response) continue
+    const r = await insertAction(s, actorOf(req), 'check-in.record', { checkInId: row.id, response }, 'rules', { checkInId: 'reading', response: 'text' })
+    if (r.status === 201) made.push({ row, action: (r.body as { action: PendingActionDto }).action })
+    else refused ??= (r.body as { error: string }).error
+  }
+  // A hedge's check-ins are placed with no answer: Loopy asks for one.
+  const hedge = said.parts.find((p) => p.hedge)?.hedge
+  const asked = rows.filter((r) => placed?.get(r.id) === null).map((r) => formatDate(r.dueDate))
+  // Only hedges ("mostly done the last time") gave no answer: the hedge's question alone.
+  const answered = rows.filter((r) => placed?.get(r.id)).length
+  const lead = answered ? CATCH_UP_TEXT.placed(answered, entry, team) : hedge && asked.length ? null : CATCH_UP_TEXT.unplaced
+  const text = [...(lead ? [lead] : []), ...(hedge && asked.length ? [CATCH_UP_TEXT.hedge(hedge, asked)] : []), ...(refused ? [refused] : [])].join(' ')
+  return { status: 200, body: { kind: 'checkins', readBy: 'rules', ids: rows.map((r) => r.id), placed: made, text, note: CHECK_IN_NOTE } satisfies LogRequestDto }
 }
 
 /** POST /api/ask/log-request's AI fill (B1, B2), for a sentence the rules did not read whole. Nothing is written when the fill fails. */

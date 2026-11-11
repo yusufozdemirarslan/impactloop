@@ -7,7 +7,7 @@ import { formatLongDate } from '../../shared/dates'
 import { BANNED_PHRASES, MENU_TYPES, NAME_REFUSALS, REVIEW_QUESTIONS } from '../../shared/domain'
 import { noCheckInText } from '../../shared/briefing'
 import { LlmError } from '../../server/agent/llm'
-import { CHECK_IN_NOTE, FILL_NOTE, LOG_REQUEST_TEXT, type LogFill } from '../../server/agent/logFill'
+import { CATCH_UP_TEXT, CHECK_IN_NOTE, FILL_NOTE, LOG_REQUEST_TEXT, type LogFill } from '../../server/agent/logFill'
 import { ACTIONS } from '../../server/agent/actions'
 import { TEAM_SET_TEXT } from '../../server/agent/teamSets'
 import { ACTION_TEXT } from '../../server/agent/pending'
@@ -476,6 +476,92 @@ describe('a check-in typed plainly (N1)', () => {
     const type = MENU_TYPES.find((t) => !used.has(t))!
     const none = await send(manager, `Record the check-in for ${type} on Team C`)
     expect(none.json).toMatchObject({ kind: 'checkin', row: null, text: noCheckInText(type, 'Team C'), link: '/check-ins' })
+  })
+})
+
+describe('a catch-up of check-ins in one sentence (A3)', () => {
+  const SAID = "Team G's routine was done as planned the last two times, partly the time before"
+  const recorded = () => app.db.checkIn.count({ where: { recordedById: { not: null } } })
+  /** IL-1050's check-ins open to record now, as Check-ins lists them: four overdue, one due today. */
+  const open = async () => ((await manager.get('/api/check-ins')).json.due as { id: number; dueDate: string; intervention: { id: string } }[]).filter((c) => c.intervention.id === 'IL-1050')
+  const cancelAll = async (body: { placed: { action: { id: string } }[] }) => {
+    for (const p of body.placed) expect((await manager.post(`/api/ask/actions/${p.action.id}/cancel`)).status).toBe(200)
+  }
+
+  it('makes one card per check-in it places, each confirmed on its own, records nothing itself and leaves blank rows blank, with no model call', async () => {
+    fill = new Error('A catch-up is read by fixed rules, so the fill is never asked.')
+    vi.spyOn(llm, 'available').mockReturnValue(false)
+    const rows = await open()
+    expect(rows.map((r) => r.dueDate)).toEqual(['2026-07-06', '2026-08-03', '2026-08-31', '2026-09-28', '2026-10-26'])
+    const [calls, before, made] = [llm.calls.length, await recorded(), await cards()]
+    const r = await send(manager, SAID)
+    expect(r.status, r.text).toBe(200)
+    expect(r.json).toMatchObject({ kind: 'checkins', readBy: 'rules', ids: rows.map((x) => x.id), text: CATCH_UP_TEXT.placed(3, 'Recognition routine', 'Team G'), note: CHECK_IN_NOTE })
+    // The last two overdue ones as planned, the one before them partly; July 6 and today's stay blank.
+    const placed = r.json.placed as { row: { id: number }; action: { id: string; kind: string; status: string; preview: { rows: { after: string }[]; notes: string[] } } }[]
+    expect(placed.map((p) => [p.row.id, p.action.preview.rows[0].after])).toEqual([
+      [rows[1].id, 'Partly done'],
+      [rows[2].id, 'Done as planned'],
+      [rows[3].id, 'Done as planned'],
+    ])
+    expect(placed.every((p) => p.action.kind === 'check-in.record' && p.action.status === 'pending' && p.action.preview.notes.some((n) => n.includes('marked late')))).toBe(true)
+    expect([llm.calls.length, await recorded(), await cards()]).toEqual([calls, before, made + 3])
+    const stored = await app.db.pendingAction.findMany({ where: { id: { in: placed.map((p) => p.action.id) } } })
+    expect(stored.map((a) => [a.source, a.gate])).toEqual(placed.map(() => ['rules', { checkInId: 'reading', response: 'text' }]))
+    expect(await tablesHolding('time before')).toEqual([])
+
+    // One Confirm records its one check-in; the others wait for their own (FR-03: never all at once).
+    const done = await manager.post(`/api/ask/actions/${placed[2].action.id}/confirm`)
+    expect(done.status, done.text).toBe(200)
+    expect(await recorded()).toBe(before + 1)
+    expect((await open()).map((x) => x.id)).toEqual([rows[0].id, rows[1].id, rows[2].id, rows[4].id])
+    expect((await manager.post(`/api/ask/actions/${placed[2].action.id}/undo`)).status).toBe(200)
+    await cancelAll({ placed: [placed[0], placed[1]] })
+    expect(await recorded()).toBe(before)
+  })
+
+  it('leaves a hedge’s check-in blank and asks for its answer; words it cannot place make no card and say what to choose', async () => {
+    const hedged = await send(manager, "Team G's routine was done as planned the last time, mostly the time before")
+    expect(hedged.json.placed).toHaveLength(1)
+    expect(hedged.json.text).toBe(`${CATCH_UP_TEXT.placed(1, 'Recognition routine', 'Team G')} ${CATCH_UP_TEXT.hedge('mostly', ['August 31, 2026'])}`)
+    await cancelAll(hedged.json)
+    const made = await cards()
+    const unplaced = await send(manager, "Team G's routine was done as planned the last five times")
+    expect(unplaced.json).toMatchObject({ kind: 'checkins', placed: [], text: CATCH_UP_TEXT.unplaced })
+    // Only a hedge: its question alone, never "answers for 0 check-ins".
+    const onlyHedge = await send(manager, "Team G's routine was mostly done the last time")
+    expect(onlyHedge.json).toMatchObject({ kind: 'checkins', placed: [], text: CATCH_UP_TEXT.hedge('mostly', ['September 28, 2026']) })
+    expect(await cards()).toBe(made)
+  })
+
+  it('sends a catch-up for one of two entries of the same option to Check-ins, never asking for a name that cannot tell them apart', async () => {
+    // A second recognition routine on Team G (B5), its first check-in due within two weeks.
+    const second = await manager.post('/api/interventions', { teamIds: ['G'], type: 'Recognition routine', focusItem: 'Q03', outcome: 'turnover', startDate: '2026-10-06', owner: 'Manager', checkInWeeks: 4 })
+    expect(second.status, second.text).toBe(201)
+    try {
+      const made = await cards()
+      const r = await send(manager, "Team G's recognition routine was done as planned the last time")
+      expect(r.json).toMatchObject({ kind: 'checkin', row: null, text: CATCH_UP_TEXT.same('Recognition routine', 'Team G'), link: '/check-ins' })
+      expect(await cards()).toBe(made)
+    } finally {
+      expect((await manager.post('/api/interventions/remove', { ids: second.json.created.map((c: { id: string }) => c.id) })).status).toBe(200)
+    }
+  })
+
+  it('refuses a team outside the scope, Team CC never read as Team C, and makes no card', async () => {
+    const made = await cards()
+    expect(await send(manager, "Team CC's coaching was done as planned the last two times")).toMatchObject({ status: 403, json: { error: 'Team CC is outside your scope.', form: '/check-ins' } })
+    expect(await send(manager, "team d's coaching was partly done the last time")).toMatchObject({ status: 403, json: { error: 'Team D is outside your scope.' } })
+    // A team with no check-in open now says so.
+    expect((await send(manager, "Team C's one-on-ones were done as planned the last time")).json).toMatchObject({ kind: 'checkin', row: null, text: CATCH_UP_TEXT.none('Team C') })
+    expect(await cards()).toBe(made)
+  })
+
+  it('gives an HR business partner the Check-ins link instead of cards (Q15b)', async () => {
+    const made = await cards()
+    const r = await send(hrbp, SAID)
+    expect(r.json).toMatchObject({ kind: 'checkin', answerInLoopy: false, link: '/check-ins?intervention=IL-1050', row: { intervention: { id: 'IL-1050' } } })
+    expect(await cards()).toBe(made)
   })
 })
 

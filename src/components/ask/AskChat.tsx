@@ -1,16 +1,17 @@
 import { createContext, Fragment, memo, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { Link, useLocation } from 'react-router'
 import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, ShieldAlert, Trash2, Undo2 } from 'lucide-react'
-import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AgendaDto, type AnswerDto, type AnswerLink, type AnswerVerdict, type AskHistoryDto, type AskProgress, type BriefingDto, type CapabilitiesDto, type ConversationsDto, type DeletedConversationDto, type InterventionChart, type MetaDto, type PendingActionDto, type ShownAssessment } from '../../types'
+import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AgendaDto, type AnswerDto, type AnswerLink, type AnswerVerdict, type AskHistoryDto, type AskProgress, type BriefingDto, type CapabilitiesDto, type ConversationsDto, type DeletedConversationDto, type InterventionChart, type InterventionsDto, type MetaDto, type PendingActionDto, type ShownAssessment } from '../../types'
 import { useAiPause } from '../../lib/aiPause'
 import { api, ApiError, apiStream, useApi } from '../../lib/api'
+import { entryAsked, recognize, type GoLink } from '../../lib/commands'
 import { formatDate, joinWords, plural } from '../../lib/format'
 import { usePageHandlers } from '../../lib/pageBridge'
 import { confirmWidgetDiscard } from '../../lib/unsaved'
 import { wholeDates } from '../../lib/wholeDates'
 import { AI_PAUSE_REASONS, ASK_PAUSED, ASK_STEPS } from '../../../shared/ai'
 import { attentionLink } from '../../../shared/attention'
-import { capabilityText, CLOSES_TEXT, isCapabilityQuestion, RESULT_CHANGED_NOTE } from '../../../shared/briefing'
+import { capabilityText, CLOSES_TEXT, followUps, isCapabilityQuestion, RESULT_CHANGED_NOTE, SCENE_TEXT, sceneTeam } from '../../../shared/briefing'
 import { formatLongDate } from '../../../shared/dates'
 import { nextStepLinks, type NextStepEntry } from '../../../shared/links'
 import { useAuth } from '../layout/AuthContext'
@@ -22,13 +23,13 @@ import { EmptyState, ErrorState, LoadingState } from '../ui/states'
 import { useToast } from '../ui/Toast'
 import { CaveatsList, ConfidenceMeter, DiscussionQuestions, explanationSourceLabel, NextStepCard, RateFlag, ResultLineRow, ShowYourWork, TierBadge, VerdictBadge, VerdictCard } from '../ui/verdict'
 import { BeforeAfterChart, TrendChart, VerdictBars } from '../charts/charts'
-import { CONVERSATION_ID, QUESTION_MAX } from './address'
+import { CONVERSATION_ID, DESCRIPTION_MAX, QUESTION_MAX } from './address'
 import { useAskWidget } from './AskWidget'
 import { Briefing, useSummaryTap } from './Briefing'
 import { AGENDA_ROWS, CheckInRowsProvider, InlineCheckIns, useAgendaRowCount, useCheckInRows, WithoutCheckInRows } from './CheckInRows'
 import { DESCRIBE_MIN, LogReplyView, requestLog, type LogReply } from './LogRequest'
 import { AnswerCard } from './ProposalCard'
-import { briefLink, CategorizeBlock, ChangesBlock, changedThroughLoopy, Collapsible, PortfolioBlock } from './RulesCards'
+import { briefLink, CategorizeBlock, ChangesBlock, changedThroughLoopy, Collapsible, GoBlock, PortfolioBlock, SceneBlock } from './RulesCards'
 
 // Ask's conversation, as the Ask widget shows it (D165): the Ask page's content and behavior, moved here when Ask left the
 // top bar. One instance is mounted when the widget first opens and stays mounted while it is closed, so the conversation,
@@ -51,9 +52,22 @@ const LIST = 'section[aria-label="Your conversations"]'
 /** Ask again for an answer's question, from inside a memoized answer (A5), as A1's check-in rows reach it. */
 const AskAgain = createContext<(question: string, sent?: Sent) => void>(() => undefined)
 /** A4's tapped choice, sent by its id; P2's Remove, which asks without the page in view. */
-type Sent = { pick?: string; page?: false }
+/** `toModel`: "Ask Loopy instead" (P4), past the fixed rules' links. */
+type Sent = { pick?: string; page?: false; toModel?: true }
 /** The newest turn's id: only its clarifying question's choices can be tapped (A4), and only its page removed (P2). */
 const Newest = createContext<number | null>(null)
+/** N3 (b): a manager's live starters (none while reviewers pause actions) and the rules' reader a tap sends one to. */
+const Starters = createContext<{ texts: string[]; run: (text: string) => void; busy: boolean }>({ texts: [], run: () => undefined, busy: false })
+
+/** N3 (c): "New in Loopy" is shown once per person in this browser (not per role, as Home's Start here card). */
+const newInLoopyKey = (userId: number) => `impactloop.loopy.new.${userId}`
+function newInLoopyShown(userId: number) {
+  try {
+    return window.localStorage.getItem(newInLoopyKey(userId)) === 'shown'
+  } catch {
+    return false
+  }
+}
 
 function readConversation(key: string): string | null {
   try {
@@ -90,6 +104,7 @@ export interface AskRequest {
   conversation: string | null
   draft: string | null
   briefing: string | null
+  logging: boolean
 }
 
 /** What the widget asks of the conversation. */
@@ -126,7 +141,7 @@ export function AskChat({
   onAnswer: () => void
   ref?: Ref<AskChatHandle>
 }) {
-  const { user } = useAuth()
+  const { user, meta } = useAuth()
   const actions = [user.screens.includes('checkins') && 'record check-ins', user.screens.includes('log') && 'prepare log entries for you to check'].filter((a) => a !== false)
   const toast = useToast()
   const compact = view === 'compact'
@@ -150,6 +165,17 @@ export function AskChat({
   const conversations = useApi<ConversationsDto>('/ask/conversations', { recall: false })
   // N3 (a): what the role may ask Loopy to change, from the table the server enforces, and a manager's starters.
   const capabilities = useApi<CapabilitiesDto>('/ask/capabilities', { recall: false, live: true })
+  // N3 (c): what is new, said once instead of asking anyone to accept the data-use notice again. Set as Loopy mounts and
+  // kept until the page next loads, so the lists and answers never move under the reader; noted at once in this browser.
+  const [newInLoopy] = useState(() => !newInLoopyShown(user.id))
+  useEffect(() => {
+    if (!newInLoopy) return
+    try {
+      window.localStorage.setItem(newInLoopyKey(user.id), 'shown')
+    } catch {
+      // Storage blocked: the note shows again next time.
+    }
+  }, [])
   // I4: this session's cards, so "What I changed through Loopy" shows once something changed.
   const mine = useApi<{ actions: PendingActionDto[] }>('/ask/actions', { recall: false, live: true })
   // C2: the quarter briefing the bell's notice asked for (?briefing=), shown ahead of what needs the asker, read live.
@@ -169,9 +195,16 @@ export function AskChat({
   // back. Its turns are local, never stored: each sits after the turn that was newest when it was sent (`after`, 0 for
   // none), with a negative key of its own, and goes with the conversation on screen.
   const [logging, setLogging] = useState(false)
+  // J2: an /ask?mode=log link opens this mode, for a role that may log; after the first layout, once the scroll box is
+  // set, so the docked box takes its place below the starters as a tap on "Log an intervention" does (S5b-17).
+  useEffect(() => {
+    if (request?.logging && user.screens.includes('log')) setLogging(true)
+  }, [])
   // N3 (a): "What can you do?" is answered here too, as a local turn ("said") with no model call and nothing stored.
   // G1 and G3: an HR business partner's rules-only cards open the same way, as a local turn read live from the server.
-  const [logTurns, setLogTurns] = useState<{ key: number; after: number; text: string; reply: LogReply | { kind: 'said'; text: string } | { kind: 'portfolio' } | { kind: 'categorize' } | { kind: 'changes' } }[]>([])
+  // P6: a team review scene, the same way, for the scene's own request or its starter on a team's page. P4: links for a
+  // plain request to go somewhere.
+  const [logTurns, setLogTurns] = useState<{ key: number; after: number; text: string; reply: LogReply | { kind: 'said'; text: string } | { kind: 'portfolio' } | { kind: 'categorize' } | { kind: 'changes' } | { kind: 'scene'; teamId: string } | { kind: 'go'; links: GoLink[] } }[]>([])
   // Keys from -3 down: -1 and -2 are the agenda's and the briefing's places for check-in cards (CheckInRows).
   const logKeys = useRef(2)
   // The answer on its way (S3): the step it has reached and, once the code check has passed, the rules-built card.
@@ -410,7 +443,7 @@ export function AskChat({
   }
 
   /** `pick`: a clarifying question's choice (A4), sent by its id; the server asks its own question naming it, never `text`. */
-  const ask = async (text: string, { pick, page }: Sent = {}) => {
+  const ask = async (text: string, { pick, page, toModel }: Sent = {}) => {
     const question = text.trim()
     // While the open conversation's deletion is on its way (D171) a question waits: the empty conversation that follows
     // would leave its answer nowhere.
@@ -421,6 +454,23 @@ export function AskChat({
     // Any other wording, or the table not loaded, goes to Ask as before (D173).
     if (!pick && isCapabilityQuestion(question) && capabilities.data) {
       say(question, { kind: 'said', text: capabilityText(capabilities.data.actions) })
+      setDraft((d) => (d === question ? '' : d))
+      return
+    }
+    // P6: "Get ready for Team C’s review" sets the scene from the rules alone; the server checks the team's scope.
+    const scene = pick ? null : sceneTeam(question)
+    if (scene) {
+      say(question, { kind: 'scene', teamId: scene })
+      setDraft((d) => (d === question ? '' : d))
+      return
+    }
+    // P4: "open Team C" gets links from fixed rules: no model call, nothing stored, and it works while Ask is paused. An
+    // entry is offered only from the role's own list, read only for a request that names one.
+    const entry = pick || toModel ? null : entryAsked(question)
+    const entries = entry ? await api<InterventionsDto>('/interventions').then((r) => r.interventions.map((x) => x.id), () => []) : []
+    const go = pick || toModel ? null : recognize(question, user.role, meta.teams, entries)
+    if (go) {
+      say(question, { kind: 'go', links: go })
       setDraft((d) => (d === question ? '' : d))
       return
     }
@@ -472,9 +522,10 @@ export function AskChat({
 
   /**
    * B1: a description goes to the no-store AI fill (POST /api/ask/log-request), never to Ask, and its reply becomes a
-   * local turn. A refusal keeps the box logging, so the description can be put another way.
+   * local turn. A refusal keeps the box logging, so the description can be put another way. `starter`: a rules starter or
+   * follow-up, which goes to the rules' reader even beside the Log form, never to the form's AI fill.
    */
-  const describe = async (text: string) => {
+  const describe = async (text: string, starter = false) => {
     const sentence = text.trim()
     if (busy || sentence.length < DESCRIBE_MIN) return
     setShortChecked(false)
@@ -486,7 +537,7 @@ export function AskChat({
     const after = thread[thread.length - 1]?.id ?? 0
     // B3: docked beside the Log form a card filled, a sentence changes that form, with its current values only; the
     // box keeps logging for the next one, and the page's own Save writes.
-    if (refining) {
+    if (refining && !starter) {
       const said = await refining(sentence)
       setBusy(false)
       if (switches.current !== sent || closed.current) return
@@ -507,6 +558,9 @@ export function AskChat({
   // B3: once a card fills the Log form beside the window (docked, F17), the box takes sentences that change that form.
   const refineLog = usePageHandlers().refineLog
   const refining = useAskWidget()?.dock ? refineLog : undefined
+  // J1: a description, not a change to the docked form (a computer's), may be dictated on a phone. Only a phone has the
+  // hint at all, so a computer's screen reader never hears it through the box's description.
+  const dictating = logging && !refining && phone
   useEffect(() => {
     if (refining) setLogging(true)
   }, [!!refining])
@@ -711,8 +765,9 @@ export function AskChat({
       if (!confirmWidgetDiscard()) return
       openConversation(request.conversation)
     }
+    if (request.logging && user.screens.includes('log')) setLogging(true)
     if (request.draft !== null) {
-      setDraft(request.draft.slice(0, QUESTION_MAX))
+      setDraft(request.draft.slice(0, request.logging ? DESCRIPTION_MAX : QUESTION_MAX))
       setShortChecked(false)
     }
   }, [request])
@@ -799,8 +854,11 @@ export function AskChat({
   const [showAllCloses, setShowAllCloses] = useState(false)
   // N3 (a)'s starters for a manager; for an HR business partner the decision view (G1) and, while any wait, the "Other"
   // entries to categorize (G3): each read by rules, so none waits on the AI.
+  // P6: on a team's page in scope, its review scene first (read with the suggestions' page, so the list never moves under a finger).
+  const sceneTeamAt = meta.teams.find((t) => at.replace(/\/+$/, '') === `/teams/${t.id}`)
   const rulesStarters = [
-    ...(capabilities.data?.starters ?? []).map((text) => ({ text, run: () => void describe(text) })),
+    ...(sceneTeamAt ? [{ text: SCENE_TEXT.starter(sceneTeamAt.name), run: () => say(SCENE_TEXT.starter(sceneTeamAt.name), { kind: 'scene', teamId: sceneTeamAt.id }) }] : []),
+    ...(capabilities.data?.starters ?? []).map((text) => ({ text, run: () => void describe(text, true) })),
     ...(user.role === 'hrbp' ? [{ text: PORTFOLIO_STARTER, run: () => say(PORTFOLIO_STARTER, { kind: 'portfolio' }) }] : []),
     ...(user.role === 'hrbp' && agenda.data?.attention.some((n) => n.kind === 'uncategorized') ? [{ text: CATEGORIZE_STARTER, run: () => say(CATEGORIZE_STARTER, { kind: 'categorize' }) }] : []),
     ...(mine.data && changedThroughLoopy(mine.data.actions).length ? [{ text: CHANGES_STARTER, run: () => say(CHANGES_STARTER, { kind: 'changes' }) }] : []),
@@ -841,6 +899,13 @@ export function AskChat({
         </div>
       )}
       <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} chat={asChat} off={suggestionsOff} />
+      {/* N3 (c): after the suggestions, which stay where a first opening shows them (D168). */}
+      {newInLoopy && (
+        <p className={cx('max-w-xl text-pretty text-ink-soft', asChat ? 'text-xs leading-normal' : 'mt-8 text-sm leading-relaxed')}>
+          <span className="font-semibold text-ink">New in Loopy.</span> What you describe for logging is never stored, and each change you confirm goes in the audit log, as a Save on a page does. I
+          cannot see names or individual answers, and I never rank teams or evaluate managers.
+        </p>
+      )}
       <Agenda state={agenda} chat={asChat} shown={asChat === chat} open={agendaOpen} onOpen={setAgendaOpen} showAll={showAllAttention} onShowAll={setShowAllAttention} showAllCloses={showAllCloses} onShowAllCloses={setShowAllCloses} />
       <Conversations state={conversations} openId={conversationId} busy={busy} chat={asChat} showAll={showAllConversations} onShowAll={setShowAllConversations} deletion={deletion} />
     </>
@@ -851,7 +916,7 @@ export function AskChat({
     thread.some((t) => !t.retracted && !!t.verdicts?.length) ||
     !!agenda.data?.answerInLoopy ||
     !!briefingState.data?.answerInLoopy ||
-    logTurns.some((l) => l.reply.kind === 'checkin' && l.reply.answerInLoopy)
+    logTurns.some((l) => (l.reply.kind === 'checkin' && l.reply.answerInLoopy) || l.reply.kind === 'checkins')
   // B1's local turns, each after the turn it followed; one whose turn is no longer shown goes at the end.
   const shownIds = new Set(thread.map((t) => t.id))
   const logsAfter = (after: number | 'end') =>
@@ -869,6 +934,10 @@ export function AskChat({
               <CategorizeBlock />
             ) : l.reply.kind === 'changes' ? (
               <ChangesBlock />
+            ) : l.reply.kind === 'scene' ? (
+              <SceneBlock teamId={l.reply.teamId} />
+            ) : l.reply.kind === 'go' ? (
+              <GoBlock links={l.reply.links} busy={busy} onAsk={() => void ask(l.text, { toModel: true })} />
             ) : (
               <LogReplyView reply={l.reply} rowsAt={l.key} />
             )}
@@ -883,6 +952,7 @@ export function AskChat({
     <CheckInRowsProvider need={needRows} visit={visit} onAskAgain={askAgain}>
     <AskAgain value={askAgain}>
     <Newest value={newest?.id ?? null}>
+    <Starters value={{ texts: capabilities.data?.starters ?? [], run: (text) => void describe(text, true), busy }}>
     <div
       className={cx(
         'mx-auto w-full max-w-page',
@@ -1005,11 +1075,11 @@ export function AskChat({
               onKeyDown={onKeyDown}
               readOnly={busy}
               rows={1}
-              maxLength={QUESTION_MAX}
+              maxLength={logging ? DESCRIPTION_MAX : QUESTION_MAX}
               enterKeyHint="send"
               placeholder={logging ? (refining ? 'What to change in the Log form' : 'The team, the intervention and its start') : awaitingClarification ? 'Answer the question above' : 'Ask about an intervention, a team, or the playbook'}
               aria-invalid={tooShort || undefined}
-              aria-describedby={cx(tooShort && SHORT_ID, logging && 'ask-logging', 'ask-hint')}
+              aria-describedby={cx(tooShort && SHORT_ID, logging && 'ask-logging', 'ask-hint', dictating && 'ask-dictate')}
               className={cx(
                 'field-sizing-content min-w-0 flex-1 resize-none bg-transparent text-ink outline-none placeholder:text-muted',
                 // Chat text in the small window, which only computers open; the full screen keeps 16 px, so iOS does not
@@ -1043,6 +1113,12 @@ export function AskChat({
           <p id="ask-hint" className={cx('hidden text-xs text-muted sm:block', chat ? 'mt-1.5' : 'mt-2')}>
             Enter to {logging ? 'send' : 'ask'} · Shift+Enter for a new line
           </p>
+          {/* J1: on a phone, the keyboard's own microphone types a description; ImpactLoop gets only the text that is sent. */}
+          {dictating && (
+            <p id="ask-dictate" className={cx('text-xs text-muted', chat ? 'mt-1.5' : 'mt-2')}>
+              Your keyboard&rsquo;s microphone can type this for you. Check the words and leave out names before you send.
+            </p>
+          )}
         </form>
         <p className="sr-only" aria-live="polite">
           {busy ? (pending?.step ?? 'Loopy is answering.') : latestId !== null ? 'Answer ready above the question box.' : ''}
@@ -1058,6 +1134,7 @@ export function AskChat({
         {starters(false)}
       </div>
     </div>
+    </Starters>
     </Newest>
     </AskAgain>
     </CheckInRowsProvider>
@@ -1557,6 +1634,7 @@ const AnswerView = memo(function AnswerView({ answer }: { answer: AnswerDto }) {
             </ul>
           )}
           <AnswerContent answer={answer} />
+          <FollowUps answer={answer} />
         </>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
@@ -1568,6 +1646,35 @@ const AnswerView = memo(function AnswerView({ answer }: { answer: AnswerDto }) {
     </div>
   )
 })
+
+/**
+ * N3 (b): under the newest answer only, a manager's live starters for the teams it shows (followUps), each sent to the
+ * rules' reader as the starters above are. Built as shown, never stored; one recorded leaves as the starters reload.
+ */
+function FollowUps({ answer }: { answer: AnswerDto }) {
+  const newest = useContext(Newest) === answer.id
+  const starters = useContext(Starters)
+  const id = useId()
+  const texts = newest ? followUps(starters.texts, answer) : []
+  if (!texts.length) return null
+  return (
+    <div>
+      <p id={id} className="text-xs font-semibold text-muted">
+        Next
+      </p>
+      <ul aria-labelledby={id} className="mt-1 divide-y divide-line">
+        {texts.map((text) => (
+          <li key={text}>
+            <button type="button" onClick={() => starters.run(text)} disabled={starters.busy} className={LIST_ROW}>
+              <span aria-hidden className="shrink-0 border-l-3 border-line" />
+              <span className="py-3">{text}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
 
 /**
  * P2: the record on the screen that the question was read about, built by code. On the newest turn, Remove asks the

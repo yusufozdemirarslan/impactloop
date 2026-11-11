@@ -4,7 +4,7 @@ import { CheckCircle2, Loader2 } from 'lucide-react'
 import { daysBetween } from '../../../shared/dates'
 import { CHECK_IN_RESPONSES, type CheckInResponse, type CheckInRowDto } from '../../types'
 import { formatDate, plural } from '../../lib/format'
-import { Button, Chip, cx } from '../ui/primitives'
+import { Button, Chip, cx, moveFocus } from '../ui/primitives'
 
 /** A check-in recorded on this visit: its row stays in place with Undo until the page is left (R-02). */
 export interface Recorded {
@@ -51,13 +51,15 @@ export function DueRow({
   // The tapped control disappears, so focus moves to its replacement instead of falling to the page: Undo after
   // an answer, the answers group (not an answer, which one key press would record) after Undo. A card sees to its own.
   const undoRef = useRef<HTMLButtonElement>(null)
+  const recordedRef = useRef<HTMLParagraphElement>(null)
   const answersRef = useRef<HTMLDivElement>(null)
   const replaced = !!recorded || !!card
   const shown = useRef(replaced)
   useEffect(() => {
     if (shown.current === replaced) return
     shown.current = replaced
-    if (recorded) undoRef.current?.focus()
+    // With no Undo (the review meeting once its results show, E2), focus goes to what was recorded.
+    if (recorded) moveFocus(undoRef.current ?? recordedRef.current)
     else if (!card) answersRef.current?.focus()
   }, [replaced, recorded, card])
   return (
@@ -94,7 +96,7 @@ export function DueRow({
         card
       ) : recorded ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 md:shrink-0 md:justify-end">
-          <p className="inline-flex items-center gap-1.5 text-sm text-ink">
+          <p ref={recordedRef} className="inline-flex items-center gap-1.5 text-sm text-ink">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-strong" aria-hidden />
             Recorded: <span className="font-semibold">{recorded.response}</span>
           </p>
@@ -103,10 +105,12 @@ export function DueRow({
               Late
             </Chip>
           )}
-          <Button ref={undoRef} variant="ghost" size="sm" disabled={busy} onClick={onUndo} aria-label={`Undo the check-in due ${formatDate(row.dueDate)} for ${iv.typeLabel}, ${iv.teamName}`}>
-            {sending === 'undo' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-            Undo
-          </Button>
+          {onUndo && (
+            <Button ref={undoRef} variant="ghost" size="sm" disabled={busy} onClick={onUndo} aria-label={`Undo the check-in due ${formatDate(row.dueDate)} for ${iv.typeLabel}, ${iv.teamName}`}>
+              {sending === 'undo' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+              Undo
+            </Button>
+          )}
         </div>
       ) : (
         // The three answers look alike, so none is nudged (R-02); phones show them side by side, wrapping long labels.

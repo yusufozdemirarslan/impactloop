@@ -52,7 +52,7 @@ const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'satur
 /** "Monday, November 2, 2026": a card names the weekday with the full date (F15). */
 export const formatLongDate = (iso: string) => `${WEEKDAYS[(toDate(iso).getUTCDay() + 6) % 7].replace(/^./, (c) => c.toUpperCase())}, ${formatDate(iso)}`
 
-const MONTH_WORDS = 'january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec'
+export const MONTH_WORDS = 'january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec'
 /** Counts in words, each at its own index ("a" is one). */
 export const COUNTS = ['a', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
 const COUNT = `\\d{1,2}|an|${COUNTS.join('|')}`
@@ -76,7 +76,8 @@ function nearest(month: number, day: number, today: string, year?: number) {
   return candidates.sort((a, b) => Math.abs(daysBetween(today, a)) - Math.abs(daysBetween(today, b))).slice(0, 1)
 }
 
-const monthOf = (word: string) => MONTH_WORDS.split('|').findIndex((m) => m.slice(0, 3) === word.slice(0, 3).toLowerCase())
+/** A month's index (0 for January) from its name or its first three letters. */
+export const monthOf = (word: string) => MONTH_WORDS.split('|').findIndex((m) => m.slice(0, 3) === word.slice(0, 3).toLowerCase())
 
 /**
  * A date phrase read on the app's clock (F15): one date, both readings of an unclear phrase so the asker picks one, or

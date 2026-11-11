@@ -54,6 +54,7 @@
           - button "How is recognition routine on Team G going so far?"
         - listitem:
           - button "What has worked for similar teams to reduce turnover?"
+    - paragraph: New in Loopy. What you describe for logging is never stored, and each change you confirm goes in the audit log, as a Save on a page does. I cannot see names or individual answers, and I never rank teams or evaluate managers.
     - text: "What needs you: 9 items"
     - region "What needs you":
       - heading "What needs you" [level=2]

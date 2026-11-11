@@ -51,6 +51,7 @@
           - button "How is recognition routine on Team G going so far?"
         - listitem:
           - button "What has worked for similar teams to reduce turnover?"
+    - paragraph: New in Loopy. What you describe for logging is never stored, and each change you confirm goes in the audit log, as a Save on a page does. I cannot see names or individual answers, and I never rank teams or evaluate managers.
     - text: "What needs you: 9 items"
     - region "What needs you":
       - heading "What needs you" [level=2]
@@ -197,6 +198,8 @@
     - text: "Earliest verdict date:"
     - strong: July 1, 2027
     - text: · first after quarter Q1 2027
+  - list:
+    - listitem: Q1 2027’s survey opens March 1, 2027; after quarters need a survey opening at least six weeks after the start. Use the date the team actually starts.
   - button "Save intervention"
   - text: After 14 days, changes to the start date, focus item, or outcome no longer alter what is assessed.
 - contentinfo:

@@ -1,10 +1,12 @@
 // S3, the parts needing no database: the scope summary (memoized on the Engine, keyed by role, teams and modes, no figures),
 // focus facts, the fixed answer format's check and its rule-based fallback, and the forced tool choice on the wire.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { checkExplanation, endsWithNextStep, NO_NEXT_STEP } from '../../server/agent/check'
+import { ROUND_TOOLS } from '../../server/agent/agent'
+import { checkExplanation, collectNumbers, endsWithNextStep, NO_NEXT_STEP } from '../../server/agent/check'
 import { moded, ruleBasedExplanation } from '../../server/agent/history'
 import { AzureLlm } from '../../server/agent/llm'
-import { entriesNamed, focusEntries, scopeSummary, type SummaryTable } from '../../server/agent/tools'
+import { FIXED_PROMPT } from '../../server/agent/prompt'
+import { entriesNamed, focusEntries, LIST_CAP, LIST_NOTE, runTool, scopeSummary, type SummaryTable, type ToolContext } from '../../server/agent/tools'
 import type { AuthUser } from '../../server/auth'
 import { Engine } from '../../server/analysis/engine'
 import { rawFromCsv } from '../../server/data/load'
@@ -105,6 +107,42 @@ describe('focus facts', () => {
   })
 })
 
+describe('SP: what each call sends', () => {
+  it('keeps the fixed prompt and tool list, sent on every call, within the speed pass’s size', () => {
+    // 24,277 bytes before SP (agent-v18); every byte is sent, cached or not, against the AI service's token rate.
+    expect(FIXED_PROMPT.length + JSON.stringify(ROUND_TOOLS).length).toBeLessThanOrEqual(22_100)
+  })
+
+  type Listed = { decisions: Record<string, unknown>[]; note?: string }
+  const list = async (sc: Scope, args: Record<string, unknown>) => (await runTool('list_decisions', { team_id: null, intervention_type: null, ...args }, { s: {} as ToolContext['s'], user: user('hrbp'), scope: sc, engine, modes: OFF })) as Listed
+  const full = (d: Record<string, unknown>) => expect(d).toMatchObject({ intervention_id: expect.any(String), team: expect.any(String), start_date: expect.any(String), result: expect.any(String) })
+
+  it('gives a whole scope’s list past 12 entries as ids and teams only, still every entry and its count', async () => {
+    const all = scope(...engine.teams.keys())
+    const whole = await list(all, {})
+    expect(whole.decisions.length).toBeGreaterThan(LIST_CAP)
+    expect(whole.decisions.map((d) => d.intervention_id).sort()).toEqual([...engine.interventions.keys()].sort())
+    for (const d of whole.decisions) expect(Object.keys(d)).toEqual(['intervention_id', 'team_id'])
+    expect(whole.note).toBe(LIST_NOTE)
+    // The count an answer may state stays allowed by the answer check (FR-21).
+    expect(collectNumbers([whole]).has(whole.decisions.length)).toBe(true)
+    // The model routes by the description, so it promises no field this reply leaves out.
+    expect(ROUND_TOOLS.find((t) => t.function.name === 'list_decisions')!.function.description).not.toMatch(/label|result|status|start/i)
+  })
+
+  it('keeps full rows for one team, one type, or a scope of 12 entries or fewer', async () => {
+    const all = scope(...engine.teams.keys())
+    for (const d of (await list(all, { team_id: 'C' })).decisions) full(d)
+    const typed = await list(all, { intervention_type: 'Recognition routine' })
+    expect(typed.note).toBeUndefined()
+    for (const d of typed.decisions) full(d)
+    const short = await list(CG, {})
+    expect(short.decisions.length).toBeLessThanOrEqual(LIST_CAP)
+    expect(short.note).toBeUndefined()
+    for (const d of short.decisions) full(d)
+  })
+})
+
 describe('the fixed format', () => {
   it('passes one last sentence that begins "Next step:"', () => {
     expect(endsWithNextStep('Team C improved. Next step: Expand to similar teams, or continue.')).toBe(true)
@@ -167,6 +205,13 @@ describe('the rule-based fallback', () => {
 describe('new words', () => {
   it('uses no causal wording in the progress lines or the format note', () => {
     for (const s of [...Object.values(ASK_STEPS), NO_NEXT_STEP]) expect(causalPhrasesIn(s), s).toEqual([])
+  })
+
+  it('uses no causal wording in any tool or parameter description or the list note, sent on every call (SP)', () => {
+    const described: string[] = []
+    JSON.stringify(ROUND_TOOLS, (k, v) => (k === 'description' && typeof v === 'string' && described.push(v), v))
+    expect(described.length).toBeGreaterThan(ROUND_TOOLS.length)
+    for (const s of [LIST_NOTE, ...described]) expect(causalPhrasesIn(s), s).toEqual([])
   })
 })
 

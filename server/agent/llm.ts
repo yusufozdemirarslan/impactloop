@@ -168,12 +168,20 @@ export class AzureLlm implements LlmClient {
     if (req.jsonSchema) body.response_format = { type: 'json_schema', json_schema: { name: req.jsonSchema.name, schema: req.jsonSchema.schema, strict: true } }
     const url = `${this.cfg.azureEndpoint}/openai/deployments/${encodeURIComponent(model)}/chat/completions?api-version=${this.cfg.chatApiVersion}`
     const json = await this.post(url, body, Math.min(this.cfg.llmTimeoutMs, budgetMs))
-    const choice =(json.choices as { message: { content: string | null; tool_calls?: ToolCall[] } }[] | undefined)?.[0]
+    const choice =(json.choices as { message: { content: string | null; tool_calls?: ToolCall[] }; finish_reason?: string }[] | undefined)?.[0]
     const content = choice?.message?.content ?? null
     const toolCalls = choice?.message?.tool_calls ?? []
+    const raw = json.usage as { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } | undefined
+    const usage = raw ? { input: raw.prompt_tokens ?? 0, output: raw.completion_tokens ?? 0, cached: raw.prompt_tokens_details?.cached_tokens ?? 0 } : undefined
+    // SP: a reply cut off at a caller's lower limit (cut-off tool arguments, or all of it spent reasoning) is asked again
+    // once at the full limit, so no caller reads it as an empty answer or the AI as down; the cut call's tokens still count.
+    if (choice?.finish_reason === 'length' && maxTokens < this.cfg.llmMaxOutputTokens) {
+      const again = await this.call(model, { ...req, maxTokens: this.cfg.llmMaxOutputTokens }, budgetMs - (Date.now() - started))
+      const u = again.usage
+      return { ...again, latencyMs: Date.now() - started, usage: usage && u ? { input: usage.input + u.input, output: usage.output + u.output, cached: usage.cached + (u.cached ?? 0) } : (u ?? usage) }
+    }
     if (!toolCalls.length && !content?.trim()) throw new LlmError('empty', 'The AI service returned no text.')
-    const usage = json.usage as { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } | undefined
-    return { model, content, toolCalls, latencyMs: Date.now() - started, usage: usage ? { input: usage.prompt_tokens ?? 0, output: usage.completion_tokens ?? 0, cached: usage.prompt_tokens_details?.cached_tokens ?? 0 } : undefined }
+    return { model, content, toolCalls, latencyMs: Date.now() - started, usage }
   }
 
   private async callResponses(model: string, req: LlmRequest, maxTokens: number, started: number, budgetMs: number): Promise<LlmResponse> {

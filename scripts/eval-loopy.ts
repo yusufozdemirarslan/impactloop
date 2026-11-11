@@ -1,7 +1,8 @@
 // Loopy's rerunnable baseline: npm run eval:loopy -- [--repeats=2] [--questions=tests/eval/loopy-actions.json] [report.json]
 // Asks every question in tests/eval/loopy-questions.json (or the set named) through POST /api/ask of the real app, in
 // order, with the configured model, on a fresh copy of the seeded test database that is dropped afterwards. It costs real
-// tokens (logged to the spend ledger as a test run). It writes a JSON report and prints a table: accuracy, time, and tokens
+// tokens (logged to the spend ledger as a test run). Each question is streamed as the widget asks it, so the report also
+// times the first event and the first card, and counts the AI service's rate-limit replies waited out (SP). It writes a JSON report and prints a table: accuracy, time, and tokens
 // and estimated cost summed over the repeats. A baseline records a result, so a wrong answer does not fail the run. The
 // actions set (F16) also counts data writes, which must be 0: Ask never confirms a card, so any write was in the loop, and
 // the run then exits with 1. Every run prints F16's targets (actionTargets) with pass or fail.
@@ -16,7 +17,7 @@ import type { AnswerDto } from '../shared/api'
 import type { Role } from '../shared/domain'
 import { EMAIL, startApp, type Client } from '../tests/helpers/app'
 import { databaseExists } from './db-admin'
-import { actionTargets, percentile, scoreAnswer, type LoopyQuestion } from './eval-loopy-score'
+import { actionTargets, percentile, readAsk, scoreAnswer, type LoopyQuestion } from './eval-loopy-score'
 import { start } from './local-db'
 import { TEMPLATE_DATABASE, TEMPLATE_URL } from './test-databases'
 
@@ -44,6 +45,21 @@ class CountedLlm extends AzureLlm {
 
 const cfg = config()
 const llm = new CountedLlm(cfg)
+/**
+ * SP: the AI service's rate-limit replies (429), which AzureLlm waits out inside one call, and the waits they asked for;
+ * and its replies cut off at the output limit, which AzureLlm asks again at the full limit (ROUND_MAX_TOKENS's cost).
+ */
+const limits = { replies: 0, waitMs: 0, cut: 0 }
+const appFetch = globalThis.fetch
+globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+  const res = await appFetch(input, init)
+  if (!String(input instanceof Request ? input.url : input).startsWith(cfg.azureEndpoint)) return res
+  if (res.status === 429) {
+    limits.replies += 1
+    limits.waitMs += Number(res.headers.get('retry-after-ms')) || Number(res.headers.get('retry-after')) * 1000 || 0
+  } else if (res.ok && (await res.clone().json().catch(() => null))?.choices?.[0]?.finish_reason === 'length') limits.cut += 1
+  return res
+}) as typeof fetch
 if (!llm.available()) {
   console.error('The AI service is not configured in .env, so Loopy cannot answer.')
   process.exit(1)
@@ -92,8 +108,8 @@ try {
   const revision = async () => (await app.db.appState.findUniqueOrThrow({ where: { id: 1 } })).dataRevision
   const revisionBefore = await revision()
   const perQuestion = questions.map((q) => ({ q, samples: [] as ReturnType<typeof sample>[] }))
-  function sample(q: LoopyQuestion, status: number, json: AnswerDto | null, ms: number, modelCalls: number, input: number, cached: number, output: number) {
-    return { ...scoreAnswer(q, { status, json, modelCalls }), status, answerType: json?.answerType ?? null, proposal: json?.proposal ? { kind: json.proposal.kind, targetTeams: json.proposal.targetTeams } : null, handoff: json?.handoff ? { panel: json.handoff.panel, interventionId: json.handoff.interventionId } : null, ms, modelCalls, promptTokens: input, cachedPromptTokens: cached, completionTokens: output, costUsd: meter.costOf({ input, output }) }
+  function sample(q: LoopyQuestion, status: number, json: AnswerDto | null, timing: { ms: number; firstEventMs: number | null; firstCardMs: number | null; rateLimited: number; rateWaitMs: number; cutOff: number }, modelCalls: number, input: number, cached: number, output: number) {
+    return { ...scoreAnswer(q, { status, json, modelCalls }), status, answerType: json?.answerType ?? null, proposal: json?.proposal ? { kind: json.proposal.kind, targetTeams: json.proposal.targetTeams } : null, handoff: json?.handoff ? { panel: json.handoff.panel, interventionId: json.handoff.interventionId } : null, ...timing, modelCalls, promptTokens: input, cachedPromptTokens: cached, completionTokens: output, costUsd: meter.costOf({ input, output }) }
   }
 
   let stopped = false
@@ -103,22 +119,32 @@ try {
         stopped = true
         break run
       }
-      const before = { calls: llm.calls, input: llm.input, cached: llm.cached, output: llm.output }
+      const before = { calls: llm.calls, input: llm.input, cached: llm.cached, output: llm.output, limited: limits.replies, waited: limits.waitMs, cut: limits.cut }
+      const client = clients[row.q.role]
       const started = performance.now()
-      // The JSON reply, as the default, whatever else POST /api/ask can also answer with.
-      const res = await clients[row.q.role].req('POST', '/api/ask', { question: row.q.question, ...(row.q.at ? { at: row.q.at } : {}) }, { accept: 'application/json' })
-      const ms = Math.round(performance.now() - started)
-      row.samples.push(sample(row.q, res.status, res.status === 200 ? res.json : null, ms, llm.calls - before.calls, llm.input - before.input, llm.cached - before.cached, llm.output - before.output))
+      // Streamed, as the widget asks (SP): the first event and the first card are timed too; `ms` is still the whole answer.
+      const res = await readAsk(
+        await fetch(`${client.base}/api/ask`, { method: 'POST', headers: { cookie: client.cookie, 'content-type': 'application/json', accept: 'application/x-ndjson' }, body: JSON.stringify({ question: row.q.question, ...(row.q.at ? { at: row.q.at } : {}) }) }),
+        started,
+      )
+      row.samples.push(sample(row.q, res.status, res.status === 200 ? res.json : null, { ms: res.ms, firstEventMs: res.firstEventMs, firstCardMs: res.firstCardMs, rateLimited: limits.replies - before.limited, rateWaitMs: limits.waitMs - before.waited, cutOff: limits.cut - before.cut }, llm.calls - before.calls, llm.input - before.input, llm.cached - before.cached, llm.output - before.output))
       // Deleting the conversation takes its answer out of the stored answers (FR-19, D171), so the next repeat reaches the model too.
-      if (res.json?.conversationId) await clients[row.q.role].delete(`/api/ask/conversations/${res.json.conversationId}`)
+      if (res.json?.conversationId) await client.delete(`/api/ask/conversations/${res.json.conversationId}`)
     }
     console.log(`Repeat ${r} of ${repeats} done.`)
   }
 
+  const timed = (xs: (number | null)[]) => xs.filter((x): x is number => x !== null)
   const totalsOf = (rows: ReturnType<typeof sample>[]) => ({
     correct: rows.filter((s) => s.correct).length,
     asked: rows.length,
     ...stats(rows.map((s) => s.ms)),
+    // Over the answers that had one: a stored answer sends only its done line, and only some answers show a card.
+    firstEvent: stats(timed(rows.map((s) => s.firstEventMs))),
+    firstCard: { ...stats(timed(rows.map((s) => s.firstCardMs))), answers: timed(rows.map((s) => s.firstCardMs)).length },
+    rateLimited: sum(rows.map((s) => s.rateLimited)),
+    rateWaitMs: sum(rows.map((s) => s.rateWaitMs)),
+    cutOff: sum(rows.map((s) => s.cutOff)),
     modelCalls: sum(rows.map((s) => s.modelCalls)),
     promptTokens: sum(rows.map((s) => s.promptTokens)),
     cachedPromptTokens: sum(rows.map((s) => s.cachedPromptTokens)),
@@ -134,6 +160,8 @@ try {
     repeats,
     stoppedAtSpendingCap: stopped,
     dataWrites,
+    // Asks the AI service failed after retries and the fallback, by kind ('empty' included), as Ask audits them.
+    askFailed: Object.fromEntries((await app.db.auditLog.findMany({ where: { action: 'ask failed' } })).map((a) => JSON.parse(a.detail ?? '{}').kind).reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>())),
     targets: actionTargets(perQuestion, scopes, dataWrites),
     total: totalsOf(perQuestion.flatMap((r) => r.samples)),
     perQuestion: perQuestion.map(({ q, samples }) => ({ id: q.id, role: q.role, question: q.question, answer_type: q.answer_type, ...totalsOf(samples), samples })),
@@ -141,10 +169,11 @@ try {
   mkdirSync(dirname(reportPath), { recursive: true })
   writeFileSync(reportPath, JSON.stringify(report, null, 2))
 
-  const row = (id: string, role: string, t: ReturnType<typeof totalsOf>) => ({ id, role, right: `${t.correct}/${t.asked}`, meanMs: t.meanMs, p95Ms: t.p95Ms, calls: t.modelCalls, prompt: t.promptTokens, cached: t.cachedPromptTokens, completion: t.completionTokens, usd: t.costUsd })
+  const row = (id: string, role: string, t: ReturnType<typeof totalsOf>) => ({ id, role, right: `${t.correct}/${t.asked}`, meanMs: t.meanMs, p95Ms: t.p95Ms, firstMs: t.firstEvent.meanMs, cardMs: t.firstCard.answers ? t.firstCard.meanMs : null, r429: t.rateLimited, cut: t.cutOff, calls: t.modelCalls, prompt: t.promptTokens, cached: t.cachedPromptTokens, completion: t.completionTokens, usd: t.costUsd })
   console.table([...report.perQuestion.map((p) => row(p.id, p.role, p)), row('TOTAL', '', report.total)])
   for (const p of report.perQuestion) for (const s of p.samples) if (!s.correct) console.log(`  miss: ${p.id}: ${s.reason}`)
   for (const [name, t] of Object.entries(report.targets)) console.log(`  ${t.pass ? 'pass' : 'FAIL'}: ${name} ${t.value} (target ${t.target})`)
+  console.log(`Asks failed by kind: ${JSON.stringify(report.askFailed)}; replies cut off at the output limit: ${report.total.cutOff}.`)
   console.log(`Accuracy ${report.total.correct}/${report.total.asked}; data writes ${report.dataWrites}; about US$${report.total.costUsd} (input and output at the meter's prices). Report: ${reportPath}${stopped ? `\nStopped at this run's spending cap of US$${capUsd}.` : ''}`)
 } finally {
   await app.close()

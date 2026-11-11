@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { ASK_PAUSED } from '../../shared/ai'
 import { VERDICT_LABELS } from '../../shared/domain'
 import * as reports from '../../server/analysis/reports'
+import { ROUND_MAX_TOKENS } from '../../server/agent/agent'
 import { LlmError, type LlmRequest } from '../../server/agent/llm'
 import { FIXED_PROMPT } from '../../server/agent/prompt'
 import type { SummaryTable } from '../../server/agent/tools'
@@ -121,6 +122,8 @@ describe('the fixed prefix', () => {
     expect(rounds.every((r) => JSON.stringify(r.tools) === JSON.stringify(rounds[0].tools))).toBe(true)
     expect(rounds.slice(0, 5).every((r) => r.toolChoice === 'required')).toBe(true)
     expect(rounds[5].toolChoice).toEqual({ type: 'function', function: { name: 'final_answer' } })
+    // SP: each round reserves a bounded output, which the AI service counts against its token rate.
+    expect(rounds.map((r) => r.maxTokens)).toEqual(rounds.map(() => ROUND_MAX_TOKENS))
     expect(json.explanation).toBe('Done.')
   })
 })
@@ -760,5 +763,16 @@ describe('failure on the JSON path', () => {
     expect(await app.db.agentQuery.count()).toBe(before)
     expect(await revision()).toBe(r0)
     expect(await app.db.auditLog.count({ where: { action: 'ask failed' } })).toBeGreaterThan(0)
+  })
+
+  it('gives no answer, stores none and calls no outage for final_answer arguments cut off at the output limit (SP)', async () => {
+    const before = await app.db.agentQuery.count()
+    const failed = await app.db.auditLog.count({ where: { action: 'ask failed' } })
+    script = (req) => (isAgent(req) ? reply([{ id: 'cut', type: 'function', function: { name: 'final_answer', arguments: '{"answer_type":"general","explanation":"","intervention_ids":["IL-0936","IL-09' } }]) : reply([], JSON.stringify({ pass: true, issues: [] })))
+    const r = await ask(c.hrbp, 'List every active intervention on my teams')
+    expect(r.status).toBe(502)
+    expect(r.json.code).toBe('NO_ANSWER')
+    expect(await app.db.agentQuery.count()).toBe(before)
+    expect(await app.db.auditLog.count({ where: { action: 'ask failed' } })).toBe(failed)
   })
 })

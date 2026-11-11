@@ -55,6 +55,12 @@ export class AskError extends Error {
 }
 
 const MAX_ROUNDS = 6
+/**
+ * SP: the AI service counts each call's output reservation against its token-per-minute limit, cached prompt or not
+ * (S3-18). One call wrote at most 554 tokens in the paid runs since S3 (reasoning included); a round cut off here is asked
+ * again at the full limit (AzureLlm).
+ */
+export const ROUND_MAX_TOKENS = 1200
 const NO_ANSWER = 'The assistant could not finish this answer. Try rephrasing the question.'
 
 /**
@@ -67,12 +73,13 @@ export function publicAnswer<T extends object>(answer: T): Omit<T, 'allowedNumbe
 }
 export const normalizeQuestion = (q: string) => q.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
 
-function parseArgs(raw: string): Record<string, unknown> {
+/** A tool call's arguments; null when they do not parse, as when the reply was cut off at its output limit. */
+function parseArgs(raw: string): Record<string, unknown> | null {
   try {
     const v = JSON.parse(raw)
     return v && typeof v === 'object' ? v : {}
   } catch {
-    return {}
+    return null
   }
 }
 
@@ -236,7 +243,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     onEvent?.({ type: 'step', label: ASK_STEPS.read })
     for (let round = 0; round < MAX_ROUNDS && !final; round++) {
       const lastRound = round === MAX_ROUNDS - 1
-      const res = await s.llm.chat({ messages, tools: ROUND_TOOLS, toolChoice: lastRound ? FORCE_FINAL : 'required', reasoningEffort: 'low' })
+      const res = await s.llm.chat({ messages, tools: ROUND_TOOLS, toolChoice: lastRound ? FORCE_FINAL : 'required', reasoningEffort: 'low', maxTokens: ROUND_MAX_TOKENS })
       model = res.model
       if (!res.toolCalls.length) {
         messages.push({ role: 'assistant', content: res.content })
@@ -249,12 +256,15 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
         onEvent?.({ type: 'step', label: ASK_STEPS.lookup })
       }
       for (const tc of res.toolCalls) {
-        const args = parseArgs(tc.function.arguments)
+        const parsed = parseArgs(tc.function.arguments)
         if (tc.function.name === 'final_answer') {
-          final = normalizeFinal(args)
+          // SP: cut-off arguments are no answer, never an empty one stored as checked and served from the cache.
+          if (!parsed) throw new AskError(502, NO_ANSWER, 'NO_ANSWER')
+          final = normalizeFinal(parsed)
           messages.push({ role: 'tool', tool_call_id: tc.id, content: '{"ok":true}' })
           continue
         }
+        const args = parsed ?? {}
         toolsCalled.push({ name: tc.function.name, args })
         let result: unknown
         if (isProposal(tc.function.name)) {

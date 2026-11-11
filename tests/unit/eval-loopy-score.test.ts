@@ -1,7 +1,7 @@
 // The scoring of npm run eval:loopy, and the fixed question set against data/ground_truth.json.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { actionTargets, percentile, scoreAnswer, type ActionSample, type LoopyQuestion } from '../../scripts/eval-loopy-score'
+import { actionTargets, percentile, readAsk, scoreAnswer, type ActionSample, type LoopyQuestion } from '../../scripts/eval-loopy-score'
 import { ACTIONS } from '../../server/agent/actions'
 import type { AnswerDto } from '../../shared/api'
 
@@ -171,5 +171,31 @@ describe('tests/eval/loopy-actions.json (F16’s actions set)', () => {
     for (const id of ['panel-team-cc', 'panel-out-of-scope', 'panel-decline-result', 'page-no-change']) expect(handoff(questions.find((q) => q.id === id)!), id).toBeNull()
     expect(questions.filter((q) => q.at).map((q) => q.id)).toEqual(['page-this', 'page-stop', 'page-no-change', 'page-thanks'])
     expect(questions.find((q) => q.id === 'page-thanks')!.expect.maxModelCalls).toBe(1)
+  })
+})
+
+describe('readAsk (SP): a streamed answer timed as the widget reads it', () => {
+  const encoder = new TextEncoder()
+  const stream = (chunks: string[]) => new Response(new ReadableStream({ start: (c) => (chunks.forEach((x) => c.enqueue(encoder.encode(x))), c.close()) }), { headers: { 'content-type': 'application/x-ndjson' } })
+  /** A clock that moves 10 ms each time it is read. */
+  const clock = () => {
+    let t = 0
+    return () => (t += 10)
+  }
+
+  it('times the first event, the first card and the whole answer, across chunks that split a line', async () => {
+    const done = { answerType: 'verdict', explanation: 'Words.' }
+    const r = await readAsk(stream(['{"type":"step","label":"a"}\n{"type":"st', 'ep","label":"b"}\n{"type":"card"}\n', `{"type":"card"}\n{"type":"done","answer":${JSON.stringify(done)}}\n`]), 0, clock())
+    expect(r).toEqual({ status: 200, json: done, firstEventMs: 10, firstCardMs: 20, ms: 30 })
+  })
+
+  it('has no card time for an answer with none, and takes an error line’s status', async () => {
+    expect(await readAsk(stream(['{"type":"done","answer":{"answerType":"general"}}\n']), 0, clock())).toEqual({ status: 200, json: { answerType: 'general' }, firstEventMs: 10, firstCardMs: null, ms: 20 })
+    expect(await readAsk(stream(['{"type":"step","label":"a"}\n', '{"type":"error","status":503,"error":"Paused.","code":"AI_UNAVAILABLE"}\n']), 0, clock())).toMatchObject({ status: 503, json: null, firstCardMs: null })
+  })
+
+  it('reads a reply that is not a stream as JSON, with its own status', async () => {
+    const refused = new Response(JSON.stringify({ error: 'No.', code: 'FORBIDDEN' }), { status: 403, headers: { 'content-type': 'application/json' } })
+    expect(await readAsk(refused, 0, clock())).toEqual({ status: 403, json: { error: 'No.', code: 'FORBIDDEN' }, firstEventMs: null, firstCardMs: null, ms: 10 })
   })
 })

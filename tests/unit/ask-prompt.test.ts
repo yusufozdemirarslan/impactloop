@@ -76,7 +76,7 @@ describe('Ask facts and prompt: which way a number went, and what that meant for
     expect(line).toContain('for_the_team: improved or got worse; lower turnover and absenteeism are better')
     expect(line).toContain('Word them that way: the number rose or fell; the result improved or got worse for the team. Never say a number that rose "declined".')
     // What the model reads changed, so answers stored under the last version are not served again (FR-19).
-    expect(PROMPT_VERSION).toBe('agent-v18')
+    expect(PROMPT_VERSION).toBe('agent-v19')
   })
 })
 

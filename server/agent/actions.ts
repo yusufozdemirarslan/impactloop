@@ -204,7 +204,7 @@ export const ACTIONS = new Map<string, ActionKind>([
       metricDone: (p, body) => ['checkin_recorded', { response: p.response, late: body.late as boolean, device: null, source: 'loopy' }],
       metricUndone: (p) => ['checkin_undone', { response: p.response, device: null, source: 'loopy' }],
       propose: {
-        tool: fn('propose_check_in', "Propose recording the check-in answer the user stated for one intervention, as a card the user confirms. It saves nothing.", obj({ intervention_id: { type: 'string', description: 'IL id' }, response: { type: 'string', enum: [...CHECK_IN_RESPONSES] } })),
+        tool: fn('propose_check_in', 'Propose recording the check-in answer the user stated for one intervention.', obj({ intervention_id: { type: 'string', description: 'IL id' }, response: { type: 'string', enum: [...CHECK_IN_RESPONSES] } })),
         asked: /\b(?:record|mark)\b/i,
         input: async (s, user, args, gate) => {
           // Q15b, as N1 offers it: answers for a manager, the page for an HR business partner.
@@ -321,7 +321,7 @@ export const ACTIONS = new Map<string, ActionKind>([
       // G4: the new draft, which the card sets beside the approved summary before it.
       receipt: (body) => ({ summary: body.id }),
       propose: {
-        tool: fn('propose_summary_request', "Propose requesting the leadership summary for the quarter the user named, as a card the user confirms. It saves nothing.", obj({ quarter_id: { type: 'string', description: 'Quarter id such as "2026Q3"' } })),
+        tool: fn('propose_summary_request', 'Propose requesting the leadership summary for the quarter the user named.', obj({ quarter_id: { type: 'string', description: 'Such as "2026Q3"' } })),
         asked: /\b(?:request|create)\b[^.?!]*\bsummar/i,
         input: async (s, user, args, gate) => {
           const q = typeof args.quarter_id === 'string' ? quarterById(args.quarter_id) : undefined
@@ -368,7 +368,7 @@ export const ACTIONS = new Map<string, ActionKind>([
       undoNextStep: 'Open Menu to see the entry as it is now.',
       receipt: (body) => ({ category: body.category }),
       propose: {
-        tool: fn('propose_categorize', 'Propose filing one waiting "Other" entry under the menu option the user named, as a card the user confirms. It saves nothing.', obj({ intervention_id: { type: 'string', description: 'IL id' }, category: { type: 'string', description: 'Menu option name' } })),
+        tool: fn('propose_categorize', 'Propose filing one waiting "Other" entry under the menu option the user named.', obj({ intervention_id: { type: 'string', description: 'IL id' }, category: { type: 'string', description: 'Menu option name' } })),
         asked: /\bcategori[sz]e\b/i,
         input: async (s, _user, args, gate) => {
           const waiting = [...(await s.data.engine()).interventions.values()].filter((iv) => iv.type === 'Other' && !iv.playbookCategory)
@@ -448,7 +448,7 @@ export const ACTIONS = new Map<string, ActionKind>([
       propose: {
         tool: fn(
           'propose_correction',
-          "Propose correcting one intervention's start date, check-in interval, owner or \"Other\" name, as a card the user confirms. Fill only the fields the user's words change, null for the rest; whole_log true only when they ask for every entry of that log. It saves nothing.",
+          "Propose correcting one intervention's start date, check-in interval, owner or \"Other\" name: only the fields the user's words change, null for the rest; whole_log true only when they ask for every entry of that log.",
           obj({ intervention_id: { type: 'string', description: 'IL id' }, whole_log: { type: 'boolean' }, start_date: nullable('string', { description: 'YYYY-MM-DD' }), check_in_weeks: nullable('integer'), owner: { type: ['string', 'null'], enum: [...OWNERS, null] }, other_name: nullable('string') }),
         ),
         // "Correct" or "fix" only with what is corrected, so "What went wrong?" or "Is it correct?" stays a question.
@@ -538,7 +538,7 @@ export const ACTIONS = new Map<string, ActionKind>([
       nextStep: 'Open the entry to see it as it is now.',
       propose: {
         // Named for what it offers, never for an act: no tool in the list confirms, cancels, undoes or stops (F1).
-        tool: fn('propose_resume', 'Propose taking back a stop saved today on one intervention, so it runs again, as a card the user confirms. It saves nothing.', obj({ intervention_id: { type: 'string', description: 'IL id' } })),
+        tool: fn('propose_resume', 'Propose taking back a stop saved today on one intervention.', obj({ intervention_id: { type: 'string', description: 'IL id' } })),
         // "Undo" only with what is undone, so "Can I undo a stop?" stays a question.
         asked: /\bundo\s+(?:that|it|this|the\s+stop)\b|\bun-?stop\b/i,
         input: async (s, user, args, gate) => {
@@ -582,7 +582,7 @@ export const ACTIONS = new Map<string, ActionKind>([
       propose: {
         tool: fn(
           'propose_summary_wording',
-          "Propose new connecting wording for the parts the user names (intro, results, caveats or closing) of their newest draft leadership summary, as a card the user confirms. Code drafts it from the summary's facts as the user's words ask, and checks it. It saves nothing.",
+          "Propose new wording for the parts the user names of their newest draft leadership summary; code drafts it.",
           obj({ parts: { type: 'array', items: { type: 'string', enum: [...WORDING_KEYS] } } }),
         ),
         // The results part only as a part ("the results paragraph"), so "How did the results change?" stays a question.
@@ -626,7 +626,7 @@ export const ACTIONS = new Map<string, ActionKind>([
       execute: (s, user, p, { committed, epoch }) => resendReminders(s, user, p, { committed, epoch }),
       nextStep: 'Open Check-ins to see what is overdue now.',
       propose: {
-        tool: fn('propose_reminder_resend', "Propose sending the app's own reminders about overdue check-ins again to the managers of the user's teams, as a card the user confirms. Code lists them, on the teams the user's words name or all their teams. It saves nothing.", obj({ team_ids: { type: 'array', items: { type: 'string' } } })),
+        tool: fn('propose_reminder_resend', "Propose sending the app's reminders about overdue check-ins again to the managers of the teams the user's words name, or all their teams.", obj({ team_ids: { type: 'array', items: { type: 'string' } } })),
         // "Remind" with what about, never "remind me"; or "resend".
         asked: /\b(?:remind\b(?!\s+(?:me|us)\b)|re-?send\b)[^.?!]*\b(?:check[-\s]?ins?|overdue|reminders?)\b/i,
         input: async (s, user, _args, gate) => {
@@ -681,7 +681,7 @@ export const ACTIONS = new Map<string, ActionKind>([
       propose: {
         tool: fn(
           'propose_menu_option',
-          'Propose adding one waiting "Other" entry the user names to the menu, as a card the user confirms. Code copies its name, focus item and intended outcome. Pass what the team does and its definition of done only as the user\'s own words state them, else null. It saves nothing.',
+          'Propose adding one waiting "Other" entry the user names to the menu; code copies its name, focus item and outcome. What the team does and its definition of done only as the user\'s own words state them, else null.',
           obj({ intervention_id: { type: 'string', description: 'IL id' }, description: nullable('string'), definition_of_done: nullable('string') }),
         ),
         asked: /\b(?:make|add|turn)\b[^.?!]*\bmenu\s+option\b|\badd\b[^.?!]*\bto\s+the\s+menu\b/i,
@@ -760,7 +760,7 @@ export async function propose(s: Services, user: AuthUser, tool: string, args: R
  * P1: a link to an entry's own Stop or Correct panel, in the one fixed tool list. Stopping is no kind of change Loopy makes
  * (contract section A): the page's own Confirm stop or Save correction is the only write, so this tool only reads.
  */
-export const OPEN_PANEL = fn('open_panel', "Offer a link to one intervention's own Stop or Correct panel, for a stop or correction the user describes in their own words. It changes nothing: only the user's Confirm stop or Save correction on that page does.", obj({ intervention_id: { type: 'string', description: 'IL id' }, panel: { type: 'string', enum: ['stop', 'correct'] } }))
+export const OPEN_PANEL = fn('open_panel', "A link to one intervention's own Stop or Correct panel, for a stop or correction the user asks for. It changes nothing.", obj({ intervention_id: { type: 'string', description: 'IL id' }, panel: { type: 'string', enum: ['stop', 'correct'] } }))
 
 /** New copy (S7a): what a hand-off says, built by code from the rules' fields, never the model's words. */
 export const HANDOFF_TEXT = {
@@ -832,7 +832,7 @@ export async function openPanel(s: Services, scope: { teamIds: Set<string> }, ar
  * P6 (phase 2): a typed request for a team's review that the scene's own reader does not read whole opens the same scene
  * card (SceneBlock, read live from E1's brief), for a team the asker named or has on screen, in the scope. It only reads.
  */
-export const OPEN_SCENE = fn('open_scene', "Show one team's review set (its active interventions, check-ins and the review questions), for a request to get ready for that team's review. It only reads.", obj({ team_id: { type: 'string' } }))
+export const OPEN_SCENE = fn('open_scene', "Show one team's review set, for a request to get ready for that team's review. It only reads.", obj({ team_id: { type: 'string' } }))
 
 export function openScene(scope: { teamIds: Set<string> }, args: Record<string, unknown>, gate: Gate): { result: unknown; teamId?: string } {
   const team = teamIdOf(args.team_id)

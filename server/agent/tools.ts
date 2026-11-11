@@ -27,35 +27,36 @@ export const fn = (name: string, description: string, parameters: Record<string,
 
 export const METRICS = [...ITEM_IDS, 'engagement', ...OUTCOME_IDS, 'response', 'work_completed'] as const
 
+// SP: each description says only what routing needs; the prompt holds the rules, once.
 export const TOOL_DEFS: ToolDef[] = [
-  fn('list_teams', "List the teams the user may see, with their unit, function and logged interventions. Use it to resolve team names in the question.", obj({})),
+  fn('list_teams', "The user's teams: unit, function, members and logged interventions.", obj({})),
   fn(
     'list_decisions',
-    'List interventions (decisions) the user may see, optionally for one team or type, with their current result label. Use it to find intervention ids.',
-    obj({ team_id: nullable('string', { description: 'Team id such as "C" or "QQ", or null for all teams in scope' }), intervention_type: nullable('string', { description: 'Menu type or Other name, or null' }) }),
+    'Interventions in scope, of one team or type or all, with IL ids.',
+    obj({ team_id: nullable('string', { description: 'Such as "C"; null for all' }), intervention_type: nullable('string', { description: 'Menu option or Other name, or null' }) }),
   ),
   fn(
     'compute_impact',
-    'Assess whether a meaningful change followed an intervention, using the fixed PRD rules (baseline, after quarters, similar teams, ranges, label, tier, confidence, caveats, next step). Pass an intervention id, or a team id plus intervention type.',
+    "The rules' assessment (label, tier, confidence, result lines, caveats, next step) of an intervention id, or of a team's interventions, optionally of one type.",
     obj({ intervention_id: nullable('string'), team_id: nullable('string'), intervention_type: nullable('string') }),
   ),
   fn(
     'get_metric_trend',
-    'Get a privacy-filtered trend for one team: quarterly survey items, engagement, outcomes and response rate, or weekly absenteeism, productivity, csat and work completed.',
+    "One team's trend: quarterly items, engagement, outcomes or response rate; weekly absenteeism, productivity, csat or work_completed.",
     obj({ team_id: { type: 'string' }, metric: { type: 'string', enum: [...METRICS] }, granularity: { type: 'string', enum: ['quarter', 'week'] } }),
   ),
   fn(
     'get_playbook',
-    'Get the organizational playbook: verdict counts by intervention type and function, with cells of fewer than 4 teams hidden.',
+    'Verdict counts by intervention type and function; cells under 4 teams hidden.',
     obj({ outcome: { type: 'string', enum: ['all', ...OUTCOME_IDS] }, function: { type: 'string', enum: ['all', 'Customer service', 'Card disputes and fraud'] } }),
   ),
-  fn('get_leadership_summary', "Get the leadership summary figures for the user's units for a quarter (HR business partners only). Quarter like \"2026Q3\", or null for the latest.", obj({ quarter: nullable('string') })),
-  fn('search_library', 'Search the reference library: Gallup Q12 item wording and discussion questions, measure definitions and method notes.', obj({ query: { type: 'string' } })),
-  fn('get_summaries', "List the leadership summaries the user has requested, drafts and approved, by quarter, with no figures (HR business partners only). Use it to find whether a quarter's draft exists.", obj({})),
+  fn('get_leadership_summary', 'Leadership summary figures for a quarter such as "2026Q3", null for the latest.', obj({ quarter: nullable('string') })),
+  fn('search_library', 'Search Q12 item wording and discussion questions, measure definitions and method notes.', obj({ query: { type: 'string' } })),
+  fn('get_summaries', "The user's leadership summaries, drafts and approved, by quarter.", obj({})),
   fn(
     'list_rollouts',
-    "List the saves that logged one intervention for several of the user's teams together (rollouts), optionally of one type or logged on one date, with no counts. Code links the save they ask about to its entries on Interventions.",
-    obj({ intervention_type: nullable('string', { description: 'Menu type or Other name, or null' }), logged_date: nullable('string', { description: 'YYYY-MM-DD, or null' }) }),
+    'Saves that logged one intervention for several teams together, optionally of one type or logged date.',
+    obj({ intervention_type: nullable('string', { description: 'Menu option or Other name, or null' }), logged_date: nullable('string', { description: 'YYYY-MM-DD, or null' }) }),
   ),
 ]
 
@@ -67,16 +68,16 @@ export const FINAL_ANSWER: ToolDef = fn(
   obj({
     answer_type: { type: 'string', enum: [...ANSWER_TYPES] },
     restatement: { type: 'string', description: 'One sentence restating the question in neutral words; an empty string for a greeting or thanks' },
-    explanation: { type: 'string', description: 'At most 80 words, using only facts and numbers from tool results or the facts sent; "coincided with" or "consistent with", never causal words' },
+    explanation: { type: 'string', description: 'At most 80 words, only facts from tool results or the facts sent' },
     intervention_ids: { type: 'array', items: { type: 'string' } },
     team_ids: { type: 'array', items: { type: 'string' } },
     trend_metric: nullable('string', { enum: [...METRICS, null] }),
     trend_granularity: nullable('string', { enum: ['quarter', 'week', null] }),
     playbook_outcome: nullable('string', { enum: ['all', ...OUTCOME_IDS, null] }),
     library_ids: { type: 'array', items: { type: 'string' } },
-    decline_reason: nullable('string', { description: 'For declines: one plain-language sentence saying why, never a code' }),
-    alternative: nullable('string', { description: 'For declines: one plain-language sentence offering something ImpactLoop can do instead' }),
-    clarifying_question: nullable('string', { description: 'For clarify: one short question naming the options' }),
+    decline_reason: nullable('string', { description: 'Decline: one plain-language sentence saying why' }),
+    alternative: nullable('string', { description: 'Decline: one plain-language sentence on what ImpactLoop can do instead' }),
+    clarifying_question: nullable('string', { description: 'Clarify: one short question naming the options' }),
   }),
 )
 
@@ -251,6 +252,9 @@ export const focusEntries = (engine: Engine, scope: Scope, question: string, las
 const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 /** A team id as the model may pass it ("Team c"). */
 export const teamIdOf = (teamId: unknown) => String(teamId ?? '').toUpperCase().replace(/^TEAM\s+/, '')
+/** An unfiltered list_decisions longer than this gives ids and teams only (SP). */
+export const LIST_CAP = 12
+export const LIST_NOTE = "Every entry's other fields are in request_data's index."
 /** Every tool's reply for a team outside the asker's scope. */
 export const OUTSIDE_SCOPE = 'That team is outside the user’s scope. Do not share anything about it; say it is outside their teams and offer an alternative.'
 
@@ -281,13 +285,15 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
       const team = args.team_id ? teamIdOf(args.team_id) : null
       if (team && !inScope(team)) return outside
       const type = typeof args.intervention_type === 'string' ? norm(args.intervention_type) : null
-      return {
-        decisions: [...engine.interventions.values()]
-          .filter((iv) => scope.teamIds.has(iv.teamId) && (!team || iv.teamId === team))
-          .map((iv) => interventionSummary(engine, iv))
-          .filter((x) => !type || norm(x.typeLabel).includes(type) || type.includes(norm(x.type)))
-          .map((x) => ({ intervention_id: x.id, team_id: x.teamId, team: x.teamName, ...named(x), focus_item: x.focusItem, intended_outcome: x.outcome, start_date: x.startDate, status: x.status, result: modes.pauseVerdicts || modes.limitToDescriptions ? 'see compute_impact' : x.assessment.stateLabel })),
-      }
+      const decisions = [...engine.interventions.values()]
+        .filter((iv) => scope.teamIds.has(iv.teamId) && (!team || iv.teamId === team))
+        .map((iv) => interventionSummary(engine, iv))
+        .filter((x) => !type || norm(x.typeLabel).includes(type) || type.includes(norm(x.type)))
+        .map((x) => ({ intervention_id: x.id, team_id: x.teamId, team: x.teamName, ...named(x), focus_item: x.focusItem, intended_outcome: x.outcome, start_date: x.startDate, status: x.status, result: modes.pauseVerdicts || modes.limitToDescriptions ? 'see compute_impact' : x.assessment.stateLabel }))
+      // SP: a whole scope's list (85 entries, about 5,000 tokens for an HR business partner) repeats the data block's index
+      // in every later round. Past 12, more than an answer names, it keeps what only it gives: the count and the ids.
+      if (!team && !type && decisions.length > LIST_CAP) return { decisions: decisions.map((x) => ({ intervention_id: x.intervention_id, team_id: x.team_id })), note: LIST_NOTE }
+      return { decisions }
     }
     case 'compute_impact': {
       let ids: string[] = []

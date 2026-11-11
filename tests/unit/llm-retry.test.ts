@@ -47,6 +47,40 @@ describe('AzureLlm retries', () => {
     expect(seen).toEqual(['primary-model'])
   })
 
+  it('asks a reply cut off at a lower output limit again once at the full limit, counting both calls (SP)', async () => {
+    const bodies: { max_completion_tokens: number }[] = []
+    const cut = { choices: [{ finish_reason: 'length', message: { content: null, tool_calls: [{ id: 'a', type: 'function', function: { name: 'final_answer', arguments: '{"answer_type":"general","intervention_ids":["IL-0' } }] } }], usage: { prompt_tokens: 10, completion_tokens: 1200, prompt_tokens_details: { cached_tokens: 8 } } }
+    const whole = { choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: [{ id: 'b', type: 'function', function: { name: 'final_answer', arguments: '{}' } }] } }], usage: { prompt_tokens: 10, completion_tokens: 1300, prompt_tokens_details: { cached_tokens: 8 } } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: { body: string }) => {
+        bodies.push(JSON.parse(init.body))
+        return new Response(JSON.stringify(bodies.length === 1 ? cut : whole), { status: 200 })
+      }),
+    )
+    const r = await new AzureLlm(cfg).chat({ messages: [], maxTokens: 1200 })
+    expect(bodies.map((b) => b.max_completion_tokens)).toEqual([1200, cfg.llmMaxOutputTokens])
+    expect(r.toolCalls[0].function.arguments).toBe('{}')
+    expect(r.usage).toEqual({ input: 20, output: 2500, cached: 16 })
+    // All of a reply spent reasoning is no outage either: asked again, not called empty.
+    bodies.length = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: { body: string }) => {
+        bodies.push(JSON.parse(init.body))
+        return bodies.length === 1 ? new Response(JSON.stringify({ choices: [{ finish_reason: 'length', message: { content: '' } }] }), { status: 200 }) : ok()
+      }),
+    )
+    expect((await new AzureLlm(cfg).chat({ messages: [], maxTokens: 600 })).content).toBe('Hello.')
+    expect(bodies).toHaveLength(2)
+  })
+
+  it('does not ask again a reply cut off at the full limit', async () => {
+    const seen = stub(() => new Response(JSON.stringify({ choices: [{ finish_reason: 'length', message: { content: 'Hello' } }] }), { status: 200 }))
+    expect((await new AzureLlm(cfg).chat({ messages: [] })).content).toBe('Hello')
+    expect(seen).toEqual(['primary-model'])
+  })
+
   it('reports the prompt tokens served from the cache, when the service gives them', async () => {
     stub(() => new Response(JSON.stringify({ choices: [{ message: { content: 'Hello.' } }], usage: { prompt_tokens: 10, completion_tokens: 2, prompt_tokens_details: { cached_tokens: 4 } } }), { status: 200 }))
     expect((await new AzureLlm(cfg).chat({ messages: [] })).usage).toEqual({ input: 10, output: 2, cached: 4 })

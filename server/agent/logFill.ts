@@ -435,10 +435,10 @@ export async function placeCards(s: Services, actor: Actor, rows: CheckInRowDto[
  */
 export const PROPOSE_CHECK_INS = fn(
   'propose_check_ins',
-  "Propose answers for several of one intervention's open check-ins from the user's sentence: per part, one of the three answers (null for a word such as mostly) and the check-ins it names. Code places them, one card per check-in. It saves nothing.",
+  "Propose answers for several of one intervention's open check-ins from the user's sentence: per part, its answer (null for a word such as mostly) and the check-ins it names.",
   obj({
     intervention_id: { type: 'string', description: 'IL id' },
-    parts: { type: 'array', items: obj({ response: nullable('string', { enum: [...CHECK_IN_RESPONSES, null] }), check_ins: { type: 'string', enum: ['date', 'month', 'last', 'first', 'rest'] }, value: nullable('string', { description: 'The date or month as written, or how many for last or first' }) }) },
+    parts: { type: 'array', items: obj({ response: nullable('string', { enum: [...CHECK_IN_RESPONSES, null] }), check_ins: { type: 'string', enum: ['date', 'month', 'last', 'first', 'rest'] }, value: nullable('string', { description: 'Date or month as written, or how many last or first' }) }) },
   }),
 )
 
@@ -559,7 +559,7 @@ export async function logRequest(s: Services, req: Request): Promise<Reply> {
  */
 export const PLAN_DATES = fn(
   'plan_dates',
-  "Get the rules' dates for a menu option not yet logged, for the teams and start dates the user names (each start as written): verdict dates or why none, and the first check-in. Code shows them as a timeline.",
+  "The rules' verdict and first check-in dates for a menu option not yet logged, for the teams and start dates the user names (each as written).",
   obj({ team_ids: { type: 'array', items: { type: 'string' } }, intervention_type: { type: 'string', description: 'Menu option' }, start_dates: { type: 'array', items: { type: 'string' } } }),
 )
 /**

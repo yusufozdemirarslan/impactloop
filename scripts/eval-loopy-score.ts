@@ -125,6 +125,44 @@ export function actionTargets(rows: { q: LoopyQuestion; samples: ActionSample[] 
   }
 }
 
+/**
+ * SP: POST /api/ask read as the widget streams it (application/x-ndjson): the time to the first event and to the first
+ * card, and `ms`, to the whole answer, as the JSON reply was timed. A reply that is not a stream (a 403, an error before
+ * the first event) is read as JSON; an error line gives its own status, as the JSON reply would have.
+ */
+export async function readAsk(res: Response, started: number, now = () => performance.now()) {
+  const at = () => Math.round(now() - started)
+  let status = res.status
+  let json: AnswerDto | null = null
+  let firstEventMs: number | null = null
+  let firstCardMs: number | null = null
+  if (!res.headers.get('content-type')?.startsWith('application/x-ndjson')) {
+    try {
+      json = JSON.parse(await res.text())
+    } catch {
+      /* not JSON */
+    }
+    return { status, json, ms: at(), firstEventMs, firstCardMs }
+  }
+  const reader = res.body!.getReader()
+  const decoder = new TextDecoder()
+  let buffered = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (value) buffered += decoder.decode(value, { stream: true })
+    // A chunk may hold several lines, or part of one.
+    for (let nl = buffered.indexOf('\n'); nl >= 0; nl = buffered.indexOf('\n')) {
+      const event = JSON.parse(buffered.slice(0, nl)) as { type: string; answer?: AnswerDto; status?: number }
+      buffered = buffered.slice(nl + 1)
+      firstEventMs ??= at()
+      if (event.type === 'card') firstCardMs ??= at()
+      if (event.type === 'done') json = event.answer!
+      if (event.type === 'error') status = event.status!
+    }
+    if (done) return { status, json, ms: at(), firstEventMs, firstCardMs }
+  }
+}
+
 /** The value at percentile `p` of `values` (nearest rank); 0 for no values. */
 export function percentile(values: number[], p: number) {
   const sorted = [...values].sort((a, b) => a - b)

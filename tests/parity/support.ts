@@ -107,6 +107,26 @@ const openInertCard = async (page: Page) => {
   await expect(loopyCard(page)).toBeVisible()
 }
 
+/**
+ * B3, F17: a log card that fixed rules read (N1, no model) beside the Log form. On a computer, Put these in the form fills
+ * the form and the window docks beside it; on a phone the card hands off to Edit in the form. Nothing is saved.
+ */
+const fillLogBeside = async (page: Page) => {
+  await page.getByRole('button', { name: 'Open Loopy' }).click()
+  await loopy(page).getByRole('button', { name: 'Log an intervention', exact: true }).first().click()
+  const box = loopy(page).getByLabel('Your description', { exact: true })
+  await box.fill('Team G starts workload rebalancing from today, check-ins every four weeks.')
+  await box.press('Enter')
+  const card = loopy(page).getByRole('group', { name: 'Log this intervention?', exact: true })
+  await expect(card).toBeVisible()
+  const put = card.getByRole('button', { name: /^Put these in the form: / })
+  if (await put.isVisible()) {
+    await put.click()
+    await expect(page.getByRole('radio', { name: /^Workload rebalancing/ })).toBeChecked()
+  }
+  await blur(page)
+}
+
 /** Every screen of every role the demo account holds, as the design review photographs them. */
 export const SCREENS: Screen[] = [
   { key: 'hrbp-home', role: 'hrbp', path: '/app' },
@@ -144,6 +164,7 @@ export const SCREENS: Screen[] = [
   { key: 'manager-interventions', role: 'manager', path: '/interventions' },
   { key: 'manager-intervention-IL-1050', role: 'manager', path: '/interventions/IL-1050' },
   { key: 'manager-log', role: 'manager', path: '/log' },
+  { key: 'manager-log-beside', role: 'manager', path: '/log', act: fillLogBeside },
   { key: 'manager-check-ins', role: 'manager', path: '/check-ins' },
   { key: 'manager-teams', role: 'manager', path: '/teams' },
   { key: 'manager-team-G', role: 'manager', path: '/teams/G' },

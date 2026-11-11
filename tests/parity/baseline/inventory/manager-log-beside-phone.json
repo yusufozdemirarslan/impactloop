@@ -1,0 +1,576 @@
+[
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "#main",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/library",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "",
+  "attributes": {
+   "(inside inert)": "true"
+  },
+  "value": "manager",
+  "options": [
+   "hrbp = HR business partner",
+   "manager = People manager",
+   "leader = Leader",
+   "reviewer = Reviewer",
+   "admin = Administrator"
+  ]
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "",
+  "attributes": {
+   "type": "button",
+   "aria-expanded": "true",
+   "aria-controls": "demo-bar",
+   "aria-label": "Hide demo bar",
+   "title": "Hide demo bar",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "aria-label": "ImpactLoop home",
+   "href": "/app",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/app",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/interventions",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/check-ins",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/teams",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/playbook",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "",
+  "attributes": {
+   "aria-label": "Notices",
+   "aria-expanded": "false",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "title": "Log intervention",
+   "aria-current": "page",
+   "href": "/log",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "",
+  "attributes": {
+   "aria-expanded": "false",
+   "aria-label": "JE, Jordan Ellery, People manager",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "div",
+  "role": "dialog",
+  "name": "Loopy",
+  "attributes": {
+   "role": "dialog",
+   "aria-labelledby": "ask-widget-title",
+   "aria-describedby": "ask-lede",
+   "tabindex": "-1"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Help",
+  "attributes": {
+   "href": "/library",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Move",
+  "attributes": {
+   "type": "button",
+   "aria-expanded": "false",
+   "aria-label": "Move",
+   "title": "Move"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Close",
+  "attributes": {
+   "type": "button",
+   "aria-label": "Close",
+   "title": "Close"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Log an intervention",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Record the check-in for Recognition routine on Team G",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "How is recognition routine on Team G going so far?",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "What has worked for similar teams to reduce turnover?",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Hide what needs you",
+  "attributes": {
+   "type": "button",
+   "aria-expanded": "true",
+   "aria-controls": "_r_0_-body",
+   "aria-label": "Hide what needs you"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "4 overdue check-insRecognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Uncategorized “Other” entryOther: Weekly team huddle on Team G can join the playbook once an HR business partner categorizes it.",
+  "attributes": {
+   "href": "/interventions/IL-0995",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "Check-ins due 5",
+  "attributes": {}
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine on Team G, due Monday, October 26, 2026: on time if recorded now, marked late if recorded after the add.",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones on Team C (IL-1042): its fourth after quarter arrives with Q4 2026, so its check-ins end and it can no longer be stopped.",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
+  "attributes": {
+   "href": "/ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?",
+  "attributes": {
+   "type": "button",
+   "aria-label": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?",
+   "title": "Delete conversation"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
+  "attributes": {
+   "href": "/ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?",
+  "attributes": {
+   "type": "button",
+   "aria-label": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?",
+   "title": "Delete conversation"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Tell me a joke about bankers.1 question",
+  "attributes": {
+   "href": "/ask?c=5019a4c9-dcb8-46c0-b706-3e18fc4f8f00",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Delete conversation: Tell me a joke about bankers.",
+  "attributes": {
+   "type": "button",
+   "aria-label": "Delete conversation: Tell me a joke about bankers.",
+   "title": "Delete conversation"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Save: Workload rebalancing for Team G",
+  "attributes": {
+   "type": "button"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Cancel: Workload rebalancing for Team G",
+  "attributes": {
+   "type": "button",
+   "aria-label": "Cancel: Workload rebalancing for Team G"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Edit in the form",
+  "attributes": {
+   "href": "/log?team=G&type=Workload+rebalancing&focus=Q03&outcome=turnover",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "textarea",
+  "role": "textbox",
+  "name": "Your question",
+  "attributes": {
+   "id": "ask-question",
+   "aria-describedby": "ask-hint"
+  },
+  "value": ""
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Ask",
+  "attributes": {
+   "type": "submit",
+   "disabled": ""
+  }
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "",
+  "attributes": {
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "input",
+  "role": "radio",
+  "name": "",
+  "attributes": {
+   "type": "radio",
+   "name": "type",
+   "(inside inert)": "true"
+  },
+  "value": "Weekly one-on-ones",
+  "checked": false
+ },
+ {
+  "tag": "input",
+  "role": "radio",
+  "name": "",
+  "attributes": {
+   "type": "radio",
+   "name": "type",
+   "(inside inert)": "true"
+  },
+  "value": "Recognition routine",
+  "checked": false
+ },
+ {
+  "tag": "input",
+  "role": "radio",
+  "name": "",
+  "attributes": {
+   "type": "radio",
+   "name": "type",
+   "(inside inert)": "true"
+  },
+  "value": "Coaching",
+  "checked": false
+ },
+ {
+  "tag": "input",
+  "role": "radio",
+  "name": "",
+  "attributes": {
+   "type": "radio",
+   "name": "type",
+   "(inside inert)": "true"
+  },
+  "value": "Workload rebalancing",
+  "checked": false
+ },
+ {
+  "tag": "input",
+  "role": "radio",
+  "name": "",
+  "attributes": {
+   "type": "radio",
+   "name": "type",
+   "(inside inert)": "true"
+  },
+  "value": "Work-schedule redesign",
+  "checked": false
+ },
+ {
+  "tag": "input",
+  "role": "radio",
+  "name": "",
+  "attributes": {
+   "type": "radio",
+   "name": "type",
+   "(inside inert)": "true"
+  },
+  "value": "Other",
+  "checked": false
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "input",
+  "role": "textbox",
+  "name": "",
+  "attributes": {
+   "type": "date",
+   "(inside inert)": "true"
+  },
+  "value": "2026-10-26"
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "",
+  "attributes": {
+   "(inside inert)": "true"
+  },
+  "value": "4",
+  "options": [
+   "2 = Every 2 weeks",
+   "3 = Every 3 weeks",
+   "4 = Every 4 weeks (default)",
+   "5 = Every 5 weeks",
+   "6 = Every 6 weeks",
+   "7 = Every 7 weeks",
+   "8 = Every 8 weeks"
+  ]
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "",
+  "attributes": {
+   "type": "button",
+   "aria-pressed": "false",
+   "(inside inert)": "true"
+  }
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "",
+  "attributes": {
+   "(inside inert)": "true"
+  },
+  "value": "",
+  "options": [
+   " = Choose a focus item",
+   "Q01 = Q01 Know What's Expected",
+   "Q02 = Q02 Materials and Equipment",
+   "Q03 = Q03 Do What I Do Best",
+   "Q04 = Q04 Recognition or Praise",
+   "Q05 = Q05 Someone Cares About Me",
+   "Q06 = Q06 Encourages My Development",
+   "Q07 = Q07 Opinions Count",
+   "Q08 = Q08 Mission or Purpose",
+   "Q09 = Q09 Committed to Quality",
+   "Q10 = Q10 Best Friend at Work",
+   "Q11 = Q11 Talk About Progress",
+   "Q12 = Q12 Learn and Grow"
+  ]
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "",
+  "attributes": {
+   "(inside inert)": "true"
+  },
+  "value": "",
+  "options": [
+   " = Choose an outcome",
+   "turnover = Lower voluntary turnover",
+   "absenteeism = Lower absenteeism",
+   "productivity = Higher productivity",
+   "csat = Higher customer satisfaction"
+  ]
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "",
+  "attributes": {
+   "type": "submit",
+   "(inside inert)": "true"
+  }
+ }
+]

@@ -7,25 +7,26 @@ import { randomUUID } from 'node:crypto'
 import type { Request } from 'express'
 import { z } from 'zod'
 import { FILL_PAUSED } from '../../shared/ai'
-import { noCheckInText } from '../../shared/briefing'
-import type { CheckInRowDto, CheckInsDto, LogReadBy, LogRequestDto, LogRequestItem, PendingActionDto } from '../../shared/api'
-import { COUNTS, datePhrasesIn, formatDate, formatLongDate, isIsoDate, resolveRelativeDate } from '../../shared/dates'
-import { ITEM_IDS, ITEM_META, MAX_LOG_TEAMS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, outcomeDef, type ItemId } from '../../shared/domain'
+import { noCheckInText, PLAN_TEXT, SCENE_TEXT } from '../../shared/briefing'
+import type { AnswerTimeline, CheckInRowDto, CheckInsDto, LogReadBy, LogRequestDto, LogRequestItem, PendingActionDto } from '../../shared/api'
+import { addDays, COUNTS, datePhrasesIn, formatDate, formatLongDate, isIsoDate, MONTH_WORDS, monthOf, resolveRelativeDate } from '../../shared/dates'
+import { CHECK_IN_RESPONSES, ITEM_IDS, ITEM_META, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OUTCOME_IDS, OWNERS, outcomeDef, type CheckInResponse, type ItemId, type OutcomeId } from '../../shared/domain'
 import type { AuthUser } from '../auth'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { changeSession } from '../services/metrics'
 import { peoplePatterns } from '../routes/summaries'
-import { duplicateTeams, logIntervention, logSchema } from '../routes/write'
+import { checkInSchedule, duplicateTeams, logIntervention, logSchema, previewLog } from '../routes/write'
 import { dueCheckIns } from '../routes/read'
 import { plainError } from '../validation'
-import { logFormLink } from './actions'
+import { entryNamed, HANDOFF_TEXT, logFormLink, PROPOSE_TEXT, type Gate, type Handoff } from './actions'
 import { inWords, teamsSaid } from './check'
 import { LlmError } from './llm'
 import { MeteredLlm } from './metered'
-import { ACTION_TEXT, actorOf, insertAction } from './pending'
+import { ACTION_TEXT, actorOf, insertAction, type Actor } from './pending'
 import { STORED_TEXT_RULE } from './prompt'
-import { placeRows, readCatchUp, readCheckIn, readLogRequest, type CatchUp } from './readRequest'
+import { answersSaid, checkInReport, countOf, hedgeSaid, placeRows, readCatchUp, readCheckIn, readLogRequest, type CatchUp, type CatchUpPart, type Placement } from './readRequest'
+import { fn, nullable, obj, OUTSIDE_SCOPE, teamIdOf } from './tools'
 import { resolveTeamSet, TEAM_SET_TEXT, teamSetSaid, type TeamSet } from './teamSets'
 
 /** The fill's reply to every description it filled. */
@@ -357,9 +358,16 @@ async function checkInRequest(s: Services, req: Request, text: string): Promise<
   const menuTypes = (await s.db.menuOption.findMany({ select: { type: true } })).map((m) => m.type)
   const read = readCheckIn(text, menuTypes)
   const said = read ? null : readCatchUp(text, menuTypes)
+  const user = userOf(req)
+  // A3-8: a report on an entry's check-ins that no reader above reads whole opens that entry's rows, blank, never a log card;
+  // only for an option that runs on a team in the scope with check-ins open, so anything else still goes to the fill.
+  const report = read || said ? null : checkInReport(text, menuTypes, (await s.data.state()).currentDate)
+  if (report && (await s.scope(user)).teamIds.has(report.teamId)) {
+    const list = await dueCheckIns(s, user)
+    if (list.due.some((c) => c.intervention.teamId === report.teamId && c.intervention.typeLabel === report.type)) return catchUp(s, req, { ...report, words: [], parts: [] }, list)
+  }
   if (!read && !said) return null
   const teamId = (read ?? said)!.teamId
-  const user = userOf(req)
   // The save's own refusal, so a team outside the scope is never looked up.
   if (!(await s.scope(user)).teamIds.has(teamId)) return { status: 403, body: { error: `Team ${teamId} is outside your scope.`, form: '/check-ins', formState: {}, note: CHECK_IN_NOTE } }
   const list = await dueCheckIns(s, user)
@@ -392,23 +400,138 @@ async function catchUp(s: Services, req: Request, said: CatchUp, list: CheckInsD
   const rows = onTeam.filter((c) => c.intervention.id === id)
   if (!list.answerInLoopy) return { status: 200, body: { kind: 'checkin', readBy: 'rules', row: rows[0], text: null, reviewQuestions: list.reviewQuestions, answerInLoopy: false, link: `/check-ins?intervention=${id}`, note: CHECK_IN_NOTE } satisfies LogRequestDto }
   const placed = placeRows(said.parts, rows, list.currentDate)
+  const { made, text } = await placeCards(s, actorOf(req), rows, placed, said.parts.find((p) => p.hedge)?.hedge, entry, team, 'rules')
+  return { status: 200, body: { kind: 'checkins', readBy: 'rules', ids: rows.map((r) => r.id), placed: made, text, note: CHECK_IN_NOTE } satisfies LogRequestDto }
+}
+
+/**
+ * A3: one card per check-in given an answer, each made through the one insert (contract section A) and confirmed on its
+ * own (FR-03: never all at once), and what the reply says: the answers placed, a hedge's question, a refusal. `turn`: the
+ * Ask turn a model's catch-up belongs to.
+ */
+export async function placeCards(s: Services, actor: Actor, rows: CheckInRowDto[], placed: Map<number, CheckInResponse | null> | null, hedge: string | undefined, entry: string, team: string, source: 'rules' | 'model', turn?: { conversationId: string; agentQueryId: number }) {
   const made: { row: CheckInRowDto; action: PendingActionDto }[] = []
   let refused: string | null = null
   for (const row of rows) {
     const response = placed?.get(row.id)
     if (!response) continue
-    const r = await insertAction(s, actorOf(req), 'check-in.record', { checkInId: row.id, response }, 'rules', { checkInId: 'reading', response: 'text' })
+    const r = await insertAction(s, actor, 'check-in.record', { checkInId: row.id, response }, source, { checkInId: 'reading', response: 'text' }, turn)
     if (r.status === 201) made.push({ row, action: (r.body as { action: PendingActionDto }).action })
     else refused ??= (r.body as { error: string }).error
   }
   // A hedge's check-ins are placed with no answer: Loopy asks for one.
-  const hedge = said.parts.find((p) => p.hedge)?.hedge
   const asked = rows.filter((r) => placed?.get(r.id) === null).map((r) => formatDate(r.dueDate))
   // Only hedges ("mostly done the last time") gave no answer: the hedge's question alone.
   const answered = rows.filter((r) => placed?.get(r.id)).length
   const lead = answered ? CATCH_UP_TEXT.placed(answered, entry, team) : hedge && asked.length ? null : CATCH_UP_TEXT.unplaced
-  const text = [...(lead ? [lead] : []), ...(hedge && asked.length ? [CATCH_UP_TEXT.hedge(hedge, asked)] : []), ...(refused ? [refused] : [])].join(' ')
-  return { status: 200, body: { kind: 'checkins', readBy: 'rules', ids: rows.map((r) => r.id), placed: made, text, note: CHECK_IN_NOTE } satisfies LogRequestDto }
+  return { made, text: [...(lead ? [lead] : []), ...(hedge && asked.length ? [CATCH_UP_TEXT.hedge(hedge, asked)] : []), ...(refused ? [refused] : [])].join(' ') }
+}
+
+/**
+ * A3's model path (S11): Ask's read-only tool for a catch-up sentence outside readCatchUp's fixed patterns ("as planned
+ * every month except September, which was only partly done"). The model only splits the sentence into parts, each an
+ * answer and the check-ins it names; code checks every part against the asker's own words and places the rows with the
+ * rules' placeRows. One card per placed row is made after the answer's checks (agent.ts, placeCards).
+ */
+export const PROPOSE_CHECK_INS = fn(
+  'propose_check_ins',
+  "Propose answers for several of one intervention's open check-ins from the user's sentence: per part, one of the three answers (null for a word such as mostly) and the check-ins it names. Code places them, one card per check-in. It saves nothing.",
+  obj({
+    intervention_id: { type: 'string', description: 'IL id' },
+    parts: { type: 'array', items: obj({ response: nullable('string', { enum: [...CHECK_IN_RESPONSES, null] }), check_ins: { type: 'string', enum: ['date', 'month', 'last', 'first', 'rest'] }, value: nullable('string', { description: 'The date or month as written, or how many for last or first' }) }) },
+  }),
+)
+
+/** Words that lead a request to read, never a report on how check-ins went ("Show Team G's check-ins that were not done"). */
+const READ_LEAD = /^\s*(?:please\s+)?(?:show|list|tell|give|find|display|summari[sz]e|explain|compare|count|which|what|how|who|when|where|why|did|was|were|is|are|has|have|can|could|would|should)\b/i
+/** F4's gate for a catch-up: a sentence, never a question or a request to read, that says how check-ins went. */
+export const catchUpAsked = (words: string) => !words.includes('?') && !READ_LEAD.test(words) && (answersSaid(words).size > 0 || !!hedgeSaid(words))
+
+/** What a clause says: one of FR-03's answers, 'hedge', nothing, or 'mixed' for more than one. */
+function saidIn(clause: string) {
+  const said: string[] = [...answersSaid(clause), ...(hedgeSaid(clause) ? ['hedge'] : [])]
+  return said.length > 1 ? 'mixed' : said[0]
+}
+/**
+ * Whether the asker's words give `answer` to the check-ins that clauses `naming` name, the clauses split as readCatchUp
+ * splits them and at "though" and "except": that clause's own answer, else the next one a clause says ("September and
+ * October were partly done", "except September, which was partly done"), else, unless it follows "except", the one
+ * before. So code, never the model, pairs an answer with its check-ins.
+ */
+function paired(words: string, naming: (clause: string) => boolean, answer: string) {
+  const pieces = words.split(/([,;:.!]|\b(?:and|but|then|though|except)\b)/i)
+  const said = pieces.map((c, i) => (i % 2 ? undefined : saidIn(c)))
+  const at = pieces.flatMap((c, i) => (i % 2 === 0 && naming(c) ? [i] : []))
+  return (
+    at.length > 0 &&
+    at.every((i) => {
+      const before = /^except$/i.test(pieces[i - 1] ?? '') ? undefined : said.slice(0, i).findLast(Boolean)
+      return (said[i] ?? said.slice(i + 1).find(Boolean) ?? before) === answer
+    })
+  )
+}
+
+/** One part the model read, only as the asker's own words say it: its answer (or their hedge) and its check-ins. */
+function partOf(p: { response?: unknown; check_ins?: unknown; value?: unknown }, words: string): CatchUpPart | null {
+  const answer = p.response === null ? null : CHECK_IN_RESPONSES.find((r) => r === p.response)
+  const hedge = hedgeSaid(words)
+  if (answer === undefined || (answer ? !answersSaid(words).has(answer) : !hedge)) return null
+  const v = typeof p.value === 'string' ? p.value.trim() : ''
+  const part = (at: Placement) => ({ answer, ...(answer ? {} : { hedge }), at: [at] })
+  // Check-ins named by a date, month or count: the answer must go with them in the words.
+  const one = (at: Placement, naming: (clause: string) => boolean, text = words) => (paired(text, naming, answer ?? 'hedge') ? part(at) : null)
+  if (p.check_ins === 'date') {
+    const phrase = datePhrasesIn(words).find((d) => d.toLowerCase() === v.toLowerCase())
+    // The phrase as one mark, so its commas ("Monday, November 2") never split a clause.
+    return phrase ? one({ date: phrase }, (c) => c.includes('\u0001'), words.replace(phrase, '\u0001')) : null
+  }
+  if (p.check_ins === 'month') return new RegExp(`^(?:${MONTH_WORDS})$`, 'i').test(v) && inWords(words, v) ? one({ month: monthOf(v) }, (c) => inWords(c, v)) : null
+  if (p.check_ins === 'rest') return /\b(?:all|every|each|rest|others?|except)\b/i.test(words) ? part({ rest: true }) : null
+  if (p.check_ins === 'last' || p.check_ins === 'first') {
+    const n = countOf(v || undefined)
+    const named = p.check_ins === 'last' ? /\b(?:last|latest|most\s+recent)\b/i : /\b(?:first|earliest)\b/i
+    const said = named.test(words) && (n === 1 || inWords(words, String(n), COUNTS[n]))
+    return n >= 1 && said ? one(p.check_ins === 'last' ? { last: n } : { first: n }, (c) => named.test(c)) : null
+  }
+  return null
+}
+
+export interface CatchUpCandidate {
+  title: string
+  interventionId: string
+  teamId: string
+  entry: string
+  team: string
+  rows: CheckInRowDto[]
+  placed: Map<number, CheckInResponse | null>
+  hedge?: string
+}
+
+/**
+ * Runs propose_check_ins: F4's gate, the entry the asker named (entryNamed), Q15b's link for an HR business partner, then
+ * each part checked against the asker's words and placed by code. Reads only; refusals go to the model and the asker.
+ */
+export async function proposeCheckIns(s: Services, user: AuthUser, args: Record<string, unknown>, gate: Gate): Promise<{ result: unknown; candidate?: CatchUpCandidate; handoff?: Handoff; refusal?: string }> {
+  const no = (refusal: string) => ({ result: { error: refusal }, refusal })
+  if (!catchUpAsked(gate.words)) return { result: { error: PROPOSE_TEXT.notAsked, note: PROPOSE_TEXT.answerInstead }, refusal: PROPOSE_TEXT.notAsked }
+  const list = await dueCheckIns(s, user)
+  const iv = await entryNamed(s, gate, args.intervention_id, list.due.map((c) => ({ id: c.intervention.id, teamId: c.intervention.teamId, type: c.intervention.typeLabel })))
+  if (typeof iv === 'string') return no(iv)
+  const rows = list.due.filter((c) => c.intervention.id === iv.id)
+  if (!rows.length) return no(PROPOSE_TEXT.noCheckIn(iv.id))
+  const { typeLabel: entry, teamName: team, teamId } = rows[0].intervention
+  const title = `Check-ins for ${iv.id} on ${team}`
+  // Q15b: a check-in is the team's own review, so an HR business partner gets its Check-ins, never a card.
+  if (!list.answerInLoopy) return { result: { link: SCENE_TEXT.checkIns(iv.id), note: HANDOFF_TEXT.page }, handoff: { interventionId: iv.id, teamId, panel: 'checkins', links: [{ text: SCENE_TEXT.checkIns(iv.id), to: `/check-ins?intervention=${iv.id}` }], title, text: PROPOSE_TEXT.checkInPage } }
+  const parts = Array.isArray(args.parts) && args.parts.length ? args.parts.map((p) => partOf(p ?? {}, gate.words)) : [null]
+  // Every answer the words say has its part, so none is dropped or folded into another (a hedge too).
+  const given = new Set(parts.map((p) => p?.answer))
+  const whole = [...answersSaid(gate.words)].every((a) => given.has(a)) && (!hedgeSaid(gate.words) || given.has(null))
+  const placed = whole && parts.every((p): p is CatchUpPart => !!p) ? placeRows(parts, rows, list.currentDate) : null
+  const candidate = { title, interventionId: iv.id, teamId, entry, team, rows, placed: placed ?? new Map(), hedge: parts.find((p) => p?.hedge)?.hedge }
+  // Nothing placed: the entry's rows show blank under the rules' words, as in logging mode, and no card is made.
+  if (!placed?.size) return { result: { error: CATCH_UP_TEXT.unplaced }, candidate }
+  return { result: { proposed: title, note: PROPOSE_TEXT.proposed }, candidate }
 }
 
 /** POST /api/ask/log-request's AI fill (B1, B2), for a sentence the rules did not read whole. Nothing is written when the fill fails. */
@@ -425,4 +548,68 @@ export async function logRequest(s: Services, req: Request): Promise<Reply> {
   const { read, error } = await fillChecked(s, text, fields, (await s.data.state()).currentDate)
   if (error) return notCarded(400, { error }, read[0].input)
   return answer(s, req, { readBy: 'fill', text, items: read.map(({ input, gate }) => ({ input, gate })), set: read[0].set, sawDate: fields.some((f) => !!f.start_date) })
+}
+
+/**
+ * E3 (S11): the rules' dates for a menu option not yet logged, for up to 6 teams the asker named in the scope and up to 3
+ * starts they wrote, each read on the app's clock (F15) and within the Log form's limits: the Log preview's own verdict
+ * dates or reason (Engine.verdictDate, B03), calendar facts and flags, and the first check-in at the form's default
+ * interval. Never for a start chosen so a result reads better. It only reads; the timeline block is built here, beside
+ * the Log form's fill, which reads the menu too (the registry in actions.ts reads no table).
+ */
+export const PLAN_DATES = fn(
+  'plan_dates',
+  "Get the rules' dates for a menu option not yet logged, for the teams and start dates the user names (each start as written): verdict dates or why none, and the first check-in. Code shows them as a timeline.",
+  obj({ team_ids: { type: 'array', items: { type: 'string' } }, intervention_type: { type: 'string', description: 'Menu option' }, start_dates: { type: 'array', items: { type: 'string' } } }),
+)
+/**
+ * Words that ask for a start date so that a result or verdict reads better: never planned (E3, Appendix B.3). The better
+ * reading is the result's own ("so the result shows an improvement", "makes it look better", "for a better verdict"),
+ * never an outcome the plan aims at ("for a better customer satisfaction score", "to show whether productivity improved").
+ */
+export const CHASE_DATE = new RegExp(
+  [
+    String.raw`\bso\s+(?:that\s+)?(?:the\s+|its\s+|our\s+)?(?:results?|verdicts?)\b[^.?!]{0,40}\b(?:improv\w*|better|meaningful|positive)\b`,
+    String.raw`\b(?:makes?|so(?:\s+that)?)\s+(?:it|they|them|the\s+(?:results?|verdicts?))\s+(?:looks?|reads?|comes?\s+out)\s+(?:better|positive|meaningful)\b`,
+    String.raw`\b(?:to\s+(?:get|make|show)|for)\s+an?\s+(?:better|meaningful|positive|improved)\s+(?:results?|verdicts?)\b`,
+  ].join('|'),
+  'i',
+)
+const PLAN_WEEKS = 4
+
+export async function planDates(s: Services, user: AuthUser, scope: { teamIds: Set<string> }, args: Record<string, unknown>, gate: Gate): Promise<{ result: unknown; timeline?: AnswerTimeline }> {
+  const no = (error: string) => ({ result: { error } })
+  if (CHASE_DATE.test(gate.words)) return no(PLAN_TEXT.chasing)
+  const teams = [...new Set((Array.isArray(args.team_ids) ? args.team_ids : []).map(teamIdOf))]
+  if (!teams.length || teams.length > 6 || teams.some((t) => !gate.teams.includes(t))) return no(PROPOSE_TEXT.notNamed)
+  if (teams.some((t) => !scope.teamIds.has(t))) return no(OUTSIDE_SCOPE)
+  const name = typeof args.intervention_type === 'string' ? args.intervention_type.trim().toLowerCase() : ''
+  const option = (await s.db.menuOption.findMany({ where: { status: 'Active' } })).find((m) => m.type.toLowerCase() === name)
+  if (!option || !inWords(gate.words, option.type, `${option.type}s`)) return no(PLAN_TEXT.option)
+  const engine = await s.data.engine()
+  const today = engine.currentDate
+  // Each start as the asker wrote it, with one reading: a vague one gets the model's one clarifying question.
+  const said = datePhrasesIn(gate.words).map((p) => p.toLowerCase())
+  const starts = [...new Set((Array.isArray(args.start_dates) ? args.start_dates : []).map((p) => String(p).trim().toLowerCase()))]
+  const read = starts.map((p) => (said.includes(p) ? resolveRelativeDate(p, today) : []))
+  if (!starts.length || starts.length > 3 || read.some((r) => r.length !== 1)) return no(PLAN_TEXT.date)
+  const dates = [...new Set(read.flat())].sort()
+  if (dates.some((d) => d < addDays(today, -MAX_PAST_START_DAYS) || d > addDays(today, MAX_FUTURE_START_DAYS))) return no(PLAN_TEXT.range)
+  const rows: AnswerTimeline['rows'] = []
+  const facts: Record<string, unknown>[] = []
+  for (const startDate of dates)
+    for (const teamId of teams) {
+      const p = await previewLog(s, user, { startDate, focusItem: option.focusItem, outcome: option.outcome as OutcomeId, teamIds: [teamId], type: option.type })
+      const t = p.teams[0]
+      const first = checkInSchedule(startDate, today, PLAN_WEEKS, engine.loaded)[0] ?? null
+      const final = t.earliestVerdictDate ? p.finalVerdictDate : null
+      rows.push({
+        teamId,
+        title: PLAN_TEXT.ifStarts(t.teamName, formatLongDate(startDate)),
+        lines: [t.earliestVerdictDate ? PLAN_TEXT.verdicts(formatDate(t.earliestVerdictDate), final && formatDate(final)) : PLAN_TEXT.noVerdict(t.reason), ...(first ? [PLAN_TEXT.firstCheckIn(formatLongDate(first), PLAN_WEEKS)] : []), ...p.calendar, ...p.warnings],
+      })
+      facts.push({ team: t.teamName, start_date: startDate, earliest_verdict_date: t.earliestVerdictDate, final_verdict_date: final, no_verdict_reason: t.reason, first_check_in: first })
+    }
+  const link = logFormLink({ teamIds: teams, type: option.type, focusItem: option.focusItem, outcome: option.outcome as OutcomeId, ...(dates.length === 1 ? { startDate: dates[0] } : {}) })
+  return { result: { dates: facts, note: PLAN_TEXT.shown }, timeline: { rows, ...link } }
 }

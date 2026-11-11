@@ -6,7 +6,7 @@
 // never used. Several options are read only when they share one team and one date phrase.
 import { COUNTS, datePhrasesIn, monthOf, MONTH_WORDS, resolveRelativeDate, toDate } from '../../shared/dates'
 import { OUTCOMES, type CheckInResponse } from '../../shared/domain'
-import { KNOWN_TEAMS, SAID_LIST } from './check'
+import { inWords, KNOWN_TEAMS, SAID_LIST, teamsSaid } from './check'
 import { teamSetSaid, type TeamSet } from './teamSets'
 
 export interface RulesRead {
@@ -131,6 +131,27 @@ const SAID_ANSWERS: [RegExp, CheckInResponse][] = [
 ]
 /** Words that match no one answer: their check-ins stay blank, and Loopy asks. */
 const HEDGE = /\b(mostly|largely|almost|nearly|half|somewhat)(?:\s+done)?\b/gi
+/** FR-03's answers a sentence says, as a catch-up says them. */
+export const answersSaid = (text: string) => new Set(SAID_ANSWERS.filter(([re]) => new RegExp(re.source, 'i').test(text)).map(([, a]) => a))
+/** The first hedge a sentence says ("mostly"), lower-cased. */
+export const hedgeSaid = (text: string) => new RegExp(HEDGE.source, 'i').exec(text)?.[1].toLowerCase()
+/**
+ * A3-8: a sentence that reports how check-ins went in words the readers here do not read whole ("Team G finished the
+ * recognition routine as planned on September 28"): one team, one menu option named whole, one of FR-03's answers, no
+ * question and no date after today, which a plan to log ("from November 18, as planned") names. The route sends it to the
+ * catch-up only when that option runs on that team with check-ins open, so a request to log one the team does not run
+ * still goes to the fill.
+ */
+export function checkInReport(text: string, menuTypes: readonly string[], today: string): { teamId: string; type: string } | null {
+  if (text.includes('?') || !answersSaid(text).size) return null
+  const plain = text.replace(/\b(teams?\s+[a-z]{1,2})['’]s\b/gi, '$1')
+  const teams = teamsSaid(plain)
+  const types = menuTypes.filter((t) => inWords(plain, t, `${t}s`))
+  if (teams.length !== 1 || types.length !== 1) return null
+  // A weekday alone ("on Monday") reads as the next one, as a start would; a report means the last one, so it rules nothing out.
+  if (datePhrasesIn(plain).some((p) => !/^(?:on\s+)?(?:mon|tues|wednes|thurs|fri|satur|sun)day$/i.test(p) && resolveRelativeDate(p, today).some((d) => d > today))) return null
+  return { teamId: teams[0], type: types[0] }
+}
 const COUNT = `\\d{1,2}|${COUNTS.slice(1).join('|')}`
 const TIMES = '(?:times?|check[-\\s]?ins?|ones?)'
 const LAST = new RegExp(`\\b(?:the\\s+)?(?:last|latest|most\\s+recent)(?:\\s+(${COUNT})(?:\\s+${TIMES})?|\\s+${TIMES})\\b`, 'gi')
@@ -138,7 +159,7 @@ const FIRST = new RegExp(`\\b(?:the\\s+)?(?:first|earliest)(?:\\s+(${COUNT})(?:\
 const BEFORE = new RegExp(`\\b(?:(?:the\\s+)?(?:(${COUNT})\\s+)?${TIMES}\\s+before(?:\\s+(?:that|those|them|then))?|before\\s+(?:that|those|them|then))\\b`, 'gi')
 const REST = /\b(?:all(?:\s+(?:the\s+)?(?:others?|other\s+ones|of\s+them|times|check[-\s]?ins))?|(?:every|each)\s+(?:time|one|check[-\s]?in)|the\s+rest|the\s+others?)\b/gi
 const MONTH = new RegExp(`\\b(?:in\\s+)?(${MONTH_WORDS})\\b`, 'gi')
-const countOf = (word?: string) => (!word ? 1 : /^\d+$/.test(word) ? Number(word) : COUNTS.indexOf(word.toLowerCase()))
+export const countOf = (word?: string) => (!word ? 1 : /^\d+$/.test(word) ? Number(word) : COUNTS.indexOf(word.toLowerCase()))
 const stem = (w: string) => w.replace(/(?:['’]s|s)$/, '')
 /** Words a catch-up may hold beside its team, option, answers and check-ins: none changes which check-in. */
 const CATCH_UP_FILLER = new Set([...CHECK_IN_FILLER, ...'only just both they them those due did'.split(' ')])

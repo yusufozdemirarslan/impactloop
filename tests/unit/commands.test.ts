@@ -1,7 +1,7 @@
 // P4: a plain request to go somewhere is answered by fixed rules with links, and nothing else is: every question the
 // evaluations ask still reaches the model, so FR-04's routing stays as measured.
 import { describe, expect, it } from 'vitest'
-import { entryAsked, GO_TEXT, recognize } from '../../src/lib/commands'
+import { BAR_TEXT, barEntry, barLinks, entryAsked, GO_TEXT, recognize } from '../../src/lib/commands'
 import { TEAMS } from '../../server/data/org'
 import { BANNED_PHRASES } from '../../shared/domain'
 import { evalQuestions } from '../helpers/eval-questions'
@@ -77,6 +77,26 @@ describe('recognize (P4)', () => {
   })
 
   it('says its new sentences with no causal words', () => {
-    for (const text of Object.values(GO_TEXT)) for (const phrase of BANNED_PHRASES) expect(text.toLowerCase(), text).not.toContain(phrase.toLowerCase())
+    for (const text of [...Object.values(GO_TEXT), ...Object.values(BAR_TEXT)]) for (const phrase of BANNED_PHRASES) expect(text.toLowerCase(), text).not.toContain(phrase.toLowerCase())
+  })
+})
+
+describe('the command bar’s reading (P4 phase 2)', () => {
+  const bar = (text: string, role: 'hrbp' | 'manager' = 'manager') => barLinks(text, role, role === 'manager' ? SAM : TEAMS, ENTRIES)
+
+  it('reads the same rules, with "open" understood when no verb is typed', () => {
+    expect(bar('Team C')).toEqual(go('open Team C'))
+    expect(bar('open Team C')).toEqual(go('open Team C'))
+    expect(bar('team g’s interventions')).toEqual(go('interventions for Team G'))
+    expect(bar('IL-1050')).toEqual([{ text: 'Open IL-1050', to: '/interventions/IL-1050' }])
+    expect(bar('check-ins')).toEqual([{ text: 'Open Check-ins', to: '/check-ins' }])
+    expect([barEntry('il-1050'), barEntry('go to IL-1050'), barEntry('Team C'), barEntry('IL-10')]).toEqual(['IL-1050', 'IL-1050', null, null])
+  })
+
+  it('offers nothing outside the role’s screens, scope or own entries, and nothing for words it cannot read whole', () => {
+    for (const text of ['', ' ', 'Team D', 'Team CC', 'IL-9999', 'IL-1001', 'Leadership summary', 'menu', 'open open Team C', 'show Team C', 'Team C?', 'the best team', 'Team C’s turnover'])
+      expect(bar(text), text).toEqual([])
+    expect(bar('menu', 'hrbp')).toEqual([{ text: 'Open Menu', to: '/menu' }])
+    expect(barLinks('IL-1050', 'manager', SAM)).toEqual([])
   })
 })

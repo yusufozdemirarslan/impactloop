@@ -249,12 +249,15 @@ export function entriesNamed(engine: Engine, scope: Scope, texts: string[]) {
 export const focusEntries = (engine: Engine, scope: Scope, question: string, lastTurn: string) => entriesNamed(engine, scope, [question, lastTurn]).slice(0, 4)
 
 const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+/** A team id as the model may pass it ("Team c"). */
+export const teamIdOf = (teamId: unknown) => String(teamId ?? '').toUpperCase().replace(/^TEAM\s+/, '')
+/** Every tool's reply for a team outside the asker's scope. */
+export const OUTSIDE_SCOPE = 'That team is outside the user’s scope. Do not share anything about it; say it is outside their teams and offer an alternative.'
 
 export async function runTool(name: string, args: Record<string, unknown>, ctx: ToolContext): Promise<unknown> {
   const { engine, scope, modes } = ctx
   const inScope = (teamId: unknown) => typeof teamId === 'string' && scope.teamIds.has(teamId.toUpperCase().replace(/^TEAM\s+/, ''))
-  const teamIdOf = (teamId: unknown) => String(teamId).toUpperCase().replace(/^TEAM\s+/, '')
-  const outside = { error: 'That team is outside the user’s scope. Do not share anything about it; say it is outside their teams and offer an alternative.' }
+  const outside = { error: OUTSIDE_SCOPE }
   switch (name) {
     case 'list_teams': {
       if (!scope.teamLevel) return { teams: [], note: 'This role sees unit-level figures only.' }

@@ -458,6 +458,8 @@ function CheckInList({ d }: { d: InterventionDetailDto }) {
   const rows = d.checkIns.filter((c) => c.recordedDate || c.overdue || c === next).sort((x, y) => y.dueDate.localeCompare(x.dueDate))
   const later = next ? d.checkIns.filter((c) => !c.recordedDate && !c.overdue && c !== next) : []
   const recordable = active && user.screens.includes('checkins') && (rows.some((c) => c.overdue) || (!!next && daysBetween(meta.currentDate, next.dueDate) <= 14))
+  // E3 (S11): the lock date, while a corrected start date, focus item or outcome still changes what is assessed (LOCK_DAYS).
+  const lockDate = daysBetween(d.intervention.loggedDate, meta.currentDate) <= LOCK_DAYS ? addDays(d.intervention.loggedDate, LOCK_DAYS) : null
   // An open list always shows the next or an overdue check-in, so no row means check-ins have ended with none recorded,
   // and each one left came due before they ended (client-a-3, cross-2).
   if (!rows.length)
@@ -486,13 +488,14 @@ function CheckInList({ d }: { d: InterventionDetailDto }) {
           </li>
         ))}
       </ul>
-      {(later.length > 0 || recordable) && (
+      {(later.length > 0 || recordable || lockDate) && (
         <div className="space-y-2 border-t border-line px-6 py-3 text-xs text-muted">
           {later.length > 0 && (
             <p>
               {later.length} more scheduled, through {formatShortDate(later[later.length - 1].dueDate)}.
             </p>
           )}
+          {lockDate && <p className="max-w-md text-pretty">After {formatShortDate(lockDate)}, changes to the start date, focus item, or outcome no longer alter what is assessed.</p>}
           {recordable && <TextLink to={`/check-ins?intervention=${d.intervention.id}`}>Record check-ins</TextLink>}
         </div>
       )}

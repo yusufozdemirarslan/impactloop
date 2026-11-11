@@ -118,8 +118,10 @@ export function visibleTurn(question: string, a: StoredAnswer, view: AskerView, 
   // while it was in scope, even with no result card (a general answer), so those teams must still be in scope.
   const own = new Set(a.answerType === 'decline' ? [...named, ...earlier.flatMap(teamsNamed)] : [])
   const text = [a.restatement, a.explanation, a.clarifyingQuestion, a.decline?.reason, a.decline?.alternative, ...(a.notes ?? [])].filter(Boolean).join(' ')
-  // S7a: the record on the screen (P2), a clarifying question's choices (A4) and a panel's hand-off (P1) name their teams too.
-  const teams = [...(a.verdicts ?? []).map((v) => v.teamId), ...(a.trend ? [a.trend.teamId] : []), ...(a.proposal?.targetTeams ?? []), ...(a.page ? [a.page.teamId] : []), ...(a.options ?? []).map((o) => o.teamId), ...(a.handoff?.teamId ? [a.handoff.teamId] : []), ...[...named, ...teamsNamed(text)].filter((t) => !own.has(t))]
+  // S7a: the record on the screen (P2), a clarifying question's choices (A4) and a panel's hand-off (P1) name their teams
+  // too, as do S11's review set (P6), check-in rows (A3) and planned dates (E3).
+  const s11 = [...(a.scene ? [a.scene.teamId] : []), ...(a.checkIns ? [a.checkIns.teamId] : []), ...(a.timeline?.rows ?? []).map((r) => r.teamId)]
+  const teams = [...(a.verdicts ?? []).map((v) => v.teamId), ...(a.trend ? [a.trend.teamId] : []), ...(a.proposal?.targetTeams ?? []), ...(a.page ? [a.page.teamId] : []), ...(a.options ?? []).map((o) => o.teamId), ...(a.handoff?.teamId ? [a.handoff.teamId] : []), ...s11, ...[...named, ...teamsNamed(text)].filter((t) => !own.has(t))]
   if (teams.some((t) => !view.teamIds.has(t))) return false
   // G4: a summary's card or its draft's link, as a summary itself (below).
   if ((a.proposal && !seesSummary(a.proposal.kind, a.proposal.preview.units, view)) || (a.handoff?.panel === 'summary' && !view.summaries)) return false

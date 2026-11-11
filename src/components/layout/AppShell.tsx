@@ -11,6 +11,7 @@ import { PageBridgeProvider } from '../../lib/pageBridge'
 import { cancelLeave, confirmLeave } from '../../lib/unsaved'
 import { wholeDates } from '../../lib/wholeDates'
 import { useAuth } from './AuthContext'
+import { CommandBar } from './CommandBar'
 import { FooterContent } from './FooterContent'
 import { Wordmark } from './Logo'
 import { AskWidgetProvider, AskWidgetSlot, useAskWidget } from '../ask/AskWidget'
@@ -596,6 +597,8 @@ function Shell({ children }: { children: ReactNode }) {
         {children}
       </main>
       <Footer />
+      {/* P4 phase 2: nothing of it is drawn until Ctrl+K (Cmd+K on a Mac) opens it. */}
+      <CommandBar />
     </div>
   )
 }

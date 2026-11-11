@@ -1,7 +1,7 @@
 // Rules-only Loopy's own sentences (F7, C1, A5, C2, C5, C6, N1, N3, E1, G1, G3, E4, P6, E2, E3): built by code from the engine's results, never by the
 // model, and checked against the banned causal phrases in tests/unit/briefing.test.ts, since the content check reads only src/.
 import type { AnswerDto, CheckInRowDto } from './api'
-import { LOCK_DAYS, LOG_CAUTION_DAYS, LOG_LIMIT_DAYS } from './domain'
+import { LOCK_DAYS, LOG_CAUTION_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS } from './domain'
 
 /** The agenda's order of due check-ins (C1, S4-2): overdue first, then by team name and due date; the server and Loopy share it. */
 export const byAgendaDue = (a: CheckInRowDto, b: CheckInRowDto) =>
@@ -97,6 +97,19 @@ export const MEETING_TEXT = {
 export const PLAN_TEXT = {
   cutoff: (quarter: string, opens: string) => `${quarter}’s survey opens ${opens}; after quarters need a survey opening at least six weeks after the start. Use the date the team actually starts.`,
   pending: (quarter: string, arrives: string) => `The baseline includes ${quarter}, whose results arrive ${arrives}.`,
+  // S11: Loopy's start-date comparison (plan_dates), each row conditional on the start, every date from the rules.
+  ifStarts: (team: string, start: string) => `If ${team} starts ${start}`,
+  verdicts: (earliest: string, final: string | null) => `Earliest verdict date: ${earliest}${final ? `; final verdict date: ${final}` : ''}.`,
+  noVerdict: (reason: string | null) => (reason ? `No verdict date: ${reason}` : 'Verdict date: not yet known.'),
+  firstCheckIn: (date: string, weeks: number) => `First check-in: ${date}, then every ${weeks} weeks (the Log form’s default).`,
+  logLink: 'Open the Log form with these',
+  // To the model only: why plan_dates gave no dates.
+  chasing: 'Dates are planned from the date a team actually starts, never to make a result read better: decline, and offer the dates for the real start.',
+  option: 'Say the menu option the team would start.',
+  // The next question has none of these words, so the user says it all again; the model names no day it worked out.
+  date: 'Each start must be one day the user wrote, such as next Monday: ask the user to repeat the whole request with the day they mean, and name no date yourself.',
+  shown: 'Code shows these dates under your answer as a timeline. Name no date yourself.',
+  range: `A start can be up to ${MAX_FUTURE_START_DAYS} days ahead, as on the Log form.`,
 }
 
 /** The decision view (G1): each summary recommendation's rule in PRD Section 7's words, and why nothing is grouped under a reviewer mode. */

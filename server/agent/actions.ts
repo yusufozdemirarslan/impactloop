@@ -23,7 +23,7 @@ import { inWords, teamsSaid } from './check'
 import type { ToolDef } from './llm'
 import { ACTION_TEXT } from './pending'
 import { weeksIn } from './readRequest'
-import { fn, idsIn, nullable, obj } from './tools'
+import { fn, idsIn, nullable, obj, OUTSIDE_SCOPE, teamIdOf } from './tools'
 
 type Committed = (undo: unknown) => Promise<void>
 type Done = { ok: true; status: number; body: { message?: string } & Record<string, unknown>; undo?: unknown }
@@ -100,7 +100,7 @@ export function yourWords(engine: Engine, question: string, scopeTeams: Set<stri
  * The entry a proposal is about, or why none: one the asker named by its IL id or, naming none, the one entry of `open` on
  * a team they named, or the one there whose menu option they named. Two that fit are never the model's to choose between.
  */
-async function entryNamed(s: Services, gate: Gate, id: unknown, open: { id: string; teamId: string; type: string }[]) {
+export async function entryNamed(s: Services, gate: Gate, id: unknown, open: { id: string; teamId: string; type: string }[]) {
   const iv = typeof id === 'string' ? (await s.data.engine()).interventions.get(id.trim().toUpperCase()) : undefined
   if (!iv || !(gate.ids.length ? gate.ids.includes(iv.id) : gate.teams.includes(iv.teamId))) return PROPOSE_TEXT.notNamed
   if (gate.ids.length) return iv
@@ -826,6 +826,28 @@ export async function openPanel(s: Services, scope: { teamIds: Set<string> }, ar
       text: panel === 'stop' ? HANDOFF_TEXT.stop(who, row.overdue, date) : HANDOFF_TEXT.correct(who, date),
     },
   }
+}
+
+/**
+ * P6 (phase 2): a typed request for a team's review that the scene's own reader does not read whole opens the same scene
+ * card (SceneBlock, read live from E1's brief), for a team the asker named or has on screen, in the scope. It only reads.
+ */
+export const OPEN_SCENE = fn('open_scene', "Show one team's review set (its active interventions, check-ins and the review questions), for a request to get ready for that team's review. It only reads.", obj({ team_id: { type: 'string' } }))
+
+export function openScene(scope: { teamIds: Set<string> }, args: Record<string, unknown>, gate: Gate): { result: unknown; teamId?: string } {
+  const team = teamIdOf(args.team_id)
+  if (!/\breview/i.test(gate.words)) return { result: { error: SCENE_TOOL_TEXT.notAsked } }
+  if (!gate.teams.includes(team)) return { result: { error: SCENE_TOOL_TEXT.notNamed } }
+  if (!scope.teamIds.has(team)) return { result: { error: OUTSIDE_SCOPE } }
+  return { result: { scene: `Team ${team}`, note: SCENE_TOOL_TEXT.shown }, teamId: team }
+}
+
+/** To the model only (S11). */
+export const SCENE_TOOL_TEXT = {
+  notAsked: 'The user did not ask to get ready for a team review: answer with the other tools.',
+  // The next question is read alone, so the user says it all again with the team.
+  notNamed: 'The user named no team for the review: ask them to repeat the whole request with the team’s name.',
+  shown: 'Code shows this team’s review set under your answer, built by the rules.',
 }
 
 /** The changes the role may ask Loopy for now, from the table Confirm enforces (N3 a): a kind that waits drops out while verdicts are paused. */

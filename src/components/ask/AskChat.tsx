@@ -29,7 +29,7 @@ import { Briefing, useSummaryTap } from './Briefing'
 import { AGENDA_ROWS, CheckInRowsProvider, InlineCheckIns, useAgendaRowCount, useCheckInRows, WithoutCheckInRows } from './CheckInRows'
 import { DESCRIBE_MIN, LogReplyView, requestLog, type LogReply } from './LogRequest'
 import { AnswerCard } from './ProposalCard'
-import { briefLink, CategorizeBlock, ChangesBlock, changedThroughLoopy, Collapsible, GoBlock, PortfolioBlock, SceneBlock } from './RulesCards'
+import { briefLink, CategorizeBlock, ChangesBlock, changedThroughLoopy, Collapsible, GoBlock, PortfolioBlock, SceneBlock, TimelineBlock } from './RulesCards'
 
 // Ask's conversation, as the Ask widget shows it (D165): the Ask page's content and behavior, moved here when Ask left the
 // top bar. One instance is mounted when the widget first opens and stays mounted while it is closed, so the conversation,
@@ -913,7 +913,7 @@ export function AskChat({
   // A1's live rows load once an answer shows a result card, or once the agenda lets a manager answer check-ins here (C1),
   // due ones or not, so the list stays live after the last one is recorded.
   const needRows =
-    thread.some((t) => !t.retracted && !!t.verdicts?.length) ||
+    thread.some((t) => !t.retracted && (!!t.verdicts?.length || !!t.checkIns)) ||
     !!agenda.data?.answerInLoopy ||
     !!briefingState.data?.answerInLoopy ||
     logTurns.some((l) => (l.reply.kind === 'checkin' && l.reply.answerInLoopy) || l.reply.kind === 'checkins')
@@ -1757,6 +1757,8 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
       {answer.clarifyingQuestion && <ClarifyBox answer={answer} />}
       {answer.proposal && <AnswerCard proposal={answer.proposal} />}
       {answer.handoff && <HandoffLinks handoff={answer.handoff} />}
+      {/* A3: the entry's open rows, live, with the cards this reply placed on them, each confirmed on its own. */}
+      {answer.checkIns && <InlineCheckIns ids={answer.checkIns.ids} answerId={answer.id} placed={answer.checkIns.placed} />}
       {/* G6: one save's entries for several teams, the line and its count built by code. */}
       {answer.links
         ?.filter((l) => l.kind === 'rollout')
@@ -1781,6 +1783,9 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
       {answer.summary && <SummaryBlock summary={answer.summary} />}
       {/* G1: a typed "What should we expand?" opens the same decision view as the starter, read live. */}
       {answer.portfolio && <PortfolioBlock />}
+      {/* P6: a typed request for a team's review opens the same review set as the starter, read live. E3: planned dates. */}
+      {answer.scene && <SceneBlock teamId={answer.scene.teamId} />}
+      {answer.timeline && <TimelineBlock timeline={answer.timeline} />}
       {library.length > 0 && <LibraryBlock entries={library} />}
       {answer.decline && (
         // A rule-only note, so ImpactLoop's reply does not read like the asker's gray question.

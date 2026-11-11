@@ -11,10 +11,24 @@ export interface GoLink {
   to: string
 }
 
+/** The command bar's keys (P4 phase 2): Cmd+K on a Mac, iPhone or iPad, where Ctrl+K deletes to a line's end in a text field; Ctrl+K elsewhere. */
+export const BAR_KEY = typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.platform) ? 'Cmd+K' : 'Ctrl+K'
+
 /** New copy (P4). */
 export const GO_TEXT = {
   intro: 'Read by fixed rules, with no AI: nothing was sent or stored. Where to go:',
   ask: 'Ask Loopy instead',
+  /** A keyboard's instruction (S11-P4-2): shown on a computer only, as the question box's own. */
+  bar: `On a computer, ${BAR_KEY} opens a bar that goes to these pages from any screen, with no AI.`,
+}
+
+/** New copy (P4 phase 2): the command bar. */
+export const BAR_TEXT = {
+  title: 'Go to a page',
+  hint: 'Type a team, an entry such as IL-1050, or a page’s name. Read by fixed rules, with no AI: nothing is sent or stored.',
+  keys: 'Enter to open · Up and Down arrows to choose · Esc to close',
+  none: 'No page you can open matches these words.',
+  looking: 'Looking for it in your interventions…',
 }
 
 const PATHS: Partial<Record<Screen, string>> = { home: HOME_PATH, interventions: '/interventions', log: '/log', checkins: '/check-ins', teams: '/teams', playbook: '/playbook', summary: '/summary', review: '/review', dataguide: '/data-guide', library: '/library', menu: '/menu', admin: '/admin' }
@@ -53,3 +67,12 @@ export function recognize(text: string, role: Role, teams: { id: string; name: s
   }
   return null
 }
+
+// P4 phase 2: the command bar reads with the same rules, with "open" understood when no verb is typed, so "Team C",
+// "IL-1050" or "check-ins" alone go too. It takes no question (there is no Ask in it), so nothing leaves FR-04's routing.
+const barReadings = (text: string) => [text, `open ${text.trim()}`]
+/** The entry the bar's words name, so the bar reads the role's own list only then (S10-P4-3). */
+export const barEntry = (text: string) => barReadings(text).map(entryAsked).find(Boolean) ?? null
+/** The bar's choices: the Go links of the words as typed, else of "open" and the words. */
+export const barLinks = (text: string, role: Role, teams: { id: string; name: string }[], entries: string[] = []) =>
+  barReadings(text).map((t) => recognize(t, role, teams, entries)).find(Boolean) ?? []

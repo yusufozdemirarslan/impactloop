@@ -137,12 +137,68 @@ function Entries({ d, reload }: { d: LibraryDto; reload: () => void }) {
   const { user } = useAuth()
   if (!d.entries.length) return <EmptyState title="No measures or method notes yet" text="ImpactLoop’s explanations load with the reference data at setup. Ask an administrator to run the setup again." />
   return (
-    <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
-      {d.entries.map((e) => (
-        // Only ImpactLoop's own entries are editable; Gallup wording never is.
-        <EntryCard key={e.id} entry={e} editable={user.role === 'admin' && e.source.startsWith('ImpactLoop')} onSaved={reload} />
-      ))}
-    </div>
+    <>
+      <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
+        {d.entries.map((e) => (
+          // Only ImpactLoop's own entries are editable; Gallup wording never is.
+          <EntryCard key={e.id} entry={e} editable={user.role === 'admin' && e.source.startsWith('ImpactLoop')} onSaved={reload} />
+        ))}
+      </div>
+      {user.role === 'hrbp' && <LinksGuide />}
+    </>
+  )
+}
+
+/** New copy (J2): the links an HR business partner can put in a follow-up note. Each shape opens a page and never sends or saves. */
+const LINKS_GUIDE = {
+  title: 'Links into ImpactLoop',
+  intro:
+    'A link in a follow-up email, meeting notes or a calendar invitation can open ImpactLoop ready to finish. A link never sends or saves anything: the person reads what it filled in, then asks, confirms or saves on ImpactLoop’s own screens.',
+  links: [
+    { shapes: ['/ask?q=<request>'], text: 'Opens Loopy with the request typed in its box and not sent, for the person to read and ask. Up to 500 characters. For HR business partners and managers.' },
+    { shapes: ['/ask?mode=log&q=<description>'], text: 'Opens Loopy ready to log, with the description typed in and not sent. Up to 600 characters. Loopy’s card saves nothing until the person confirms it.' },
+    {
+      shapes: ['/log?team=G&type=Coaching&focus=Q05&outcome=turnover'],
+      text: 'Opens Log intervention with up to four fields filled in: a team in the person’s scope (repeat team= for several teams), an active menu option by its name, a focus item from Q01 to Q12, and an intended outcome (turnover, absenteeism, productivity or csat). Any other value is left blank; the person adds the start date, owner and check-in interval, then saves.',
+    },
+    { shapes: ['/teams/G', '/interventions/IL-1050', '/interventions?teamId=G'], text: 'Opens a team’s results, one intervention, or a team’s interventions. Each person sees only what their role and scope allow.' },
+  ],
+  tips: [
+    'Someone signed in to ImpactLoop in that browser goes straight to the link’s page, from an email or a calendar too; anyone else signs in first and lands on it after.',
+    'Keep names out of links: an address stays in browser history. Team letters, entry ids and menu options are enough.',
+    'Write full dates, such as November 2, 2026: “next Monday” moves with the day the link is opened.',
+  ],
+}
+
+function LinksGuide() {
+  // Full addresses, ready to copy into a note.
+  const origin = window.location.origin
+  return (
+    <section aria-labelledby="library-links" className="mt-12 max-w-3xl border-t border-line pt-8">
+      <h2 id="library-links" className="font-serif text-2xl leading-tight text-ink">
+        {LINKS_GUIDE.title}
+      </h2>
+      <p className="mt-2 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft">{LINKS_GUIDE.intro}</p>
+      <dl className="mt-6 divide-y divide-line border-y border-line">
+        {LINKS_GUIDE.links.map((l) => (
+          <div key={l.shapes[0]} className="py-4">
+            <dt className="break-all font-mono text-sm font-semibold text-ink">
+              {l.shapes.map((s) => (
+                <span key={s} className="block">
+                  {origin + s}
+                </span>
+              ))}
+            </dt>
+            <dd className="mt-1 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft">{l.text}</dd>
+          </div>
+        ))}
+      </dl>
+      <ul className="mt-4 max-w-xl list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink-soft">
+        {LINKS_GUIDE.tips.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

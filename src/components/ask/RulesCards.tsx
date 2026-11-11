@@ -1,16 +1,17 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ChevronDown, Loader2 } from 'lucide-react'
-import { measureName, type MenuDto, type PendingActionDto, type PortfolioDto, type TeamBriefDto } from '../../types'
+import { measureName, type AnswerTimeline, type MenuDto, type PendingActionDto, type PortfolioDto, type TeamBriefDto } from '../../types'
 import { api, dataChanged, useApi } from '../../lib/api'
 import { GO_TEXT, type GoLink } from '../../lib/commands'
 import { formatDate, plural, resultLine } from '../../lib/format'
-import { BRIEF_TEXT, SCENE_TEXT } from '../../../shared/briefing'
+import { BRIEF_TEXT, PLAN_TEXT, SCENE_TEXT } from '../../../shared/briefing'
 import { reviewLinks } from '../../../shared/links'
 import { refusalOf, type Refusal } from '../../lib/refusals'
 import { useAuth } from '../layout/AuthContext'
 import { Button, Chip, KeyValue, moveFocus, TextLink } from '../ui/primitives'
 import { ErrorState, LoadingState } from '../ui/states'
+import { useAskWidget } from './AskWidget'
 import { CardAlert, ProposalCard } from './ProposalCard'
 import type { MenuLinkState } from '../../pages/MenuPage'
 
@@ -45,6 +46,8 @@ export function Links({ links }: { links: { text: string; to: string; state?: un
 
 /** P4: where a plain request to go somewhere leads, as links that never navigate by themselves, or Ask instead. */
 export function GoBlock({ links, busy, onAsk }: { links: GoLink[]; busy: boolean; onAsk: () => void }) {
+  // While Loopy covers the page the keys stay the browser's (CommandBar), so the hint is left out there.
+  const covering = !!useAskWidget()?.covering
   return (
     <div className="space-y-3">
       <p className="max-w-xl text-pretty text-sm leading-snug text-ink">{GO_TEXT.intro}</p>
@@ -52,6 +55,8 @@ export function GoBlock({ links, busy, onAsk }: { links: GoLink[]; busy: boolean
       <Button variant="secondary" size="sm" className="max-sm:h-11 max-sm:w-full" onClick={onAsk} disabled={busy}>
         {GO_TEXT.ask}
       </Button>
+      {/* A keyboard's instruction, so it follows the device (a computer), as the question box's does. */}
+      {!covering && <p className="hidden max-w-xl text-pretty text-xs text-muted sm:block">{GO_TEXT.bar}</p>}
     </div>
   )
 }
@@ -119,6 +124,31 @@ export function SceneBlock({ teamId }: { teamId: string }) {
           { text: SCENE_TEXT.meeting(name), to: to.meeting },
         ]}
       />
+      <Chip tone="neutral">Synthetic data</Chip>
+    </div>
+  )
+}
+
+/**
+ * E3 (S11): the rules' dates for planned starts, one row per team and start, every line built by the server from the Log
+ * preview's rules; the Log form one tap away with the plan, where nothing is saved until its own Save.
+ */
+export function TimelineBlock({ timeline }: { timeline: AnswerTimeline }) {
+  return (
+    <div className="space-y-4">
+      <ul className="space-y-2">
+        {timeline.rows.map((r) => (
+          <li key={r.title} className="border-l-3 border-line px-3 py-1 text-sm leading-snug">
+            <p className="font-semibold text-ink">{r.title}</p>
+            {r.lines.map((l) => (
+              <p key={l} className="mt-0.5 text-ink-soft">
+                {l}
+              </p>
+            ))}
+          </li>
+        ))}
+      </ul>
+      <Links links={[{ text: PLAN_TEXT.logLink, to: timeline.form, state: timeline.formState }]} />
       <Chip tone="neutral">Synthetic data</Chip>
     </div>
   )

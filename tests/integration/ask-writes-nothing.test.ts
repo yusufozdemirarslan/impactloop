@@ -27,18 +27,29 @@ const ARGS: Record<string, Record<string, unknown>> = {
   propose_menu_option: { intervention_id: 'IL-0995', description: 'Pairs meet weekly', definition_of_done: 'Every pair met four times' },
   // P1: the hand-off reads its entry's panel rules and changes nothing.
   open_panel: { intervention_id: 'IL-1050', panel: 'stop' },
+  // S11: the review set, a catch-up's placement and planned dates only read too.
+  open_scene: { team_id: 'G' },
+  propose_check_ins: { intervention_id: 'IL-1050', parts: [{ response: 'Done as planned', check_ins: 'last', value: null }] },
+  plan_dates: { team_ids: ['G'], intervention_type: 'Coaching', start_dates: ['November 2'] },
 }
 const TOOLS = ROUND_TOOLS.filter((t) => t.function.name !== 'final_answer')
 // The asker's words ask for every change, so each proposal tool runs its dry run, not only the gate.
 const QUESTION = 'Record IL-1050 as done as planned, categorize IL-0995 as Coaching, request the leadership summary for Q3 2026, correct IL-1050 as owned by a team member, undo the stop on IL-1050, make the intro of my summary draft one sentence, remind the managers about the overdue check-ins on Team G, make IL-0995 a menu option where pairs meet weekly and done when every pair met four times, and how is IL-1042 going?'
+// S11's tools read only after a sentence, never a question, so a second turn's words pass their gates: a report on
+// check-ins, a review and a start with a menu option.
+const REPORT = 'Team G did the recognition routine as planned the last time, so get me ready for Team G’s review, with the dates if Team G starts coaching on November 2.'
+const S11_TOOLS = ['open_scene', 'propose_check_ins', 'plan_dates']
 
 const called: string[] = []
 /** Every row written to the database, counted the moment the tools have run. */
 let written: number | null = null
+/** What each tool returned, by name. */
+const results = new Map<string, { error?: string }>()
 const llm = new FakeLlm(async (req) => {
   if (req.jsonSchema) return reply([], JSON.stringify({ pass: true, issues: [] }))
   if (req.messages.some((m) => m.role === 'tool')) {
     written = await rows()
+    for (const [i, m] of req.messages.filter((x) => x.role === 'tool').entries()) results.set(TOOLS[i].function.name, JSON.parse(m.content!))
     return reply([toolCall('final_answer', final({ answer_type: 'verdict', explanation: 'It coincided with a change. Next step: Continue.', intervention_ids: ['IL-1042'], team_ids: ['C'] }))])
   }
   const calls = TOOLS.map((t) => toolCall(t.function.name, ARGS[t.function.name]))
@@ -67,22 +78,27 @@ const snapshot = () =>
 const rows = async () => (await Promise.all([app.db.pendingAction.count(), app.db.agentQuery.count(), app.db.auditLog.count(), app.db.notification.count()])).reduce((a, b) => a + b, 0)
 
 describe('Ask writes nothing (F16)', () => {
-  for (const who of ['hrbp', 'manager'] as const) {
-    it(`a turn that calls every tool leaves the data tables unchanged and writes nothing while the tools run, as ${who}`, async () => {
-      for (const t of TOOLS) expect(ARGS[t.function.name], `arguments for ${t.function.name}`).toBeDefined()
-      called.length = 0
-      written = null
-      const before = await snapshot()
-      const count = await rows()
-      const spy = vi.spyOn(Math, 'random').mockReturnValue(0.99)
-      try {
-        expect((await clients[who].post('/api/ask', { question: QUESTION })).status).toBe(200)
-      } finally {
-        spy.mockRestore()
-      }
-      expect(called).toEqual(TOOLS.map((t) => t.function.name))
-      expect(written).toBe(count)
-      expect(await snapshot()).toEqual(before)
-    })
-  }
+  for (const who of ['hrbp', 'manager'] as const)
+    for (const [words, question] of [
+      ['asks for every change', QUESTION],
+      ['reports on check-ins, so S11’s tools read past their gates', REPORT],
+    ])
+      it(`a turn that calls every tool leaves the data tables unchanged and writes nothing while the tools run, as ${who}, whose words ${words}`, async () => {
+        for (const t of TOOLS) expect(ARGS[t.function.name], `arguments for ${t.function.name}`).toBeDefined()
+        called.length = 0
+        written = null
+        results.clear()
+        const before = await snapshot()
+        const count = await rows()
+        const spy = vi.spyOn(Math, 'random').mockReturnValue(0.99)
+        try {
+          expect((await clients[who].post('/api/ask', { question })).status).toBe(200)
+        } finally {
+          spy.mockRestore()
+        }
+        expect(called).toEqual(TOOLS.map((t) => t.function.name))
+        if (question === REPORT) for (const name of S11_TOOLS) expect(results.get(name), name).not.toHaveProperty('error')
+        expect(written).toBe(count)
+        expect(await snapshot()).toEqual(before)
+      })
 })

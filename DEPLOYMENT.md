@@ -48,9 +48,11 @@ Browser ──► Vercel CDN (iad1)
   in, no-store, and starts no session. Its canonical and link-preview
   address is `https://` plus Vercel's `VERCEL_PROJECT_PRODUCTION_URL` (a system variable the platform sets), so every
   deployment URL names the production page; locally it is the address asked for. The session cookie is
-  `SameSite=Strict`, so a signed-in visitor who arrives from another site sees Sign in, which still opens their home
-  screen. The page shows a price: Vercel's Hobby plan is for non-commercial use (see Teammates and the Hobby plan), so
-  check the plan before presenting it as a product for sale.
+  `SameSite=Strict`, so a signed-in visitor who arrives here from another site sees Sign in, which still opens their home
+  screen. A link from another site to an app page (an email's `/ask?q=…` or `/log?…`) is different (J2): the page
+  reloads its own address once, which sends the cookie, so a signed-in visitor goes straight on and anyone else signs in
+  first and lands on it after. The page shows a price: Vercel's Hobby plan is for non-commercial use (see Teammates and
+  the Hobby plan), so check the plan before presenting it as a product for sale.
 - **AI.** Every model call is made on the server. Each signed-in session may make 20 AI requests a minute and 300 a day
   (Ask, the Log form's AI fill and a summary's wording together; Q11b), and each account at most three sessions' worth
   a day (900), since a new sign-in starts new session counts. The limits are counted in the database

@@ -1,5 +1,6 @@
 // Automated answer check (FR-21): fixed checks on every AI-written explanation, plus helpers
 // to collect the numbers and teams an answer may mention.
+import { monthOf } from '../../shared/dates'
 import { causalPhrasesIn, ITEM_IDS, ITEM_META, VERDICT_LABELS, measureMeta } from '../../shared/domain'
 import { formatChange } from '../../shared/format'
 import { TEAMS } from '../data/org'
@@ -48,6 +49,35 @@ const DAY_THEN_MONTH = new RegExp(`(?<![\\d.,])\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?
  * The answer check and the summary wording check both read dates this way.
  */
 export const withoutDays = (text: string) => text.replace(MONTH_THEN_DAY, ' ').replace(DAY_THEN_MONTH, ' ')
+
+/** A calendar date written in text: "July 1, 2027", "Jan 18", "18 January 2027", "2027-01-18" (never a month alone). */
+const DATE_WRITTEN = `\\b(${MONTHS})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?!\\d)(?:,?\\s*(\\d{4}))?|(?<![\\d.,])\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTHS})\\b(?:,?\\s*(\\d{4}))?|\\b(\\d{4})-(\\d{2})-(\\d{2})\\b`
+const pad = (n: number) => String(n).padStart(2, '0')
+/**
+ * Each date written in text as "MM-DD" with its year, or null when none is written. A month is read capitalized, as
+ * MONTH_THEN_DAY reads it, so "4 may show" is no date; `anyCase` reads an asker's own words, typed in any case.
+ */
+function datesIn(text: string, anyCase = false) {
+  return [...text.matchAll(new RegExp(DATE_WRITTEN, anyCase ? 'gi' : 'g'))].map((m) => {
+    const [month, day, year] = m[7] ? [Number(m[8]), Number(m[9]), m[7]] : m[1] ? [monthOf(m[1]) + 1, Number(m[2]), m[3]] : [monthOf(m[5]) + 1, Number(m[4]), m[6]]
+    return { text: m[0], monthDay: `${pad(month)}-${pad(day)}`, year: year ?? null }
+  })
+}
+/**
+ * The dates a value holds, as ISO dates: ISO strings, and dates written out with their year (the rules' sentences). With
+ * `yearless`, a date written with no year too, as "0000-MM-DD", which allows its month and day alone (an asker's words,
+ * read in any case).
+ */
+export const collectDates = (value: unknown, yearless = false) => datesIn(JSON.stringify(value ?? null), yearless).flatMap((d) => (d.year || yearless ? [`${d.year ?? '0000'}-${d.monthDay}`] : []))
+/**
+ * FR-21 for dates (E3, F15): the dates text writes that no allowed date matches. One written with its year must be an
+ * allowed date; one without, an allowed date's month and day. The model computes no date: each comes from code.
+ */
+export function unlistedDates(text: string, allowed: string[]) {
+  const iso = new Set(allowed)
+  const monthDays = new Set(allowed.map((d) => d.slice(5)))
+  return datesIn(text).filter((d) => (d.year ? !iso.has(`${d.year}-${d.monthDay}`) : !monthDays.has(d.monthDay))).map((d) => d.text)
+}
 
 /**
  * Every number that appears anywhere in tool results, so explanations can only repeat them. A share or a rate kept as a
@@ -162,6 +192,8 @@ export interface CheckFacts {
   names?: string[]
   /** An answer with a result card follows the fixed format: its last sentence begins "Next step:" (S3). */
   fixedFormat?: boolean
+  /** S11: the ISO dates the answer's facts and the asker's words hold, the only dates it may write; unchecked when absent. */
+  dates?: string[]
 }
 
 type AnswerVerdictLike = {
@@ -544,6 +576,7 @@ export function checkExplanation(text: string, allowedNumbers: number[], allowed
   for (const p of causalPhrasesIn(text)) problems.push(`Uses causal wording ("${p}").`)
   if (overstates(text)) problems.push('Overstates certainty.')
   for (const n of unlistedNumbers(text, allowedNumbers, facts?.names)) problems.push(`Mentions a number (${n}) that is not in the analysis.`)
+  if (facts?.dates) for (const d of unlistedDates(text, facts.dates)) problems.push(`Mentions a date (${d}) that is not in the analysis.`)
   const teams = new Set(allowedTeams)
   for (const t of teamsNamed(text)) if (!teams.has(t)) problems.push(outsideScope(t))
   if (wordCount(text) > 80) problems.push(`Is longer than 80 words (${wordCount(text)}).`)

@@ -3,7 +3,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { ASK_PAUSED, ASK_STEPS } from '../../shared/ai'
 import { causalPhrasesIn, PLAYBOOK_MIN, measureName, type MeasureId } from '../../shared/domain'
-import type { AnswerDto, AnswerLink, AnswerOption, AnswerProposal, AskProgress, PendingActionDto } from '../../shared/api'
+import type { AnswerDto, AnswerLink, AnswerOption, AnswerProposal, AnswerTimeline, AskProgress, PendingActionDto } from '../../shared/api'
 import { formatLongDate } from '../../shared/dates'
 import { interventionsLink, listed, playbookLink, rolloutLink, teamResultsLink, type ListFilters } from '../../shared/links'
 import type { InterventionChart } from '../../shared/types'
@@ -15,9 +15,10 @@ import { modesOf, startHere } from '../routes/read'
 import { dueBy, onAppDate } from '../routes/review'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
-import { answerFacts, checkExplanation, collectNumbers, isPrivacyProblem, labelsNamed, numbersWritten, outsideScope, overstates, teamsNamed, unlistedNumbers } from './check'
+import { answerFacts, checkExplanation, collectDates, collectNumbers, isPrivacyProblem, labelsNamed, numbersWritten, outsideScope, overstates, teamsNamed, unlistedDates, unlistedNumbers } from './check'
 import { askerView, CLARIFY_DEFAULT, correctionsFor, currentAnswer, DECLINE_DEFAULTS, directionFails, earlierQuestions, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, rechecked, RULE_BASED_NOTE, ruleBasedExplanation, visibleTurn, withModes, wordsFail } from './history'
-import { asksChange, isProposal, OPEN_PANEL, openPanel, propose, PROPOSE_TEXT, PROPOSE_TOOLS, sameChange, yourWords, type Candidate, type Gate, type Handoff } from './actions'
+import { asksChange, isProposal, OPEN_PANEL, OPEN_SCENE, openPanel, openScene, propose, PROPOSE_TEXT, PROPOSE_TOOLS, sameChange, yourWords, type Candidate, type Gate, type Handoff } from './actions'
+import { catchUpAsked, placeCards, PLAN_DATES, planDates, PROPOSE_CHECK_INS, proposeCheckIns, type CatchUpCandidate } from './logFill'
 import { MeteredLlm } from './metered'
 import { LlmError, type ChatMessage } from './llm'
 import { pageContext } from './pageContext'
@@ -75,8 +76,8 @@ function parseArgs(raw: string): Record<string, unknown> {
   }
 }
 
-/** One fixed list for every round, request and role, so the provider's prompt cache holds it (S3); the proposal tools too (SM), and P1's hand-off. */
-export const ROUND_TOOLS = [...TOOL_DEFS, ...PROPOSE_TOOLS, OPEN_PANEL, FINAL_ANSWER]
+/** One fixed list for every round, request and role, so the provider's prompt cache holds it (S3); the proposal tools too (SM), P1's hand-off, and S11's scene, catch-up and dates. */
+export const ROUND_TOOLS = [...TOOL_DEFS, ...PROPOSE_TOOLS, OPEN_PANEL, OPEN_SCENE, PROPOSE_CHECK_INS, PLAN_DATES, FINAL_ANSWER]
 /** New copy (A4): a tapped choice that its conversation no longer offers. */
 export const PICK_GONE = 'That choice is no longer offered. Type your answer in the question box below.'
 
@@ -154,10 +155,12 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const earlier = earlierQuestions(latest)
   const history = latest.map((h) => ({ question: h.question, answerType: h.answerType, answer: rechecked(currentAnswer(h, corrections), h.question, earlier.get(h.id)) })).filter((h, i) => visibleTurn(h.question, h.answer, view, earlier.get(latest[i].id)))
   const historyKey = history.map((h) => `${normalizeQuestion(h.question)}${h.answer.page ? `@${pageWords(h.answer.page)}` : ''}>${(h.answer.verdicts ?? []).map((v) => v.interventionId).join(',')}`).join('|')
-  // F3: words that ask for a change always reach the model, under a key no later question matches.
+  // F3: words that ask for a change always reach the model, under a key no later question matches; so does a sentence
+  // that says how check-ins went (A3), which is an action turn only once propose_check_ins reads it.
   const changing = asksChange(gate)
+  const catchUpSaid = catchUpAsked(gate.words)
   // The page's record, never its path, joins the key (P2, FR-19): "Did this make a difference?" is a question per record.
-  const cacheKey = changing
+  const cacheKey = changing || catchUpSaid
     ? actionKey()
     : createHash('sha256')
         .update([normalizeQuestion(q), [...scope.teamIds].sort().join(','), user.role, st.dataRevision, PROMPT_VERSION, historyKey, page ? pageWords(page) : ''].join('#'))
@@ -177,7 +180,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // that passes today's direction check (D82, D123), and a decline or a clarifying question only while its words pass
   // today's figure check (D133); otherwise it is answered afresh (D130). An answer from a conversation its asker deleted
   // is never served again (D171).
-  const stored = changing ? null : await s.db.agentQuery.findFirst({ where: { cacheKey, fromCache: false, retracted: false, deletedAt: null, checkStatus: { not: 'withheld' } }, orderBy: { createdAt: 'desc' } })
+  const stored = changing || catchUpSaid ? null : await s.db.agentQuery.findFirst({ where: { cacheKey, fromCache: false, retracted: false, deletedAt: null, checkStatus: { not: 'withheld' } }, orderBy: { createdAt: 'desc' } })
   const reusable = (a: ReturnType<typeof currentAnswer>) =>
     ![a.restatement, a.explanation, a.decline?.reason, a.decline?.alternative, a.clarifyingQuestion].flatMap(outside).length && !directionFails(a) && !wordsFail(a, q, history.map((h) => h.question))
   if (stored && reusable(currentAnswer(stored))) {
@@ -221,6 +224,10 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const proposed = new Map<string, Awaited<ReturnType<typeof propose>>>()
   // P1's hand-offs: links to an entry's own panel, which only read.
   const handoffs: Handoff[] = []
+  // S11: the review sets (P6), catch-ups (A3) and planned dates (E3) the tools read; nothing is written inside the loop.
+  const scenes = new Set<string>()
+  const catchUps: CatchUpCandidate[] = []
+  const timelines: AnswerTimeline[] = []
   let refusal: string | undefined
   let final: FinalArgs | null = null
   let model = ''
@@ -264,6 +271,20 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
           if (h.handoff) handoffs.push(h.handoff)
           refusal = h.refusal ?? refusal
           result = h.result
+        } else if (tc.function.name === PROPOSE_CHECK_INS.function.name) {
+          const p = await proposeCheckIns(s, user, args, gate)
+          if (p.candidate) catchUps.push(p.candidate)
+          if (p.handoff) handoffs.push(p.handoff)
+          refusal = p.refusal ?? refusal
+          result = p.result
+        } else if (tc.function.name === OPEN_SCENE.function.name) {
+          const o = openScene(scope, args, gate)
+          if (o.teamId) scenes.add(o.teamId)
+          result = o.result
+        } else if (tc.function.name === PLAN_DATES.function.name) {
+          const d = await planDates(s, user, scope, args, gate)
+          if (d.timeline) timelines.push(d.timeline)
+          result = d.result
         } else result = await runTool(tc.function.name, args, ctx)
         toolResults.push(result)
         messages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(result) })
@@ -271,7 +292,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     }
   } catch (e) {
     // On the action path the declined turn keeps no words either (F3); its key is already one no question matches.
-    if (e instanceof LlmError && e.kind === 'filtered') return filteredDecline(s, user, q, convId, cacheKey, started, engine.currentDate, changing ? PROPOSE_TEXT.summary('Change request', null, ownTeams) : q)
+    if (e instanceof LlmError && e.kind === 'filtered') return filteredDecline(s, user, q, convId, cacheKey, started, engine.currentDate, changing || catchUpSaid ? PROPOSE_TEXT.summary('Change request', null, ownTeams) : q)
     if (e instanceof LlmError && e.kind === 'limit') throw new AskError(503, ASK_PAUSED.limit, 'AI_UNAVAILABLE')
     if (e instanceof LlmError) {
       await s.audit(user.id, 'ask failed', undefined, { kind: e.kind, status: e.status ?? null })
@@ -283,9 +304,10 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // One change a turn: the same proposal twice is one, and two make the turn a clarifying question with no card (contract
   // section A).
   const proposals = candidates.filter((c, i) => candidates.findIndex((d) => sameChange(d) === sameChange(c)) === i)
-  // P1's hand-offs count as changes too: the same link twice is one.
+  // P1's hand-offs count as changes too: the same link twice is one. So does a catch-up (A3), however many rows it places.
   const panels = [...new Map(handoffs.map((h) => [h.links.at(-1)!.to, h])).values()]
-  const changes = [...proposals.map((p) => p.title), ...panels.map((h) => h.title)]
+  const caught = [...new Map(catchUps.map((c) => [JSON.stringify([c.interventionId, [...c.placed]]), c])).values()]
+  const changes = [...proposals.map((p) => p.title), ...panels.map((h) => h.title), ...caught.map((c) => c.title)]
   if (changes.length > 1) final.answer_type = 'clarify'
   // F3: an action turn keeps none of the asker's words, nor the model's, which may repeat them: one with a proposal, or
   // one whose words ask for a change and that called a proposal tool, declines or clarifies. So is one whose explanation
@@ -293,8 +315,11 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // after a card is stored. A stray proposal call to words that ask for nothing (a stored name obeyed) keeps the answer.
   // P1: one hand-off a turn and no other change; it is an action turn too, so it keeps code's summary (F3).
   const handoff = changes.length === 1 ? panels[0] : undefined
-  const proposing = toolsCalled.some((t) => isProposal(t.name) || t.name === OPEN_PANEL.function.name)
-  let actionTurn = changes.length > 0 || (changing && (proposing || final.answer_type === 'decline' || final.answer_type === 'clarify')) || ((changing || proposing) && CLAIMS.test(final.explanation))
+  const proposing = toolsCalled.some((t) => isProposal(t.name) || t.name === OPEN_PANEL.function.name || t.name === PROPOSE_CHECK_INS.function.name)
+  // A3: a sentence on how check-ins went that propose_check_ins read is a change request, even when it places nothing;
+  // one the model only read about ("Show Team C's check-ins that were partly done") keeps its checked answer.
+  const catchingUp = catchUpSaid && toolsCalled.some((t) => t.name === PROPOSE_CHECK_INS.function.name)
+  let actionTurn = changes.length > 0 || catchingUp || (changing && (proposing || final.answer_type === 'decline' || final.answer_type === 'clarify')) || ((changing || proposing) && CLAIMS.test(final.explanation))
   // The asker named only teams outside their scope ("Team R"), so no result can answer them: one the model read about
   // another team ("Team RR", from the scope list) is never shown. Unless the checks withhold it, code declines (FR-04).
   const outsideOnly = final.answer_type !== 'decline' && gate.teams.length > 0 && gate.teams.every((t) => !scope.teamIds.has(t))
@@ -329,7 +354,10 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const citedIds = statesNoResult || ['verdict', 'completion'].includes(final.answer_type) ? [] : [...new Set([...final.intervention_ids, ...idsIn(final.explanation), ...(final.answer_type === 'general' ? entriesNamed(engine, scope, [final.explanation, final.team_ids.map((t) => `Team ${t}`).join(' ')]) : [])])].filter((id) => scope.teamIds.has(engine.interventions.get(id)?.teamId ?? ''))
   const citedRows = citedIds.map((id) => ({ teamId: engine.interventions.get(id)!.teamId, assessment: moded(engine.assess(id), modes) }))
   const verdictFacts = answerFacts(final.answer_type, assembled.verdicts) ?? (citedRows.length ? answerFacts('completion', citedRows) : undefined)
-  const facts = { ...verdictFacts, ...(summaries.length ? { summaries } : {}), names: storedNames, ...(['verdict', 'completion'].includes(final.answer_type) && assembled.verdicts.length ? { fixedFormat: true } : {}) }
+  // S11 (F15's review note): a date the words write comes from code, as a figure does: the tools' results, the facts and
+  // index sent, today's date, or a calendar date the asker wrote in this conversation (its month and day only).
+  const dates = [...collectDates([toolResults, focusFacts, assembled.verdicts.map((v) => v.assessment), scopeSummary(engine, user, scope, modes), engine.currentDate]), ...collectDates([...history.map((h) => h.question), q], true)]
+  const facts = { ...verdictFacts, ...(summaries.length ? { summaries } : {}), names: storedNames, dates, ...(['verdict', 'completion'].includes(final.answer_type) && assembled.verdicts.length ? { fixedFormat: true } : {}) }
   // The model's other words that Ask shows: the restatement, and a decline's reason and alternative or a clarifying
   // question. They state no results, so they may name the asker's own teams and any team the asker named, but a team
   // outside the scope that the asker did not name is a privacy problem there too, and the answer is withheld (FR-21, K10).
@@ -386,11 +414,14 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const figuresChecked = (field: string, text: string | null) => {
     if (!text) return text
     const unlisted = unlistedNumbers(text, figures, storedNames)
+    // A date too comes from code or the asker's words (E3): a clarifying question names no day the model worked out.
+    const undated = unlistedDates(text, dates)
     const causal = causalPhrasesIn(text)[0]
     wordProblems.push(...unlisted.map((n) => `The ${field} mentions a number (${n}) that is not in the analysis or the question.`))
+    wordProblems.push(...undated.map((d) => `The ${field} mentions a date (${d}) that is not in the analysis or the question.`))
     if (causal) wordProblems.push(`The ${field} uses causal wording ("${causal}").`)
     if (overstates(text)) wordProblems.push(`The ${field} overstates certainty.`)
-    return unlisted.length || causal || overstates(text) ? null : text
+    return unlisted.length || undated.length || causal || overstates(text) ? null : text
   }
   const restatement = figuresChecked('restatement', final.restatement) ?? ''
   const decline = !withheld && final.answer_type === 'decline' ? { reason: figuresChecked('decline reason', final.decline_reason) ?? DECLINE_DEFAULTS.reason, alternative: figuresChecked('alternative', final.alternative) ?? DECLINE_DEFAULTS.alternative } : null
@@ -402,13 +433,19 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   // A card is made after the checks, from one proposal, for an answer that passed and states a result or none (contract
   // section A), and only in the asker's session.
   const cardable = proposals.length === 1 && !!actor && (checkStatus === 'passed' || checkStatus === 'rewritten') && !statesNoResult
+  // A3: a catch-up's cards on the same terms, one per row placed, when it is the turn's one change.
+  // (Two changes make the answer a clarifying question, so `!statesNoResult` also keeps a catch-up beside another change.)
+  const catchUp = caught.length === 1 && !!actor && (checkStatus === 'passed' || checkStatus === 'rewritten') && !statesNoResult ? caught[0] : undefined
   // P1's link, on the same terms; it needs no session, since it stores nothing.
   const handedOff = handoff && (checkStatus === 'passed' || checkStatus === 'rewritten') && !statesNoResult ? handoff : undefined
   // An action turn's words are code's (F3): its summary, the rules' explanation of any card, else what became of the change.
   const summaryLine = actionTurn ? PROPOSE_TEXT.summary('Change request', changes.length === 1 ? changes[0] : null, ownTeams) : null
   // A hand-off's own text comes first, before any card's rule-based explanation, so its warning and date always show.
   const ruled = assembled.verdicts.length ? ruleBasedExplanation(assembled.verdicts) : null
-  const actionText = handedOff ? [handedOff.text, ruled].filter(Boolean).join(' ') : (ruled ?? (statesNoResult ? null : cardable ? PROPOSE_TEXT.made : (refusal ?? PROPOSE_TEXT.none)))
+  const actionText = handedOff ? [handedOff.text, ruled].filter(Boolean).join(' ') : (ruled ?? (statesNoResult ? null : cardable || catchUp ? PROPOSE_TEXT.made : (refusal ?? PROPOSE_TEXT.none)))
+  // S11: one team's review set (P6) and the planned dates (E3), on an answer that shows results or none, never a withheld one.
+  const scene = !withheld && !statesNoResult && scenes.size === 1 ? { teamId: [...scenes][0] } : undefined
+  const timeline = !withheld && !statesNoResult ? timelines.at(-1) : undefined
   // G1: which results to expand or discontinue, asked by an HR business partner, shows the rules' decision view, read live.
   const portfolio = user.role === 'hrbp' && final.answer_type === 'general' && !withheld && EXPAND.test(gate.words)
   // A4: a clarifying question's choices, never on a tapped choice's own answer, so the asker meets one question at most.
@@ -433,6 +470,8 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     ...(links.length ? { links } : {}),
     ...(options.length ? { options } : {}),
     ...(handedOff ? { handoff: { interventionId: handedOff.interventionId, teamId: handedOff.teamId, panel: handedOff.panel, links: handedOff.links } } : {}),
+    ...(scene ? { scene } : {}),
+    ...(timeline ? { timeline } : {}),
     notes,
     checkStatus,
     model,
@@ -470,7 +509,22 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const joined = await joinDeletion(s, row)
   // The card, re-validated by the one insert every card ends in, after the turn is stored (contract section A). A refusal
   // there, a conversation deleted meanwhile or an insert that throws leaves the turn with no card and says why.
-  let shown: typeof answer & { proposal?: AnswerProposal } = answer
+  let shown: typeof answer & { proposal?: AnswerProposal; checkIns?: AnswerDto['checkIns'] } = answer
+  // A3: each placed row's card, made the same way after the turn is stored; the cards go back on the reply only, and a
+  // reopened turn shows the entry's rows as they are then (A1).
+  let placed: NonNullable<AnswerDto['checkIns']>['placed']
+  if (catchUp) {
+    const c = catchUp
+    const made = joined
+      ? { made: [], text: PROPOSE_TEXT.none }
+      : await placeCards(s, actor!, c.rows, c.placed, c.hedge, c.entry, c.team, 'model', { conversationId: convId, agentQueryId: row.id }).catch((e: unknown) => {
+          console.error('Loopy could not store a card:', e)
+          return { made: [], text: PROPOSE_TEXT.none }
+        })
+    placed = made.made
+    shown = { ...answer, explanation: made.text, checkIns: { interventionId: c.interventionId, teamId: c.teamId, ids: c.rows.map((r) => r.id) } }
+    await s.db.agentQuery.update({ where: { id: row.id }, data: { answer: JSON.stringify(shown) } })
+  }
   if (cardable) {
     const c = proposals[0]
     const made = joined
@@ -490,7 +544,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const reason = checkStatus === 'withheld' ? 'Withheld' : checkStatus === 'rule-based-only' ? 'Rule-based only' : Math.random() < 0.1 ? 'Random spot-check' : null
   if (reason) await s.db.reviewItem.create({ data: { queryId: row.id, reason, dueBy: dueBy(engine.currentDate), receivedAt: onAppDate(engine.currentDate) } })
   // The reply carries the words back to the screen that sent them; only the summary is kept.
-  return { ...publicAnswer(shown), id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }
+  return { ...publicAnswer(shown), ...(placed && shown.checkIns ? { checkIns: { ...shown.checkIns, placed } } : {}), id: row.id, conversationId: convId, question: q, fromCache: false, latencyMs: Date.now() - started }
 }
 
 /** Q3a: a logging request typed into Ask, answered by code with a pointer to logging mode; only `summary` is kept (F3). */

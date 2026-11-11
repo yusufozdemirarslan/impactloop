@@ -563,6 +563,33 @@ describe('a catch-up of check-ins in one sentence (A3)', () => {
     expect(r.json).toMatchObject({ kind: 'checkin', answerInLoopy: false, link: '/check-ins?intervention=IL-1050', row: { intervention: { id: 'IL-1050' } } })
     expect(await cards()).toBe(made)
   })
+
+  it('opens the rows of an entry a report on its check-ins names, blank, when no rule reads it whole, never a log card from the fill (S10-A3-8)', async () => {
+    fill = new Error('A report on an entry’s check-ins never reaches the log fill.')
+    const [rows, made] = [await open(), await cards()]
+    const r = await send(manager, 'Team G finished the recognition routine as planned on September 28')
+    expect(r.status, r.text).toBe(200)
+    expect(r.json).toEqual({ kind: 'checkins', readBy: 'rules', ids: rows.map((x) => x.id), placed: [], text: CATCH_UP_TEXT.unplaced, note: CHECK_IN_NOTE })
+    expect(await cards()).toBe(made)
+    // Q15b, as for every catch-up.
+    expect((await send(hrbp, 'Team G finished the recognition routine as planned on September 28')).json).toMatchObject({ kind: 'checkin', answerInLoopy: false, link: '/check-ins?intervention=IL-1050' })
+  })
+
+  it('still sends a logging request that ends “as planned” to the fill: an option the team does not run, or a start ahead (S10-A3-8)', async () => {
+    // An active option no entry on Team C runs, whatever earlier tests logged.
+    const used = new Set((await app.db.intervention.findMany({ where: { teamId: 'C' }, select: { type: true } })).map((x) => x.type))
+    const type = (await app.db.menuOption.findMany({ where: { status: 'Active' }, orderBy: { id: 'asc' } })).find((m) => !used.has(m.type))!.type
+    for (const [text, f] of [
+      [`Team C now does ${type.toLowerCase()}, as planned.`, { type, team_ids: ['C'] }],
+      ['Team G starts a recognition routine from November 30, as planned.', { type: 'Recognition routine', team_ids: ['G'], start_date: '2026-11-30' }],
+    ] as const) {
+      fill = { ...f, team_ids: [...f.team_ids] }
+      const r = await send(manager, text)
+      expect(r.status, `${text} ${r.text}`).toBe(201)
+      expect(r.json).toMatchObject({ kind: 'card', readBy: 'fill', action: { kind: 'log' } })
+      expect((await manager.post(`/api/ask/actions/${r.json.action.id}/cancel`)).status).toBe(200)
+    }
+  })
 })
 
 describe('a team set named in the sentence (F14, B4 sentence path)', () => {

@@ -228,6 +228,19 @@ export interface AnswerDto {
   options?: AnswerOption[]
   /** P1: the entry's own Stop or Correct panel, one tap away; Loopy itself stops and corrects nothing. */
   handoff?: AnswerHandoff
+  /** P6 (phase 2): one team's review set, from open_scene, read live from E1's brief as the scene's starter reads it. */
+  scene?: { teamId: string }
+  /** A3 (model path): one entry's open check-ins; on the reply that placed them only, one card per row placed (never stored). */
+  checkIns?: { interventionId: string; teamId: string; ids: number[]; placed?: { row: CheckInRowDto; action: PendingActionDto }[] }
+  /** E3: the rules' dates for planned starts, from plan_dates, each line built by code. */
+  timeline?: AnswerTimeline
+}
+
+/** E3: one row per team and start ("If Team G starts Monday, November 2, 2026"), and the Log form with the plan (D48). */
+export interface AnswerTimeline {
+  rows: { teamId: string; title: string; lines: string[] }[]
+  form: string
+  formState: LogFormState
 }
 
 /** P3: `of` is "Showing <cards> of <of>", counted with the Interventions page's own filters. */
@@ -255,8 +268,8 @@ export interface AnswerHandoff {
   /** The entry and its team: none for a leadership summary's (G4). */
   interventionId?: string
   teamId?: string
-  /** An entry's Stop or Correct panel (P1); the asker's draft leadership summary (G4); Menu's Add an option with a waiting entry's fields (G7). */
-  panel: 'stop' | 'correct' | 'summary' | 'menu'
+  /** An entry's Stop or Correct panel (P1); the asker's draft leadership summary (G4); Menu's Add an option with a waiting entry's fields (G7); an entry's check-ins for an HR business partner (A3, Q15b). */
+  panel: 'stop' | 'correct' | 'summary' | 'menu' | 'checkins'
   /** Record check-ins first (when a stop would leave some overdue), then the panel itself, with its date in router state. */
   links: { text: string; to: string; state?: PanelState | { summary: number } | MenuOptionState }[]
 }

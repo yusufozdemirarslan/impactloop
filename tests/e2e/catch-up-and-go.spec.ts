@@ -31,6 +31,15 @@ async function axeAtBothSizes(page: Page) {
     await page.setViewportSize(size)
     await openLoopy(page)
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    // A new turn comes into view with a smooth scroll: axe reads the window once it has stopped, not while the turn's
+    // links are still under the question box (target-size then counts them as covered).
+    const scroller = widget(page).locator('.overflow-y-auto')
+    const settled = async () => {
+      const top = await scroller.evaluate((el) => el.scrollTop)
+      await page.waitForTimeout(200)
+      return top === (await scroller.evaluate((el) => el.scrollTop))
+    }
+    await expect.poll(settled).toBe(true)
     const found = (await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations
     expect(found.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), `Loopy at ${size.width} px`).toEqual([])
   }

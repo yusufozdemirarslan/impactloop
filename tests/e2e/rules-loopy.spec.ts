@@ -344,9 +344,13 @@ test.describe('C1: what needs the asker, as Loopy opens', () => {
       await expect(undo).toBeVisible()
       expect(await card.evaluate((el) => el.contains(document.activeElement))).toBe(true)
       expect(await isOpen()).toBe(false)
+      // The Undo loads both lists again through the route above: they must arrive before the page closes, or the route
+      // reads a fetched response after it is disposed.
+      const lists = Promise.all(['/api/ask/agenda', '/api/check-ins'].map((path) => page.waitForResponse((r) => new URL(r.url()).pathname === path)))
       await undo.click()
       await expect(answers.getByRole('button', { name: 'Done as planned', exact: true })).toBeVisible()
       await expect.poll(isOpen).toBe(true)
+      await lists
     } finally {
       if (!(await isOpen())) await page.request.post(`/api/check-ins/${row.id}/undo`, { data: {} })
     }

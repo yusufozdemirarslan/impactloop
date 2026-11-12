@@ -14,10 +14,49 @@ export const BELL = /^(notices|\d+ unread notices?)$/i
 /** The notices in the open bell panel that open a screen: links in the list under its "Notices" title (A11Y-10). */
 export const noticeLinks = (page: Page) => page.getByText('Notices', { exact: true }).locator('xpath=following-sibling::ul[1]').getByRole('link')
 
+/**
+ * A click is a press (mousedown) and a release (mouseup), and the browser sends it only to the element under both. A
+ * response that redraws the page between the two, such as Loopy's agenda arriving above Your conversations or the Log
+ * form's preview above Save, moves the target away: the click goes to a parent and Playwright, which checks the target
+ * at the press only, reports it done. Firefox takes 5 to 25 ms between the two events (over 100 ms on a busy machine),
+ * Chromium 0 to 3 ms, so a full Firefox run lost one to three clicks. Runs in the page: what the network delivers while a
+ * button is down reaches the page just after the release and its click, as on a slightly slower network.
+ */
+function holdResponsesWhilePressed() {
+  let pressed = false
+  const held: (() => void)[] = []
+  const press = () => (pressed = true)
+  const release = () => {
+    pressed = false
+    // The click comes in the same task as the release, so the page sees it before the responses.
+    setTimeout(() => {
+      if (!pressed) for (const go of held.splice(0)) go()
+    })
+  }
+  for (const type of ['pointerdown', 'mousedown', 'touchstart']) addEventListener(type, press, true)
+  for (const type of ['pointerup', 'pointercancel', 'mouseup', 'touchend', 'touchcancel', 'dragend']) addEventListener(type, release, true)
+  const later = <T>(p: Promise<T>) =>
+    p.then(
+      (value) => (pressed ? new Promise<T>((go) => held.push(() => go(value))) : value),
+      (error: unknown) => (pressed ? new Promise<T>((_, fail) => held.push(() => fail(error))) : Promise.reject(error)),
+    )
+  const { fetch } = window
+  window.fetch = (...args) => later(fetch(...args))
+  const { json } = Response.prototype
+  Response.prototype.json = function (this: Response) {
+    return later(json.call(this))
+  }
+  const { read } = ReadableStreamDefaultReader.prototype
+  ReadableStreamDefaultReader.prototype.read = function (this: ReadableStreamDefaultReader) {
+    return later(read.call(this))
+  }
+}
+
 export const test = base.extend<{ guard: void }>({
   guard: [
     async ({ page }, use, info) => {
       const problems: string[] = []
+      await page.context().addInitScript(holdResponsesWhilePressed)
       const expected = (key: string) => allowed.statuses.has(key) || info.annotations.some((a) => a.type === 'expect-4xx' && !key.startsWith('5'))
       page.on('console', (m) => {
         if (m.type() !== 'error') return

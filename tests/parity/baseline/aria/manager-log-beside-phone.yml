@@ -95,7 +95,7 @@
       - paragraph: Team G starts workload rebalancing from today, check-ins every four weeks.
       - paragraph: Read by fixed rules, with no AI. Check each field before saving. Your description was not stored.
       - group "Log this intervention?":
-        - paragraph: "Card ready: Log this intervention? Workload rebalancing for Team G. Confirm or cancel it."
+        - paragraph: "Card ready: Log this intervention? Workload rebalancing for Team G. Save or cancel it."
         - paragraph: Log this intervention?
         - paragraph: Workload rebalancing for Team G
         - term: Intervention

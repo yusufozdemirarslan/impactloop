@@ -448,7 +448,7 @@ export const ACTIONS = new Map<string, ActionKind>([
       propose: {
         tool: fn(
           'propose_correction',
-          "Propose correcting one intervention's start date, check-in interval, owner or \"Other\" name: only the fields the user's words change, null for the rest; whole_log true only when they ask for every entry of that log.",
+          "Propose correcting one intervention's start date, check-in interval, owner or \"Other\" name, as a card the user confirms. Fill only the fields the user's words change, null for the rest; whole_log true only when they ask for every entry of that log. It saves nothing.",
           obj({ intervention_id: { type: 'string', description: 'IL id' }, whole_log: { type: 'boolean' }, start_date: nullable('string', { description: 'YYYY-MM-DD' }), check_in_weeks: nullable('integer'), owner: { type: ['string', 'null'], enum: [...OWNERS, null] }, other_name: nullable('string') }),
         ),
         // "Correct" or "fix" only with what is corrected, so "What went wrong?" or "Is it correct?" stays a question.
@@ -760,7 +760,7 @@ export async function propose(s: Services, user: AuthUser, tool: string, args: R
  * P1: a link to an entry's own Stop or Correct panel, in the one fixed tool list. Stopping is no kind of change Loopy makes
  * (contract section A): the page's own Confirm stop or Save correction is the only write, so this tool only reads.
  */
-export const OPEN_PANEL = fn('open_panel', "A link to one intervention's own Stop or Correct panel, for a stop or correction the user asks for. It changes nothing.", obj({ intervention_id: { type: 'string', description: 'IL id' }, panel: { type: 'string', enum: ['stop', 'correct'] } }))
+export const OPEN_PANEL = fn('open_panel', "Offer a link to one intervention's own Stop or Correct panel, for a stop or correction the user describes in their own words. It changes nothing: only the user's Confirm stop or Save correction on that page does.",obj({ intervention_id: { type: 'string', description: 'IL id' }, panel: { type: 'string', enum: ['stop', 'correct'] } }))
 
 /** New copy (S7a): what a hand-off says, built by code from the rules' fields, never the model's words. */
 export const HANDOFF_TEXT = {

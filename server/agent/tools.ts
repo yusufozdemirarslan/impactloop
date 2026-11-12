@@ -252,9 +252,6 @@ export const focusEntries = (engine: Engine, scope: Scope, question: string, las
 const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 /** A team id as the model may pass it ("Team c"). */
 export const teamIdOf = (teamId: unknown) => String(teamId ?? '').toUpperCase().replace(/^TEAM\s+/, '')
-/** An unfiltered list_decisions longer than this gives ids and teams only (SP). */
-export const LIST_CAP = 12
-export const LIST_NOTE = "Every entry's other fields are in request_data's index."
 /** Every tool's reply for a team outside the asker's scope. */
 export const OUTSIDE_SCOPE = 'That team is outside the user’s scope. Do not share anything about it; say it is outside their teams and offer an alternative.'
 
@@ -285,15 +282,13 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
       const team = args.team_id ? teamIdOf(args.team_id) : null
       if (team && !inScope(team)) return outside
       const type = typeof args.intervention_type === 'string' ? norm(args.intervention_type) : null
-      const decisions = [...engine.interventions.values()]
-        .filter((iv) => scope.teamIds.has(iv.teamId) && (!team || iv.teamId === team))
-        .map((iv) => interventionSummary(engine, iv))
-        .filter((x) => !type || norm(x.typeLabel).includes(type) || type.includes(norm(x.type)))
-        .map((x) => ({ intervention_id: x.id, team_id: x.teamId, team: x.teamName, ...named(x), focus_item: x.focusItem, intended_outcome: x.outcome, start_date: x.startDate, status: x.status, result: modes.pauseVerdicts || modes.limitToDescriptions ? 'see compute_impact' : x.assessment.stateLabel }))
-      // SP: a whole scope's list (85 entries, about 5,000 tokens for an HR business partner) repeats the data block's index
-      // in every later round. Past 12, more than an answer names, it keeps what only it gives: the count and the ids.
-      if (!team && !type && decisions.length > LIST_CAP) return { decisions: decisions.map((x) => ({ intervention_id: x.intervention_id, team_id: x.team_id })), note: LIST_NOTE }
-      return { decisions }
+      return {
+        decisions: [...engine.interventions.values()]
+          .filter((iv) => scope.teamIds.has(iv.teamId) && (!team || iv.teamId === team))
+          .map((iv) => interventionSummary(engine, iv))
+          .filter((x) => !type || norm(x.typeLabel).includes(type) || type.includes(norm(x.type)))
+          .map((x) => ({ intervention_id: x.id, team_id: x.teamId, team: x.teamName, ...named(x), focus_item: x.focusItem, intended_outcome: x.outcome, start_date: x.startDate, status: x.status, result: modes.pauseVerdicts || modes.limitToDescriptions ? 'see compute_impact' : x.assessment.stateLabel })),
+      }
     }
     case 'compute_impact': {
       let ids: string[] = []

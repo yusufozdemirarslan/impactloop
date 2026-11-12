@@ -80,7 +80,9 @@ else {
   else parity = { run: false, why: 'no file that can change a screen differs from main' }
 }
 if (parity.run) steps.push(['Parity (ARIA, controls and axe on every screen)', 'npm run test:parity'])
-if (full) steps.push(['Evaluation suite (FR-25)', 'npm run eval'])
+// `no-eval` leaves out the paid FR-25 run when the month's AI budget cannot cover it; the summary says so.
+const noEval = full && process.argv.includes('no-eval')
+if (full && !noEval) steps.push(['Evaluation suite (FR-25)', 'npm run eval'])
 console.log(`\nParity ${parity.run ? 'runs' : 'is skipped'}: ${parity.why}.`)
 
 const results: { step: string; ok: boolean; seconds: number }[] = []
@@ -94,6 +96,7 @@ for (const [step, cmd, env] of steps) {
 console.log(`\nverify${full ? ' full' : ''} summary`)
 for (const r of results) console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.step} (${r.seconds} s)`)
 if (!parity.run) console.log(`  SKIP  Parity (${parity.why})`)
+if (noEval) console.log('  SKIP  Evaluation suite (FR-25): left out with no-eval for the AI budget')
 const ok = results.every((r) => r.ok)
 console.log(ok ? 'All checks passed.' : 'Some checks failed.')
 process.exit(ok ? 0 : 1)

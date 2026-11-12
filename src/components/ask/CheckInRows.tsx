@@ -1,13 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Info } from 'lucide-react'
+import { Info, PauseCircle } from 'lucide-react'
 import { CHECK_IN_RESPONSES, type AnswerVerdict, type CheckInResponse, type CheckInRowDto, type CheckInsDto, type PendingActionDto } from '../../types'
 import { api, ApiError, useApi } from '../../lib/api'
 import { formatDate } from '../../lib/format'
 import { refusalOf, type Refusal } from '../../lib/refusals'
+import { ACTIONS_PAUSED } from '../../../shared/actions'
 import { byAgendaDue } from '../../../shared/briefing'
 import { DueRow, MEANING } from '../checkins/DueRow'
 import { useAuth } from '../layout/AuthContext'
-import { Button, moveFocus } from '../ui/primitives'
+import { Button, moveFocus, TextLink } from '../ui/primitives'
 import { CardAlert, ProposalCard } from './ProposalCard'
 
 // A1: an answer's open check-ins, answered inside Loopy. Rows come live from the Check-ins page's route, never from a
@@ -169,6 +170,7 @@ function TapRefusal({ refusal, title, form, onRetry, onAgain }: { refusal: Refus
  */
 export function InlineCheckIns({ v, ids, answerId, question, noteOf, placed }: { v?: AnswerVerdict; ids?: number[]; answerId: number; question?: string; noteOf?: (row: CheckInRowDto) => string; placed?: Placed[] }) {
   const c = useContext(Ctx)
+  const { meta } = useAuth()
   const place = useRef<HTMLDivElement>(null)
   const seeded = useRef(false)
   useEffect(() => {
@@ -185,10 +187,23 @@ export function InlineCheckIns({ v, ids, answerId, question, noteOf, placed }: {
     lastCount.current = count
   }, [count])
   if (!c) return null
-  const rows = c.rowsFor(match, answerId)
+  // I5: while reviewers pause Loopy's actions, a row offers no answers, whose cards would all be refused; one that holds a
+  // card keeps it, and the Check-ins page is the way on.
+  const paused = meta.modes.pauseActions
+  const all = c.rowsFor(match, answerId)
+  const rows = paused ? all.filter((r) => c.slots[slotKey(answerId, r.id)]) : all
   const recordedHere = question !== undefined && rows.some((r) => c.slots[slotKey(answerId, r.id)]?.recorded)
   return (
     <div ref={place} className="space-y-3">
+      {paused && all.length > rows.length && (
+        <div className="flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
+          <PauseCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
+          <div className="min-w-0">
+            <p>{ACTIONS_PAUSED}</p>
+            <TextLink to="/check-ins">Go to check-ins</TextLink>
+          </div>
+        </div>
+      )}
       {rows.length > 0 && (
         <div>
           <p className="text-xs font-semibold text-muted">The two review questions</p>
@@ -214,7 +229,8 @@ export function InlineCheckIns({ v, ids, answerId, question, noteOf, placed }: {
               return (
                 <DueRow
                   key={row.id}
-                  row={row}
+                  // Recorded through its card here: no longer overdue, though the list it came from said so (X6).
+                  row={slot?.recorded ? { ...row, overdue: false } : row}
                   currentDate={c.data.currentDate}
                   sending={slot?.tapped}
                   highlighted={false}

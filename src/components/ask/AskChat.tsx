@@ -4,7 +4,7 @@ import { AlertCircle, ChevronDown, EyeOff, Info, Loader2, PauseCircle, Plus, Shi
 import { measureMeta, OUTCOMES, PLAYBOOK_MIN, type AgendaDto, type AnswerDto, type AnswerLink, type AnswerVerdict, type AskHistoryDto, type AskProgress, type BriefingDto, type CapabilitiesDto, type ConversationsDto, type DeletedConversationDto, type InterventionChart, type InterventionsDto, type MetaDto, type PendingActionDto, type ShownAssessment } from '../../types'
 import { useAiPause } from '../../lib/aiPause'
 import { api, ApiError, apiStream, useApi } from '../../lib/api'
-import { entryAsked, recognize, type GoLink } from '../../lib/commands'
+import { entriesNamed, entryAsked, namedLinks, recognize, type GoLink } from '../../lib/commands'
 import { formatDate, joinWords, plural } from '../../lib/format'
 import { usePageHandlers } from '../../lib/pageBridge'
 import { confirmWidgetDiscard } from '../../lib/unsaved'
@@ -58,6 +58,8 @@ type Sent = { pick?: string; page?: false; toModel?: true }
 const Newest = createContext<number | null>(null)
 /** N3 (b): a manager's live starters (none while reviewers pause actions) and the rules' reader a tap sends one to. */
 const Starters = createContext<{ texts: string[]; run: (text: string) => void; busy: boolean }>({ texts: [], run: () => undefined, busy: false })
+/** X7: Loopy's logging mode, opened from inside a memoized answer with the words to describe typed in, never sent. */
+const LogWith = createContext<(text: string) => void>(() => undefined)
 
 /** N3 (c): "New in Loopy" is shown once per person in this browser (not per role, as Home's Start here card). */
 const newInLoopyKey = (userId: number) => `impactloop.loopy.new.${userId}`
@@ -195,16 +197,22 @@ export function AskChat({
   // back. Its turns are local, never stored: each sits after the turn that was newest when it was sent (`after`, 0 for
   // none), with a negative key of its own, and goes with the conversation on screen.
   const [logging, setLogging] = useState(false)
+  // I5: reviewers paused Loopy's actions: no logging mode, as nothing it made could be saved. The metadata loads again
+  // whenever the server refuses a card as paused, so a mode open before the pause ends with it (X3).
+  const actionsPaused = meta.modes.pauseActions
+  useEffect(() => {
+    if (actionsPaused) setLogging(false)
+  }, [actionsPaused])
   // J2: an /ask?mode=log link opens this mode, for a role that may log; after the first layout, once the scroll box is
   // set, so the docked box takes its place below the starters as a tap on "Log an intervention" does (S5b-17).
   useEffect(() => {
-    if (request?.logging && user.screens.includes('log')) setLogging(true)
+    if (request?.logging && user.screens.includes('log') && !actionsPaused) setLogging(true)
   }, [])
   // N3 (a): "What can you do?" is answered here too, as a local turn ("said") with no model call and nothing stored.
   // G1 and G3: an HR business partner's rules-only cards open the same way, as a local turn read live from the server.
   // P6: a team review scene, the same way, for the scene's own request or its starter on a team's page. P4: links for a
   // plain request to go somewhere.
-  const [logTurns, setLogTurns] = useState<{ key: number; after: number; text: string; reply: LogReply | { kind: 'said'; text: string } | { kind: 'portfolio' } | { kind: 'categorize' } | { kind: 'changes' } | { kind: 'scene'; teamId: string } | { kind: 'go'; links: GoLink[] } }[]>([])
+  const [logTurns, setLogTurns] = useState<{ key: number; after: number; text: string; starter?: boolean; reply: LogReply | { kind: 'said'; text: string } | { kind: 'portfolio' } | { kind: 'categorize' } | { kind: 'changes' } | { kind: 'scene'; teamId: string } | { kind: 'go'; links: GoLink[] } }[]>([])
   // Keys from -3 down: -1 and -2 are the agenda's and the briefing's places for check-in cards (CheckInRows).
   const logKeys = useRef(2)
   // The answer on its way (S3): the step it has reached and, once the code check has passed, the rules-built card.
@@ -214,6 +222,8 @@ export function AskChat({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paused, setPaused] = useState<string | null>(null)
+  // The question a pause refused, whose teams and entries the paused panel links to (X12).
+  const [pausedFor, setPausedFor] = useState('')
   // Why the AI is paused as Ask opens, from what the server knows without calling the model (B17): shown as a question's
   // pause is, until a question is asked, whose own outcome takes its place. The box stays open for a retry.
   const pausedOnOpen = useAiPause(visit)
@@ -514,6 +524,7 @@ export function AskChat({
       onAnswer()
     } catch (e) {
       if (switches.current !== sent) return
+      if (e instanceof ApiError && (e.body.code === 'AI_UNAVAILABLE' || e.body.code === 'DAY_LIMIT')) setPausedFor(question)
       if (e instanceof ApiError && e.body.code === 'AI_UNAVAILABLE') setPaused(e.message)
       // This session's AI requests for the day, or the account's day ceiling, are used up: Ask pauses until the day is over,
       // never predicting when (N2, Q11b).
@@ -555,7 +566,7 @@ export function AskChat({
     if (switches.current !== sent || closed.current) return
     setDraft((d) => (d === sentence ? '' : d))
     const key = -++logKeys.current
-    setLogTurns((l) => [...l, { key, after, text: sentence, reply }])
+    setLogTurns((l) => [...l, { key, after, text: sentence, reply, starter }])
     if (reply.kind !== 'refused') setLogging(false)
     setLatestId(key)
     onAnswer()
@@ -574,6 +585,12 @@ export function AskChat({
     setLogging(true)
     setShortChecked(false)
     boxRef.current?.focus({ preventScroll: true })
+  }
+  /** X7: a logging request asked as a question goes to logging mode with its words in the box, for the asker to send. */
+  const logWith = (text: string) => {
+    if (busy) return
+    startLogging()
+    if (text) setDraft(text.slice(0, DESCRIPTION_MAX))
   }
   // Once the box has grown by its logging line, the newest turn shows above it (S5b-17). With no turn yet the conversation
   // stays at its end while the window changes size (a change of view), never as the reader scrolls.
@@ -770,7 +787,7 @@ export function AskChat({
       if (!confirmWidgetDiscard()) return
       openConversation(request.conversation)
     }
-    if (request.logging && user.screens.includes('log')) setLogging(true)
+    if (request.logging && user.screens.includes('log') && !actionsPaused) setLogging(true)
     if (request.draft !== null) {
       setDraft(request.draft.slice(0, request.logging ? DESCRIPTION_MAX : QUESTION_MAX))
       setShortChecked(false)
@@ -868,29 +885,36 @@ export function AskChat({
     ...(user.role === 'hrbp' && agenda.data?.attention.some((n) => n.kind === 'uncategorized') ? [{ text: CATEGORIZE_STARTER, run: () => say(CATEGORIZE_STARTER, { kind: 'categorize' }) }] : []),
     ...(mine.data && changedThroughLoopy(mine.data.actions).length ? [{ text: CHANGES_STARTER, run: () => say(CHANGES_STARTER, { kind: 'changes' }) }] : []),
   ]
+  // C2's briefing: in a chat it opens the starters; in the expanded view it is the conversation column's, never the narrow
+  // left column's, so its results and cards get the room an answer gets (X2).
+  const briefingBlock = (asChat: boolean) =>
+    briefing && (
+      <Briefing
+        quarter={briefing}
+        state={briefingState}
+        chat={asChat}
+        shown={asChat === chat}
+        showAll={showAllBriefing}
+        onShowAll={setShowAllBriefing}
+        summary={summaryTap}
+        ref={asChat === chat ? briefingRef : undefined}
+      />
+    )
   const starters = (asChat: boolean) => (
     <>
-      {briefing && (
-        <Briefing
-          quarter={briefing}
-          state={briefingState}
-          chat={asChat}
-          shown={asChat === chat}
-          showAll={showAllBriefing}
-          onShowAll={setShowAllBriefing}
-          summary={summaryTap}
-          ref={asChat === chat ? briefingRef : undefined}
-        />
-      )}
+      {asChat && briefingBlock(true)}
       {user.screens.includes('log') && (
         <div className={asChat ? undefined : 'mb-8'}>
-          <Button variant="secondary" size="sm" onClick={startLogging} disabled={busy}>
-            <Plus className="h-4 w-4" aria-hidden /> Log an intervention
-          </Button>
+          {/* I5: no logging mode while reviewers pause Loopy's actions, as no card it made could be saved (X3). */}
+          {!actionsPaused && (
+            <Button variant="secondary" size="sm" onClick={startLogging} disabled={busy}>
+              <Plus className="h-4 w-4" aria-hidden /> Log an intervention
+            </Button>
+          )}
           {/* N3 (a): a manager's starters, in Home's order, which fixed rules read with no AI: a tap sends one to the rules'
               reader, never to Ask, so they stay at every pause and limit. An HR business partner's open rules-only cards (G1, G3). */}
           {rulesStarters.length > 0 && (
-            <ul className="mt-2 divide-y divide-line">
+            <ul className={cx('divide-y divide-line', !actionsPaused && 'mt-2')}>
               {rulesStarters.map((s) => (
                 <li key={s.text}>
                   <button type="button" onClick={s.run} disabled={busy} className={LIST_ROW}>
@@ -944,7 +968,7 @@ export function AskChat({
             ) : l.reply.kind === 'go' ? (
               <GoBlock links={l.reply.links} busy={busy} onAsk={() => void ask(l.text, { toModel: true })} />
             ) : (
-              <LogReplyView reply={l.reply} rowsAt={l.key} />
+              <LogReplyView reply={l.reply} rowsAt={l.key} starter={l.starter} />
             )}
           </AgentBubble>
         </article>
@@ -958,6 +982,7 @@ export function AskChat({
     <AskAgain value={askAgain}>
     <Newest value={newest?.id ?? null}>
     <Starters value={{ texts: capabilities.data?.starters ?? [], run: (text) => void describe(text, true), busy }}>
+    <LogWith value={logWith}>
     <div
       className={cx(
         'mx-auto w-full max-w-page',
@@ -998,6 +1023,12 @@ export function AskChat({
                 : actions.length > 0 && ` For ${user.role === 'manager' ? 'your teams' : 'the teams in your units'} I can also ${joinWords(actions)}. Nothing changes until you confirm.`}
             </p>
           </AgentBubble>
+          {/* Mounted in every view and hidden in a chat, as the starters are, so a change of view keeps what was opened in it. */}
+          {briefing && (
+            <div className={chat ? 'hidden' : undefined}>
+              <AgentBubble>{briefingBlock(false)}</AgentBubble>
+            </div>
+          )}
           {/* In a chat, the starters follow the greeting, ahead of the conversation's turns. */}
           <div ref={startersRef} className={chat ? 'space-y-6' : 'hidden'}>
             {starters(true)}
@@ -1036,7 +1067,7 @@ export function AskChat({
               </AgentBubble>
             </article>
           )}
-          {pauseMessage && <PausedPanel message={pauseMessage} overdue={agenda.data?.due.filter((r) => r.overdue).length} />}
+          {pauseMessage && <PausedPanel message={pauseMessage} overdue={agenda.data?.due.filter((r) => r.overdue).length} question={paused ? pausedFor : ''} />}
           {error && <AskError message={error} />}
         </div>
         {phone && (
@@ -1139,6 +1170,7 @@ export function AskChat({
         {starters(false)}
       </div>
     </div>
+    </LogWith>
     </Starters>
     </Newest>
     </AskAgain>
@@ -1534,11 +1566,15 @@ function Agenda({
   )
 }
 
-function PausedPanel({ message, overdue }: { message: string; overdue?: number }) {
-  const { user } = useAuth()
+function PausedPanel({ message, overdue, question }: { message: string; overdue?: number; question: string }) {
+  const { user, meta } = useAuth()
   // The server's message starts with "Ask is paused"; the heading already says so.
   const rest = message.replace(/^Ask is paused(?::|\s+because)?\s*/i, '')
   const detail = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : 'The AI service is unavailable right now.'
+  // X12: the pages of the teams and entries the refused question names, by P4's rules (entries from the role's own list,
+  // read only when it names one), so its result is still one tap away.
+  const entries = useApi<InterventionsDto>(entriesNamed(question).length ? '/interventions' : null, { recall: false })
+  const named = namedLinks(question, user.role, meta.teams, entries.data?.interventions.map((x) => x.id))
   return (
     <div className="flex items-start gap-3 bg-surface p-4 @min-[40rem]/ask:p-5">
       <PauseCircle className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
@@ -1554,6 +1590,16 @@ function PausedPanel({ message, overdue }: { message: string; overdue?: number }
             <TextLink to="/teams">Go to team results</TextLink>
           </div>
         </div>
+        {/* Outside the status too, so entries that load later never read the pause out again. */}
+        {named.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+            {named.map((l) => (
+              <TextLink key={l.to} to={l.to}>
+                {l.text}
+              </TextLink>
+            ))}
+          </div>
+        )}
         {/* N2: the work that never needed the AI stays one tap away, with Home's overdue count. Outside the status, so a
             count that loads or changes later never reads the pause out again. */}
         <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
@@ -1644,7 +1690,8 @@ const AnswerView = memo(function AnswerView({ answer }: { answer: AnswerDto }) {
       )}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
         <div className="min-w-0 flex-1 @max-[40rem]/ask:basis-full">
-          <RateFlag answerId={answer.id} rating={answer.rating} flagged={answer.flagged} review={answer.review} />
+          {/* A pointer to logging mode answers nothing, so there is nothing to rate or flag (X7). */}
+          {!answer.mode && <RateFlag answerId={answer.id} rating={answer.rating} flagged={answer.flagged} review={answer.review} />}
         </div>
         <Chip tone="neutral">Synthetic data</Chip>
       </div>
@@ -1762,6 +1809,7 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
       {answer.clarifyingQuestion && <ClarifyBox answer={answer} />}
       {answer.proposal && <AnswerCard proposal={answer.proposal} />}
       {answer.handoff && <HandoffLinks handoff={answer.handoff} />}
+      {answer.mode && <ModeSwitch answer={answer} />}
       {/* A3: the entry's open rows, live, with the cards this reply placed on them, each confirmed on its own. */}
       {answer.checkIns && <InlineCheckIns ids={answer.checkIns.ids} answerId={answer.id} placed={answer.checkIns.placed} />}
       {/* G6: one save's entries for several teams, the line and its count built by code. */}
@@ -1856,6 +1904,27 @@ function HandoffLinks({ handoff }: { handoff: NonNullable<AnswerDto['handoff']> 
           {l.text}
         </TextLink>
       ))}
+    </div>
+  )
+}
+
+/**
+ * Q3a, A3 (X7): a request to log, or to catch up on check-ins, typed as a question. Logging mode one tap away, with the
+ * words typed in while this is the reply they got (a reopened turn stores only its summary, which is both its question and
+ * its restatement), and the page. No mode while reviewers pause Loopy's actions (I5).
+ */
+function ModeSwitch({ answer }: { answer: AnswerDto }) {
+  const { user, meta } = useAuth()
+  const logWith = useContext(LogWith)
+  const words = answer.question !== answer.restatement ? answer.question : ''
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+      {user.screens.includes('log') && !meta.modes.pauseActions && (
+        <Button variant="secondary" size="sm" className="max-sm:h-11 max-sm:w-full" onClick={() => logWith(words)}>
+          <Plus className="h-4 w-4" aria-hidden /> Log an intervention
+        </Button>
+      )}
+      {answer.mode === 'checkins' ? <TextLink to="/check-ins">Go to check-ins</TextLink> : user.screens.includes('log') && <TextLink to="/log">Open the Log form</TextLink>}
     </div>
   )
 }

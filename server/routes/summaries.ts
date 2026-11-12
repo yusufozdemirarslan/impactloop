@@ -180,9 +180,9 @@ const modelFacts = (facts: SummaryFacts) => ({
   followThrough: facts.followThrough,
 })
 
-async function draftWording(s: Services, facts: SummaryFacts): Promise<Wording> {
-  const fallback = templateWording(facts)
-  if (!s.llm.available()) return fallback
+/** The model's wording once it passes the check; null when the rule-based wording stands instead (unavailable, failed or refused by the check). */
+async function draftWording(s: Services, facts: SummaryFacts): Promise<Wording | null> {
+  if (!s.llm.available()) return null
   try {
     const res = await s.llm.chat({
       messages: [
@@ -194,9 +194,9 @@ async function draftWording(s: Services, facts: SummaryFacts): Promise<Wording> 
       reasoningEffort: 'low',
     })
     const w = JSON.parse(res.content ?? '{}') as Wording
-    return (await checkWording(s, w, facts)).length ? fallback : w
+    return (await checkWording(s, w, facts)).length ? null : w
   } catch {
-    return fallback
+    return null
   }
 }
 
@@ -289,7 +289,8 @@ export async function requestSummary(s: Services, user: AuthUser, input: unknown
   // as two tabs' cards for one quarter would (gap-5). Checked again under the lock, where two Confirms meet.
   const exists = () => refuse(409, WORDING_TEXT.draftExists(q.label))
   if (once && (await draftFor(s, user, quarterId)) !== null) return exists()
-  const wording = useAi ? await draftWording(s, facts) : templateWording(facts)
+  const drafted = useAi ? await draftWording(s, facts) : null
+  const wording = drafted ?? templateWording(facts)
   const units = [...facts.units].sort().join('\n')
   // Requested and approved on the app's clock, as the sheet shows both dates beside the app's date (UX-04).
   const x = await s.db.$transaction(async (tx) => {
@@ -302,7 +303,8 @@ export async function requestSummary(s: Services, user: AuthUser, input: unknown
   if (!x) return exists()
   await opts.committed?.(null)
   await s.audit(user.id, 'request leadership summary', String(x.id), { quarterId })
-  return { ok: true as const, status: 201, body: view(x), undo: null }
+  // A Loopy card's receipt says when the draft has the rule-based wording, as its card said the AI drafts it (X11).
+  return { ok: true as const, status: 201, body: { ...view(x), ...(once && !drafted ? { message: WORDING_TEXT.ruleBased } : {}) }, undo: null }
 }
 
 /**
@@ -330,6 +332,8 @@ export const WORDING_TEXT = {
   approve: 'Approval stays on the Leadership summary page.',
   kept: 'Loopy kept to what the facts say rather than strengthening them.',
   template: 'Loopy could not draft new wording just now, so this is the rule-based wording.',
+  /** A requested draft's receipt when the AI did not draft its wording (X11). */
+  ruleBased: 'Draft requested. The AI could not draft its wording just now, so it has the rule-based wording; edit it on the Leadership summary page.',
   title: (quarter: string) => `${quarter} leadership summary draft`,
 }
 

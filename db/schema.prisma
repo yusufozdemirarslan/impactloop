@@ -26,6 +26,8 @@ model AppState {
   pauseActions        Boolean  @default(false)
   /// Moves inside every reset and quarter add: work begun before it no longer applies (contract section A).
   actionEpoch         Int      @default(0)
+  /// The actionEpoch the last reset moved to: a Loopy card saved under an earlier one made a change the reset removed.
+  resetEpoch          Int      @default(0)
   updatedAt           DateTime @updatedAt
 }
 

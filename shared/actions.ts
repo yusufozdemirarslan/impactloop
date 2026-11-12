@@ -28,3 +28,6 @@ export const CANCEL_REASON_LABELS: Record<CancelReason, string> = { team: 'Team'
 
 /** I5: while reviewers pause Loopy's actions, the server's refusal and a card still on screen say this. */
 export const ACTIONS_PAUSED = 'Reviewers have paused Loopy’s actions, so Loopy cannot prepare or save changes for now. Every page still works.'
+
+/** Every logging reply's note: the words went nowhere. A starter's tap, which describes nothing, shows it without this (X5). */
+export const NOT_STORED_NOTE = 'Your description was not stored.'

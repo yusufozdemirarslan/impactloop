@@ -42,6 +42,7 @@ const CARD_STATUS: Record<NonNullable<ReviewItemDto['query']['proposal']>['statu
   expired: 'Expired',
   undoing: 'Undoing',
   undone: 'Undone',
+  reset: 'Removed by Reset demo data',
 }
 const ACTION_TEXT: Record<Action, { title: string; hint: string; submit: string }> = {
   confirm: { title: 'Confirm this answer', hint: 'The answer stays as it is, and the asker is notified.', submit: 'Confirm answer' },
@@ -124,10 +125,14 @@ export default function ReviewQueuePage() {
           </Loadable>
         </div>
       ) : (
-        <div {...tabPanelProps(panelId, tab)} className="mt-8">
-          <Loadable state={loopy} label="Loading Loopy’s actions">
-            {(d) => <LoopyActions data={d} reload={loopy.reload} />}
-          </Loadable>
+        // The pause for Loopy's actions beside the cards it governs, as the answers' modes sit beside the queue (X13).
+        <div {...tabPanelProps(panelId, tab)} className={cx('mt-8 grid grid-cols-1 items-start gap-8', RAIL_GRID)}>
+          <div className="min-w-0">
+            <Loadable state={loopy} label="Loading Loopy’s actions">
+              {(d) => <LoopyActions data={d} reload={loopy.reload} />}
+            </Loadable>
+          </div>
+          <ModesCard only="pauseActions" />
         </div>
       )}
     </Container>
@@ -484,7 +489,7 @@ function LoopyActions({ data, reload }: { data: ActionReviewDto; reload: () => v
               <div key={c.kind} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line py-2 text-sm">
                 <dt className="font-semibold text-ink">{ACTION_KIND_LABELS[c.kind]}</dt>
                 <dd className="tabular text-ink-soft">
-                  {c.made} made · {c.saved} saved · {c.undone} undone · {c.cancelled} cancelled · {c.refused} refused · {c.expired} expired
+                  {c.made} made · {c.open} open · {c.saved} saved · {c.undone} undone · {c.cancelled} cancelled · {c.refused} refused · {c.expired} expired
                 </dd>
               </div>
             ))}
@@ -524,7 +529,8 @@ function LoopyActions({ data, reload }: { data: ActionReviewDto; reload: () => v
 
 // ---------------------------------------------------------------- reviewer modes and withdrawals (FR-24)
 
-function ModesCard() {
+/** `only`: the one mode a tab governs, without the others or the withdrawals. */
+function ModesCard({ only }: { only?: keyof Modes }) {
   const { meta, reloadMeta } = useAuth()
   const toast = useToast()
   // Show the saved modes right away; the reloaded metadata replaces them.
@@ -574,26 +580,30 @@ function ModesCard() {
     <Card>
       <CardHeader eyebrow="Reviewer modes" title="Corrections in effect" />
       <ul className="divide-y divide-line">
-        <ModeSwitch
-          label="Limit answers to descriptions"
-          text="Answers show changes with likely ranges and no verdict label."
-          on={modes.limitToDescriptions}
-          busy={busy === 'limitToDescriptions'}
-          confirm={confirmFor('limitToDescriptions')}
-          onToggle={() => toggleConfirm('limitToDescriptions')}
-          onConfirm={() => toggle('limitToDescriptions')}
-          onCancel={() => setConfirming(null)}
-        />
-        <ModeSwitch
-          label="Pause verdicts"
-          text="Every screen and answer shows changes without verdict labels until you resume."
-          on={modes.pauseVerdicts}
-          busy={busy === 'pauseVerdicts'}
-          confirm={confirmFor('pauseVerdicts')}
-          onToggle={() => toggleConfirm('pauseVerdicts')}
-          onConfirm={() => toggle('pauseVerdicts')}
-          onCancel={() => setConfirming(null)}
-        />
+        {!only && (
+          <>
+            <ModeSwitch
+              label="Limit answers to descriptions"
+              text="Answers show changes with likely ranges and no verdict label."
+              on={modes.limitToDescriptions}
+              busy={busy === 'limitToDescriptions'}
+              confirm={confirmFor('limitToDescriptions')}
+              onToggle={() => toggleConfirm('limitToDescriptions')}
+              onConfirm={() => toggle('limitToDescriptions')}
+              onCancel={() => setConfirming(null)}
+            />
+            <ModeSwitch
+              label="Pause verdicts"
+              text="Every screen and answer shows changes without verdict labels until you resume."
+              on={modes.pauseVerdicts}
+              busy={busy === 'pauseVerdicts'}
+              confirm={confirmFor('pauseVerdicts')}
+              onToggle={() => toggleConfirm('pauseVerdicts')}
+              onConfirm={() => toggle('pauseVerdicts')}
+              onCancel={() => setConfirming(null)}
+            />
+          </>
+        )}
         <ModeSwitch
           label="Pause Loopy’s actions"
           text="Loopy prepares and saves no changes until you resume; answers and every page keep working."
@@ -604,9 +614,11 @@ function ModesCard() {
           onConfirm={() => toggle('pauseActions')}
           onCancel={() => setConfirming(null)}
         />
-        <li className="px-6 py-4">
-          <Withdrawals />
-        </li>
+        {!only && (
+          <li className="px-6 py-4">
+            <Withdrawals />
+          </li>
+        )}
       </ul>
     </Card>
   )

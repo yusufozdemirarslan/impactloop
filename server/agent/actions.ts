@@ -359,7 +359,8 @@ export const ACTIONS = new Map<string, ActionKind>([
           question: `Categorize as ${a.playbookCategory}?`,
           form: plan.about!.form!,
           rows: [
-            { label: 'Name', before: null, after: a.name },
+            // The entry keeps its own name: a row for context, the same on both sides, never "Not set -> name" (X8).
+            { label: 'Name', before: a.name, after: a.name },
             { label: 'Category', before: 'Waiting to be categorized', after: a.playbookCategory },
             { label: 'Description', before: null, after: a.description },
             { label: 'Done means', before: null, after: a.definitionOfDone },

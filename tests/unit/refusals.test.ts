@@ -15,6 +15,8 @@ const CASES: [string, number, string, Pick<NextStep, 'text' | 'action'>][] = [
   ['ACTION_REFUSED', 409, 'This check-in is already recorded.', { text: 'Open the record to see it as it is now.', action: 'open' }],
   ['ACTION_NOT_LATEST', 409, 'Only the last confirmed change to this record can be undone.', { text: 'Undo the newest change to this record first.', action: null }],
   ['ACTION_NO_UNDO', 409, 'This cannot be undone.', { text: 'Change it on its own page.', action: 'open' }],
+  ['ACTION_UNDO_CLOSED', 410, 'A new quarter was added since this change, so Loopy can no longer undo it.', { text: 'Change it on its own page.', action: 'open' }],
+  ['ACTION_RESET', 410, 'Reset demo data removed this change.', { text: 'Nothing more to do on this card.', action: null }],
   ['ACTION_ALREADY_DECIDED', 409, 'This card was already decided.', { text: 'Nothing more to do on this card.', action: null }],
   ['ACTION_RUNNING', 409, 'This change is already being saved.', { text: 'Wait a moment, then try again.', action: 'retry' }],
   ['ACTION_FAILED', 500, 'That could not be saved, and nothing changed. Try again.', { text: 'Try again.', action: 'again' }],
@@ -39,6 +41,13 @@ describe('refusalOf', () => {
     expect(codes.length).toBeGreaterThan(10)
     // ACTION_ROLE names a role, so its step depends on the tab's role: it has a test of its own below.
     expect(codes.filter((c) => c !== 'ACTION_ROLE' && !CASES.some(([code]) => code === c))).toEqual([])
+  })
+
+  it('drops a page’s "Reload the page" from a refusal whose step links to the record, and keeps it where nothing links (X6)', () => {
+    const changed = 'This answer was already undone or changed. Reload the page to see the check-in as it is now.'
+    expect(refused(409, changed, 'ACTION_CHANGED', { nextStep: 'Open the check-in to see it as it is now.' }).message).toBe('This answer was already undone or changed.')
+    expect(refused(409, 'This entry changed meanwhile. Reload the page to see it as it is now.', 'ACTION_CHANGED').message).toBe('This entry changed meanwhile.')
+    expect(refused(409, changed, 'ACTION_RUNNING').message).toBe(changed)
   })
 
   it('takes a step the sentence already ends with out of the sentence', () => {

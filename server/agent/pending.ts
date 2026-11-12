@@ -37,6 +37,10 @@ export const ACTION_TEXT = {
   followUp: 'Saved. A later step did not finish; the change stands.',
   notLatest: 'Only the last confirmed change to this record can be undone.',
   noUndo: 'This cannot be undone.',
+  /** A change saved before an administrator's Reset demo data, which took it away with the rest of the data. */
+  reset: 'Reset demo data removed this change.',
+  /** A change saved before the latest quarter add: it stands, and Loopy's Undo is closed with that quarter. */
+  undoClosed: 'A new quarter was added since this change, so Loopy can no longer undo it.',
   /** I5 (new copy), shared with the card that shows it while paused. */
   paused: ACTIONS_PAUSED,
   /** I6's "Tell reviewers" (new copy): the asker's outcome and the reviewers' notice. */
@@ -66,16 +70,23 @@ export const actorOf = (req: Request): Actor => ({ user: userOf(req), sessionHas
 /** A card that can still be decided. */
 const decidable = (user: AuthUser, epoch: number, now: Date) => ({ status: 'pending', activeRole: user.role, expiresAt: { gt: now }, epoch })
 
-/** The status a reader is told: expiry and a voiding epoch are derived, and a claim held too long may have saved. */
-function shownStatus(a: PendingAction, epoch: number, now: Date): ActionStatus {
-  if (a.status === 'pending' && (a.expiresAt <= now || a.epoch !== epoch)) return 'expired'
+/** The two epochs a card is read against: the current one, and the one the last reset moved to. */
+type Epochs = { actionEpoch: number; resetEpoch: number }
+
+/**
+ * The status a reader is told: expiry and a voiding epoch are derived, a change a reset has since taken away reads so
+ * (never as saved), and a claim held too long may have saved.
+ */
+function shownStatus(a: PendingAction, st: Epochs, now: Date): ActionStatus {
+  if (a.status === 'pending' && (a.expiresAt <= now || a.epoch !== st.actionEpoch)) return 'expired'
+  if (a.epoch < st.resetEpoch && ['running', 'done', 'unknown', 'undoing'].includes(a.status)) return 'reset'
   const claimed = a.status === 'running' ? a.decidedAt : a.status === 'undoing' ? a.undoneAt : null
   if (claimed && now.getTime() - claimed.getTime() > STUCK_MS) return 'unknown'
   return a.status as ActionStatus
 }
 
-function toDto(a: PendingAction, st: Modes & { actionEpoch: number }, now: Date, latest = true): PendingActionDto {
-  const status = shownStatus(a, st.actionEpoch, now)
+function toDto(a: PendingAction, st: Modes & Epochs, now: Date, latest = true): PendingActionDto {
+  const status = shownStatus(a, st, now)
   return {
     id: a.id,
     kind: a.kind,
@@ -166,10 +177,10 @@ export async function insertAction(s: Services, actor: Actor, name: string, payl
 }
 
 /** Why a claim on a card touched nothing. */
-async function claimRefusal(s: Services, id: string, owner: Owner, user: AuthUser, epoch: number, now: Date): Promise<Reply> {
+async function claimRefusal(s: Services, id: string, owner: Owner, user: AuthUser, st: Epochs, now: Date): Promise<Reply> {
   const a = await s.db.pendingAction.findFirst({ where: { id, ...owner } })
   if (!a) return notFound()
-  const status = shownStatus(a, epoch, now)
+  const status = shownStatus(a, st, now)
   if (status === 'expired') return reply(410, ACTION_TEXT.expired, 'ACTION_EXPIRED')
   if (status === 'pending' && a.activeRole !== user.role) return reply(403, ACTION_TEXT.role, 'ACTION_ROLE')
   if (status === 'pending' || status === 'running' || status === 'undoing') return reply(409, ACTION_TEXT.running, 'ACTION_RUNNING')
@@ -246,7 +257,7 @@ export async function confirmAction(s: Services, req: Request, id: string): Prom
     await tx.auditLog.create({ data: auditRow(actorOf(req), a, 'paused') })
     return 'paused'
   })
-  if (!claimed) return claimRefusal(s, id, owner, user, epoch, now)
+  if (!claimed) return claimRefusal(s, id, owner, user, st, now)
   /** I6: the app refused the card at Confirm, by its F19 code. */
   const refused = (code: string) => cardMetric(s, actorOf(req), 'action_refused', { kind: a.kind, code })
   if (claimed === 'paused') {
@@ -306,7 +317,7 @@ export async function cancelAction(s: Services, req: Request, id: string): Promi
     if (n) await tx.auditLog.create({ data: auditRow(actorOf(req), a, 'cancel') })
     return n
   })
-  if (!count) return claimRefusal(s, id, owner, user, epoch, now)
+  if (!count) return claimRefusal(s, id, owner, user, st, now)
   await cardMetric(s, actorOf(req), 'action_cancelled', { kind: a.kind, source: madeOf(a) })
   return { status: 200, body: { action: toDto({ ...a, status: 'cancelled', decidedAt: now }, st, now) } }
 }
@@ -332,9 +343,11 @@ export async function undoAction(s: Services, req: Request, id: string): Promise
   })
   if (!claimed) {
     const row = await s.db.pendingAction.findFirstOrThrow({ where: { id, ...owner } })
-    const status = shownStatus(row, epoch, now)
+    const status = shownStatus(row, st, now)
+    // Its own sentence, never "This card expired": the change is gone with the reset, or stands past a quarter add.
+    if (status === 'reset') return reply(410, ACTION_TEXT.reset, 'ACTION_RESET')
     if (status === 'running' || status === 'undoing') return reply(409, ACTION_TEXT.running, 'ACTION_RUNNING')
-    if (status === 'done') return row.epoch !== epoch ? reply(410, ACTION_TEXT.expired, 'ACTION_EXPIRED') : reply(409, ACTION_TEXT.notLatest, 'ACTION_NOT_LATEST')
+    if (status === 'done') return row.epoch !== epoch ? reply(410, ACTION_TEXT.undoClosed, 'ACTION_UNDO_CLOSED', { nextStep: kind.undoNextStep ?? kind.nextStep }) : reply(409, ACTION_TEXT.notLatest, 'ACTION_NOT_LATEST')
     return reply(409, ACTION_TEXT.decided, 'ACTION_ALREADY_DECIDED', { outcome: { status, message: (row.result as { message?: string } | null)?.message ?? null } })
   }
 
@@ -367,7 +380,7 @@ export async function cardOutcomes(s: Services, userId: number, ids: string[]): 
   const st = await s.data.state()
   const now = new Date()
   const rows = await s.db.pendingAction.findMany({ where: { userId, id: { in: ids } } })
-  return new Map(rows.map((a) => [a.id, { status: shownStatus(a, st.actionEpoch, now), message: (a.result as { message?: string } | null)?.message ?? null }]))
+  return new Map(rows.map((a) => [a.id, { status: shownStatus(a, st, now), message: (a.result as { message?: string } | null)?.message ?? null }]))
 }
 
 /** The asker's cards in this session whose teams are all still in the current scope, and a summary's only as visibleTurn shows one (G4), newest first. */
@@ -400,11 +413,12 @@ export async function actionReview(s: Services): Promise<ActionReviewDto> {
   const rows = await s.db.pendingAction.findMany({ where: { epoch: st.actionEpoch }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] })
   const counts = ACTION_KINDS.flatMap((kind) => {
     const of = rows.filter((a) => a.kind === kind)
-    const shown = of.map((a) => shownStatus(a, st.actionEpoch, now))
+    const shown = of.map((a) => shownStatus(a, st, now))
     const n = (...statuses: ActionStatus[]) => shown.filter((x) => statuses.includes(x)).length
     // Refused at Confirm by an F19 code, as the action_refused event counts them; a Confirm that threw is not a refusal.
     const refused = of.filter((a) => a.status === 'failed' && (a.result as { code?: string } | null)?.code).length
-    return of.length ? [{ kind, made: of.length, saved: n('done', 'undoing', 'undone'), undone: n('undone'), cancelled: n('cancelled'), refused, expired: n('expired') }] : []
+    // Open: still to decide, or being saved; so the buckets add up to what was made while a card is on screen (X13).
+    return of.length ? [{ kind, made: of.length, open: n('pending', 'running'), saved: n('done', 'undoing', 'undone'), undone: n('undone'), cancelled: n('cancelled'), refused, expired: n('expired') }] : []
   })
   const open = rows.filter((a) => !a.notedAt && a.kind !== 'check-in.record' && a.decidedAt)
   // Log cards still saved, with the fields Loopy read and the entries they made; the field of a correction of one since.

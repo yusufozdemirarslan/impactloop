@@ -6,6 +6,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Request } from 'express'
 import { z } from 'zod'
+import { NOT_STORED_NOTE } from '../../shared/actions'
 import { FILL_PAUSED } from '../../shared/ai'
 import { noCheckInText, PLAN_TEXT, SCENE_TEXT } from '../../shared/briefing'
 import type { AnswerTimeline, CheckInRowDto, CheckInsDto, LogReadBy, LogRequestDto, LogRequestItem, PendingActionDto } from '../../shared/api'
@@ -29,8 +30,8 @@ import { answersSaid, checkInReport, countOf, hedgeSaid, placeRows, readCatchUp,
 import { fn, nullable, obj, OUTSIDE_SCOPE, teamIdOf } from './tools'
 import { resolveTeamSet, TEAM_SET_TEXT, teamSetSaid, type TeamSet } from './teamSets'
 
-/** The fill's reply to every description it filled. */
-export const FILL_NOTE = 'Check each field before saving. Your description was not stored.'
+/** The fill's reply to every description it filled, with fields to check: a card, or a date to pick before one. */
+export const FILL_NOTE = `Check each field before saving. ${NOT_STORED_NOTE}`
 /** New copy for a logging request (decisions.md S5a, S5b). */
 export const LOG_REQUEST_TEXT = {
   startUnread: 'Check the start date: say a day, such as next Monday or November 2, or choose it in the form.',
@@ -224,8 +225,15 @@ type Reply = { status: number; body: unknown }
 type Item = { input: Record<string, unknown>; gate: Record<string, string> }
 type Read = { readBy: LogReadBy; text: string; items: Item[]; set: TeamSet | 'results' | null; sawDate: boolean }
 
-/** A logging request that makes no card: the reason, and the Log form with what was understood. */
-const notCarded = (status: number, body: object, input: Record<string, unknown>): Reply => ({ status, body: { ...body, ...logFormLink(input), note: FILL_NOTE } })
+/**
+ * A logging request that makes no card: the reason, and the Log form with what was understood, less any team outside
+ * `own` (the asker's scope, where a refusal can be about it), since the form could log none there. No card means no
+ * field to check, so the note says only that the words went nowhere (X4).
+ */
+const notCarded = (status: number, body: object, input: Record<string, unknown>, own?: Set<string>): Reply => ({
+  status,
+  body: { ...body, ...logFormLink(own ? { ...input, teamIds: ((input.teamIds as string[] | undefined) ?? []).filter((t) => own.has(t)) } : input), note: NOT_STORED_NOTE },
+})
 
 /**
  * One card, after the Log form's own schema (contract section A: "re-validated by logSchema"). B5: when the save would
@@ -245,7 +253,7 @@ async function card(s: Services, req: Request, input: Record<string, unknown>, g
     }
   }
   const made = await insertAction(s, actorOf(req), 'log', payload, readBy, gate)
-  if (made.status !== 201) return notCarded(made.status, made.body as object, input)
+  if (made.status !== 201) return notCarded(made.status, made.body as object, input, (await s.scope(userOf(req))).teamIds)
   return { status: 201, body: { kind: 'card', action: (made.body as { action: PendingActionDto }).action, note: FILL_NOTE, readBy } satisfies LogRequestDto }
 }
 
@@ -265,7 +273,8 @@ async function cards(s: Services, req: Request, items: Item[], startDate: string
     const title = type === 'Other' ? { title: 'Other entry' } : typeof type === 'string' && options.has(type) ? { title: type } : {}
     return { kind: 'refused', ...title, error, ...(code ? { code } : {}), ...(interventionId ? { interventionId } : {}), form, formState }
   })
-  return { status: each.some((i) => i.kind === 'card') ? 201 : 200, body: { kind: 'cards', items: each, note: FILL_NOTE, readBy, ...phrase } satisfies LogRequestDto }
+  const carded = each.some((i) => i.kind === 'card')
+  return { status: carded ? 201 : 200, body: { kind: 'cards', items: each, note: carded ? FILL_NOTE : NOT_STORED_NOTE, readBy, ...phrase } satisfies LogRequestDto }
 }
 
 /**
@@ -291,7 +300,7 @@ async function answer(s: Services, req: Request, r: Read): Promise<Reply> {
   const refusal = (e: (typeof early)[number]) => !e.ok && e.body.code !== 'DUPLICATE'
   if (early.every(refusal)) {
     const e = early[0] as Extract<(typeof early)[number], { ok: false }>
-    if (r.items.length === 1) return notCarded(e.status, e.body, first)
+    if (r.items.length === 1) return notCarded(e.status, e.body, first, (await s.scope(user)).teamIds)
     return cards(s, req, r.items, st.currentDate, r.readBy)
   }
   const dates = startDates(r.text, st.currentDate, r.sawDate)
@@ -335,7 +344,7 @@ export async function logRequestByRules(s: Services, req: Request): Promise<Repl
 }
 
 /** A typed check-in's note: the sentence went nowhere else. */
-export const CHECK_IN_NOTE = 'Your description was not stored.'
+export const CHECK_IN_NOTE = NOT_STORED_NOTE
 
 /** New copy (A3): what a catch-up sentence's reply says, built by code. */
 export const CATCH_UP_TEXT = {

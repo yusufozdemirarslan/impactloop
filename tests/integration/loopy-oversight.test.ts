@@ -217,9 +217,13 @@ describe('I4: what Loopy changed', () => {
     const r = await reviewer.get('/api/loopy-actions')
     expect(r.status, r.text).toBe(200)
     expect(r.json.counts).toEqual([
-      { kind: 'check-in.record', made: 5, saved: 1, undone: 1, cancelled: 2, refused: 1, expired: 0 },
-      { kind: 'log', made: 4, saved: 3, undone: 1, cancelled: 1, refused: 0, expired: 0 },
+      { kind: 'check-in.record', made: 5, open: 0, saved: 1, undone: 1, cancelled: 2, refused: 1, expired: 0 },
+      { kind: 'log', made: 4, open: 0, saved: 3, undone: 1, cancelled: 1, refused: 0, expired: 0 },
     ])
+    // X13: a card still on screen is counted as open, so the buckets add up to what was made.
+    const onScreen = await card(asker)
+    expect(((await reviewer.get('/api/loopy-actions')).json.counts as { kind: string }[])[0]).toEqual({ kind: 'check-in.record', made: 6, open: 1, saved: 1, undone: 1, cancelled: 2, refused: 1, expired: 0 })
+    expect((await act(asker, onScreen.id, 'cancel')).status).toBe(200)
     // Every card here was decided on the app's current date, which moves only with the epoch; newest first.
     const { currentDate: date } = await app.db.appState.findUniqueOrThrow({ where: { id: 1 } })
     expect(r.json.signals).toEqual([

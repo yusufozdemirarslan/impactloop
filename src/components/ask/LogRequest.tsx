@@ -3,6 +3,7 @@ import { AlertCircle, Info, Loader2 } from 'lucide-react'
 import type { LogFormState, LogRequestDto, PendingActionDto } from '../../types'
 import { api, ApiError } from '../../lib/api'
 import { formatDate } from '../../lib/format'
+import { NOT_STORED_NOTE } from '../../../shared/actions'
 import { Button, moveFocus, TextLink } from '../ui/primitives'
 import { InlineCheckIns } from './CheckInRows'
 import { ProposalCard } from './ProposalCard'
@@ -65,7 +66,7 @@ function Refusal({ reply }: { reply: Extract<LogReply, { kind: 'refused' }> }) {
  * Loopy's side of a logging turn. A date picked here makes the card in its place; "Same for another team" adds cards under
  * it. A typed check-in (N1) opens only its row, live, whose answers make cards kept under `rowsAt` (the turn's own place).
  */
-export function LogReplyView({ reply: first, rowsAt }: { reply: LogReply; rowsAt: number }) {
+export function LogReplyView({ reply: first, rowsAt, starter = false }: { reply: LogReply; rowsAt: number; starter?: boolean }) {
   const id = useId()
   const [reply, setReply] = useState(first)
   const [failed, setFailed] = useState<Extract<LogReply, { kind: 'refused' }> | null>(null)
@@ -84,6 +85,8 @@ export function LogReplyView({ reply: first, rowsAt }: { reply: LogReply; rowsAt
   }, [reply])
   const add = (made: PendingActionDto) => setMore((m) => [...m, made])
   const firstCard = reply.kind === 'cards' ? reply.items.findIndex((i) => i.kind === 'card') : -1
+  // N1: a sentence fixed rules read whole made no model call. A starter's tap described nothing, so it is told only that (X5).
+  const note = [reply.kind !== 'refused' && reply.readBy === 'rules' && 'Read by fixed rules, with no AI.', (starter ? reply.note?.replace(NOT_STORED_NOTE, '') : reply.note)?.trim()].filter(Boolean).join(' ')
 
   const pick = async (startDate: string) => {
     if (reply.kind !== 'clarify' || picking) return
@@ -98,14 +101,10 @@ export function LogReplyView({ reply: first, rowsAt }: { reply: LogReply; rowsAt
 
   return (
     <div className="space-y-4">
-      {reply.note && (
+      {reply.note && note && (
         <p className="flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
-          {/* N1: a sentence fixed rules read whole made no model call. */}
-          <span>
-            {reply.kind !== 'refused' && reply.readBy === 'rules' && 'Read by fixed rules, with no AI. '}
-            {reply.note}
-          </span>
+          <span>{note}</span>
         </p>
       )}
       {reply.kind === 'clarify' && (

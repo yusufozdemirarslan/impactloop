@@ -196,7 +196,7 @@ test('the Loopy actions tab while it loads, empty, with a row that needs a look,
     }
   }
   const signal = { id: 'e2e-signal-1', date: '2026-10-26', kind: 'check-in.record', signal: 'undone', field: null }
-  const counts = [{ kind: 'check-in.record', made: 2, saved: 1, undone: 1, cancelled: 1, refused: 0, expired: 0 }]
+  const counts = [{ kind: 'check-in.record', made: 2, open: 0, saved: 1, undone: 1, cancelled: 1, refused: 0, expired: 0 }]
   let body: unknown = { counts: [], signals: [] }
   let release = () => {}
   let held: Promise<void> | null = new Promise<void>((done) => (release = done))

@@ -275,6 +275,8 @@ test.describe('G3: the waiting “Other” entries from one card', () => {
     await two.getByRole('button', { name: `Categorize as ${option.type}`, exact: true }).click()
     const card = turn.getByRole('group', { name: `Categorize as ${option.type}?`, exact: true }).last()
     await expect(card).toBeFocused()
+    // X8: the entry keeps its own name, so the card shows it alone, never as "Not set -> name".
+    await expect(card.locator('dt:text-is("Name") + dd')).toHaveText(second.otherName ?? 'Unnamed entry')
     await expect(card.getByText(categorizeText(second.otherName ?? 'Unnamed entry', option.type, second.loggedDuringUse), { exact: true })).toBeVisible()
     // One at a time: no entry shows while the card waits for its Confirm.
     await expect(turn.getByRole('group', { name: /^Other entry on / })).toHaveCount(0)

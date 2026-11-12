@@ -185,7 +185,9 @@ test.describe('P4: links for a plain request to go somewhere', () => {
     await box.fill('Show the engagement trend for Team C')
     await box.press('Enter')
     await expect.poll(() => model.length).toBe(1)
-    await expect(widget(page).getByRole('region', { name: 'Conversation', exact: true }).getByRole('link', { name: /^Open Team/ })).toHaveCount(2)
+    // No Go turn for it; the paused panel links the team it names, by the same rules (X12), beside the first turn's two.
+    await expect(widget(page).getByRole('region', { name: 'Conversation', exact: true }).getByText(GO_TEXT.intro, { exact: true })).toHaveCount(1)
+    await expect(widget(page).getByRole('region', { name: 'Conversation', exact: true }).getByRole('link', { name: /^Open Team/ })).toHaveCount(4)
     // "Ask Loopy instead" sends the request itself to Ask.
     await widget(page).getByRole('button', { name: GO_TEXT.ask, exact: true }).click()
     await expect.poll(() => model.length).toBe(2)

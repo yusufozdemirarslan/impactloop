@@ -91,7 +91,7 @@ export function Briefing({
   const card = tap.action
   const empty = !!d && !d.replaced && !d.results.length && !d.due.length && !d.summary && !d.kickoff && !d.moved.length && !d.reminders?.length && !card
   return (
-    <section ref={ref} aria-labelledby={`${id}-title`} className={chat ? undefined : 'mb-8'}>
+    <section ref={ref} aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className={chat ? 'mb-1 font-sans text-xs font-semibold text-muted' : 'mb-2 font-serif text-xl font-semibold leading-tight text-ink'}>
         {heading}
       </h2>

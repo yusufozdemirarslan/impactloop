@@ -30,6 +30,7 @@ const ENDED: Partial<Record<ActionStatus, string>> = {
   undone: 'Undone.',
   failed: 'This change was not saved.',
   unknown: 'This change may have saved. Open the record to check.',
+  reset: 'Reset demo data removed this change.',
 }
 const endedText = (status: ActionStatus, message: string | null) => message ?? ENDED[status] ?? 'This card expired.'
 
@@ -171,6 +172,9 @@ function Rows({ rows, datePhrase, paragraphs = false }: { rows: ActionPreview['r
                     <span className="font-semibold">{r.after}</span>
                   </span>
                 </>
+              ) : r.before === r.after ? (
+                // A value the change leaves as it is, shown for context (X8).
+                <span className="wrap-anywhere">{r.after}</span>
               ) : (
                 <>
                   {r.before ?? 'Not set'}
@@ -324,7 +328,8 @@ export function ProposalCard({
 
   useEffect(() => {
     // Once, as the card first arrives: drawn again in the other layout, it was announced already.
-    if (initial.status === 'pending' && !seen) setAnnounced(`Card ready: ${question} ${title}. Confirm or cancel it.`)
+    // The card's own first button names the step: a log's Save, a correction's Save correction (X10).
+    if (initial.status === 'pending' && !seen) setAnnounced(`Card ready: ${question} ${title}. ${log ? 'Save' : confirmLabel} or cancel it.`)
     if (takeFocus) moveFocus(group.current)
   }, [])
 
@@ -371,15 +376,21 @@ export function ProposalCard({
       next = { ...action, status: found.step.ended, preview: fresh ? { ...action.preview, rows: fresh } : action.preview }
     } else if (what === 'undo' && body.code === 'ACTION_UNKNOWN') {
       next = { ...action, status: 'unknown', canUndo: false }
-    } else if (what === 'undo' && body.code === 'ACTION_EXPIRED') {
+    } else if (what === 'undo' && body.code === 'ACTION_RESET') {
+      // The change is gone with the reset: the card says so in place of its receipt, and nothing is left to act on.
+      next = { ...action, status: 'reset', canUndo: false }
+      setMessage(null)
+      setSaved(null)
+    } else if (what === 'undo' && (body.code === 'ACTION_EXPIRED' || body.code === 'ACTION_UNDO_CLOSED')) {
+      // A quarter add closed Loopy's Undo: the same one would be refused again.
       next = { ...action, canUndo: false }
     }
     if (next !== action) {
       setAction(next)
       onSettled?.(next)
     }
-    focusNext.current = 'alert'
-    setRefusal(found)
+    focusNext.current = body.code === 'ACTION_RESET' ? 'end' : 'alert'
+    if (body.code !== 'ACTION_RESET') setRefusal(found)
     // The record moved, or may have: rows and pages follow it.
     if (e instanceof ApiError && (e.status === 409 || e.status === 410 || body.code === 'ACTION_UNKNOWN')) dataChanged()
   }
@@ -599,7 +610,8 @@ export function ProposalCard({
         </Button>
       )}
       {log && onMore && (action.status === 'done' || action.status === 'undone') && <SameForAnotherTeam action={action} onMore={onMore} />}
-      {decided && onDismiss && (
+      {/* I5: while reviewers pause Loopy's actions, another answer would be refused too; the alert links the page instead. */}
+      {decided && onDismiss && !paused && (
         <Button variant="secondary" size="sm" className={`mt-3 ${TARGET}`} onClick={() => onDismiss(false)} aria-label={`Choose an answer again: ${title}`}>
           Choose an answer again
         </Button>

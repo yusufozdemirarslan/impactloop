@@ -18,6 +18,10 @@ const STEPS: Record<string, NextStep> = {
   ACTION_REFUSED: { text: 'Open the record to see it as it is now.', action: 'open', ended: 'failed' },
   ACTION_NOT_LATEST: { text: 'Undo the newest change to this record first.', action: null },
   ACTION_NO_UNDO: { text: 'Change it on its own page.', action: 'open' },
+  // An Undo after a quarter add: the change stands, so its own page is where to change it (the server names the kind's).
+  ACTION_UNDO_CLOSED: { text: 'Change it on its own page.', action: 'open' },
+  // An Undo after Reset demo data: the change is gone, so the card says so in place of its receipt.
+  ACTION_RESET: { text: 'Nothing more to do on this card.', action: null, ended: 'reset' },
   ACTION_ALREADY_DECIDED: { text: 'Nothing more to do on this card.', action: null },
   ACTION_RUNNING: { text: 'Wait a moment, then try again.', action: 'retry' },
   ACTION_FAILED: { text: 'Try again.', action: 'again', ended: 'failed' },
@@ -38,8 +42,10 @@ export interface Refusal {
   record?: string
 }
 
-/** The server's sentence with the step taken out, where the sentence already ends with it. */
-const said = (message: string, step: NextStep) => message.replace(step.text, '').trim() || message
+/** A page's own way on after a record changed meanwhile, which a step that links to the record already says. */
+const RELOAD = /\s*Reload the page to see [^.]* as it is now\.$/
+/** The server's sentence with the step taken out, where the sentence already ends with it, or with a page's reload when the step links instead. */
+const said = (message: string, step: NextStep) => (step.action === 'open' ? message.replace(RELOAD, '') : message).replace(step.text, '').trim() || message
 
 /** `role`: the role this tab is in, which is the role its open cards were made in. */
 export function refusalOf(e: unknown, role: Role): Refusal {

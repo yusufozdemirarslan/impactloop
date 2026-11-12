@@ -228,7 +228,8 @@ describe('categorizing a waiting "Other" entry from one card (G3)', () => {
       question: 'Categorize as Recognition routine?',
       form: '/menu?entry=IL-0995',
       rows: [
-        { label: 'Name', before: null, after: 'Weekly team huddle' },
+        // X8: the entry keeps its name, so the row reads the same on both sides.
+        { label: 'Name', before: 'Weekly team huddle', after: 'Weekly team huddle' },
         { label: 'Category', before: 'Waiting to be categorized', after: 'Recognition routine' },
         { label: 'Description', before: null, after: option.description },
         { label: 'Done means', before: null, after: option.definitionOfDone },

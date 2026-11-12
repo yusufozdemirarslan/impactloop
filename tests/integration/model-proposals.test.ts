@@ -301,7 +301,10 @@ describe('F3: an action turn stays out of the answer store', () => {
     const calls = llm.calls.length
     const words = 'Log weekly one-on-ones for Team C starting Monday'
     const r = await manager.post('/api/ask', { question: words })
-    expect(r.json).toMatchObject({ answerType: 'general', explanation: PROPOSE_TEXT.logging, restatement: 'Log request for Team C', question: words })
+    expect(r.json).toMatchObject({ answerType: 'general', mode: 'log', explanation: PROPOSE_TEXT.logging, restatement: 'Log request for Team C', question: words })
+    // X7: reopened, it keeps the mode that gives it the logging button and the Log form, and only the summary.
+    const reopened = (await manager.get(`/api/ask/history?conversationId=${r.json.conversationId}`)).json.turns.at(-1)
+    expect(reopened).toMatchObject({ mode: 'log', question: 'Log request for Team C', restatement: 'Log request for Team C' })
     const again = await manager.post('/api/ask', { question: words })
     expect(again.json.fromCache).toBe(false)
     const c = await hrbp()
@@ -318,7 +321,7 @@ describe('F3: an action turn stays out of the answer store', () => {
     const [calls, made] = [llm.calls.length, await app.db.pendingAction.count()]
     const words = "Team G's routine was done as planned the last two times, partly the time before"
     const r = await manager.post('/api/ask', { question: words })
-    expect(r.json).toMatchObject({ answerType: 'general', explanation: PROPOSE_TEXT.checkIns, restatement: 'Change request for Team G', question: words })
+    expect(r.json).toMatchObject({ answerType: 'general', mode: 'checkins', explanation: PROPOSE_TEXT.checkIns, restatement: 'Change request for Team G', question: words })
     expect([llm.calls.length, await app.db.pendingAction.count()]).toEqual([calls, made])
     expect((await app.db.agentQuery.findUniqueOrThrow({ where: { id: r.json.id } })).question).toBe('Change request for Team G')
     expect(await app.db.agentQuery.count({ where: { OR: [{ question: { contains: 'time before' } }, { answer: { contains: 'time before' } }] } })).toBe(0)

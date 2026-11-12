@@ -234,6 +234,11 @@ export interface AnswerDto {
   checkIns?: { interventionId: string; teamId: string; ids: number[]; placed?: { row: CheckInRowDto; action: PendingActionDto }[] }
   /** E3: the rules' dates for planned starts, from plan_dates, each line built by code. */
   timeline?: AnswerTimeline
+  /**
+   * Q3a, A3: a request to log, or to catch up on check-ins, typed as a question: its reply offers Loopy's logging mode and
+   * the page, and no rating, as it answers nothing (X7).
+   */
+  mode?: 'log' | 'checkins'
 }
 
 /** E3: one row per team and start ("If Team G starts Monday, November 2, 2026"), and the Log form with the plan (D48). */
@@ -581,8 +586,11 @@ export interface DataGuideDto {
   reports: { id: number; kind: string; passed: boolean; createdAt: string; summary: Record<string, unknown> }[]
 }
 
-/** A change Loopy offered and what became of it (contract section A). Expired and the two-minute unknown are derived on read. */
-export type ActionStatus = 'pending' | 'running' | 'done' | 'failed' | 'unknown' | 'cancelled' | 'expired' | 'undoing' | 'undone'
+/**
+ * A change Loopy offered and what became of it (contract section A). Expired, the two-minute unknown and reset (a change
+ * saved before the last Reset demo data, which took it away) are derived on read.
+ */
+export type ActionStatus = 'pending' | 'running' | 'done' | 'failed' | 'unknown' | 'cancelled' | 'expired' | 'undoing' | 'undone' | 'reset'
 export interface ActionPreview {
   title: string
   /** The question the card asks, which names its group (F18). */
@@ -659,7 +667,7 @@ export interface PendingActionDto {
  * saved cards that may have been wrong, worded about the card: no names, no person or team, no check-in answer as a row.
  */
 export interface ActionReviewDto {
-  counts: { kind: ActionKindId; made: number; saved: number; undone: number; cancelled: number; refused: number; expired: number }[]
+  counts: { kind: ActionKindId; made: number; open: number; saved: number; undone: number; cancelled: number; refused: number; expired: number }[]
   /**
    * On today's app date. `told`: cancelled and sent to reviewers (I6). `undone`: saved, then undone the same day.
    * `corrected`: `field`, which Loopy read from the words, corrected since the save (before the next quarter).

@@ -282,8 +282,10 @@ test('a removal the rules refuse says why and opens the entry, never the Log for
   for (const { error } of refusals) {
     await card.getByRole('button', { name: 'Remove this log: Workload rebalancing for Team G', exact: true }).click()
     await card.getByRole('button', { name: `Remove ${id}`, exact: true }).click()
-    const refusal = card.getByRole('alert').filter({ hasText: error })
+    // X6: a page's "Reload the page ..." goes, as the refusal's link already opens the entry as it is now.
+    const refusal = card.getByRole('alert').filter({ hasText: error.replace(' Reload the page to see it as it is now.', '') })
     await expect(refusal).toBeFocused()
+    await expect(refusal).not.toContainText('Reload the page')
     // Its one link opens the entry.
     await expect(refusal.getByRole('link')).toHaveCount(1)
     await expect(refusal.getByRole('link', { name: `Open ${id}`, exact: true })).toHaveAttribute('href', `/interventions/${id}`)

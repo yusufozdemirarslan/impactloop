@@ -256,7 +256,9 @@ test.describe('C6, N1 and N3 (a): what closes, typed check-ins, and what Loopy c
     expect(reply.row).not.toBeNull()
     const turn = newest(page)
     await expect(turn.getByText(capabilities.starters[0], { exact: true })).toBeVisible()
-    await expect(turn.getByText('Read by fixed rules, with no AI. Your description was not stored.', { exact: true })).toBeVisible()
+    // X5: a starter's tap described nothing, so its note says only how it was read.
+    await expect(turn.getByText('Read by fixed rules, with no AI.', { exact: true })).toBeVisible()
+    await expect(turn.getByText(/Your description was not stored/)).toHaveCount(0)
     const rowName = `Record the check-in due ${formatDate(reply.row!.dueDate)} for ${reply.row!.intervention.typeLabel}, ${reply.row!.intervention.teamName}`
     const answers = turn.getByRole('group', { name: rowName, exact: true })
     await expect(answers).toBeVisible()

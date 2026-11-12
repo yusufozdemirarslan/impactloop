@@ -996,31 +996,39 @@ describe('a reset or a new quarter (the epoch)', () => {
     expect((await me.post(`/api/ask/actions/${doneId}/confirm`)).status).toBe(200)
     return { pendingId, doneId }
   }
-  async function expectVoid({ pendingId, doneId }: { pendingId: string; doneId: string }) {
+  /** X1: a reset took the done card's change away, so it reads as reset, never saved; after a quarter add it stands, with no Undo. */
+  async function expectVoid({ pendingId, doneId }: { pendingId: string; doneId: string }, after: 'reset' | 'quarter') {
     const cards = (await me.get('/api/ask/actions')).json.actions as { id: string; status: string; canUndo: boolean }[]
     expect(cards.find((c) => c.id === pendingId)?.status).toBe('expired')
-    expect(cards.find((c) => c.id === doneId)).toMatchObject({ status: 'done', canUndo: false })
+    expect(cards.find((c) => c.id === doneId)).toMatchObject({ status: after === 'reset' ? 'reset' : 'done', canUndo: false })
     const confirmed = await me.post(`/api/ask/actions/${pendingId}/confirm`)
     expect(confirmed.status).toBe(410)
     expect(confirmed.json.code).toBe('ACTION_EXPIRED')
     expect((await me.post(`/api/ask/actions/${pendingId}/cancel`)).status).toBe(410)
     const undone = await me.post(`/api/ask/actions/${doneId}/undo`)
     expect(undone.status).toBe(410)
-    expect(undone.json.code).toBe('ACTION_EXPIRED')
+    expect(undone.json).toEqual(
+      after === 'reset'
+        ? { error: ACTION_TEXT.reset, code: 'ACTION_RESET' }
+        : { error: ACTION_TEXT.undoClosed, code: 'ACTION_UNDO_CLOSED', nextStep: ACTIONS.get('check-in.record')!.nextStep },
+    )
     expect((await cardRow(pendingId)).status).toBe('pending')
     expect(await cardRow(doneId)).toMatchObject({ status: 'done', undoneAt: null })
   }
 
-  it('a reset voids pending cards and takes Undo away', async () => {
+  it('a reset voids pending cards, and a done card reads as removed by the reset with no Undo', async () => {
     const cards = await pendingAndDone()
     expect((await admin.post('/api/admin/reset', { confirm: 'RESET' })).status).toBe(200)
-    await expectVoid(cards)
+    await expectVoid(cards, 'reset')
+    // A quarter added after the reset leaves the card reset: its change is gone either way.
+    expect((await admin.post('/api/admin/quarters/next')).status).toBe(200)
+    expect(((await me.get('/api/ask/actions')).json.actions as { id: string; status: string }[]).find((c) => c.id === cards.doneId)?.status).toBe('reset')
   })
 
-  it('a new quarter voids pending cards and takes Undo away', async () => {
+  it('a new quarter voids pending cards and takes Undo away from a done card, which stands', async () => {
     const cards = await pendingAndDone()
     expect((await admin.post('/api/admin/quarters/next')).status).toBe(200)
-    await expectVoid(cards)
+    await expectVoid(cards, 'quarter')
   })
 
   const appState = () => second.db.appState.findUniqueOrThrow({ where: { id: 1 } })

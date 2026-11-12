@@ -1,7 +1,7 @@
 // P4: a plain request to go somewhere is answered by fixed rules with links, and nothing else is: every question the
 // evaluations ask still reaches the model, so FR-04's routing stays as measured.
 import { describe, expect, it } from 'vitest'
-import { BAR_TEXT, barEntry, barLinks, entryAsked, GO_TEXT, recognize } from '../../src/lib/commands'
+import { BAR_TEXT, barEntry, barLinks, entriesNamed, entryAsked, GO_TEXT, namedLinks, recognize } from '../../src/lib/commands'
 import { TEAMS } from '../../server/data/org'
 import { BANNED_PHRASES } from '../../shared/domain'
 import { evalQuestions } from '../helpers/eval-questions'
@@ -93,10 +93,29 @@ describe('the command bar’s reading (P4 phase 2)', () => {
     expect([barEntry('il-1050'), barEntry('go to IL-1050'), barEntry('Team C'), barEntry('IL-10')]).toEqual(['IL-1050', 'IL-1050', null, null])
   })
 
-  it('offers nothing outside the role’s screens, scope or own entries, and nothing for words it cannot read whole', () => {
-    for (const text of ['', ' ', 'Team D', 'Team CC', 'IL-9999', 'IL-1001', 'Leadership summary', 'menu', 'open open Team C', 'show Team C', 'Team C?', 'the best team', 'Team C’s turnover'])
+  it('offers nothing outside the role’s screens, scope or own entries, and nothing for words that name no page', () => {
+    for (const text of ['', ' ', 'Team D', 'Team CC', 'IL-9999', 'IL-1001', 'Leadership summary', 'menu', 'the best team', 'stop IL-1001', 'show Team D', 'logs of Team D'])
       expect(bar(text), text).toEqual([])
     expect(bar('menu', 'hrbp')).toEqual([{ text: 'Open Menu', to: '/menu' }])
     expect(barLinks('IL-1050', 'manager', SAM)).toEqual([])
+  })
+
+  it('reads past a verb it does not know: the pages the words name, and the Log page for "log ..." (X14)', () => {
+    for (const text of ['open open Team C', 'show Team C', 'Team C?', 'Team C’s turnover']) expect(bar(text), text).toEqual(go('open Team C'))
+    expect(bar('stop IL-1050')).toEqual([{ text: 'Open IL-1050', to: '/interventions/IL-1050' }])
+    expect(barEntry('stop IL-1050')).toBe('IL-1050')
+    expect(bar('log coaching for team c')).toEqual([{ text: 'Open Log intervention', to: '/log' }, ...go('open Team C')!])
+    // Each page once, in the order named; a leader, who logs nothing, gets no Log page.
+    expect(bar('Team G and team g and IL-1050', 'hrbp')).toEqual([...go('open Team G', 'hrbp')!, { text: 'Open IL-1050', to: '/interventions/IL-1050' }])
+    expect(barLinks('log coaching', 'leader', [])).toEqual([])
+  })
+})
+
+describe('the pages a question names (X12)', () => {
+  it('links the teams and own entries a refused question names, and nothing else', () => {
+    expect(namedLinks('Did adding weekly one-on-ones reduce turnover on Team C?', 'manager', SAM, ENTRIES)).toEqual(go('open Team C'))
+    expect(namedLinks('Is IL-1050 working, and IL-1001?', 'manager', SAM, ENTRIES)).toEqual([{ text: 'Open IL-1050', to: '/interventions/IL-1050' }])
+    expect(namedLinks('Which team is best?', 'manager', SAM, ENTRIES)).toEqual([])
+    expect(entriesNamed('il-1050 and IL-1042, not IL-10')).toEqual(['IL-1050', 'IL-1042'])
   })
 })

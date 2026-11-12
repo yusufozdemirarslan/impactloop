@@ -96,15 +96,24 @@ for (const [size, viewport] of Object.entries(SIZES))
       await expect(bar(page)).toHaveCount(0)
       await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
 
-      // Only what Sam may open: another team, an entry not in his list, a screen his role lacks, and a question give none.
+      // Only what Sam may open: another team, an entry not in his list, a screen his role lacks, and a question that names
+      // none of his pages give none.
       await page.keyboard.press(KEY)
-      for (const words of ['Team D', 'IL-9999', 'Leadership summary', 'Show the engagement trend for Team C']) {
+      for (const words of ['Team D', 'IL-9999', 'Leadership summary', 'Show the engagement trend for Team D']) {
         await retype(page, words)
         await expect(bar(page).getByText(BAR_TEXT.none, { exact: true }), words).toBeVisible()
         await expect(bar(page).getByRole('option')).toHaveCount(0)
         await expect(box(page)).toHaveAttribute('aria-expanded', 'false')
       }
       await axe(page, `the bar with no match, ${size}`, 'dialog')
+      // X14: words with a verb the bar does not read still offer the pages they name, and "log ..." the Log page.
+      await retype(page, 'Show the engagement trend for Team C')
+      await expect(choice(page, 'Open Team results for Team C')).toBeVisible()
+      await retype(page, 'stop IL-1050')
+      await expect(choice(page, 'Open IL-1050')).toBeVisible()
+      await retype(page, 'log coaching for team c')
+      await expect(bar(page).getByRole('option').first()).toHaveAccessibleName('Open Log intervention')
+      await expect(choice(page, 'Open Team C’s interventions')).toBeVisible()
       // An entry in his own list.
       await retype(page, 'IL-1050')
       await expect(choice(page, 'Open IL-1050')).toHaveAttribute('aria-selected', 'true')

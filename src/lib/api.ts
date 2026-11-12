@@ -57,6 +57,9 @@ async function readJson<T>(res: Response, path: string): Promise<T> {
   }
   if (!res.ok) {
     onRefused(res.status, path)
+    // I5: reviewers paused Loopy's actions since this page loaded, so its metadata and Loopy's lists load again and stop
+    // offering what every server would refuse (X3).
+    if (json.code === 'ACTION_PAUSED') dataChanged()
     throw new ApiError(res.status, typeof json.error === 'string' ? json.error : 'Something went wrong. Try again.', json)
   }
   return json as T

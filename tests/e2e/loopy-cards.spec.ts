@@ -810,13 +810,19 @@ test('an administrator’s Reset demo data restores the data, and a manager’s 
   await expect(pendingCard.getByRole('alert')).toContainText('This card expired.')
   await expect(pendingCard.getByRole('button', { name: /^Confirm: / })).toHaveCount(0)
   expect((await dueRows(page)).some((r) => r.intervention.id === other.intervention.id && r.dueDate === other.dueDate)).toBe(true)
-  // The done card's Undo goes: refused as expired if it is still shown when pressed.
+  // X1: the done card's change went with the reset. Its Undo, still shown, says so in place of the receipt, and goes.
   const doneCard = cardOf(page).first()
   const undoButton = doneCard.getByRole('button', { name: /^Undo: / })
-  if (await undoButton.isVisible()) {
-    await undoButton.click()
-    await expect(doneCard.getByRole('alert')).toContainText('This card expired.')
-  }
+  await expect(undoButton).toBeVisible()
+  await undoButton.click()
+  const ended = doneCard.getByText('Reset demo data removed this change.', { exact: true })
+  await expect(ended).toBeVisible()
+  await expect(ended.locator('xpath=ancestor-or-self::p[1]')).toBeFocused()
+  await expect(doneCard.getByText(RECEIPT)).toHaveCount(0)
+  await expect(doneCard.getByRole('alert')).toHaveCount(0)
   await expect(undoButton).toHaveCount(0)
   expect(await isOpen(page, row.id)).toBe(true)
+  // What I changed through Loopy no longer lists it as saved: this session's cards are the reset one and the expired one.
+  const listed = ((await (await page.request.get('/api/ask/actions')).json()).actions as PendingActionDto[]).map((a) => a.status).sort()
+  expect(listed).toEqual(['expired', 'reset'])
 })

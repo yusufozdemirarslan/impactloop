@@ -10,7 +10,7 @@ import { SUMMARY_NOTE } from '../../server/agent/actions'
 import { LlmError } from '../../server/agent/llm'
 import { ACTION_TEXT } from '../../server/agent/pending'
 import { readSummaryFacts } from '../../server/analysis/reports'
-import { templateWording } from '../../server/routes/summaries'
+import { templateWording, WORDING_TEXT } from '../../server/routes/summaries'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 import { defaultScript, FakeLlm, reply } from '../helpers/fake-llm'
 
@@ -226,6 +226,8 @@ describe('one-tap summary request (G5)', () => {
     const calls = wordingCalls()
     const done = await c.hrbp.post(`/api/ask/actions/${action.id}/confirm`)
     expect(done.status, JSON.stringify(done.json)).toBe(200)
+    // Drafted with AI, as the card said: the receipt adds nothing (X11).
+    expect(done.json.message).toBeNull()
     expect(wordingCalls()).toBe(calls + 1)
     expect((await aiCount('ai-minute', 'hrbp')).hits).toBe(minute.hits + 1)
     expect((await aiCount('ai-day', 'hrbp')).hits).toBe(day.hits + 1)
@@ -266,7 +268,10 @@ describe('one-tap summary request (G5)', () => {
     await app.db.rateLimit.upsert({ where: { key: minute.key }, update: { hits: 20 }, create: { key: minute.key, hits: 20, resetAt: new Date(Date.now() + 60_000) } })
     try {
       const calls = wordingCalls()
-      expect((await c.hrbp.post(`/api/ask/actions/${(await card()).id}/confirm`)).status).toBe(200)
+      const limited = await c.hrbp.post(`/api/ask/actions/${(await card()).id}/confirm`)
+      expect(limited.status).toBe(200)
+      // X11: the receipt says the draft has the rule-based wording, as the card said the AI drafts it.
+      expect(limited.json.message).toBe(WORDING_TEXT.ruleBased)
       expect(wordingCalls()).toBe(calls)
       const made = (await drafts()).at(-1)!
       expect(JSON.parse(made.wording)).toEqual(templateWording(readSummaryFacts(made.facts)))
@@ -277,7 +282,11 @@ describe('one-tap summary request (G5)', () => {
     wordingFails = true
     try {
       const calls = wordingCalls()
-      expect((await c.hrbp.post(`/api/ask/actions/${(await card()).id}/confirm`)).status).toBe(200)
+      const failed = await c.hrbp.post(`/api/ask/actions/${(await card()).id}/confirm`)
+      expect(failed.status).toBe(200)
+      expect(failed.json.message).toBe(WORDING_TEXT.ruleBased)
+      // The page's own request says nothing new: it shows the wording itself.
+      expect((await c.hrbp.post('/api/summaries', { quarterId: '2026Q4' })).json.message).toBeUndefined()
       expect(wordingCalls()).toBeGreaterThan(calls)
       const made = (await drafts()).at(-1)!
       expect(JSON.parse(made.wording)).toEqual(templateWording(readSummaryFacts(made.facts)))

@@ -2,6 +2,7 @@
 // no-store AI fill (FR-02), code checks what comes back against the asker's words and the Log form's own rules, reads the
 // start date on the app's clock, and stores a card that only Confirm saves. The sentence is kept nowhere.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { NOT_STORED_NOTE } from '../../shared/actions'
 import { FILL_PAUSED } from '../../shared/ai'
 import { formatLongDate } from '../../shared/dates'
 import { BANNED_PHRASES, MENU_TYPES, NAME_REFUSALS, REVIEW_QUESTIONS } from '../../shared/domain'
@@ -65,6 +66,21 @@ async function tablesHolding(needle: string) {
   expect(tables.length).toBeGreaterThan(25)
   return hits
 }
+
+describe('a logging request that makes no card (X4)', () => {
+  it('says only that the words were not stored, and never links the Log form to a team outside the asker’s scope', async () => {
+    fill = { type: 'Coaching', team_ids: ['A'] }
+    const before = await cards()
+    const r = await send(manager, 'Log coaching for Team A starting today')
+    expect(r.status, r.text).toBe(403)
+    expect(r.json).toMatchObject({ error: 'Team A is outside your scope.', form: '/log?type=Coaching&focus=Q06&outcome=csat', note: NOT_STORED_NOTE })
+    // With a team in scope beside it, that one stays in the link.
+    fill = { type: 'Coaching', team_ids: ['A', 'G'] }
+    const two = await send(manager, 'Log coaching for Team A and Team G starting today')
+    expect(two.json.form, two.text).not.toMatch(/team=A/)
+    expect(await cards()).toBe(before)
+  })
+})
 
 describe('a logging request', () => {
   it('becomes a card from the fill, checked by code, with every default labeled, each field’s source and the Log form one tap away', async () => {
@@ -204,7 +220,7 @@ describe('a logging request', () => {
       fill = { ...WORKLOAD, check_in_weeks: weeks }
       const r = await send(manager, text)
       expect(r.status, text).toBe(400)
-      expect(r.json).toMatchObject({ error: 'Check-ins are every 2 to 8 weeks.', form: '/log?team=G&type=Workload+rebalancing&focus=Q03&outcome=turnover', note: FILL_NOTE })
+      expect(r.json).toMatchObject({ error: 'Check-ins are every 2 to 8 weeks.', form: '/log?team=G&type=Workload+rebalancing&focus=Q03&outcome=turnover', note: NOT_STORED_NOTE })
     }
     expect(await cards()).toBe(before)
   })
@@ -228,7 +244,7 @@ describe('a logging request', () => {
     const before = await cards()
     const unread = await send(manager, 'Team G starts workload rebalancing after the holidays.')
     expect(unread.status).toBe(400)
-    expect(unread.json).toEqual({ error: LOG_REQUEST_TEXT.startUnread, form: '/log?team=G&type=Workload+rebalancing&focus=Q03&outcome=turnover', formState: { owner: 'Manager', checkInWeeks: 4 }, note: FILL_NOTE })
+    expect(unread.json).toEqual({ error: LOG_REQUEST_TEXT.startUnread, form: '/log?team=G&type=Workload+rebalancing&focus=Q03&outcome=turnover', formState: { owner: 'Manager', checkInWeeks: 4 }, note: NOT_STORED_NOTE })
     expect(await cards()).toBe(before)
     fill = { ...WORKLOAD, team_ids: ['C'], owner: 'Team member' }
     const plain = await send(manager, 'Team C begins workload rebalancing, owned by the team.')
@@ -264,7 +280,7 @@ describe('a logging request', () => {
     fill = { type: 'Coaching', team_ids: ['C', 'G'] }
     const two = await send(manager, 'Coaching for Team C and Team G from tomorrow.')
     expect(two.status).toBe(400)
-    expect(two.json).toMatchObject({ error: 'Log one team at a time.', form: '/log?team=C&team=G&type=Coaching&focus=Q06&outcome=csat', note: FILL_NOTE })
+    expect(two.json).toMatchObject({ error: 'Log one team at a time.', form: '/log?team=C&team=G&type=Coaching&focus=Q06&outcome=csat', note: NOT_STORED_NOTE })
     expect(await cards()).toBe(before)
     // An HR business partner may log both at once.
     expect((await send(hrbp, 'Coaching for Team C and Team G from tomorrow.')).status).toBe(201)
@@ -339,7 +355,7 @@ describe('a logging card confirmed', () => {
     // The same plan again is the save's own duplicate refusal, with the entry to open and no card.
     const twice = await send(manager, 'Team G starts a recognition routine from Wednesday.')
     expect(twice.status).toBe(409)
-    expect(twice.json).toMatchObject({ code: 'DUPLICATE', interventionId: id, note: FILL_NOTE })
+    expect(twice.json).toMatchObject({ code: 'DUPLICATE', interventionId: id, note: NOT_STORED_NOTE })
 
     const undone = await manager.post(`/api/ask/actions/${r.json.action.id}/undo`)
     expect(undone.status, undone.text).toBe(200)
@@ -632,7 +648,7 @@ describe('a team set named in the sentence (F14, B4 sentence path)', () => {
     const before = await cards()
     const many = await send(hrbp, 'Coaching for every customer service team I cover from November 13.')
     expect(many.status).toBe(400)
-    expect(many.json).toMatchObject({ error: TEAM_SET_TEXT.tooMany(36), note: FILL_NOTE })
+    expect(many.json).toMatchObject({ error: TEAM_SET_TEXT.tooMany(36), note: NOT_STORED_NOTE })
     const mine = await send(manager, 'Coaching for every team I cover from November 13.')
     expect(mine.status).toBe(400)
     expect(mine.json.error).toBe('Log one team at a time.')
@@ -750,7 +766,7 @@ describe('several interventions in one message (B2)', () => {
     fill = [{ type: 'Coaching', team_ids: ['G'] }, { type: 'Recognition routine', team_ids: ['C'] }]
     const r = await send(hrbp, 'Team C starts coaching and Team G a recognition routine from November 16, as agreed.')
     expect(r.status).toBe(400)
-    expect(r.json).toMatchObject({ error: LOG_REQUEST_TEXT.setAndSeveral, note: FILL_NOTE })
+    expect(r.json).toMatchObject({ error: LOG_REQUEST_TEXT.setAndSeveral, note: NOT_STORED_NOTE })
     expect(await cards()).toBe(before)
   })
 

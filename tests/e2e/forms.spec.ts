@@ -556,10 +556,14 @@ test('a wording save sends the wording it opened with, and a stale tab stays ref
   // A second press, as the sentence invites: it must not take the colleague's words as what this person read.
   await reloaded
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))))
+  // The second refusal loads the list again too: its route above must finish before the page closes, or its read of the
+  // fetched response fails as disposed.
+  const reloadedAgain = page.waitForResponse((r) => r.url().endsWith('/api/summaries') && r.request().method() === 'GET')
   await page.getByRole('button', { name: 'Save wording' }).click()
   await expect.poll(() => sent.length).toBe(2)
   expect(sent[1].from.intro).toBe(opened)
   expect(sent[1].from.intro).not.toBe(colleague)
+  await reloadedAgain
 })
 
 test('an approval sends the wording it shows (I1)', async ({ page }) => {

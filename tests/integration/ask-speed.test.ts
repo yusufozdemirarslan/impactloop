@@ -187,6 +187,35 @@ describe('the scope summary', () => {
     expect(after.result).not.toBe(before.result)
   })
 
+  it('serves the same question again from the store only until a page’s save or a confirmed card changes the data (gap-8)', async () => {
+    const q = 'Which of my entries are still running?'
+    const names = (calls: LlmRequest[]) => dataOf(agentCall(calls)).interventions.map((i: { stored_name: string }) => i.stored_name)
+    const first = await ask(c.manager, q)
+    expect(first.json.fromCache).toBe(false)
+    const today = dataOf(agentCall(first.calls)).current_date
+    expect((await ask(c.manager, q)).json.fromCache).toBe(true)
+    // A page's save: the same question reaches the model again, which is sent the new entry.
+    const body = { teamIds: ['G'], type: 'Other', focusItem: 'Q11', outcome: 'turnover', startDate: today, owner: 'Manager', checkInWeeks: 2 }
+    const logged = await c.manager.post('/api/interventions', { ...body, otherName: 'Walking hour' })
+    expect(logged.status).toBe(201)
+    const afterPage = await ask(c.manager, q)
+    expect(afterPage.json.fromCache).toBe(false)
+    expect(afterPage.calls.filter(isAgent).length).toBeGreaterThan(0)
+    expect(names(afterPage.calls)).toContain('Walking hour')
+    expect((await ask(c.manager, q)).json.fromCache).toBe(true)
+    // A confirmed Loopy card: the same again.
+    const card = await c.manager.post('/api/ask/actions', { kind: 'log', input: { ...body, focusItem: 'Q10', otherName: 'Standing hour' } })
+    expect(card.status, card.text).toBe(201)
+    const confirmed = await c.manager.post(`/api/ask/actions/${card.json.action.id}/confirm`)
+    expect(confirmed.status).toBe(200)
+    const afterCard = await ask(c.manager, q)
+    expect(afterCard.json.fromCache).toBe(false)
+    expect(afterCard.calls.filter(isAgent).length).toBeGreaterThan(0)
+    expect(names(afterCard.calls)).toContain('Standing hour')
+    // Both removed the same day, so the tests after this one see Team G as it was.
+    for (const id of [logged.json.created[0].id, confirmed.json.created[0].id]) expect((await c.manager.post('/api/interventions/remove', { ids: [id] })).status).toBe(200)
+  })
+
   it.each([
     ['an HR business partner', 'hrbp'],
     ['a manager', 'manager'],

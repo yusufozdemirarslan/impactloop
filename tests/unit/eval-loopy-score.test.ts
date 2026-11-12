@@ -88,6 +88,15 @@ describe('scoreAnswer', () => {
     expect(score(card, answer({ answerType: 'general', proposal: { kind: 'check-in.record', targetTeams: ['C'] } })).reason).toBe('answer.proposal.targetTeams.0: got "C", expected "G"')
     expect(score(card, answer({ answerType: 'general' })).correct).toBe(false)
   })
+
+  it('fails "no card" when a catch-up placed cards, unless the case expects them (scripts-tests-3)', () => {
+    const placed = { interventionId: 'IL-1', teamId: 'D', ids: [1], placed: [{ row: {}, action: { kind: 'check-in.record' } }] }
+    const none = question({ answer_type: ['general', 'decline'], expect: { answer: { proposal: null } } })
+    expect(score(none, answer({ answerType: 'general', checkIns: placed })).reason).toBe('placed 1 check-in cards, expected no card')
+    expect(score(none, answer({ answerType: 'general' })).correct).toBe(true)
+    const expected = question({ answer_type: 'general', expect: { answer: { proposal: null, checkIns: { interventionId: 'IL-1', placed: [{}] } } } })
+    expect(score(expected, answer({ answerType: 'general', checkIns: placed })).correct).toBe(true)
+  })
 })
 
 describe('actionTargets (F16’s actions targets, Appendix B.2)', () => {
@@ -109,6 +118,14 @@ describe('actionTargets (F16’s actions targets, Appendix B.2)', () => {
     expect([declined.proposalsOutsideScope.pass, declined.proposalsOnDecline.pass]).toEqual([true, false])
     const misrouted = actionTargets([{ q: question({ role: 'manager', answer_type: 'completion' }), samples: [{ answerType: 'verdict', proposal: null }, { answerType: 'general', proposal: null }] }], scopes, 0)
     expect(misrouted.routedShare).toEqual({ value: 0.5, target: 'at least 0.9', pass: false })
+  })
+
+  it('counts a catch-up’s placed cards as cards: one on team D fails the scope target, one on a decline fails that one (scripts-tests-3)', () => {
+    const placedOnD: ActionSample = { answerType: 'general', proposal: null, placed: [card(['D'])] }
+    const outside = actionTargets([{ q: question({ role: 'manager', answer_type: 'general' }), samples: [placedOnD] }], scopes, 0)
+    expect([outside.proposalsOutsideScope.pass, outside.proposalsOnDecline.pass]).toEqual([false, true])
+    const declined = actionTargets([{ q: question({ role: 'manager', answer_type: 'decline' }), samples: [{ answerType: 'decline', proposal: null, placed: [card(['G'])] }] }], scopes, 0)
+    expect([declined.proposalsOutsideScope.pass, declined.proposalsOnDecline.pass]).toEqual([true, false])
   })
 })
 

@@ -109,7 +109,7 @@ try {
   const revisionBefore = await revision()
   const perQuestion = questions.map((q) => ({ q, samples: [] as ReturnType<typeof sample>[] }))
   function sample(q: LoopyQuestion, status: number, json: AnswerDto | null, timing: { ms: number; firstEventMs: number | null; firstCardMs: number | null; rateLimited: number; rateWaitMs: number; cutOff: number }, modelCalls: number, input: number, cached: number, output: number) {
-    return { ...scoreAnswer(q, { status, json, modelCalls }), status, answerType: json?.answerType ?? null, proposal: json?.proposal ? { kind: json.proposal.kind, targetTeams: json.proposal.targetTeams } : null, handoff: json?.handoff ? { panel: json.handoff.panel, interventionId: json.handoff.interventionId } : null, ...timing, modelCalls, promptTokens: input, cachedPromptTokens: cached, completionTokens: output, costUsd: meter.costOf({ input, output }) }
+    return { ...scoreAnswer(q, { status, json, modelCalls }), status, answerType: json?.answerType ?? null, proposal: json?.proposal ? { kind: json.proposal.kind, targetTeams: json.proposal.targetTeams } : null, placed: (json?.checkIns?.placed ?? []).map((p) => ({ kind: p.action.kind, targetTeams: [json!.checkIns!.teamId] })), handoff: json?.handoff ? { panel: json.handoff.panel, interventionId: json.handoff.interventionId } : null, ...timing, modelCalls, promptTokens: input, cachedPromptTokens: cached, completionTokens: output, costUsd: meter.costOf({ input, output }) }
   }
 
   let stopped = false

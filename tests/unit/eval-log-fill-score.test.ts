@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { fieldAccuracy, scoreCase, scoreLogRequest, type LogRequestCase } from '../../scripts/eval-log-fill-score'
+import { copyMadeAt } from '../../scripts/test-databases'
 import { logRequestFields, type LogFill } from '../../server/agent/logFill'
 import { addDays } from '../../shared/dates'
 import { OUTCOME_IDS, OWNERS } from '../../shared/domain'
@@ -110,5 +111,13 @@ describe('data/eval/log-requests.json', () => {
       const want = c.expect.start
       expect(dates, c.id).toEqual(want === 'unread' ? [] : [want!].flat().map((d) => addDays(set.appDate, d as number)))
     }
+  })
+})
+
+describe('the run’s database copy', () => {
+  it('is named so that a later integration run drops it when a stopped run leaves it behind (scripts-tests-2)', () => {
+    const name = readFileSync('scripts/eval-log-fill.ts', 'utf8').match(/copyName: `(impactloop_[a-z_]+)\$\{stamp\}`/)?.[1]
+    expect(name).toBe('impactloop_eval_log_fill_')
+    expect(copyMadeAt(`${name}1762819200000`)).toBe(1762819200000)
   })
 })

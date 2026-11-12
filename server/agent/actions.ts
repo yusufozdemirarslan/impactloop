@@ -80,6 +80,8 @@ export interface Gate {
   words: string
   ids: string[]
   teams: string[]
+  /** The teams the words name themselves, never through an IL id: the only ones a decline may name back (agent-2). */
+  said?: string[]
   /**
    * Where the ids and teams came from when the words name none (S7a): the record on the asker's screen, resolved by code
    * (P2), or a clarifying question's choice the asker tapped (A4). Neither adds words, so neither can ask for a change.
@@ -93,7 +95,8 @@ export function yourWords(engine: Engine, question: string, scopeTeams: Set<stri
   const words = names.reduce((t, n) => t.replace(new RegExp(`(?<!\\w)${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\w)`, 'gi'), ' '), question)
   const ids = idsIn(words).filter((id) => engine.interventions.has(id))
   // A possessive ("Team G's") names the team, as N1's reader takes it (readCheckIn).
-  return { words, ids, teams: [...new Set([...teamsSaid(words.replace(/\b(teams?\s+[a-z]{1,2})['’]s\b/gi, '$1')), ...ids.map((id) => engine.interventions.get(id)!.teamId)])] }
+  const said = teamsSaid(words.replace(/\b(teams?\s+[a-z]{1,2})['’]s\b/gi, '$1'))
+  return { words, ids, said, teams: [...new Set([...said, ...ids.map((id) => engine.interventions.get(id)!.teamId)])] }
 }
 
 /**
@@ -130,6 +133,8 @@ export const PROPOSE_TEXT = {
   which: (titles: string[]) => `Which change do you mean: ${titles.join(', or ')}? Ask for one at a time.`,
   /** A question that names only teams outside the asker's scope: code's decline, whatever the model read (FR-04). */
   outsideScope: (teams: string[]) => `${teams.map((t) => `Team ${t}`).join(' and ')} ${teams.length > 1 ? 'are' : 'is'} outside your scope, so Loopy shows no results for ${teams.length > 1 ? 'them' : 'it'}.`,
+  /** The same decline for entries named only by IL id: their teams are never named back (agent-2). */
+  outsideEntry: 'That intervention is outside your scope, so Loopy shows no results for it.',
   /** Q3a: a logging request typed into Ask. */
   logging: 'Loopy logs interventions in its own mode: choose "Log an intervention" in Loopy and describe it there, or open the Log form. What you typed here was not stored.',
   /** A3: a catch-up of check-ins typed into Ask; code places it in that mode, so the AI never chooses which check-ins it is for. */
@@ -690,6 +695,8 @@ export const ACTIONS = new Map<string, ActionKind>([
           const waiting = [...(await s.data.engine()).interventions.values()].filter((iv) => iv.type === 'Other' && !iv.playbookCategory && iv.otherName && scope.has(iv.teamId))
           const iv = await entryNamed(s, gate, args.intervention_id, waiting)
           if (typeof iv === 'string') return { error: iv }
+          // An IL id the asker named outside their scope reads as one not named: the hand-off below runs no validate (agent-1).
+          if (!waiting.some((w) => w.id === iv.id)) return { error: PROPOSE_TEXT.notNamed }
           const option = { name: iv.otherName!, focusItem: iv.focusItem, outcome: iv.outcome }
           // Free text only as the asker typed it (contract section A); quotes and a closing stop are not part of it.
           const own = (v: unknown) => {

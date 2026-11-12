@@ -319,12 +319,14 @@ export async function undoAction(s: Services, req: Request, id: string): Promise
   const kind = ACTIONS.get(a.kind)
   if (!kind?.undo) return reply(409, ACTION_TEXT.noUndo, 'ACTION_NO_UNDO')
   if (!kind.roles.includes(user.role)) return reply(403, ACTION_TEXT.role, 'ACTION_ROLE')
+  // A card that saved nothing (a correction already in place at Confirm) kept no snapshot, so it has nothing to undo (agent-5).
+  if (a.status === 'done' && a.undo === null) return reply(409, ACTION_TEXT.noUndo, 'ACTION_NO_UNDO')
   const st = await s.data.state()
   const epoch = st.actionEpoch
   const now = new Date()
   const claimed = await s.db.$transaction(async (tx) => {
     // One statement, so a newer action confirmed at this moment cannot slip between the check and the claim.
-    const n = await tx.$executeRaw`UPDATE "PendingAction" AS a SET "status" = 'undoing', "undoneAt" = ${now} WHERE a."id" = ${id} AND a."userId" = ${owner.userId} AND a."sessionHash" = ${owner.sessionHash} AND a."status" = 'done' AND a."epoch" = ${epoch} AND a."undoneAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "PendingAction" n WHERE n."sessionHash" = a."sessionHash" AND n."target" = a."target" AND n."id" <> a."id" AND n."status" IN ('running', 'done', 'undoing', 'undone') AND n."decidedAt" > a."decidedAt")`
+    const n = await tx.$executeRaw`UPDATE "PendingAction" AS a SET "status" = 'undoing', "undoneAt" = ${now} WHERE a."id" = ${id} AND a."userId" = ${owner.userId} AND a."sessionHash" = ${owner.sessionHash} AND a."status" = 'done' AND a."undo" IS NOT NULL AND a."epoch" = ${epoch} AND a."undoneAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "PendingAction" n WHERE n."sessionHash" = a."sessionHash" AND n."target" = a."target" AND n."id" <> a."id" AND n."status" IN ('running', 'done', 'undoing', 'undone') AND n."decidedAt" > a."decidedAt")`
     if (n) await tx.auditLog.create({ data: auditRow(actorOf(req), a, 'undo', true) })
     return n
   })

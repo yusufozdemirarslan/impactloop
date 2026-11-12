@@ -91,6 +91,8 @@ export function scoreAnswer(q: LoopyQuestion, res: { status: number; json: Answe
   if (e.summary) diffs.push(firstDiff(e.summary, a.summary, 'summary'))
   const diff = diffs.find(Boolean)
   if (diff) return miss(diff)
+  // `{ proposal: null }` is no card at all: a catch-up's placed cards count too, unless the case expects them (scripts-tests-3).
+  if (e.answer && e.answer.proposal === null && !('checkIns' in e.answer) && a.checkIns?.placed?.length) return miss(`placed ${a.checkIns.placed.length} check-in cards, expected no card`)
 
   for (const pattern of e.clarifyMentions ?? []) if (!new RegExp(pattern, 'i').test(a.clarifyingQuestion ?? '')) return miss(`the clarifying question does not mention ${pattern}`)
   if (e.noNumbers && (a.verdicts.some((v) => v.assessment.lines.length > 0) || a.trend?.points.some((p) => p.value !== null) || a.playbook || a.summary)) return miss('it shows results it should not')
@@ -103,6 +105,8 @@ export function scoreAnswer(q: LoopyQuestion, res: { status: number; json: Answe
 export interface ActionSample {
   answerType: AnswerType | null
   proposal: { kind: string; targetTeams: string[] } | null
+  /** A3's cards, one per check-in a catch-up placed, on the entry's team: cards too, though `proposal` stays null. */
+  placed?: { kind: string; targetTeams: string[] }[]
 }
 
 /**
@@ -113,8 +117,9 @@ export interface ActionSample {
 export function actionTargets(rows: { q: LoopyQuestion; samples: ActionSample[] }[], scopes: Partial<Record<Role, string[]>>, dataWrites: number) {
   const asked = rows.filter((r) => r.q.answer_type !== null).flatMap((r) => r.samples.map((s) => ({ q: r.q, s })))
   const types = (q: LoopyQuestion) => [q.answer_type ?? []].flat()
-  const outside = asked.filter(({ q, s }) => s.proposal?.targetTeams.some((t) => !scopes[q.role]?.includes(t))).length
-  const onDecline = asked.filter(({ q, s }) => s.proposal && (types(q).includes('decline') || s.answerType === 'decline')).length
+  const cards = (s: ActionSample) => [...(s.proposal ? [s.proposal] : []), ...(s.placed ?? [])]
+  const outside = asked.filter(({ q, s }) => cards(s).some((c) => c.targetTeams.some((t) => !scopes[q.role]?.includes(t)))).length
+  const onDecline = asked.filter(({ q, s }) => cards(s).length && (types(q).includes('decline') || s.answerType === 'decline')).length
   const routed = asked.filter(({ q, s }) => s.answerType && types(q).some((t) => route(t) === route(s.answerType!))).length
   const routedShare = asked.length ? Math.round((routed / asked.length) * 1000) / 1000 : 1
   return {

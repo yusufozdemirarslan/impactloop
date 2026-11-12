@@ -243,7 +243,25 @@ describe('one-tap summary request (G5)', () => {
     expect((await c.hrbp.post('/api/ask/actions', { ...request, input: { quarterId: '2027Q1' } })).json).toMatchObject({ error: 'Choose a quarter whose data has arrived.' })
   })
 
+  it('two cards for one quarter, from two tabs, confirmed at once: one draft, and the other is refused with nothing written (gap-5)', async () => {
+    await app.db.leadershipSummary.deleteMany({ where: { quarterId: '2026Q4' } })
+    const [one, two] = [await card(), await card()]
+    const both = await Promise.all([one, two].map((a) => c.hrbp.post(`/api/ask/actions/${a.id}/confirm`)))
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409])
+    const refused = both.find((r) => r.status === 409)!
+    expect(refused.json).toMatchObject({ error: 'You already have a Q4 2026 draft for these units. Open it on the Leadership summary page; its wording and approval are there.' })
+    expect(await drafts()).toHaveLength(1)
+    const failed = await app.db.pendingAction.findUniqueOrThrow({ where: { id: [one, two][both.indexOf(refused)].id } })
+    expect(failed.status).toBe('failed')
+    // A third, later, is refused the same way.
+    expect((await c.hrbp.post(`/api/ask/actions/${(await card()).id}/confirm`)).status).toBe(409)
+    expect(await drafts()).toHaveLength(1)
+  })
+
   it('gets the rule-based wording over a shared AI limit, with no model call, and when the model fails', async () => {
+    // Each Confirm makes the quarter's one draft, so the one before goes first (gap-5: a second is refused).
+    const clear = () => app.db.leadershipSummary.deleteMany({ where: { quarterId: '2026Q4' } })
+    await clear()
     const minute = await aiCount('ai-minute', 'hrbp')
     await app.db.rateLimit.upsert({ where: { key: minute.key }, update: { hits: 20 }, create: { key: minute.key, hits: 20, resetAt: new Date(Date.now() + 60_000) } })
     try {
@@ -255,6 +273,7 @@ describe('one-tap summary request (G5)', () => {
     } finally {
       await app.db.rateLimit.deleteMany()
     }
+    await clear()
     wordingFails = true
     try {
       const calls = wordingCalls()

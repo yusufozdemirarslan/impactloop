@@ -78,6 +78,17 @@ describe('a menu option from a waiting "Other" entry, through Loopy (G7)', () =>
     expect(await app.db.menuOption.count({ where: { type: ENTRY.name } })).toBe(0)
   })
 
+  it('never hands off an entry outside the asker’s scope, though their words name its IL id beside one of theirs (agent-1)', async () => {
+    // The Carrow and Dunmore HR business partner: IL-1068 (Team E) is outside, IL-0938 (Team NN) inside.
+    script = PROPOSE(null, null)
+    const r = await (await app.as(EMAIL.hrbp2)).post('/api/ask', { question: 'Add IL-1068 to the menu, like IL-0938 on Team NN.' })
+    expect(r.status, r.text).toBe(200)
+    expect(r.json.handoff).toBeUndefined()
+    expect(r.json.proposal).toBeUndefined()
+    expect(JSON.stringify(r.json)).not.toMatch(/Peer buddy|"E"|Team E\b/)
+    expect(toolResult('propose_menu_option').error).toBe('Name the team or the IL id the change is for.')
+  })
+
   it('is an HR business partner’s alone: a manager gets no card', async () => {
     // IL-0995, Team G's waiting entry, is in the manager's scope.
     script = CALLS([['propose_menu_option', { intervention_id: 'IL-0995', description: DOES, definition_of_done: DONE }]])

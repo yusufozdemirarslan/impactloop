@@ -8,7 +8,7 @@ import { LlmError } from '../../server/agent/llm'
 import { ACTION_TEXT } from '../../server/agent/pending'
 import { readSummaryFacts } from '../../server/analysis/reports'
 import { templateWording, WORDING_TEXT } from '../../server/routes/summaries'
-import { EMAIL, startApp, type Client } from '../helpers/app'
+import { addAccount, EMAIL, startApp, type Client } from '../helpers/app'
 import { FakeLlm, final, reply, toolCall, type Script } from '../helpers/fake-llm'
 
 type Reworded = (req: Parameters<Script>[0]) => unknown
@@ -285,5 +285,23 @@ describe('S9 review: who sees a wording card, which draft and which parts, and w
     } finally {
       expect((await c.post('/api/auth/role', { role: 'hrbp' })).status).toBe(200)
     }
+  })
+
+  it('an answer from get_summaries is the asker’s own: never served to another HR business partner of the same units (agent-3)', async () => {
+    // A second HR business partner of every site, with the same scope as the demo account, and no summaries of their own.
+    const other = await addAccount(app.db, { name: 'Casey Second', email: 'casey.second@example.com', role: 'hrbp', unitIds: ['ashford', 'bellmont', 'carrow', 'dunmore'] })
+    const question = 'Which leadership summaries do I have?'
+    script = PARALLEL([['get_summaries', {}]], () => ({}))
+    const mine = await (await as()).post('/api/ask', { question })
+    expect(mine.status, mine.text).toBe(200)
+    const calls = llm.calls.length
+    const c = app.client()
+    await c.login(other.email, other.password)
+    const r = await c.post('/api/ask', { question })
+    expect(r.status, r.text).toBe(200)
+    expect(r.json.fromCache).toBe(false)
+    expect(llm.calls.length).toBeGreaterThan(calls)
+    const listed = llm.calls.at(-1)!.messages.find((m) => m.role === 'tool' && !!m.content?.includes('"summaries"'))!
+    expect(JSON.parse(listed.content!).summaries).toEqual([])
   })
 })

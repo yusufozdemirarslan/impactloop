@@ -94,6 +94,8 @@ const snapshotOf = (a: Assessment, quarterId: string) => ({ interventionId: a.in
  * next one, nothing is loaded. Without it, whatever quarter is next is loaded, as the scripts and tests ask.
  */
 export async function addNextQuarter(s: Services, userId: number, dirOverride?: string, expected?: string) {
+  // Read before `next`: a reset or another add since then moves it, and the load below refuses (server-1).
+  const { actionEpoch } = await s.data.state()
   const next = await nextPreparedQuarter(s)
   if (expected !== undefined && next?.id !== expected) return { ok: false as const, status: 409, error: QUARTER_CHANGED }
   if (!next) return { ok: false as const, status: 409, error: 'There is no prepared quarter left to add.' }
@@ -119,7 +121,9 @@ export async function addNextQuarter(s: Services, userId: number, dirOverride?: 
     try {
       await s.db.$transaction(async (tx) => {
         // Waits for a reset in progress (it holds this row), so an add never lands between a reset's delete and its reseed.
-        const [locked] = await tx.$queryRaw<{ dataRevision: number }[]>`SELECT "dataRevision" FROM "AppState" WHERE id = 1 FOR UPDATE`
+        const [locked] = await tx.$queryRaw<{ dataRevision: number; actionEpoch: number }[]>`SELECT "dataRevision", "actionEpoch" FROM "AppState" WHERE id = 1 FOR UPDATE`
+        // A reset or another add since `next` was chosen: it may no longer follow the quarter loaded last (server-1).
+        if (locked.actionEpoch !== actionEpoch) throw new QuarterTaken()
         // The first write decides, never the read above: of two adds of one quarter sent at once, only one finds it not yet
         // loaded; the other waits for it, then finds the quarter loaded and loads nothing (govern-2).
         const claimed = await tx.quarter.updateMany({ where: { id: next.id, loaded: false }, data: { loaded: true, loadedAt } })

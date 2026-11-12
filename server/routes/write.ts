@@ -314,6 +314,7 @@ export async function correctEntries(s: Services, user: AuthUser, ids: string[],
   let undo: CorrectUndo[]
   try {
     undo = await s.db.$transaction(async (tx) => {
+      await s.data.lock(tx)
       const done: CorrectUndo[] = []
       for (const p of changing) {
         const guard = opts.from ?? (from && Object.fromEntries(Object.entries(from).filter(([k]) => k in p.data)))
@@ -412,6 +413,9 @@ export async function undoCorrect(s: Services, user: AuthUser, undos: CorrectUnd
   const changedAt = onAppDate(st.currentDate)
   try {
     await s.db.$transaction(async (tx) => {
+      // First, so a correction that commits while this waits is seen by the check below: a statement waiting on the entry's
+      // row would re-read the row alone, never the change history its subquery reads (server-3).
+      await s.data.lock(tx)
       for (const u of undos) {
         if (!(await tx.intervention.updateMany({ where: { ...u.applied, id: u.id, stoppedDate: null, removedDate: null, changes: { none: { id: { gt: u.lastChange } } } }, data: u.restore })).count) throw new AlreadyStopped(CHANGE_BACK_TEXT.changed)
         if (u.schedule) {
@@ -454,6 +458,7 @@ export async function stopIntervention(s: Services, user: AuthUser, id: string, 
   if (opts.dryRun) return planned({ stoppedDate: iv.stoppedDate }, { stoppedDate: date })
   try {
     await s.db.$transaction(async (tx) => {
+      await s.data.lock(tx)
       // Only a running intervention whose start (perhaps corrected since the read above) is not after the stop date.
       if (!(await tx.intervention.updateMany({ where: { id: iv.id, stoppedDate: null, removedDate: null, startDate: { lte: date } }, data: { stoppedDate: date } })).count) throw new AlreadyStopped()
       // Kept on the stop's own row with its real time, so an undo today restores exactly these (H4).
@@ -529,14 +534,15 @@ export async function undoStop(s: Services, user: AuthUser, id: string, opts: Wr
   }
   try {
     await s.db.$transaction(async (tx) => {
+      // A log takes this lock before its duplicate check, and an approval holds it until it commits, so neither lands unseen
+      // between this read and the commit: whichever comes second sees the other. So does a quarter add or a reset: one
+      // since the checks above moved the epoch (and the app's date), and the stop is no longer today's. Taken first, as
+      // every write takes it (server-2).
+      const [now] = await tx.$queryRaw<{ currentDate: string; actionEpoch: number }[]>`SELECT "currentDate", "actionEpoch" FROM "AppState" WHERE id = 1 FOR UPDATE`
+      if (now.actionEpoch !== st.actionEpoch) throw new Blocked(no(STOP_UNDO_TEXT.notToday(now.currentDate)))
       // Only while it is stopped on that date and the stop is still its latest stop step, so two undos sent at once act once;
       // a later step of another kind (a category) leaves it open, as the dry run does.
       if (!(await tx.intervention.updateMany({ where: { id: iv.id, stoppedDate: iv.stoppedDate, removedDate: null, changes: { none: { field: 'stoppedDate', id: { gt: last.id } } } }, data: { stoppedDate: null } })).count) throw new AlreadyStopped()
-      // A log takes this lock before its duplicate check, and an approval holds it until it commits, so neither lands unseen
-      // between this read and the commit: whichever comes second sees the other. So does a quarter add or a reset: one
-      // since the checks above moved the epoch (and the app's date), and the stop is no longer today's.
-      const [now] = await tx.$queryRaw<{ currentDate: string; actionEpoch: number }[]>`SELECT "currentDate", "actionEpoch" FROM "AppState" WHERE id = 1 FOR UPDATE`
-      if (now.actionEpoch !== st.actionEpoch) throw new Blocked(no(STOP_UNDO_TEXT.notToday(now.currentDate)))
       const blocked = await since(tx)
       if (blocked) throw new Blocked(blocked)
       await tx.checkIn.createMany({ data: kept.rows.map((c) => ({ interventionId: iv.id, number: c.number, dueDate: c.dueDate })) })
@@ -585,6 +591,7 @@ export async function categorizeIntervention(s: Services, user: AuthUser, id: st
   // stack: the later one is refused, and Undo always has its own step to take back. The change is saved in the same
   // transaction, and its id is what Undo names (UX-11).
   const changeId = await s.db.$transaction(async (tx) => {
+    await s.data.lock(tx)
     const { count } = await tx.intervention.updateMany({ where: { id: iv.id, playbookCategory: from, removedDate: null }, data: { playbookCategory: menu.type } })
     if (!count) return null
     const change = await tx.interventionChange.create({ data: { interventionId: iv.id, changedById: user.id, kind: 'categorize', field: 'playbookCategory', oldValue: from, newValue: menu.type, affectsAssessment: false, changedAt: onAppDate(st.currentDate) } })
@@ -619,6 +626,7 @@ export async function categorizeUndo(s: Services, user: AuthUser, id: string, in
   if (opts.dryRun) return planned({ playbookCategory: current }, { playbookCategory: previous })
   const st = await s.data.state()
   const changed = await s.db.$transaction(async (tx) => {
+    await s.data.lock(tx)
     // Only while the entry still has the category being undone and that change is still the latest, so two undos sent
     // at once take back one step, and a change undone and made again since it was read is never taken back (UX-11).
     const { count } = await tx.intervention.updateMany({ where: { id: iv.id, playbookCategory: current, removedDate: null, changes: { none: { field: 'playbookCategory', id: { gt: last.id } } } }, data: { playbookCategory: previous } })
@@ -660,6 +668,7 @@ export async function recordCheckIn(s: Services, user: AuthUser, id: number, inp
   // Only while the check-in is still open, so of two answers sent at once (two tabs, a resent request) one is recorded.
   const open = { OR: [{ recordedDate: null }, { recordedDate: { gt: st.currentDate } }] }
   const recorded = await s.db.$transaction(async (tx) => {
+    await s.data.lock(tx)
     const { count } = await tx.checkIn.updateMany({ where: { id, ...open, intervention: { removedDate: null } }, data: { recordedDate: st.currentDate, response, recordedById: user.id } })
     if (!count) return false
     await s.data.bump(tx, opts.epoch)
@@ -691,6 +700,7 @@ export async function undoCheckIn(s: Services, user: AuthUser, id: number, opts:
   if (raw && engine.endDate(raw) <= st.currentDate) return refuse(409, 'Check-ins ended with the final verdict.')
   if (opts.dryRun) return planned({ recordedDate: c.recordedDate, response: c.response, recordedById: c.recordedById }, { recordedDate: null, response: null, recordedById: null })
   const undone = await s.db.$transaction(async (tx) => {
+    await s.data.lock(tx)
     // Only while the check-in still holds the answer being undone, so two undos sent at once take back one answer,
     // and a late one never clears a different answer. A confirmed Loopy action names the answer and recorder it wrote (`from`).
     const { count } = await tx.checkIn.updateMany({ where: { id, recordedDate: st.currentDate, intervention: { removedDate: null }, ...(opts.from ?? { response: c.response, recordedById: { not: null } }) }, data: { recordedDate: null, response: null, recordedById: null } })
@@ -721,6 +731,7 @@ export async function addMenuOption(s: Services, user: AuthUser, input: unknown,
   // playbook lists every menu type, so Ask's stored playbook answers (keyed by the data revision) are out of date.
   const m = await s.db
     .$transaction(async (tx) => {
+      await s.data.lock(tx)
       const added = await tx.menuOption.create({ data: { ...parsed.data, status: 'Active', sortOrder: (max._max.sortOrder ?? 0) + 1, updatedById: user.id } })
       await s.data.bump(tx, opts.epoch)
       return added
@@ -754,6 +765,7 @@ export async function editMenuOption(s: Services, user: AuthUser, id: number, in
   // while each field still holds what the screen showed, so an edit from a stale tab never overwrites one saved
   // meanwhile, in another tab or by someone else (B08, as categorizing does, UX-11).
   const saved = await s.db.$transaction(async (tx) => {
+    await s.data.lock(tx)
     const { count } = await tx.menuOption.updateMany({ where: { ...(opts.from ?? from), id }, data: { ...rest, updatedById: user.id } })
     if (!count) return false
     await s.data.bump(tx, opts.epoch)
@@ -881,7 +893,8 @@ export async function removeLoggedIntervention(s: Services, user: AuthUser, inpu
   for (const iv of entries) for (const userId of (await s.teamAudience(iv.teamId)).filter((id) => id !== user.id)) notices.push({ userId, kind: 'logged' satisfies NoticeKind, text: `${label(iv)}, logged for Team ${iv.teamId} on ${formatDate(today)}, was removed.`, link: null, createdAt: onAppDate(today) })
   try {
     await s.db.$transaction(async (tx) => {
-      // The entries' rows first: a correction or category holding them commits before any check below, each a later
+      await s.data.lock(tx)
+      // The entries' rows next: a correction or category holding them commits before any check below, each a later
       // statement that sees its change row (a waiting update would recheck the row alone, not its changes).
       await tx.$queryRaw`SELECT id FROM "Intervention" WHERE id = ANY(${ids}) ORDER BY id FOR UPDATE`
       // The open check-ins next: the delete waits for a recording in flight and then skips it, so the check below,

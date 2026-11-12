@@ -7,7 +7,9 @@ import { BANNED_PHRASES, OWNERS } from '../../shared/domain'
 import { loadAuthUser, type AuthUser } from '../../server/auth'
 import type { Db } from '../../server/db'
 import { editSummary, requestSummary } from '../../server/routes/summaries'
-import { addMenuOption, categorizeIntervention, categorizeUndo, correctIntervention, editMenuOption, logIntervention, recordCheckIn, stopIntervention, undoCheckIn } from '../../server/routes/write'
+import { addMenuOption, categorizeIntervention, categorizeUndo, correctEntries, correctIntervention, editMenuOption, logIntervention, recordCheckIn, removeLoggedIntervention, stopIntervention, undoCheckIn, undoCorrect, undoStop } from '../../server/routes/write'
+import { EpochMoved } from '../../server/services/data'
+import { reminderCandidates, resendReminders } from '../../server/services/reminders'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 import { FakeLlm } from '../helpers/fake-llm'
 
@@ -16,6 +18,7 @@ let hrbp: AuthUser
 let client: Client
 let today: string
 let team: string
+let team2: string
 let failBump = false
 const llm = new FakeLlm()
 
@@ -39,7 +42,7 @@ beforeAll(async () => {
   hrbp = (await loadAuthUser(app.db, account.id, 'hrbp'))!
   client = await app.as(EMAIL.hrbp)
   today = (await app.services.data.state()).currentDate
-  team = [...(await app.services.scope(hrbp)).teamIds].sort()[0]
+  ;[team, team2] = [...(await app.services.scope(hrbp)).teamIds].sort()
 })
 afterAll(async () => app?.close())
 
@@ -92,6 +95,8 @@ interface Case {
   /** Read outside any transaction, so it is true only once the write has committed. */
   written(c: any): Promise<boolean>
   undo?(c: any): unknown
+  /** False for a service only a confirmed card's Undo calls, which plans nothing first. */
+  dryRun?: false
 }
 
 const CASES: Case[] = [
@@ -192,9 +197,54 @@ const CASES: Case[] = [
     written: async (c) => (JSON.parse((await summaryRow(c.id)).wording) as Record<string, string>).closing === NEW_CLOSING,
     undo: (c) => ({ id: c.id, input: { wording: c.wording }, from: { wording: JSON.stringify(c.next.wording) } }),
   },
+  // gap-6: the services added with Loopy's cards.
+  {
+    name: 'undoStop',
+    prepare: async () => {
+      const id = await logged()
+      expect((await stopIntervention(s(), hrbp, id, {})).ok).toBe(true)
+      return { id }
+    },
+    call: (c, opts) => undoStop(s(), hrbp, c.id, opts),
+    before: () => ({ stoppedDate: today }),
+    written: async (c) => (await entry(c.id)).stoppedDate === null,
+  },
+  {
+    name: 'removeLoggedIntervention',
+    prepare: async () => ({ id: await logged() }),
+    call: (c, opts) => removeLoggedIntervention(s(), hrbp, { ids: [c.id] }, opts),
+    before: () => ({ removedDate: null }),
+    written: async (c) => (await entry(c.id)).removedDate === today,
+  },
+  {
+    name: 'correctEntries over two entries of one log',
+    prepare: async () => {
+      const r: any = await logIntervention(s(), hrbp, logBody({ teamIds: [team, team2] }))
+      expect(r.status).toBe(201)
+      return { ids: r.body.created.map((x: { id: string }) => x.id) as string[] }
+    },
+    call: (c, opts) => correctEntries(s(), hrbp, c.ids, { checkInWeeks: 3 }, opts),
+    before: () => ({ checkInWeeks: 2 }),
+    written: async (c) => (await Promise.all(c.ids.map((id: string) => entry(id)))).every((e) => e.checkInWeeks === 3),
+    undo: (c) => c.ids.map((id: string) => expect.objectContaining({ id, appDate: today, restore: { checkInWeeks: 2 }, applied: { checkInWeeks: 3 } })),
+  },
+  {
+    name: 'undoCorrect',
+    prepare: async () => {
+      const id = await logged()
+      let undos: unknown = null
+      expect((await correctEntries(s(), hrbp, [id], { checkInWeeks: 3 }, { committed: async (u) => void (undos = u) })).ok).toBe(true)
+      return { id, undos }
+    },
+    call: (c, opts) => undoCorrect(s(), hrbp, c.undos, opts),
+    before: () => ({}),
+    written: async (c) => (await entry(c.id)).checkInWeeks === 2,
+    dryRun: false,
+  },
 ]
 
 describe.each(CASES)('$name', (t) => {
+  if (t.dryRun !== false)
   it('dry run: writes nothing, and returns the values as they stand', async () => {
     const c = await t.prepare()
     const committed = vi.fn(async () => {})
@@ -230,6 +280,47 @@ describe.each(CASES)('$name', (t) => {
     failBump = false
     expect(committed).not.toHaveBeenCalled()
     expect(await t.written(c)).toBe(false)
+  })
+})
+
+describe('resendReminders (gap-6): notices only, so no revision; a reset or an add since the claim sends nothing', () => {
+  const sent = () => app.db.notification.count({ where: { kind: 'reminder' } })
+  const input = async () => {
+    const ids = (await reminderCandidates(s(), hrbp, [])).ids
+    expect(ids.length).toBeGreaterThan(0)
+    return { interventionIds: [ids[0]] }
+  }
+
+  it('dry run: writes nothing', async () => {
+    const committed = vi.fn(async () => {})
+    const was = await everything()
+    const r: any = await resendReminders(s(), hrbp, await input(), { dryRun: true, committed })
+    expect(r).toMatchObject({ ok: true, status: 200, body: null })
+    expect(committed).not.toHaveBeenCalled()
+    expect(await everything()).toBe(was)
+  })
+
+  it('a claim from before a reset or an add: throws under the lock, sends nothing, and committed never fires', async () => {
+    const committed = vi.fn(async () => {})
+    const { actionEpoch } = await app.db.appState.findUniqueOrThrow({ where: { id: 1 } })
+    const before = await sent()
+    await expect(resendReminders(s(), hrbp, await input(), { epoch: actionEpoch - 1, committed })).rejects.toBeInstanceOf(EpochMoved)
+    expect(committed).not.toHaveBeenCalled()
+    expect(await sent()).toBe(before)
+  })
+
+  it('committed: fires once, after the notices are in and before the audit row; the revision stays', async () => {
+    const auditsBefore = await app.db.auditLog.count()
+    const revisionBefore = await revision()
+    const before = await sent()
+    const seen: { sent: number; audits: number }[] = []
+    const r = await resendReminders(s(), hrbp, await input(), { committed: async () => void seen.push({ sent: await sent(), audits: await app.db.auditLog.count() }) })
+    expect(r.ok).toBe(true)
+    expect(seen).toHaveLength(1)
+    expect(seen[0].sent).toBeGreaterThan(before)
+    expect(seen[0].audits).toBe(auditsBefore)
+    expect(await revision()).toBe(revisionBefore)
+    expect(await app.db.auditLog.count()).toBeGreaterThan(auditsBefore)
   })
 })
 

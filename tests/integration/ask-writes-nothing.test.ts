@@ -41,14 +41,14 @@ const REPORT = 'Team G did the recognition routine as planned the last time, so 
 const S11_TOOLS = ['open_scene', 'propose_check_ins', 'plan_dates']
 
 const called: string[] = []
-/** Every row written to the database, counted the moment the tools have run. */
-let written: number | null = null
+/** What a write would change, read the moment the tools have run. */
+let written: Awaited<ReturnType<typeof live>> | null = null
 /** What each tool returned, by name. */
 const results = new Map<string, { error?: string }>()
 const llm = new FakeLlm(async (req) => {
   if (req.jsonSchema) return reply([], JSON.stringify({ pass: true, issues: [] }))
   if (req.messages.some((m) => m.role === 'tool')) {
-    written = await rows()
+    written = await live()
     for (const [i, m] of req.messages.filter((x) => x.role === 'tool').entries()) results.set(TOOLS[i].function.name, JSON.parse(m.content!))
     return reply([toolCall('final_answer', final({ answer_type: 'verdict', explanation: 'It coincided with a change. Next step: Continue.', intervention_ids: ['IL-1042'], team_ids: ['C'] }))])
   }
@@ -75,7 +75,10 @@ const snapshot = () =>
     app.db.menuOption.findMany({ orderBy: { id: 'asc' } }),
     app.db.leadershipSummary.findMany({ orderBy: { id: 'asc' } }),
   ])
-const rows = async () => (await Promise.all([app.db.pendingAction.count(), app.db.agentQuery.count(), app.db.auditLog.count(), app.db.notification.count()])).reduce((a, b) => a + b, 0)
+/** The app's state row (data revision, epoch, modes) and every other row an Ask turn could touch, whole, not counted (scripts-tests-4). */
+const appState = () => app.db.appState.findUniqueOrThrow({ where: { id: 1 } })
+const live = () =>
+  Promise.all([appState(), app.db.pendingAction.findMany({ orderBy: { id: 'asc' } }), app.db.notification.findMany({ orderBy: { id: 'asc' } }), app.db.agentQuery.findMany({ orderBy: { id: 'asc' } }), app.db.auditLog.findMany({ orderBy: { id: 'asc' } })])
 
 describe('Ask writes nothing (F16)', () => {
   for (const who of ['hrbp', 'manager'] as const)
@@ -89,7 +92,8 @@ describe('Ask writes nothing (F16)', () => {
         written = null
         results.clear()
         const before = await snapshot()
-        const count = await rows()
+        const state = await appState()
+        const count = await live()
         const spy = vi.spyOn(Math, 'random').mockReturnValue(0.99)
         try {
           expect((await clients[who].post('/api/ask', { question })).status).toBe(200)
@@ -98,7 +102,9 @@ describe('Ask writes nothing (F16)', () => {
         }
         expect(called).toEqual(TOOLS.map((t) => t.function.name))
         if (question === REPORT) for (const name of S11_TOOLS) expect(results.get(name), name).not.toHaveProperty('error')
-        expect(written).toBe(count)
+        expect(written).toEqual(count)
         expect(await snapshot()).toEqual(before)
+        // A stored card or turn comes after the checks; the data revision, the epoch and the modes never move.
+        expect(await appState()).toEqual(state)
       })
 })

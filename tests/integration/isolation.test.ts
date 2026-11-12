@@ -35,6 +35,7 @@ const script: Script = (req, call) => {
         toolCall('get_metric_trend', { team_id: 'QQ', metric: 'absenteeism', granularity: 'quarter' }),
         toolCall('get_metric_trend', { team_id: 'qq', metric: 'absenteeism', granularity: 'week' }),
         toolCall('get_leadership_summary', { quarter: null }),
+        toolCall('get_summaries', {}),
       ])
     // A model that tries to put another team's intervention into the answer anyway.
     return reply([toolCall('final_answer', final({ answer_type: 'verdict', explanation: 'The pilot coincided with lower absenteeism.', intervention_ids: ['IL-1060'], team_ids: ['QQ'] }))])
@@ -230,7 +231,9 @@ describe('FR-17 role-based views: a manager of Teams C and G sees only those tea
     for (const x of of('compute_impact')) expect(x).toEqual({ error: expect.any(String) })
     for (const x of of('get_metric_trend')) expect(x).toEqual({ error: expect.any(String) })
     expect(of('get_leadership_summary')[0]).toEqual({ error: expect.any(String) })
-    const shared = JSON.stringify(results.filter((x) => x.name !== 'final_answer'))
+    // A manager reads no leadership summaries, so not their list either (gap-1).
+    expect(of('get_summaries')[0]).toEqual({ error: expect.any(String) })
+    const shared =JSON.stringify(results.filter((x) => x.name !== 'final_answer'))
     expect(shared).not.toMatch(/IL-1060|IL-0984|Flexible hours|Team QQ|Team D\b|"QQ"|"D"/)
     // The final answer named IL-1060 and Team QQ, so it is withheld with a reason and sent to review.
     expect(r.json.checkStatus).toBe('withheld')

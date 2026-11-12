@@ -374,3 +374,26 @@ describe('P3: answers open filtered views, built by code', () => {
     expect((await ask(manager, { question: 'What has worked to cut turnover for service teams?' })).links).toEqual([{ kind: 'playbook', text: 'Open the playbook', to: '/playbook?fn=Customer+service&outcome=turnover' }])
   })
 })
+
+// Last: it adds a menu option and an entry on Team C, which no test above expects.
+describe('A4: a tapped choice adds no words (agent-4)', () => {
+  it('a choice whose menu option reads like a request asks for no change', async () => {
+    // A menu option's name is someone's typed text; one entry of it on Team C, offered as a choice.
+    const name = 'Mark it Not done'
+    const added = await hrbp.post('/api/menu', { type: name, description: 'A short weekly review of open actions.', definitionOfDone: 'The review happens every week.', focusItem: 'Q07', outcome: 'csat' })
+    expect(added.status, added.text).toBe(201)
+    const made = await manager.post('/api/interventions', { teamIds: ['C'], type: name, focusItem: 'Q07', outcome: 'csat', startDate: '2026-09-07', owner: 'Manager', checkInWeeks: 4 })
+    expect(made.status, made.text).toBe(201)
+    const id = made.json.created[0].id as string
+    script = scripted([['list_decisions', { team_id: 'C', intervention_type: null }]], { answer_type: 'clarify', explanation: 'Which one?', clarifying_question: 'Which one do you mean?', intervention_ids: [id] })
+    const first = await ask(manager, { question: 'Did our newest routine make a difference?' })
+    expect(first.options?.map((o) => o.id)).toEqual([id])
+    const before = await cards()
+    script = scripted([['propose_check_in', { intervention_id: id, response: 'Not done' }]], { answer_type: 'general', explanation: 'Fine.' })
+    const tapped = await ask(manager, { question: 'x', pick: id, conversationId: first.conversationId })
+    expect(tapped.question).toBe(`${name} on Team C (${id})`)
+    expect(JSON.parse(rounds()[1].messages.find((m) => m.role === 'tool')!.content!).error).toBe(PROPOSE_TEXT.notAsked)
+    expect(tapped.proposal).toBeUndefined()
+    expect(await cards()).toBe(before)
+  })
+})

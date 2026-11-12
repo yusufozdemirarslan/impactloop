@@ -188,9 +188,10 @@ describe('H4: undoing a stop saved today', () => {
     await stop(manager, id)
     const before = await app.db.appState.findUniqueOrThrow({ where: { id: 1 } })
     const next = addDays(TODAY, 91)
-    // A quarter add commits as the undo starts its write: the app's date and the epoch move, as addNextQuarter moves them.
+    // A quarter add commits once the undo has read the stop: the app's date and the epoch move, as addNextQuarter moves them.
+    // Its write's transaction takes the lock an add takes first, so the add can no longer land inside it (server-2).
     afterRead = async (model, operation, args) => {
-      if (model !== 'Intervention' || operation !== 'updateMany' || args?.where?.id !== id || args?.data?.stoppedDate !== null) return
+      if (model !== 'InterventionChange' || operation !== 'findFirst' || args?.where?.interventionId !== id) return
       afterRead = null
       await app.db.appState.update({ where: { id: 1 }, data: { currentDate: next, actionEpoch: { increment: 1 }, dataRevision: { increment: 1 } } })
     }
@@ -269,9 +270,10 @@ describe('H4: undoing a stop saved today', () => {
     // One the stop removes that can be answered now: due within two weeks.
     const due = before.find((c) => c.dueDate > '2026-10-01' && c.dueDate <= addDays(TODAY, 14))!
     const row = await app.db.checkIn.findFirstOrThrow({ where: { interventionId: id, number: due.number } })
-    // The answer lands between the stop's read of the open check-ins and its delete.
+    // The answer lands once the stop has read the entry, just before its write. (Every write's transaction now takes the
+    // AppState lock first, so the answer can no longer land inside the stop's, between its read and its delete: server-2.)
     afterRead = async (model, operation, args) => {
-      if (model !== 'CheckIn' || operation !== 'findMany' || args?.where?.interventionId !== id || args?.where?.recordedDate !== null) return
+      if (model !== 'Intervention' || operation !== 'findUnique' || args?.where?.id !== id) return
       afterRead = null
       expect((await manager.post(`/api/check-ins/${row.id}`, { response: 'Done as planned' })).status).toBe(200)
     }
@@ -397,6 +399,22 @@ describe('H2: a correction by sentence', () => {
     expect((await manager.post(`/api/check-ins/${planned.id}`, { response: 'Partly done' })).status).toBe(200)
     expect(await act(manager, recorded.actionId, 'undo')).toMatchObject({ status: 409, json: { error: CHANGE_BACK_TEXT.recorded } })
     expect((await entry(recorded.id)).checkInWeeks).toBe(2)
+  })
+
+  it('Change it back sent while a correction of another field is being saved waits for it, then is refused (server-3)', async () => {
+    const c = await corrected()
+    let back: Promise<{ status: number; json: any }> | null = null
+    // The Correct panel's owner change holds its row; Change it back is sent then, and the panel's save commits a second later.
+    afterRead = async (model, operation, args) => {
+      if (model !== 'Intervention' || operation !== 'updateMany' || args?.where?.id !== c.id || args?.data?.owner !== 'Team member') return
+      afterRead = null
+      back = act(manager, c.actionId, 'undo')
+      await new Promise((r) => setTimeout(r, 1000))
+    }
+    expect((await manager.patch(`/api/interventions/${c.id}`, { owner: 'Team member' })).status).toBe(200)
+    expect(afterRead).toBeNull()
+    expect(await back!).toMatchObject({ status: 409, json: { error: CHANGE_BACK_TEXT.changed, code: 'ACTION_CHANGED' } })
+    expect(await entry(c.id)).toMatchObject({ checkInWeeks: 2, owner: 'Team member' })
   })
 
   it('Change it back never deletes an answer recorded while it runs', async () => {

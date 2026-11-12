@@ -30,11 +30,11 @@ export const testCopyName = (now = Date.now()) => `impactloop_test_${now}_${rand
 
 /**
  * When a copy of the template was made, read from its name: an integration test's (impactloop_test_<ms>_<hex>), an
- * evaluation's (impactloop_eval_<ms>, impactloop_eval_loopy_<ms>) or a benchmark's (impactloop_benchmark_<ms>). Null for
+ * evaluation's (impactloop_eval_<ms>, impactloop_eval_loopy_<ms>, impactloop_eval_log_fill_<ms>) or a benchmark's (impactloop_benchmark_<ms>). Null for
  * every other database, the template itself included.
  */
 export function copyMadeAt(name: string) {
-  const m = /^impactloop_(?:test_(\d{13})_[0-9a-f]{8}|(?:eval|eval_loopy|benchmark)_(\d{13}))$/.exec(name)
+  const m = /^impactloop_(?:test_(\d{13})_[0-9a-f]{8}|(?:eval|eval_loopy|eval_log_fill|benchmark)_(\d{13}))$/.exec(name)
   return m ? Number(m[1] ?? m[2]) : null
 }
 

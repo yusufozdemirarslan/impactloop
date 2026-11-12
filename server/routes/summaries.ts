@@ -272,7 +272,7 @@ async function loadVisible(s: Services, id: number, user: AuthUser) {
 }
 
 /** `useAi` false gives the rule-based wording, as whenever the AI is not used; a dry run never calls the model. */
-export async function requestSummary(s: Services, user: AuthUser, input: unknown, useAi: boolean, opts: WriteOpts<null> = {}) {
+export async function requestSummary(s: Services, user: AuthUser, input: unknown, useAi: boolean, opts: WriteOpts<null> = {}, once = false) {
   const st = await s.data.state()
   if (st.pauseVerdicts) return refuse(409, 'Reviewers have paused verdicts, so new leadership summaries wait until they resume.')
   // No quarter means the latest; one that is sent but is not a quarter id is refused, never taken as the latest (api-8).
@@ -285,13 +285,21 @@ export async function requestSummary(s: Services, user: AuthUser, input: unknown
   const engine = await s.data.engineAsOf(quarterId)
   const facts = summaryFacts(engine, scope.unitIds, quarterId, await s.menuTypes())
   if (opts.dryRun) return planned({}, { quarterId, units: facts.units })
+  // `once` (a Loopy card, G5): the asker's draft of this quarter for these units already there is opened, never made twice,
+  // as two tabs' cards for one quarter would (gap-5). Checked again under the lock, where two Confirms meet.
+  const exists = () => refuse(409, WORDING_TEXT.draftExists(q.label))
+  if (once && (await draftFor(s, user, quarterId)) !== null) return exists()
   const wording = useAi ? await draftWording(s, facts) : templateWording(facts)
+  const units = [...facts.units].sort().join('\n')
   // Requested and approved on the app's clock, as the sheet shows both dates beside the app's date (UX-04).
   const x = await s.db.$transaction(async (tx) => {
+    await s.data.lock(tx)
+    if (once && (await tx.leadershipSummary.findMany({ where: { requestedById: user.id, status: 'Draft', quarterId }, select: { unitIds: true } })).some((d) => (JSON.parse(d.unitIds) as string[]).sort().join('\n') === units)) return null
     const created = await tx.leadershipSummary.create({ data: { quarterId, unitIds: JSON.stringify(facts.units), status: 'Draft', facts: storeSummaryFacts(facts), wording: JSON.stringify(wording), requestedById: user.id, createdAt: onAppDate(st.currentDate) } })
     await s.data.bump(tx, opts.epoch)
     return created
   })
+  if (!x) return exists()
   await opts.committed?.(null)
   await s.audit(user.id, 'request leadership summary', String(x.id), { quarterId })
   return { ok: true as const, status: 201, body: view(x), undo: null }
@@ -304,7 +312,7 @@ export async function requestSummary(s: Services, user: AuthUser, input: unknown
  */
 export async function requestSummaryCounted(s: Services, user: AuthUser, input: unknown, sessionHash: string, opts: WriteOpts<null>) {
   const useAi = s.llm.available() && !(await aiLimitPassed(s.db, s.cfg, sessionHash, user.id))
-  return withAiDeadline(s.cfg.aiRequestDeadlineMs, () => requestSummary(s, user, input, useAi, opts))
+  return withAiDeadline(s.cfg.aiRequestDeadlineMs, () => requestSummary(s, user, input, useAi, opts, true))
 }
 
 type WordingKey = (typeof WORDING_KEYS)[number]
@@ -405,6 +413,7 @@ export async function editSummary(s: Services, user: AuthUser, id: number, input
   if (opts.dryRun) return planned({ wording: v.x.wording }, { wording }, { target: `summary-wording:${v.x.id}`, teams: [], title: WORDING_TEXT.title(quarterById(v.x.quarterId)!.label), form: '/summary', notes: [], units: JSON.parse(v.x.unitIds) })
   // Written only while still a draft: an approval that landed during the check above keeps the wording it froze.
   const saved = await s.db.$transaction(async (tx) => {
+    await s.data.lock(tx)
     const { count } = await tx.leadershipSummary.updateMany({ where: { ...guard, id: v.x.id, status: 'Draft' }, data: { wording } })
     if (!count) return false
     await s.data.bump(tx, opts.epoch)
@@ -470,6 +479,7 @@ export function summaryRoutes(s: Services) {
     // Approved only as the draft that was checked: a second approval, or an edit since the read above, gets a 409.
     const approvedAt = await appNow(s.db)
     const approved = await s.db.$transaction(async (tx) => {
+      await s.data.lock(tx)
       const { count } = await tx.leadershipSummary.updateMany({ where: { id: v.x.id, status: 'Draft', wording: v.x.wording }, data: { status: 'Approved', approvedById: user.id, approvedAt } })
       if (!count) return false
       await s.data.bump(tx)

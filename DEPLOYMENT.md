@@ -133,6 +133,10 @@ vercel deploy --prod   # production: migrates the database, then serves https://
   does not read `.gitignore` for CLI uploads). Check what would be uploaded with `vercel deploy --dry`.
 - **Rolling back.** `vercel rollback` (or Vercel dashboard → Deployments → Promote) serves an earlier deployment again.
   Migrations are not undone, so keep them additive.
+  - Before rolling back past `20261109120000_intervention_removed` (a deployment from before Loopy's same-day removal,
+    H3): older code reads every `Intervention` row, so an entry removed since would come back as running with no
+    check-ins. Delete the removed rows first, in the Neon SQL editor: `DELETE FROM "Intervention" WHERE "removedDate" IS
+    NOT NULL;` (their history rows go with them), or reset the data after the rollback.
 - **Logs.** Hobby keeps runtime logs for under an hour, so `--since` reaches back at most `59m` (`1h` is refused):
   - `vercel logs --environment production` lists the function's log lines of the last 30 minutes (each AI call writes
     an `[ai-spend]` line; errors are logged as `level:error`, which `-q "level:error"` selects).

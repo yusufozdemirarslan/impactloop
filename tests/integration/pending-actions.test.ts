@@ -150,6 +150,18 @@ describe('creating a card', () => {
     expect(r.json.code).toBe('ACTION_UNKNOWN_KIND')
   })
 
+  it('takes by tap only the four kinds a screen offers; every model-built kind is refused as unknown before anything runs (gap-2)', async () => {
+    expect([...ACTIONS].filter(([, k]) => k.fromTap).map(([name]) => name).sort()).toEqual(['categorize', 'check-in.record', 'log', 'summary.request'])
+    const before = await app.db.pendingAction.count()
+    for (const [name, k] of ACTIONS) {
+      if (k.fromTap) continue
+      const r = await me.post('/api/ask/actions', { kind: name, input: {} })
+      expect(r.status, name).toBe(400)
+      expect(r.json.code, name).toBe('ACTION_UNKNOWN_KIND')
+    }
+    expect(await app.db.pendingAction.count()).toBe(before)
+  })
+
   it('checks the kind’s roles', async () => {
     ACTIONS.set('test.hrbp-only', fakeKind({ roles: ['hrbp'] }))
     const r = await fake(manager, 'test.hrbp-only', 1)
@@ -227,6 +239,26 @@ describe('Confirm', () => {
   let me: Client
   beforeAll(async () => {
     me = await session()
+  })
+
+  it('refuses a card whose team left the asker’s scope since it was made, in the same role: failed, and nothing written (gap-3)', async () => {
+    // The manager of Teams C and G makes a card for Team G; an administrator then leaves them Team C alone.
+    const admin = await app.as(EMAIL.admin)
+    const userId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.manager } })).id
+    const id = (await app.db.checkIn.findFirstOrThrow({ where: { id: { in: free }, intervention: { teamId: 'G' } } })).id
+    const a = await card(manager, id)
+    expect((await admin.patch(`/api/admin/users/${userId}`, { teamIds: ['C'] })).status).toBe(200)
+    try {
+      const before = await revision()
+      const r = await confirm(manager, a.id)
+      expect(r.status, r.text).toBe(403)
+      expect(r.json.error).toBe('This check-in is outside your teams.')
+      expect(await row(a.id)).toMatchObject({ status: 'failed', result: { message: 'This check-in is outside your teams.' } })
+      expect(await checkIn(id)).toMatchObject({ recordedDate: null, response: null })
+      expect(await revision()).toBe(before)
+    } finally {
+      expect((await admin.patch(`/api/admin/users/${userId}`, { teamIds: ['C', 'G'] })).status).toBe(200)
+    }
   })
 
   it('runs the service once, stores the undo and result, and audits who, what, before, after and via Loopy', async () => {
@@ -513,6 +545,25 @@ describe('Confirm', () => {
   })
 })
 
+describe('a forged Confirm (gap-4)', () => {
+  it('a cross-site or form-encoded POST to Confirm is refused before it runs, and the card stays pending', async () => {
+    const me = await session()
+    const id = take()
+    const a = await card(me, id)
+    const cross = await me.req('POST', `/api/ask/actions/${a.id}/confirm`, {}, { origin: 'https://evil.example' })
+    expect(cross.status).toBe(403)
+    const form = await fetch(`${app.url}/api/ask/actions/${a.id}/confirm`, { method: 'POST', headers: { cookie: me.cookie, 'content-type': 'text/plain' }, body: 'x' })
+    expect(form.status).toBe(415)
+    expect(await row(a.id)).toMatchObject({ status: 'pending', decidedAt: null })
+    expect(await checkIn(id)).toMatchObject({ recordedDate: null })
+    expect(await events(a.id)).toEqual(['create'])
+    // The same session's own Confirm still runs it; undone, the check-in serves the tests after this one.
+    expect((await confirm(me, a.id)).status).toBe(200)
+    expect((await undo(me, a.id)).status).toBe(200)
+    free.push(id)
+  })
+})
+
 describe('ownership', () => {
   it('a different session or user gets 404 on confirm, cancel and undo, with no status change, no audit, and an empty list', async () => {
     const owner = await session()
@@ -763,6 +814,20 @@ describe('Undo', () => {
     expect((await row(made.json.action.id)).status).toBe('done')
   })
 
+  it('a done card that saved nothing has no Undo, though its kind has one: never claimed, never settled as unknown (agent-5)', async () => {
+    // As a correction whose fields already held the new values at Confirm: done, with no snapshot to undo from.
+    const undoRan = vi.fn(async () => ({ ok: true as const, status: 200, body: {} }))
+    ACTIONS.set('test.nothing', fakeKind({ undo: undoRan }))
+    const made = await fake(me, 'test.nothing', 71)
+    expect((await confirm(me, made.json.action.id)).status).toBe(200)
+    expect(await row(made.json.action.id)).toMatchObject({ status: 'done', undo: null })
+    const r = await undo(me, made.json.action.id)
+    expect(r.status).toBe(409)
+    expect(r.json).toEqual({ error: 'This cannot be undone.', code: 'ACTION_NO_UNDO' })
+    expect(undoRan).not.toHaveBeenCalled()
+    expect(await row(made.json.action.id)).toMatchObject({ status: 'done', undoneAt: null })
+  })
+
   it('a throw before commit puts the card back and leaves the answer', async () => {
     const { id, checkInId } = await doneCard(me)
     failOnce('AppState', 'updateMany', () => true, dbError('P2002'))
@@ -962,11 +1027,14 @@ describe('a reset or a new quarter (the epoch)', () => {
   const checkInRow = (id: number) => second.db.checkIn.findUniqueOrThrow({ where: { id } })
   const resetDemo = async () => expect((await admin.post('/api/admin/reset', { confirm: 'RESET' })).status).toBe(200)
   const nextQuarter = async () => expect((await admin.post('/api/admin/quarters/next')).status).toBe(200)
-  /** Lands a reset or new quarter at the service's write: inside its transaction, before it has locked any row. */
+  /**
+   * Lands a reset or new quarter after the claim, at the service's first read of the check-in, before its transaction: a
+   * write's transaction takes the lock a reset and an add take before anything else, so neither can land inside it (server-2).
+   */
   const landAtWrite = (checkInId: number, land: () => Promise<unknown>) => {
     const landed = { done: false, revision: -1 }
     hook = async (m, o, args) => {
-      if (m !== 'CheckIn' || o !== 'updateMany' || args.where?.id !== checkInId) return
+      if (m !== 'CheckIn' || o !== 'findUnique' || args.where?.id !== checkInId) return
       hook = null
       await land()
       landed.revision = (await appState()).dataRevision
@@ -1015,5 +1083,29 @@ describe('a reset or a new quarter (the epoch)', () => {
     expect(await cardRow(id)).toMatchObject({ status: 'done', undoneAt: null })
     expect(await checkInRow(one.id)).toMatchObject({ recordedDate: saved.recordedDate, response: saved.response, recordedById: saved.recordedById })
     expect(await second.db.interventionChange.count()).toBe(changes)
+  })
+
+  it('a check-in saved while a reset runs goes first or waits, and neither is aborted as a deadlock (server-2)', async () => {
+    await resetDemo()
+    const [one] = await due()
+    // The save holds once its row is written, uncommitted; the reset is sent then, and the save goes on 1.5 s later,
+    // past PostgreSQL's one-second deadlock check.
+    let held!: () => void
+    let release!: () => void
+    const holding = new Promise<void>((r) => (held = r))
+    const released = new Promise<void>((r) => (release = r))
+    afterRead = async (m, o, args) => {
+      if (m !== 'CheckIn' || o !== 'updateMany' || args.where?.id !== one.id) return
+      afterRead = null
+      held()
+      await released
+    }
+    const saved = me.post(`/api/check-ins/${one.id}`, { response: 'Done as planned' })
+    await holding
+    const reset = admin.post('/api/admin/reset', { confirm: 'RESET' })
+    await new Promise((r) => setTimeout(r, 1500))
+    release()
+    const [s1, r1] = await Promise.all([saved, reset])
+    expect([s1.status, r1.status], `${s1.text} ${r1.text}`).toEqual([200, 200])
   })
 })

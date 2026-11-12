@@ -26,6 +26,14 @@ export class DataService {
   }
 
   /**
+   * A write transaction's first statement: the AppState row lock its bump takes anyway, taken first, in the order a reset
+   * and a quarter add lock in, so a write never holds a data row while it waits for them, nor they for it (server-2).
+   */
+  async lock(tx: Pick<Db, '$queryRaw'>) {
+    await tx.$queryRaw`SELECT id FROM "AppState" WHERE id = 1 FOR UPDATE`
+  }
+
+  /**
    * Pass the transaction's client when the change is written in one, so the two commit or roll back together. A confirmed
    * Loopy card passes the epoch it claimed under: a reset or a new quarter since then throws, which rolls the change back.
    */

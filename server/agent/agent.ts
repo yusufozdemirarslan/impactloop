@@ -140,7 +140,8 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const own = yourWords(engine, q, scope.teamIds)
   const onScreen = picked || own.ids.length || own.teams.length ? null : pageContext(engine, scope, context.at)
   const page: AnswerDto['page'] = onScreen?.kind === 'intervention' ? { kind: 'intervention', id: onScreen.iv.id, teamId: onScreen.iv.teamId } : onScreen ? { kind: 'team', id: onScreen.teamId, teamId: onScreen.teamId } : undefined
-  const gate: Gate = picked ? { ...own, ids: [picked.id], teams: [picked.teamId], via: 'pick' } : page ? { ...own, ids: page.kind === 'intervention' ? [page.id] : [], teams: [page.teamId], via: 'page' } : own
+  // A pick's question is code's, built from stored names (a menu option's), so it adds no words to the gate (agent-4).
+  const gate: Gate = picked ? { ...own, words: '', ids: [picked.id], teams: [picked.teamId], via: 'pick' } : page ? { ...own, ids: page.kind === 'intervention' ? [page.id] : [], teams: [page.teamId], via: 'page' } : own
   const ownTeams = gate.teams.filter((t) => scope.teamIds.has(t)).sort()
   // Q3a: a logging request typed here is answered by code with a pointer to Loopy's logging mode, and what is stored is a
   // summary built by code, never the words (FR-02, F3), so it needs no model and works while Ask is paused. Only a request
@@ -379,7 +380,9 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     notes.push('This answer was withheld because it may have shown information outside your scope or below the privacy minimum. A reviewer will check it.')
   } else if (outsideOnly) {
     // Code declines below: no card is streamed and no review is needed for words that are never shown.
-    Object.assign(final, { answer_type: 'decline', restatement: '', decline_reason: PROPOSE_TEXT.outsideScope(gate.teams), alternative: DECLINE_DEFAULTS.alternative })
+    // Only teams the asker wrote are named back: the team of an IL id outside the scope is never told (agent-2).
+    const said = gate.teams.filter((t) => gate.said?.includes(t))
+    Object.assign(final, { answer_type: 'decline', restatement: '', decline_reason: said.length ? PROPOSE_TEXT.outsideScope(said) : PROPOSE_TEXT.outsideEntry, alternative: DECLINE_DEFAULTS.alternative })
     Object.assign(assembled, { verdicts: [], trend: null, playbook: null, summary: null })
     explanation = ''
     statesNoResult = true
@@ -510,7 +513,8 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
       // An action turn keeps which tools ran, never their arguments, which may copy the asker's words (F3).
       toolsCalled: JSON.stringify(actionTurn ? toolsCalled.map((t) => ({ name: t.name, args: {} })) : toolsCalled),
       latencyMs: Date.now() - started,
-      cacheKey: actionTurn ? actionKey() : cacheKey,
+      // get_summaries reads the asker's own summaries, so its answer is never served to another account (agent-3).
+      cacheKey: actionTurn || toolsCalled.some((t) => t.name === 'get_summaries') ? actionKey() : cacheKey,
       checkStatus,
       checkNotes: checkNotes.length ? JSON.stringify(checkNotes) : null,
     },

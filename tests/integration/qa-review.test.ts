@@ -436,4 +436,36 @@ describe('govern-2 adding the quarter the confirmation named', () => {
     expect(await app.db.dataLoad.count()).toBe(loads)
     expect(await state()).toMatchObject({ loadedThrough: '2027Q3', currentDate: '2027-10-01' })
   })
+
+  it('loads nothing when a reset lands while the add is being prepared, so no quarter is skipped (server-1)', async () => {
+    const reset = async () => expect((await riley.post('/api/admin/reset', { confirm: 'RESET' })).status).toBe(200)
+    await reset()
+    expect((await add({ quarterId: '2026Q4' })).status).toBe(200)
+    // The add of 2027Q1 waits just before it reads the latest loaded week, until a reset back to 2026Q3 is done.
+    let reached!: () => void
+    let release!: () => void
+    const atCheck = new Promise<void>((r) => (reached = r))
+    const released = new Promise<void>((r) => (release = r))
+    let held = false
+    holds.bundleCheck = async () => {
+      if (held) return
+      held = true
+      reached()
+      await released
+    }
+    let stale
+    try {
+      stale = add({ quarterId: '2027Q1' })
+      await atCheck
+      await reset()
+    } finally {
+      release()
+      holds.bundleCheck = null
+    }
+    const late = await stale
+    expect(late.status, late.text).toBe(409)
+    expect(late.json).toMatchObject({ ok: false, error: QUARTER_CHANGED })
+    expect(await state()).toMatchObject({ loadedThrough: '2026Q3' })
+    expect([await loaded('2026Q4'), await loaded('2027Q1')]).toEqual([false, false])
+  })
 })

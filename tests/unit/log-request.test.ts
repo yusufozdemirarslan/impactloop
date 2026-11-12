@@ -1,6 +1,7 @@
 // Logging by telling Loopy (B1): what code keeps of the AI fill, checked against the asker's own words (contract section
 // A), and the new sentences of the logging request and same-day removal (H3), against the causal words (hard rule 5).
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { LOG_REQUEST_TEXT, logRequestFields, onePlan, type LogFill } from '../../server/agent/logFill'
 import { teamsSaid } from '../../server/agent/check'
@@ -120,6 +121,44 @@ describe('the registry', () => {
   it('reads no data table itself: every read and write goes through a service (contract section A)', () => {
     const source = readFileSync('server/agent/actions.ts', 'utf8')
     expect(source).not.toMatch(/\.db\b|\$queryRaw|\$executeRaw/)
+  })
+
+  // gap-7: no agent file writes a data table, through Prisma or raw SQL; Loopy's own tables (cards, turns, audit) only.
+  const DATA = ['intervention', 'checkIn', 'interventionChange', 'menuOption', 'leadershipSummary', 'appState', 'teamWeek', 'teamQuarter', 'quarter', 'resultSnapshot', 'team', 'unit', 'user', 'userUnit', 'managerTeam', 'risk', 'libraryEntry', 'playbookWithdrawal', 'dataLoad']
+  const table = (m: string) => m[0].toUpperCase() + m.slice(1)
+  it('no file of server/agent writes a data table: the services the pages use do (contract override 1)', () => {
+    const write = new RegExp(`\\.(?:${DATA.join('|')})\\.(?:create|createMany|createManyAndReturn|update|updateMany|upsert|delete|deleteMany)\\b`)
+    const raw = new RegExp(`(?:UPDATE|INSERT\\s+INTO|DELETE\\s+FROM)\\s+"(?:${DATA.map(table).join('|')})"`, 'i')
+    const files = readdirSync('server/agent').filter((f) => f.endsWith('.ts'))
+    expect(files).toContain('pending.ts')
+    for (const f of files) {
+      const source = readFileSync(join('server/agent', f), 'utf8')
+      expect(source, f).not.toMatch(write)
+      expect(source, f).not.toMatch(raw)
+    }
+    // The pattern finds what it is for.
+    expect('await tx.checkIn.updateMany({').toMatch(write)
+    expect('UPDATE "Intervention" SET').toMatch(raw)
+  })
+
+  it('Loopy’s screens send every write to /api/ask routes: other paths only read (contract override 1)', () => {
+    const dir = 'src/components/ask'
+    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f))
+    expect(files.length).toBeGreaterThan(5)
+    let writes = 0
+    for (const f of files) {
+      const source = readFileSync(join(dir, f), 'utf8')
+      expect(source, f).not.toMatch(/\bfetch\(|sendBeacon|XMLHttpRequest/)
+      for (const m of source.matchAll(/\bapi(Stream)?(?:<[^>]*>)?\(\s*[`'"](\/[^`'"]*)[`'"]\s*(,)?/g)) {
+        const [, stream, path, options] = m
+        // A call with options sends a body or a method; one with none is a GET.
+        if (stream || options) {
+          writes++
+          expect(path, `${f}: ${m[0]}`).toMatch(/^\/ask(?:\/|$)/)
+        }
+      }
+    }
+    expect(writes).toBeGreaterThan(5)
   })
 })
 

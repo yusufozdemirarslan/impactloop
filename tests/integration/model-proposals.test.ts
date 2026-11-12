@@ -381,4 +381,13 @@ describe('a question that names only teams outside the asker’s scope (FR-04)',
     const own = await c.post('/api/ask', { question: 'Did anything work on Team F or Team FF?' })
     expect(own.json).toMatchObject({ answerType: 'verdict', verdicts: [expect.objectContaining({ interventionId: 'IL-0991' })] })
   })
+
+  it('never names the team of an entry the asker named only by its IL id (agent-2)', async () => {
+    // IL-1049 is Team R's, outside the manager's Teams C and G.
+    const c = await app.as(EMAIL.manager)
+    script = scripted([['propose_check_in', { intervention_id: 'IL-1049', response: 'Not done' }]], GENERAL)
+    const r = await c.post('/api/ask', { question: 'Mark IL-1049 as Not done' })
+    expect(r.json).toMatchObject({ answerType: 'decline', decline: { reason: PROPOSE_TEXT.outsideEntry } })
+    expect(JSON.stringify(r.json)).not.toMatch(/Team R\b|"R"/)
+  })
 })

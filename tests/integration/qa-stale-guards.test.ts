@@ -11,8 +11,6 @@ const STALE_SUMMARY = 'This summary changed while it was checked. Reload it and 
 
 /** Armed only inside a race test: the route's first read of the row waits here until both requests have read it. */
 let interventionRead: ReturnType<typeof twoArrivals> | null = null
-/** For a route with later reads that a first arrival's write could answer: both requests wait here, at the write itself. */
-let interventionWrite: ReturnType<typeof twoArrivals> | null = null
 let summaryRead: ReturnType<typeof twoArrivals> | null = null
 /** Armed by `between`: the next read of a summary waits here. */
 let holdRead: (() => Promise<void>) | null = null
@@ -30,10 +28,6 @@ beforeAll(async () => {
               const found = await query(args)
               await interventionRead?.arrive()
               return found
-            },
-            async updateMany({ args, query }) {
-              await interventionWrite?.arrive()
-              return query(args)
             },
           },
           leadershipSummary: {
@@ -130,9 +124,11 @@ describe('PATCH /interventions/:id with from (I1)', () => {
 describe('POST /interventions/:id/stop, sent twice at once (I1)', () => {
   it('stops once and writes one history row', async () => {
     const id = await logged()
-    const gate = (interventionWrite = twoArrivals())
-    const tries = await Promise.all([hrbp.post(`/api/interventions/${id}/stop`), hrbp.post(`/api/interventions/${id}/stop`)]).finally(() => (interventionWrite = null))
-    expect(gate.met, 'both requests reached the write').toBe(true)
+    // Both read the entry before either writes, so only the write's own condition can stop the second. (They no longer meet
+    // at the write itself: every write's transaction takes the AppState lock first, server-2.)
+    const gate = (interventionRead = twoArrivals())
+    const tries = await Promise.all([hrbp.post(`/api/interventions/${id}/stop`), hrbp.post(`/api/interventions/${id}/stop`)]).finally(() => (interventionRead = null))
+    expect(gate.met, 'both requests read the entry before either wrote').toBe(true)
     expect(tries.map((t) => t.status).sort((x, y) => x - y)).toEqual([200, 409])
     expect(tries.find((t) => t.status === 409)!.json).toEqual({ error: 'This intervention is already stopped, or its start date changed. Reload it and try again.' })
     expect((await history(id)).filter((c) => c.kind === 'stop')).toHaveLength(1)

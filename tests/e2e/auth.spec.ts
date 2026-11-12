@@ -121,10 +121,13 @@ test('a page the back-forward cache brings back loads again once the role has ch
   // The role changed on a page the reader went on to: the page loads again in the role now in use.
   expect((await page.request.post('/api/auth/role', { data: { role: 'manager' } })).status()).toBe(200)
   const reloaded = page.waitForEvent('load')
+  // The reloaded page's own list, which a sign-out sent before it answers would refuse with a 401.
+  const listed = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/interventions')
   await bringBack(page)
   await reloaded
   await expect(page).toHaveURL(/\/interventions$/)
   await expect(account).toHaveAccessibleName('JE, Jordan Ellery, People manager')
+  expect((await listed).status()).toBe(200)
 
   // Signed out on a later page: the page goes to sign in.
   expect((await page.request.post('/api/auth/logout')).status()).toBe(204)

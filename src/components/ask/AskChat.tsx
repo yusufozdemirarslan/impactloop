@@ -467,7 +467,13 @@ export function AskChat({
     // P4: "open Team C" gets links from fixed rules: no model call, nothing stored, and it works while Ask is paused. An
     // entry is offered only from the role's own list, read only for a request that names one.
     const entry = pick || toModel ? null : entryAsked(question)
+    // Read before the list loads, and busy while it does: a second Ask waits, and a conversation opened meanwhile keeps
+    // this question out of it (client-1).
+    const sent = switches.current
+    if (entry) setBusy(true)
     const entries = entry ? await api<InterventionsDto>('/interventions').then((r) => r.interventions.map((x) => x.id), () => []) : []
+    if (entry) setBusy(false)
+    if (switches.current !== sent) return
     const go = pick || toModel ? null : recognize(question, user.role, meta.teams, entries)
     if (go) {
       say(question, { kind: 'go', links: go })
@@ -479,7 +485,6 @@ export function AskChat({
     setError(null)
     setPaused(null)
     setAskedHere(true)
-    const sent = switches.current
     // The conversation this browser remembered as the question went, so an answer that arrives once the widget has gone
     // replaces only that, never a conversation opened since.
     const remembered = readConversation(key)

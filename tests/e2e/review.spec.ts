@@ -185,6 +185,64 @@ test('Loopy’s actions pause in two taps, and the Loopy actions tab lists count
   expect(violations.map((v) => v.id)).toEqual([])
 })
 
+test('the Loopy actions tab while it loads, empty, with a row that needs a look, its Noted button failing then working, at both widths (gap-12, I4)', async ({ page }) => {
+  await signIn(page, 'morgan')
+  const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+  const axeBoth = async (state: string) => {
+    for (const size of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+      await page.setViewportSize(size)
+      const { violations } = await new AxeBuilder({ page }).include('main').withTags(WCAG).analyze()
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), `${state} at ${size.width} px`).toEqual([])
+    }
+  }
+  const signal = { id: 'e2e-signal-1', date: '2026-10-26', kind: 'check-in.record', signal: 'undone', field: null }
+  const counts = [{ kind: 'check-in.record', made: 2, saved: 1, undone: 1, cancelled: 1, refused: 0, expired: 0 }]
+  let body: unknown = { counts: [], signals: [] }
+  let release = () => {}
+  let held: Promise<void> | null = new Promise<void>((done) => (release = done))
+  await page.route(
+    (url) => url.pathname === '/api/loopy-actions',
+    async (route) => {
+      if (held) await held
+      await route.fulfill({ json: body })
+    },
+  )
+  await page.goto('/review?tab=actions')
+  const panel = page.getByRole('tabpanel')
+  // Loading.
+  await expect(panel.getByRole('status').filter({ hasText: 'Loading Loopy’s actions' })).toBeVisible()
+  await axeBoth('loading')
+  release()
+  held = null
+  // Empty: no cards and nothing to look at.
+  await expect(panel.getByText('No cards yet', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Nothing needs a look', { exact: true })).toBeVisible()
+  await axeBoth('empty')
+
+  // One row: its Noted button fails once, says so and keeps the row; the second time the row leaves.
+  body = { counts, signals: [signal] }
+  await page.goto('/review?tab=actions')
+  const noted = panel.getByRole('button', { name: /^Noted; add as a test case: / })
+  await expect(noted).toBeVisible()
+  await axeBoth('a row that needs a look')
+  allowed.statuses.add('500 /api/loopy-actions/e2e-signal-1/noted')
+  let fails = true
+  await page.route(
+    (url) => url.pathname === '/api/loopy-actions/e2e-signal-1/noted',
+    (route) => (fails ? route.fulfill({ status: 500, json: { error: 'It could not be noted. Try again.' } }) : route.fulfill({ json: { ok: true } })),
+  )
+  await noted.click()
+  await expect(page.getByText('It could not be noted. Try again.')).toBeVisible()
+  await expect(noted).toBeVisible()
+  fails = false
+  body = { counts, signals: [] }
+  await noted.click()
+  await expect(page.getByText('Noted. Add it as a test case.')).toBeVisible()
+  await expect(noted).toHaveCount(0)
+  await expect(panel.getByText('Nothing needs a look', { exact: true })).toBeVisible()
+  await axeBoth('the row noted')
+})
+
 test('a page that does not exist leads to the reader’s own home', async ({ page }) => {
   allowed.statuses.add('404 /no-such-page')
   await signIn(page, 'morgan')

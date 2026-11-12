@@ -318,6 +318,42 @@ test.describe('G6 and G7 from a question to Loopy', () => {
     }
   })
 
+  test('a double click on Categorize after the add makes one card for the entry (client-4)', async ({ page }) => {
+    await signIn(page, 'jordan')
+    const entry = firstWaiting(await get<MenuDto>(page, '/api/menu'))
+    const name = entry.otherName!
+    const action = await modelCard(page, 'menu.add', { interventionId: entry.id, type: name, focusItem: entry.focusItem, outcome: entry.outcome, description: 'Pairs meet every week for a month', definitionOfDone: 'Every pair met four times' }, { intervention: 'text', team: 'text', type: 'rules', description: 'text', definitionOfDone: 'text' })
+    const words = `Make ${entry.id} a menu option.`
+    await serve(page, words, 'Check the card: nothing changes until you confirm it.', { proposal: { actionId: action.id, kind: action.kind, targetTeams: [entry.teamId], preview: action.preview } })
+    const open = () => withServices((s) => s.db.pendingAction.count({ where: { kind: 'categorize', target: `categorize:${entry.id}`, status: 'pending' } }))
+    try {
+      await page.goto('/app')
+      await askQuestion(page, words)
+      const card = widget(page).getByRole('group', { name: 'Add this menu option?', exact: true })
+      await card.getByRole('button', { name: `Add to menu: ${action.preview.title}`, exact: true }).click()
+      await expect(card.getByText(`${name} is on the menu.`, { exact: true })).toBeVisible()
+      const made: string[] = []
+      page.on('request', (r) => {
+        if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/ask/actions') made.push(r.url())
+      })
+      await card.getByRole('button', { name: `Categorize ${entry.id}`, exact: true }).dblclick()
+      const file = card.getByRole('group', { name: `Categorize as ${name}?`, exact: true })
+      await expect(file).toBeFocused()
+      // Long enough for a second request to have gone out.
+      await page.waitForTimeout(1000)
+      expect(made).toHaveLength(1)
+      expect(await open()).toBe(1)
+      await file.getByRole('button', { name: /^Cancel/ }).click()
+      await expect(file.getByText('Cancelled. Nothing changed.', { exact: true })).toBeVisible()
+    } finally {
+      await withServices(async (s) => {
+        await s.db.pendingAction.updateMany({ where: { kind: 'categorize', target: `categorize:${entry.id}`, status: 'pending' }, data: { status: 'cancelled' } })
+        await s.db.menuOption.deleteMany({ where: { type: name } })
+        await s.data.bump()
+      })
+    }
+  })
+
   test('without the descriptions in the asker’s words, Loopy opens Menu’s Add an option with the entry’s fields (G7)', async ({ page }) => {
     await signIn(page, 'jordan')
     const { MENU_TEXT } = await import('../../server/agent/actions')

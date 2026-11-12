@@ -66,6 +66,18 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
   // the summary just chosen takes focus as it appears (A11Y-01).
   const [chosenId, setChosenId] = useState<number | null>(null)
   const [requesting, setRequesting] = useState(false)
+  // A link that names a summary while this page is already open (Loopy's window beside it) opens it too, as MenuPage takes
+  // its link's option; the page's own clearing of that state leaves the choice as it is (client-2).
+  const [seen, setSeen] = useState(key)
+  if (key !== seen) {
+    setSeen(key)
+    const named = data.summaries.find((x) => x.id === opened)
+    if (named) {
+      setSelectedId(named.id)
+      setChosenId(null)
+      setRequesting(false)
+    }
+  }
   // The request form's Quarter takes focus when New summary opens the form, not when choosing another summary draws the
   // open form afresh with that summary's view: the Summary select keeps focus then (D131).
   const [quarterFocus, setQuarterFocus] = useState(false)

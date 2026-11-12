@@ -218,6 +218,13 @@ function Ended({ status, message, ref }: { status: ActionStatus; message: string
 }
 
 /**
+ * What a card learned on screen, by its id: its first-seen deadline and its receipt. The agenda's and the briefing's cards
+ * are drawn only in the layout that shows, so a compact-expanded switch mounts the same card again; it starts from these,
+ * never a fresh five minutes or a lost receipt (client-5).
+ */
+const seenCards = new Map<string, { deadline: number; message: string | null; saved: LogSaved | null; requested: number | null; cancelledHere: boolean }>()
+
+/**
  * A live card. `takeFocus`: the reader's own tap made it and took the tapped control away, so focus comes to it; a card
  * arriving in an answer never takes focus, since the reader may be typing. `onDismiss` goes back to whatever the card
  * replaced (A1's three answers): `keep` after a cancel or undo, when a reload may still be on its way, and not from the
@@ -245,24 +252,31 @@ export function ProposalCard({
   // way); Cancel and Edit in the form stay.
   const paused = meta.modes.pauseActions
   const id = useId()
+  const [seen] = useState(() => seenCards.get(initial.id))
   const [action, setAction] = useState(initial)
-  const [message, setMessage] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(seen?.message ?? null)
   // A log card's receipt: the route's reply, which Confirm passes on (B1).
-  const [saved, setSaved] = useState<LogSaved | null>(null)
+  const [saved, setSaved] = useState<LogSaved | null>(seen?.saved ?? null)
   // G4: the summary a request card made, set beside the approved one before it.
-  const [requested, setRequested] = useState<number | null>(null)
+  const [requested, setRequested] = useState<number | null>(seen?.requested ?? null)
   // Only a role that reads the asker's drafts (a role switch leaves a card on screen).
   const compareWith = user.role === 'hrbp' ? (action.preview.summary ?? requested) : null
   // G7: once a menu option is added from a waiting "Other" entry, G3's card files the entry under it, on its own Confirm.
   const [categorize, setCategorize] = useState<ActionReply['categorize'] | null>(null)
   const [filed, setFiled] = useState<PendingActionDto | null>(null)
   const [fileRefusal, setFileRefusal] = useState<Refusal | null>(null)
+  // A second click while the card is being made is ignored, so one card is made (client-4).
+  const filing = useRef(false)
   const fileUnder = async () => {
+    if (filing.current) return
+    filing.current = true
     setFileRefusal(null)
     try {
       setFiled((await api<{ action: PendingActionDto }>('/ask/actions', { body: { kind: 'categorize', input: categorize } })).action)
     } catch (e) {
       setFileRefusal(refusalOf(e, user.role))
+    } finally {
+      filing.current = false
     }
   }
   const [refusal, setRefusal] = useState<Refusal | null>(null)
@@ -280,7 +294,7 @@ export function ProposalCard({
   const removeConfirm = useRef<HTMLButtonElement>(null)
   const focusNext = useRef<'alert' | 'end' | 'confirm' | 'remove' | null>(null)
   // I6: a card cancelled here (never one reopened) asks, once and optionally, what was wrong; only the fixed reason is sent.
-  const [cancelledHere, setCancelledHere] = useState(false)
+  const [cancelledHere, setCancelledHere] = useState(seen?.cancelledHere ?? false)
   const [reason, setReason] = useState<CancelReason | null>(null)
   // I6: "Tell reviewers" on that card, its own labelled choice; the server's sentence once sent, or why it was not.
   const [told, setTold] = useState<{ sent: boolean; text: string } | null>(null)
@@ -309,9 +323,9 @@ export function ProposalCard({
   }
 
   useEffect(() => {
-    if (initial.status === 'pending') setAnnounced(`Card ready: ${question} ${title}. Confirm or cancel it.`)
+    // Once, as the card first arrives: drawn again in the other layout, it was announced already.
+    if (initial.status === 'pending' && !seen) setAnnounced(`Card ready: ${question} ${title}. Confirm or cancel it.`)
     if (takeFocus) moveFocus(group.current)
-    // Once, as the card arrives.
   }, [])
 
   useEffect(() => {
@@ -326,7 +340,10 @@ export function ProposalCard({
 
   // Shown as expired when its time is up; the server refuses a late Confirm either way. Timed from the server's own
   // two stamps, so a browser clock that is wrong cannot expire a card early.
-  const [deadline] = useState(() => Date.now() + Math.max(0, Date.parse(initial.expiresAt) - Date.parse(initial.createdAt)))
+  const [deadline] = useState(() => seen?.deadline ?? Date.now() + Math.max(0, Date.parse(initial.expiresAt) - Date.parse(initial.createdAt)))
+  useEffect(() => {
+    seenCards.set(initial.id, { deadline, message, saved, requested, cancelledHere })
+  }, [deadline, message, saved, requested, cancelledHere])
   useEffect(() => {
     if (action.status !== 'pending') return
     const timer = window.setTimeout(() => {
@@ -502,7 +519,8 @@ export function ProposalCard({
       )}
       {/* G5: the requested draft waits on the Leadership summary page, where its editing and approval stay. */}
       {action.kind === 'summary.request' && action.status === 'done' && form && (
-        <TextLink to={form} className={LINK_TARGET}>
+        // The draft this card made, never the newest the list holds (client-3).
+        <TextLink to={form} state={requested !== null ? { summary: requested } : undefined} className={LINK_TARGET}>
           Open the draft
         </TextLink>
       )}
@@ -594,7 +612,7 @@ export function ProposalCard({
       {fileRefusal && categorize && <CardAlert refusal={fileRefusal} form="/menu" title={`Categorize ${categorize.interventionId}`} onRetry={() => void fileUnder()} />}
       {filed && (
         <div className="mt-3">
-          <ProposalCard action={filed} takeFocus />
+          <ProposalCard key={filed.id} action={filed} takeFocus />
         </div>
       )}
       {/* G4: last, after the card's own buttons: the draft beside the last approved summary for the same units, a wording card's while it is open or saved, a request's once made. */}

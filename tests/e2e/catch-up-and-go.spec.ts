@@ -3,6 +3,7 @@
 // links for a plain request to go somewhere (P4), answered by rules while Ask is paused. Neither calls the model (the
 // model's routes are counted, and Ask's is answered here as paused); every new state passes axe at a computer's and a
 // phone's width.
+import { randomUUID } from 'node:crypto'
 import AxeBuilder from '@axe-core/playwright'
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { CheckInsDto } from '../../shared/api'
@@ -60,6 +61,9 @@ test.afterAll(async () => {
 })
 
 test.describe('A3: a catch-up of check-ins in one sentence', () => {
+  // The fixed rules read these sentences; one they no longer read whole would go to the AI fill, which the counter below
+  // does not see, so it runs on the server whose AI key is invalid: such a call fails here, never billed (scripts-tests-1).
+  test.use({ baseURL: 'http://localhost:3101' })
   test('one card per placed check-in, the rest blank with three answers, no record-all, and only a Confirm records', async ({ page }) => {
     await signIn(page, 'sam')
     const model = countModelCalls(page)
@@ -108,6 +112,48 @@ test.describe('A3: a catch-up of check-ins in one sentence', () => {
 })
 
 test.describe('P4: links for a plain request to go somewhere', () => {
+  test('"open IL-…" sent twice while the role’s list loads is asked once; a conversation opened meanwhile keeps it out (client-1)', async ({ page }) => {
+    await signIn(page, 'sam')
+    // Ask is answered here, so the model is never reached; each question it receives is counted.
+    const asked: string[] = []
+    const reply = (question: string) => ({ id: 970_000 + asked.length, conversationId: randomUUID(), question, answerType: 'general', restatement: null, explanation: 'There is no such entry in your list.', explanationSource: 'rule-based', verdicts: [], trend: null, playbook: null, summary: null, library: [], decline: null, clarifyingQuestion: null, notes: [], checkStatus: 'passed', fromCache: false, latencyMs: 1, retracted: false })
+    await page.route((url) => url.pathname === '/api/ask', (route) => {
+      const { question } = route.request().postDataJSON() as { question: string }
+      asked.push(question)
+      return route.fulfill({ json: reply(question) })
+    })
+    // The role's list arrives only when the test lets it.
+    let release = () => {}
+    let held = new Promise<void>((done) => (release = done))
+    await page.route((url) => url.pathname === '/api/interventions', async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.goto('/app')
+    await openLoopy(page)
+    const box = widget(page).getByLabel('Your question', { exact: true })
+    await box.fill('open IL-9999')
+    const listed = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/interventions')
+    await box.press('Enter')
+    await listed
+    // A second Enter while it loads: as a double press of the key.
+    await box.press('Enter')
+    release()
+    await expect(newest(page).getByText('There is no such entry in your list.', { exact: true })).toBeVisible()
+    expect(asked).toEqual(['open IL-9999'])
+
+    // While the list loads Loopy is busy, so no other conversation can open and take the question in.
+    held = new Promise<void>((done) => (release = done))
+    await box.fill('open IL-9998')
+    const again = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/interventions')
+    await box.press('Enter')
+    await again
+    await expect(widget(page).getByRole('button', { name: 'New conversation' }).first()).toBeDisabled()
+    release()
+    await expect(widget(page).getByRole('region', { name: 'Conversation', exact: true }).locator('article').filter({ hasText: 'open IL-9998' })).toHaveCount(1)
+    expect(asked).toEqual(['open IL-9999', 'open IL-9998'])
+  })
+
   test('while Ask is paused, "open Team C" gets links with no model call; a question still goes to Ask, with no links', async ({ page }) => {
     // Ask's paused reply, as at the spending limit: expected here.
     allowed.statuses.add('503 /api/ask')

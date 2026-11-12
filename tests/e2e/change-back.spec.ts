@@ -151,6 +151,34 @@ test.describe.serial('S7b: correct by sentence with Change it back, and undo a s
     await axeLoopy(page, 'changed back')
   })
 
+  test('a double click on Change it back sends one request and puts the values back once (gap-11)', async ({ page }) => {
+    const iv = (await entries(page))[1]
+    const owner = iv.owner === 'Manager' ? 'Team member' : 'Manager'
+    const action = await modelCard(page, 'correct', { interventionIds: [iv.id], changes: { owner }, from: { owner: iv.owner } }, { intervention: 'text', team: 'text', owner: 'text' })
+    const words = `Fix ${iv.id}: it is owned by ${owner === 'Manager' ? 'the manager' : 'a team member'}.`
+    await serveCard(page, words, action, iv.teamId)
+    await askQuestion(page, words)
+    const title = `${iv.id}, ${iv.type} on ${iv.teamName}`
+    const card = widget(page).getByRole('group', { name: 'Save this correction?', exact: true })
+    await card.getByRole('button', { name: `Save correction: ${title}`, exact: true }).click()
+    const changeBack = card.getByRole('button', { name: `Change it back: ${title}`, exact: true })
+    await expect(changeBack).toBeVisible()
+    const sent: string[] = []
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().endsWith('/undo')) sent.push(r.url())
+    })
+    await changeBack.dblclick()
+    await expect(card.locator('p', { hasText: `Changed back: ${iv.id} has its earlier values again.` })).toBeVisible()
+    expect(sent).toHaveLength(1)
+    const after = await detail(page, iv.id)
+    expect(after.intervention.owner).toBe(iv.owner)
+    // One change, one change back.
+    expect(after.history.filter((h) => h.field === 'owner').map((h) => [h.from, h.to])).toEqual([
+      [iv.owner, owner],
+      [owner, iv.owner],
+    ])
+  })
+
   test('a stop saved on the page is undone from its lasting Undo the stop, which asks first and is never in the toast (H4)', async ({ page }) => {
     const iv = (await entries(page))[1]
     await page.goto(`/interventions/${iv.id}`)

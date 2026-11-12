@@ -415,6 +415,59 @@ test.describe('C1: what needs the asker, as Loopy opens', () => {
     }
   })
 
+  test('a card drawn again once Loopy is expanded keeps its receipt and its own time: it expires on time, never a fresh one later (client-5)', async ({ page }) => {
+    await signIn(page, 'sam')
+    const rows = (await get<AgendaDto>(page, '/api/ask/agenda')).due.filter((r) => r.intervention.status !== 'Stopped')
+    const nameOf = (r: CheckInRowDto) => `Record the check-in due ${formatDate(r.dueDate)} for ${r.intervention.typeLabel}, ${r.intervention.teamName}`
+    const isOpen = async (id: number) => (await get<{ due: CheckInRowDto[] }>(page, '/api/check-ins')).due.some((r) => r.id === id)
+    const block = agendaOf(page)
+    const card = block.getByRole('group', { name: 'Record this check-in?', exact: true })
+    const section = async () => {
+      const summary = block.locator('summary', { hasText: 'Check-ins due' })
+      if (!(await summary.evaluate((s) => (s.parentElement as HTMLDetailsElement).open))) await summary.click()
+    }
+    try {
+      // A confirmed card: the server's own sentence stays, never the generic one.
+      await page.goto('/app')
+      await openLoopy(page)
+      await section()
+      await block.getByRole('group', { name: nameOf(rows[0]), exact: true }).getByRole('button', { name: 'Done as planned', exact: true }).click()
+      await card.getByRole('button', { name: /^Confirm: / }).click()
+      const receipt = card.getByText(/^Recorded( on time)?: /)
+      await expect(receipt).toBeVisible()
+      const said = await receipt.textContent()
+      await widget(page).getByRole('button', { name: 'Expand', exact: true }).click()
+      await section()
+      await expect(card.getByText(said!, { exact: true })).toBeVisible()
+      await widget(page).getByRole('button', { name: 'Collapse', exact: true }).click()
+
+      // A pending card with eight seconds to live, drawn again after five: it ends three seconds later, not eight.
+      await page.route(
+        (url) => url.pathname === '/api/ask/actions',
+        async (route) => {
+          if (route.request().method() !== 'POST') return route.continue()
+          const response = await route.fetch()
+          const json = await response.json()
+          json.action.expiresAt = new Date(Date.parse(json.action.createdAt) + 8000).toISOString()
+          await route.fulfill({ response, json })
+        },
+      )
+      await section()
+      const pending = block.getByRole('group', { name: nameOf(rows[1]), exact: true })
+      await pending.getByRole('button', { name: 'Not done', exact: true }).click()
+      const open = card.filter({ has: page.getByRole('button', { name: /^Confirm: / }) })
+      await expect(open).toBeVisible()
+      await page.waitForTimeout(5000)
+      await widget(page).getByRole('button', { name: 'Expand', exact: true }).click()
+      await section()
+      await expect(open).toBeVisible()
+      await expect(card.locator('p', { hasText: 'This card expired.' }).last()).toBeVisible({ timeout: 5000 })
+      expect(await isOpen(rows[1].id)).toBe(true)
+    } finally {
+      if (!(await isOpen(rows[0].id))) await page.request.post(`/api/check-ins/${rows[0].id}/undo`, { data: {} })
+    }
+  })
+
   test('a check-in confirmed in Loopy is listed in What I changed through Loopy, whose Undo takes it back and says so (I4)', async ({ page }) => {
     await signIn(page, 'sam')
     const row = (await get<AgendaDto>(page, '/api/ask/agenda')).due.find((r) => r.intervention.status !== 'Stopped')!
@@ -590,4 +643,100 @@ test('A5: a reopened card whose result has changed says so, and Ask again asks t
   await expect.poll(() => asked).toEqual([question])
   // The fresh answer carries no note.
   await expect(widget(page).getByText(RESULT_CHANGED_NOTE)).toHaveCount(1)
+})
+
+// gap-13: each block Loopy reads from the rules says while it loads, says when it could not, and Try again loads it.
+test.describe('a Loopy block while it loads and when it could not', () => {
+  /** GET requests to a path, held, failed or passed as the test sets. */
+  async function gate(page: Page, path: (pathname: string) => boolean) {
+    let mode: 'hold' | 'fail' | 'pass' = 'pass'
+    const held: (() => void)[] = []
+    await page.route(
+      (url) => path(url.pathname),
+      async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback()
+        if (mode === 'hold') await new Promise<void>((done) => held.push(done))
+        if (mode === 'fail') return route.fulfill({ status: 500, json: { error: 'Something went wrong. Try again.' } })
+        return route.fallback()
+      },
+    )
+    return {
+      set: (m: typeof mode) => void (mode = m),
+      release: () => held.splice(0).forEach((done) => done()),
+    }
+  }
+
+  /** Opens the block with its read held: the loading line; failed: the error and Try again; let through: the block. */
+  async function loadsFailsAndRetries(page: Page, g: Awaited<ReturnType<typeof gate>>, label: string, open: () => Promise<unknown>, include = '[role="dialog"]') {
+    const where = include === 'main' ? page.locator('main') : widget(page)
+    g.set('hold')
+    await open()
+    const loading = where.getByRole('status').filter({ hasText: label })
+    await expect(loading).toBeVisible()
+    await axeAtBothSizes(page, include)
+    g.set('fail')
+    g.release()
+    const alert = where.getByRole('alert').filter({ hasText: 'This could not be loaded' })
+    await expect(alert).toBeVisible()
+    await axeAtBothSizes(page, include)
+    g.set('pass')
+    await alert.getByRole('button', { name: 'Try again', exact: true }).click()
+    await expect(alert).toHaveCount(0)
+    await expect(loading).toHaveCount(0)
+  }
+
+  // An HR business partner's blocks, each opened from a fresh Loopy.
+  for (const [name, path, label, open] of [
+    ['the decision view', '/api/ask/portfolio', 'Loading the decision view', (page: Page) => widget(page).getByRole('button', { name: 'Results by next step: expand or discontinue', exact: true }).first().click()],
+    ['the waiting entries', '/api/menu', 'Loading the waiting entries', (page: Page) => widget(page).getByRole('button', { name: 'Categorize the waiting “Other” entries', exact: true }).first().click()],
+    [
+      'the review set',
+      '/api/ask/team-brief/C',
+      'Loading the review set',
+      async (page: Page) => {
+        const box = widget(page).getByLabel('Your question', { exact: true })
+        await box.fill('Get ready for Team C’s review')
+        await box.press('Enter')
+      },
+    ],
+    ['the briefing', '/api/ask/briefing', 'Loading the briefing', (page: Page) => page.goto('/ask?briefing=2026Q3')],
+  ] as const)
+    test(`an HR business partner’s ${name}`, async ({ page }) => {
+      allowed.statuses.add(`500 ${path}`)
+      await signIn(page, 'jordan')
+      const g = await gate(page, (p) => p === path)
+      await page.goto('/app')
+      await openLoopy(page)
+      await loadsFailsAndRetries(page, g, label, () => open(page))
+    })
+
+  test('a manager’s What I changed through Loopy', async ({ page }) => {
+    allowed.statuses.add('500 /api/ask/actions')
+    await signIn(page, 'sam')
+    // A change confirmed through Loopy in this session, so the starter is offered.
+    const row = (await get<AgendaDto>(page, '/api/ask/agenda')).due.find((r) => r.intervention.status !== 'Stopped')!
+    const made = (await (await page.request.post('/api/ask/actions', { data: { kind: 'check-in.record', input: { checkInId: row.id, response: 'Done as planned' } } })).json()).action as { id: string }
+    expect((await page.request.post(`/api/ask/actions/${made.id}/confirm`, { data: {} })).status()).toBe(200)
+    try {
+      const actions = await gate(page, (p) => p === '/api/ask/actions')
+      await page.goto('/app')
+      await openLoopy(page)
+      const starter = widget(page).getByRole('button', { name: 'What I changed through Loopy', exact: true }).first()
+      await expect(starter).toBeVisible()
+      await loadsFailsAndRetries(page, actions, 'Loading what Loopy changed', () => starter.click())
+    } finally {
+      await page.request.post(`/api/check-ins/${row.id}/undo`, { data: {} })
+    }
+  })
+
+  test('the review brief’s progress note', async ({ page }) => {
+    await signIn(page, 'jordan')
+    const brief = await get<{ completion: { interventionId: string }[] }>(page, '/api/ask/team-brief/G')
+    expect(brief.completion.length).toBeGreaterThan(0)
+    for (const c of brief.completion) allowed.statuses.add(`500 /api/interventions/${c.interventionId}`)
+    const details = await gate(page, (p) => brief.completion.some((c) => p === `/api/interventions/${c.interventionId}`))
+    await page.goto('/interventions?team=G&view=review')
+    await loadsFailsAndRetries(page, details, 'Building the progress note', () => page.getByText('A progress note for Team G', { exact: true }).click(), 'main')
+    await expect(page.getByLabel('Progress note for Team G', { exact: true })).toBeVisible()
+  })
 })

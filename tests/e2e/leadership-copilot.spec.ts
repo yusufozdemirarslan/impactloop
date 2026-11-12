@@ -165,6 +165,77 @@ test.describe.serial('S9: a leadership summary co-pilot and the app’s reminder
     await expect(page.getByRole('combobox', { name: /^Summary/ })).toHaveValue(String((await newer.json()).id))
   })
 
+  test('the same link followed while the Leadership summary page is already open, Loopy beside it, opens that draft too (client-2)', async ({ page }) => {
+    await signIn(page, 'jordan')
+    const { WORDING_TEXT } = await import('../../server/routes/summaries')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/summary')
+    const select = page.getByRole('combobox', { name: /^Summary/ })
+    await expect(select).not.toHaveValue(String(draft))
+    const words = 'Request the Q3 2026 leadership summary.'
+    const answer = { id: ++answerId, conversationId: randomUUID(), question: words, answerType: 'general', restatement: null, explanation: WORDING_TEXT.draftExists('Q3 2026'), explanationSource: 'rule-based', verdicts: [], trend: null, playbook: null, summary: null, library: [], decline: null, clarifyingQuestion: null, notes: [], checkStatus: 'passed', synthetic: true, fromCache: false, latencyMs: 1, retracted: false, handoff: { panel: 'summary', links: [{ text: WORDING_TEXT.openDraft('Q3 2026'), to: '/summary', state: { summary: draft } }] } }
+    await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: answer }))
+    await askQuestion(page, words)
+    await widget(page).getByRole('link', { name: WORDING_TEXT.openDraft('Q3 2026'), exact: true }).click()
+    await expect(page).toHaveURL(/\/summary$/)
+    if (await widget(page).isVisible()) await widget(page).getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(select).toHaveValue(String(draft))
+  })
+
+  test('a confirmed request card’s Open the draft opens the draft it made, not the newest (client-3)', async ({ page }) => {
+    await signIn(page, 'jordan')
+    const words = 'Request the Q3 2026 leadership summary.'
+    const made = await page.request.post('/api/ask/actions', { data: { kind: 'summary.request', input: { quarterId: '2026Q3' } } })
+    expect(made.status(), await made.text()).toBe(201)
+    const action = (await made.json()).action as PendingActionDto
+    try {
+      await serveCard(page, words, action, [])
+      // Confirm is answered here, as the server would once it had drafted `draft`, so no model is called.
+      await page.route(`**/api/ask/actions/${action.id}/confirm`, (route) => route.fulfill({ json: { action: { ...action, status: 'done', canUndo: false }, message: null, summary: draft } }))
+      await askQuestion(page, words)
+      const card = widget(page).getByRole('group', { name: 'Request this leadership summary?', exact: true })
+      await card.getByRole('button', { name: /^Confirm: / }).click()
+      await card.getByRole('link', { name: 'Open the draft', exact: true }).click()
+      await expect(page).toHaveURL(/\/summary$/)
+      if (await widget(page).isVisible()) await widget(page).getByRole('button', { name: 'Close', exact: true }).click()
+      await expect(page.getByRole('combobox', { name: /^Summary/ })).toHaveValue(String(draft))
+    } finally {
+      await page.request.post(`/api/ask/actions/${action.id}/cancel`, { data: {} })
+    }
+  })
+
+  test.describe('two tabs', () => {
+    // A real Confirm drafts the wording with the AI: on the server whose AI key is invalid, the call fails and the rules'
+    // wording stands in, so no model is billed.
+    test.use({ baseURL: 'http://localhost:3101' })
+
+    test('two cards for one quarter, from two tabs, confirmed one after the other: one draft, and the second says the draft is there (gap-5)', async ({ page, context }, info) => {
+      info.annotations.push({ type: 'expect-4xx' })
+      await signIn(page, 'jordan')
+      const drafts = () => withServices((s) => s.db.leadershipSummary.count({ where: { quarterId: '2026Q2', status: 'Draft' } }))
+      expect(await drafts()).toBe(0)
+      const words = 'Request the Q2 2026 leadership summary.'
+      const other = await context.newPage()
+      const cards = []
+      for (const tab of [page, other]) {
+        const made = await page.request.post('/api/ask/actions', { data: { kind: 'summary.request', input: { quarterId: '2026Q2' } } })
+        expect(made.status(), await made.text()).toBe(201)
+        const action = (await made.json()).action as PendingActionDto
+        await serveCard(tab, words, action, [])
+        if (tab === other) await other.goto('/app')
+        await askQuestion(tab, words)
+        cards.push(widget(tab).getByRole('group', { name: 'Request this leadership summary?', exact: true }))
+      }
+      await cards[0].getByRole('button', { name: /^Confirm: / }).click()
+      await expect(cards[0].getByRole('link', { name: 'Open the draft', exact: true })).toBeVisible()
+      await cards[1].getByRole('button', { name: /^Confirm: / }).click()
+      await expect(cards[1].getByRole('alert')).toContainText('You already have a Q2 2026 draft for these units.')
+      await expect(cards[1].getByRole('link', { name: 'Open the draft', exact: true })).toHaveCount(0)
+      expect(await drafts()).toBe(1)
+      await other.close()
+    })
+  })
+
   test('a manager’s briefing lists the app’s reminders, each with its own page (G2, C2)', async ({ page }) => {
     const { REMINDER_TEXT } = await import('../../server/services/reminders')
     await signIn(page, 'sam')

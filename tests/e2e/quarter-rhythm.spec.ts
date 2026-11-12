@@ -186,6 +186,9 @@ test.describe('A2: the next step one tap away, and the Stop panel’s address', 
 })
 
 test.describe('C6, N1 and N3 (a): what closes, typed check-ins, and what Loopy can do', () => {
+  // The fixed rules read the typed check-ins; one they no longer read whole would go to the AI fill, which the counter
+  // does not see, so these run on the server whose AI key is invalid: such a call fails here, never billed (scripts-tests-1).
+  test.use({ baseURL: 'http://localhost:3101' })
   test('what closes at the next add is listed in the agenda by date, each line opening its row or entry', async ({ page }) => {
     await signIn(page, 'jordan')
     const { closes } = await get<AgendaDto>(page, '/api/ask/agenda')

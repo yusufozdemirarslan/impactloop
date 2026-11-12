@@ -189,7 +189,8 @@ test('a card that mounts again in its conversation keeps its status and does not
   await confirmOf(page).click()
   await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
   await leaveAndReturn()
-  await expect(cardOf(page).getByText('Done.', { exact: true })).toBeVisible()
+  // The server's own receipt stays when the card mounts again, never the generic "Done." (client-5).
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
   await expect(confirmOf(page)).toHaveCount(0)
   await expect(cardOf(page).getByText(/^Card ready/)).toHaveCount(0)
   await expect(cardOf(page)).not.toBeFocused()
@@ -252,6 +253,45 @@ test('a double click on Confirm sends one request and records one check-in', asy
   expect(sent).toHaveLength(1)
   await undoOf(page).click()
   await expect(answersOf(page).first()).toBeFocused()
+})
+
+test('a double click on Undo sends one request and takes the answer back once (gap-11)', async ({ page }) => {
+  await serveAnswer(page)
+  await tapped(page)
+  await confirmOf(page).click()
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
+  const sent: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/undo')) sent.push(r.url())
+  })
+  await undoOf(page).dblclick()
+  await expect(answersOf(page).first()).toBeFocused()
+  expect(sent).toHaveLength(1)
+  expect(await isOpen(page, row.id)).toBe(true)
+})
+
+test('Confirm after the session ended in another tab goes to sign in and saves nothing; signed in again, the reopened card is inert (gap-10)', async ({ page, context }, info) => {
+  info.annotations.push({ type: 'expect-4xx' })
+  const { action, conversationId, words } = await proposed(page)
+  await askQuestion(page, words)
+  await expect(confirmOf(page)).toBeVisible()
+  // Signed out in another tab of the same browser.
+  const other = await context.newPage()
+  await other.goto('/app')
+  await signOut(other)
+  await other.close()
+  await confirmOf(page).click()
+  await page.waitForURL(/\/login/)
+  const [card, checkIn] = await inDatabase((db) => Promise.all([db.pendingAction.findUniqueOrThrow({ where: { id: action.id } }), db.checkIn.findUniqueOrThrow({ where: { id: row.id } })]))
+  expect(card.status).toBe('pending')
+  expect(checkIn.recordedDate).toBeNull()
+  // A new session: the card was the old one's, so it reopens inert and nothing can confirm it.
+  await signIn(page, 'sam')
+  await page.goto(`/ask?c=${conversationId}`)
+  await expect(cardOf(page)).toContainText('This card expired.')
+  await expect(widget(page).getByRole('button', { name: /^(Confirm|Cancel|Undo):/ })).toHaveCount(0)
+  expect((await page.request.post(`/api/ask/actions/${action.id}/confirm`, { data: {} })).status()).toBe(404)
+  expect(await isOpen(page, row.id)).toBe(true)
 })
 
 test('two tabs: one check-in tapped in both is recorded once and the other tab says so', async ({ page, context }) => {
@@ -728,3 +768,55 @@ for (const [name, size] of [
     })
   })
 }
+
+// gap-9, last in this file: it resets the end-to-end database, as every later spec expects to find it.
+test('an administrator’s Reset demo data restores the data, and a manager’s open card says it expired on Confirm while a done card loses its Undo', async ({ page, browser }, info) => {
+  info.annotations.push({ type: 'expect-4xx' })
+  // A done card, confirmed in the browser.
+  const first = await serveAnswer(page)
+  const confirmed = row
+  await tapped(page)
+  await confirmOf(page).click()
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
+  expect(await isOpen(page, confirmed.id)).toBe(false)
+  // A pending card for another open row, in the next answer.
+  const other = (await dueRows(page)).find((r) => r.id !== confirmed.id && r.intervention.status !== 'Stopped')!
+  const made = (await (await page.request.post('/api/ask/actions', { data: { kind: 'check-in.record', input: { checkInId: other.id, response: 'Not done' } } })).json()).action as PendingActionDto
+  await page.unrouteAll()
+  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: { id: ++answerId, conversationId: first.conversationId, question: QUESTION, answerType: 'general', explanation: MADE, notes: [], checkStatus: 'passed', fromCache: false, latencyMs: 1, retracted: false, proposal: { actionId: made.id, kind: made.kind, targetTeams: [other.intervention.teamId], preview: made.preview } } }))
+  await askQuestion(page, QUESTION)
+  const pendingCard = cardOf(page).last()
+  await expect(pendingCard.getByRole('button', { name: /^Confirm: / })).toBeVisible()
+
+  // The administrator resets the data in their own browser, through the page's two steps.
+  const adminContext = await browser.newContext()
+  const admin = await adminContext.newPage()
+  try {
+    await signIn(admin, 'riley')
+    await admin.goto('/admin')
+    await admin.getByRole('button', { name: 'Reset demo data' }).click()
+    await admin.getByRole('group', { name: 'Reset to the original data?' }).getByRole('button', { name: 'Reset demo data' }).click()
+    await expect(admin.getByRole('status').filter({ hasText: 'Original data restored,' })).toBeVisible({ timeout: 120_000 })
+  } finally {
+    await adminContext.close()
+  }
+
+  // The data is the original again: the check-in confirmed above is open, under its new id.
+  const reopened = (await dueRows(page)).find((r) => r.intervention.id === confirmed.intervention.id && r.dueDate === confirmed.dueDate)
+  expect(reopened).toBeDefined()
+  row = reopened!
+  // The open card is void: Confirm says it expired and records nothing.
+  await pendingCard.getByRole('button', { name: /^Confirm: / }).click()
+  await expect(pendingCard.getByRole('alert')).toContainText('This card expired.')
+  await expect(pendingCard.getByRole('button', { name: /^Confirm: / })).toHaveCount(0)
+  expect((await dueRows(page)).some((r) => r.intervention.id === other.intervention.id && r.dueDate === other.dueDate)).toBe(true)
+  // The done card's Undo goes: refused as expired if it is still shown when pressed.
+  const doneCard = cardOf(page).first()
+  const undoButton = doneCard.getByRole('button', { name: /^Undo: / })
+  if (await undoButton.isVisible()) {
+    await undoButton.click()
+    await expect(doneCard.getByRole('alert')).toContainText('This card expired.')
+  }
+  await expect(undoButton).toHaveCount(0)
+  expect(await isOpen(page, row.id)).toBe(true)
+})

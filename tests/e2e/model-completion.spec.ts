@@ -33,7 +33,14 @@ test('a typed team review shows the rules’ review set, and planned starts thei
   await expect(answer.getByText(timeline.rows[0].title)).toBeVisible()
   await expect(answer.getByText(timeline.rows[0].lines[0])).toBeVisible()
   await expect(answer.getByRole('link', { name: PLAN_TEXT.logLink })).toHaveAttribute('href', timeline.form)
-  expect(await violations(page)).toEqual([])
+  // At a phone's width too (gap-14), Loopy opened again where the width change closed it.
+  for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size)
+    if (!(await widget(page).isVisible())) await page.getByRole('button', { name: /^Open Loopy/ }).click()
+    await expect(answer.getByText(timeline.rows[0].title)).toBeVisible()
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    expect(await violations(page), `the review set and planned dates at ${size.width} px`).toEqual([])
+  }
 })
 
 test('a catch-up’s cards sit in their rows’ places, each with its own Confirm and Cancel, the other rows blank', async ({ page }) => {

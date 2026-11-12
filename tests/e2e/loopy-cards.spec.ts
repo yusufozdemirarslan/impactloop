@@ -102,6 +102,59 @@ test('Confirm records one check-in and moves focus to the receipt; Undo brings t
   expect(await isOpen(page, row.id)).toBe(true)
 })
 
+test('Undo and Cancel on a row’s card leave a receipt in the row until the next answer (X9)', async ({ page }) => {
+  await serveAnswer(page)
+  await tapped(page)
+  const rowsLoaded = () => page.waitForResponse((r) => new URL(r.url()).pathname === '/api/check-ins')
+  // Confirm's own reload of the rows first, so the one awaited below is Undo's.
+  const confirmed = rowsLoaded()
+  await confirmOf(page).click()
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
+  await confirmed
+  // Undo: the answers come back with focus on their group, and the server's own sentence says what happened, on screen in
+  // the row and once to a screen reader.
+  const reloaded = rowsLoaded()
+  await undoOf(page).click()
+  await expect(answersOf(page).first()).toBeFocused()
+  const undone = /^Undone: Done as planned for .+ on Team \w+ is no longer recorded\.$/
+  const receipt = widget(page).getByRole('listitem').getByText(undone)
+  await expect(receipt).toBeVisible()
+  const item = widget(page).getByRole('listitem').filter({ hasText: /Undone: Done as planned for .+ is no longer recorded\./ })
+  await expect(item).toHaveCount(1)
+  await expect(item.getByRole('group', { name: /^Record the check-in due / })).toBeVisible()
+  await expect(widget(page).locator('[aria-live="polite"]').filter({ hasText: /^Undone: Done as planned/ })).toHaveCount(1)
+  expect(await isOpen(page, row.id)).toBe(true)
+  // The rows load again (dataChanged), and the receipt stays.
+  await reloaded
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  await expect(receipt).toBeVisible()
+
+  // The next answer in the row takes the receipt away and makes a new card.
+  await answersOf(page).first().getByRole('button', { name: 'Partly done', exact: true }).click()
+  await expect(cardOf(page)).toBeVisible()
+  await expect(receipt).toHaveCount(0)
+  // Cancel says so the same way.
+  await cancelOf(page).click()
+  await expect(answersOf(page).first()).toBeFocused()
+  await expect(widget(page).getByRole('listitem').getByText('Cancelled. Nothing changed.', { exact: true })).toBeVisible()
+  await expect(widget(page).locator('[aria-live="polite"]').filter({ hasText: /^Cancelled\. Nothing changed\.$/ })).toHaveCount(1)
+  expect(await isOpen(page, row.id)).toBe(true)
+  expect(await violations(page)).toEqual([])
+})
+
+test('a card to decide is a tinted callout; once saved it keeps only the teal rule (7b)', async ({ page }) => {
+  await serveAnswer(page)
+  await tapped(page)
+  await expect(cardOf(page)).toHaveCSS('background-color', 'rgb(231, 247, 243)')
+  await expect(cardOf(page)).toHaveCSS('border-left-color', 'rgb(0, 127, 115)')
+  await confirmOf(page).click()
+  await expect(cardOf(page).getByText(RECEIPT)).toBeVisible()
+  await expect(cardOf(page)).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(cardOf(page)).toHaveCSS('border-left-color', 'rgb(0, 127, 115)')
+  await undoOf(page).click()
+  await expect(answersOf(page).first()).toBeFocused()
+})
+
 test('an answer asked after a Confirm shows no card for that check-in, takes no focus and carries no note', async ({ page }) => {
   const answer = await serveAnswer(page)
   await tapped(page)
@@ -540,6 +593,15 @@ test('a card reopened with its conversation is inert: a receipt, or This card ex
   await expect(cards.nth(0)).toContainText('Recorded on time: Done as planned for Coaching on Team C.')
   await expect(cards.nth(1)).toContainText('This card expired.')
   await expect(cards.nth(2)).toContainText('Cancelled. Nothing changed.')
+  // 7b: settled, none is tinted; a saved one keeps the teal rule, one that changed nothing a slate one.
+  for (const [i, rule] of [
+    [0, 'rgb(0, 127, 115)'],
+    [1, 'rgb(115, 137, 152)'],
+    [2, 'rgb(115, 137, 152)'],
+  ] as const) {
+    await expect(cards.nth(i)).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    await expect(cards.nth(i)).toHaveCSS('border-left-color', rule)
+  }
   await expect(widget(page).getByRole('button', { name: /^(Confirm|Cancel|Undo):/ })).toHaveCount(0)
   expect(await violations(page)).toEqual([])
 })

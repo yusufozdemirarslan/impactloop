@@ -663,6 +663,8 @@ test.describe('requests read by fixed rules', () => {
   test('a plain request makes the card with no AI, each field saying where it came from, and Loopy says what it can do (N1, I3, N3)', async ({ page }) => {
     await begin(page, 'sam')
     await openLoopy(page)
+    // X15: what Loopy can do is one tap away, under the greeting.
+    await widget(page).locator('summary', { hasText: 'What I can do' }).click()
     await expect(widget(page).getByText('For your teams I can also record check-ins and prepare log entries for you to check. Nothing changes until you confirm.', { exact: false })).toBeVisible()
     await byRules(page, 'Log weekly one-on-ones for Team G from next Monday.')
     await expect(widget(page).getByText(`Read by fixed rules, with no AI. ${NOTE}`, { exact: true })).toBeVisible()

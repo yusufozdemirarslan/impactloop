@@ -8,7 +8,7 @@ import { Component, createContext, useCallback, useContext, useEffect, useLayout
 import { Link, useLocation } from 'react-router'
 import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, CircleHelp, Maximize2, Minimize2, Move, RotateCcw, X } from 'lucide-react'
 import { useAuth } from '../layout/AuthContext'
-import { FooterContent } from '../layout/FooterContent'
+import { FooterContent, FooterNote } from '../layout/FooterContent'
 import { FLAT_SYMBOL_SRC, SYMBOL_SRC } from '../layout/Logo'
 import { Button, cx, Eyebrow } from '../ui/primitives'
 import { setToastAvoid, ToastScope } from '../ui/Toast'
@@ -837,13 +837,19 @@ function Panel() {
               <UnsavedScopeProvider value="widget">
                 <AskChat ref={w.chatRef} view={view} chat={chat} visit={w.visit} request={w.request} scroller={w.scrollerRef} onAnswer={w.markAnswer} />
               </UnsavedScopeProvider>
-              {/* A covering view ends as the page did, with the footer's statement and Gallup's notice; a phone's full screen
-                  has them inside the chat, ahead of the docked question box (AskChat). */}
-              {covering && !chat && (
+              {/* The expanded view ends as the page did, with the footer's statement and Gallup's notice; a full screen ends
+                  with one 12 px note of the two instead (X17), a phone's inside the chat, ahead of the docked question box
+                  (AskChat). */}
+              {shown === 'expanded' && (
                 <div className="border-t-4 border-brand bg-canvas text-ink-soft">
                   <div className="mx-auto w-full max-w-page px-6 py-10 @min-[80rem]/ask:px-0">
                     <FooterContent />
                   </div>
+                </div>
+              )}
+              {shown === 'full' && !chat && (
+                <div className="mx-auto w-full max-w-page px-6 pb-6 @min-[80rem]/ask:px-0">
+                  <FooterNote />
                 </div>
               )}
             </div>
@@ -863,10 +869,10 @@ function Strip() {
   if (!shown) return null
   return (
     <div className="shrink-0 border-b border-line bg-canvas text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
-      <div className="mx-auto flex min-h-9 w-full max-w-page flex-wrap items-center gap-x-4 gap-y-1.5 px-6 py-1.5 @min-[80rem]/ask:px-0">
+      <div className="mx-auto flex min-h-9 w-full max-w-page flex-wrap items-center gap-x-4 gap-y-1.5 px-6 py-1.5 max-sm:min-h-11 max-sm:py-0 @min-[80rem]/ask:px-0">
         <span className="shrink-0 rounded-sm border border-ink-soft px-1.5 py-px text-ink">Synthetic data</span>
         {/* As in the demo bar: the Library, where a page change leaves Ask's covering view beside it. */}
-        <Link to="/library" className="ml-auto inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 text-ink no-underline hover:text-brand-strong hover:no-underline active:text-brand-strong">
+        <Link to="/library" className="ml-auto inline-flex h-6 min-w-6 shrink-0 max-sm:min-h-11 max-sm:min-w-11 items-center justify-center gap-1.5 text-ink no-underline hover:text-brand-strong hover:no-underline active:text-brand-strong">
           <CircleHelp className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Help</span>
         </Link>
       </div>
@@ -874,10 +880,11 @@ function Strip() {
   )
 }
 
-/** The bar's icon buttons: white on the navy bar of the chat views, with the white focus ring (the focus blue is 2.2:1 on navy). */
+/** The bar's icon buttons: white on the navy bar of the chat views, with the white focus ring (the focus blue is 2.2:1 on navy);
+ *  44 px on a phone. */
 const iconButton = (navy: boolean) =>
   cx(
-    'flex size-9 shrink-0 items-center justify-center rounded-sm transition-colors print:hidden',
+    'flex size-9 shrink-0 max-sm:size-11 items-center justify-center rounded-sm transition-colors print:hidden',
     navy ? 'text-on-dark hover:bg-brand-deep-hover active:bg-brand-deep-active aria-expanded:bg-brand-deep-hover focus-visible:outline-focus-on-dark' : 'text-ink hover:bg-surface active:bg-surface aria-expanded:bg-surface',
   )
 
@@ -953,7 +960,7 @@ function MoveMenu() {
     setOpen(false)
     button.current?.focus()
   }
-  const item = 'flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-left text-sm text-ink transition-colors not-disabled:hover:bg-surface not-disabled:active:bg-surface disabled:cursor-not-allowed disabled:text-on-disabled [&:disabled_svg]:text-on-disabled'
+  const item = 'flex w-full items-center gap-2.5 rounded-sm px-3 py-2 max-sm:min-h-11 text-left text-sm text-ink transition-colors not-disabled:hover:bg-surface not-disabled:active:bg-surface disabled:cursor-not-allowed disabled:text-on-disabled [&:disabled_svg]:text-on-disabled'
   return (
     <div
       ref={ref}

@@ -9,7 +9,7 @@ import { byAgendaDue } from '../../../shared/briefing'
 import { DueRow, MEANING } from '../checkins/DueRow'
 import { useAuth } from '../layout/AuthContext'
 import { Button, moveFocus, TextLink } from '../ui/primitives'
-import { CardAlert, ProposalCard } from './ProposalCard'
+import { CardAlert, LINK_TARGET, ProposalCard } from './ProposalCard'
 
 // A1: an answer's open check-ins, answered inside Loopy. Rows come live from the Check-ins page's route, never from a
 // stored answer. A tap only makes a card (POST /api/ask/actions); that card's Confirm records the one check-in.
@@ -23,6 +23,8 @@ interface Slot {
   action?: PendingActionDto
   refusal?: Refusal
   recorded?: boolean
+  /** The receipt the row shows after an Undo or a Cancel on its card (X9), until its next tap. */
+  said?: string
 }
 
 /** Which rows a place shows: an answer's card, its own entry's (sameEntry); Loopy's agenda (C1), every due row. */
@@ -44,12 +46,14 @@ interface RowsValue {
   data: CheckInsDto
   rowsFor(match: RowMatch, answerId: number): CheckInRowDto[]
   slots: Record<string, Slot>
+  /** The newest receipt (X9), by its slot's key, for the polite line of the block that shows its row. */
+  said: { key: string; text: string } | null
   madeNow(actionId: string): boolean
   tap(row: CheckInRowDto, response: CheckInResponse, answerId: number): void
   /** A3: cards the server made from a sentence, each in its row's place as a tap's card would be. */
   place(placed: Placed[], answerId: number): void
-  /** `keep`: the row is still open, so it stays put until the list next loads. */
-  close(key: string, keep: boolean): void
+  /** `keep`: the row is still open, so it stays put until the list next loads; `said`: its receipt (X9), kept with it. */
+  close(key: string, keep: boolean, said?: string): void
   settle(key: string, action: PendingActionDto): void
   askAgain(question: string): void
 }
@@ -63,6 +67,7 @@ export function CheckInRowsProvider({ need, visit, onAskAgain, children }: { nee
   const state = useApi<CheckInsDto>(need ? '/check-ins' : null, { recall: false, live: true })
   const { data, reload } = state
   const [slots, setSlots] = useState<Record<string, Slot>>({})
+  const [said, setSaid] = useState<{ key: string; text: string } | null>(null)
   const tapping = useRef(new Set<string>())
   // The card a tap has just made takes focus as it appears, never when it mounts again later.
   const justMade = useRef<string | null>(null)
@@ -77,8 +82,9 @@ export function CheckInRowsProvider({ need, visit, onAskAgain, children }: { nee
     if (need) reload()
   }, [visit])
 
-  // A row kept for a moment by close(id, true) has served its turn once the list has loaded.
-  useEffect(() => setSlots((s) => Object.fromEntries(Object.entries(s).filter(([, x]) => x.action || x.refusal || x.tapped))), [data])
+  // A row kept for a moment by close(id, true) has served its turn once the list has loaded, unless it holds a receipt
+  // and is still due (X9).
+  useEffect(() => setSlots((s) => Object.fromEntries(Object.entries(s).filter(([, x]) => x.action || x.refusal || x.tapped || (x.said && data?.due.some((r) => r.id === x.row.id))))), [data])
 
   const value = useMemo<RowsValue | null>(() => {
     if (!data) return null
@@ -92,6 +98,7 @@ export function CheckInRowsProvider({ need, visit, onAskAgain, children }: { nee
     return {
       data,
       slots,
+      said,
       madeNow: (actionId) => justMade.current === actionId,
       rowsFor(same, answerId) {
         const byId = new Map<number, CheckInRowDto>()
@@ -105,6 +112,8 @@ export function CheckInRowsProvider({ need, visit, onAskAgain, children }: { nee
         const key = slotKey(answerId, row.id)
         if (tapping.current.has(key)) return
         tapping.current.add(key)
+        // The next answer clears the receipt.
+        setSaid(null)
         put(key, { row, answerId, tapped: response })
         api<{ action: PendingActionDto }>('/ask/actions', { body: { kind: 'check-in.record', input: { checkInId: row.id, response } } })
           .then(({ action }) => {
@@ -118,17 +127,20 @@ export function CheckInRowsProvider({ need, visit, onAskAgain, children }: { nee
           .finally(() => tapping.current.delete(key))
       },
       place: (placed, answerId) => setSlots((s) => ({ ...s, ...Object.fromEntries(placed.map(({ row, action }) => [slotKey(answerId, row.id), { row, answerId, action }])) })),
-      close: (key, keep) => setSlots((s) => {
-        const next = { ...s }
-        const slot = next[key]
-        if (keep && slot) next[key] = { row: slot.row, answerId: slot.answerId }
-        else delete next[key]
-        return next
-      }),
+      close: (key, keep, text) => {
+        setSlots((s) => {
+          const next = { ...s }
+          const slot = next[key]
+          if (keep && slot) next[key] = { row: slot.row, answerId: slot.answerId, said: text }
+          else delete next[key]
+          return next
+        })
+        if (text) setSaid({ key, text })
+      },
       settle: (key, action) => setSlots((s) => (s[key] ? { ...s, [key]: { ...s[key], action, recorded: action.status === 'done' } } : s)),
       askAgain: onAskAgain,
     }
-  }, [data, slots, user.role])
+  }, [data, slots, said, user.role])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 
@@ -195,12 +207,18 @@ export function InlineCheckIns({ v, ids, answerId, question, noteOf, placed }: {
   const recordedHere = question !== undefined && rows.some((r) => c.slots[slotKey(answerId, r.id)]?.recorded)
   return (
     <div ref={place} className="space-y-3">
+      {/* Mounted empty, so a receipt is heard as it arrives (X9); a div, as an empty p would show in the ARIA tree. */}
+      <div className="sr-only" aria-live="polite">
+        {c.said && rows.some((r) => slotKey(answerId, r.id) === c.said!.key) ? c.said.text : ''}
+      </div>
       {paused && all.length > rows.length && (
         <div className="flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
           <PauseCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
           <div className="min-w-0">
             <p>{ACTIONS_PAUSED}</p>
-            <TextLink to="/check-ins">Go to check-ins</TextLink>
+            <TextLink to="/check-ins" className={LINK_TARGET}>
+              Go to check-ins
+            </TextLink>
           </div>
         </div>
       )}
@@ -236,9 +254,17 @@ export function InlineCheckIns({ v, ids, answerId, question, noteOf, placed }: {
                   highlighted={false}
                   note={noteOf?.(row)}
                   onRecord={(r) => c.tap(row, r, answerId)}
+                  receipt={
+                    slot?.said && !slot.action ? (
+                      <p className="mt-2 flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
+                        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
+                        {slot.said}
+                      </p>
+                    ) : undefined
+                  }
                   card={
                     slot?.action ? (
-                      <ProposalCard key={slot.action.id} action={slot.action} takeFocus={c.madeNow(slot.action.id)} onSettled={(a) => c.settle(key, a)} onDismiss={(keep) => c.close(key, keep)} />
+                      <ProposalCard key={slot.action.id} action={slot.action} takeFocus={c.madeNow(slot.action.id)} onSettled={(a) => c.settle(key, a)} onDismiss={(keep, said) => c.close(key, keep, said)} />
                     ) : slot?.refusal ? (
                       <TapRefusal refusal={slot.refusal} title={title} form={`/check-ins?intervention=${row.intervention.id}`} onRetry={() => c.tap(row, slot.answer!, answerId)} onAgain={() => c.close(key, false)} />
                     ) : undefined

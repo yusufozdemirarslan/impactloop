@@ -308,7 +308,8 @@ test.describe('G3: the waiting “Other” entries from one card', () => {
     await page.route((url) => url.pathname === '/api/ask/agenda', (route) => route.fulfill({ json: { ...agenda, attention: agenda.attention.filter((n) => n.kind !== 'uncategorized') } satisfies AgendaDto }))
     await page.goto('/app')
     await openLoopy(page)
-    // The agenda has arrived (its logging line shows), and the decision view is still offered.
+    // The agenda has arrived (its logging line shows, once opened: it starts closed, X15), and the decision view is still offered.
+    await widget(page).getByRole('button', { name: 'Show what needs you', exact: true }).click()
     await expect(widget(page).getByRole('region', { name: 'What needs you', exact: true }).getByRole('link', { name: agenda.logging!.text, exact: true })).toBeVisible()
     await expect(widget(page).getByRole('button', { name: PORTFOLIO_STARTER, exact: true })).toBeVisible()
     await expect(widget(page).getByRole('button', { name: CATEGORIZE_STARTER })).toHaveCount(0)

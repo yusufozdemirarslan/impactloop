@@ -278,10 +278,10 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false,
     <div className="no-print text-sm text-ink-soft">
       <div className="flex flex-wrap items-center gap-2">
         <span>Was this answer helpful?</span>
-        <button onClick={() => rate(true)} aria-pressed={rated === 'up'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border transition-colors', rated === 'up' ? TOGGLE_ON : 'border-line-strong hover:border-ink-soft active:border-ink-soft active:bg-surface')} aria-label="Helpful">
+        <button onClick={() => rate(true)} aria-pressed={rated === 'up'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border transition-colors max-sm:size-11', rated === 'up' ? TOGGLE_ON : 'border-line-strong hover:border-ink-soft active:border-ink-soft active:bg-surface')} aria-label="Helpful">
           <ThumbsUp className="h-4 w-4" />
         </button>
-        <button onClick={() => rate(false)} aria-pressed={rated === 'down'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border transition-colors', rated === 'down' ? TOGGLE_ON : 'border-line-strong hover:border-ink-soft active:border-ink-soft active:bg-surface')} aria-label="Not helpful">
+        <button onClick={() => rate(false)} aria-pressed={rated === 'down'} className={cx('inline-flex h-8 w-8 items-center justify-center rounded-sm border transition-colors max-sm:size-11', rated === 'down' ? TOGGLE_ON : 'border-line-strong hover:border-ink-soft active:border-ink-soft active:bg-surface')} aria-label="Not helpful">
           <ThumbsDown className="h-4 w-4" />
         </button>
         {flagged ? (
@@ -292,7 +292,7 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false,
           <button
             ref={flagButton}
             onClick={toggleFlagging}
-            className={cx('inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-2xs font-medium uppercase tracking-kicker transition-colors aria-expanded:bg-brand-tint sm:ml-1', buttonColors('ghost'))}
+            className={cx('inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 max-sm:h-11 text-2xs font-medium uppercase tracking-kicker transition-colors aria-expanded:bg-brand-tint sm:ml-1', buttonColors('ghost'))}
             aria-expanded={flagging}
           >
             <Flag className="h-3.5 w-3.5" /> Flag with a reason

@@ -9,10 +9,10 @@ import { BRIEF_TEXT, PLAN_TEXT, SCENE_TEXT } from '../../../shared/briefing'
 import { reviewLinks } from '../../../shared/links'
 import { refusalOf, type Refusal } from '../../lib/refusals'
 import { useAuth } from '../layout/AuthContext'
-import { Button, Chip, KeyValue, moveFocus, TextLink } from '../ui/primitives'
+import { Button, KeyValue, moveFocus, TextLink } from '../ui/primitives'
 import { ErrorState, LoadingState } from '../ui/states'
 import { useAskWidget } from './AskWidget'
-import { CardAlert, ProposalCard } from './ProposalCard'
+import { CardAlert, LINK_TARGET, ProposalCard } from './ProposalCard'
 import type { MenuLinkState } from '../../pages/MenuPage'
 
 // Rules-only Loopy cards opened from the opening block (G1, G3; I4 for every asker): built by the rules on the server
@@ -36,7 +36,7 @@ export function Links({ links }: { links: { text: string; to: string; state?: un
     // Wrapped rows 8 px apart, so each 20 px link keeps 24 px of room (WCAG 2.5.8's target spacing) whatever the width.
     <div className="mt-1 flex flex-wrap gap-x-6 gap-y-2">
       {links.map((l) => (
-        <TextLink key={l.to} to={l.to} state={l.state}>
+        <TextLink key={l.to} to={l.to} state={l.state} className={LINK_TARGET}>
           {l.text}
         </TextLink>
       ))}
@@ -124,7 +124,7 @@ export function SceneBlock({ teamId }: { teamId: string }) {
           { text: SCENE_TEXT.meeting(name), to: to.meeting },
         ]}
       />
-      <Chip tone="neutral">Synthetic data</Chip>
+      <span className="block text-xs text-muted">Synthetic data</span>
     </div>
   )
 }
@@ -149,7 +149,7 @@ export function TimelineBlock({ timeline }: { timeline: AnswerTimeline }) {
         ))}
       </ul>
       <Links links={[{ text: PLAN_TEXT.logLink, to: timeline.form, state: timeline.formState }]} />
-      <Chip tone="neutral">Synthetic data</Chip>
+      <span className="block text-xs text-muted">Synthetic data</span>
     </div>
   )
 }
@@ -217,7 +217,7 @@ export function PortfolioBlock() {
           </div>
         </>
       )}
-      <Chip tone="neutral">Synthetic data</Chip>
+      <span className="block text-xs text-muted">Synthetic data</span>
     </div>
   )
 }
@@ -332,7 +332,7 @@ export function CategorizeBlock() {
             {left.length ? (
               <>
                 <p>{plural(left.length, 'entry', 'entries')} left waiting.</p>
-                <TextLink to="/menu" className="mt-1">
+                <TextLink to="/menu" className={`mt-1 ${LINK_TARGET}`}>
                   Go to menu
                 </TextLink>
               </>
@@ -342,7 +342,7 @@ export function CategorizeBlock() {
           </div>
         )
       )}
-      <Chip tone="neutral">Synthetic data</Chip>
+      <span className="block text-xs text-muted">Synthetic data</span>
     </div>
   )
 }

@@ -34,6 +34,7 @@ export function DueRow({
   onUndo,
   card,
   note,
+  receipt,
 }: {
   row: CheckInRowDto
   currentDate: string
@@ -45,6 +46,8 @@ export function DueRow({
   card?: ReactNode
   /** Said after the due date: the quarter briefing's on-time state (C2). */
   note?: string
+  /** Loopy's receipt after an Undo or a Cancel on the row's card (X9), under the due date; the Check-ins page and TeamBrief pass none. */
+  receipt?: ReactNode
 }) {
   const { intervention: iv } = row
   const busy = sending !== undefined
@@ -91,6 +94,7 @@ export function DueRow({
           Due {formatDate(row.dueDate)}
           {note && `: ${note}`}
         </p>
+        {receipt}
       </div>
       {card ? (
         card

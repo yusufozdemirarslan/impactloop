@@ -27,6 +27,16 @@ async function openLoopy(page: Page) {
   await expect(widget(page)).toBeVisible()
 }
 
+/** What needs you, opened: it starts closed, its summary line saying what it holds (X15). */
+async function openAgenda(page: Page) {
+  const block = agendaOf(page)
+  const toggle = block.getByRole('button', { name: /^(Show|Hide) what needs you$/ })
+  await expect(toggle).toBeVisible()
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  return block
+}
+
 /**
  * axe on `include` at a computer's and a phone's width, opening Loopy again where a width change closed it. For a page,
  * the sticky header and the closed Loopy launcher stand aside meanwhile: they float over whatever the scroll has put under
@@ -252,9 +262,18 @@ test.describe('C1: what needs the asker, as Loopy opens', () => {
     expect(await block.evaluate((el) => el.contains(document.activeElement))).toBe(false)
     expect(agenda.attention.length).toBeGreaterThan(0)
     const items = block.getByRole('list').first().getByRole('listitem')
+    // X15: closed as Loopy opens, its summary line counting its parts in their own words.
+    const show = block.getByRole('button', { name: 'Show what needs you', exact: true })
+    await expect(show).toHaveAttribute('aria-expanded', 'false')
+    await expect(items).toHaveCount(0)
+    await expect(block.getByText(`Needs attention ${agenda.attention.length}`, { exact: true }).filter({ visible: true })).toHaveCount(1)
+    await expect(block.getByText(`Check-ins due ${agenda.due.length}`, { exact: true }).filter({ visible: true })).toHaveCount(1)
+    await show.click()
+    await expect(block.getByRole('button', { name: 'Hide what needs you', exact: true })).toHaveAttribute('aria-expanded', 'true')
     await expect(items).toHaveCount(Math.min(agenda.attention.length, 5))
     for (const [i, n] of agenda.attention.slice(0, 5).entries()) await expect(items.nth(i)).toContainText(n.title)
-    await expect(block.getByText('Synthetic data', { exact: true })).toBeVisible()
+    // The window's one label, under the question box, labels it (FR-26).
+    await expect(widget(page).locator('form').getByText('Synthetic data', { exact: true })).toBeVisible()
 
     // The due check-ins wait in a closed section, so an answer's own rows never show twice.
     const answers = block.getByRole('group', { name: /^Record the check-in due / })
@@ -270,18 +289,18 @@ test.describe('C1: what needs the asker, as Loopy opens', () => {
     const card = block.getByRole('group', { name: 'Record this check-in?', exact: true })
     await expect(card).toBeVisible()
     await axeAtBothSizes(page, '[role="dialog"]')
-    // Cancel takes the card away and brings the answers back, with nothing recorded.
+    // Cancel takes the card away and brings the answers back, with nothing recorded, and the row says so (X9).
     await card.getByRole('button', { name: /^Cancel: / }).click()
     await expect(card).toHaveCount(0)
     await expect(answers.first()).toBeVisible()
+    await expect(block.getByRole('listitem').getByText('Cancelled. Nothing changed.', { exact: true })).toBeVisible()
     expect(await open()).toBe(before)
 
-    // It can be hidden, and comes back.
-    const toggle = block.getByRole('button', { name: 'Hide what needs you' })
-    await toggle.click()
-    await expect(block.getByRole('button', { name: 'Show what needs you' })).toHaveAttribute('aria-expanded', 'false')
+    // It can be hidden again, and comes back.
+    await block.getByRole('button', { name: 'Hide what needs you', exact: true }).click()
+    await expect(show).toHaveAttribute('aria-expanded', 'false')
     await expect(items).toHaveCount(0)
-    await block.getByRole('button', { name: 'Show what needs you' }).click()
+    await show.click()
     await expect(items.first()).toBeVisible()
     expect(sent).toEqual([])
   })
@@ -305,7 +324,7 @@ test.describe('C1: what needs the asker, as Loopy opens', () => {
     expect(due.map((r) => r.id), 'the data tells the two orders apart').not.toEqual(byDate.map((r) => r.id))
     await page.goto('/app')
     await openLoopy(page)
-    const block = agendaOf(page)
+    const block = await openAgenda(page)
     await block.locator('summary', { hasText: 'Check-ins due' }).click()
     const rows = block.getByRole('group', { name: /^Record the check-in due / })
     await expect(rows).toHaveCount(due.length)
@@ -328,7 +347,7 @@ test.describe('C1: what needs the asker, as Loopy opens', () => {
     try {
       await page.goto('/app')
       await openLoopy(page)
-      const block = agendaOf(page)
+      const block = await openAgenda(page)
       await block.locator('summary', { hasText: 'Check-ins due' }).click()
       const answers = block.getByRole('group', { name: /^Record the check-in due / })
       await expect(answers).toHaveCount(1)
@@ -373,7 +392,7 @@ test.describe('C1: what needs the asker, as Loopy opens', () => {
     try {
       await page.goto('/app')
       await openLoopy(page)
-      const block = agendaOf(page)
+      const block = await openAgenda(page)
       await block.locator('summary', { hasText: 'Check-ins due' }).click()
       const answers = block.getByRole('group', { name: /^Record the check-in due / })
       await expect(answers).toHaveCount(1)
@@ -400,7 +419,7 @@ test.describe('C1: what needs the asker, as Loopy opens', () => {
     try {
       await page.goto('/app')
       await openLoopy(page)
-      const block = agendaOf(page)
+      const block = await openAgenda(page)
       await block.locator('summary', { hasText: 'Check-ins due' }).click()
       await block.getByRole('group', { name, exact: true }).getByRole('button', { name: 'Done as planned', exact: true }).click()
       const card = block.getByRole('group', { name: 'Record this check-in?', exact: true })
@@ -427,6 +446,7 @@ test.describe('C1: what needs the asker, as Loopy opens', () => {
     const block = agendaOf(page)
     const card = block.getByRole('group', { name: 'Record this check-in?', exact: true })
     const section = async () => {
+      await openAgenda(page)
       const summary = block.locator('summary', { hasText: 'Check-ins due' })
       if (!(await summary.evaluate((s) => (s.parentElement as HTMLDetailsElement).open))) await summary.click()
     }
@@ -481,7 +501,7 @@ test.describe('C1: what needs the asker, as Loopy opens', () => {
     try {
       await page.goto('/app')
       await openLoopy(page)
-      const block = agendaOf(page)
+      const block = await openAgenda(page)
       await block.locator('summary', { hasText: 'Check-ins due' }).click()
       // Nothing changed through Loopy in this session yet, so there is no list to open.
       await expect(block.getByRole('group', { name, exact: true })).toBeVisible()
@@ -514,7 +534,7 @@ test.describe('C1: what needs the asker, as Loopy opens', () => {
     expect(agenda.answerInLoopy).toBe(false)
     await page.goto('/app')
     await openLoopy(page)
-    const block = agendaOf(page)
+    const block = await openAgenda(page)
     await expect(block.getByRole('link', { name: agenda.logging!.text })).toHaveAttribute('href', '/app#intervention-dashboard')
     if (agenda.due.length) await expect(block.getByRole('link', { name: 'Go to check-ins' })).toHaveAttribute('href', '/check-ins')
     if (agenda.summary) await expect(block.getByRole('link', { name: agenda.summary.text })).toHaveAttribute('href', agenda.summary.link)
@@ -595,16 +615,17 @@ test('P5: the suggestions follow the page in view, never change under a pointer,
   const iv = all.find((x) => x.type !== 'Other')!
   const forPage = (await get<{ suggestions: string[] }>(page, `/api/ask/suggestions?at=${encodeURIComponent(`/interventions/${iv.id}`)}`)).suggestions
   const forHome = (await get<{ suggestions: string[] }>(page, '/api/ask/suggestions?at=%2Fapp')).suggestions
-  expect(forPage).not.toEqual(forHome)
+  // X15: Loopy shows the first three, in the server's order.
+  expect(forPage.slice(0, 3)).not.toEqual(forHome.slice(0, 3))
   const buttons = suggestionsOf(page).getByRole('button')
 
   await page.goto(`/interventions/${iv.id}`)
   await openLoopy(page)
-  await expect(buttons).toHaveText(forPage)
+  await expect(buttons).toHaveText(forPage.slice(0, 3))
   // A page change while Loopy shows brings that page's list.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home', exact: true }).click()
   await expect(page).toHaveURL(/\/app$/)
-  await expect(buttons).toHaveText(forHome)
+  await expect(buttons).toHaveText(forHome.slice(0, 3))
   // With the pointer on the list, Back leaves it as it is, until Loopy next opens.
   await buttons.first().hover()
   const reads: string[] = []
@@ -614,13 +635,30 @@ test('P5: the suggestions follow the page in view, never change under a pointer,
   await page.goBack()
   await expect(page).toHaveURL(new RegExp(`/interventions/${iv.id}$`))
   await expect(page.locator('main h1')).toBeVisible()
-  await expect(buttons).toHaveText(forHome)
+  await expect(buttons).toHaveText(forHome.slice(0, 3))
   expect(reads).toEqual([])
   await widget(page).getByRole('button', { name: 'Close', exact: true }).first().click()
   await openLoopy(page)
-  await expect(buttons).toHaveText(forPage)
+  await expect(buttons).toHaveText(forPage.slice(0, 3))
   expect(sent).toEqual([])
 })
+
+for (const [user, role] of [
+  ['jordan', 'an HR business partner'],
+  ['sam', 'a manager'],
+] as const) {
+  test(`X15: Loopy offers at most three suggested questions, in the server’s order, to ${role}`, async ({ page }) => {
+    await signIn(page, user)
+    const served = (await get<{ suggestions: string[] }>(page, '/api/ask/suggestions?at=%2Fapp')).suggestions
+    // The server still serves four for an HR business partner at Home, so the cap is the client's.
+    if (user === 'jordan') expect(served).toHaveLength(4)
+    await page.goto('/app')
+    await openLoopy(page)
+    const buttons = suggestionsOf(page).getByRole('button')
+    await expect(buttons).toHaveText(served.slice(0, 3))
+    expect(await buttons.count()).toBeLessThanOrEqual(3)
+  })
+}
 
 test('A5: a reopened card whose result has changed says so, and Ask again asks the question again', async ({ page }) => {
   await signIn(page, 'sam')

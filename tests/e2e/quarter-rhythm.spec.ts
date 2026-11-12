@@ -26,6 +26,16 @@ async function openLoopy(page: Page) {
   await expect(widget(page)).toBeVisible()
 }
 
+/** What needs you, opened: it starts closed, its summary line saying what it holds (X15). */
+async function openAgenda(page: Page) {
+  const block = widget(page).getByRole('region', { name: 'What needs you', exact: true })
+  const toggle = block.getByRole('button', { name: /^(Show|Hide) what needs you$/ })
+  await expect(toggle).toBeVisible()
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  return block
+}
+
 /**
  * axe on `include` at a computer's and a phone's width, opening Loopy again where a width change closed it. For a page, the
  * sticky header and the closed Loopy launcher stand aside meanwhile, as in rules-loopy.spec.ts: they float over whatever the
@@ -197,6 +207,9 @@ test.describe('C6, N1 and N3 (a): what closes, typed check-ins, and what Loopy c
     await page.goto('/app')
     await openLoopy(page)
     const block = widget(page).getByRole('region', { name: 'What needs you', exact: true })
+    // X15: closed, its summary line names the next quarter with the count; open, the dated heading.
+    await expect(block.getByText(`Before ${closes.next!.label} ${closes.items.length}`, { exact: true }).filter({ visible: true })).toHaveCount(closes.items.length ? 1 : 0)
+    await openAgenda(page)
     const heading = CLOSES_TEXT.heading(closes.next!.label, formatLongDate(closes.next!.arrives))
     await expect(block.getByText(heading, { exact: true })).toBeVisible()
     // Five at first, as Home's lists, then the rest. Since S6b an HR business partner's kind of two or more is one count
@@ -219,6 +232,7 @@ test.describe('C6, N1 and N3 (a): what closes, typed check-ins, and what Loopy c
     await page.route((url) => url.pathname === '/api/ask/agenda', (route) => route.fulfill({ json: { ...agenda, closes: { ...agenda.closes, items } } satisfies AgendaDto }))
     await page.goto('/app')
     await openLoopy(page)
+    await openAgenda(page)
     const heading = CLOSES_TEXT.heading(agenda.closes.next!.label, formatLongDate(agenda.closes.next!.arrives))
     const part = widget(page).getByRole('region', { name: 'What needs you', exact: true }).locator('div', { has: page.getByText(heading, { exact: true }) }).last()
     await expect(part.getByRole('link')).toHaveText(items.slice(0, 5).map((i) => i.text))
@@ -269,7 +283,7 @@ test.describe('C6, N1 and N3 (a): what closes, typed check-ins, and what Loopy c
     const card = turn.getByRole('group', { name: 'Record this check-in?', exact: true })
     await expect(card).toBeVisible()
     // The card is this turn's alone: the agenda's own rows for the same check-in still offer the three answers.
-    const agenda = widget(page).getByRole('region', { name: 'What needs you', exact: true })
+    const agenda = await openAgenda(page)
     await agenda.locator('summary', { hasText: 'Check-ins due' }).click()
     await expect(agenda.getByRole('group', { name: rowName, exact: true })).toBeVisible()
     await expect(agenda.getByRole('group', { name: 'Record this check-in?', exact: true })).toHaveCount(0)

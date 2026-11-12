@@ -6,6 +6,7 @@
 // Nothing here asks the model: questions get the stored answer the live model gave (the parity fixture).
 import AxeBuilder from '@axe-core/playwright'
 import { test as unguarded, type Locator, type Page } from '@playwright/test'
+import type { AgendaDto, CapabilitiesDto, ConversationsDto } from '../../shared/api'
 import { BELL, expect, signIn, signOut, test } from './fixtures'
 import { askQuestion, storeAnswer } from './helpers'
 
@@ -1112,3 +1113,220 @@ test('the compact window sits at the launcher’s height: Move up raises it, sho
   await bar(page, 'Expand').click()
   await expect(box(page)).toBeInViewport()
 })
+
+// A calm opening (X15), a note instead of the footer on a full screen (X17) and 44 px targets on a phone (the owner's
+// brief of November 12, 2026): the first suggestion shows as Loopy opens, What needs you starts closed with a summary, the
+// window labels its data synthetic under the question box, and the question box never covers the conversation.
+
+const scroller = (page: Page) => widget(page).locator('.overflow-y-auto')
+const questionForm = (page: Page) => widget(page).locator('form:has(#ask-question)')
+const suggestionButtons = (page: Page) => widget(page).getByRole('region', { name: 'Suggested questions', exact: true }).getByRole('button')
+const agendaRegion = (page: Page) => widget(page).getByRole('region', { name: 'What needs you', exact: true })
+const twoFrames = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+
+/**
+ * Opens Loopy from the launcher and waits for its opening: the suggestions, What needs you when it has items, and Your
+ * conversations. Returns what Loopy itself read, since other specs change the same accounts' data meanwhile.
+ */
+async function openingShown(page: Page) {
+  const read = <T,>(path: string) => page.waitForResponse((r) => new URL(r.url()).pathname === path).then(async (r) => (await r.json()) as T)
+  const reads = [read<AgendaDto>('/api/ask/agenda'), read<CapabilitiesDto>('/api/ask/capabilities'), read<ConversationsDto>('/api/ask/conversations')] as const
+  await launcher(page).click()
+  const [agenda, capabilities, conversations] = [await reads[0], await reads[1], await reads[2]]
+  await expect(suggestionButtons(page).first()).toBeVisible()
+  if (agenda.attention.length + agenda.due.length > 0) await expect(agendaRegion(page)).toBeVisible()
+  const listed = Math.min(conversations.conversations.length, 5)
+  await expect(yours(page).getByRole('link')).toHaveCount(listed)
+  await twoFrames(page)
+  return { capabilities, listed }
+}
+
+/** With nothing scrolled, the first suggestion lies whole between the window's bar and the docked question box. */
+async function firstSuggestionShown(page: Page) {
+  expect(await scroller(page).evaluate((el) => el.scrollTop), 'nothing is scrolled').toBe(0)
+  const top = await rect(scroller(page))
+  const first = await rect(suggestionButtons(page).first())
+  const form = await rect(questionForm(page))
+  expect(first.y, 'the first suggestion starts under the bar').toBeGreaterThanOrEqual(top.y)
+  expect(first.y + first.height, 'the first suggestion ends above the question box').toBeLessThanOrEqual(form.y)
+}
+
+const ROLE = { jordan: 'an HR business partner', sam: 'a manager' } as const
+
+for (const opening of [
+  { where: 'the compact window', viewport: { width: 1280, height: 800 }, phone: false },
+  { where: 'a phone’s full screen', viewport: { width: 390, height: 844 }, phone: true },
+]) {
+  test.describe(`X15 in ${opening.where}`, () => {
+    // A phone touches, as the parity suite's phone does; Firefox has no mobile emulation, so it gets the phone's size only.
+    test.use({ viewport: opening.viewport, hasTouch: opening.phone, isMobile: async ({ browserName }, use) => use(opening.phone && browserName === 'chromium') })
+    for (const user of ['jordan', 'sam'] as const) {
+      test(`the opening shows the first suggestion without scrolling, as ${ROLE[user]} (X15)`, async ({ page }) => {
+        await signIn(page, user)
+        const { capabilities, listed } = await openingShown(page)
+        await firstSuggestionShown(page)
+        // At most three suggestions, and What needs you closed.
+        expect(await suggestionButtons(page).count()).toBeLessThanOrEqual(3)
+        const agendaShown = (await agendaRegion(page).count()) > 0
+        if (agendaShown) await expect(agendaRegion(page).getByRole('button', { name: 'Show what needs you', exact: true })).toHaveAttribute('aria-expanded', 'false')
+        // In order: what needs the reader, the suggestions, the actions, then earlier conversations.
+        const top = async (l: Locator) => (await rect(l)).y
+        const order = [
+          ...(agendaShown ? [await top(agendaRegion(page))] : []),
+          await top(widget(page).getByRole('region', { name: 'Suggested questions', exact: true })),
+          await top(widget(page).getByRole('button', { name: 'Log an intervention', exact: true })),
+          ...(listed ? [await top(yours(page))] : []),
+        ]
+        expect(order, 'What needs you, Suggested questions, Log an intervention, Your conversations').toEqual([...order].sort((a, b) => a - b))
+        // Everything else is one scroll away.
+        const reach = async (l: Locator) => {
+          await expect(l).toBeAttached()
+          await l.scrollIntoViewIfNeeded()
+          await expect(l).toBeInViewport()
+        }
+        await reach(widget(page).getByRole('button', { name: 'Log an intervention', exact: true }))
+        for (const s of capabilities.starters) await reach(widget(page).getByRole('button', { name: s, exact: true }))
+        for (const l of await yours(page).getByRole('link').all()) await reach(l)
+        // What Loopy can do is one tap away.
+        await scroller(page).evaluate((el) => el.scrollTo({ top: 0 }))
+        const can = conversation(page).getByText(/^I can tell you whether a meaningful improvement followed an intervention/)
+        await expect(can).toBeHidden()
+        await widget(page).locator('summary', { hasText: 'What I can do' }).click()
+        await expect(can).toBeVisible()
+      })
+    }
+  })
+}
+
+test('at 1024 px the compact window sits beside the page, and its opening shows the first suggestion (X15)', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await signIn(page, 'jordan')
+  await openingShown(page)
+  const win = await rect(widget(page))
+  const chrome = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--chrome-top')))
+  expect(win.width).toBe(400)
+  expect(win.y + win.height).toBeCloseTo(768 - 24, 0)
+  expect(win.y, 'under the header').toBeGreaterThanOrEqual(chrome)
+  expect(win.height).toBeGreaterThanOrEqual(440)
+  expect(await isInert(page.locator('main')), 'the page beside it stays in use').toBe(false)
+  await firstSuggestionShown(page)
+})
+
+test('the window labels its data synthetic under the question box in every view, with the demo bar shown or hidden; an answer’s label is fine print (X15, FR-26)', async ({ page }) => {
+  const id = await storeAnswer('jordan', QUESTION)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await signIn(page, 'jordan')
+  const label = widget(page).locator('form').getByText('Synthetic data', { exact: true })
+  for (const demoBar of ['shown', 'hidden'] as const) {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    if (demoBar === 'hidden') await page.getByRole('button', { name: 'Hide demo bar' }).click()
+    await launcher(page).click()
+    await expect(bar(page, 'Expand')).toBeVisible()
+    await expect(label, `the compact window, demo bar ${demoBar}`).toBeInViewport()
+    await bar(page, 'Expand').click()
+    await expect(bar(page, 'Collapse')).toBeVisible()
+    await expect(label, `the expanded view, demo bar ${demoBar}`).toBeInViewport()
+    await bar(page, 'Collapse').click()
+    await bar(page, 'Close').click()
+    await expect(widget(page)).toBeHidden()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await launcher(page).click()
+    await expect(bar(page, 'Close')).toBeVisible()
+    await expect(label, `the full screen, demo bar ${demoBar}`).toBeInViewport()
+    await bar(page, 'Close').click()
+    await expect(widget(page)).toBeHidden()
+  }
+  // 7a: every answer still says it, as 12 px fine print beside the rating, not a box.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`/ask?c=${id}`)
+  await expect(newest(page).getByText(QUESTION, { exact: true })).toBeVisible()
+  const tag = newest(page).getByText('Synthetic data', { exact: true })
+  await expect(tag).toHaveCSS('font-size', '12px')
+  await expect(tag).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+})
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+]) {
+  test(`a full screen ends with one 12 px note instead of the site footer, at ${viewport.width} x ${viewport.height} (X17)`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await signIn(page, 'sam')
+    await launcher(page).click()
+    await expect(bar(page, 'Close')).toBeVisible()
+    expect(await rect(widget(page))).toEqual({ x: 0, y: 0, ...viewport })
+    const note = widget(page).getByText(/^All data shown is synthetic: a fictional bank’s contact centers with no real employees\. Q12 item wording/)
+    await expect(note).toHaveCount(1)
+    await expect(note).toHaveCSS('font-size', '12px')
+    // No wordmark (its hidden name) and none of the footer's other sentence.
+    await expect(widget(page).getByText('ImpactLoop', { exact: true })).toHaveCount(0)
+    await expect(widget(page).getByText(/reports at team level only/)).toHaveCount(0)
+  })
+}
+
+test.describe('X15 on a phone, 390 px', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('phone targets are 44 px: the bar, the opening, the question box, Help and an answer’s rating', async ({ page }) => {
+    const id = await storeAnswer('sam', QUESTION)
+    await signIn(page, 'sam')
+    const { capabilities } = await openingShown(page)
+    await expect(yours(page).getByRole('link').first()).toBeVisible()
+    const small: string[] = []
+    const check = async (l: Locator, name: string) => {
+      await l.scrollIntoViewIfNeeded()
+      const r = await rect(l)
+      if (Math.min(r.width, r.height) < 44) small.push(`${name}: ${r.width} x ${r.height}`)
+    }
+    await check(bar(page, 'Close'), 'Close')
+    await check(bar(page, 'Move'), 'Move')
+    await check(widget(page).locator('summary', { hasText: 'What I can do' }), 'What I can do')
+    await check(agendaRegion(page).getByRole('button', { name: 'Show what needs you', exact: true }), 'Show what needs you')
+    for (const [i, s] of (await suggestionButtons(page).all()).entries()) await check(s, `suggestion ${i + 1}`)
+    await check(widget(page).getByRole('button', { name: 'Log an intervention', exact: true }), 'Log an intervention')
+    for (const s of capabilities.starters) await check(widget(page).getByRole('button', { name: s, exact: true }), s)
+    for (const l of await yours(page).getByRole('link').all()) await check(l, 'a conversation')
+    for (const b of await yours(page).getByRole('button', { name: /^Delete conversation: / }).all()) await check(b, 'a conversation’s delete button')
+    await check(askButton(page), 'Ask')
+    // The strip's Help, shown with the demo bar.
+    await check(widget(page).getByRole('link', { name: 'Help' }), 'Help')
+    // An answer's rating and flag.
+    await page.goto(`/ask?c=${id}`)
+    await expect(newest(page).getByText(QUESTION, { exact: true })).toBeVisible()
+    await check(newest(page).getByRole('button', { name: 'Helpful', exact: true }), 'Helpful')
+    await check(newest(page).getByRole('button', { name: 'Not helpful', exact: true }), 'Not helpful')
+    await check(newest(page).getByRole('button', { name: 'Flag with a reason' }), 'Flag with a reason')
+    expect(small).toEqual([])
+  })
+})
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  test(`the question box never covers the end of the conversation or a suggestion that takes focus, at ${viewport.width} px (X15)`, async ({ page }) => {
+    await storeAnswer('jordan', QUESTION)
+    await page.setViewportSize(viewport)
+    await signIn(page, 'jordan')
+    await openingShown(page)
+    await expect(yours(page).getByRole('link').first()).toBeVisible()
+    // Scrolled to its end, the conversation's last block ends at or above the box.
+    await scroller(page).evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+    await twoFrames(page)
+    const end = await conversation(page)
+      .locator(':scope > div')
+      .first()
+      .evaluate((el) => el.lastElementChild!.getBoundingClientRect().bottom)
+    expect(end, 'the conversation ends above the box').toBeLessThanOrEqual((await rect(questionForm(page))).y + 1)
+    // Tab from the top: each suggestion that takes focus shows whole above the box.
+    await bar(page, 'Close').focus()
+    for (const suggestion of await suggestionButtons(page).all()) {
+      for (let i = 0; i < 12 && !(await suggestion.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
+      await expect(suggestion).toBeFocused()
+      await twoFrames(page)
+      const r = await rect(suggestion)
+      expect(r.y, 'the focused suggestion starts under the bar').toBeGreaterThanOrEqual((await rect(scroller(page))).y - 1)
+      expect(r.y + r.height, 'the focused suggestion ends above the box').toBeLessThanOrEqual((await rect(questionForm(page))).y + 1)
+    }
+  })
+}

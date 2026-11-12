@@ -11,11 +11,11 @@ import { confirmWidgetDiscard } from '../../lib/unsaved'
 import { wholeDates } from '../../lib/wholeDates'
 import { AI_PAUSE_REASONS, ASK_PAUSED, ASK_STEPS } from '../../../shared/ai'
 import { attentionLink } from '../../../shared/attention'
-import { capabilityText, CLOSES_TEXT, followUps, isCapabilityQuestion, RESULT_CHANGED_NOTE, SCENE_TEXT, sceneTeam } from '../../../shared/briefing'
+import { BRIEFING_TEXT, capabilityText, CLOSES_TEXT, followUps, isCapabilityQuestion, RESULT_CHANGED_NOTE, SCENE_TEXT, sceneTeam } from '../../../shared/briefing'
 import { formatLongDate } from '../../../shared/dates'
 import { nextStepLinks, type NextStepEntry } from '../../../shared/links'
 import { useAuth } from '../layout/AuthContext'
-import { FooterContent } from '../layout/FooterContent'
+import { FooterNote } from '../layout/FooterContent'
 import { LoopMark } from '../layout/Logo'
 import { FieldError, fieldErrorId, useFocusAfterRender } from '../ui/fields'
 import { Button, buttonColors, Card, Chip, cx, SuppressedPanel, tabPanelProps, Tabs, TEXT_ACTION, TextLink } from '../ui/primitives'
@@ -28,7 +28,7 @@ import { useAskWidget } from './AskWidget'
 import { Briefing, useSummaryTap } from './Briefing'
 import { AGENDA_ROWS, CheckInRowsProvider, InlineCheckIns, useAgendaRowCount, useCheckInRows, WithoutCheckInRows } from './CheckInRows'
 import { DESCRIBE_MIN, LogReplyView, requestLog, type LogReply } from './LogRequest'
-import { AnswerCard } from './ProposalCard'
+import { AnswerCard, LINK_TARGET } from './ProposalCard'
 import { briefLink, CategorizeBlock, ChangesBlock, changedThroughLoopy, Collapsible, GoBlock, PortfolioBlock, SceneBlock, TimelineBlock } from './RulesCards'
 
 // Ask's conversation, as the Ask widget shows it (D165): the Ask page's content and behavior, moved here when Ask left the
@@ -695,6 +695,9 @@ export function AskChat({
       const neutral = !active || active === document.body || active === scroller.current?.closest('[role="dialog"]')
       return neutral || active.closest(LIST) ? find() : null
     })
+  // What needs you (C1), one state for both layouts: closed as Loopy opens, its summary line saying what it holds (X15);
+  // opening or closing it is the reader's own edit too (below).
+  const [agendaOpen, setAgendaOpen] = useState(false)
   /** Marks the next change of the starters' height as the reader's own edit of the list (listEdit), in the chat views. */
   const editList = () => {
     if (chat) listEdit.current = true
@@ -706,7 +709,7 @@ export function AskChat({
     if (!listEdit.current) return
     let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => (listEdit.current = false))))
     return () => cancelAnimationFrame(frame)
-  }, [confirming, deleted, deleteError])
+  }, [confirming, deleted, deleteError, agendaOpen])
   /** A row's delete button: the row turns into the confirmation, with focus on Delete. */
   const askDelete = (id: string) => {
     if (busy || deleting) return
@@ -871,7 +874,6 @@ export function AskChat({
   // only hides one, so focus on a suggestion hands over to its twin (AskWidget) and nothing is drawn afresh, and the
   // list's Show more is the same in both.
   const [showAllConversations, setShowAllConversations] = useState(false)
-  const [agendaOpen, setAgendaOpen] = useState(true)
   const [showAllAttention, setShowAllAttention] = useState(false)
   const [showAllCloses, setShowAllCloses] = useState(false)
   // N3 (a)'s starters for a manager; for an HR business partner the decision view (G1) and, while any wait, the "Other"
@@ -903,11 +905,28 @@ export function AskChat({
   const starters = (asChat: boolean) => (
     <>
       {asChat && briefingBlock(true)}
+      {/* X15: what needs the reader first, then three ways to start, then the actions. */}
+      <Agenda
+        state={agenda}
+        chat={asChat}
+        shown={asChat === chat}
+        open={agendaOpen}
+        onOpen={(open) => {
+          // The reader's own change, as an edit of Your conversations: the block grows under the button, which stays put.
+          editList()
+          setAgendaOpen(open)
+        }}
+        showAll={showAllAttention}
+        onShowAll={setShowAllAttention}
+        showAllCloses={showAllCloses}
+        onShowAllCloses={setShowAllCloses}
+      />
+      <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} chat={asChat} off={suggestionsOff} />
       {user.screens.includes('log') && (
-        <div className={asChat ? undefined : 'mb-8'}>
+        <div className={asChat ? undefined : 'mt-8'}>
           {/* I5: no logging mode while reviewers pause Loopy's actions, as no card it made could be saved (X3). */}
           {!actionsPaused && (
-            <Button variant="secondary" size="sm" onClick={startLogging} disabled={busy}>
+            <Button variant="secondary" size="sm" className="max-sm:h-11" onClick={startLogging} disabled={busy}>
               <Plus className="h-4 w-4" aria-hidden /> Log an intervention
             </Button>
           )}
@@ -927,7 +946,6 @@ export function AskChat({
           )}
         </div>
       )}
-      <Suggestions state={suggestions} asked={asked} onAsk={ask} busy={busy} chat={asChat} off={suggestionsOff} />
       {/* N3 (c): after the suggestions, which stay where a first opening shows them (D168). */}
       {newInLoopy && (
         <p className={cx('max-w-xl text-pretty text-ink-soft', asChat ? 'text-xs leading-normal' : 'mt-8 text-sm leading-relaxed')}>
@@ -935,7 +953,6 @@ export function AskChat({
           cannot see names or individual answers, and I never rank teams or evaluate managers.
         </p>
       )}
-      <Agenda state={agenda} chat={asChat} shown={asChat === chat} open={agendaOpen} onOpen={setAgendaOpen} showAll={showAllAttention} onShowAll={setShowAllAttention} showAllCloses={showAllCloses} onShowAllCloses={setShowAllCloses} />
       <Conversations state={conversations} openId={conversationId} busy={busy} chat={asChat} showAll={showAllConversations} onShowAll={setShowAllConversations} deletion={deletion} />
     </>
   )
@@ -1010,18 +1027,27 @@ export function AskChat({
       {/* The conversation in chat order, with the question box at the bottom. */}
       <section aria-label="Conversation" className={cx('min-w-0', chat ? 'flex flex-1 flex-col' : '@min-[64rem]/ask:col-start-2 @min-[64rem]/ask:row-span-2 @min-[64rem]/ask:row-start-1')}>
         <div ref={listRef} className={cx('flex flex-col pb-6', chat ? 'gap-6' : 'gap-8')}>
-          {/* The assistant introduces itself by name (D170). */}
+          {/* The assistant introduces itself by name (D170) in one short line; what it can do is one tap away (X15). One
+              element in both layouts, so its open state survives Expand and Collapse. */}
           <AgentBubble>
             <p className="max-w-xl text-pretty text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">
-              Hello {user.name.split(' ')[0]}, I&rsquo;m Loopy. I can tell you whether a meaningful improvement followed an intervention, how complete it was,{' '}
-              {user.screens.includes('summary') ? 'what has worked for similar teams, and summarize results for leaders' : 'and what has worked for similar teams'}. Fixed, tested
-              rules produce every number and verdict; I explain them.
-              {/* N3 (a): the changes Loopy can prepare, only those the role's own screens allow, which the server enforces too;
-                  I5: none while reviewers pause them. */}
-              {capabilities.data?.paused
-                ? ' Reviewers have paused my actions for now, so I cannot prepare changes. Every page still works.'
-                : actions.length > 0 && ` For ${user.role === 'manager' ? 'your teams' : 'the teams in your units'} I can also ${joinWords(actions)}. Nothing changes until you confirm.`}
+              Hello {user.name.split(' ')[0]}, I&rsquo;m Loopy. Fixed, tested rules produce every number and verdict; I explain them.
+              {/* I5: a state, not a capability, so it stays in view. */}
+              {capabilities.data?.paused && ' Reviewers have paused my actions for now, so I cannot prepare changes. Every page still works.'}
             </p>
+            <details className="group/can mt-1">
+              <summary className={cx(TEXT_ACTION, 'inline-flex min-h-8 cursor-pointer list-none items-center gap-1 max-sm:min-h-11 [&::-webkit-details-marker]:hidden')}>
+                What I can do
+                <ChevronDown className="h-4 w-4 shrink-0 group-open/can:rotate-180" aria-hidden />
+              </summary>
+              <p className="mt-1 max-w-xl text-pretty text-sm leading-normal text-ink-soft">
+                I can tell you whether a meaningful improvement followed an intervention, how complete it was,{' '}
+                {user.screens.includes('summary') ? 'what has worked for similar teams, and summarize results for leaders' : 'and what has worked for similar teams'}.
+                {/* N3 (a): the changes Loopy can prepare, only those the role's own screens allow, which the server enforces too;
+                    I5: none while reviewers pause them. */}
+                {!capabilities.data?.paused && actions.length > 0 && ` For ${user.role === 'manager' ? 'your teams' : 'the teams in your units'} I can also ${joinWords(actions)}. Nothing changes until you confirm.`}
+              </p>
+            </details>
           </AgentBubble>
           {/* Mounted in every view and hidden in a chat, as the starters are, so a change of view keeps what was opened in it. */}
           {briefing && (
@@ -1070,11 +1096,8 @@ export function AskChat({
           {pauseMessage && <PausedPanel message={pauseMessage} overdue={agenda.data?.due.filter((r) => r.overdue).length} question={paused ? pausedFor : ''} />}
           {error && <AskError message={error} />}
         </div>
-        {phone && (
-          <div className="-mx-6 mt-auto border-t-4 border-brand bg-canvas px-6 py-10 text-ink-soft">
-            <FooterContent />
-          </div>
-        )}
+        {/* X17: a phone's full screen ends with one 12 px note, at the foot while the conversation is short. */}
+        {phone && <FooterNote className="mt-auto pt-8 pb-4" />}
 
         {/* In every view the box stays at the bottom while a long conversation scrolls above it, as in any chat; it still
             follows the conversation in the reading and Tab order. In the expanded view its rule spans the conversation
@@ -1092,7 +1115,7 @@ export function AskChat({
               <p id="ask-logging" className="max-w-md text-pretty text-xs leading-snug text-ink-soft">
                 <span className="font-semibold text-ink">Logging an intervention.</span> Say the team, what it is and when it starts. Your description fills the fields once and is not stored.
               </p>
-              <Button variant="ghost" size="sm" className="-mr-3 -mt-1.5 shrink-0" onClick={stopLogging}>
+              <Button variant="ghost" size="sm" className="-mr-3 -mt-1.5 shrink-0 max-sm:h-11" onClick={stopLogging}>
                 Back to questions
               </Button>
             </div>
@@ -1102,7 +1125,8 @@ export function AskChat({
           </label>
           {/* Gallup's field, with the focus ring drawn around the whole field instead of the bare textarea; its rule is red
               while the question is too short. */}
-          <div className={cx(compact ? 'gap-2 px-3' : 'gap-3 px-4', 'flex items-end rounded-t-sm border-0 border-b-2 border-line-strong bg-surface transition-colors focus-within:border-focus has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus has-[textarea[aria-invalid=true]]:border-danger')}>
+          {/* On a phone the 44 px Ask button meets the field's right edge and its rule. */}
+          <div className={cx(compact ? 'gap-2 px-3' : 'gap-3 px-4', phone && 'pr-0', 'flex items-end rounded-t-sm border-0 border-b-2 border-line-strong bg-surface transition-colors focus-within:border-focus has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus has-[textarea[aria-invalid=true]]:border-danger')}>
             <textarea
               id="ask-question"
               ref={boxRef}
@@ -1128,7 +1152,7 @@ export function AskChat({
               disabled={busy || !draft.trim()}
               className={cx(
                 'relative flex shrink-0 items-center gap-1.5 rounded-sm border px-3 font-medium uppercase tracking-kicker transition-colors',
-                compact ? 'mb-1 h-8 text-2xs' : chat ? 'mb-1 h-9 text-xs' : 'mb-1.5 h-9 text-xs',
+                compact ? 'mb-1 h-8 text-2xs' : phone ? 'h-11 text-xs' : chat ? 'mb-1 h-9 text-xs' : 'mb-1.5 h-9 text-xs',
                 buttonColors('primary'),
                 busy ? 'cursor-wait' : 'disabled:cursor-not-allowed disabled:border-disabled-fill disabled:bg-disabled-fill disabled:text-on-disabled',
               )}
@@ -1145,10 +1169,14 @@ export function AskChat({
             </button>
           </div>
           <FieldError prefix="ask" field="question" message={!tooShort ? null : logging ? 'Describe the intervention in a sentence or two.' : `Ask a question of at least ${QUESTION_MIN} characters.`} alert />
-          {/* A keyboard's instruction, so it follows the device (a computer), not the widget's width. */}
-          <p id="ask-hint" className={cx('hidden text-xs text-muted sm:block', chat ? 'mt-1.5' : 'mt-2')}>
-            Enter to {logging ? 'send' : 'ask'} · Shift+Enter for a new line
-          </p>
+          <div className={cx('flex items-baseline gap-3 text-xs text-muted', chat ? 'mt-1.5' : 'mt-2')}>
+            {/* A keyboard's instruction, so it follows the device (a computer), not the widget's width. */}
+            <p id="ask-hint" className="hidden sm:block">
+              Enter to {logging ? 'send' : 'ask'} · Shift+Enter for a new line
+            </p>
+            {/* FR-26: the window says its data is synthetic wherever it is, with the demo bar shown or hidden (X15). */}
+            <span className="ml-auto shrink-0">Synthetic data</span>
+          </div>
           {/* J1: on a phone, the keyboard's own microphone types a description; ImpactLoop gets only the text that is sent. */}
           {dictating && (
             <p id="ask-dictate" className={cx('text-xs text-muted', chat ? 'mt-1.5' : 'mt-2')}>
@@ -1183,7 +1211,7 @@ export function AskChat({
 /** New conversation: a secondary button, or in a chat a quiet text button, lined up with the title above it. */
 function NewConversation({ onClick, busy, quiet = false }: { onClick: () => void; busy: boolean; quiet?: boolean }) {
   return (
-    <Button variant={quiet ? 'ghost' : 'secondary'} size="sm" onClick={onClick} disabled={busy} className={quiet ? '-ml-3' : undefined}>
+    <Button variant={quiet ? 'ghost' : 'secondary'} size="sm" onClick={onClick} disabled={busy} className={cx('max-sm:h-11', quiet && '-ml-3')}>
       <Plus className="h-4 w-4" aria-hidden /> New conversation
     </Button>
   )
@@ -1196,7 +1224,10 @@ const CATEGORIZE_STARTER = 'Categorize the waiting “Other” entries'
 const CHANGES_STARTER = 'What I changed through Loopy'
 
 /** A row of Loopy's lists of things to tap: Suggested questions, and the rules' starters (N3 a, G1, G3). */
-const LIST_ROW = 'flex w-full gap-3 pr-3 text-left text-sm leading-snug text-ink transition-colors not-disabled:hover:bg-surface not-disabled:active:bg-surface disabled:cursor-not-allowed disabled:text-on-disabled'
+const LIST_ROW = 'flex w-full gap-3 pr-3 max-sm:min-h-11 text-left text-sm leading-snug text-ink transition-colors not-disabled:hover:bg-surface not-disabled:active:bg-surface disabled:cursor-not-allowed disabled:text-on-disabled'
+
+// X15: at most three, in the server's order, so the first shows as Loopy opens.
+const SUGGESTION_LIMIT = 3
 
 function Suggestions({
   state,
@@ -1215,7 +1246,7 @@ function Suggestions({
   off: boolean
 }) {
   return (
-    <section aria-label="Suggested questions">
+    <section aria-label="Suggested questions" className={chat ? undefined : 'mt-8'}>
       <h2 className={chat ? 'mb-2 font-sans text-xs font-semibold text-muted' : 'mb-3 font-serif text-xl font-semibold leading-tight text-ink'}>Suggested questions</h2>
       {off ? (
         <p className="flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">
@@ -1230,7 +1261,7 @@ function Suggestions({
         <EmptyState title="No suggestions yet" text="Suggestions come from your teams’ logged interventions. Type your own question in the question box, or log an intervention first." />
       ) : (
         <ol className="divide-y divide-line">
-          {state.data.suggestions.map((q) => {
+          {state.data.suggestions.slice(0, SUGGESTION_LIMIT).map((q) => {
             // Questions already asked in this conversation stay marked, as in a chat history.
             const done = asked.has(q)
             return (
@@ -1331,7 +1362,7 @@ function Conversations({
                         aria-disabled={busy || undefined}
                         onClick={() => deletion.ask(c.id)}
                         className={cx(
-                          'flex size-9 shrink-0 items-center justify-center rounded-sm text-muted transition-colors print:hidden',
+                          'flex size-9 shrink-0 items-center justify-center rounded-sm text-muted transition-colors print:hidden max-sm:size-11',
                           busy ? 'cursor-not-allowed opacity-50' : 'hover:bg-surface hover:text-ink active:bg-surface active:text-ink',
                         )}
                       >
@@ -1344,7 +1375,7 @@ function Conversations({
             })}
           </ul>
           {all.length > CONVERSATION_LIMIT && (
-            <Button variant="ghost" size="sm" className="mt-1" onClick={() => onShowAll(!showAll)} aria-expanded={showAll}>
+            <Button variant="ghost" size="sm" className="mt-1 max-sm:h-11" onClick={() => onShowAll(!showAll)} aria-expanded={showAll}>
               {showAll ? 'Show fewer' : `Show ${all.length - CONVERSATION_LIMIT} more`}
               <ChevronDown className={showAll ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
             </Button>
@@ -1388,10 +1419,10 @@ function DeleteConfirmation({ chat, busy, deletion }: { chat: boolean; busy: boo
       )}
       <div className="mt-3 flex flex-wrap gap-3">
         {/* While a question is being answered, Delete waits too. */}
-        <Button size="sm" onClick={deletion.confirm} disabled={deletion.deleting || busy} aria-describedby={`${id}-means`}>
+        <Button size="sm" className="max-sm:h-11" onClick={deletion.confirm} disabled={deletion.deleting || busy} aria-describedby={`${id}-means`}>
           {deletion.deleting ? 'Deleting…' : 'Delete'}
         </Button>
-        <Button variant="secondary" size="sm" onClick={deletion.cancel} disabled={deletion.deleting}>
+        <Button variant="secondary" size="sm" className="max-sm:h-11" onClick={deletion.cancel} disabled={deletion.deleting}>
           Cancel
         </Button>
       </div>
@@ -1443,6 +1474,17 @@ function Agenda({
   const closing = !!closes && (!closes.next || closes.items.length + closes.notes.length > 0)
   const items = d ? d.attention.length + d.due.length + d.closes.items.length : 0
   const lines = d ? [d.logging, d.summary].flatMap((l) => (l ? [l] : [])) : []
+  // X15: the closed block says what it holds, in the words of its own parts.
+  const parts = (
+    d
+      ? ([
+          ['Needs attention', d.attention.length],
+          ['Check-ins due', d.due.length],
+          ...(closes?.next ? [[`Before ${closes.next.label}`, closes.items.length]] : []),
+          [BRIEFING_TEXT.reminders, lines.length],
+        ] as [string, number][])
+      : []
+  ).filter(([, n]) => n > 0)
   const title = 'What needs you'
   const heading = (
     <h2 id={`${id}-title`} className={chat ? 'font-sans text-xs font-semibold text-muted' : 'font-serif text-xl font-semibold leading-tight text-ink'}>
@@ -1464,14 +1506,35 @@ function Agenda({
         d &&
         (items + lines.length > 0 || hasDue || closing) && (
           <section aria-labelledby={`${id}-title`} className={chat ? undefined : 'mt-8'}>
-            <div className={cx('flex items-center justify-between gap-3', chat ? 'mb-1' : 'mb-2')}>
-              {heading}
-              <Button variant="ghost" size="sm" className="-mr-3" aria-expanded={open} aria-controls={`${id}-body`} aria-label={`${open ? 'Hide' : 'Show'} what needs you`} onClick={() => onOpen(!open)}>
+            <div className={cx('flex items-start justify-between gap-3', chat ? 'border-y border-line py-2' : 'mb-2')}>
+              <div className="min-w-0">
+                {heading}
+                {!open && parts.length > 0 && (
+                  <p className="mt-0.5 text-sm leading-snug text-ink">
+                    {parts.map(([label, n], i) => (
+                      <Fragment key={label}>
+                        {i > 0 && (
+                          <>
+                            <span aria-hidden className="text-muted">
+                              {' · '}
+                            </span>
+                            <span className="sr-only">, </span>
+                          </>
+                        )}
+                        <span className="whitespace-nowrap">
+                          {label} <span className="font-semibold">{n}</span>
+                        </span>
+                      </Fragment>
+                    ))}
+                  </p>
+                )}
+              </div>
+              <Button variant="ghost" size="sm" className="-mr-3 shrink-0 max-sm:h-11" aria-expanded={open} aria-controls={`${id}-body`} aria-label={`${open ? 'Hide' : 'Show'} what needs you`} onClick={() => onOpen(!open)}>
                 {open ? 'Hide' : 'Show'}
                 <ChevronDown className={open ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
               </Button>
             </div>
-            <div id={`${id}-body`} hidden={!open} className="space-y-4">
+            <div id={`${id}-body`} hidden={!open} className={cx('space-y-4', chat && 'pt-3')}>
               {d.attention.length > 0 && (
                 <div>
                   <p className="text-xs font-semibold text-muted">
@@ -1488,7 +1551,7 @@ function Agenda({
                     ))}
                   </ul>
                   {d.attention.length > AGENDA_LIMIT && (
-                    <Button variant="ghost" size="sm" className="mt-1" onClick={() => onShowAll(!showAll)} aria-expanded={showAll}>
+                    <Button variant="ghost" size="sm" className="mt-1 max-sm:h-11" onClick={() => onShowAll(!showAll)} aria-expanded={showAll}>
                       {showAll ? 'Show fewer' : `Show ${d.attention.length - AGENDA_LIMIT} more`}
                       <ChevronDown className={showAll ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
                     </Button>
@@ -1513,7 +1576,7 @@ function Agenda({
                     <p className="text-xs font-semibold text-muted">
                       Check-ins due <span className="font-normal">{d.due.length}</span>
                     </p>
-                    <TextLink to="/check-ins" className="mt-1">
+                    <TextLink to="/check-ins" className={`mt-1 ${LINK_TARGET}`}>
                       Go to check-ins
                     </TextLink>
                   </div>
@@ -1522,7 +1585,9 @@ function Agenda({
                 <ul className="space-y-2">
                   {lines.map((l) => (
                     <li key={l.link}>
-                      <TextLink to={l.link}>{l.text}</TextLink>
+                      <TextLink to={l.link} className={LINK_TARGET}>
+                        {l.text}
+                      </TextLink>
                     </li>
                   ))}
                 </ul>
@@ -1543,7 +1608,7 @@ function Agenda({
                       </ul>
                     )}
                     {closes!.items.length > AGENDA_LIMIT && (
-                      <Button variant="ghost" size="sm" className="mt-1" onClick={() => onShowAllCloses(!showAllCloses)} aria-expanded={showAllCloses}>
+                      <Button variant="ghost" size="sm" className="mt-1 max-sm:h-11" onClick={() => onShowAllCloses(!showAllCloses)} aria-expanded={showAllCloses}>
                         {showAllCloses ? 'Show fewer' : `Show ${closes!.items.length - AGENDA_LIMIT} more`}
                         <ChevronDown className={showAllCloses ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
                       </Button>
@@ -1557,7 +1622,6 @@ function Agenda({
                 ) : (
                   <p className="text-sm text-ink-soft">{CLOSES_TEXT.none}</p>
                 ))}
-              <Chip tone="neutral">Synthetic data</Chip>
             </div>
           </section>
         )
@@ -1586,15 +1650,19 @@ function PausedPanel({ message, overdue, question }: { message: string; overdue?
             {/other screen/i.test(detail) ? '' : ' Every other screen still works.'}
           </p>
           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
-            <TextLink to="/interventions">Go to interventions</TextLink>
-            <TextLink to="/teams">Go to team results</TextLink>
+            <TextLink to="/interventions" className={LINK_TARGET}>
+              Go to interventions
+            </TextLink>
+            <TextLink to="/teams" className={LINK_TARGET}>
+              Go to team results
+            </TextLink>
           </div>
         </div>
         {/* Outside the status too, so entries that load later never read the pause out again. */}
         {named.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
             {named.map((l) => (
-              <TextLink key={l.to} to={l.to}>
+              <TextLink key={l.to} to={l.to} className={LINK_TARGET}>
                 {l.text}
               </TextLink>
             ))}
@@ -1603,8 +1671,16 @@ function PausedPanel({ message, overdue, question }: { message: string; overdue?
         {/* N2: the work that never needed the AI stays one tap away, with Home's overdue count. Outside the status, so a
             count that loads or changes later never reads the pause out again. */}
         <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
-          {user.screens.includes('log') && <TextLink to="/log">Log intervention</TextLink>}
-          {user.screens.includes('checkins') && <TextLink to="/check-ins">{overdue ? `Check-ins: ${overdue} overdue` : 'Go to check-ins'}</TextLink>}
+          {user.screens.includes('log') && (
+            <TextLink to="/log" className={LINK_TARGET}>
+              Log intervention
+            </TextLink>
+          )}
+          {user.screens.includes('checkins') && (
+            <TextLink to="/check-ins" className={LINK_TARGET}>
+              {overdue ? `Check-ins: ${overdue} overdue` : 'Go to check-ins'}
+            </TextLink>
+          )}
         </div>
       </div>
     </div>
@@ -1653,7 +1729,7 @@ function RetractedNotice({ onAskAgain, busy }: { onAskAgain: () => void; busy: b
       <div>
         <p className="text-sm font-semibold text-ink">Retracted by a reviewer</p>
         <p className="mt-1 text-sm leading-relaxed text-ink-soft">A reviewer removed this answer after checking it, so it is no longer shown.</p>
-        <Button variant="secondary" size="sm" className="mt-3" onClick={onAskAgain} disabled={busy}>
+        <Button variant="secondary" size="sm" className="mt-3 max-sm:h-11" onClick={onAskAgain} disabled={busy}>
           Ask again
         </Button>
       </div>
@@ -1693,7 +1769,7 @@ const AnswerView = memo(function AnswerView({ answer }: { answer: AnswerDto }) {
           {/* A pointer to logging mode answers nothing, so there is nothing to rate or flag (X7). */}
           {!answer.mode && <RateFlag answerId={answer.id} rating={answer.rating} flagged={answer.flagged} review={answer.review} />}
         </div>
-        <Chip tone="neutral">Synthetic data</Chip>
+        <span className="shrink-0 whitespace-nowrap text-xs text-muted">Synthetic data</span>
       </div>
     </div>
   )
@@ -1818,7 +1894,9 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
         .map((l) => (
           <div key={l.to} className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <p className="text-sm text-ink-soft">{l.line}</p>
-            <TextLink to={l.to}>{l.text}</TextLink>
+            <TextLink to={l.to} className={LINK_TARGET}>
+              {l.text}
+            </TextLink>
           </div>
         ))}
       {single && <VerdictBlock v={verdicts[0]} answer={answer} single brief={oneTeam} />}
@@ -1900,7 +1978,7 @@ function HandoffLinks({ handoff }: { handoff: NonNullable<AnswerDto['handoff']> 
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
       {handoff.links.map((l) => (
-        <TextLink key={l.to} to={l.to} state={l.state}>
+        <TextLink key={l.to} to={l.to} state={l.state} className={LINK_TARGET}>
           {l.text}
         </TextLink>
       ))}
@@ -1924,7 +2002,17 @@ function ModeSwitch({ answer }: { answer: AnswerDto }) {
           <Plus className="h-4 w-4" aria-hidden /> Log an intervention
         </Button>
       )}
-      {answer.mode === 'checkins' ? <TextLink to="/check-ins">Go to check-ins</TextLink> : user.screens.includes('log') && <TextLink to="/log">Open the Log form</TextLink>}
+      {answer.mode === 'checkins' ? (
+        <TextLink to="/check-ins" className={LINK_TARGET}>
+          Go to check-ins
+        </TextLink>
+      ) : (
+        user.screens.includes('log') && (
+          <TextLink to="/log" className={LINK_TARGET}>
+            Open the Log form
+          </TextLink>
+        )
+      )}
     </div>
   )
 }
@@ -1934,7 +2022,9 @@ function MoreOnInterventions({ shown, link }: { shown: number; link: AnswerLink 
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
       {link.of !== undefined && <p className="text-sm text-ink-soft">{`Showing ${shown} of ${link.of}`}</p>}
-      <TextLink to={link.to}>{link.text}</TextLink>
+      <TextLink to={link.to} className={LINK_TARGET}>
+        {link.text}
+      </TextLink>
     </div>
   )
 }

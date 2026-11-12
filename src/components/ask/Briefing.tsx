@@ -7,10 +7,10 @@ import { formatDate, plural, quarterLabel, resultLine } from '../../lib/format'
 import { refusalOf, type Refusal } from '../../lib/refusals'
 import { BRIEFING_TEXT, MOVED_TEXT } from '../../../shared/briefing'
 import { useAuth } from '../layout/AuthContext'
-import { Button, Chip, TextLink } from '../ui/primitives'
+import { Button, TextLink } from '../ui/primitives'
 import { ErrorState, LoadingState } from '../ui/states'
 import { BRIEFING_ROWS, InlineCheckIns } from './CheckInRows'
-import { CardAlert, ProposalCard } from './ProposalCard'
+import { CardAlert, LINK_TARGET, ProposalCard } from './ProposalCard'
 import { Collapsible, Links } from './RulesCards'
 
 // The quarter briefing (C2, C5, G5), which the bell's notice opens after a quarter add (F8): built by rules on the server,
@@ -140,7 +140,7 @@ export function Briefing({
             )
           })}
           {d.results.length > LIMIT && (
-            <Button variant="ghost" size="sm" className="-mt-2" onClick={() => onShowAll(!showAll)} aria-expanded={showAll}>
+            <Button variant="ghost" size="sm" className="-mt-2 max-sm:h-11" onClick={() => onShowAll(!showAll)} aria-expanded={showAll}>
               {showAll ? 'Show fewer' : `Show ${d.results.length - LIMIT} more`}
               <ChevronDown className={showAll ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
             </Button>
@@ -179,7 +179,7 @@ export function Briefing({
                       </li>
                     ))}
                   </ul>
-                  <TextLink to="/check-ins" className="mt-1">
+                  <TextLink to="/check-ins" className={`mt-1 ${LINK_TARGET}`}>
                     Go to check-ins
                   </TextLink>
                 </>
@@ -194,7 +194,9 @@ export function Briefing({
                 {d.reminders.map((r) => (
                   <li key={r.link.to} className="border-l-3 border-line px-3 py-1 text-sm leading-snug text-ink">
                     <p>{r.text}</p>
-                    <TextLink to={r.link.to}>{r.link.text}</TextLink>
+                    <TextLink to={r.link.to} className={LINK_TARGET}>
+                      {r.link.text}
+                    </TextLink>
                   </li>
                 ))}
               </ul>
@@ -221,7 +223,7 @@ export function Briefing({
                   {tap.refusal && <CardAlert refusal={tap.refusal} form={d.summary.link} title={d.summary.text} onRetry={() => summary.request(d.summary!.request)} />}
                 </div>
               )}
-          <Chip tone="neutral">Synthetic data</Chip>
+          <span className="block text-xs text-muted">Synthetic data</span>
         </div>
       )}
     </section>

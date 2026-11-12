@@ -100,7 +100,14 @@ test('the assistant is Loopy: the launcher, the window, its greeting and Home’
   await launcher(page).click()
   await expect(widget(page)).toBeVisible()
   await expect(widget(page).locator('#ask-widget-title')).toHaveText('Loopy')
-  await expect(conversation(page).getByText(/^Hello Jordan, I’m Loopy\. I can tell you whether a meaningful improvement followed an intervention, how complete it was,/)).toBeVisible()
+  // X15: one short line; what Loopy can do is one tap away.
+  await expect(conversation(page).getByText('Hello Jordan, I’m Loopy. Fixed, tested rules produce every number and verdict; I explain them.', { exact: true })).toBeVisible()
+  const can = conversation(page).getByText(/^I can tell you whether a meaningful improvement followed an intervention, how complete it was,/)
+  await expect(can).toBeHidden()
+  await widget(page).locator('summary', { hasText: 'What I can do' }).click()
+  await expect(can).toBeVisible()
+  await expect(can).toContainText('what has worked for similar teams, and summarize results for leaders.')
+  await expect(can).toContainText('For the teams in your units I can also record check-ins and prepare log entries for you to check. Nothing changes until you confirm.')
   // The screen keeps its name, its title and its Ask button (PRD wording).
   await expect(widget(page).getByRole('heading', { level: 1, name: 'Ask about your interventions', exact: true })).toBeVisible()
   await expect(askButton(page)).toBeVisible()
@@ -108,6 +115,20 @@ test('the assistant is Loopy: the launcher, the window, its greeting and Home’
   await expect(page).toHaveTitle('Ask · ImpactLoop')
   // The old name is nowhere, in the page's text or its attributes.
   expect(await page.content()).not.toContain('Ask ImpactLoop')
+})
+
+test('while reviewers pause Loopy’s actions, the greeting says so without opening anything, and What I can do offers no changes (X15, I5)', async ({ page }) => {
+  await signIn(page, 'sam')
+  // The pause as the capabilities route reports it (I5): no actions and no starters.
+  await page.route(
+    (url) => url.pathname === '/api/ask/capabilities',
+    (route) => route.fulfill({ json: { actions: [], starters: [], paused: true } }),
+  )
+  await launcher(page).click()
+  await expect(conversation(page).getByText(/^Hello \S+, I’m Loopy\. Fixed, tested rules produce every number and verdict; I explain them\. Reviewers have paused my actions for now, so I cannot prepare changes\. Every page still works\.$/)).toBeVisible()
+  await widget(page).locator('summary', { hasText: 'What I can do' }).click()
+  const can = conversation(page).getByText(/^I can tell you whether a meaningful improvement followed an intervention/)
+  await expect(can).toHaveText('I can tell you whether a meaningful improvement followed an intervention, how complete it was, and what has worked for similar teams.')
 })
 
 test('a conversation is deleted after a confirmation in place of its row, which Cancel and Escape take back; a reload keeps it gone (D171)', async ({ page }) => {

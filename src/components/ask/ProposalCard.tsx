@@ -18,10 +18,13 @@ import { SummaryCompare } from './SummaryCompare'
 // server says. Self-contained, as RateFlag is, so a memoized answer never needs to hear about it (F18 for its keyboard
 // and screen reader rules).
 
-const FRAME = 'border-l-3 border-brand bg-brand-tint px-5 py-4 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3'
+const FRAME_BOX = 'border-l-3 px-5 py-4 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3'
+/** A card to decide is Gallup's callout; a settled one drops the tint: the teal rule once saved, slate once nothing changed (7b). */
+const frame = (status: ActionStatus) => cx(FRAME_BOX, status === 'pending' ? 'border-brand bg-brand-tint' : status === 'done' ? 'border-brand bg-canvas' : 'border-subtle bg-canvas')
 /** Phones get 44 px, full-width targets (F18); elsewhere the size="sm" buttons' 32 px is enough. */
 const TARGET = 'max-sm:h-11 max-sm:w-full'
-const LINK_TARGET = 'max-sm:block max-sm:py-3'
+/** A standalone text link's 44 px on a phone, in a card or anywhere in Loopy's window. */
+export const LINK_TARGET = 'max-sm:block max-sm:py-3'
 
 /** What a card says once it can no longer be decided; every other status reads as expired. */
 const ENDED: Partial<Record<ActionStatus, string>> = {
@@ -232,7 +235,8 @@ const seenCards = new Map<string, { deadline: number; message: string | null; sa
  * A live card. `takeFocus`: the reader's own tap made it and took the tapped control away, so focus comes to it; a card
  * arriving in an answer never takes focus, since the reader may be typing. `onDismiss` goes back to whatever the card
  * replaced (A1's three answers): `keep` after a cancel or undo, when a reload may still be on its way, and not from the
- * Choose again button once it has ended. `onSettled` hears every status the card moves to, so a later mount starts from it.
+ * Choose again button once it has ended; `said`: the receipt the row shows after an Undo or a Cancel (X9). `onSettled`
+ * hears every status the card moves to, so a later mount starts from it.
  * `onMore` hears a new card that B1's "Same for another team" made from a saved log card. `datePhrase`: the asker's words
  * a log card's start date was read from (I3), which come with the reply only.
  */
@@ -246,7 +250,7 @@ export function ProposalCard({
 }: {
   action: PendingActionDto
   takeFocus?: boolean
-  onDismiss?: (keep: boolean) => void
+  onDismiss?: (keep: boolean, said?: string) => void
   onSettled?: (action: PendingActionDto) => void
   onMore?: (made: PendingActionDto) => void
   datePhrase?: string
@@ -406,7 +410,7 @@ export function ProposalCard({
       if (what !== 'cancel') dataChanged()
       else setCancelledHere(true)
       onSettled?.(res.action)
-      if (what !== 'confirm' && onDismiss) return onDismiss(true)
+      if (what !== 'confirm' && onDismiss) return onDismiss(true, what === 'undo' ? (res.message ?? ENDED.undone) : ENDED.cancelled)
       setAction(res.action)
       // Menu's own saved line for a categorized entry (G3).
       setMessage(res.message ?? (what === 'confirm' && res.category ? `Categorized as ${res.category}.` : null))
@@ -453,7 +457,7 @@ export function ProposalCard({
         e.preventDefault()
         void run('cancel')
       }}
-      className={FRAME}
+      className={frame(action.status)}
     >
       <p className="sr-only" aria-live="polite">
         {announced}
@@ -639,7 +643,7 @@ function InertCard({ preview, outcome }: { preview: ActionPreview; outcome: { st
   // Whatever was still open reads as expired: the reader left it, and only a new card can act.
   const status = ENDED[outcome.status] ? outcome.status : 'expired'
   return (
-    <div role="group" aria-labelledby={`${id}-question`} className={FRAME}>
+    <div role="group" aria-labelledby={`${id}-question`} className={frame(status)}>
       <p id={`${id}-question`} className="text-sm font-semibold text-ink">
         {preview.question}
       </p>

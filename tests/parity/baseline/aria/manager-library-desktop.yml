@@ -25,6 +25,7 @@
     - /url: /teams
   - link "Playbook":
     - /url: /playbook
+- button "Go to a page (Ctrl+K)"
 - button "Notices"
 - link "Log intervention":
   - /url: /log
@@ -33,7 +34,7 @@
 - main:
   - paragraph: Reference library
   - heading "Definitions, items, and method notes" [level=1]
-  - paragraph: Everything ImpactLoop cites in its answers. Gallup content appears unaltered and attributed.
+  - paragraph: Everything ImpactLoop cites in its answers.
   - tablist "Library sections":
     - tab "Q12 items" [selected]
     - tab "Measures and methods"
@@ -45,76 +46,72 @@
         - paragraph: Overall satisfaction
         - paragraph: December annual survey only
         - paragraph: “How satisfied are you with your company as a place to work?”
+    - heading "Basic needs · foundation items" [level=2]
+    - list:
       - listitem:
         - text: Q01
         - paragraph: Know What's Expected
-        - paragraph: Basic needs · foundation item
         - paragraph: “I know what is expected of me at work.”
         - group: Discussion questions for Q01, Know What's Expected 3
       - listitem:
         - text: Q02
         - paragraph: Materials and Equipment
-        - paragraph: Basic needs · foundation item
         - paragraph: “I have the materials and equipment I need to do my work right.”
         - group: Discussion questions for Q02, Materials and Equipment 4
+    - heading "Individual · foundation items" [level=2]
+    - list:
       - listitem:
         - text: Q03
         - paragraph: Do What I Do Best
-        - paragraph: Individual · foundation item
         - paragraph: “At work, I have the opportunity to do what I do best every day.”
         - group: Discussion questions for Q03, Do What I Do Best 4
       - listitem:
         - text: Q04
         - paragraph: Recognition or Praise
-        - paragraph: Individual · foundation item
         - paragraph: “In the last seven days, I have received recognition or praise for doing good work.”
         - group: Discussion questions for Q04, Recognition or Praise 3
       - listitem:
         - text: Q05
         - paragraph: Someone Cares About Me
-        - paragraph: Individual · foundation item
         - paragraph: “My supervisor, or someone at work, seems to care about me as a person.”
         - group: Discussion questions for Q05, Someone Cares About Me 4
       - listitem:
         - text: Q06
         - paragraph: Encourages My Development
-        - paragraph: Individual · foundation item
         - paragraph: “There is someone at work who encourages my development.”
         - group: Discussion questions for Q06, Encourages My Development 3
+    - heading "Teamwork" [level=2]
+    - list:
       - listitem:
         - text: Q07
         - paragraph: Opinions Count
-        - paragraph: Teamwork
         - paragraph: “At work, my opinions seem to count.”
         - group: Discussion questions for Q07, Opinions Count 4
       - listitem:
         - text: Q08
         - paragraph: Mission or Purpose
-        - paragraph: Teamwork
         - paragraph: “The mission or purpose of my company makes me feel my job is important.”
         - group: Discussion questions for Q08, Mission or Purpose 4
       - listitem:
         - text: Q09
         - paragraph: Committed to Quality
-        - paragraph: Teamwork
         - paragraph: “My associates or fellow employees are committed to doing quality work.”
         - group: Discussion questions for Q09, Committed to Quality 5
       - listitem:
         - text: Q10
         - paragraph: Best Friend at Work
-        - paragraph: Teamwork
         - paragraph: “I have a best friend at work.”
         - group: Discussion questions for Q10, Best Friend at Work 4
+    - heading "Growth" [level=2]
+    - list:
       - listitem:
         - text: Q11
         - paragraph: Talk About Progress
-        - paragraph: Growth
         - paragraph: “In the last six months, someone at work has talked to me about my progress.”
         - group: Discussion questions for Q11, Talk About Progress 3
       - listitem:
         - text: Q12
         - paragraph: Learn and Grow
-        - paragraph: Growth
         - paragraph: “This last year, I have had opportunities at work to learn and grow.”
         - group: Discussion questions for Q12, Learn and Grow 3
     - paragraph: Q01 to Q12 are rated from 1 (strongly disagree) to 5 (strongly agree); Q00 from 1 (extremely dissatisfied) to 5 (extremely satisfied).
@@ -124,8 +121,7 @@
       - list:
         - listitem: “Did we complete the actions we said we would?”
         - listitem: “Did completing them make a difference?”
-      - paragraph: Teams ask these in later reviews. Each item’s discussion questions, as shown on verdicts and team results, are listed with that item.
+      - paragraph: Teams ask these in later reviews.
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

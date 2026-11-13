@@ -92,19 +92,20 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Playbook",
+  "name": "Reports",
   "attributes": {
    "href": "/playbook",
    "data-discover": "true"
   }
  },
  {
-  "tag": "a",
-  "role": "link",
-  "name": "Leadership summary",
+  "tag": "button",
+  "role": "button",
+  "name": "Go to a page (Ctrl+K)",
   "attributes": {
-   "href": "/summary",
-   "data-discover": "true"
+   "type": "button",
+   "aria-label": "Go to a page (Ctrl+K)",
+   "title": "Go to a page (Ctrl+K)"
   }
  },
  {
@@ -158,18 +159,9 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Log intervention",
+  "name": "Log intervention for Team K",
   "attributes": {
    "href": "/log?team=K",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Weekly one-on-ones Started Feb 2, 2026 · Active Not reportableTier 1 · Descriptive",
-  "attributes": {
-   "href": "/interventions/IL-1051",
    "data-discover": "true"
   }
  },
@@ -183,9 +175,18 @@
   }
  },
  {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones Started Feb 2, 2026 · Active Not reportable",
+  "attributes": {
+   "href": "/interventions/IL-1051",
+   "data-discover": "true"
+  }
+ },
+ {
   "tag": "summary",
   "role": "button",
-  "name": "Discussion questionsFor the team review on Q05 Someone Cares About Me",
+  "name": "Discussion questions Q05",
   "attributes": {}
  }
 ]

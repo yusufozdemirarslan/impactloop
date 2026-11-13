@@ -100,6 +100,16 @@
  {
   "tag": "button",
   "role": "button",
+  "name": "Go to a page (Ctrl+K)",
+  "attributes": {
+   "type": "button",
+   "aria-label": "Go to a page (Ctrl+K)",
+   "title": "Go to a page (Ctrl+K)"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
   "name": "Notices",
   "attributes": {
    "aria-label": "Notices",
@@ -229,7 +239,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
+  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
   "attributes": {
    "href": "/ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65",
    "data-discover": "true"
@@ -248,7 +258,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
+  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
   "attributes": {
    "href": "/ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743",
    "data-discover": "true"
@@ -267,7 +277,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Tell me a joke about bankers.1 question",
+  "name": "Tell me a joke about bankers.",
   "attributes": {
    "href": "/ask?c=5019a4c9-dcb8-46c0-b706-3e18fc4f8f00",
    "data-discover": "true"
@@ -348,7 +358,7 @@
  {
   "tag": "summary",
   "role": "button",
-  "name": "Prefer to describe it?Write a sentence and ImpactLoop fills the form for you to check.",
+  "name": "Prefer to describe it?",
   "attributes": {}
  },
  {
@@ -409,7 +419,7 @@
  {
   "tag": "input",
   "role": "radio",
-  "name": "OtherSomething not on the menu. Give it a short name.",
+  "name": "OtherSomething not on the menu.",
   "attributes": {
    "type": "radio",
    "name": "type"
@@ -444,7 +454,7 @@
  {
   "tag": "input",
   "role": "textbox",
-  "name": "Start dateUp to 90 days ahead (January 24, 2027).",
+  "name": "Start date",
   "attributes": {
    "type": "date"
   },

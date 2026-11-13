@@ -1,5 +1,14 @@
 [
  {
+  "tag": "a",
+  "role": "link",
+  "name": "ImpactLoop home",
+  "attributes": {
+   "href": "/",
+   "aria-label": "ImpactLoop home"
+  }
+ },
+ {
   "tag": "input",
   "role": "textbox",
   "name": "Email",

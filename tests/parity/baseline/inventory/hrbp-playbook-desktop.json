@@ -91,7 +91,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Playbook",
+  "name": "Reports",
   "attributes": {
    "aria-current": "page",
    "href": "/playbook",
@@ -99,12 +99,13 @@
   }
  },
  {
-  "tag": "a",
-  "role": "link",
-  "name": "Leadership summary",
+  "tag": "button",
+  "role": "button",
+  "name": "Go to a page (Ctrl+K)",
   "attributes": {
-   "href": "/summary",
-   "data-discover": "true"
+   "type": "button",
+   "aria-label": "Go to a page (Ctrl+K)",
+   "title": "Go to a page (Ctrl+K)"
   }
  },
  {
@@ -144,6 +145,25 @@
    "aria-label": "Open Loopy",
    "aria-haspopup": "dialog",
    "title": "Open Loopy"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Playbook",
+  "attributes": {
+   "aria-current": "page",
+   "href": "/playbook",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Leadership summary",
+  "attributes": {
+   "href": "/summary",
+   "data-discover": "true"
   }
  },
  {
@@ -383,5 +403,11 @@
    "tabindex": "-1",
    "(inside aria-hidden)": "true"
   }
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "How to read the playbook",
+  "attributes": {}
  }
 ]

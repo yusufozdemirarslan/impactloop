@@ -23,19 +23,23 @@
     - /url: /check-ins
   - link "Team results":
     - /url: /teams
-  - link "Playbook":
+  - link "Reports":
     - /url: /playbook
-  - link "Leadership summary":
-    - /url: /summary
+- button "Go to a page (Ctrl+K)"
 - button "Notices"
 - link "Log intervention":
   - /url: /log
 - button "JE, Jordan Ellery, HR business partner": JE
 - button "Open Loopy"
 - main:
-  - paragraph: Playbook · organization-wide
+  - navigation "Reports":
+    - link "Playbook":
+      - /url: /playbook
+    - link "Leadership summary":
+      - /url: /summary
+  - paragraph: Organization-wide
   - heading "What has worked for similar teams" [level=1]
-  - paragraph: Verdicts that followed each intervention type across the organization, unsuccessful ones included. They show what coincided with each type, not what it will do for your team.
+  - paragraph: What coincided with each intervention type, unsuccessful ones included; not a forecast for your team.
   - text: Intended outcome
   - combobox "Intended outcome":
     - option "All intended outcomes" [selected]
@@ -47,16 +51,15 @@
     - tab "Customer service" [selected]
     - tab "Card disputes and fraud"
   - tabpanel "Customer service":
-    - paragraph: In menu order
     - heading "Intervention types" [level=2]
     - list:
       - listitem:
         - paragraph: Q05 · Voluntary turnover
         - heading "Weekly one-on-ones" [level=3]
         - paragraph:
-          - strong: 2 of 6
-          - text: verdicts showed a meaningful improvement · 6 teams · 5 at Tier 3, 1 at Tier 2
-        - paragraph: 2 meaningful improvement · 4 no meaningful change
+          - strong: "2"
+          - text: meaningful improvement · 4 no meaningful change
+        - paragraph: 6 teams · 5 at Tier 3, 1 at Tier 2
         - 'link "View interventions: Weekly one-on-ones"':
           - /url: /interventions?type=Weekly%20one-on-ones
         - 'link "Log this intervention: Weekly one-on-ones"':
@@ -65,9 +68,9 @@
         - paragraph: Q04 · Productivity
         - heading "Recognition routine" [level=3]
         - paragraph:
-          - strong: 2 of 6
-          - text: verdicts showed a meaningful improvement · 6 teams · 6 at Tier 3, 0 at Tier 2 · 1 with overlapping interventions
-        - paragraph: 2 meaningful improvement · 4 no meaningful change
+          - strong: "2"
+          - text: meaningful improvement · 4 no meaningful change
+        - paragraph: 6 teams · 6 at Tier 3, 0 at Tier 2 · 1 with overlapping interventions
         - 'link "View interventions: Recognition routine"':
           - /url: /interventions?type=Recognition%20routine
         - 'link "Log this intervention: Recognition routine"':
@@ -76,9 +79,9 @@
         - paragraph: Q06 · Customer satisfaction
         - heading "Coaching" [level=3]
         - paragraph:
-          - strong: 3 of 7
-          - text: verdicts showed a meaningful improvement · 7 teams · 5 at Tier 3, 2 at Tier 2 · 1 with overlapping interventions
-        - paragraph: 3 meaningful improvement · 3 no meaningful change · 1 mixed result
+          - strong: "3"
+          - text: meaningful improvement · 3 no meaningful change · 1 mixed result
+        - paragraph: 7 teams · 5 at Tier 3, 2 at Tier 2 · 1 with overlapping interventions
         - 'link "View interventions: Coaching"':
           - /url: /interventions?type=Coaching
         - 'link "Log this intervention: Coaching"':
@@ -87,9 +90,9 @@
         - paragraph: Q03 · Voluntary turnover
         - heading "Workload rebalancing" [level=3]
         - paragraph:
-          - strong: 3 of 7
-          - text: verdicts showed a meaningful improvement · 7 teams · 5 at Tier 3, 2 at Tier 2
-        - paragraph: 3 meaningful improvement · 4 no meaningful change
+          - strong: "3"
+          - text: meaningful improvement · 4 no meaningful change
+        - paragraph: 7 teams · 5 at Tier 3, 2 at Tier 2
         - 'link "View interventions: Workload rebalancing"':
           - /url: /interventions?type=Workload%20rebalancing
         - 'link "Log this intervention: Workload rebalancing"':
@@ -98,9 +101,9 @@
         - paragraph: Q02 · Absenteeism
         - heading "Work-schedule redesign" [level=3]
         - paragraph:
-          - strong: 3 of 10
-          - text: verdicts showed a meaningful improvement · 10 teams · 10 at Tier 3, 0 at Tier 2
-        - paragraph: 3 meaningful improvement · 6 no meaningful change · 1 decline
+          - strong: "3"
+          - text: meaningful improvement · 6 no meaningful change · 1 decline
+        - paragraph: 10 teams · 10 at Tier 3, 0 at Tier 2
         - 'link "View interventions: Work-schedule redesign"':
           - /url: /interventions?type=Work-schedule%20redesign
         - 'link "Log this intervention: Work-schedule redesign"':
@@ -146,7 +149,6 @@
           - cell "6"
           - cell "0"
           - cell "1"
-    - paragraph: All cells
     - heading "Meaningful improvement by type and function" [level=2]
     - table:
       - rowgroup:
@@ -175,8 +177,8 @@
           - rowheader "Work-schedule redesign"
           - cell "3 of 10"
           - cell "Too few teams"
-    - paragraph: Cells need verdicts from at least 4 teams. “Other” entries join only after an HR business partner categorizes them. Interventions logged during use are not included.
+    - paragraph: Cells need verdicts from at least 4 teams.
+    - group: How to read the playbook
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

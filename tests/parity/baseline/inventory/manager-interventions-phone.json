@@ -255,5 +255,14 @@
    "href": "/interventions/IL-1050",
    "data-discover": "true"
   }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "4 check-ins overdue",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1050",
+   "data-discover": "true"
+  }
  }
 ]

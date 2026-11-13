@@ -97,15 +97,5 @@
    "aria-expanded": "false",
    "aria-label": "JE, Jordan Ellery, Administrator"
   }
- },
- {
-  "tag": "div",
-  "role": "region",
-  "name": "Menu options",
-  "attributes": {
-   "tabindex": "0",
-   "role": "region",
-   "aria-label": "Menu options"
-  }
  }
 ]

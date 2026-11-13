@@ -28,7 +28,7 @@
 - main:
   - paragraph: Data guide
   - heading "What was simulated, and why" [level=1]
-  - paragraph: All data is synthetic and team-level. Synthetic data keeps real employee information out and lets known effects be planted, so verdicts can be checked against the truth.
+  - paragraph: Synthetic data keeps real employee information out and lets known effects be planted, so verdicts can be checked against the truth.
   - tablist "Data guide sections":
     - tab "Overview" [selected]
     - tab "Planted stories"
@@ -37,13 +37,17 @@
   - tabpanel "Overview":
     - heading "The synthetic organization" [level=2]
     - list:
-      - listitem: "Corvane Bank (synthetic): 48 teams in 4 sites, 36 in customer service and 12 in card disputes and fraud."
-      - listitem: History from Q4 2023 to Q3 2026. The current date is October 26, 2026; 4 more prepared quarters can be added.
-      - listitem: "Survey calendar: a December annual survey and March, June and September pulses."
-      - listitem: "Starting levels: engagement score 4.43 on the 1 to 5 scale, Q00 overall satisfaction 4.55, absenteeism 9.1% before 2026 and 6.8% from 2026, productivity 104 (index, first year = 100), customer satisfaction 78 out of 100 and voluntary turnover 34% a year."
-      - listitem: Company-wide scheduling change on January 5, 2026. Absenteeism falls about 2.3 points on every team and Q02 rises about 0.35 on customer service teams; it confounds schedule-related interventions started around January 2026.
-      - listitem: Effects are planted, so verdicts can be checked against the truth; real interventions are noisier. Interventions logged during use show no planted effect and affect no playbook, summary, or comparison group. Turnover is counted in whole leavers, so small teams have very wide turnover ranges.
-    - paragraph: Reviewers only
+      - listitem: "Organization Corvane Bank (synthetic): 48 teams in 4 sites, 36 in customer service and 12 in card disputes and fraud. All data is team-level."
+      - listitem: Time Q4 2023 to Q3 2026. Current date October 26, 2026; 4 more prepared quarters can be added.
+      - listitem: Surveys A December annual survey and March, June and September pulses.
+      - listitem: Starting levels Engagement score 4.43 on the 1 to 5 scale, Q00 overall satisfaction 4.55, absenteeism 9.1% before 2026 and 6.8% from 2026, productivity 104 (index, first year = 100), customer satisfaction 78 out of 100 and voluntary turnover 34% a year.
+      - listitem: Event Company-wide scheduling change on January 5, 2026. Absenteeism falls about 2.3 points on every team and Q02 rises about 0.35 on customer service teams; it confounds schedule-related interventions started around January 2026.
+      - listitem:
+        - text: Limitations
+        - list:
+          - listitem: Interventions logged during use show no planted effect and affect no playbook, summary, or comparison group.
+          - listitem: Real interventions are noisier than these planted effects.
+          - listitem: Turnover is counted in whole leavers, so small teams have very wide turnover ranges.
     - heading "Planted stories and their results in the original data" [level=2]
     - table:
       - rowgroup:
@@ -161,8 +165,7 @@
           - cell "Meaningful improvement"
           - cell "Tier 2 · Low"
           - cell "Continue and re-check at the next team review"
-    - paragraph: Intended results under rules v1.0. Planted sizes and the results after each added quarter are in the Planted stories tab.
+    - paragraph: Intended results under rules v1.0; sizes and added quarters are in Planted stories.
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

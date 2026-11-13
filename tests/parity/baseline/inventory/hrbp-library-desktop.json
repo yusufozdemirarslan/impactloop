@@ -92,19 +92,20 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Playbook",
+  "name": "Reports",
   "attributes": {
    "href": "/playbook",
    "data-discover": "true"
   }
  },
  {
-  "tag": "a",
-  "role": "link",
-  "name": "Leadership summary",
+  "tag": "button",
+  "role": "button",
+  "name": "Go to a page (Ctrl+K)",
   "attributes": {
-   "href": "/summary",
-   "data-discover": "true"
+   "type": "button",
+   "aria-label": "Go to a page (Ctrl+K)",
+   "title": "Go to a page (Ctrl+K)"
   }
  },
  {

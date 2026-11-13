@@ -36,7 +36,7 @@
   - button "Move"
   - button "Close"
   - heading "Ask about your interventions" [level=1]
-  - paragraph: Answers cover your teams and organization-wide playbook results. Please don’t type names.
+  - paragraph: Please don’t type names.
   - button "New conversation"
   - region "Conversation":
     - paragraph: Hello Jordan, I’m Loopy. Fixed, tested rules produce every number and verdict; I explain them.
@@ -59,31 +59,29 @@
     - list:
       - listitem:
         - button "Record the check-in for Recognition routine on Team G"
-    - paragraph: New in Loopy. What you describe for logging is never stored, and each change you confirm goes in the audit log, as a Save on a page does. I cannot see names or individual answers, and I never rank teams or evaluate managers.
     - region "Your conversations":
       - heading "Your conversations" [level=2]
       - list:
         - listitem:
-          - link "Did adding weekly one-on-ones reduce turnover on Team C? 1 question":
+          - link "Did adding weekly one-on-ones reduce turnover on Team C?":
             - /url: /ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65
           - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?"'
         - listitem:
-          - link "Did adding weekly one-on-ones reduce turnover on Team C? 1 question":
+          - link "Did adding weekly one-on-ones reduce turnover on Team C?":
             - /url: /ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743
           - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?"'
         - listitem:
-          - link "Tell me a joke about bankers. 1 question":
+          - link "Tell me a joke about bankers.":
             - /url: /ask?c=5019a4c9-dcb8-46c0-b706-3e18fc4f8f00
           - 'button "Delete conversation: Tell me a joke about bankers."'
     - article:
       - paragraph: Was this carried out?
       - region "Recognition routine on Team G":
         - paragraph: Team G · Recognition routine
-        - paragraph: Result
         - text: Tier 1 · Descriptive
         - heading "Completion unknown" [level=2]
         - paragraph: Completion is unknown.
-        - paragraph: Rule-based explanation of fixed results
+        - paragraph: Rule-based explanation
         - paragraph: Focus item
         - paragraph: Q04 Recognition or Praise
         - paragraph: Change since the baseline · likely range −0.44 to +0.51
@@ -98,8 +96,6 @@
         - paragraph: Recommended next step
         - paragraph: Record the missing check-in
         - paragraph: Completion is unknown until every after quarter has a check-in. The manager and team decide.
-        - group: Caveats 4
-        - group: Show your work
         - paragraph: The two review questions
         - list:
           - listitem: 1. “Did we complete the actions we said we would?”
@@ -115,8 +111,8 @@
             - paragraph:
               - link "Recognition routine":
                 - /url: /interventions/IL-1050
-              - text: · Team G 112 days overdue
-            - paragraph: Due July 6, 2026
+              - text: · Team G
+            - paragraph: Due July 6, 2026 112 days overdue
             - group "Record the check-in due July 6, 2026 for Recognition routine, Team G":
               - button "Done as planned"
               - button "Partly done"
@@ -125,8 +121,8 @@
             - paragraph:
               - link "Recognition routine":
                 - /url: /interventions/IL-1050
-              - text: · Team G 84 days overdue
-            - paragraph: Due August 3, 2026
+              - text: · Team G
+            - paragraph: Due August 3, 2026 84 days overdue
             - group "Record the check-in due August 3, 2026 for Recognition routine, Team G":
               - button "Done as planned"
               - button "Partly done"
@@ -135,8 +131,8 @@
             - paragraph:
               - link "Recognition routine":
                 - /url: /interventions/IL-1050
-              - text: · Team G 56 days overdue
-            - paragraph: Due August 31, 2026
+              - text: · Team G
+            - paragraph: Due August 31, 2026 56 days overdue
             - group "Record the check-in due August 31, 2026 for Recognition routine, Team G":
               - button "Done as planned"
               - button "Partly done"
@@ -145,8 +141,8 @@
             - paragraph:
               - link "Recognition routine":
                 - /url: /interventions/IL-1050
-              - text: · Team G 28 days overdue
-            - paragraph: Due September 28, 2026
+              - text: · Team G
+            - paragraph: Due September 28, 2026 28 days overdue
             - group "Record the check-in due September 28, 2026 for Recognition routine, Team G":
               - button "Done as planned"
               - button "Partly done"
@@ -161,6 +157,8 @@
               - button "Done as planned"
               - button "Partly done"
               - button "Not done"
+        - group: Caveats 4
+        - group: Show your work
         - link "Open intervention":
           - /url: /interventions/IL-1050
         - link "Open Team G’s review brief":
@@ -181,9 +179,10 @@
   - paragraph: Home
   - heading "Your teams’ interventions" [level=1]
   - paragraph: Verdicts and follow-through as of the Q3 2026 results. Teams C and G
+  - link "Ask Loopy":
+    - /url: /ask
   - region "Start here":
     - paragraph: Start here
-    - heading "Follow one example through ImpactLoop" [level=2]
     - button "Dismiss"
     - list:
       - listitem:
@@ -191,11 +190,11 @@
         - link "Weekly one-on-ones on Team C":
           - /url: /interventions/IL-1042
       - listitem:
-        - text: Ask about it in your own words
+        - text: Ask about it
         - link "“Did adding weekly one-on-ones reduce turnover on Team C?”":
           - /url: /ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Team%20C%3F
       - listitem:
-        - text: Record what a team commits to
+        - text: Log your own
         - link "Log intervention":
           - /url: /log
   - paragraph: Verdicts available
@@ -210,36 +209,27 @@
     - /url: /check-ins
   - paragraph: Logged since annual survey
   - paragraph: 2 / 2
-  - paragraph: Teams with an intervention logged since the Q4 2025 survey
+  - paragraph: Teams · Q4 2025 survey
   - link "See logging by team":
     - /url: /app#intervention-dashboard
-  - region "Ask Loopy":
-    - heading "Did your last intervention make a difference?" [level=2]
-    - link "Ask a question":
-      - /url: /ask
-  - paragraph: Latest results
   - heading "Recent interventions" [level=2]
   - link "All interventions":
     - /url: /interventions
   - list:
     - listitem:
-      - 'link "Weekly one-on-ones · Team C Meaningful improvement Tier 3 · Compared with similar teams Next step: Expand to similar teams, or continue Moderate confidence Started Jan 8, 2026"':
+      - 'link "Weekly one-on-ones · Team C Meaningful improvement Moderate confidence Next step: Expand to similar teams, or continue"':
         - /url: /interventions/IL-1042
         - paragraph: Weekly one-on-ones · Team C
-        - text: Meaningful improvement Tier 3 · Compared with similar teams
+        - text: Meaningful improvement Moderate confidence
         - paragraph: "Next step: Expand to similar teams, or continue"
-        - text: Moderate confidence
-        - paragraph: Started Jan 8, 2026
     - listitem:
-      - 'link "Other: Weekly team huddle · Team G No meaningful change Tier 3 · Compared with similar teams Next step: Adjust how it is done, or discontinue High confidence Started Mar 3, 2025"':
+      - 'link "Other: Weekly team huddle · Team G No meaningful change High confidence Next step: Adjust how it is done, or discontinue"':
         - /url: /interventions/IL-0995
         - paragraph: "Other: Weekly team huddle · Team G"
-        - text: No meaningful change Tier 3 · Compared with similar teams
+        - text: No meaningful change High confidence
         - paragraph: "Next step: Adjust how it is done, or discontinue"
-        - text: High confidence
-        - paragraph: Started Mar 3, 2025
-  - paragraph: 2 items
   - heading "Needs attention" [level=2]
+  - text: 2 items
   - list:
     - listitem:
       - link "4 overdue check-ins Recognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.":
@@ -249,18 +239,19 @@
         - /url: /interventions/IL-0995
   - heading "Intervention dashboard" [level=2]
   - group:
-    - text: Intervention dashboard Your teams 2 teams · Listed alphabetically. Teams cannot be sorted, ranked, or scored. Hide
+    - text: Intervention dashboard 2 teams, A to Z · never ranked or scored Hide
     - table:
       - rowgroup:
-        - row "Team Interventions Completion Latest verdict Logging Overdue":
+        - row "Team Interventions Completion Latest verdict Logging since Q4 2025 survey Check-ins on time Overdue":
           - columnheader "Team"
           - columnheader "Interventions"
           - columnheader "Completion"
           - columnheader "Latest verdict"
-          - columnheader "Logging"
+          - columnheader "Logging since Q4 2025 survey"
+          - columnheader "Check-ins on time"
           - columnheader "Overdue"
       - rowgroup:
-        - row "Team C Ashford Center · Customer service Weekly one-on-ones Carried out Meaningful improvement Logged since Q4 2025 survey 100% of check-ins on time 0":
+        - row "Team C Ashford Center · Customer service Weekly one-on-ones Carried out Meaningful improvement Yes 100% 0":
           - rowheader "Team C Ashford Center · Customer service":
             - link "Team C":
               - /url: /teams/C
@@ -270,9 +261,10 @@
               - /url: /interventions/IL-1042
           - cell "Carried out"
           - cell "Meaningful improvement"
-          - cell "Logged since Q4 2025 survey 100% of check-ins on time"
+          - cell "Yes"
+          - cell "100%"
           - cell "0"
-        - 'row "Team G Ashford Center · Customer service Other: Weekly team huddle Recognition routine Carried out No meaningful change Logged since Q4 2025 survey 94% of check-ins on time 4"':
+        - 'row "Team G Ashford Center · Customer service Other: Weekly team huddle Recognition routine Carried out No meaningful change Yes 94% 4"':
           - rowheader "Team G Ashford Center · Customer service":
             - link "Team G":
               - /url: /teams/G
@@ -284,9 +276,9 @@
               - /url: /interventions/IL-1050
           - cell "Carried out"
           - cell "No meaningful change"
-          - cell "Logged since Q4 2025 survey 94% of check-ins on time"
+          - cell "Yes"
+          - cell "94%"
           - cell "4"
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

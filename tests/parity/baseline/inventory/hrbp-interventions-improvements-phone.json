@@ -92,18 +92,9 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Playbook",
+  "name": "Reports",
   "attributes": {
    "href": "/playbook",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Leadership summary",
-  "attributes": {
-   "href": "/summary",
    "data-discover": "true"
   }
  },
@@ -333,6 +324,15 @@
   "name": "Recognition routine",
   "attributes": {
    "href": "/interventions/IL-0982",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "1 check-in overdue",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-0982",
    "data-discover": "true"
   }
  },

@@ -37,8 +37,12 @@
     - text: Team G
   - paragraph: Customer service · 10 members
   - heading "Team G" [level=1]
-  - paragraph: "Q3 2026 results for the State of the Team conversation. Descriptive only: no rankings, strength labels, percentiles or recommendations."
-  - paragraph: Engagement and outcomes · Q3 2026
+  - paragraph: Q3 2026 results for the State of the Team conversation.
+  - link "Log intervention for Team G":
+    - /url: /log?team=G
+  - link "Open Team G’s review brief":
+    - /url: /interventions?team=G&view=review
+  - paragraph: Engagement and outcomes
   - term: Engagement score
   - definition: 4.44 company 4.50
   - term: Q00 Overall satisfaction Q4 2025 annual survey
@@ -52,7 +56,6 @@
   - term: Customer satisfaction
   - definition: 79.4 company 78.4
   - paragraph: Response rate 80%, a data-quality signal only.
-  - paragraph: The 12 items by level · Q3 2026
   - heading "Item averages" [level=2]
   - text: Foundation item
   - table:
@@ -89,11 +92,11 @@
         - cell "4.16"
         - cell "−0.60"
         - cell "4.37"
-      - row "Q04 Recognition or PraiseFoundation item Current focus item “In the last seven days, I have received recognition or praise for doing good work.” Recognition routine · Completion unknown 4.43 +0.28 4.36":
-        - rowheader "Q04 Recognition or PraiseFoundation item Current focus item “In the last seven days, I have received recognition or praise for doing good work.” Recognition routine · Completion unknown":
+      - row "Q04 Recognition or PraiseFoundation item Current focus item Recognition routine · Completion unknown 4.43 +0.28 4.36":
+        - rowheader "Q04 Recognition or PraiseFoundation item Current focus item Recognition routine · Completion unknown":
           - text: Q04 Recognition or Praise
           - img "Foundation item": ●
-          - text: Current focus item “In the last seven days, I have received recognition or praise for doing good work.”
+          - text: Current focus item
           - link "Recognition routine · Completion unknown":
             - /url: /interventions/IL-1050
         - cell "4.43"
@@ -149,32 +152,27 @@
         - cell "4.28"
         - cell "+0.14"
         - cell "4.55"
-  - paragraph: Verdicts compare each after quarter with the same season’s baseline quarter, and at Tier 3 with similar teams.
+  - group: How verdicts compare
   - paragraph: Item names abbreviate Gallup’s Q12 items. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
-  - paragraph: Results
   - heading "Interventions on this team" [level=2]
-  - link "Log intervention":
-    - /url: /log?team=G
   - list:
     - listitem:
-      - link "Recognition routine Started Feb 16, 2026 · Active Completion unknown Tier 1 · Descriptive":
+      - link "Recognition routine Started Feb 16, 2026 · Active Completion unknown":
         - /url: /interventions/IL-1050
         - paragraph: Recognition routine
         - paragraph: Started Feb 16, 2026 · Active
-        - text: Completion unknown Tier 1 · Descriptive
+        - text: Completion unknown
     - listitem:
-      - 'link "Other: Weekly team huddle Started Mar 3, 2025 · Final verdict No meaningful change Tier 3 · Compared with similar teams"':
+      - 'link "Other: Weekly team huddle Started Mar 3, 2025 · Final verdict No meaningful change"':
         - /url: /interventions/IL-0995
         - paragraph: "Other: Weekly team huddle"
         - paragraph: Started Mar 3, 2025 · Final verdict
-        - text: No meaningful change Tier 3 · Compared with similar teams
-  - link "Open Team G’s review brief":
-    - /url: /interventions?team=G&view=review
+        - text: No meaningful change
   - heading "Discussion questions" [level=2]
-  - group: Discussion questions For the team review on Q04 Recognition or Praise
+  - group: Discussion questions Q04
   - heading "Trends" [level=2]
   - group:
-    - text: Trends Engagement, outcomes and response rate over time
+    - text: Trends Engagement and outcomes over time
     - tablist "Trend period":
       - tab "By quarter" [selected]
       - tab "Weekly operations"
@@ -470,5 +468,4 @@
     - paragraph: Gaps mark periods below the privacy minimum.
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

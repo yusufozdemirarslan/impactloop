@@ -26,8 +26,15 @@
 - main:
   - paragraph: Administration
   - heading "Keep ImpactLoop running" [level=1]
-  - paragraph: One account holds every role, and no account can be added. Administrators manage data loads but do not see results.
-  - paragraph: Accounts
+  - paragraph: One demo account holds every role and no account can be added; administrators see no results.
+  - paragraph: Quarterly data
+  - 'heading "Current date: October 26, 2026" [level=2]'
+  - paragraph: "Data loaded through Q3 2026. Next: Q4 2026, whose results arrive January 1, 2027."
+  - button "Add next quarter"
+  - button "Reset demo data"
+  - paragraph: "AI spending this month: about US$0.00 of the US$100 limit; alerts at 50% and 80%."
+  - group: Load checks 7
+  - group: Load history 0
   - heading "1 account" [level=2]
   - table:
     - rowgroup:
@@ -41,35 +48,17 @@
         - cell "Every role"
         - cell
   - paragraph: "Price: US$25 per manager seat per month. 1 manager seat × US$25 = US$25 per month, shown for reference: nothing is billed."
-  - paragraph: Units
+  - paragraph: 4 sites · 48 teams
   - heading "Sites and teams" [level=2]
-  - heading "Ashford Center" [level=3]
-  - paragraph: Team A, Team B, Team C, Team D, Team E, Team F, Team G, Team H, Team J, Team K, Team L, Team M
-  - heading "Bellmont Center" [level=3]
-  - paragraph: Team N, Team P, Team Q, Team R, Team S, Team T, Team U, Team V, Team W, Team X, Team Y, Team Z
-  - heading "Carrow Center" [level=3]
-  - paragraph: Team AA, Team BB, Team CC, Team DD, Team EE, Team FF, Team GG, Team HH, Team JJ, Team KK, Team LL, Team MM
-  - heading "Dunmore Center" [level=3]
-  - paragraph: Team NN, Team PP, Team QQ, Team RR, Team SS, Team TT, Team UU, Team VV, Team WW, Team XX, Team YY, Team ZZ
-  - paragraph: Quarterly data
-  - 'heading "Current date: October 26, 2026" [level=2]'
-  - paragraph: Data loaded through Q3 2026. Adding Q4 2026 moves the current date to January 1, 2027, reassesses every intervention, and notifies users.
-  - button "Add next quarter"
-  - button "Reset demo data"
-  - paragraph: "AI spending this month: about US$0.00 of the US$100 limit, estimated from token counts. You get a notice at 50% and 80%."
-  - paragraph: Load checks
-  - heading "Every load is validated" [level=2]
   - list:
-    - listitem: Required fields present
-    - listitem: Valid values and units
-    - listitem: Responses within headcount
-    - listitem: Known teams only
-    - listitem: Quarter follows the latest loaded quarter
-    - listitem: Synthetic marker present
-    - listitem: No person-level fields or free text beyond “Other” names
-  - paragraph: No quarter added since the original data. Add next quarter runs these checks before loading and rejects failures with plain errors.
-  - group: Load history 0
+    - listitem:
+      - group: Ashford Center 12 teams
+    - listitem:
+      - group: Bellmont Center 12 teams
+    - listitem:
+      - group: Carrow Center 12 teams
+    - listitem:
+      - group: Dunmore Center 12 teams
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

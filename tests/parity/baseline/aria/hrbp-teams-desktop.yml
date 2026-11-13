@@ -23,10 +23,9 @@
     - /url: /check-ins
   - link "Team results":
     - /url: /teams
-  - link "Playbook":
+  - link "Reports":
     - /url: /playbook
-  - link "Leadership summary":
-    - /url: /summary
+- button "Go to a page (Ctrl+K)"
 - button "Notices"
 - link "Log intervention":
   - /url: /log
@@ -35,7 +34,7 @@
 - main:
   - paragraph: Team results
   - heading "Teams at a glance" [level=1]
-  - paragraph: Latest results for Q3 2026, listed alphabetically and never ranked. Open a team for its items, trends and verdicts.
+  - paragraph: Q3 2026 results, listed alphabetically and never ranked.
   - text: Team
   - searchbox "Team"
   - text: Unit
@@ -50,529 +49,348 @@
     - option "All functions" [selected]
     - option "Customer service"
     - option "Card disputes and fraud"
-  - 'link "Customer service Team A 15 members Engagement score 4.36 Response rate 80% 2 interventions · latest Descriptive only: dates unreliable"':
-    - /url: /teams/A
-    - paragraph: Customer service
-    - heading "Team A" [level=2]
-    - paragraph: 15 members
-    - term: Engagement score
-    - definition: "4.36"
-    - term: Response rate
-    - definition: 80%
-    - paragraph: 2 interventions · latest
-    - text: "Descriptive only: dates unreliable"
-  - link "Customer service Team AA 13 members Engagement score 4.70 Response rate 69% 2 interventions · latest Meaningful improvement":
-    - /url: /teams/AA
-    - paragraph: Customer service
-    - heading "Team AA" [level=2]
-    - paragraph: 13 members
-    - term: Engagement score
-    - definition: "4.70"
-    - term: Response rate
-    - definition: 69%
-    - paragraph: 2 interventions · latest
-    - text: Meaningful improvement
-  - link "Customer service Team B 12 members Engagement score 4.42 Response rate 67% 1 intervention Stopped":
-    - /url: /teams/B
-    - paragraph: Customer service
-    - heading "Team B" [level=2]
-    - paragraph: 12 members
-    - term: Engagement score
-    - definition: "4.42"
-    - term: Response rate
-    - definition: 67%
-    - paragraph: 1 intervention
-    - text: Stopped
-  - link "Customer service Team BB 11 members Engagement score 4.45 Response rate 73% 3 interventions · latest No meaningful change":
-    - /url: /teams/BB
-    - paragraph: Customer service
-    - heading "Team BB" [level=2]
-    - paragraph: 11 members
-    - term: Engagement score
-    - definition: "4.45"
-    - term: Response rate
-    - definition: 73%
-    - paragraph: 3 interventions · latest
-    - text: No meaningful change
-  - link "Customer service Team C 17 members Engagement score 4.60 Response rate 89% 1 intervention Meaningful improvement":
-    - /url: /teams/C
-    - paragraph: Customer service
-    - heading "Team C" [level=2]
-    - paragraph: 17 members
-    - term: Engagement score
-    - definition: "4.60"
-    - term: Response rate
-    - definition: 89%
-    - paragraph: 1 intervention
-    - text: Meaningful improvement
-  - link "Customer service Team CC 16 members Engagement score 4.54 Response rate 69% 1 intervention No meaningful change":
-    - /url: /teams/CC
-    - paragraph: Customer service
-    - heading "Team CC" [level=2]
-    - paragraph: 16 members
-    - term: Engagement score
-    - definition: "4.54"
-    - term: Response rate
-    - definition: 69%
-    - paragraph: 1 intervention
-    - text: No meaningful change
-  - link "Card disputes and fraud Team D 11 members Engagement score 4.58 Response rate 73% 1 intervention Decline":
-    - /url: /teams/D
-    - paragraph: Card disputes and fraud
-    - heading "Team D" [level=2]
-    - paragraph: 11 members
-    - term: Engagement score
-    - definition: "4.58"
-    - term: Response rate
-    - definition: 73%
-    - paragraph: 1 intervention
-    - text: Decline
-  - link "Customer service Team DD 12 members Engagement score 4.43 Response rate 73% 4 interventions · latest Below the evidence minimum":
-    - /url: /teams/DD
-    - paragraph: Customer service
-    - heading "Team DD" [level=2]
-    - paragraph: 12 members
-    - term: Engagement score
-    - definition: "4.43"
-    - term: Response rate
-    - definition: 73%
-    - paragraph: 4 interventions · latest
-    - text: Below the evidence minimum
-  - link "Customer service Team E 12 members Engagement score 4.47 Response rate 82% 1 intervention Below the evidence minimum":
-    - /url: /teams/E
-    - paragraph: Customer service
-    - heading "Team E" [level=2]
-    - paragraph: 12 members
-    - term: Engagement score
-    - definition: "4.47"
-    - term: Response rate
-    - definition: 82%
-    - paragraph: 1 intervention
-    - text: Below the evidence minimum
-  - link "Customer service Team EE 9 members Engagement score 4.46 Response rate 78% 2 interventions · latest Not carried out":
-    - /url: /teams/EE
-    - paragraph: Customer service
-    - heading "Team EE" [level=2]
-    - paragraph: 9 members
-    - term: Engagement score
-    - definition: "4.46"
-    - term: Response rate
-    - definition: 78%
-    - paragraph: 2 interventions · latest
-    - text: Not carried out
-  - link "Customer service Team F 14 members Engagement score 4.45 Response rate 64% 1 intervention No meaningful change":
-    - /url: /teams/F
-    - paragraph: Customer service
-    - heading "Team F" [level=2]
-    - paragraph: 14 members
-    - term: Engagement score
-    - definition: "4.45"
-    - term: Response rate
-    - definition: 64%
-    - paragraph: 1 intervention
-    - text: No meaningful change
-  - link "Customer service Team FF 13 members Engagement score 4.55 Response rate 67% 1 intervention No meaningful change":
-    - /url: /teams/FF
-    - paragraph: Customer service
-    - heading "Team FF" [level=2]
-    - paragraph: 13 members
-    - term: Engagement score
-    - definition: "4.55"
-    - term: Response rate
-    - definition: 67%
-    - paragraph: 1 intervention
-    - text: No meaningful change
-  - link "Customer service Team G 10 members Engagement score 4.44 Response rate 80% 2 interventions · latest Completion unknown":
-    - /url: /teams/G
-    - paragraph: Customer service
-    - heading "Team G" [level=2]
-    - paragraph: 10 members
-    - term: Engagement score
-    - definition: "4.44"
-    - term: Response rate
-    - definition: 80%
-    - paragraph: 2 interventions · latest
-    - text: Completion unknown
-  - link "Customer service Team GG 16 members Engagement score 4.42 Response rate 76% 3 interventions · latest Below the evidence minimum":
-    - /url: /teams/GG
-    - paragraph: Customer service
-    - heading "Team GG" [level=2]
-    - paragraph: 16 members
-    - term: Engagement score
-    - definition: "4.42"
-    - term: Response rate
-    - definition: 76%
-    - paragraph: 3 interventions · latest
-    - text: Below the evidence minimum
-  - link "Customer service Team H 14 members Engagement score 4.58 Response rate 85% 1 intervention No meaningful change":
-    - /url: /teams/H
-    - paragraph: Customer service
-    - heading "Team H" [level=2]
-    - paragraph: 14 members
-    - term: Engagement score
-    - definition: "4.58"
-    - term: Response rate
-    - definition: 85%
-    - paragraph: 1 intervention
-    - text: No meaningful change
-  - link "Customer service Team HH 12 members Engagement score 4.57 Response rate 73% 2 interventions · latest Meaningful improvement":
-    - /url: /teams/HH
-    - paragraph: Customer service
-    - heading "Team HH" [level=2]
-    - paragraph: 12 members
-    - term: Engagement score
-    - definition: "4.57"
-    - term: Response rate
-    - definition: 73%
-    - paragraph: 2 interventions · latest
-    - text: Meaningful improvement
-  - link "Customer service Team J 12 members Engagement score 4.43 Response rate 73% 2 interventions · latest No meaningful change":
-    - /url: /teams/J
-    - paragraph: Customer service
-    - heading "Team J" [level=2]
-    - paragraph: 12 members
-    - term: Engagement score
-    - definition: "4.43"
-    - term: Response rate
-    - definition: 73%
-    - paragraph: 2 interventions · latest
-    - text: No meaningful change
-  - link "Customer service Team JJ 10 members Engagement score 4.31 Response rate 67% 2 interventions · latest Below the evidence minimum":
-    - /url: /teams/JJ
-    - paragraph: Customer service
-    - heading "Team JJ" [level=2]
-    - paragraph: 10 members
-    - term: Engagement score
-    - definition: "4.31"
-    - term: Response rate
-    - definition: 67%
-    - paragraph: 2 interventions · latest
-    - text: Below the evidence minimum
-  - 'link "Card disputes and fraud Team K Not reportable: below the privacy minimum Fewer than 4 members, so no results are shown or used in any total."':
-    - /url: /teams/K
-    - paragraph: Card disputes and fraud
-    - heading "Team K" [level=2]
-    - paragraph: "Not reportable: below the privacy minimum"
-    - paragraph: Fewer than 4 members, so no results are shown or used in any total.
-  - link "Card disputes and fraud Team KK 12 members Engagement score 4.41 Response rate 58% 3 interventions · latest Below the evidence minimum":
-    - /url: /teams/KK
-    - paragraph: Card disputes and fraud
-    - heading "Team KK" [level=2]
-    - paragraph: 12 members
-    - term: Engagement score
-    - definition: "4.41"
-    - term: Response rate
-    - definition: 58%
-    - paragraph: 3 interventions · latest
-    - text: Below the evidence minimum
-  - link "Customer service Team L 5 members Engagement score 4.71 Response rate 80% 1 intervention Not reportable":
-    - /url: /teams/L
-    - paragraph: Customer service
-    - heading "Team L" [level=2]
-    - paragraph: 5 members
-    - term: Engagement score
-    - definition: "4.71"
-    - term: Response rate
-    - definition: 80%
-    - paragraph: 1 intervention
-    - text: Not reportable
-  - link "Card disputes and fraud Team LL 4 members Engagement score Not reportable this quarter Response rate 75% No interventions logged":
-    - /url: /teams/LL
-    - paragraph: Card disputes and fraud
-    - heading "Team LL" [level=2]
-    - paragraph: 4 members
-    - term: Engagement score
-    - definition: Not reportable this quarter
-    - term: Response rate
-    - definition: 75%
-    - paragraph: No interventions logged
-  - link "Customer service Team M 9 members Engagement score 4.34 Response rate 78% 1 intervention Below the evidence minimum":
-    - /url: /teams/M
-    - paragraph: Customer service
-    - heading "Team M" [level=2]
-    - paragraph: 9 members
-    - term: Engagement score
-    - definition: "4.34"
-    - term: Response rate
-    - definition: 78%
-    - paragraph: 1 intervention
-    - text: Below the evidence minimum
-  - link "Card disputes and fraud Team MM 10 members Engagement score 4.50 Response rate 70% 3 interventions · latest Below the evidence minimum":
-    - /url: /teams/MM
-    - paragraph: Card disputes and fraud
-    - heading "Team MM" [level=2]
-    - paragraph: 10 members
-    - term: Engagement score
-    - definition: "4.50"
-    - term: Response rate
-    - definition: 70%
-    - paragraph: 3 interventions · latest
-    - text: Below the evidence minimum
-  - link "Card disputes and fraud Team N 11 members Engagement score 4.30 Response rate 73% 3 interventions · latest No meaningful change":
-    - /url: /teams/N
-    - paragraph: Card disputes and fraud
-    - heading "Team N" [level=2]
-    - paragraph: 11 members
-    - term: Engagement score
-    - definition: "4.30"
-    - term: Response rate
-    - definition: 73%
-    - paragraph: 3 interventions · latest
-    - text: No meaningful change
-  - link "Customer service Team NN 13 members Engagement score 4.33 Response rate 67% 2 interventions · latest No meaningful change":
-    - /url: /teams/NN
-    - paragraph: Customer service
-    - heading "Team NN" [level=2]
-    - paragraph: 13 members
-    - term: Engagement score
-    - definition: "4.33"
-    - term: Response rate
-    - definition: 67%
-    - paragraph: 2 interventions · latest
-    - text: No meaningful change
-  - link "Customer service Team P 13 members Engagement score 4.65 Response rate 69% 2 interventions · latest Meaningful improvement":
-    - /url: /teams/P
-    - paragraph: Customer service
-    - heading "Team P" [level=2]
-    - paragraph: 13 members
-    - term: Engagement score
-    - definition: "4.65"
-    - term: Response rate
-    - definition: 69%
-    - paragraph: 2 interventions · latest
-    - text: Meaningful improvement
-  - link "Customer service Team PP 12 members Engagement score 4.65 Response rate 92% 2 interventions · latest Below the evidence minimum":
-    - /url: /teams/PP
-    - paragraph: Customer service
-    - heading "Team PP" [level=2]
-    - paragraph: 12 members
-    - term: Engagement score
-    - definition: "4.65"
-    - term: Response rate
-    - definition: 92%
-    - paragraph: 2 interventions · latest
-    - text: Below the evidence minimum
-  - link "Customer service Team Q 15 members Engagement score 4.59 Response rate 75% 1 intervention Below the evidence minimum":
-    - /url: /teams/Q
-    - paragraph: Customer service
-    - heading "Team Q" [level=2]
-    - paragraph: 15 members
-    - term: Engagement score
-    - definition: "4.59"
-    - term: Response rate
-    - definition: 75%
-    - paragraph: 1 intervention
-    - text: Below the evidence minimum
-  - link "Customer service Team QQ 20 members Engagement score 4.49 Response rate 85% 1 intervention No meaningful change":
-    - /url: /teams/QQ
-    - paragraph: Customer service
-    - heading "Team QQ" [level=2]
-    - paragraph: 20 members
-    - term: Engagement score
-    - definition: "4.49"
-    - term: Response rate
-    - definition: 85%
-    - paragraph: 1 intervention
-    - text: No meaningful change
-  - link "Customer service Team R 12 members Engagement score 4.69 Response rate 75% 1 intervention Not carried out":
-    - /url: /teams/R
-    - paragraph: Customer service
-    - heading "Team R" [level=2]
-    - paragraph: 12 members
-    - term: Engagement score
-    - definition: "4.69"
-    - term: Response rate
-    - definition: 75%
-    - paragraph: 1 intervention
-    - text: Not carried out
-  - link "Customer service Team RR 11 members Engagement score 4.57 Response rate 73% 3 interventions · latest Below the evidence minimum":
-    - /url: /teams/RR
-    - paragraph: Customer service
-    - heading "Team RR" [level=2]
-    - paragraph: 11 members
-    - term: Engagement score
-    - definition: "4.57"
-    - term: Response rate
-    - definition: 73%
-    - paragraph: 3 interventions · latest
-    - text: Below the evidence minimum
-  - link "Customer service Team S 14 members Engagement score 4.58 Response rate 79% 1 intervention Mixed result":
-    - /url: /teams/S
-    - paragraph: Customer service
-    - heading "Team S" [level=2]
-    - paragraph: 14 members
-    - term: Engagement score
-    - definition: "4.58"
-    - term: Response rate
-    - definition: 79%
-    - paragraph: 1 intervention
-    - text: Mixed result
-  - link "Customer service Team SS 15 members Engagement score 4.42 Response rate 71% 2 interventions · latest No meaningful change":
-    - /url: /teams/SS
-    - paragraph: Customer service
-    - heading "Team SS" [level=2]
-    - paragraph: 15 members
-    - term: Engagement score
-    - definition: "4.42"
-    - term: Response rate
-    - definition: 71%
-    - paragraph: 2 interventions · latest
-    - text: No meaningful change
-  - link "Customer service Team T 14 members Engagement score 4.58 Response rate 62% 2 interventions · latest No meaningful change":
-    - /url: /teams/T
-    - paragraph: Customer service
-    - heading "Team T" [level=2]
-    - paragraph: 14 members
-    - term: Engagement score
-    - definition: "4.58"
-    - term: Response rate
-    - definition: 62%
-    - paragraph: 2 interventions · latest
-    - text: No meaningful change
-  - link "Customer service Team TT 8 members Engagement score 4.45 Response rate 88% 3 interventions · latest Below the evidence minimum":
-    - /url: /teams/TT
-    - paragraph: Customer service
-    - heading "Team TT" [level=2]
-    - paragraph: 8 members
-    - term: Engagement score
-    - definition: "4.45"
-    - term: Response rate
-    - definition: 88%
-    - paragraph: 3 interventions · latest
-    - text: Below the evidence minimum
-  - link "Card disputes and fraud Team U 5 members Engagement score 4.53 Response rate 80% 2 interventions · latest Not reportable":
-    - /url: /teams/U
-    - paragraph: Card disputes and fraud
-    - heading "Team U" [level=2]
-    - paragraph: 5 members
-    - term: Engagement score
-    - definition: "4.53"
-    - term: Response rate
-    - definition: 80%
-    - paragraph: 2 interventions · latest
-    - text: Not reportable
-  - link "Customer service Team UU 13 members Engagement score 4.55 Response rate 85% 2 interventions · latest Not carried out":
-    - /url: /teams/UU
-    - paragraph: Customer service
-    - heading "Team UU" [level=2]
-    - paragraph: 13 members
-    - term: Engagement score
-    - definition: "4.55"
-    - term: Response rate
-    - definition: 85%
-    - paragraph: 2 interventions · latest
-    - text: Not carried out
-  - link "Customer service Team V 12 members Engagement score 4.58 Response rate 75% 1 intervention Meaningful improvement":
-    - /url: /teams/V
-    - paragraph: Customer service
-    - heading "Team V" [level=2]
-    - paragraph: 12 members
-    - term: Engagement score
-    - definition: "4.58"
-    - term: Response rate
-    - definition: 75%
-    - paragraph: 1 intervention
-    - text: Meaningful improvement
-  - link "Customer service Team VV 12 members Engagement score 4.41 Response rate 83% 2 interventions · latest Below the evidence minimum":
-    - /url: /teams/VV
-    - paragraph: Customer service
-    - heading "Team VV" [level=2]
-    - paragraph: 12 members
-    - term: Engagement score
-    - definition: "4.41"
-    - term: Response rate
-    - definition: 83%
-    - paragraph: 2 interventions · latest
-    - text: Below the evidence minimum
-  - 'link "Customer service Team W 13 members Engagement score 4.58 Response rate 77% 1 intervention Descriptive only: dates unreliable"':
-    - /url: /teams/W
-    - paragraph: Customer service
-    - heading "Team W" [level=2]
-    - paragraph: 13 members
-    - term: Engagement score
-    - definition: "4.58"
-    - term: Response rate
-    - definition: 77%
-    - paragraph: 1 intervention
-    - text: "Descriptive only: dates unreliable"
-  - link "Customer service Team WW 14 members Engagement score 4.47 Response rate 79% 1 intervention Completion unknown":
-    - /url: /teams/WW
-    - paragraph: Customer service
-    - heading "Team WW" [level=2]
-    - paragraph: 14 members
-    - term: Engagement score
-    - definition: "4.47"
-    - term: Response rate
-    - definition: 79%
-    - paragraph: 1 intervention
-    - text: Completion unknown
-  - link "Customer service Team X 10 members Engagement score 4.40 Response rate 60% 3 interventions · latest No meaningful change":
-    - /url: /teams/X
-    - paragraph: Customer service
-    - heading "Team X" [level=2]
-    - paragraph: 10 members
-    - term: Engagement score
-    - definition: "4.40"
-    - term: Response rate
-    - definition: 60%
-    - paragraph: 3 interventions · latest
-    - text: No meaningful change
-  - link "Card disputes and fraud Team XX 10 members Engagement score 4.46 Response rate 70% 3 interventions · latest Below the evidence minimum":
-    - /url: /teams/XX
-    - paragraph: Card disputes and fraud
-    - heading "Team XX" [level=2]
-    - paragraph: 10 members
-    - term: Engagement score
-    - definition: "4.46"
-    - term: Response rate
-    - definition: 70%
-    - paragraph: 3 interventions · latest
-    - text: Below the evidence minimum
-  - link "Card disputes and fraud Team Y 11 members Engagement score 4.41 Response rate 73% 1 intervention Meaningful improvement":
-    - /url: /teams/Y
-    - paragraph: Card disputes and fraud
-    - heading "Team Y" [level=2]
-    - paragraph: 11 members
-    - term: Engagement score
-    - definition: "4.41"
-    - term: Response rate
-    - definition: 73%
-    - paragraph: 1 intervention
-    - text: Meaningful improvement
-  - 'link "Card disputes and fraud Team YY 13 members Engagement score 4.60 Response rate 85% 1 intervention Descriptive only: dates unreliable"':
-    - /url: /teams/YY
-    - paragraph: Card disputes and fraud
-    - heading "Team YY" [level=2]
-    - paragraph: 13 members
-    - term: Engagement score
-    - definition: "4.60"
-    - term: Response rate
-    - definition: 85%
-    - paragraph: 1 intervention
-    - text: "Descriptive only: dates unreliable"
-  - link "Card disputes and fraud Team Z 9 members Engagement score 4.58 Response rate 78% 2 interventions · latest No meaningful change":
-    - /url: /teams/Z
-    - paragraph: Card disputes and fraud
-    - heading "Team Z" [level=2]
-    - paragraph: 9 members
-    - term: Engagement score
-    - definition: "4.58"
-    - term: Response rate
-    - definition: 78%
-    - paragraph: 2 interventions · latest
-    - text: No meaningful change
-  - link "Card disputes and fraud Team ZZ 9 members Engagement score 4.35 Response rate 67% 2 interventions · latest Below the evidence minimum":
-    - /url: /teams/ZZ
-    - paragraph: Card disputes and fraud
-    - heading "Team ZZ" [level=2]
-    - paragraph: 9 members
-    - term: Engagement score
-    - definition: "4.35"
-    - term: Response rate
-    - definition: 67%
-    - paragraph: 2 interventions · latest
-    - text: Below the evidence minimum
+  - table "Teams":
+    - rowgroup:
+      - row "Team Engagement score Latest result":
+        - columnheader "Team"
+        - columnheader "Engagement score"
+        - columnheader "Latest result"
+    - rowgroup:
+      - 'row "Team A Customer service 4.36 Descriptive only: dates unreliable 2 interventions"':
+        - rowheader "Team A Customer service":
+          - link "Team A":
+            - /url: /teams/A
+          - text: Customer service
+        - cell "4.36"
+        - 'cell "Descriptive only: dates unreliable 2 interventions"'
+      - row "Team AA Customer service 4.70 Meaningful improvement 2 interventions":
+        - rowheader "Team AA Customer service":
+          - link "Team AA":
+            - /url: /teams/AA
+          - text: Customer service
+        - cell "4.70"
+        - cell "Meaningful improvement 2 interventions"
+      - row "Team B Customer service 4.42 Stopped 1 intervention":
+        - rowheader "Team B Customer service":
+          - link "Team B":
+            - /url: /teams/B
+          - text: Customer service
+        - cell "4.42"
+        - cell "Stopped 1 intervention"
+      - row "Team BB Customer service 4.45 No meaningful change 3 interventions":
+        - rowheader "Team BB Customer service":
+          - link "Team BB":
+            - /url: /teams/BB
+          - text: Customer service
+        - cell "4.45"
+        - cell "No meaningful change 3 interventions"
+      - row "Team C Customer service 4.60 Meaningful improvement 1 intervention":
+        - rowheader "Team C Customer service":
+          - link "Team C":
+            - /url: /teams/C
+          - text: Customer service
+        - cell "4.60"
+        - cell "Meaningful improvement 1 intervention"
+      - row "Team CC Customer service 4.54 No meaningful change 1 intervention":
+        - rowheader "Team CC Customer service":
+          - link "Team CC":
+            - /url: /teams/CC
+          - text: Customer service
+        - cell "4.54"
+        - cell "No meaningful change 1 intervention"
+      - row "Team D Card disputes and fraud 4.58 Decline 1 intervention":
+        - rowheader "Team D Card disputes and fraud":
+          - link "Team D":
+            - /url: /teams/D
+          - text: Card disputes and fraud
+        - cell "4.58"
+        - cell "Decline 1 intervention"
+      - row "Team DD Customer service 4.43 Below the evidence minimum 4 interventions":
+        - rowheader "Team DD Customer service":
+          - link "Team DD":
+            - /url: /teams/DD
+          - text: Customer service
+        - cell "4.43"
+        - cell "Below the evidence minimum 4 interventions"
+      - row "Team E Customer service 4.47 Below the evidence minimum 1 intervention":
+        - rowheader "Team E Customer service":
+          - link "Team E":
+            - /url: /teams/E
+          - text: Customer service
+        - cell "4.47"
+        - cell "Below the evidence minimum 1 intervention"
+      - row "Team EE Customer service 4.46 Not carried out 2 interventions":
+        - rowheader "Team EE Customer service":
+          - link "Team EE":
+            - /url: /teams/EE
+          - text: Customer service
+        - cell "4.46"
+        - cell "Not carried out 2 interventions"
+      - row "Team F Customer service 4.45 No meaningful change 1 intervention":
+        - rowheader "Team F Customer service":
+          - link "Team F":
+            - /url: /teams/F
+          - text: Customer service
+        - cell "4.45"
+        - cell "No meaningful change 1 intervention"
+      - row "Team FF Customer service 4.55 No meaningful change 1 intervention":
+        - rowheader "Team FF Customer service":
+          - link "Team FF":
+            - /url: /teams/FF
+          - text: Customer service
+        - cell "4.55"
+        - cell "No meaningful change 1 intervention"
+      - row "Team G Customer service 4.44 Completion unknown 2 interventions":
+        - rowheader "Team G Customer service":
+          - link "Team G":
+            - /url: /teams/G
+          - text: Customer service
+        - cell "4.44"
+        - cell "Completion unknown 2 interventions"
+      - row "Team GG Customer service 4.42 Below the evidence minimum 3 interventions":
+        - rowheader "Team GG Customer service":
+          - link "Team GG":
+            - /url: /teams/GG
+          - text: Customer service
+        - cell "4.42"
+        - cell "Below the evidence minimum 3 interventions"
+      - row "Team H Customer service 4.58 No meaningful change 1 intervention":
+        - rowheader "Team H Customer service":
+          - link "Team H":
+            - /url: /teams/H
+          - text: Customer service
+        - cell "4.58"
+        - cell "No meaningful change 1 intervention"
+      - row "Team HH Customer service 4.57 Meaningful improvement 2 interventions":
+        - rowheader "Team HH Customer service":
+          - link "Team HH":
+            - /url: /teams/HH
+          - text: Customer service
+        - cell "4.57"
+        - cell "Meaningful improvement 2 interventions"
+      - row "Team J Customer service 4.43 No meaningful change 2 interventions":
+        - rowheader "Team J Customer service":
+          - link "Team J":
+            - /url: /teams/J
+          - text: Customer service
+        - cell "4.43"
+        - cell "No meaningful change 2 interventions"
+      - row "Team JJ Customer service 4.31 Below the evidence minimum 2 interventions":
+        - rowheader "Team JJ Customer service":
+          - link "Team JJ":
+            - /url: /teams/JJ
+          - text: Customer service
+        - cell "4.31"
+        - cell "Below the evidence minimum 2 interventions"
+      - row "Team K Card disputes and fraud Below the privacy minimum":
+        - rowheader "Team K Card disputes and fraud Below the privacy minimum":
+          - link "Team K":
+            - /url: /teams/K
+          - text: Card disputes and fraud Below the privacy minimum
+        - cell
+      - row "Team KK Card disputes and fraud 4.41 Below the evidence minimum 3 interventions":
+        - rowheader "Team KK Card disputes and fraud":
+          - link "Team KK":
+            - /url: /teams/KK
+          - text: Card disputes and fraud
+        - cell "4.41"
+        - cell "Below the evidence minimum 3 interventions"
+      - row "Team L Customer service 4.71 Not reportable 1 intervention":
+        - rowheader "Team L Customer service":
+          - link "Team L":
+            - /url: /teams/L
+          - text: Customer service
+        - cell "4.71"
+        - cell "Not reportable 1 intervention"
+      - row "Team LL Card disputes and fraud Not reportable No interventions logged":
+        - rowheader "Team LL Card disputes and fraud":
+          - link "Team LL":
+            - /url: /teams/LL
+          - text: Card disputes and fraud
+        - cell "Not reportable"
+        - cell "No interventions logged"
+      - row "Team M Customer service 4.34 Below the evidence minimum 1 intervention":
+        - rowheader "Team M Customer service":
+          - link "Team M":
+            - /url: /teams/M
+          - text: Customer service
+        - cell "4.34"
+        - cell "Below the evidence minimum 1 intervention"
+      - row "Team MM Card disputes and fraud 4.50 Below the evidence minimum 3 interventions":
+        - rowheader "Team MM Card disputes and fraud":
+          - link "Team MM":
+            - /url: /teams/MM
+          - text: Card disputes and fraud
+        - cell "4.50"
+        - cell "Below the evidence minimum 3 interventions"
+      - row "Team N Card disputes and fraud 4.30 No meaningful change 3 interventions":
+        - rowheader "Team N Card disputes and fraud":
+          - link "Team N":
+            - /url: /teams/N
+          - text: Card disputes and fraud
+        - cell "4.30"
+        - cell "No meaningful change 3 interventions"
+      - row "Team NN Customer service 4.33 No meaningful change 2 interventions":
+        - rowheader "Team NN Customer service":
+          - link "Team NN":
+            - /url: /teams/NN
+          - text: Customer service
+        - cell "4.33"
+        - cell "No meaningful change 2 interventions"
+      - row "Team P Customer service 4.65 Meaningful improvement 2 interventions":
+        - rowheader "Team P Customer service":
+          - link "Team P":
+            - /url: /teams/P
+          - text: Customer service
+        - cell "4.65"
+        - cell "Meaningful improvement 2 interventions"
+      - row "Team PP Customer service 4.65 Below the evidence minimum 2 interventions":
+        - rowheader "Team PP Customer service":
+          - link "Team PP":
+            - /url: /teams/PP
+          - text: Customer service
+        - cell "4.65"
+        - cell "Below the evidence minimum 2 interventions"
+      - row "Team Q Customer service 4.59 Below the evidence minimum 1 intervention":
+        - rowheader "Team Q Customer service":
+          - link "Team Q":
+            - /url: /teams/Q
+          - text: Customer service
+        - cell "4.59"
+        - cell "Below the evidence minimum 1 intervention"
+      - row "Team QQ Customer service 4.49 No meaningful change 1 intervention":
+        - rowheader "Team QQ Customer service":
+          - link "Team QQ":
+            - /url: /teams/QQ
+          - text: Customer service
+        - cell "4.49"
+        - cell "No meaningful change 1 intervention"
+      - row "Team R Customer service 4.69 Not carried out 1 intervention":
+        - rowheader "Team R Customer service":
+          - link "Team R":
+            - /url: /teams/R
+          - text: Customer service
+        - cell "4.69"
+        - cell "Not carried out 1 intervention"
+      - row "Team RR Customer service 4.57 Below the evidence minimum 3 interventions":
+        - rowheader "Team RR Customer service":
+          - link "Team RR":
+            - /url: /teams/RR
+          - text: Customer service
+        - cell "4.57"
+        - cell "Below the evidence minimum 3 interventions"
+      - row "Team S Customer service 4.58 Mixed result 1 intervention":
+        - rowheader "Team S Customer service":
+          - link "Team S":
+            - /url: /teams/S
+          - text: Customer service
+        - cell "4.58"
+        - cell "Mixed result 1 intervention"
+      - row "Team SS Customer service 4.42 No meaningful change 2 interventions":
+        - rowheader "Team SS Customer service":
+          - link "Team SS":
+            - /url: /teams/SS
+          - text: Customer service
+        - cell "4.42"
+        - cell "No meaningful change 2 interventions"
+      - row "Team T Customer service 4.58 No meaningful change 2 interventions":
+        - rowheader "Team T Customer service":
+          - link "Team T":
+            - /url: /teams/T
+          - text: Customer service
+        - cell "4.58"
+        - cell "No meaningful change 2 interventions"
+      - row "Team TT Customer service 4.45 Below the evidence minimum 3 interventions":
+        - rowheader "Team TT Customer service":
+          - link "Team TT":
+            - /url: /teams/TT
+          - text: Customer service
+        - cell "4.45"
+        - cell "Below the evidence minimum 3 interventions"
+      - row "Team U Card disputes and fraud 4.53 Not reportable 2 interventions":
+        - rowheader "Team U Card disputes and fraud":
+          - link "Team U":
+            - /url: /teams/U
+          - text: Card disputes and fraud
+        - cell "4.53"
+        - cell "Not reportable 2 interventions"
+      - row "Team UU Customer service 4.55 Not carried out 2 interventions":
+        - rowheader "Team UU Customer service":
+          - link "Team UU":
+            - /url: /teams/UU
+          - text: Customer service
+        - cell "4.55"
+        - cell "Not carried out 2 interventions"
+      - row "Team V Customer service 4.58 Meaningful improvement 1 intervention":
+        - rowheader "Team V Customer service":
+          - link "Team V":
+            - /url: /teams/V
+          - text: Customer service
+        - cell "4.58"
+        - cell "Meaningful improvement 1 intervention"
+      - row "Team VV Customer service 4.41 Below the evidence minimum 2 interventions":
+        - rowheader "Team VV Customer service":
+          - link "Team VV":
+            - /url: /teams/VV
+          - text: Customer service
+        - cell "4.41"
+        - cell "Below the evidence minimum 2 interventions"
+      - 'row "Team W Customer service 4.58 Descriptive only: dates unreliable 1 intervention"':
+        - rowheader "Team W Customer service":
+          - link "Team W":
+            - /url: /teams/W
+          - text: Customer service
+        - cell "4.58"
+        - 'cell "Descriptive only: dates unreliable 1 intervention"'
+      - row "Team WW Customer service 4.47 Completion unknown 1 intervention":
+        - rowheader "Team WW Customer service":
+          - link "Team WW":
+            - /url: /teams/WW
+          - text: Customer service
+        - cell "4.47"
+        - cell "Completion unknown 1 intervention"
+      - row "Team X Customer service 4.40 No meaningful change 3 interventions":
+        - rowheader "Team X Customer service":
+          - link "Team X":
+            - /url: /teams/X
+          - text: Customer service
+        - cell "4.40"
+        - cell "No meaningful change 3 interventions"
+      - row "Team XX Card disputes and fraud 4.46 Below the evidence minimum 3 interventions":
+        - rowheader "Team XX Card disputes and fraud":
+          - link "Team XX":
+            - /url: /teams/XX
+          - text: Card disputes and fraud
+        - cell "4.46"
+        - cell "Below the evidence minimum 3 interventions"
+      - row "Team Y Card disputes and fraud 4.41 Meaningful improvement 1 intervention":
+        - rowheader "Team Y Card disputes and fraud":
+          - link "Team Y":
+            - /url: /teams/Y
+          - text: Card disputes and fraud
+        - cell "4.41"
+        - cell "Meaningful improvement 1 intervention"
+      - 'row "Team YY Card disputes and fraud 4.60 Descriptive only: dates unreliable 1 intervention"':
+        - rowheader "Team YY Card disputes and fraud":
+          - link "Team YY":
+            - /url: /teams/YY
+          - text: Card disputes and fraud
+        - cell "4.60"
+        - 'cell "Descriptive only: dates unreliable 1 intervention"'
+      - row "Team Z Card disputes and fraud 4.58 No meaningful change 2 interventions":
+        - rowheader "Team Z Card disputes and fraud":
+          - link "Team Z":
+            - /url: /teams/Z
+          - text: Card disputes and fraud
+        - cell "4.58"
+        - cell "No meaningful change 2 interventions"
+      - row "Team ZZ Card disputes and fraud 4.35 Below the evidence minimum 2 interventions":
+        - rowheader "Team ZZ Card disputes and fraud":
+          - link "Team ZZ":
+            - /url: /teams/ZZ
+          - text: Card disputes and fraud
+        - cell "4.35"
+        - cell "Below the evidence minimum 2 interventions"
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

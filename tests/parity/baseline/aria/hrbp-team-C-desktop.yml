@@ -23,10 +23,9 @@
     - /url: /check-ins
   - link "Team results":
     - /url: /teams
-  - link "Playbook":
+  - link "Reports":
     - /url: /playbook
-  - link "Leadership summary":
-    - /url: /summary
+- button "Go to a page (Ctrl+K)"
 - button "Notices"
 - link "Log intervention":
   - /url: /log
@@ -39,8 +38,11 @@
     - text: Team C
   - paragraph: Customer service · 17 members
   - heading "Team C" [level=1]
-  - paragraph: "Q3 2026 results for the State of the Team conversation. Descriptive only: no rankings, strength labels, percentiles or recommendations."
-  - paragraph: The 12 items by level · Q3 2026
+  - paragraph: Q3 2026 results for the State of the Team conversation.
+  - link "Log intervention for Team C":
+    - /url: /log?team=C
+  - link "Open Team C’s review brief":
+    - /url: /interventions?team=C&view=review
   - heading "Item averages" [level=2]
   - text: Foundation item
   - table:
@@ -84,11 +86,11 @@
         - cell "4.37"
         - cell "+0.02"
         - cell "4.36"
-      - row "Q05 Someone Cares About MeFoundation item Current focus item “My supervisor, or someone at work, seems to care about me as a person.” Weekly one-on-ones · Meaningful improvement 4.51 −0.49 4.54":
-        - rowheader "Q05 Someone Cares About MeFoundation item Current focus item “My supervisor, or someone at work, seems to care about me as a person.” Weekly one-on-ones · Meaningful improvement":
+      - row "Q05 Someone Cares About MeFoundation item Current focus item Weekly one-on-ones · Meaningful improvement 4.51 −0.49 4.54":
+        - rowheader "Q05 Someone Cares About MeFoundation item Current focus item Weekly one-on-ones · Meaningful improvement":
           - text: Q05 Someone Cares About Me
           - img "Foundation item": ●
-          - text: Current focus item “My supervisor, or someone at work, seems to care about me as a person.”
+          - text: Current focus item
           - link "Weekly one-on-ones · Meaningful improvement":
             - /url: /interventions/IL-1042
         - cell "4.51"
@@ -137,11 +139,35 @@
         - cell "4.42"
         - cell "−0.21"
         - cell "4.55"
-  - paragraph: Verdicts compare each after quarter with the same season’s baseline quarter, and at Tier 3 with similar teams.
+  - group: How verdicts compare
   - paragraph: Item names abbreviate Gallup’s Q12 items. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: Engagement and outcomes
+  - term: Engagement score
+  - definition: 4.60 company 4.50
+  - term: Q00 Overall satisfaction Q4 2025 annual survey
+  - definition: 4.66 company 4.55
+  - term: Voluntary turnover
+  - definition: 0.0% company 37.8%
+  - term: Absenteeism
+  - definition: 6.7% company 6.9%
+  - term: Productivity
+  - definition: 100.1 company 103.5
+  - term: Customer satisfaction
+  - definition: 81.6 company 78.4
+  - paragraph: Response rate 89%, a data-quality signal only.
+  - heading "Interventions on this team" [level=2]
+  - list:
+    - listitem:
+      - link "Weekly one-on-ones Started Jan 8, 2026 · Active Meaningful improvement":
+        - /url: /interventions/IL-1042
+        - paragraph: Weekly one-on-ones
+        - paragraph: Started Jan 8, 2026 · Active
+        - text: Meaningful improvement
+  - heading "Discussion questions" [level=2]
+  - group: Discussion questions Q05
   - heading "Trends" [level=2]
   - group:
-    - text: Trends Engagement, outcomes and response rate over time
+    - text: Trends Engagement and outcomes over time
     - tablist "Trend period":
       - tab "By quarter" [selected]
       - tab "Weekly operations"
@@ -435,36 +461,6 @@
               - rowheader "Q3 '26"
               - cell "89%"
     - paragraph: Gaps mark periods below the privacy minimum.
-  - paragraph: Engagement and outcomes · Q3 2026
-  - term: Engagement score
-  - definition: 4.60 company 4.50
-  - term: Q00 Overall satisfaction Q4 2025 annual survey
-  - definition: 4.66 company 4.55
-  - term: Voluntary turnover
-  - definition: 0.0% company 37.8%
-  - term: Absenteeism
-  - definition: 6.7% company 6.9%
-  - term: Productivity
-  - definition: 100.1 company 103.5
-  - term: Customer satisfaction
-  - definition: 81.6 company 78.4
-  - paragraph: Response rate 89%, a data-quality signal only.
-  - paragraph: Results
-  - heading "Interventions on this team" [level=2]
-  - link "Log intervention":
-    - /url: /log?team=C
-  - list:
-    - listitem:
-      - link "Weekly one-on-ones Started Jan 8, 2026 · Active Meaningful improvement Tier 3 · Compared with similar teams":
-        - /url: /interventions/IL-1042
-        - paragraph: Weekly one-on-ones
-        - paragraph: Started Jan 8, 2026 · Active
-        - text: Meaningful improvement Tier 3 · Compared with similar teams
-  - link "Open Team C’s review brief":
-    - /url: /interventions?team=C&view=review
-  - heading "Discussion questions" [level=2]
-  - group: Discussion questions For the team review on Q05 Someone Cares About Me
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

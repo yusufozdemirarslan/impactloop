@@ -23,10 +23,9 @@
     - /url: /check-ins
   - link "Team results":
     - /url: /teams
-  - link "Playbook":
+  - link "Reports":
     - /url: /playbook
-  - link "Leadership summary":
-    - /url: /summary
+- button "Go to a page (Ctrl+K)"
 - button "Notices"
 - link "Log intervention":
   - /url: /log
@@ -38,7 +37,7 @@
   - button "Collapse"
   - button "Close"
   - heading "Ask about your interventions" [level=1]
-  - paragraph: Answers cover the teams in your units and organization-wide playbook results. Please don’t type names.
+  - paragraph: Please don’t type names.
   - region "Conversation":
     - paragraph: Hello Jordan, I’m Loopy. Fixed, tested rules produce every number and verdict; I explain them.
     - group: What I can do
@@ -47,20 +46,19 @@
       - paragraph: You asked whether weekly one-on-ones on Team C coincided with a meaningful change in voluntary turnover.
       - region "Weekly one-on-ones on Team C":
         - paragraph: Team C · Weekly one-on-ones
-        - paragraph: Verdict
         - text: Tier 3 · Compared with similar teams
         - heading "Meaningful improvement" [level=2]
         - text: Moderate confidence
         - paragraph: "Team C’s weekly one-on-ones are assessed as Meaningful improvement. Voluntary turnover fell 54.7 pp more than at 7 similar teams, consistent with the intervention coinciding with improvement. This is not proof. Confidence is Moderate because three of four after quarters are in. Next step: Expand to similar teams, or continue."
-        - paragraph: AI-written explanation of fixed results · passed the answer check
+        - paragraph: AI-written · passed the answer check
         - paragraph: Focus item
         - paragraph: Q05 Someone Cares About Me
-        - paragraph: Change relative to similar teams · likely range +0.23 to +0.69
+        - paragraph: Likely range +0.23 to +0.69
         - paragraph: "+0.46"
         - paragraph: Meaningful improvement
         - paragraph: Intended outcome
         - paragraph: Voluntary turnover
-        - paragraph: Change relative to similar teams · likely range −102.3 to −7.1
+        - paragraph: Likely range −102.3 to −7.1
         - paragraph: −54.7 pp
         - paragraph: Meaningful improvement
         - paragraph: Why confidence was lowered
@@ -161,41 +159,40 @@
       - 'button "Results by next step: expand or discontinue"'
     - listitem:
       - button "Categorize the waiting “Other” entries"
-  - paragraph: New in Loopy. What you describe for logging is never stored, and each change you confirm goes in the audit log, as a Save on a page does. I cannot see names or individual answers, and I never rank teams or evaluate managers.
   - region "Your conversations":
     - heading "Your conversations" [level=2]
     - list:
       - listitem:
-        - link "Did adding weekly one-on-ones reduce turnover on Team C? 1 question":
+        - link "Did adding weekly one-on-ones reduce turnover on Team C?":
           - /url: /ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65
         - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?"'
       - listitem:
-        - link "Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that? 1 question":
+        - link "Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?":
           - /url: /ask?c=e3a6bbe2-645d-43dd-b7ab-47950da7139c
         - 'button "Delete conversation: Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?"'
       - listitem:
-        - link "Is the recognition routine on Team F working? 1 question":
+        - link "Is the recognition routine on Team F working?":
           - /url: /ask?c=786b7241-3528-455b-a717-7dcf0cc13c63
         - 'button "Delete conversation: Is the recognition routine on Team F working?"'
       - listitem:
-        - link "Did workload rebalancing on Team D work? 1 question":
+        - link "Did workload rebalancing on Team D work?":
           - /url: /ask?c=d86d6ba3-4386-45a0-be04-c938c7e22aea
         - 'button "Delete conversation: Did workload rebalancing on Team D work?"'
       - listitem:
-        - link "Did adding weekly one-on-ones reduce turnover on Team C? 1 question":
+        - link "Did adding weekly one-on-ones reduce turnover on Team C?":
           - /url: /ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743
         - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?"'
     - button "Show 3 more"
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."
 - main:
   - paragraph: Home
   - heading "Interventions across your units" [level=1]
   - paragraph: Verdicts and follow-through as of the Q3 2026 results. Ashford Center, Bellmont Center, Carrow Center and Dunmore Center · 48 teams
+  - link "Ask Loopy":
+    - /url: /ask
   - region "Start here":
     - paragraph: Start here
-    - heading "Follow one example through ImpactLoop" [level=2]
     - button "Dismiss"
     - list:
       - listitem:
@@ -203,11 +200,11 @@
         - link "Weekly one-on-ones on Team C":
           - /url: /interventions/IL-1042
       - listitem:
-        - text: Ask about it in your own words
+        - text: Ask about it
         - link "“Did adding weekly one-on-ones reduce turnover on Team C?”":
           - /url: /ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Team%20C%3F
       - listitem:
-        - text: Record what a team commits to
+        - text: Log your own
         - link "Log intervention":
           - /url: /log
   - paragraph: Verdicts available
@@ -222,68 +219,39 @@
     - /url: /check-ins
   - paragraph: Logged since annual survey
   - paragraph: 36 / 48
-  - paragraph: Teams with an intervention logged since the Q4 2025 survey
+  - paragraph: Teams · Q4 2025 survey
   - link "See logging by team":
     - /url: /app#intervention-dashboard
-  - region "Ask Loopy":
-    - heading "Did your last intervention make a difference?" [level=2]
-    - link "Ask a question":
-      - /url: /ask
-  - paragraph: Latest results
   - heading "Recent interventions" [level=2]
   - link "All interventions":
     - /url: /interventions
   - list:
     - listitem:
-      - 'link "Work-schedule redesign · Team BB No meaningful change Tier 3 · Compared with similar teams Next step: Adjust how it is done, or discontinue Moderate confidence Started Apr 20, 2026"':
+      - 'link "Work-schedule redesign · Team BB No meaningful change Moderate confidence Next step: Adjust how it is done, or discontinue"':
         - /url: /interventions/IL-1002
         - paragraph: Work-schedule redesign · Team BB
-        - text: No meaningful change Tier 3 · Compared with similar teams
+        - text: No meaningful change Moderate confidence
         - paragraph: "Next step: Adjust how it is done, or discontinue"
-        - text: Moderate confidence
-        - paragraph: Started Apr 20, 2026
     - listitem:
-      - 'link "Workload rebalancing · Team N No meaningful change Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence Started Apr 13, 2026"':
+      - 'link "Workload rebalancing · Team N No meaningful change Low confidence Next step: Continue and re-check at the next team review"':
         - /url: /interventions/IL-1000
         - paragraph: Workload rebalancing · Team N
-        - text: No meaningful change Tier 2 · Before/after
+        - text: No meaningful change Low confidence
         - paragraph: "Next step: Continue and re-check at the next team review"
-        - text: Low confidence
-        - paragraph: Started Apr 13, 2026
     - listitem:
-      - 'link "Weekly one-on-ones · Team X No meaningful change Tier 3 · Compared with similar teams Next step: Continue and re-check at the next team review Low confidence Started Apr 6, 2026"':
+      - 'link "Weekly one-on-ones · Team X No meaningful change Low confidence Next step: Continue and re-check at the next team review"':
         - /url: /interventions/IL-0996
         - paragraph: Weekly one-on-ones · Team X
-        - text: No meaningful change Tier 3 · Compared with similar teams
+        - text: No meaningful change Low confidence
         - paragraph: "Next step: Continue and re-check at the next team review"
-        - text: Low confidence
-        - paragraph: Started Apr 6, 2026
     - listitem:
-      - 'link "Coaching · Team N No meaningful change Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence Started Mar 23, 2026"':
+      - 'link "Coaching · Team N No meaningful change Low confidence Next step: Continue and re-check at the next team review"':
         - /url: /interventions/IL-0993
         - paragraph: Coaching · Team N
-        - text: No meaningful change Tier 2 · Before/after
+        - text: No meaningful change Low confidence
         - paragraph: "Next step: Continue and re-check at the next team review"
-        - text: Low confidence
-        - paragraph: Started Mar 23, 2026
-    - listitem:
-      - 'link "Workload rebalancing · Team FF No meaningful change Tier 3 · Compared with similar teams Next step: Adjust how it is done, or discontinue Moderate confidence Started Mar 16, 2026"':
-        - /url: /interventions/IL-0991
-        - paragraph: Workload rebalancing · Team FF
-        - text: No meaningful change Tier 3 · Compared with similar teams
-        - paragraph: "Next step: Adjust how it is done, or discontinue"
-        - text: Moderate confidence
-        - paragraph: Started Mar 16, 2026
-    - listitem:
-      - 'link "Other: Peer case reviews · Team Z No meaningful change Tier 2 · Before/after Next step: Continue and re-check at the next team review Low confidence Started Feb 9, 2026"':
-        - /url: /interventions/IL-0989
-        - paragraph: "Other: Peer case reviews · Team Z"
-        - text: No meaningful change Tier 2 · Before/after
-        - paragraph: "Next step: Continue and re-check at the next team review"
-        - text: Low confidence
-        - paragraph: Started Feb 9, 2026
-  - paragraph: 13 items
   - heading "Needs attention" [level=2]
+  - text: 13 items
   - list:
     - listitem:
       - link "1 overdue check-in Work-schedule redesign on Team DD, started Feb 2, 2026.":
@@ -302,8 +270,7 @@
         - /url: /check-ins?intervention=IL-1019
   - button "Show 8 more"
   - heading "Intervention dashboard" [level=2]
-  - group: Intervention dashboard Every team in your units 48 teams · Listed alphabetically. Teams cannot be sorted, ranked, or scored. Show
+  - group: Intervention dashboard 48 teams, A to Z · never ranked or scored Show
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

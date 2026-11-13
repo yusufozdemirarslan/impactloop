@@ -91,18 +91,9 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Playbook",
+  "name": "Reports",
   "attributes": {
    "href": "/playbook",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Leadership summary",
-  "attributes": {
-   "href": "/summary",
    "data-discover": "true"
   }
  },
@@ -151,16 +142,6 @@
   "name": "Add option",
   "attributes": {
    "type": "button"
-  }
- },
- {
-  "tag": "div",
-  "role": "region",
-  "name": "Menu options",
-  "attributes": {
-   "tabindex": "0",
-   "role": "region",
-   "aria-label": "Menu options"
   }
  },
  {

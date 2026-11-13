@@ -92,18 +92,9 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Playbook",
+  "name": "Reports",
   "attributes": {
    "href": "/playbook",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Leadership summary",
-  "attributes": {
-   "href": "/summary",
    "data-discover": "true"
   }
  },
@@ -319,31 +310,31 @@
  {
   "tag": "summary",
   "role": "button",
-  "name": "Completion check-ins1 recorded, next due Oct 29, 2026",
+  "name": "Completion check-ins 1 recorded, next due Oct 29, 2026",
   "attributes": {}
  },
  {
   "tag": "summary",
   "role": "button",
-  "name": "Caveats4 limits to keep in mind",
+  "name": "Caveats 4",
   "attributes": {}
  },
  {
   "tag": "summary",
   "role": "button",
-  "name": "Discussion questionsFor the team review on Q06 Encourages My Development",
+  "name": "Discussion questions Q06",
   "attributes": {}
  },
  {
   "tag": "summary",
   "role": "button",
-  "name": "Show your workData, method and rules behind this result",
+  "name": "Show your work",
   "attributes": {}
  },
  {
   "tag": "summary",
   "role": "button",
-  "name": "Change historyNo changes since logging",
+  "name": "Change history None",
   "attributes": {}
  }
 ]

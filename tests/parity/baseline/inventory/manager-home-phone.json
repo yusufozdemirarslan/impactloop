@@ -138,6 +138,15 @@
   }
  },
  {
+  "tag": "a",
+  "role": "link",
+  "name": "Ask Loopy",
+  "attributes": {
+   "href": "/ask",
+   "data-discover": "true"
+  }
+ },
+ {
   "tag": "button",
   "role": "button",
   "name": "Dismiss",
@@ -202,15 +211,6 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Ask a question",
-  "attributes": {
-   "href": "/ask",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
   "name": "All interventions",
   "attributes": {
    "href": "/interventions",
@@ -220,7 +220,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Weekly one-on-ones · Team C Meaningful improvementTier 3 · Compared with similar teams Next step: Expand to similar teams, or continue Moderate confidence Started Jan 8, 2026",
+  "name": "Weekly one-on-ones · Team C Meaningful improvementModerate confidence Next step: Expand to similar teams, or continue",
   "attributes": {
    "href": "/interventions/IL-1042",
    "data-discover": "true"
@@ -229,7 +229,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Other: Weekly team huddle · Team G No meaningful changeTier 3 · Compared with similar teams Next step: Adjust how it is done, or discontinue High confidence Started Mar 3, 2025",
+  "name": "Other: Weekly team huddle · Team G No meaningful changeHigh confidence Next step: Adjust how it is done, or discontinue",
   "attributes": {
    "href": "/interventions/IL-0995",
    "data-discover": "true"
@@ -256,7 +256,7 @@
  {
   "tag": "summary",
   "role": "button",
-  "name": "Intervention dashboardYour teams2 teams · Listed alphabetically. Teams cannot be sorted, ranked, or scored.Hide",
+  "name": "Intervention dashboard 2 teams, A to Z · never ranked or scoredHide",
   "attributes": {}
  },
  {

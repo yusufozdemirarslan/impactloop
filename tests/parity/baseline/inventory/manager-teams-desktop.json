@@ -101,6 +101,16 @@
  {
   "tag": "button",
   "role": "button",
+  "name": "Go to a page (Ctrl+K)",
+  "attributes": {
+   "type": "button",
+   "aria-label": "Go to a page (Ctrl+K)",
+   "title": "Go to a page (Ctrl+K)"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
   "name": "Notices",
   "attributes": {
    "aria-label": "Notices",
@@ -152,7 +162,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Customer service Team C 17 members Engagement score 4.60 Response rate 89% 1 intervention Meaningful improvement",
+  "name": "Team C",
   "attributes": {
    "href": "/teams/C",
    "data-discover": "true"
@@ -161,7 +171,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Customer service Team G 10 members Engagement score 4.44 Response rate 80% 2 interventions · latest Completion unknown",
+  "name": "Team G",
   "attributes": {
    "href": "/teams/G",
    "data-discover": "true"

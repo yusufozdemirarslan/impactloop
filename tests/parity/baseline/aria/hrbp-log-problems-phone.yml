@@ -23,10 +23,8 @@
     - /url: /check-ins
   - link "Team results":
     - /url: /teams
-  - link "Playbook":
+  - link "Reports":
     - /url: /playbook
-  - link "Leadership summary":
-    - /url: /summary
 - button "Notices"
 - link "Log intervention":
   - /url: /log
@@ -35,8 +33,7 @@
 - main:
   - paragraph: Log intervention
   - heading "Log what your team committed to" [level=1]
-  - paragraph: Pick an option, confirm the details, and save. It takes under two minutes, on a phone too.
-  - group: Prefer to describe it? Write a sentence and ImpactLoop fills the form for you to check.
+  - group: Prefer to describe it?
   - group "1. Intervention":
     - text: 1. Intervention
     - radio "Weekly one-on-ones 15 to 30 minutes with each member, weekly."
@@ -49,12 +46,12 @@
     - text: Workload rebalancing Work reassigned fairly and matched to strengths.
     - radio "Work-schedule redesign Shifts reworked with the team for predictability and easier swaps."
     - text: Work-schedule redesign Shifts reworked with the team for predictability and easier swaps.
-    - radio "Other Something not on the menu. Give it a short name."
-    - text: Other Something not on the menu. Give it a short name.
+    - radio "Other Something not on the menu."
+    - text: Other Something not on the menu.
     - paragraph: Choose an intervention.
   - group "2. Team and timing":
     - text: 2. Team and timing
-    - paragraph: Teams (each becomes a separate entry)
+    - paragraph: Teams
     - paragraph: Choose at least one team.
     - group "Groups":
       - paragraph: Groups
@@ -67,58 +64,11 @@
       - button "Dunmore Center · Card disputes and fraud · 3 teams"
       - button "Dunmore Center · Customer service · 9 teams"
     - searchbox "Find a team"
-    - group "Teams (each becomes a separate entry)":
-      - button "Team A"
-      - button "Team AA"
-      - button "Team B"
-      - button "Team BB"
-      - button "Team C"
-      - button "Team CC"
-      - button "Team D"
-      - button "Team DD"
-      - button "Team E"
-      - button "Team EE"
-      - button "Team F"
-      - button "Team FF"
-      - button "Team G"
-      - button "Team GG"
-      - button "Team H"
-      - button "Team HH"
-      - button "Team J"
-      - button "Team JJ"
-      - button "Team K"
-      - button "Team KK"
-      - button "Team L"
-      - button "Team LL"
-      - button "Team M"
-      - button "Team MM"
-      - button "Team N"
-      - button "Team NN"
-      - button "Team P"
-      - button "Team PP"
-      - button "Team Q"
-      - button "Team QQ"
-      - button "Team R"
-      - button "Team RR"
-      - button "Team S"
-      - button "Team SS"
-      - button "Team T"
-      - button "Team TT"
-      - button "Team U"
-      - button "Team UU"
-      - button "Team V"
-      - button "Team VV"
-      - button "Team W"
-      - button "Team WW"
-      - button "Team X"
-      - button "Team XX"
-      - button "Team Y"
-      - button "Team YY"
-      - button "Team Z"
-      - button "Team ZZ"
+    - group "Teams":
+      - button "Show all 48 teams"
     - text: Start date
-    - textbox "Start date Up to 90 days ahead (January 24, 2027).": 2026-10-26
-    - text: Up to 90 days ahead (January 24, 2027). Check-in interval
+    - textbox "Start date": 2026-10-26
+    - text: Check-in interval
     - combobox "Check-in interval":
       - option "Every 2 weeks"
       - option "Every 3 weeks"
@@ -131,12 +81,9 @@
     - group "Owner":
       - button "Manager" [pressed]
       - button "Team member"
-    - text: A role, never a name.
   - group "3. Focus item and intended outcome":
-    - text: 3. Focus item and intended outcome
-    - paragraph: Pre-filled from the menu. Edit them to match the team’s State of the Team conversation.
-    - text: Focus item
-    - combobox "Focus item" [invalid]:
+    - text: 3. Focus item and intended outcome Focus item
+    - combobox "Focus item":
       - option "Choose a focus item" [disabled] [selected]
       - option "Q01 Know What's Expected"
       - option "Q02 Materials and Equipment"
@@ -150,20 +97,16 @@
       - option "Q10 Best Friend at Work"
       - option "Q11 Talk About Progress"
       - option "Q12 Learn and Grow"
-    - paragraph: Choose a focus item.
     - text: Intended outcome
-    - combobox "Intended outcome" [invalid]:
+    - combobox "Intended outcome":
       - option "Choose an outcome" [disabled] [selected]
       - option "Lower voluntary turnover"
       - option "Lower absenteeism"
       - option "Higher productivity"
       - option "Higher customer satisfaction"
-    - paragraph: Choose an intended outcome.
   - paragraph: Choose an intervention to see when a verdict could arrive.
-  - alert: "Check the form: Choose an intervention. Choose at least one team. Choose a focus item. Choose an intended outcome."
+  - alert: "Check the form: Choose an intervention. Choose at least one team."
   - button "Save intervention"
-  - text: After 14 days, changes to the start date, focus item, or outcome no longer alter what is assessed.
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

@@ -101,6 +101,16 @@
  {
   "tag": "button",
   "role": "button",
+  "name": "Go to a page (Ctrl+K)",
+  "attributes": {
+   "type": "button",
+   "aria-label": "Go to a page (Ctrl+K)",
+   "title": "Go to a page (Ctrl+K)"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
   "name": "Notices",
   "attributes": {
    "aria-label": "Notices",
@@ -253,6 +263,15 @@
   "name": "Recognition routine",
   "attributes": {
    "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "4 check-ins overdue",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1050",
    "data-discover": "true"
   }
  }

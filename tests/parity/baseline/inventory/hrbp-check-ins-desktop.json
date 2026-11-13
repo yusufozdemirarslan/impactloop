@@ -92,19 +92,20 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Playbook",
+  "name": "Reports",
   "attributes": {
    "href": "/playbook",
    "data-discover": "true"
   }
  },
  {
-  "tag": "a",
-  "role": "link",
-  "name": "Leadership summary",
+  "tag": "button",
+  "role": "button",
+  "name": "Go to a page (Ctrl+K)",
   "attributes": {
-   "href": "/summary",
-   "data-discover": "true"
+   "type": "button",
+   "aria-label": "Go to a page (Ctrl+K)",
+   "title": "Go to a page (Ctrl+K)"
   }
  },
  {
@@ -493,7 +494,7 @@
  {
   "tag": "summary",
   "role": "button",
-  "name": "UpcomingNext check-ins34 check-ins due in the next two weeksShow",
+  "name": "Next check-ins34 check-ins due in the next two weeksShow",
   "attributes": {}
  },
  {
@@ -547,78 +548,6 @@
   "name": "Team ZZ · CoachingDue Oct 19, 2026 · recorded Oct 21, 2026Done as planned",
   "attributes": {
    "href": "/interventions/IL-1014",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team Q · CoachingDue Oct 19, 2026 · recorded Oct 21, 2026Partly done",
-  "attributes": {
-   "href": "/interventions/IL-1033",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team RR · CoachingDue Oct 19, 2026 · recorded Oct 20, 2026Done as planned",
-  "attributes": {
-   "href": "/interventions/IL-1012",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team PP · Recognition routineDue Oct 5, 2026 · recorded Oct 19, 2026Done as plannedLate",
-  "attributes": {
-   "href": "/interventions/IL-1017",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team JJ · Recognition routineDue Oct 19, 2026 · recorded Oct 19, 2026Done as planned",
-  "attributes": {
-   "href": "/interventions/IL-1023",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team P · CoachingDue Oct 19, 2026 · recorded Oct 19, 2026Done as planned",
-  "attributes": {
-   "href": "/interventions/IL-1046",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team P · Recognition routineDue Oct 15, 2026 · recorded Oct 17, 2026Done as planned",
-  "attributes": {
-   "href": "/interventions/IL-1045",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team T · Work-schedule redesignDue Oct 12, 2026 · recorded Oct 15, 2026Done as planned",
-  "attributes": {
-   "href": "/interventions/IL-0970",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team JJ · Weekly one-on-onesDue Oct 12, 2026 · recorded Oct 15, 2026Done as planned",
-  "attributes": {
-   "href": "/interventions/IL-0974",
    "data-discover": "true"
   }
  }

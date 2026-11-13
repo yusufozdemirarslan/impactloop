@@ -49,7 +49,6 @@
   - text: Tier 1 · Descriptive
   - heading "Completion unknown" [level=2]
   - paragraph: A check-in is missing for an after quarter, so completion is unknown. Once it is recorded, ImpactLoop reassesses this intervention.
-  - paragraph: Rule-based explanation of fixed results
   - paragraph: Focus item
   - paragraph: Q04 Recognition or Praise
   - paragraph: Change since the baseline · likely range −0.44 to +0.51
@@ -64,8 +63,9 @@
   - paragraph: Recommended next step
   - paragraph: Record the missing check-in
   - paragraph: Completion is unknown until every after quarter has a check-in. The manager and team decide.
-  - paragraph: Team vs its own baseline
-  - heading "Headline measures by quarter" [level=2]
+  - link "Record check-ins":
+    - /url: /check-ins?intervention=IL-1050
+  - heading "Team G vs its own baseline" [level=2]
   - tablist "Headline measure":
     - tab "Productivity" [selected]
     - tab "Q04 Recognition or Praise"
@@ -108,7 +108,7 @@
             - rowheader "Q3 '26"
             - cell "After quarter"
             - cell "101.7"
-    - paragraph: "Baseline: 4 quarters before the start, with the quarter in between skipped. Shaded: after quarters used (2 of 4)."
+    - paragraph: "Baseline: 4 quarters before the start, with the quarter in between skipped."
   - heading "Intervention details" [level=2]
   - term: Team
   - definition:
@@ -127,14 +127,13 @@
   - heading "Completion check-ins" [level=2]
   - group: Completion check-ins 4 recorded, next due Oct 26, 2026 · 4 overdue
   - heading "Caveats" [level=2]
-  - group: Caveats 4 limits to keep in mind
+  - group: Caveats 4
   - heading "Discussion questions" [level=2]
-  - group: Discussion questions For the team review on Q04 Recognition or Praise
+  - group: Discussion questions Q04
   - heading "Show your work" [level=2]
-  - group: Show your work Data, method and rules behind this result
+  - group: Show your work
   - heading "Change history" [level=2]
-  - group: Change history No changes since logging
+  - group: Change history None
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

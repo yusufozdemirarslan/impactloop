@@ -1,7 +1,6 @@
 - text: Corvane Bank · Contact Centers Synthetic data
 - main:
   - text: ImpactLoop
-  - paragraph: Before you start
   - heading "How ImpactLoop uses this information" [level=1]
   - list:
     - listitem: ImpactLoop shows team-level results only. It never shows individual answers, who responded, or groups of fewer than 4 people.

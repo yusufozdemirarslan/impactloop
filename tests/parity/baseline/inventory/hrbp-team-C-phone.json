@@ -92,18 +92,9 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Playbook",
+  "name": "Reports",
   "attributes": {
    "href": "/playbook",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Leadership summary",
-  "attributes": {
-   "href": "/summary",
    "data-discover": "true"
   }
  },
@@ -158,27 +149,9 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Weekly one-on-ones · Meaningful improvement",
-  "attributes": {
-   "href": "/interventions/IL-1042",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Log intervention",
+  "name": "Log intervention for Team C",
   "attributes": {
    "href": "/log?team=C",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Weekly one-on-ones Started Jan 8, 2026 · Active Meaningful improvementTier 3 · Compared with similar teams",
-  "attributes": {
-   "href": "/interventions/IL-1042",
    "data-discover": "true"
   }
  },
@@ -192,15 +165,39 @@
   }
  },
  {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones · Meaningful improvement",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
   "tag": "summary",
   "role": "button",
-  "name": "Discussion questionsFor the team review on Q05 Someone Cares About Me",
+  "name": "How verdicts compare",
+  "attributes": {}
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones Started Jan 8, 2026 · Active Meaningful improvement",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "Discussion questions Q05",
   "attributes": {}
  },
  {
   "tag": "summary",
   "role": "button",
-  "name": "TrendsEngagement, outcomes and response rate over time",
+  "name": "Trends Engagement and outcomes over time",
   "attributes": {}
  },
  {

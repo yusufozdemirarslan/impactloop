@@ -91,20 +91,21 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Playbook",
-  "attributes": {
-   "href": "/playbook",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Leadership summary",
+  "name": "Reports",
   "attributes": {
    "aria-current": "page",
    "href": "/summary",
    "data-discover": "true"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Go to a page (Ctrl+K)",
+  "attributes": {
+   "type": "button",
+   "aria-label": "Go to a page (Ctrl+K)",
+   "title": "Go to a page (Ctrl+K)"
   }
  },
  {
@@ -144,6 +145,25 @@
    "aria-label": "Open Loopy",
    "aria-haspopup": "dialog",
    "title": "Open Loopy"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Playbook",
+  "attributes": {
+   "href": "/playbook",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Leadership summary",
+  "attributes": {
+   "aria-current": "page",
+   "href": "/summary",
+   "data-discover": "true"
   }
  },
  {

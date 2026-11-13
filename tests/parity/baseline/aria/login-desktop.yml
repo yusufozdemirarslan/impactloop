@@ -1,12 +1,13 @@
 - text: Corvane Bank · Contact Centers Synthetic data
 - main:
-  - text: ImpactLoop
+  - link "ImpactLoop home":
+    - /url: /
+    - text: ImpactLoop
   - heading "Sign in" [level=1]
-  - paragraph: Learn whether your team’s engagement interventions made a difference, with the confidence and limits stated plainly.
   - paragraph: Email
   - textbox "Email"
   - paragraph: Password
   - textbox "Password"
   - button "Sign in"
-  - paragraph: ImpactLoop runs with one account that holds every role. No new accounts can be added.
+  - paragraph: One demo account holds every role.
   - paragraph: The demo email and password are in ACCOUNTS.md, in the ImpactLoop project folder.

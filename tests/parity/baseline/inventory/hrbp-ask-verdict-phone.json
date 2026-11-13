@@ -110,16 +110,6 @@
   }
  },
  {
-  "tag": "a",
-  "role": "link",
-  "name": "",
-  "attributes": {
-   "href": "/summary",
-   "data-discover": "true",
-   "(inside inert)": "true"
-  }
- },
- {
   "tag": "button",
   "role": "button",
   "name": "",
@@ -268,7 +258,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
+  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
   "attributes": {
    "href": "/ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65",
    "data-discover": "true"
@@ -287,7 +277,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?1 question",
+  "name": "Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?",
   "attributes": {
    "href": "/ask?c=e3a6bbe2-645d-43dd-b7ab-47950da7139c",
    "data-discover": "true"
@@ -306,7 +296,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Is the recognition routine on Team F working?1 question",
+  "name": "Is the recognition routine on Team F working?",
   "attributes": {
    "href": "/ask?c=786b7241-3528-455b-a717-7dcf0cc13c63",
    "data-discover": "true"
@@ -325,7 +315,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Did workload rebalancing on Team D work?1 question",
+  "name": "Did workload rebalancing on Team D work?",
   "attributes": {
    "href": "/ask?c=d86d6ba3-4386-45a0-be04-c938c7e22aea",
    "data-discover": "true"
@@ -344,7 +334,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
+  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
   "attributes": {
    "aria-current": "true",
    "href": "/ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743",
@@ -595,6 +585,16 @@
   }
  },
  {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/ask",
+   "data-discover": "true",
+   "(inside inert)": "true"
+  }
+ },
+ {
   "tag": "button",
   "role": "button",
   "name": "",
@@ -668,16 +668,6 @@
   "role": "link",
   "name": "",
   "attributes": {
-   "href": "/ask",
-   "data-discover": "true",
-   "(inside inert)": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "",
-  "attributes": {
    "href": "/interventions",
    "data-discover": "true",
    "(inside inert)": "true"
@@ -719,26 +709,6 @@
   "name": "",
   "attributes": {
    "href": "/interventions/IL-0993",
-   "data-discover": "true",
-   "(inside inert)": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "",
-  "attributes": {
-   "href": "/interventions/IL-0991",
-   "data-discover": "true",
-   "(inside inert)": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "",
-  "attributes": {
-   "href": "/interventions/IL-0989",
    "data-discover": "true",
    "(inside inert)": "true"
   }

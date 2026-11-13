@@ -26,7 +26,7 @@
 - main:
   - paragraph: Intervention menu
   - heading "The options teams log from" [level=1]
-  - paragraph: Teams log one of these options or “Other.” Options are team-wide and never change the survey. Adding, editing, or retiring an option never alters past entries.
+  - paragraph: Teams log one of these options or “Other”; changes never alter past entries.
   - table "Menu options":
     - caption: Menu options
     - rowgroup:
@@ -61,11 +61,6 @@
         - cell "Schedules are published two weeks ahead and swaps follow the agreed process."
         - cell "Q02 Materials and Equipment Lower absenteeism"
         - cell "Active"
-  - paragraph: “Other” entries
-  - heading "Waiting to be categorized" [level=2]
-  - paragraph: HR business partners categorize these entries for the teams in their units.
-  - paragraph: “Other” entries can receive verdicts but join the playbook only after they are categorized.
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

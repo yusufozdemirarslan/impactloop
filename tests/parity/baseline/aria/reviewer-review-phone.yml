@@ -28,7 +28,6 @@
 - main:
   - paragraph: Review queue · all units
   - heading "Keep answers accurate and safe" [level=1]
-  - paragraph: Flagged, withheld and rule-based-only answers, plus a random 1 in 10 of the others, are reviewed within three working days. Askers see the outcome in their notices.
   - tablist "Review sections":
     - tab "Answers to review 0" [selected]
     - tab "Risk register 11"
@@ -38,27 +37,24 @@
     - paragraph: No answers need review
     - paragraph: Flagged, withheld and rule-based-only answers, plus 1 in 10 of the others, appear here.
     - button "Check the risk register"
-    - paragraph: Reviewer modes
-    - heading "Corrections in effect" [level=2]
+    - heading "Reviewer modes" [level=2]
     - list:
       - listitem:
         - paragraph: Limit answers to descriptions
-        - paragraph: Answers show changes with likely ranges and no verdict label.
+        - paragraph: Answers show changes, no verdict labels.
         - switch "Limit answers to descriptions"
       - listitem:
         - paragraph: Pause verdicts
-        - paragraph: Every screen and answer shows changes without verdict labels until you resume.
+        - paragraph: Every screen shows changes, no verdict labels.
         - switch "Pause verdicts"
       - listitem:
         - paragraph: Pause Loopy’s actions
-        - paragraph: Loopy prepares and saves no changes until you resume; answers and every page keep working.
+        - paragraph: Loopy prepares and saves no changes.
         - switch "Pause Loopy’s actions"
       - listitem:
-        - paragraph: Withdraw a playbook entry
-        - paragraph: Hides one intervention type for one function from the playbook and its answers.
+        - paragraph: Withdrawn playbook entries
         - paragraph: No entries withdrawn.
         - button "Withdraw an entry"
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

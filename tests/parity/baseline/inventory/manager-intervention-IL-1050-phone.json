@@ -165,6 +165,15 @@
   }
  },
  {
+  "tag": "a",
+  "role": "link",
+  "name": "Record check-ins",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
   "tag": "button",
   "role": "tab",
   "name": "Productivity",
@@ -310,31 +319,31 @@
  {
   "tag": "summary",
   "role": "button",
-  "name": "Completion check-ins4 recorded, next due Oct 26, 2026 · 4 overdue",
+  "name": "Completion check-ins 4 recorded, next due Oct 26, 2026 · 4 overdue",
   "attributes": {}
  },
  {
   "tag": "summary",
   "role": "button",
-  "name": "Caveats4 limits to keep in mind",
+  "name": "Caveats 4",
   "attributes": {}
  },
  {
   "tag": "summary",
   "role": "button",
-  "name": "Discussion questionsFor the team review on Q04 Recognition or Praise",
+  "name": "Discussion questions Q04",
   "attributes": {}
  },
  {
   "tag": "summary",
   "role": "button",
-  "name": "Show your workData, method and rules behind this result",
+  "name": "Show your work",
   "attributes": {}
  },
  {
   "tag": "summary",
   "role": "button",
-  "name": "Change historyNo changes since logging",
+  "name": "Change history None",
   "attributes": {}
  }
 ]

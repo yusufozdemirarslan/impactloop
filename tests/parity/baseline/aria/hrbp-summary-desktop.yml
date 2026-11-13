@@ -23,16 +23,20 @@
     - /url: /check-ins
   - link "Team results":
     - /url: /teams
-  - link "Playbook":
-    - /url: /playbook
-  - link "Leadership summary":
+  - link "Reports":
     - /url: /summary
+- button "Go to a page (Ctrl+K)"
 - button "Notices"
 - link "Log intervention":
   - /url: /log
 - button "JE, Jordan Ellery, HR business partner": JE
 - button "Open Loopy"
 - main:
+  - navigation "Reports":
+    - link "Playbook":
+      - /url: /playbook
+    - link "Leadership summary":
+      - /url: /summary
   - button "New summary"
   - link "Download":
     - /url: /api/summaries/1/download
@@ -51,7 +55,7 @@
       - paragraph: teams with a mixed result
       - paragraph: Fewer than 4
       - paragraph: teams with a decline
-    - paragraph: This summary covers interventions started by the end of Q3 2026 in Ashford Center, Bellmont Center, Carrow Center and Dunmore Center. Each figure covers at least 4 teams and names no team or person.
+    - paragraph: This summary covers interventions started by the end of Q3 2026.
     - heading "What was tried and completed" [level=2]
     - table:
       - rowgroup:
@@ -98,7 +102,7 @@
           - cell "5"
           - cell "0"
           - cell "0"
-    - paragraph: Verdicts per type, where each count covers at least 4 teams and no smaller group can be worked out.
+    - paragraph: Types whose counts are not shown are left out.
     - heading "What improved, what did not, and what to do next" [level=2]
     - paragraph: Meaningful improvements coincided with interventions on 15 teams, alongside results that showed no meaningful change.
     - table:
@@ -110,9 +114,9 @@
           - columnheader "Outcome change vs similar teams"
           - columnheader "Recommendation"
       - rowgroup:
-        - row "Weekly one-on-ones Not shown, so smaller groups cannot be worked out Tiers 2 and 3 Moderate and Low confidence −23.4 pp voluntary turnover Keep testing":
+        - row "Weekly one-on-ones Not shown Tiers 2 and 3 Moderate and Low confidence −23.4 pp voluntary turnover Keep testing":
           - cell "Weekly one-on-ones"
-          - cell "Not shown, so smaller groups cannot be worked out"
+          - cell "Not shown"
           - cell "Tiers 2 and 3 Moderate and Low confidence"
           - cell "−23.4 pp voluntary turnover"
           - cell "Keep testing"
@@ -122,25 +126,25 @@
           - cell "Tiers 2 and 3 High, Moderate and Low confidence"
           - cell "+1.5 pts productivity"
           - cell "Keep testing"
-        - row "Coaching Not shown, so smaller groups cannot be worked out Tiers 2 and 3 High, Moderate and Low confidence Fewer than 4 Tier 3 teams Keep testing":
+        - row "Coaching Not shown Tiers 2 and 3 High, Moderate and Low confidence Fewer than 4 Tier 3 teams Keep testing":
           - cell "Coaching"
-          - cell "Not shown, so smaller groups cannot be worked out"
+          - cell "Not shown"
           - cell "Tiers 2 and 3 High, Moderate and Low confidence"
           - cell "Fewer than 4 Tier 3 teams"
           - cell "Keep testing"
-        - row "Workload rebalancing Not shown, so smaller groups cannot be worked out Tiers 2 and 3 High, Moderate and Low confidence −11.5 pp voluntary turnover Keep testing":
+        - row "Workload rebalancing Not shown Tiers 2 and 3 High, Moderate and Low confidence −11.5 pp voluntary turnover Keep testing":
           - cell "Workload rebalancing"
-          - cell "Not shown, so smaller groups cannot be worked out"
+          - cell "Not shown"
           - cell "Tiers 2 and 3 High, Moderate and Low confidence"
           - cell "−11.5 pp voluntary turnover"
           - cell "Keep testing"
-        - row "Work-schedule redesign Not shown, so smaller groups cannot be worked out Tiers 2 and 3 High, Moderate and Low confidence −0.3 pp absenteeism Keep testing":
+        - row "Work-schedule redesign Not shown Tiers 2 and 3 High, Moderate and Low confidence −0.3 pp absenteeism Keep testing":
           - cell "Work-schedule redesign"
-          - cell "Not shown, so smaller groups cannot be worked out"
+          - cell "Not shown"
           - cell "Tiers 2 and 3 High, Moderate and Low confidence"
           - cell "−0.3 pp absenteeism"
           - cell "Keep testing"
-    - paragraph: Tier 2 Before/after uses the team’s own baseline; Tier 3 Compared with similar teams. Outcome change is the average intended-outcome result of Tier 3 verdicts.
+    - paragraph: "Tier 2 Before/after uses the team’s own baseline; Tier 3 Compared with similar teams. Outcome change is the average intended-outcome result of Tier 3 verdicts. Not shown: counts that could reveal a group of fewer than 4 teams."
     - heading "Voluntary turnover by quarter" [level=2]
     - paragraph: Average across reportable teams in these units, annualized.
     - table "Voluntary turnover by quarter":
@@ -217,15 +221,14 @@
           - cell "95%"
           - cell "64%"
     - heading "Main caveats" [level=2]
-    - paragraph: These results describe what coincided with each intervention. They are not proof, and teams that chose an intervention may differ from teams that did not.
+    - paragraph: Read these results with the caveats below.
     - list:
       - listitem: All figures come from synthetic data for a fictional organization.
       - listitem: Results show what coincided with interventions; they are not proof that an intervention made the difference.
       - listitem: Teams that chose an intervention may differ from teams that did not, and planning alone can bring a lift.
       - listitem: Each figure covers at least 4 teams; smaller groups are not shown.
     - paragraph: Teams and managers decide what to do next, using these results in their team reviews.
-    - paragraph: ImpactLoop · Figures come from fixed rules, each covers at least 4 teams, and no team is named. Only the connecting wording is written or edited.
+    - paragraph: ImpactLoop · Figures come from fixed rules, and no team is named. Only the connecting wording is written or edited.
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

@@ -23,10 +23,9 @@
     - /url: /check-ins
   - link "Team results":
     - /url: /teams
-  - link "Playbook":
+  - link "Reports":
     - /url: /playbook
-  - link "Leadership summary":
-    - /url: /summary
+- button "Go to a page (Ctrl+K)"
 - button "Notices"
 - link "Log intervention":
   - /url: /log
@@ -51,13 +50,11 @@
   - text: Tier 1 · Descriptive
   - heading "Below the evidence minimum" [level=2]
   - paragraph: "Here is what has changed so far: no after quarter has arrived yet. The earliest verdict date is April 1, 2027."
-  - paragraph: Rule-based explanation of fixed results
   - paragraph: What is missing
   - list:
     - listitem: Two reportable after quarters are needed (0 of 2 so far).
   - paragraph: "Earliest verdict date: April 1, 2027"
-  - paragraph: Team vs its own baseline
-  - heading "Headline measures by quarter" [level=2]
+  - heading "Team M vs its own baseline" [level=2]
   - tablist "Headline measure":
     - tab "Customer satisfaction" [selected]
     - tab "Q06 Encourages My Development"
@@ -94,9 +91,9 @@
             - cell "78.8"
     - paragraph: "Baseline: 4 quarters before the start, with the quarter in between skipped. No after quarter has arrived yet."
   - heading "Show your work" [level=2]
-  - group: Show your work Data, method and rules behind this result
+  - group: Show your work
   - heading "Change history" [level=2]
-  - group: Change history No changes since logging
+  - group: Change history None
   - complementary:
     - paragraph: Recommended next step
     - paragraph: Continue until a verdict is possible
@@ -119,10 +116,9 @@
     - heading "Completion check-ins" [level=2]
     - group: Completion check-ins 1 recorded, next due Oct 29, 2026
     - heading "Caveats" [level=2]
-    - group: Caveats 4 limits to keep in mind
+    - group: Caveats 4
     - heading "Discussion questions" [level=2]
-    - group: Discussion questions For the team review on Q06 Encourages My Development
+    - group: Discussion questions Q06
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

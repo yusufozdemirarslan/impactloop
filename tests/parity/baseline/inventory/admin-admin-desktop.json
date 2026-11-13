@@ -117,7 +117,37 @@
  {
   "tag": "summary",
   "role": "button",
+  "name": "Load checks 7",
+  "attributes": {}
+ },
+ {
+  "tag": "summary",
+  "role": "button",
   "name": "Load history 0",
+  "attributes": {}
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "Ashford Center 12 teams",
+  "attributes": {}
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "Bellmont Center 12 teams",
+  "attributes": {}
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "Carrow Center 12 teams",
+  "attributes": {}
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "Dunmore Center 12 teams",
   "attributes": {}
  }
 ]

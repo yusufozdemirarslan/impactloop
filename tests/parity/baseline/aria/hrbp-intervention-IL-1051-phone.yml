@@ -23,10 +23,8 @@
     - /url: /check-ins
   - link "Team results":
     - /url: /teams
-  - link "Playbook":
+  - link "Reports":
     - /url: /playbook
-  - link "Leadership summary":
-    - /url: /summary
 - button "Notices"
 - link "Log intervention":
   - /url: /log
@@ -50,8 +48,6 @@
   - paragraph: Result
   - text: Tier 1 · Descriptive
   - heading "Not reportable" [level=2]
-  - paragraph: Team K's results are not reportable because the team is below the privacy minimum. ImpactLoop shows no numbers for this team, but it can keep logging interventions and check-ins.
-  - paragraph: Rule-based explanation of fixed results
   - paragraph: Recommended next step
   - paragraph: No verdict possible; discuss in team reviews
   - paragraph: The results are not reportable under the privacy minimum. The manager and team decide.
@@ -75,14 +71,13 @@
   - heading "Completion check-ins" [level=2]
   - group: Completion check-ins 9 recorded, next due Nov 9, 2026
   - heading "Caveats" [level=2]
-  - group: Caveats 3 limits to keep in mind
+  - group: Caveats 3
   - heading "Discussion questions" [level=2]
-  - group: Discussion questions For the team review on Q05 Someone Cares About Me
+  - group: Discussion questions Q05
   - heading "Show your work" [level=2]
-  - group: Show your work Data, method and rules behind this result
+  - group: Show your work
   - heading "Change history" [level=2]
-  - group: Change history No changes since logging
+  - group: Change history None
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

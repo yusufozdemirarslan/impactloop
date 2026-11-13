@@ -23,10 +23,9 @@
     - /url: /check-ins
   - link "Team results":
     - /url: /teams
-  - link "Playbook":
+  - link "Reports":
     - /url: /playbook
-  - link "Leadership summary":
-    - /url: /summary
+- button "Go to a page (Ctrl+K)"
 - button "Notices"
 - link "Log intervention":
   - /url: /log
@@ -52,22 +51,20 @@
   - heading "Meaningful improvement" [level=2]
   - text: Moderate confidence
   - paragraph: "Team C's Q05 Someone Cares About Me and voluntary turnover improved more than at 7 similar teams over three after quarters, consistent with weekly one-on-ones contributing. This does not prove the intervention made the difference. Confidence is Moderate: fewer than four after quarters (three of four so far)."
-  - paragraph: Rule-based explanation of fixed results
   - paragraph: Focus item
   - paragraph: Q05 Someone Cares About Me
-  - paragraph: Change relative to similar teams · likely range +0.23 to +0.69
+  - paragraph: Likely range +0.23 to +0.69
   - paragraph: "+0.46"
   - paragraph: Meaningful improvement
   - paragraph: Intended outcome
   - paragraph: Voluntary turnover
-  - paragraph: Change relative to similar teams · likely range −102.3 to −7.1
+  - paragraph: Likely range −102.3 to −7.1
   - paragraph: −54.7 pp
   - paragraph: Meaningful improvement
   - paragraph: Why confidence was lowered
   - list:
     - listitem: Fewer than four after quarters (three of four so far)
-  - paragraph: Team vs similar teams
-  - heading "Headline measures by quarter" [level=2]
+  - heading "Team C vs similar teams" [level=2]
   - tablist "Headline measure":
     - tab "Voluntary turnover" [selected]
     - tab "Q05 Someone Cares About Me"
@@ -118,11 +115,11 @@
             - cell "After quarter"
             - cell "0.0%"
             - cell "15.6%"
-    - paragraph: "Baseline: 4 quarters before the start. Dashed line: 7 other customer service teams with similar starting Q05 scores that ran nothing aimed at Q05 or voluntary turnover, shown as one combined average. Shaded: after quarters used (3 of 4)."
+    - paragraph: "Baseline: 4 quarters before the start. Similar teams: 7 other customer service teams with similar starting Q05 scores that ran nothing aimed at Q05 or voluntary turnover."
   - heading "Show your work" [level=2]
-  - group: Show your work Data, method and rules behind this result
+  - group: Show your work
   - heading "Change history" [level=2]
-  - group: Change history No changes since logging
+  - group: Change history None
   - complementary:
     - paragraph: Recommended next step
     - paragraph: Expand to similar teams, or continue
@@ -147,10 +144,9 @@
     - heading "Completion check-ins" [level=2]
     - group: Completion check-ins 10 recorded, next due Nov 12, 2026
     - heading "Caveats" [level=2]
-    - group: Caveats 4 limits to keep in mind
+    - group: Caveats 4
     - heading "Discussion questions" [level=2]
-    - group: Discussion questions For the team review on Q05 Someone Cares About Me
+    - group: Discussion questions Q05
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

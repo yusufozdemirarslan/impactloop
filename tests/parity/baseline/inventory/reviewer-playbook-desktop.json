@@ -254,5 +254,11 @@
    "tabindex": "-1",
    "(inside aria-hidden)": "true"
   }
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "How to read the playbook",
+  "attributes": {}
  }
 ]

@@ -23,10 +23,9 @@
     - /url: /check-ins
   - link "Team results":
     - /url: /teams
-  - link "Playbook":
+  - link "Reports":
     - /url: /playbook
-  - link "Leadership summary":
-    - /url: /summary
+- button "Go to a page (Ctrl+K)"
 - button "Notices"
 - link "Log intervention":
   - /url: /log
@@ -35,7 +34,7 @@
 - main:
   - paragraph: Intervention menu
   - heading "The options teams log from" [level=1]
-  - paragraph: Teams log one of these options or “Other.” Options are team-wide and never change the survey. Adding, editing, or retiring an option never alters past entries.
+  - paragraph: Teams log one of these options or “Other”; changes never alter past entries.
   - button "Add option"
   - table "Menu options":
     - caption: Menu options
@@ -87,7 +86,7 @@
           - button "Edit Work-schedule redesign": Edit
           - button "Retire Work-schedule redesign": Retire
   - paragraph: “Other” entries
-  - heading "Waiting to be categorized" [level=2]
+  - heading "4 waiting to be categorized" [level=2]
   - list:
     - listitem:
       - paragraph:
@@ -144,5 +143,4 @@
   - paragraph: “Other” entries can receive verdicts but join the playbook only after they are categorized.
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

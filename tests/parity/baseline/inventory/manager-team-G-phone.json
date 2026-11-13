@@ -149,36 +149,9 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Recognition routine · Completion unknown",
-  "attributes": {
-   "href": "/interventions/IL-1050",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Log intervention",
+  "name": "Log intervention for Team G",
   "attributes": {
    "href": "/log?team=G",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Recognition routine Started Feb 16, 2026 · Active Completion unknownTier 1 · Descriptive",
-  "attributes": {
-   "href": "/interventions/IL-1050",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Other: Weekly team huddle Started Mar 3, 2025 · Final verdict No meaningful changeTier 3 · Compared with similar teams",
-  "attributes": {
-   "href": "/interventions/IL-0995",
    "data-discover": "true"
   }
  },
@@ -192,15 +165,48 @@
   }
  },
  {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine · Completion unknown",
+  "attributes": {
+   "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
   "tag": "summary",
   "role": "button",
-  "name": "Discussion questionsFor the team review on Q04 Recognition or Praise",
+  "name": "How verdicts compare",
+  "attributes": {}
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine Started Feb 16, 2026 · Active Completion unknown",
+  "attributes": {
+   "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: Weekly team huddle Started Mar 3, 2025 · Final verdict No meaningful change",
+  "attributes": {
+   "href": "/interventions/IL-0995",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "Discussion questions Q04",
   "attributes": {}
  },
  {
   "tag": "summary",
   "role": "button",
-  "name": "TrendsEngagement, outcomes and response rate over time",
+  "name": "Trends Engagement and outcomes over time",
   "attributes": {}
  },
  {

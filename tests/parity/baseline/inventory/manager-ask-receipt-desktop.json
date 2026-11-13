@@ -101,6 +101,16 @@
  {
   "tag": "button",
   "role": "button",
+  "name": "Go to a page (Ctrl+K)",
+  "attributes": {
+   "type": "button",
+   "aria-label": "Go to a page (Ctrl+K)",
+   "title": "Go to a page (Ctrl+K)"
+  }
+ },
+ {
+  "tag": "button",
+  "role": "button",
   "name": "Notices",
   "attributes": {
    "aria-label": "Notices",
@@ -237,7 +247,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
+  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
   "attributes": {
    "href": "/ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65",
    "data-discover": "true"
@@ -256,7 +266,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
+  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
   "attributes": {
    "href": "/ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743",
    "data-discover": "true"
@@ -275,7 +285,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Tell me a joke about bankers.1 question",
+  "name": "Tell me a joke about bankers.",
   "attributes": {
    "href": "/ask?c=5019a4c9-dcb8-46c0-b706-3e18fc4f8f00",
    "data-discover": "true"
@@ -290,18 +300,6 @@
    "aria-label": "Delete conversation: Tell me a joke about bankers.",
    "title": "Delete conversation"
   }
- },
- {
-  "tag": "summary",
-  "role": "button",
-  "name": "Caveats 4",
-  "attributes": {}
- },
- {
-  "tag": "summary",
-  "role": "button",
-  "name": "Show your work",
-  "attributes": {}
  },
  {
   "tag": "a",
@@ -502,6 +500,18 @@
   }
  },
  {
+  "tag": "summary",
+  "role": "button",
+  "name": "Caveats 4",
+  "attributes": {}
+ },
+ {
+  "tag": "summary",
+  "role": "button",
+  "name": "Show your work",
+  "attributes": {}
+ },
+ {
   "tag": "a",
   "role": "link",
   "name": "Open intervention",
@@ -562,6 +572,15 @@
   "attributes": {
    "type": "submit",
    "disabled": ""
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Ask Loopy",
+  "attributes": {
+   "href": "/ask",
+   "data-discover": "true"
   }
  },
  {
@@ -629,15 +648,6 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Ask a question",
-  "attributes": {
-   "href": "/ask",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
   "name": "All interventions",
   "attributes": {
    "href": "/interventions",
@@ -647,7 +657,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Weekly one-on-ones · Team C Meaningful improvementTier 3 · Compared with similar teams Next step: Expand to similar teams, or continue Moderate confidence Started Jan 8, 2026",
+  "name": "Weekly one-on-ones · Team C Meaningful improvementModerate confidence Next step: Expand to similar teams, or continue",
   "attributes": {
    "href": "/interventions/IL-1042",
    "data-discover": "true"
@@ -656,7 +666,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Other: Weekly team huddle · Team G No meaningful changeTier 3 · Compared with similar teams Next step: Adjust how it is done, or discontinue High confidence Started Mar 3, 2025",
+  "name": "Other: Weekly team huddle · Team G No meaningful changeHigh confidence Next step: Adjust how it is done, or discontinue",
   "attributes": {
    "href": "/interventions/IL-0995",
    "data-discover": "true"
@@ -683,7 +693,7 @@
  {
   "tag": "summary",
   "role": "button",
-  "name": "Intervention dashboardYour teams2 teams · Listed alphabetically. Teams cannot be sorted, ranked, or scored.Hide",
+  "name": "Intervention dashboard 2 teams, A to Z · never ranked or scoredHide",
   "attributes": {}
  },
  {

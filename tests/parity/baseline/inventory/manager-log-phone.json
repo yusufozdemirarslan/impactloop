@@ -140,7 +140,7 @@
  {
   "tag": "summary",
   "role": "button",
-  "name": "Prefer to describe it?Write a sentence and ImpactLoop fills the form for you to check.",
+  "name": "Prefer to describe it?",
   "attributes": {}
  },
  {
@@ -201,7 +201,7 @@
  {
   "tag": "input",
   "role": "radio",
-  "name": "OtherSomething not on the menu. Give it a short name.",
+  "name": "OtherSomething not on the menu.",
   "attributes": {
    "type": "radio",
    "name": "type"
@@ -230,7 +230,7 @@
  {
   "tag": "input",
   "role": "textbox",
-  "name": "Start dateUp to 90 days ahead (January 24, 2027).",
+  "name": "Start date",
   "attributes": {
    "type": "date"
   },

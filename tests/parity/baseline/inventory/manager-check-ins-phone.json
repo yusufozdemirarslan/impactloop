@@ -312,7 +312,7 @@
  {
   "tag": "summary",
   "role": "button",
-  "name": "UpcomingNext check-ins1 check-in due in the next two weeksShow",
+  "name": "Next check-ins1 check-in due in the next two weeksShow",
   "attributes": {}
  },
  {
@@ -366,78 +366,6 @@
   "name": "Team G · Recognition routineDue Jun 8, 2026 · recorded Jun 8, 2026Done as planned",
   "attributes": {
    "href": "/interventions/IL-1050",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team C · Weekly one-on-onesDue May 28, 2026 · recorded May 28, 2026Done as planned",
-  "attributes": {
-   "href": "/interventions/IL-1042",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team G · Recognition routineDue May 11, 2026 · recorded May 11, 2026Done as planned",
-  "attributes": {
-   "href": "/interventions/IL-1050",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team C · Weekly one-on-onesDue Apr 30, 2026 · recorded Apr 30, 2026Done as planned",
-  "attributes": {
-   "href": "/interventions/IL-1042",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team G · Recognition routineDue Apr 13, 2026 · recorded Apr 15, 2026Done as planned",
-  "attributes": {
-   "href": "/interventions/IL-1050",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team C · Weekly one-on-onesDue Apr 2, 2026 · recorded Apr 2, 2026Done as planned",
-  "attributes": {
-   "href": "/interventions/IL-1042",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team G · Other: Weekly team huddleDue Mar 30, 2026 · recorded Apr 1, 2026Done as planned",
-  "attributes": {
-   "href": "/interventions/IL-0995",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team G · Recognition routineDue Mar 16, 2026 · recorded Mar 16, 2026Done as planned",
-  "attributes": {
-   "href": "/interventions/IL-1050",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team C · Weekly one-on-onesDue Mar 5, 2026 · recorded Mar 5, 2026Done as planned",
-  "attributes": {
-   "href": "/interventions/IL-1042",
    "data-discover": "true"
   }
  }

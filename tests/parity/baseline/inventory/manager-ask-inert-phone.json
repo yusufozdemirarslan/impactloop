@@ -250,7 +250,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
+  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
   "attributes": {
    "href": "/ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65",
    "data-discover": "true"
@@ -269,7 +269,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?1 question",
+  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
   "attributes": {
    "href": "/ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743",
    "data-discover": "true"
@@ -288,7 +288,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Tell me a joke about bankers.1 question",
+  "name": "Tell me a joke about bankers.",
   "attributes": {
    "href": "/ask?c=5019a4c9-dcb8-46c0-b706-3e18fc4f8f00",
    "data-discover": "true"
@@ -347,6 +347,16 @@
   "attributes": {
    "type": "submit",
    "disabled": ""
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "",
+  "attributes": {
+   "href": "/ask",
+   "data-discover": "true",
+   "(inside inert)": "true"
   }
  },
  {
@@ -414,16 +424,6 @@
   "name": "",
   "attributes": {
    "href": "/app#intervention-dashboard",
-   "data-discover": "true",
-   "(inside inert)": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "",
-  "attributes": {
-   "href": "/ask",
    "data-discover": "true",
    "(inside inert)": "true"
   }

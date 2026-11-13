@@ -92,19 +92,20 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Playbook",
+  "name": "Reports",
   "attributes": {
    "href": "/playbook",
    "data-discover": "true"
   }
  },
  {
-  "tag": "a",
-  "role": "link",
-  "name": "Leadership summary",
+  "tag": "button",
+  "role": "button",
+  "name": "Go to a page (Ctrl+K)",
   "attributes": {
-   "href": "/summary",
-   "data-discover": "true"
+   "type": "button",
+   "aria-label": "Go to a page (Ctrl+K)",
+   "title": "Go to a page (Ctrl+K)"
   }
  },
  {
@@ -402,6 +403,15 @@
  {
   "tag": "a",
   "role": "link",
+  "name": "1 check-in overdue",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-0985",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
   "name": "Other: Stay conversations",
   "attributes": {
    "href": "/interventions/IL-1025",
@@ -468,6 +478,15 @@
   "name": "Recognition routine",
   "attributes": {
    "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "4 check-ins overdue",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1050",
    "data-discover": "true"
   }
  },
@@ -636,6 +655,15 @@
  {
   "tag": "a",
   "role": "link",
+  "name": "1 check-in overdue",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-0982",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
   "name": "Workload rebalancing",
   "attributes": {
    "href": "/interventions/IL-1027",
@@ -666,6 +694,15 @@
   "name": "Workload rebalancing",
   "attributes": {
    "href": "/interventions/IL-1000",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "1 check-in overdue",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1000",
    "data-discover": "true"
   }
  },
@@ -999,6 +1036,15 @@
   "name": "Coaching",
   "attributes": {
    "href": "/interventions/IL-1019",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "1 check-in overdue",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1019",
    "data-discover": "true"
   }
  },

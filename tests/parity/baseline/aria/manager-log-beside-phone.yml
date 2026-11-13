@@ -36,7 +36,7 @@
   - button "Move"
   - button "Close"
   - heading "Ask about your interventions" [level=1]
-  - paragraph: Answers cover your teams and organization-wide playbook results. Please don’t type names.
+  - paragraph: Please don’t type names.
   - region "Conversation":
     - paragraph: Hello Jordan, I’m Loopy. Fixed, tested rules produce every number and verdict; I explain them.
     - group: What I can do
@@ -58,20 +58,19 @@
     - list:
       - listitem:
         - button "Record the check-in for Recognition routine on Team G"
-    - paragraph: New in Loopy. What you describe for logging is never stored, and each change you confirm goes in the audit log, as a Save on a page does. I cannot see names or individual answers, and I never rank teams or evaluate managers.
     - region "Your conversations":
       - heading "Your conversations" [level=2]
       - list:
         - listitem:
-          - link "Did adding weekly one-on-ones reduce turnover on Team C? 1 question":
+          - link "Did adding weekly one-on-ones reduce turnover on Team C?":
             - /url: /ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65
           - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?"'
         - listitem:
-          - link "Did adding weekly one-on-ones reduce turnover on Team C? 1 question":
+          - link "Did adding weekly one-on-ones reduce turnover on Team C?":
             - /url: /ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743
           - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?"'
         - listitem:
-          - link "Tell me a joke about bankers. 1 question":
+          - link "Tell me a joke about bankers.":
             - /url: /ask?c=5019a4c9-dcb8-46c0-b706-3e18fc4f8f00
           - 'button "Delete conversation: Tell me a joke about bankers."'
     - article:
@@ -115,8 +114,7 @@
 - main:
   - paragraph: Log intervention
   - heading "Log what your team committed to" [level=1]
-  - paragraph: Pick an option, confirm the details, and save. It takes under two minutes, on a phone too.
-  - group: Prefer to describe it? Write a sentence and ImpactLoop fills the form for you to check.
+  - group: Prefer to describe it?
   - group "1. Intervention":
     - text: 1. Intervention
     - radio "Weekly one-on-ones 15 to 30 minutes with each member, weekly."
@@ -129,8 +127,8 @@
     - text: Workload rebalancing Work reassigned fairly and matched to strengths.
     - radio "Work-schedule redesign Shifts reworked with the team for predictability and easier swaps."
     - text: Work-schedule redesign Shifts reworked with the team for predictability and easier swaps.
-    - radio "Other Something not on the menu. Give it a short name."
-    - text: Other Something not on the menu. Give it a short name.
+    - radio "Other Something not on the menu."
+    - text: Other Something not on the menu.
   - group "2. Team and timing":
     - text: 2. Team and timing
     - paragraph: Team
@@ -138,8 +136,8 @@
       - button "Team C"
       - button "Team G"
     - text: Start date
-    - textbox "Start date Up to 90 days ahead (January 24, 2027).": 2026-10-26
-    - text: Up to 90 days ahead (January 24, 2027). Check-in interval
+    - textbox "Start date": 2026-10-26
+    - text: Check-in interval
     - combobox "Check-in interval":
       - option "Every 2 weeks"
       - option "Every 3 weeks"
@@ -152,11 +150,8 @@
     - group "Owner":
       - button "Manager" [pressed]
       - button "Team member"
-    - text: A role, never a name.
   - group "3. Focus item and intended outcome":
-    - text: 3. Focus item and intended outcome
-    - paragraph: Pre-filled from the menu. Edit them to match the team’s State of the Team conversation.
-    - text: Focus item
+    - text: 3. Focus item and intended outcome Focus item
     - combobox "Focus item":
       - option "Choose a focus item" [disabled] [selected]
       - option "Q01 Know What's Expected"
@@ -180,8 +175,6 @@
       - option "Higher customer satisfaction"
   - paragraph: Choose an intervention to see when a verdict could arrive.
   - button "Save intervention"
-  - text: After 14 days, changes to the start date, focus item, or outcome no longer alter what is assessed.
 - contentinfo:
   - text: ImpactLoop
-  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-  - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+  - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

@@ -43,7 +43,7 @@ test('the playbook says why a type reads "Too few teams" with an outcome chosen'
   await page.goto('/playbook?outcome=csat')
   const coaching = page.locator('ol > li').filter({ has: page.getByRole('heading', { level: 3, name: 'Coaching', exact: true }) })
   await expect(coaching.getByText('Too few teams', { exact: true })).toBeVisible()
-  await expect(page.getByText('Too few teams: verdicts from fewer than 4 teams, or hidden with them so that subtraction cannot reveal them. Counts are hidden, and no total reveals them.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Too few teams: verdicts from fewer than 4 teams, or hidden with them so that subtraction cannot reveal them.', { exact: true })).toBeVisible()
 })
 
 test('summaries for one quarter approved on the same day read as numbered versions in the Summary list (B10)', async ({ page }) => {

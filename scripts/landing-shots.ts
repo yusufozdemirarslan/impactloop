@@ -93,7 +93,7 @@ const work = (last: string) => async (find: Find): Promise<Rect> => {
 }
 
 /** A question on Ask and its answer, down to the rule 12 px under the AI's explanation label (the chat's result lines start there), which closes the picture. */
-const askAnswer = (width: number) => async (find: Find) => span(width, (await find('Absenteeism fell on Team H', 'bubble')).y - 24, (await find('AI-written explanation', 'parent')).bottom + 13)
+const askAnswer = (width: number) => async (find: Find) => span(width, (await find('Absenteeism fell on Team H', 'bubble')).y - 24, (await find('AI-written', 'parent')).bottom + 13)
 
 /** The screens the landing page shows, each in the role that uses it. */
 const SHOTS: Shot[] = [
@@ -115,7 +115,8 @@ const SHOTS: Shot[] = [
         width: 390,
         rect: async (find) => {
           const card = await find('Meaningful improvement', 'card')
-          const head = await find('Rule-based explanation', 'parent')
+          // The verdict page shows no source line (IV-13, D193), so the crop ends under the explanation (engine.ts explain()).
+          const head = await find("Team V's")
           return [card.x, card.y, card.width, head.bottom + 1 - card.y]
         },
       },
@@ -143,7 +144,7 @@ const SHOTS: Shot[] = [
     role: 'hrbp',
     path: '/interventions/IL-0961',
     before: async (page) => {
-      await page.getByText('Data, method and rules behind this result').click()
+      await page.locator('summary', { hasText: 'Show your work' }).click()
       await page.getByText('What would change the result').waitFor()
     },
     captures: [...both(1091, work('A likely range that includes zero')), { suffix: 'phone', width: 390, rect: work('Season-paired difference-in-differences') }],

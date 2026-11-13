@@ -36,6 +36,9 @@ export const SCREEN_NAMES: Record<Screen, string> = {
   admin: 'Administration',
 }
 
+/** The one nav label that is not a page title: Playbook and Leadership summary as one item, for a role that holds both (D193). */
+export const REPORTS_NAME = 'Reports'
+
 /** A path without its query string, hash or trailing slashes. */
 const bare = (path: string) => path.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
 

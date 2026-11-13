@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode, type RefObject } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
-import { Bell, ChevronDown, ChevronUp, CircleHelp, Plus } from 'lucide-react'
-import { HOME_PATH, noticeTarget, pageTitle, SCREEN_NAMES, type Screen } from '../../../shared/access'
+import { Bell, ChevronDown, ChevronUp, CircleHelp, Plus, Search } from 'lucide-react'
+import { HOME_PATH, noticeTarget, pageTitle, REPORTS_NAME, SCREEN_NAMES, screenForPath, type Screen } from '../../../shared/access'
 import type { NotificationsDto, Role } from '../../types'
 import { ROLE_LABELS } from '../../types'
 import { api, ApiError, useApi } from '../../lib/api'
+import { BAR_KEY, BAR_TEXT, OPEN_BAR } from '../../lib/commands'
 import { formatShortDate, plural } from '../../lib/format'
 import { DemoBarProvider, useDemoBar } from '../../lib/demoBar'
 import { PageBridgeProvider } from '../../lib/pageBridge'
@@ -15,13 +16,14 @@ import { CommandBar } from './CommandBar'
 import { FooterContent } from './FooterContent'
 import { Wordmark } from './Logo'
 import { AskWidgetProvider, AskWidgetSlot, useAskWidget } from '../ask/AskWidget'
-import { buttonColors, Container, cx, useEdgeFade, useFocusHandoff } from '../ui/primitives'
+import { buttonColors, Container, cx, TEXT_ACTION, useEdgeFade, useFocusHandoff } from '../ui/primitives'
 import { ErrorState, LoadingState } from '../ui/states'
 import { useToast } from '../ui/Toast'
 
 /**
- * The main navigation, labeled with the screen names the page titles use (shared/access.ts), so the two never drift. Ask
- * is not here: it is the Ask widget, on every screen of the roles that ask (D165).
+ * The main navigation, labeled with the screen names the page titles use (shared/access.ts), so the two never drift. The
+ * one label that is not a page title is Reports (REPORTS_NAME): Playbook and Leadership summary as one item, for a role
+ * that holds both (D193). Ask is not here: it is the Ask widget, on every screen of the roles that ask (D165).
  */
 const NAV: { key: Screen; to: string }[] = [
   { key: 'home', to: HOME_PATH },
@@ -118,7 +120,8 @@ const DEMO_TAB_HEIGHT = 24
 function UtilityBar({ hideRef, onHide }: { hideRef: RefObject<HTMLButtonElement | null>; onHide: () => void }) {
   const { meta, user } = useAuth()
   const { pathname } = useLocation()
-  // Library is reached through Help for these roles, so Help is the current page there, in color and for screen readers.
+  // Library is reached through Help and the account menu for these roles, so Help is the current page there, in color and
+  // for screen readers.
   const helpCurrent = pathname.startsWith('/library') && (user.role === 'hrbp' || user.role === 'manager')
   return (
     // White, small tracked capitals, items set apart by thin rules from lg up.
@@ -304,7 +307,11 @@ function Notices() {
   )
 }
 
-function UserMenu() {
+/** The account panel's actions, in Sign out's look (TEXT_ACTION), each on its own line; 44 px tall on phones. */
+const PANEL_ACTION = cx('mt-3 flex min-h-6 items-center max-sm:min-h-11', TEXT_ACTION)
+
+/** `compact`: a role whose nav leaves Library and Menu out, so the panel links them (D193). */
+function UserMenu({ compact }: { compact: boolean }) {
   const { user, signOut } = useAuth()
   const { open, setOpen, ref, button, onBlur } = useMenu()
   return (
@@ -321,15 +328,26 @@ function UserMenu() {
         <div className="absolute inset-x-6 top-full z-40 mt-2 rounded-sm border border-line bg-canvas p-4 shadow-pop sm:inset-x-auto sm:right-0 sm:mt-1.5 sm:w-72">
           <p className="text-sm font-semibold text-ink">{user.name}</p>
           <p className="text-sm text-muted">{user.roleLabel}</p>
-          <p className="mt-2 text-sm text-ink-soft">{user.scope}</p>
-          {/* A hairline sets the account's facts apart from Sign out, the panel's one action. */}
-          <p className="mt-4 border-b border-line pb-4 text-sm text-ink-soft">ImpactLoop information never feeds ratings, rankings, or pay.</p>
+          {/* A hairline sets the account's facts apart from its actions. */}
+          <p className="mt-2 border-b border-line pb-4 text-sm text-ink-soft">{user.scope}</p>
+          {/* One tap away on every screen, with the demo bar and its Help hidden too (D193). */}
+          {compact && (
+            <Link to="/library" onClick={() => setOpen(false)} className={PANEL_ACTION}>
+              {SCREEN_NAMES.library}
+            </Link>
+          )}
+          {/* Named as the Menu page's kicker names it, not "Menu" inside a menu. */}
+          {compact && user.screens.includes('menu') && (
+            <Link to="/menu" onClick={() => setOpen(false)} className={PANEL_ACTION}>
+              Intervention menu
+            </Link>
+          )}
           {/* Unsaved input on the page asks first, before the server signs out (UX-03). */}
           <button
             onClick={() => {
               if (confirmLeave()) void signOut()
             }}
-            className="mt-3 inline-flex min-h-6 items-center text-sm font-semibold text-brand-strong transition-colors hover:text-brand-hover hover:underline active:text-brand-hover active:underline max-sm:min-h-11"
+            className={PANEL_ACTION}
           >
             Sign out
           </button>
@@ -374,9 +392,12 @@ function TopNav() {
   // fade, which would hide it, steps aside meanwhile (E1).
   const [fade] = useEdgeFade(navRef)
   const ask = useAskWidget()
-  // Library and Menu stay reachable through Help and in-page links, keeping the bar uncrowded.
+  // HR business partners and managers, the command bar's roles: the nav leaves Library and Menu to the account menu, Help
+  // and in-page links (D193).
   const compact = user.role === 'hrbp' || user.role === 'manager'
-  const items = NAV.filter((n) => user.screens.includes(n.key) && !(compact && (n.key === 'menu' || n.key === 'library')))
+  // A role that holds both report screens gets one Reports item for the two (D193).
+  const reports = user.screens.includes('playbook') && user.screens.includes('summary')
+  const items = NAV.filter((n) => user.screens.includes(n.key) && !(compact && (n.key === 'menu' || n.key === 'library')) && !(reports && n.key === 'summary'))
   // When the nav scrolls sideways (narrow screens), keep the current screen's item in view; only the nav moves, never the page.
   useEffect(() => {
     const nav = navRef.current
@@ -402,7 +423,8 @@ function TopNav() {
           {items.map((n) => (
             <NavLink
               key={n.key}
-              to={n.to}
+              // Reports points at the tab on screen, so the router marks it current on both Playbook and Leadership summary.
+              to={reports && n.key === 'playbook' && screenForPath(pathname) === 'summary' ? '/summary' : n.to}
               end={n.to === HOME_PATH}
               // In its letter case, as the routes match (App.tsx): /INTERVENTIONS is Page not found, not the current item (auth-4).
               caseSensitive
@@ -416,11 +438,25 @@ function TopNav() {
                 )
               }
             >
-              {SCREEN_NAMES[n.key]}
+              {reports && n.key === 'playbook' ? REPORTS_NAME : SCREEN_NAMES[n.key]}
             </NavLink>
           ))}
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {compact && (
+            // The command bar in view (D193), from 640 px as its keys are a computer's, so phones keep the logo and the
+            // actions on one row (D37). Closing the bar gives focus back here.
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event(OPEN_BAR))}
+              aria-label={`${BAR_TEXT.title} (${BAR_KEY})`}
+              title={`${BAR_TEXT.title} (${BAR_KEY})`}
+              aria-keyshortcuts={BAR_KEY === 'Cmd+K' ? 'Meta+K' : 'Control+K'}
+              className="hidden h-9 w-9 items-center justify-center rounded-sm text-ink transition-colors hover:bg-surface active:bg-surface sm:flex"
+            >
+              <Search className="size-4.5" aria-hidden />
+            </button>
+          )}
           <Notices />
           {user.screens.includes('log') && (
             // Solid teal on every screen, whatever the page or the Ask widget shows, white only under the pointer and when
@@ -438,7 +474,7 @@ function TopNav() {
               <span className="sr-only xl:hidden">Log intervention</span>
             </NavLink>
           )}
-          <UserMenu />
+          <UserMenu compact={compact} />
         </div>
       </Container>
     </div>
@@ -450,7 +486,7 @@ function Footer() {
   return (
     // Gallup's footer: white under a full-width teal rule. For the roles with the Ask widget, the footer ends far enough
     // below its text that the launcher never covers the notice, open or not, so opening Ask never moves the page (D165).
-    <footer inert={!!ask?.covering} className={cx('mt-24 border-t-4 border-brand bg-canvas text-ink-soft', ask?.covering && 'print:hidden')}>
+    <footer inert={!!ask?.covering} className={cx('mt-16 border-t-4 border-brand bg-canvas text-ink-soft', ask?.covering && 'print:hidden')}>
       <Container className={cx('py-10', ask && 'pb-24 sm:pb-28')}>
         <FooterContent />
       </Container>
@@ -597,7 +633,7 @@ function Shell({ children }: { children: ReactNode }) {
         {children}
       </main>
       <Footer />
-      {/* P4 phase 2: nothing of it is drawn until Ctrl+K (Cmd+K on a Mac) opens it. */}
+      {/* P4 phase 2: nothing of it is drawn until Ctrl+K (Cmd+K on a Mac) or the header's Go to a page button opens it. */}
       <CommandBar />
     </div>
   )

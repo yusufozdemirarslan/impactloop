@@ -164,5 +164,8 @@ test('X13: the Loopy actions tab has its own pause switch, and its counts includ
     (route) => route.fulfill({ json: { counts: [{ kind: 'check-in.record', made: 3, open: 1, saved: 1, undone: 0, cancelled: 1, refused: 0, expired: 0 }], signals: [] } }),
   )
   await page.reload()
-  await expect(panel.getByText('3 made · 1 open · 1 saved · 0 undone · 1 cancelled · 0 refused · 0 expired', { exact: true })).toBeVisible()
+  // A row for each kind and a column for each count (RQ-7), the open card counted under Open.
+  const counts = panel.getByRole('table')
+  await expect(counts.getByRole('columnheader')).toHaveText(['Kind', 'Made', 'Open', 'Saved', 'Undone', 'Cancelled', 'Refused', 'Expired'])
+  await expect(counts.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Check-in', exact: true }) }).getByRole('cell')).toHaveText(['3', '1', '1', '0', '1', '0', '0'])
 })

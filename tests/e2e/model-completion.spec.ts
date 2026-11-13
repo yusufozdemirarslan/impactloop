@@ -95,9 +95,10 @@ test('an entry logged today shows the lock date under its check-ins, and one log
   } finally {
     expect((await page.request.post('/api/interventions/remove', { data: { ids } })).status()).toBe(200)
   }
-  // A seeded entry, past LOCK_DAYS, with its check-ins open.
+  // A seeded entry, past LOCK_DAYS, with its check-ins open: their list's Record check-ins (its next step has one too, D193).
   await page.goto('/interventions/IL-1050')
-  await page.locator('summary', { hasText: 'Completion check-ins' }).click()
-  await expect(page.getByRole('link', { name: 'Record check-ins' })).toBeVisible()
+  const checkIns = page.locator('details', { has: page.locator('summary', { hasText: 'Completion check-ins' }) })
+  await checkIns.locator('summary').click()
+  await expect(checkIns.getByRole('link', { name: 'Record check-ins' })).toBeVisible()
   await expect(page.getByText(LOCK)).toHaveCount(0)
 })

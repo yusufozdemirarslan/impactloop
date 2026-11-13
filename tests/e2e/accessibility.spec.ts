@@ -113,7 +113,8 @@ test('below the privacy minimum there is no chart or table, a gap reads "Not rep
   // fraud most types have too few teams, and they stay out of the table as they stay out of the chart.
   await page.goto('/playbook')
   const types = page.locator('ol > li')
-  const shown = types.filter({ hasText: 'verdicts showed a meaningful improvement' })
+  // A shown type's row gives its teams by tier; a hidden one says why instead (R2, D193).
+  const shown = types.filter({ hasText: 'at Tier 3,' })
   const service = page.getByRole('table', { name: 'Verdict counts by type · Customer service' })
   await expect(service).toBeAttached()
   await expect(service.getByRole('row')).toHaveCount((await shown.count()) + 1)
@@ -144,7 +145,6 @@ test('a table that scrolls sideways on a phone is a named region that Tab reache
   // Each table, and a column header that finds it once it is no region.
   const tables = [
     { account: 'riley', path: '/admin', name: 'Accounts', column: 'Role' },
-    { account: 'riley', path: '/menu', name: 'Menu options', column: 'Status' },
     { account: 'jordan', path: '/summary', name: 'Results by intervention type', column: 'Recommendation' },
   ]
   for (const [i, { account, path, name, column }] of tables.entries()) {
@@ -167,6 +167,14 @@ test('a table that scrolls sideways on a phone is a named region that Tab reache
     await expect(box, path).toBeVisible()
     await expect(box, path).not.toHaveAttribute('tabindex')
   }
+  // The Menu's table fits a phone too, its middle columns shown under each option (LMA-09): no region and no tab stop.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/menu')
+  const options = page.getByRole('columnheader', { name: 'Status', exact: true }).locator('xpath=ancestor::table[1]/..')
+  await expect(options).toBeVisible()
+  expect(await options.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  await expect(page.getByRole('region', { name: 'Menu options', exact: true })).toHaveCount(0)
+  await expect(options).not.toHaveAttribute('tabindex')
 })
 
 test('every table that scrolls sideways on the data guide and the playbook is a named region with a tab stop (K11, E2E-08)', async ({ page }) => {

@@ -462,13 +462,14 @@ export function ProposalCard({
       <p className="sr-only" aria-live="polite">
         {announced}
       </p>
-      <p id={`${id}-question`} className="text-sm font-semibold text-ink">
+      {/* Once decided, the question still names the group but no longer shows, so a saved card does not read as open (ask-10, D193). */}
+      <p id={`${id}-question`} className={pending ? 'text-sm font-semibold text-ink' : 'sr-only'}>
         {question}
       </p>
-      <p className="mt-0.5 break-words text-xs text-muted">{title}</p>
+      <p className={cx('break-words', pending ? 'mt-0.5 text-xs text-muted' : 'text-sm font-semibold text-ink')}>{title}</p>
       {(pending || (decided && action.status === 'failed')) && <Rows rows={rows} datePhrase={datePhrase} paragraphs={action.kind === 'summary.wording'} />}
       {pending && notes.length > 0 && (
-        <ul className="mt-2 space-y-1 text-sm text-ink-soft">
+        <ul className="mt-2 space-y-1 text-pretty text-sm text-ink-soft">
           {notes.map((n) => (
             <li key={n}>{n}</li>
           ))}
@@ -645,10 +646,11 @@ function InertCard({ preview, outcome }: { preview: ActionPreview; outcome: { st
   const status = ENDED[outcome.status] ? outcome.status : 'expired'
   return (
     <div role="group" aria-labelledby={`${id}-question`} className={frame(status)}>
-      <p id={`${id}-question`} className="text-sm font-semibold text-ink">
+      {/* Settled, as a decided ProposalCard: the question names the group, the title shows (ask-10, D193). */}
+      <p id={`${id}-question`} className="sr-only">
         {preview.question}
       </p>
-      <p className="mt-0.5 break-words text-xs text-muted">{preview.title}</p>
+      <p className="break-words text-sm font-semibold text-ink">{preview.title}</p>
       <Ended status={status} message={status === outcome.status ? outcome.message : null} />
     </div>
   )

@@ -34,9 +34,10 @@ export function templateWording(f: SummaryFacts): Wording {
   const improved = f.verdictCounts.find((v) => v.label === 'Meaningful improvement')?.teams
   const expand = f.byType.filter((t) => t.recommendation === 'Consider expanding').map((t) => t.type.toLowerCase())
   return {
-    intro: `This summary covers interventions started by the end of ${f.quarterLabel} in ${andList(f.units)}. Each figure covers at least 4 teams and names no team or person.`,
+    // The sheet's header names the units and its caveat bullets state the rules, so the wording repeats neither (D193).
+    intro: `This summary covers interventions started by the end of ${f.quarterLabel}.`,
     results: improved ? `Meaningful improvements coincided with interventions on ${improved} teams, alongside results that showed no meaningful change.` : 'Verdicts so far are spread across too few teams per result to show each one.',
-    caveats: 'These results describe what coincided with each intervention. They are not proof, and teams that chose an intervention may differ from teams that did not.',
+    caveats: 'Read these results with the caveats below.',
     closing: expand.length ? `The rules point to considering wider use of ${andList(expand)}; teams and managers decide what to do next.` : 'Teams and managers decide what to do next, using these results in their team reviews.',
   }
 }
@@ -599,14 +600,14 @@ function resultRow(t: SummaryFacts['byType'][number]) {
   const recommendation = t.recommendation ? `<span class="chip ${RECOMMENDATION_TONE[t.recommendation]}">${esc(t.recommendation)}</span>` : '<span class="muted">None yet</span>'
   const name = `<td><strong>${esc(t.type)}</strong></td>`
   // Only a type with verdicts from at least 4 teams gets a recommendation; its counts show only when each covers at
-  // least 4 teams (B04), its tiers, outcome change and recommendation either way.
+  // least 4 teams (B04), the table's note saying so once, its tiers, outcome change and recommendation either way.
   if (!t.recommendation) return `<tr>${name}<td colspan="3" class="muted">Fewer than 4 teams with a verdict</td><td>${recommendation}</td></tr>`
   const counts = t.counts
   const verdicts = counts
     ? `${VERDICT_LABELS.filter((l) => counts[l] > 0)
         .map((l) => `${counts[l]} ${l.toLowerCase()}`)
         .join(', ')}${t.verdictTeams !== null ? `<span class="sub">from ${t.verdictTeams} teams</span>` : ''}`
-    : '<span class="muted">Not shown, so smaller groups cannot be worked out</span>'
+    : '<span class="muted">Not shown</span>'
   const confidences = [...t.confidences].sort((a, b) => CONFIDENCE_ORDER.indexOf(a) - CONFIDENCE_ORDER.indexOf(b))
   const tiers = t.tiers.length === 0 ? '' : t.tiers.length === 1 ? `Tier ${t.tiers[0]}` : `Tiers ${andList(t.tiers.map(String))}`
   const oc = t.outcomeChange
@@ -742,10 +743,10 @@ export function renderSummaryHtml(doc: { quarterLabel: string; units: string[]; 
 <p class="status">${status}</p></header>
 <section aria-label="Verdict counts" class="counts">${counts}</section>
 <section>${words(doc.wording.intro)}</section>
-<section class="rule cols"><div><h2>What was tried and completed</h2><table><thead><tr><th>Intervention type</th><th class="num">Teams started</th><th class="num">Carried out</th></tr></thead><tbody>${tried}</tbody></table>${completion ? `<p class="note">${esc(completion)}</p>` : ''}</div><div><h2>Verdicts by intervention type</h2>${verdictChart}<p class="note">Verdicts per type, where each count covers at least 4 teams and no smaller group can be worked out.</p></div></section>
-<section class="rule"><h2>What improved, what did not, and what to do next</h2>${words(doc.wording.results)}<div class="scroll"><table><thead><tr><th>Intervention type</th><th>Verdicts</th><th>Tiers · confidence</th><th class="num">Outcome change vs similar teams</th><th>Recommendation</th></tr></thead><tbody>${f.byType.map(resultRow).join('')}</tbody></table></div><p class="note">Tier 2 Before/after uses the team’s own baseline; Tier 3 Compared with similar teams. Outcome change is the average intended-outcome result of Tier 3 verdicts.</p></section>
+<section class="rule cols"><div><h2>What was tried and completed</h2><table><thead><tr><th>Intervention type</th><th class="num">Teams started</th><th class="num">Carried out</th></tr></thead><tbody>${tried}</tbody></table>${completion ? `<p class="note">${esc(completion)}</p>` : ''}</div><div><h2>Verdicts by intervention type</h2>${verdictChart}<p class="note">Types whose counts are not shown are left out.</p></div></section>
+<section class="rule"><h2>What improved, what did not, and what to do next</h2>${words(doc.wording.results)}<div class="scroll"><table><thead><tr><th>Intervention type</th><th>Verdicts</th><th>Tiers · confidence</th><th class="num">Outcome change vs similar teams</th><th>Recommendation</th></tr></thead><tbody>${f.byType.map(resultRow).join('')}</tbody></table></div><p class="note">Tier 2 Before/after uses the team’s own baseline; Tier 3 Compared with similar teams. Outcome change is the average intended-outcome result of Tier 3 verdicts. Not shown: counts that could reveal a group of fewer than 4 teams.</p></section>
 <section class="rule cols"><div><h2>Voluntary turnover by quarter</h2><p class="note">Average across reportable teams in these units, annualized.</p>${turnover}</div><div><h2>Follow-through by unit</h2><table><thead><tr><th>Unit</th><th class="num">Teams</th><th class="num">On-time check-ins</th><th class="num">Carried out</th></tr></thead><tbody>${follow}</tbody></table></div></section>
 <section class="rule"><h2>Main caveats</h2>${words(doc.wording.caveats, true)}<ul>${f.caveats.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></section>
-<section class="rule">${words(doc.wording.closing)}<footer><p>ImpactLoop · Figures come from fixed rules, each covers at least 4 teams, and no team is named. Only the connecting wording is written or edited.</p><p>${esc(SYNTHETIC_NOTICE)}</p></footer></section>
+<section class="rule">${words(doc.wording.closing)}<footer><p>ImpactLoop · Figures come from fixed rules, and no team is named. Only the connecting wording is written or edited.</p><p>${esc(SYNTHETIC_NOTICE)}</p></footer></section>
 </body></html>`
 }

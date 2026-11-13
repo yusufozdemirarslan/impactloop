@@ -173,6 +173,8 @@ test.describe('B4 and H1: the Log form', () => {
     await page.goto('/log')
     await page.getByRole('radio', { name: new RegExp(`^${option.type}`) }).check()
     const teams = page.getByRole('group', { name: /^Teams/ })
+    // More than eight teams wait behind the search or Show all (D193).
+    await teams.getByRole('button', { name: /^Show all \d+ teams$/ }).click()
     await teams.getByRole('button', { name: 'Team C', exact: true }).click()
     await teams.getByRole('button', { name: 'Team D', exact: true }).click()
     // Team K is below the privacy minimum, so it gets only the privacy reason, and C and D share no line with it.

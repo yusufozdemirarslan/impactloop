@@ -19,7 +19,7 @@ const SIZES = [
 ]
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const CATEGORIZE_STARTER = 'Categorize the waiting “Other” entries'
-const COPIED = 'The name, focus item and intended outcome are copied from the “Other” entry. Write what the team does and the definition of done. Once added, every team’s Log form offers it, and its name can never change.'
+const COPIED = 'Name, focus item and outcome come from the “Other” entry. Add what the team does and the definition of done; the name can’t change later.'
 const get = async <T,>(page: Page, path: string) => (await (await page.request.get(path)).json()) as T
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'en', { numeric: true })
 const widget = (page: Page) => page.getByRole('dialog', { name: 'Loopy', exact: true })

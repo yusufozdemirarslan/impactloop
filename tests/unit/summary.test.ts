@@ -407,14 +407,14 @@ describe('FR-12 download: the same one page as the screen', () => {
     const weekly = four.byType.find((t) => t.type === 'Weekly one-on-ones')!
     expect(weekly).toMatchObject({ counts: null, verdictTeams: null, recommendation: 'Keep testing' })
     const row = /<tr><td><strong>Weekly one-on-ones<\/strong><\/td>(.*?)<\/tr>/.exec(renderSummaryHtml(doc(four)))![1]
-    expect(row).toContain('Not shown, so smaller groups cannot be worked out')
+    expect(row).toContain('<span class="muted">Not shown</span>')
     expect(row).toContain(`Tiers ${weekly.tiers.join(' and ')}`)
     expect(row).toContain('voluntary turnover')
     expect(row).toContain('Keep testing')
     expect(row).not.toMatch(/decline|from \d+ teams/)
-    // The screen says the same: its chart note and empty text are the download's.
+    // The screen says the same: its hidden cell, its chart and table notes and its empty text are the download's.
     const screen = readFileSync('src/pages/LeadershipSummaryPage.tsx', 'utf8')
-    for (const text of ['Not shown, so smaller groups cannot be worked out', 'Verdicts per type, where each count covers at least 4 teams and no smaller group can be worked out.', 'No intervention type has verdict counts of at least 4 teams each yet.']) {
+    for (const text of ['>Not shown<', 'Types whose counts are not shown are left out.', 'Not shown: counts that could reveal a group of fewer than 4 teams.', 'No intervention type has verdict counts of at least 4 teams each yet.']) {
       expect(screen, text).toContain(text)
       expect(renderSummaryHtml(doc(text.startsWith('No ') ? { ...four, byType: four.byType.map((t) => ({ ...t, counts: null, verdictTeams: null })) } : four)), text).toContain(text)
     }
@@ -557,7 +557,7 @@ describe('FR-12 stored summary facts, read back under B04’s rule (D26, D87)', 
     // So the download shows none of them, nor a type's total.
     const html = renderSummaryHtml({ quarterLabel: read.quarterLabel, units: read.units, status: 'Approved', facts: read, wording: templateWording(read), approvedAt: new Date('2026-10-26T12:00:00Z'), approvedBy: 'Jordan Ellery', createdAt: new Date('2026-10-26T12:00:00Z') })
     expect(html).not.toMatch(/\b\d+ (?:decline|mixed result|meaningful improvement|no meaningful change)\b|from \d+ teams/)
-    expect((html.match(/Not shown, so smaller groups cannot be worked out/g) ?? []).length).toBe(read.byType.filter((t) => t.recommendation).length)
+    expect((html.match(/>Not shown</g) ?? []).length).toBe(read.byType.filter((t) => t.recommendation).length)
   })
 
   it('keeps older counts only where the facts prove each one covers no team or at least 4, with no smaller group left over', () => {

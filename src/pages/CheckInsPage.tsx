@@ -21,7 +21,7 @@ interface UndoneDto {
 }
 
 /** The History card lists the most recently recorded check-ins. */
-const HISTORY_ROWS = 14
+const HISTORY_ROWS = 6
 
 export default function CheckInsPage() {
   const state = useApi<CheckInsDto>('/check-ins', { live: true })
@@ -31,7 +31,7 @@ export default function CheckInsPage() {
         <PageHeader
           eyebrow="Check-ins"
           title="Did we do what we said we would?"
-          description={`One tap per check-in. Up to ${LATE_DAYS} days late still counts as on time; later check-ins count but are marked late.`}
+          description={`One tap per check-in. More than ${LATE_DAYS} days late still counts but is marked late.`}
         />
       </Container>
       <Loadable state={state} label="Loading check-ins">
@@ -154,13 +154,13 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
       <div className="mt-8 grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_400px]">
         <div ref={list} className="space-y-8">
           <Card>
-            <CardHeader eyebrow="Overdue" title={overdueLeft ? `${plural(overdueLeft, 'check-in')} to catch up on` : 'Nothing overdue'} />
+            <CardHeader title={overdueLeft ? plural(overdueLeft, 'overdue check-in') : 'Nothing overdue'} />
             {overdue.length ? (
               <ul className="divide-y divide-line">{overdue.map(dueRow)}</ul>
             ) : (
               <p className="px-6 py-5 text-sm text-ink-soft">
                 {started ? 'Every check-in past its due date has been recorded.' : 'No check-ins have come due yet.'}
-                {upcoming.length > 0 && ' Upcoming check-ins are listed below.'}
+                {upcoming.length > 0 && ' The next check-ins are listed below.'}
               </p>
             )}
           </Card>
@@ -170,9 +170,8 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
           <details open={overdueLeft === 0 || upcoming.some(isMarked)} className="group border border-line bg-canvas">
             <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface active:bg-surface max-sm:relative [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">
-                {/* On a phone the toggle sits in the corner beside this line only, as on Home, so the text takes the full width. */}
-                <span className="mb-1 block text-xs font-semibold text-muted max-sm:pr-20">Upcoming</span>
-                <span className="block font-serif text-xl font-semibold leading-tight text-ink">Next check-ins</span>
+                {/* On a phone the toggle sits in the corner beside the title only, so the count under it takes the full width. */}
+                <span className="block font-serif text-xl font-semibold leading-tight text-ink max-sm:pr-20">Next check-ins</span>
                 <span className="mt-1 block text-pretty text-sm text-muted">{upcoming.length ? `${plural(upcoming.length, 'check-in')} due in the next two weeks` : 'None due in the next two weeks'}</span>
               </span>
               {/* The chevron turns as Home's does, so the two disclosures read alike. */}
@@ -221,7 +220,7 @@ function CheckIns({ data, reload }: { data: CheckInsDto; reload: () => void }) {
 function History({ rows, total }: { rows: CheckInRowDto[]; total: number }) {
   return (
     <Card>
-      <CardHeader eyebrow="History" title="Recently recorded" />
+      <CardHeader title="Recently recorded" />
       {rows.length ? (
         <>
           <ul className="divide-y divide-line">

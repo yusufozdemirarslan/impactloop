@@ -35,14 +35,14 @@ export function ErrorState({ error, onRetry, className }: { error?: ApiError | E
   )
 }
 
-/** Empty state: says why it is empty and suggests a next step. */
-export function EmptyState({ title, text, action, className }: { title: string; text: ReactNode; action?: ReactNode; className?: string }) {
+/** Empty state: says why it is empty and suggests a next step; `text` may go where the title and the action say it all (D193). */
+export function EmptyState({ title, text, action, className }: { title: string; text?: ReactNode; action?: ReactNode; className?: string }) {
   return (
     <div className={cx('flex items-start gap-3 bg-surface p-6', className)}>
       <Inbox className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
       <div className="min-w-0 break-words">
         <p className="text-balance text-sm font-semibold text-ink">{title}</p>
-        <p className="mt-1 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft">{text}</p>
+        {text && <p className="mt-1 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft">{text}</p>}
         {action && <div className="mt-3">{action}</div>}
       </div>
     </div>
@@ -51,11 +51,12 @@ export function EmptyState({ title, text, action, className }: { title: string; 
 
 /**
  * The page header's shape while a page loads: a kicker, a title and a lede, in plain gray blocks at their real sizes
- * and places (PageHeader's spacing), so the page's start does not jump when its content arrives; the title and lede
- * blocks are two lines tall on a phone, one from 640 px. A detail page (`crumb`: Team results, an intervention) starts
- * with its breadcrumb row, then its header 16 px lower. Still, never pulsing, and hidden from screen readers, which
- * hear the loading state's status line instead. Only for a page whose header is part of what loads (Loadable's
- * skeleton); a page that draws its header first keeps the plain loading note under it.
+ * and places (PageHeader's spacing), so the page's start does not jump when its content arrives; the title block is two
+ * lines tall on a phone and one from 640 px, and the lede block one short line, as ledes are one line or none (D193). A
+ * detail page (`crumb`: Team results, an intervention) starts with its breadcrumb row, then its header 16 px lower.
+ * Still, never pulsing, and hidden from screen readers, which hear the loading state's status line instead. Only for a
+ * page whose header is part of what loads (Loadable's skeleton); a page that draws its header first keeps the plain
+ * loading note under it.
  */
 function PageSkeleton({ crumb }: { crumb: boolean }) {
   return (
@@ -67,7 +68,7 @@ function PageSkeleton({ crumb }: { crumb: boolean }) {
       )}
       <div className="h-3 w-24 bg-surface" />
       <div className={cx('h-17 w-3/4 max-w-xl bg-surface sm:h-10', crumb ? 'mt-2' : 'mt-3')} />
-      <div className="mt-4 h-14 w-2/3 max-w-lg bg-surface sm:h-5" />
+      <div className="mt-4 h-5 w-1/2 max-w-sm bg-surface" />
     </div>
   )
 }

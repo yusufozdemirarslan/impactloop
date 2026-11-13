@@ -6,14 +6,14 @@ import { useApi } from '../lib/api'
 import { plural } from '../lib/format'
 import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { useUrlChoice, useUrlSearch, useWriteParams } from '../lib/urlState'
-import { Button, Chip, Container, Eyebrow, FilterStatus, PageHeader, SearchField, Select, useFocusHandoff } from '../components/ui/primitives'
+import { Button, Chip, Container, cx, FilterStatus, PageHeader, SearchField, Select, useFocusHandoff } from '../components/ui/primitives'
 import { useAuth } from '../components/layout/AuthContext'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { VerdictBadge } from '../components/ui/verdict'
 
-type TeamCardData = TeamsDto['teams'][number]
+type TeamRowData = TeamsDto['teams'][number]
 
-/** Team results (FR-15) entry point: one card per team, alphabetical, never ranked or compared. */
+/** Team results (FR-15) entry point: one table row per team, alphabetical, never ranked or compared. */
 export default function TeamsPage() {
   const state = useApi<TeamsDto>('/teams', { live: true })
   return (
@@ -45,35 +45,38 @@ function TeamsView({ d }: { d: TeamsDto }) {
   }
   const shown = d.teams.filter((t) => (unit === 'all' || t.team.unitId === unit) && (fn === 'all' || t.team.function === fn) && teamMatches(t.team.name, search.text))
   // Show all teams leaves with the empty state it sits in: focus goes to the first team now listed in its place (A11Y-01).
-  const grid = useRef<HTMLDivElement>(null)
-  useFocusHandoff(d.teams.length > 0 && shown.length === 0, { onClose: () => grid.current?.querySelector<HTMLElement>('a') })
+  const list = useRef<HTMLDivElement>(null)
+  useFocusHandoff(d.teams.length > 0 && shown.length === 0, { onClose: () => list.current?.querySelector<HTMLElement>('a') })
   return (
     <Container>
-      <PageHeader
-        eyebrow="Team results"
-        title="Teams at a glance"
-        description={`Latest results for ${d.latestQuarter}, listed alphabetically and never ranked. Open a team for its items, trends and verdicts.`}
-        actions={
-          d.teams.length > 0 && (
-            // On phones the filters stack at full width.
-            <div className="flex w-full flex-wrap gap-4 sm:w-auto">
-              {searchable && <SearchField label="Team" value={search.text} onChange={narrow(search.type)} onBlur={search.flush} placeholder="For example, Team C" className="w-full sm:w-56" />}
-              {unitFilter && (
-                <Select label="Unit" value={unit} onChange={narrow(setUnit)} options={[{ value: 'all', label: 'All units' }, ...units.map(([id, name]) => ({ value: id, label: name }))]} className="w-full sm:w-56" inAddress />
-              )}
-              <Select label="Function" value={fn} onChange={narrow(setFn)} options={[{ value: 'all', label: 'All functions' }, ...FUNCTIONS.map((f) => ({ value: f, label: f }))]} className="w-full sm:w-56" inAddress />
-            </div>
-          )
-        }
-      />
-      {/* Outside the switch below, so it stays put while the grid and the empty state swap. */}
+      {/* In the table's column, so the filters sit over the list they narrow, not over blank page (D193). */}
+      <div className="max-w-3xl">
+        <PageHeader
+          eyebrow="Team results"
+          title="Teams at a glance"
+          description={`${d.latestQuarter} results, listed alphabetically and never ranked.`}
+          actions={
+            d.teams.length > 0 && (
+              // On phones the filters stack at full width.
+              <div className="flex w-full flex-wrap gap-4 sm:w-auto">
+                {searchable && <SearchField label="Team" value={search.text} onChange={narrow(search.type)} onBlur={search.flush} placeholder="For example, Team C" className="w-full sm:w-56" />}
+                {unitFilter && (
+                  <Select label="Unit" value={unit} onChange={narrow(setUnit)} options={[{ value: 'all', label: 'All units' }, ...units.map(([id, name]) => ({ value: id, label: name }))]} className="w-full sm:w-56" inAddress />
+                )}
+                <Select label="Function" value={fn} onChange={narrow(setFn)} options={[{ value: 'all', label: 'All functions' }, ...FUNCTIONS.map((f) => ({ value: f, label: f }))]} className="w-full sm:w-56" inAddress />
+              </div>
+            )
+          }
+        />
+      </div>
+      {/* Outside the switch below, so it stays put while the table and the empty state swap. */}
       <FilterStatus text={shown.length ? `${plural(shown.length, 'team')} shown` : 'No teams match these filters'} edits={edits} />
       {d.teams.length === 0 ? (
         <EmptyState title="No teams in your scope" text="Your account has no teams assigned yet. Ask an administrator to assign your teams." />
       ) : shown.length === 0 ? (
         <EmptyState
           title="No teams match these filters"
-          text="Choose another unit or function, or clear the team search, to see its teams."
+          text="Try another unit or function, or clear the search."
           action={
             <Button
               variant="secondary"
@@ -88,70 +91,63 @@ function TeamsView({ d }: { d: TeamsDto }) {
           }
         />
       ) : (
-        <div ref={grid} className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
-          {shown.map((t) => (
-            <TeamCard key={t.team.id} t={t} />
-          ))}
+        // One ruled table, not a card per team (D193): each label once in its header. It fits a 320 px phone, as the
+        // results' chips wrap, so it never scrolls sideways.
+        <div ref={list} className="max-w-3xl">
+          <table aria-label="Teams" className="w-full text-left text-sm">
+            <thead className="border-b border-ink align-bottom text-xs text-ink">
+              <tr>
+                <th scope="col" className="py-3 pr-3 font-semibold">
+                  Team
+                </th>
+                <th scope="col" className="px-3 py-3 text-right font-semibold">
+                  Engagement score
+                </th>
+                <th scope="col" className="py-3 pl-3 font-semibold">
+                  Latest result
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {shown.map((t) => (
+                <TeamRow key={t.team.id} t={t} />
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </Container>
   )
 }
 
-function TeamCard({ t }: { t: TeamCardData }) {
+function TeamRow({ t }: { t: TeamRowData }) {
   const { team } = t
   return (
-    <Link
-      to={`/teams/${team.id}`}
-      className="group flex flex-col border border-line bg-canvas p-4 text-ink sm:p-5 no-underline transition-colors hover:border-ink-soft hover:no-underline active:border-ink-soft active:bg-surface"
-    >
-      <Eyebrow>{team.function}</Eyebrow>
-      <div className="mt-1">
-        <h2 className="font-serif text-xl leading-tight">{team.name}</h2>
-      </div>
+    <tr className="align-top">
+      <th scope="row" className="py-3 pr-3 text-left font-normal">
+        <Link to={`/teams/${team.id}`} className="inline-flex min-h-6 items-center font-semibold">
+          {team.name}
+        </Link>
+        <span className="block text-xs text-muted">{team.function}</span>
+        {/* Below the privacy minimum: no figures, not even headcount or interventions; marked as on Home (D193). */}
+        {team.suppressed && (
+          <span className="mt-0.5 flex items-center gap-1 text-xs text-muted">
+            <EyeOff className="h-3 w-3 shrink-0" aria-hidden /> Below the privacy minimum
+          </span>
+        )}
+      </th>
       {team.suppressed ? (
-        // Below the privacy minimum: no numbers of any kind, including headcount. Open on the card, like the other cards'
-        // rows, not a box in a box.
-        <div className="mt-4 flex items-start gap-3">
-          <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden />
-          <div>
-            <p className="text-balance text-sm font-semibold text-ink">Not reportable: below the privacy minimum</p>
-            <p className="mt-1 text-xs leading-snug text-ink-soft">Fewer than 4 members, so no results are shown or used in any total.</p>
-          </div>
-        </div>
+        <td colSpan={2} />
       ) : (
         <>
-          {team.members !== null && <p className="text-sm text-muted">{team.members} members</p>}
-          <dl className="mt-4 grid grid-cols-2 grid-rows-[auto_auto] gap-x-4">
-            <Figure label="Engagement score" value={t.engagement === null ? null : t.engagement.toFixed(2)} />
-            <Figure label="Response rate" value={t.responseRate === null ? null : `${Math.round(t.responseRate)}%`} />
-          </dl>
-          <div className="mt-auto pt-4">
-            <div>
-              <p className="text-xs text-muted">{t.interventions === 0 ? 'No interventions logged' : t.interventions === 1 ? '1 intervention' : `${t.interventions} interventions · latest`}</p>
-              {t.latest && (
-                <div className="mt-1">
-                  <LatestBadge label={t.latest} />
-                </div>
-              )}
-            </div>
-          </div>
+          <td className="tabular px-3 py-3 text-right font-semibold leading-6 text-ink">{t.engagement === null ? <span className="text-xs font-normal text-muted">Not reportable</span> : t.engagement.toFixed(2)}</td>
+          <td className="py-3 pl-3 [&_span]:whitespace-normal">
+            {t.latest && <LatestBadge label={t.latest} />}
+            <span className={cx('block text-xs text-muted', t.latest ? 'mt-1' : 'leading-6')}>{t.interventions === 0 ? 'No interventions logged' : plural(t.interventions, 'intervention')}</span>
+          </td>
         </>
       )}
-    </Link>
-  )
-}
-
-function Figure({ label, value }: { label: string; value: string | null }) {
-  // The two labels share a row and the two values the next (a subgrid), so the values line up when a label wraps, and a
-  // value that takes two lines ("Not reportable this quarter") never pushes its neighbor down.
-  return (
-    <div className="row-span-2 grid grid-rows-subgrid">
-      <dt className="self-end text-xs font-semibold text-muted">{label}</dt>
-      <dd className="tabular self-start pt-1">
-        {value === null ? <span className="block text-sm leading-snug text-ink-soft">Not reportable this quarter</span> : <span className="font-serif text-2xl font-semibold leading-none">{value}</span>}
-      </dd>
-    </div>
+    </tr>
   )
 }
 

@@ -43,7 +43,8 @@ test('one dismissal hides Start here for that person in this browser, in every d
   const card = page.getByRole('region', { name: 'Start here' })
   await card.getByRole('button', { name: 'Dismiss' }).click()
   await expect(card).toHaveCount(0)
-  await expect(page.getByRole('main').getByRole('link').first()).toBeFocused()
+  // Focus moves to the first link after the card, the key numbers' (Ask Loopy, by the title, comes before the card, D193).
+  await expect(page.getByRole('main').getByRole('link', { name: /^View the \d+ improvements?$/ })).toBeFocused()
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Interventions across your units' })).toBeVisible()
   await expect(card).toHaveCount(0)

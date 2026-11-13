@@ -52,7 +52,8 @@ export default function DataGuidePage() {
         <PageHeader
           eyebrow="Data guide"
           title="What was simulated, and why"
-          description="All data is synthetic and team-level. Synthetic data keeps real employee information out and lets known effects be planted, so verdicts can be checked against the truth."
+          // PRD Section 8's reason; the demo bar and the footer already say the data is synthetic (DG-4, D193).
+          description="Synthetic data keeps real employee information out and lets known effects be planted, so verdicts can be checked against the truth."
         />
       </Container>
       <Loadable state={guide} label="Loading the data guide">
@@ -157,9 +158,15 @@ function levelsByMeasure(levels: Record<string, number>) {
 const LOGGED_DURING_USE = /logged (during|while)/i
 /** PRD Section 8 wording for the FR-26 statement, shown in place of the ground truth's paraphrase. */
 const LOGGED_DURING_USE_NOTE = 'Interventions logged during use show no planted effect and affect no playbook, summary, or comparison group.'
+/** The ground truth's planted-effects limitation, whose first half the lede already says, read by its second half (DG-1). */
+const PLANTED_EFFECTS = 'Effects are planted, so verdicts can be checked against the truth; real interventions are noisier.'
+const PLANTED_EFFECTS_NOTE = 'Real interventions are noisier than these planted effects.'
+/** The contract's own label on the survey calendar, which the Surveys label replaces; other wording shows as it is. */
+const SURVEY_LABEL = /^Survey calendar: (.)/
 
 function Organization({ truth, contract, meta }: { truth: Truth; contract: Contract; meta: MetaDto }) {
-  const lines: { key: string; text: ReactNode }[] = []
+  // Each fact under its PRD Section 8 label, so the card scans (DG-1, D193).
+  const lines: { key: string; label: string; text: ReactNode }[] = []
 
   const byFunction = new Map<string, number>()
   for (const t of meta.teams) byFunction.set(t.function, (byFunction.get(t.function) ?? 0) + 1)
@@ -167,29 +174,33 @@ function Organization({ truth, contract, meta }: { truth: Truth; contract: Contr
   const teams = meta.teams.length || truth.totals.teams
   lines.push({
     key: 'organization',
-    text: `${truth.organization}: ${plural(teams, 'team')}${meta.units.length ? ` in ${plural(meta.units.length, 'site')}` : ''}${split.length > 1 ? `, ${andList(split)}` : ''}.`,
+    label: 'Organization',
+    // PRD Section 8's team-level statement lives here, now that the lede gives only the reason (DG-4, D193).
+    text: `${truth.organization}: ${plural(teams, 'team')}${meta.units.length ? ` in ${plural(meta.units.length, 'site')}` : ''}${split.length > 1 ? `, ${andList(split)}` : ''}. All data is team-level.`,
   })
 
   const history = truth.generated_with.history.replace(/\d{4}Q\d/g, (q) => quarterLabel(q))
   const remaining = truth.expected_after_each_added_quarter.filter((q) => q.quarter_added > meta.loadedThrough.id).length
   lines.push({
     key: 'time',
-    text: `History from ${history}. The current date is ${formatDate(meta.currentDate)}; ${remaining ? `${plural(remaining, 'more prepared quarter')} can be added` : 'every prepared quarter has been added'}.`,
+    label: 'Time',
+    text: `${history}. Current date ${formatDate(meta.currentDate)}; ${remaining ? `${plural(remaining, 'more prepared quarter')} can be added` : 'every prepared quarter has been added'}.`,
   })
 
-  if (contract.quarters?.description) lines.push({ key: 'surveys', text: contract.quarters.description })
+  const surveys = contract.quarters?.description
+  if (surveys) lines.push({ key: 'surveys', label: 'Surveys', text: surveys.replace(SURVEY_LABEL, (_, first: string) => first.toUpperCase()) })
 
   const levels = levelsByMeasure(truth.starting_levels)
   if (levels.length)
     lines.push({
       key: 'levels',
+      label: 'Starting levels',
       text: (
         <>
-          Starting levels:{' '}
           {levels.map((l, i) => (
             <Fragment key={l.measure}>
               {i > 0 && (i === levels.length - 1 ? ' and ' : ', ')}
-              {midSentence(humanize(l.measure))}{' '}
+              {i ? midSentence(humanize(l.measure)) : humanize(l.measure)}{' '}
               {l.values.map((v, j) => (
                 <Fragment key={v.period ?? j}>
                   {j > 0 && ' and '}
@@ -208,19 +219,34 @@ function Organization({ truth, contract, meta }: { truth: Truth; contract: Contr
       ),
     })
 
-  for (const e of truth.company_wide_events) lines.push({ key: `event-${e.date}-${e.event}`, text: `${e.event} on ${formatDate(e.date)}. ${e.effect}` })
+  // "Event", as the event's own name already says company-wide (D193).
+  for (const e of truth.company_wide_events) lines.push({ key: `event-${e.date}-${e.event}`, label: 'Event', text: `${e.event} on ${formatDate(e.date)}. ${e.effect}` })
 
-  // Limitations read as one closing paragraph, as in the original card (FR-26).
-  const limitations = truth.limitations.filter((l) => !SAID_ELSEWHERE.test(l)).map((l) => (LOGGED_DURING_USE.test(l) ? LOGGED_DURING_USE_NOTE : l))
-  if (!limitations.includes(LOGGED_DURING_USE_NOTE)) limitations.push(LOGGED_DURING_USE_NOTE)
-  lines.push({ key: 'limitations', text: limitations.join(' ') })
+  // One limitation a line, the PRD's statement on interventions logged during use first and always (FR-26).
+  const limitations = [
+    LOGGED_DURING_USE_NOTE,
+    ...truth.limitations.filter((l) => !SAID_ELSEWHERE.test(l) && !LOGGED_DURING_USE.test(l)).map((l) => (l === PLANTED_EFFECTS ? PLANTED_EFFECTS_NOTE : l)),
+  ]
+  lines.push({
+    key: 'limitations',
+    label: 'Limitations',
+    text: (
+      <ul className="list-disc space-y-1 pl-5">
+        {limitations.map((l, i) => (
+          <li key={i}>{l}</li>
+        ))}
+      </ul>
+    ),
+  })
 
   return (
     <Card className="p-6">
       <h2 className="font-serif text-xl leading-tight">The synthetic organization</h2>
       <ul className="mt-3 text-sm leading-relaxed text-ink md:columns-2 md:gap-x-8 lg:gap-x-12">
         {lines.map((l) => (
-          <li key={l.key} className="break-inside-avoid pb-2 last:pb-0">
+          <li key={l.key} className="break-inside-avoid pb-3 last:pb-0">
+            {/* The quiet pre-title label of the design system, not a kicker. */}
+            <span className="block text-xs font-semibold text-muted">{l.label}</span>
             {l.text}
           </li>
         ))}
@@ -233,7 +259,8 @@ function PlantedResults({ truth }: { truth: Truth }) {
   const decisions = [...truth.decisions].sort(byTeam)
   return (
     <Card>
-      <CardHeader eyebrow="Reviewers only" title="Planted stories and their results in the original data" className="border-b-0" />
+      {/* No "Reviewers only" line: only reviewers can open this page, and the server enforces it (DG-2, D193). */}
+      <CardHeader title="Planted stories and their results in the original data" className="border-b-0" />
       {decisions.length ? (
         <table className="block w-full text-left text-sm lg:table">
           <thead className="hidden border-b border-ink text-xs text-ink lg:table-header-group">
@@ -283,7 +310,7 @@ function PlantedResults({ truth }: { truth: Truth }) {
       {/* The measure goes on an inner block, so the rule above the note still spans the card. */}
       <p className="border-t border-line px-6 py-3 text-xs text-muted">
         <span className="block max-w-md">
-          Intended results under {truth.generated_with.rules.toLowerCase()}. Planted sizes and the results after each added quarter are in the Planted stories tab.
+          Intended results under {truth.generated_with.rules.toLowerCase()}; sizes and added quarters are in Planted stories.
         </span>
       </p>
     </Card>
@@ -297,7 +324,7 @@ function PlantedStories({ truth }: { truth: Truth }) {
   return (
     <div className="space-y-8">
       <Card>
-        <CardHeader eyebrow="Reviewers only" title="Planted stories and their sizes" />
+        <CardHeader title="Planted stories and their sizes in the original data" />
         {decisions.length ? (
           <ul className="divide-y divide-line">
             {decisions.map((d) => (
@@ -311,11 +338,10 @@ function PlantedStories({ truth }: { truth: Truth }) {
             <EmptyState title="No planted stories" text="The ground truth has no planted decisions. Regenerate the synthetic data to restore them." />
           </div>
         )}
-        <p className="border-t border-line px-6 py-3 text-xs text-muted">Open a story for the sizes the rules measure in the original data.</p>
       </Card>
 
       <Card>
-        <CardHeader eyebrow="Quarterly updates" title="Expected results after each added quarter" />
+        <CardHeader title="Expected results after each added quarter" />
         <div className="px-6">
           {truth.expected_after_each_added_quarter.length ? (
             truth.expected_after_each_added_quarter.map((q) => <AddedQuarterResults key={q.quarter_added} q={q} />)
@@ -461,7 +487,7 @@ function Contract({ contract }: { contract: DataGuideDto['contract'] }) {
   if (!tables.length) return <EmptyState title="No data contract loaded" text="The contract is stored with the reference documents. Ask an administrator to reset the data, which restores them." />
   return (
     <Card>
-      <CardHeader eyebrow="Data contract" title="Fields in every load" />
+      <CardHeader title="Fields in every load" />
       <div className="px-6">
         {tables.map(([name, t]) => (
           <ContractTableRow key={name} t={t} />
@@ -576,9 +602,8 @@ function Reports({ reports, falseStart }: { reports: Report[]; falseStart: Truth
           <h2 className="font-serif text-2xl leading-tight">False-start test</h2>
           <PassChip passed={falseStart.passed} />
         </div>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink">
-          The rules run on made-up start dates where nothing happened; false meaningful improvements are counted by team size.
-        </p>
+        {/* The pass mark the chips are judged against, in PRD Section 10's words (DG-5, D193). */}
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink">Made-up start dates reported as meaningful improvement: at most 1 in 10 per team-size group.</p>
         <Card className="mt-4">
           <ScrollRegion label="False-start test by team size" className="px-6">
             <table className="w-full min-w-130 text-left text-sm">
@@ -729,19 +754,19 @@ const asRoles = <T extends { role: WorkRole }>(rows: T[], count: (r: T) => numbe
 
 type MetricRow = [label: string, value: string]
 
+/** How every count is read, said once in How these are counted (DG-3, D193). */
+const COUNTING_NOTE =
+  'One account holds every role, so the figures count sign-ins and actions, not people, and they include the team’s own demo and test use. Actions recorded before roles were kept count only in the totals, and actions from a session already open when measuring began are not linked to a sign-in. Restating a verdict is still checked with testers.'
+
 /** PRD Section 10 followed in use, from first-party events with no names, ids or free text (R-11). */
 function SuccessMetrics() {
   const state = useApi<SuccessMetricsDto>('/success-metrics')
   const m = state.data
+  const groups = m ? metricGroups(m) : []
   return (
     <section aria-label="Success metrics from use">
       <h2 className="font-serif text-2xl leading-tight">Success metrics from use</h2>
-      <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink">
-        ImpactLoop records a few actions with no names, ids or free text, each with the role it was taken in, so the success metrics in the product requirements can be
-        followed in use. One account holds every role, so the figures count sign-ins and actions, not people, and they include the team’s own demo and test use. Actions
-        recorded before roles were kept count only in the totals, and actions from a session already open when measuring began are not linked to a sign-in. Restating a
-        verdict is still checked with testers.
-      </p>
+      <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink">Counts of a few actions, with no names, ids or free text.</p>
       {state.error ? (
         <ErrorState className="mt-4" error={state.error} onRetry={state.reload} />
       ) : !m ? (
@@ -750,9 +775,20 @@ function SuccessMetrics() {
         <EmptyState className="mt-4" title="Nothing measured yet" text="Counts start with the next sign-in." />
       ) : (
         <>
+          {/* The counts first; how each group is counted one tap away, word for word. */}
           <Card className="mt-4 px-6">
-            {metricGroups(m).map((g) => (
-              <MetricGroup key={g.title} title={g.title} note={g.note} rows={g.rows} />
+            <Disclosure summary={<span className="text-sm font-semibold text-ink">How these are counted</span>}>
+              <div className="max-w-3xl space-y-2 text-sm leading-relaxed text-ink-soft">
+                <p>{COUNTING_NOTE}</p>
+                {groups.map((g) => (
+                  <p key={g.title}>
+                    <span className="font-semibold text-ink">{g.title}:</span> {g.note}
+                  </p>
+                ))}
+              </div>
+            </Disclosure>
+            {groups.map((g) => (
+              <MetricGroup key={g.title} title={g.title} note={g.target} rows={g.rows} />
             ))}
           </Card>
           {m.activation.signIns < 10 && <p className="mt-2 text-xs text-muted">Fewer than 10 sign-ins so far, so read these as early counts, not rates.</p>}
@@ -762,8 +798,11 @@ function SuccessMetrics() {
   )
 }
 
-/** The six groups, each counted on the server (server/analysis/successMetrics.ts) and only worded here. */
-function metricGroups({ activation: a, logging: l, checkIns: c, filters: f, firstRun, loopy: y }: SuccessMetricsDto): { title: string; note: string; rows: MetricRow[] }[] {
+/**
+ * The six groups, each counted on the server (server/analysis/successMetrics.ts) and only worded here. `note` says how a
+ * group is counted, under How these are counted; `target`, shown under its title, is the PRD target it is read against.
+ */
+function metricGroups({ activation: a, logging: l, checkIns: c, filters: f, firstRun, loopy: y }: SuccessMetricsDto): { title: string; note: string; target?: string; rows: MetricRow[] }[] {
   const reached = (step: FirstRunStep) => firstRun.find((x) => x.step === step)?.signIns ?? 0
   const shown = reached('shown')
   return [
@@ -782,6 +821,7 @@ function metricGroups({ activation: a, logging: l, checkIns: c, filters: f, firs
     {
       title: 'Logging an intervention',
       note: 'Time from opening Log intervention to saving it. The product requirements’ target is at least 8 of 10 first-time users under two minutes, with a median under two minutes.',
+      target: 'Target: at least 8 of 10 first-time users in under two minutes; median under two minutes.',
       rows: [
         ['Saves', String(l.saves)],
         ...l.byDevice.flatMap((d): MetricRow[] => {
@@ -846,11 +886,11 @@ function metricGroups({ activation: a, logging: l, checkIns: c, filters: f, firs
 }
 
 /** One group in the evaluation reports' two-column row style. */
-function MetricGroup({ title, note, rows }: { title: string; note: string; rows: MetricRow[] }) {
+function MetricGroup({ title, note, rows }: { title: string; note?: string; rows: MetricRow[] }) {
   return (
     <div className="border-t border-line py-5 first:border-t-0">
       <h3 className="text-base font-semibold text-ink">{title}</h3>
-      <p className="mt-0.5 max-w-3xl text-sm text-muted">{note}</p>
+      {note && <p className="mt-0.5 max-w-3xl text-sm text-muted">{note}</p>}
       <dl className="mt-2 grid grid-cols-1 gap-x-8 sm:grid-cols-2">
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-baseline justify-between gap-4 border-b border-line py-2 text-sm">

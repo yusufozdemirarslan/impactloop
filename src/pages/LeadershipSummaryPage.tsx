@@ -11,6 +11,7 @@ import { andList, formatChange, formatDate, pct, shortDay } from '../lib/format'
 import { useUnsavedChanges } from '../lib/unsaved'
 import { COUNT_LABEL, summaryVersion } from '../../shared/summaries'
 import { useAuth } from '../components/layout/AuthContext'
+import { ReportTabs } from '../components/layout/ReportTabs'
 import { Button, ButtonLink, Chip, Container, cx, Eyebrow, linkButtonClass, PageHeader, ScrollRegion, Select, useFocusHandoff, type ChipTone } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
@@ -45,9 +46,13 @@ const problemsOf = (e: unknown): string[] => (e instanceof ApiError && Array.isA
 export default function LeadershipSummaryPage() {
   const state = useApi<SummariesDto>('/summaries', { live: true })
   return (
-    <Loadable state={state} skeleton label="Loading leadership summaries">
-      {(data) => <Summaries data={data} reload={state.reload} />}
-    </Loadable>
+    <>
+      {/* Above the loading state too, so the tabs stay put while the summaries load. */}
+      <ReportTabs />
+      <Loadable state={state} skeleton label="Loading leadership summaries">
+        {(data) => <Summaries data={data} reload={state.reload} />}
+      </Loadable>
+    </>
   )
 }
 
@@ -107,9 +112,7 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
           eyebrow="Leadership summary"
           title="What was tried and what followed"
           description={
-            isHrbp
-              ? 'One page on your units for one quarter. Figures come from the fixed rules; you check the connecting wording, then approve it for leaders.'
-              : 'One page per quarter on what was tried and what followed, approved by an HR business partner.'
+            isHrbp ? 'One page per quarter on your units: you check the wording, then approve it for leaders.' : 'One page per quarter, approved by an HR business partner.'
           }
         />
         {data.paused ? (
@@ -129,13 +132,13 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
         ) : isHrbp ? (
           <EmptyState
             title="No summary requested yet"
-            text="Choose a quarter whose data has arrived. ImpactLoop fills in every figure and drafts the connecting wording for you to check."
+            text="Choose a quarter; ImpactLoop fills in every figure and drafts the wording for you to check."
             action={<RequestForm quarters={data.quarters} onCreated={onCreated} onRefused={reload} />}
           />
         ) : (
           <EmptyState
             title="No approved summary yet"
-            text="An HR business partner requests each quarter’s summary and approves it for leaders. A notice appears in ImpactLoop when one is ready."
+            text="You get a notice when an HR business partner approves one."
             action={
               <ButtonLink to={user.home} variant="secondary" size="sm">
                 Open the unit dashboard
@@ -192,9 +195,8 @@ function Summaries({ data, reload }: { data: SummariesDto; reload: () => void })
   )
 
   const extra = requesting ? (
-    <div className="no-print mx-auto mb-6 max-w-240 bg-surface p-5">
+    <div className="no-print mb-6 max-w-240 bg-surface p-5">
       <p className="text-sm font-semibold text-ink">Request a summary</p>
-      <p className="mt-1 text-sm text-ink-soft">Figures come from the fixed rules as of the quarter you choose. The connecting wording is drafted for you to check.</p>
       <div className="mt-4">
         <RequestForm quarters={data.quarters} onCreated={onCreated} onRefused={reload} onCancel={() => setRequesting(false)} autoFocus={quarterFocus} />
       </div>
@@ -373,9 +375,9 @@ function SummaryView({ summary, summaries, canManage, left, extra, onChanged }: 
 
   return (
     <>
-      <div className="no-print mx-auto mb-6 flex max-w-240 flex-wrap items-end justify-between gap-4">
+      <div className="no-print mb-6 flex max-w-240 flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-wrap items-end gap-3 empty:hidden">
-          {draft ? <p className="max-w-xl text-sm text-ink-soft">Only the connecting wording can change. Figures stay fixed, and your edits are rechecked when you save.</p> : left}
+          {draft ? <p className="max-w-xl text-sm text-ink-soft">Only the connecting wording can change; it is rechecked when you save.</p> : left}
         </div>
         <div className="flex flex-wrap gap-3 sm:ml-auto sm:justify-end">
           {/* Keyed, so the swap replaces the buttons: a reused one would keep focus under another name (Edit wording as Cancel). */}
@@ -415,7 +417,7 @@ function SummaryView({ summary, summaries, canManage, left, extra, onChanged }: 
 
       {confirming && (
         // The confirmation's sentence names the group and describes Approve and freeze, as on "Other" entries.
-        <div role="group" aria-labelledby={`${id}-approval`} className="no-print mx-auto mb-6 flex max-w-240 flex-wrap items-center justify-between gap-4 border-l-3 border-brand bg-brand-tint px-5 py-4">
+        <div role="group" aria-labelledby={`${id}-approval`} className="no-print mb-6 flex max-w-240 flex-wrap items-center justify-between gap-4 border-l-3 border-brand bg-brand-tint px-5 py-4">
           <p id={`${id}-approval`} className="max-w-2xl text-sm leading-relaxed text-ink">
             Approving freezes this summary with your name and today&rsquo;s date and notifies leaders. It cannot be edited afterwards.
           </p>
@@ -431,7 +433,7 @@ function SummaryView({ summary, summaries, canManage, left, extra, onChanged }: 
       )}
 
       {failure && (
-        <div ref={failureRef} role="alert" tabIndex={-1} className="no-print mx-auto mb-6 flex max-w-240 items-start gap-3 border-l-3 border-danger bg-canvas p-5">
+        <div ref={failureRef} role="alert" tabIndex={-1} className="no-print mb-6 flex max-w-240 items-start gap-3 border-l-3 border-danger bg-canvas p-5">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden />
           <div>
             <p className="text-sm font-semibold text-ink">{failure}</p>
@@ -479,10 +481,11 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
   const hiddenCompletion = f.completion.filter((c) => c.teams === null).map((c) => c.label.toLowerCase())
 
   return (
-    // An open sheet on the toolbar's column, like a Gallup report page: its black and gray rules give the structure. In
-    // print it takes two pages and no section splits across them (UX-05): sections keep half their padding, the paired
-    // sections stay side by side (each chart shrinks to its column, global.css) and table rows close up.
-    <article className="print-page mx-auto max-w-240 break-words bg-canvas py-8">
+    // An open sheet on the toolbar's column, like a Gallup report page: its black and gray rules give the structure. It
+    // keeps the page's left edge with the Reports tabs and the toolbar (D193). In print it takes two pages and no section
+    // splits across them (UX-05): sections keep half their padding, the paired sections stay side by side (each chart
+    // shrinks to its column, global.css) and table rows close up.
+    <article className="print-page max-w-240 break-words bg-canvas py-8">
       <header className="border-b-3 border-ink pb-6 print:pb-4">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <Eyebrow tone="brand">Leadership summary · {s.quarterLabel}</Eyebrow>
@@ -573,8 +576,9 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
           ) : (
             <p className="mt-4 text-sm text-ink-soft">No intervention type has verdict counts of at least 4 teams each yet.</p>
           )}
-          {/* A type's counts show only when each covers at least 4 teams and hides no smaller group (B04). */}
-          <p className="mt-2 text-xs text-muted">Verdicts per type, where each count covers at least 4 teams and no smaller group can be worked out.</p>
+          {/* A type's counts show only when each covers at least 4 teams and hides no smaller group (B04); the results
+              table's note says why once. */}
+          <p className="mt-2 text-xs text-muted">Types whose counts are not shown are left out.</p>
         </div>
       </section>
 
@@ -603,7 +607,7 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
           </table>
         </ScrollRegion>
         <p className="mt-3 max-w-md text-pretty text-xs leading-relaxed text-muted print:max-w-3xl">
-          Tier 2 Before/after uses the team&rsquo;s own baseline; Tier 3 Compared with similar teams. Outcome change is the average intended-outcome result of Tier 3 verdicts.
+          Tier 2 Before/after uses the team&rsquo;s own baseline; Tier 3 Compared with similar teams. Outcome change is the average intended-outcome result of Tier 3 verdicts. Not shown: counts that could reveal a group of fewer than 4 teams.
         </p>
       </section>
 
@@ -677,7 +681,7 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
       <section className="border-t border-line pt-8 print:break-inside-avoid print:pt-4">
         {words('closing')}
         <p className="mt-6 max-w-md text-pretty text-xs leading-relaxed text-muted print:max-w-none">
-          ImpactLoop · Figures come from fixed rules, each covers at least 4 teams, and no team is named. Only the connecting wording is written or edited.
+          ImpactLoop · Figures come from fixed rules, and no team is named. Only the connecting wording is written or edited.
         </p>
       </section>
     </article>
@@ -711,8 +715,8 @@ function ResultRow({ t }: { t: TypeFacts }) {
   return (
     <tr className="align-top">
       <td className="whitespace-nowrap py-3 pr-4 font-semibold text-ink">{t.type}</td>
-      {/* The counts show only when each covers at least 4 teams (B04); the tiers, outcome change and recommendation
-          show either way. */}
+      {/* The counts show only when each covers at least 4 teams (B04), the table's note saying so once; the tiers, outcome
+          change and recommendation show either way. */}
       <td className="py-3 pr-4 text-ink-soft max-sm:min-w-48">
         {counts ? (
           <>
@@ -722,7 +726,7 @@ function ResultRow({ t }: { t: TypeFacts }) {
             {t.verdictTeams !== null && <span className="block text-xs text-muted">from {t.verdictTeams} teams</span>}
           </>
         ) : (
-          <span className="text-muted">Not shown, so smaller groups cannot be worked out</span>
+          <span className="text-muted">Not shown</span>
         )}
       </td>
       <td className="py-3 pr-4 text-ink-soft">

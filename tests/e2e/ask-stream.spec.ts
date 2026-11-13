@@ -91,7 +91,7 @@ test('shows each step as it comes, then the rules-built card, then the checked a
 
   await send(page, cardOf(answer))
   await expect(pending.getByRole('region', { name: `${v.typeLabel} on ${v.teamName}`, exact: true })).toBeVisible()
-  await expect(pending.getByText('Rule-based explanation of fixed results', { exact: true })).toBeVisible()
+  await expect(pending.getByText('Rule-based explanation', { exact: true })).toBeVisible()
   await expect(pending).not.toContainText(answer.explanation!.slice(0, 40))
   await expect(pending.getByRole('button', { name: 'Helpful', exact: true })).toHaveCount(0)
   // Still waiting: the question stays in the box, read-only, and the live region has said only the phases.

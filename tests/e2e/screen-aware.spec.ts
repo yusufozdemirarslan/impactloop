@@ -81,7 +81,8 @@ test('the newest clarifying question’s choices are taps that send a pick; once
   await page.goto('/app')
   await ask(page, 'Did our new meetings make a difference?')
   const choices = newest(page).getByRole('list', { name: 'Choices', exact: true })
-  await expect(newest(page).getByText('Tap one, or type your answer in the question box below.', { exact: true })).toBeVisible()
+  // A typed answer works too, as the question box's placeholder says (D193: no hint line above the choices).
+  await expect(widget(page).getByLabel('Your question', { exact: true })).toHaveAttribute('placeholder', 'Answer the question above')
   await expect(choices.getByRole('button')).toHaveText(options.map((o) => o.label))
   expect(await axe(page)).toEqual([])
   await choices.getByRole('button', { name: options[0].label, exact: true }).click()

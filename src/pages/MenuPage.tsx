@@ -39,9 +39,6 @@ const control = 'mt-1.5 w-full rounded-t-sm border-0 border-b-2 border-line-stro
 const rowAction = cx('inline-flex min-h-6 min-w-6 items-center disabled:cursor-not-allowed disabled:text-on-disabled', TEXT_ACTION)
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
-/** The Status column, pinned at the right on phones where it holds Edit and Retire. */
-const PINNED_STATUS = 'max-sm:sticky max-sm:right-0 max-sm:shadow-edge-l max-sm:bg-canvas'
-
 function Alert({ children }: { children: ReactNode }) {
   return (
     <p role="alert" className="flex items-start gap-2 border-l-3 border-danger px-3 py-2.5 text-sm text-danger">
@@ -105,7 +102,7 @@ export default function MenuPage() {
         <PageHeader
           eyebrow="Intervention menu"
           title="The options teams log from"
-          description="Teams log one of these options or “Other.” Options are team-wide and never change the survey. Adding, editing, or retiring an option never alters past entries."
+          description="Teams log one of these options or “Other”; changes never alter past entries."
           actions={
             canEdit && state.data && !adding ? (
               <Button ref={addButton} onClick={() => setAdding(true)}>
@@ -118,8 +115,8 @@ export default function MenuPage() {
       <Loadable state={state} label="Loading the menu">
         {(data) => (
           // The side column starts at xl, at the shared rail's 380 px: beside a 320 px rail the four-column table is
-          // cramped, so 1024 px stacks as 768 does.
-          <Container className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
+          // cramped, so 1024 px stacks as 768 does. Read-only roles have no side column, so the table takes the width.
+          <Container className={cx('grid grid-cols-1 items-start gap-8', canEdit && 'xl:grid-cols-[minmax(0,1fr)_380px]')}>
             <div className="min-w-0 space-y-8">
               {canEdit && adding && (
                 <Card>
@@ -150,15 +147,16 @@ export default function MenuPage() {
                 onAdd={() => setAdding(true)}
               />
             </div>
-            <OtherEntries
-              entries={data.uncategorized}
-              menu={data.menu}
-              canEdit={canEdit}
-              onChanged={(message) => {
-                if (message) toast(message)
-                state.reload()
-              }}
-            />
+            {canEdit && (
+              <OtherEntries
+                entries={data.uncategorized}
+                menu={data.menu}
+                onChanged={(message) => {
+                  if (message) toast(message)
+                  state.reload()
+                }}
+              />
+            )}
           </Container>
         )}
       </Loadable>
@@ -219,24 +217,24 @@ function Options({ menu, canEdit, onChanged, onStale, onAdd }: { menu: Option[];
 
   return (
     <Card>
-      {/* An open editor stays in view as the table scrolls (below), so the table's edge fade is off while it is open. */}
+      {/* The edge fade is off while an option editor is open, so it never crosses the form. */}
       <ScrollRegion label="Menu options" fade={editing === null}>
-        <table className="w-full min-w-145 text-left text-sm">
+        {/* Phones show the two middle columns under each option's description, as the accounts table shows its links, so
+            nothing scrolls sideways (D193). */}
+        <table className="w-full min-w-145 text-left text-sm max-sm:min-w-0">
           <caption className="sr-only">Menu options</caption>
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
-              <th scope="col" className="px-6 py-3 font-semibold">
+              <th scope="col" className="px-6 py-3 font-semibold max-sm:px-4">
                 Option
               </th>
-              <th scope="col" className="px-3 py-3 font-semibold">
+              <th scope="col" className="px-3 py-3 font-semibold max-sm:hidden">
                 Definition of done
               </th>
-              <th scope="col" className="whitespace-nowrap px-3 py-3 font-semibold">
+              <th scope="col" className="whitespace-nowrap px-3 py-3 font-semibold max-sm:hidden">
                 Suggested focus · outcome
               </th>
-              {/* On phones Status and its row actions stay pinned at the right while the middle columns scroll; read-only, the
-                  column holds only a chip, so it scrolls with the rest. */}
-              <th scope="col" className={cx('px-6 py-3 font-semibold', canEdit && PINNED_STATUS)}>
+              <th scope="col" className="px-6 py-3 font-semibold max-sm:px-4">
                 Status
               </th>
             </tr>
@@ -245,8 +243,7 @@ function Options({ menu, canEdit, onChanged, onStale, onAdd }: { menu: Option[];
             {menu.map((m) =>
               editing === m.id ? (
                 <tr key={m.id}>
-                  {/* On phones the editor stays in view while the wide table scrolls, as the risk editor does. */}
-                  <td colSpan={4} className="bg-brand-tint px-6 py-5 max-sm:*:sticky max-sm:*:left-6 max-sm:*:w-[calc(100vw-6rem)]">
+                  <td colSpan={4} className="bg-brand-tint px-6 py-5 max-sm:px-4">
                     <p className="mb-4 text-base font-semibold text-ink">Edit {m.type}</p>
                     <OptionForm
                       option={m}
@@ -262,17 +259,22 @@ function Options({ menu, canEdit, onChanged, onStale, onAdd }: { menu: Option[];
                 </tr>
               ) : (
                 <tr key={m.id} className="align-top">
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4 max-sm:px-4">
                     <span className={cx('font-semibold', m.status === 'Retired' ? 'text-muted' : 'text-ink')}>{m.type}</span>
                     <span className="block text-sm text-ink-soft">{m.description}</span>
+                    <span className="mt-1.5 block text-sm text-ink-soft sm:hidden">Definition of done: {m.definitionOfDone}</span>
+                    <span className="mt-1 block text-sm text-pretty text-ink sm:hidden">
+                      {measureName(m.focusItem)}
+                      <span className="mt-0.5 block text-ink-soft">{outcomeName(m.outcome)}</span>
+                    </span>
                   </td>
-                  <td className="px-3 py-4 text-sm text-ink-soft">{m.definitionOfDone}</td>
+                  <td className="px-3 py-4 text-sm text-ink-soft max-sm:hidden">{m.definitionOfDone}</td>
                   {/* The focus item in ink, its outcome under it in the softer gray, as the interventions list sets them. */}
-                  <td className="px-3 py-4 text-sm text-pretty text-ink">
+                  <td className="px-3 py-4 text-sm text-pretty text-ink max-sm:hidden">
                     {measureName(m.focusItem)}
                     <span className="mt-0.5 block text-ink-soft">{outcomeName(m.outcome)}</span>
                   </td>
-                  <td className={cx('px-6 py-4', canEdit && PINNED_STATUS)}>
+                  <td className="px-6 py-4 max-sm:px-4">
                     <Chip tone={m.status === 'Retired' ? 'outline' : 'neutral'}>{m.status}</Chip>
                     {/* The row actions stack on a phone and sit side by side from 640 px. */}
                     {canEdit && (
@@ -318,8 +320,7 @@ function Options({ menu, canEdit, onChanged, onStale, onAdd }: { menu: Option[];
 /** The message for an edit that changes nothing (UX-06), as the risk editor and Correct say it. */
 const NOTHING_TO_SAVE = 'Nothing to save yet: change at least one field.'
 /** G7: what an option made from a waiting "Other" entry starts with, and what adding it means (FR-01, D25). */
-const OPTION_FROM_ENTRY =
-  'The name, focus item and intended outcome are copied from the “Other” entry. Write what the team does and the definition of done. Once added, every team’s Log form offers it, and its name can never change.'
+const OPTION_FROM_ENTRY = 'Name, focus item and outcome come from the “Other” entry. Add what the team does and the definition of done; the name can’t change later.'
 /** The fields an edit can change. */
 const EDITABLE = ['description', 'definitionOfDone', 'focusItem', 'outcome'] as const
 
@@ -572,13 +573,15 @@ function without<T>(record: Record<string, T>, key: string) {
 }
 
 /** The side card: "Other" entries in the HR business partner's units that still need a menu category. */
-function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[]; menu: Option[]; canEdit: boolean; onChanged: (message?: string) => void }) {
+function OtherEntries({ entries, menu, onChanged }: { entries: Entry[]; menu: Option[]; onChanged: (message?: string) => void }) {
   // Entries categorized or undone on this visit keep their place, with the category and Undo, until the page is left
   // (R-15, as on Check-ins), so focus can follow even while the list reloads; the server's own copy wins once it has one.
   const [touched, setTouched] = useState<Record<string, Entry>>({})
   const [categorized, setCategorized] = useState<Record<string, CategorizedDto>>({})
   const byId = new Map<string, Entry>([...Object.values(touched), ...entries].map((e) => [e.id, e]))
   const rows = [...byId.values()].sort((a, b) => a.teamName.localeCompare(b.teamName, 'en', { numeric: true }) || a.startDate.localeCompare(b.startDate))
+  // The heading leads with how many still wait; rows categorized on this visit, shown with Undo, no longer count (D193).
+  const waiting = rows.filter((e) => !categorized[e.id]).length
   // A Needs attention item opens this page at its entry (?entry=, as Check-ins does with ?intervention=): the entry is
   // marked and its link takes focus.
   const [params] = useSearchParams()
@@ -602,10 +605,8 @@ function OtherEntries({ entries, menu, canEdit, onChanged }: { entries: Entry[];
   })
   return (
     <Card className="min-w-0">
-      <CardHeader eyebrow="“Other” entries" title="Waiting to be categorized" />
-      {!canEdit ? (
-        <p className="px-6 py-4 text-sm text-ink-soft">HR business partners categorize these entries for the teams in their units.</p>
-      ) : rows.length ? (
+      <CardHeader eyebrow="“Other” entries" title={waiting ? `${waiting} waiting to be categorized` : 'Waiting to be categorized'} />
+      {rows.length ? (
         <ul ref={list} className="divide-y divide-line">
           {rows.map((e) => (
             <EntryRow

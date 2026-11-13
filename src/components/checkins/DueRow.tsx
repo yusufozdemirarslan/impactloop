@@ -77,22 +77,20 @@ export function DueRow({
       )}
     >
       <div className="min-w-0">
-        {/* The overdue count always takes its own line, so every row has the same shape. */}
-        <p className="grid grid-cols-[auto_1fr] items-baseline gap-x-1 gap-y-1">
+        <p className="grid grid-cols-[auto_1fr] items-baseline gap-x-1">
           <Link to={`/interventions/${iv.id}`} className="min-w-0 break-words text-base font-semibold @max-[40rem]/ask:text-sm">
             {iv.typeLabel}
           </Link>
           {/* On one line: where the name wraps on a narrow phone, the team keeps its own width beside it (E2E-10). */}
           <span className="whitespace-nowrap text-sm text-ink-soft">· {iv.teamName}</span>
-          {row.overdue && !recorded && (
-            <Chip tone="caution" className="col-span-2 justify-self-start">
-              {plural(daysBetween(row.dueDate, currentDate), 'day')} overdue
-            </Chip>
-          )}
         </p>
-        <p className="mt-1 text-sm text-ink-soft">
-          Due {formatDate(row.dueDate)}
-          {note && `: ${note}`}
+        {/* The overdue count sits on the due date's line: one fact, one line (D193). */}
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft">
+          <span>
+            Due {formatDate(row.dueDate)}
+            {note && `: ${note}`}
+          </span>
+          {row.overdue && !recorded && <Chip tone="caution">{plural(daysBetween(row.dueDate, currentDate), 'day')} overdue</Chip>}
         </p>
         {receipt}
       </div>

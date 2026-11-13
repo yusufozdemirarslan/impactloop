@@ -165,7 +165,7 @@ test('a demo role applies only on "Switch", and header menus close on Escape', a
   // A click on a menu's own text keeps it open, and Escape from there still closes it and puts focus back on its button.
   const userMenu = page.getByRole('button', { name: /,\s/ }).first()
   await userMenu.click()
-  await page.getByText('ImpactLoop information never feeds ratings, rankings, or pay.').click()
+  await page.getByText(ACCOUNT.jordan.name, { exact: true }).click()
   await expect(userMenu).toHaveAttribute('aria-expanded', 'true')
   await page.keyboard.press('Escape')
   await expect(userMenu).toHaveAttribute('aria-expanded', 'false')

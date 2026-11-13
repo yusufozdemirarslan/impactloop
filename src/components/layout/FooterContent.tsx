@@ -6,20 +6,21 @@ import { cx } from '../ui/primitives'
 const SYNTHETIC = 'All data shown is synthetic: a fictional bank’s contact centers with no real employees.'
 
 /**
- * The footer's content: the logo, the synthetic-data statement and Gallup's notice (D67). The app's footer shows it on
- * every screen, and the Ask widget's expanded view (D165), which covers that footer, ends with it too.
+ * The footer's content: the logo, then one statement, the synthetic-data sentence and Gallup's notice (D67, D193); from
+ * lg the logo sits beside it. The app's footer shows it on every screen, and the Ask widget's expanded view (D165), which
+ * covers that footer, ends with it too.
  */
 export function FooterContent() {
   const { meta } = useAuth()
   return (
-    <>
+    <div className="lg:flex lg:items-start lg:gap-16">
       <Wordmark />
-      {/* About 80 characters a line, the reading measure. */}
-      <div className="mt-6 border-t border-line pt-6 text-sm leading-relaxed">
-        <p className="max-w-xl text-pretty font-semibold text-ink">{SYNTHETIC}</p>
-        <p className="mt-1 max-w-xl text-pretty">ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. {meta.gallupNotice}</p>
-      </div>
-    </>
+      {/* About 80 characters a line, the reading measure. The synthetic sentence keeps an element of its own, so it is
+          found as one. */}
+      <p className="mt-6 max-w-xl text-pretty text-sm leading-relaxed lg:mt-0">
+        <span className="font-semibold text-ink">{SYNTHETIC}</span> {meta.gallupNotice}
+      </p>
+    </div>
   )
 }
 

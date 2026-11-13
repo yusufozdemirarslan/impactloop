@@ -67,8 +67,14 @@ test.describe('problems show at their fields', () => {
     await expect(teams).toHaveAttribute('aria-invalid', 'true')
     await expect(teams).toHaveAccessibleDescription('Choose a team.')
     await expect(teams.getByRole('button', { name: 'Team G' })).toHaveAccessibleDescription('Choose a team.')
+    // Until an intervention is chosen, its problem stands for the focus item's and the outcome's (D193).
+    await expect(page.getByLabel('Focus item')).not.toHaveAttribute('aria-invalid')
+    await expect(page.getByRole('alert')).toHaveText('Check the form: Choose an intervention. Choose a team.')
+
+    // "Other" fills neither, so once it is chosen each reads its own problem.
+    await page.getByRole('radio', { name: /^Other/ }).check()
     await expect(page.getByLabel('Focus item')).toHaveAccessibleDescription('Choose a focus item.')
-    await expect(page.getByRole('alert')).toHaveText('Check the form: Choose an intervention. Choose a team. Choose a focus item. Choose an intended outcome.')
+    await expect(page.getByLabel('Intended outcome')).toHaveAccessibleDescription('Choose an intended outcome.')
 
     // Coaching fills the focus item and outcome, so only the team is left.
     await page.getByRole('radio', { name: /^Coaching/ }).check()
@@ -158,8 +164,9 @@ test.describe('links into Log carry their context', () => {
     await expect(page.getByRole('radio', { name: /^Weekly one-on-ones/ })).toBeChecked()
     await expect(page.getByLabel('Focus item')).toHaveValue('Q05')
     await expect(page.getByLabel('Intended outcome')).toHaveValue('turnover')
-    // Similar teams stay unnamed (FR-06), so the HR business partner chooses the teams.
-    const teams = page.getByRole('group', { name: 'Teams (each becomes a separate entry)', exact: true })
+    // Similar teams stay unnamed (FR-06), so the HR business partner chooses the teams, listed behind Show all (D193).
+    const teams = page.getByRole('group', { name: 'Teams', exact: true })
+    await teams.getByRole('button', { name: /^Show all \d+ teams$/ }).click()
     await expect(teams.getByRole('button', { name: 'Team C', exact: true })).toBeVisible()
     await expect(teams.locator('button[aria-pressed="true"]')).toHaveCount(0)
   })

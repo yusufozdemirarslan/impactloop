@@ -340,7 +340,7 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
     setFailures((n) => n + 1)
   }, [])
 
-  // Links to /ask anywhere in the app (Home's band, Start here, the bell's review notices, Your conversations) open the
+  // Links to /ask anywhere in the app (Home's Ask Loopy button, Start here, the bell's review notices, Your conversations) open the
   // widget in place instead of leaving the page, so the page and any unsaved input on it stay. Only a plain click: a new
   // tab or window still opens the address, which opens the widget there. Capture runs before React Router's Link, which
   // then sees the click as handled; the link's own onClick (a first-run step, closing the bell) still runs.
@@ -811,7 +811,8 @@ function Panel() {
         compact ? 'focus-visible:outline-offset-2' : 'focus-visible:-outline-offset-2',
         // The small window's frame (D168): 4 px corners the navy bar follows, the hairline that edges it over a navy band,
         // and the floating window's lift.
-        compact ? 'no-print z-20 overflow-hidden rounded-md border border-line shadow-float' : 'inset-0 z-40 print:static print:inset-auto print:z-auto print:block',
+        // Clipped, not hidden: never a scroll container, so no focus scroll can slide the bar out of view (D193).
+        compact ? 'no-print z-20 overflow-clip rounded-md border border-line shadow-float' : 'inset-0 z-40 print:static print:inset-auto print:z-auto print:block',
       )}
       style={style}
     >

@@ -1,11 +1,12 @@
-import { useId, useRef, type ReactNode } from 'react'
-import { EyeOff, PauseCircle } from 'lucide-react'
+import { Fragment, useId, useRef, type ReactNode } from 'react'
+import { ChevronDown, EyeOff, PauseCircle } from 'lucide-react'
 import { FUNCTIONS, PLAYBOOK_MIN, VERDICT_LABELS, measureName, type FunctionName, type PlaybookCell, type PlaybookDto } from '../types'
 import { useApi } from '../lib/api'
 import { logLink } from '../lib/logLink'
 import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
-import { Button, Card, CardHeader, Container, Eyebrow, PageHeader, ScrollRegion, Select, Tabs, TextLink, tabPanelProps, useFocusHandoff } from '../components/ui/primitives'
+import { ReportTabs } from '../components/layout/ReportTabs'
+import { Button, ButtonLink, CardHeader, Container, cx, Eyebrow, PageHeader, ScrollRegion, Select, Tabs, TEXT_ACTION, TextLink, tabPanelProps, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { VerdictBars } from '../components/charts/charts'
 
@@ -26,11 +27,12 @@ export default function PlaybookPage() {
   const panelId = useId()
   return (
     <>
+      <ReportTabs />
       <Container>
         <PageHeader
-          eyebrow="Playbook · organization-wide"
+          eyebrow="Organization-wide"
           title="What has worked for similar teams"
-          description="Verdicts that followed each intervention type across the organization, unsuccessful ones included. They show what coincided with each type, not what it will do for your team."
+          description="What coincided with each intervention type, unsuccessful ones included; not a forecast for your team."
           actions={
             <Select
               label="Intended outcome"
@@ -87,13 +89,22 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
   const typeList = useRef<HTMLOListElement>(null)
   useFocusHandoff(!p.paused && filtered && rows.length > 0 && !shown.length, { onClose: () => noneShown.current ?? typeList.current?.querySelector<HTMLElement>('h3') })
   if (!p.cells.length)
-    return <EmptyState title="No playbook results yet" text="Results appear once intervention types have verdicts. Log interventions and record check-ins so verdicts can follow." />
+    return (
+      <EmptyState
+        title="No playbook results yet"
+        text={user.screens.includes('log') ? 'Results appear once intervention types have verdicts.' : 'Results appear once intervention types have verdicts. Log interventions and record check-ins so verdicts can follow.'}
+        // Secondary, beside the header's Log intervention, which is solid teal on every screen (UX-25, D166).
+        action={user.screens.includes('log') ? <ButtonLink to="/log" variant="secondary" size="sm">Log intervention</ButtonLink> : undefined}
+      />
+    )
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_420px]">
-      <Card className="flex flex-col">
+      {/* Open sections under Gallup's 3 px ink rule, not boxes, their content flush with it as on Team results (D193); only
+          the tinted notes keep an inset. A plain px-0 loses to CardHeader's own px-6, so its headers take !px-0. */}
+      <section className="border-t-3 border-ink">
         {/* The chosen tab names the function; the chart's table of numbers keeps it in its caption (CNT-01). */}
-        <CardHeader eyebrow="In menu order" title="Intervention types" />
+        <CardHeader title="Intervention types" className="!px-0" />
         {p.paused ? (
           <div className="flex items-start gap-3 border-b border-line bg-surface px-6 py-4">
             <PauseCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
@@ -103,7 +114,7 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
           </div>
         ) : (
           !shown.length && (
-            <div className="border-b border-line px-6 py-5">
+            <div className="border-b border-line py-5">
               {/* A type can be hidden for too few teams, by the subtraction rule or by a reviewers' withdrawal, so the note
                   claims no team count; each row still reads Too few teams or Withdrawn by reviewers (teams-2, D93). */}
               <p ref={noneShown} className="text-sm text-ink-soft">
@@ -134,24 +145,22 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
           ))}
         </ol>
         {tooFew && (
-          <p className="mt-auto flex items-start gap-2 border-t border-line bg-surface px-6 py-4 text-sm text-ink-soft">
+          <p className="flex items-start gap-2 border-t border-line bg-surface px-6 py-4 text-sm text-ink-soft">
             <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
             {/* With an intended outcome chosen, a type with verdicts from more teams can be hidden too, so that subtracting
                 it from its unfiltered count cannot reveal a smaller group; the note says so, never which (B20). */}
             <span>
               <strong className="font-semibold text-ink">Too few teams:</strong> verdicts from fewer than {PLAYBOOK_MIN} teams, or hidden with them so that subtraction
-              cannot reveal them. Counts are hidden, and no total reveals them.
+              cannot reveal them.
             </span>
           </p>
         )}
-      </Card>
+      </section>
 
       <div className="space-y-8">
-        {/* Headed as the card under it is (a serif CardHeader title, no rule), so the column's two cards read as one set. From
-            lg the top padding takes the eyebrow's place (18 px line plus 4 px), so its title lines up with the one beside it. */}
-        <Card>
-          <CardHeader title="Verdict counts by type" className="border-b-0 pb-0 lg:pt-9.5" />
-          <div className="px-6 pb-6 pt-4">
+        <section className="border-t-3 border-ink">
+          <CardHeader title="Verdict counts by type" className="border-b-0 !px-0 pb-0" />
+          <div className="pb-6 pt-4">
             {bars.length ? (
               // Axis plus a fixed band per type, so one bar is as thick as five.
               <VerdictBars data={bars} height={34 + bars.length * 37} label={`Verdict counts by type · ${fn}`} />
@@ -159,7 +168,7 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
               <p className="text-sm text-ink-soft">{p.paused ? 'No counts while verdicts are paused.' : 'No type can be shown in this function yet.'}</p>
             )}
           </div>
-        </Card>
+        </section>
         {/* While verdicts are paused every cell is hidden, so the overview has nothing to show. */}
         {!p.paused && <AllCells types={types} cellOf={cellOf} />}
       </div>
@@ -170,7 +179,7 @@ function Playbook({ p, fn, onShowAll }: { p: PlaybookDto; fn: FunctionName; onSh
 function TypeRow({ type, menu, cell, paused, reason, canLog, canList }: { type: string; menu?: MenuEntry; cell?: PlaybookCell; paused: boolean; reason?: string; canLog: boolean; canList: boolean }) {
   const loggable = canLog && menu?.status === 'Active'
   return (
-    <li className="px-6 py-5">
+    <li className="py-5">
       <div className="min-w-0">
         {menu && (
           <Eyebrow>
@@ -190,7 +199,8 @@ function TypeRow({ type, menu, cell, paused, reason, canLog, canList }: { type: 
         )}
         {/* The type's interventions in the reader's teams, and, for every active option whatever its results, Log: links,
             never a recommendation (R-12). Screen readers hear the type too, so each row's links differ: one whole hidden
-            name, as in the table below (a hidden ": type" alone is read with a space before the colon). */}
+            name that starts with the visible words (WCAG 2.5.3), as a hidden ": type" alone is read with a space before
+            the colon. */}
         {(canList || loggable) && (
           <div className="no-print mt-3 flex flex-wrap gap-x-5 gap-y-1">
             {canList && (
@@ -201,7 +211,7 @@ function TypeRow({ type, menu, cell, paused, reason, canLog, canList }: { type: 
             )}
             {loggable && (
               <TextLink to={logLink({ type })}>
-                <span aria-hidden>Log this intervention</span>
+                <span aria-hidden>Log</span>
                 <span className="sr-only">Log this intervention: {type}</span>
               </TextLink>
             )}
@@ -222,17 +232,23 @@ function Hidden({ children }: { children: ReactNode }) {
 }
 
 function Counts({ c }: { c: PlaybookCell }) {
-  const total = verdictsIn(c)
   const labels = VERDICT_LABELS.filter((l) => c.counts[l] > 0)
   return (
     <>
-      {/* Each count and phrase keeps to one line, with its separator, so the line breaks only between them; the first
-          phrase alone may wrap, as it is too long for a phone. */}
-      <p className="mt-1 max-w-xl text-pretty text-sm text-ink-soft">
-        <strong className="tabular whitespace-nowrap font-semibold text-ink">
-          {c.counts['Meaningful improvement']} of {total}
-        </strong>{' '}
-        verdicts showed a meaningful <span className="whitespace-nowrap">improvement ·</span>{' '}
+      {/* Each verdict's count as text, meaningful improvements in bold; the chart beside the list draws them (CNT-01). Each
+          count and phrase keeps to one line, with its separator, so the lines break only between them. */}
+      <p className="tabular mt-1 text-sm text-ink">
+        {labels.map((l, i) => (
+          <Fragment key={l}>
+            {i > 0 && ' '}
+            <span className="whitespace-nowrap">
+              {l === 'Meaningful improvement' ? <strong className="font-semibold">{c.counts[l]}</strong> : c.counts[l]} {l.toLowerCase()}
+              {i < labels.length - 1 && ' ·'}
+            </span>
+          </Fragment>
+        ))}
+      </p>
+      <p className="tabular mt-1 max-w-xl text-pretty text-xs text-muted">
         <span className="whitespace-nowrap">{c.teams} teams ·</span>{' '}
         <span className="whitespace-nowrap">{c.tier3} at Tier 3,</span>{' '}
         <span className="whitespace-nowrap">
@@ -245,26 +261,26 @@ function Counts({ c }: { c: PlaybookCell }) {
           </>
         ) : null}
       </p>
-      {/* Each verdict's count as text; the chart beside the list draws them (CNT-01). */}
-      <p className="tabular mt-1 text-xs text-muted">{labels.map((l) => `${c.counts[l]} ${l.toLowerCase()}`).join(' · ')}</p>
     </>
   )
 }
 
 function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f: FunctionName) => PlaybookCell | undefined }) {
   return (
-    <Card>
-      <CardHeader eyebrow="All cells" title="Meaningful improvement by type and function" className="border-b-0" />
+    // Flush like the sections beside it (D193); on phones each type keeps to one line, so the table still scrolls on a
+    // 320 px phone, its fade showing the last function.
+    <section className="border-t-3 border-ink">
+      <CardHeader title="Meaningful improvement by type and function" className="border-b-0 !px-0" />
       {/* Its cells hold no links, so on a narrow phone, where it scrolls, its box takes the tab stop (K11, A11Y-04). */}
       <ScrollRegion label="Meaningful improvement by type and function">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
-              <th scope="col" className="py-2 pl-6 pr-2 font-semibold">
+              <th scope="col" className="py-2 pr-2 font-semibold">
                 Type
               </th>
               {FUNCTIONS.map((f) => (
-                <th key={f} scope="col" className="px-2 py-2 text-right font-semibold last:pr-6">
+                <th key={f} scope="col" className="px-2 py-2 text-right font-semibold last:pr-0">
                   <span aria-hidden>{SHORT_FUNCTION[f]}</span>
                   <span className="sr-only">{f}</span>
                 </th>
@@ -274,13 +290,13 @@ function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f
           <tbody className="divide-y divide-line">
             {types.map((type) => (
               <tr key={type}>
-                <th scope="row" className="py-2.5 pl-6 pr-2 text-left font-normal text-ink">
+                <th scope="row" className="py-2.5 pr-2 text-left font-normal text-ink max-sm:whitespace-nowrap">
                   {type}
                 </th>
                 {FUNCTIONS.map((f) => {
                   const c = cellOf(type, f)
                   return (
-                    <td key={f} className="tabular whitespace-nowrap px-2 py-2.5 text-right text-ink last:pr-6">
+                    <td key={f} className="tabular whitespace-nowrap px-2 py-2.5 text-right text-ink last:pr-0">
                       {c && !c.suppressed ? `${c.counts['Meaningful improvement']} of ${verdictsIn(c)}` : <span className="text-muted">{c?.withdrawn ? 'Withdrawn' : 'Too few teams'}</span>}
                     </td>
                   )
@@ -290,10 +306,22 @@ function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f
           </tbody>
         </table>
       </ScrollRegion>
-      <p className="border-t border-line px-6 py-3 text-xs leading-relaxed text-muted">
-        Cells need verdicts from at least {PLAYBOOK_MIN} teams. &ldquo;Other&rdquo; entries join only after an HR business partner categorizes them. Interventions logged during use are not
-        included.
-      </p>
-    </Card>
+      <div className="border-t border-line py-3">
+        {/* FR-11's minimum stays in view; how to read the rest is one tap away, closed, like Loopy's What I can do (D193). */}
+        <p className="text-xs leading-relaxed text-muted">Cells need verdicts from at least {PLAYBOOK_MIN} teams.</p>
+        <details className="group/read">
+          <summary className={cx(TEXT_ACTION, 'inline-flex min-h-6 cursor-pointer list-none items-center gap-1 max-sm:min-h-11 [&::-webkit-details-marker]:hidden')}>
+            How to read the playbook
+            <ChevronDown className="h-4 w-4 shrink-0 group-open/read:rotate-180" aria-hidden />
+          </summary>
+          <ul className="mt-1 max-w-md list-disc space-y-1 pl-5 text-xs leading-relaxed text-muted marker:text-subtle">
+            <li>Types keep menu order; nothing is ranked or added up across cells.</li>
+            <li>Tier 3 compares a team with similar teams; Tier 2 with its own baseline.</li>
+            <li>&ldquo;Other&rdquo; entries join only after an HR business partner categorizes them.</li>
+            <li>Interventions logged during use are not included.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
   )
 }

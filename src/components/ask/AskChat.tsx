@@ -61,16 +61,6 @@ const Starters = createContext<{ texts: string[]; run: (text: string) => void; b
 /** X7: Loopy's logging mode, opened from inside a memoized answer with the words to describe typed in, never sent. */
 const LogWith = createContext<(text: string) => void>(() => undefined)
 
-/** N3 (c): "New in Loopy" is shown once per person in this browser (not per role, as Home's Start here card). */
-const newInLoopyKey = (userId: number) => `impactloop.loopy.new.${userId}`
-function newInLoopyShown(userId: number) {
-  try {
-    return window.localStorage.getItem(newInLoopyKey(userId)) === 'shown'
-  } catch {
-    return false
-  }
-}
-
 function readConversation(key: string): string | null {
   try {
     const id = window.localStorage.getItem(key)
@@ -167,17 +157,6 @@ export function AskChat({
   const conversations = useApi<ConversationsDto>('/ask/conversations', { recall: false })
   // N3 (a): what the role may ask Loopy to change, from the table the server enforces, and a manager's starters.
   const capabilities = useApi<CapabilitiesDto>('/ask/capabilities', { recall: false, live: true })
-  // N3 (c): what is new, said once instead of asking anyone to accept the data-use notice again. Set as Loopy mounts and
-  // kept until the page next loads, so the lists and answers never move under the reader; noted at once in this browser.
-  const [newInLoopy] = useState(() => !newInLoopyShown(user.id))
-  useEffect(() => {
-    if (!newInLoopy) return
-    try {
-      window.localStorage.setItem(newInLoopyKey(user.id), 'shown')
-    } catch {
-      // Storage blocked: the note shows again next time.
-    }
-  }, [])
   // I4: this session's cards, so "What I changed through Loopy" shows once something changed.
   const mine = useApi<{ actions: PendingActionDto[] }>('/ask/actions', { recall: false, live: true })
   // C2: the quarter briefing the bell's notice asked for (?briefing=), shown ahead of what needs the asker, read live.
@@ -946,13 +925,6 @@ export function AskChat({
           )}
         </div>
       )}
-      {/* N3 (c): after the suggestions, which stay where a first opening shows them (D168). */}
-      {newInLoopy && (
-        <p className={cx('max-w-xl text-pretty text-ink-soft', asChat ? 'text-xs leading-normal' : 'mt-8 text-sm leading-relaxed')}>
-          <span className="font-semibold text-ink">New in Loopy.</span> What you describe for logging is never stored, and each change you confirm goes in the audit log, as a Save on a page does. I
-          cannot see names or individual answers, and I never rank teams or evaluate managers.
-        </p>
-      )}
       <Conversations state={conversations} openId={conversationId} busy={busy} chat={asChat} showAll={showAllConversations} onShowAll={setShowAllConversations} deletion={deletion} />
     </>
   )
@@ -1011,10 +983,10 @@ export function AskChat({
       <div className={cx('min-w-0', chat ? (compact ? 'pb-5' : 'pb-6') : '@min-[64rem]/ask:col-start-1 @min-[64rem]/ask:row-start-1')}>
         {/* The widget's bar names the assistant ("Loopy", the dialog's name, D170), so the title starts here. */}
         <h1 className={cx('font-serif', chat ? 'text-lg leading-snug' : 'text-3xl leading-display @min-[40rem]/ask:text-4xl')}>Ask about your interventions</h1>
-        {/* The widget's description too (aria-describedby), so a screen reader hears it, the request not to type names
-            included, as focus enters Ask. */}
+        {/* The widget's description too (aria-describedby), so a screen reader hears the request not to type names (FR-17)
+            as focus enters Ask. Only that request (ask-02, D193): What I can do says what Loopy covers. */}
         <p id="ask-lede" className={chat ? 'mt-1 text-xs leading-normal text-ink-soft' : 'mt-3 max-w-2xl text-pretty text-lg font-light text-ink'}>
-          Answers cover {user.role === 'manager' ? 'your teams' : 'the teams in your units'} and organization-wide playbook results. Please don&rsquo;t type names.
+          Please don&rsquo;t type names.
         </p>
         {/* In the wide expanded view the button sits above the suggestions instead, which stay in view while the conversation scrolls. */}
         {started && (
@@ -1044,8 +1016,8 @@ export function AskChat({
                 I can tell you whether a meaningful improvement followed an intervention, how complete it was,{' '}
                 {user.screens.includes('summary') ? 'what has worked for similar teams, and summarize results for leaders' : 'and what has worked for similar teams'}.
                 {/* N3 (a): the changes Loopy can prepare, only those the role's own screens allow, which the server enforces too;
-                    I5: none while reviewers pause them. */}
-                {!capabilities.data?.paused && actions.length > 0 && ` For ${user.role === 'manager' ? 'your teams' : 'the teams in your units'} I can also ${joinWords(actions)}. Nothing changes until you confirm.`}
+                    I5: none while reviewers pause them. The audit-log sentence came from the retired New in Loopy note (ask-01, D193). */}
+                {!capabilities.data?.paused && actions.length > 0 && ` For ${user.role === 'manager' ? 'your teams' : 'the teams in your units'} I can also ${joinWords(actions)}. Nothing changes until you confirm. Each change you confirm goes in the audit log.`}
               </p>
             </details>
           </AgentBubble>
@@ -1109,11 +1081,11 @@ export function AskChat({
           onSubmit={submit}
           className={cx('sticky bottom-0 z-10 border-t border-line bg-canvas print:static', chat ? cx('py-3', compact ? 'mt-auto -mx-4 px-4' : '-mx-6 px-6') : 'py-4 @min-[40rem]/ask:pl-15')}
         >
-          {/* B1's logging mode says itself, before anything is sent, and the way back. */}
+          {/* B1's logging mode says itself, before anything is sent, and the way back; what to say is the box's placeholder (ask-12, D193). */}
           {logging && (
             <div className="mb-2 flex items-start justify-between gap-3">
               <p id="ask-logging" className="max-w-md text-pretty text-xs leading-snug text-ink-soft">
-                <span className="font-semibold text-ink">Logging an intervention.</span> Say the team, what it is and when it starts. Your description fills the fields once and is not stored.
+                <span className="font-semibold text-ink">Logging an intervention.</span> Your description fills the fields once and is not stored.
               </p>
               <Button variant="ghost" size="sm" className="-mr-3 -mt-1.5 shrink-0 max-sm:h-11" onClick={stopLogging}>
                 Back to questions
@@ -1181,7 +1153,7 @@ export function AskChat({
           {/* J1: on a phone, the keyboard's own microphone types a description; ImpactLoop gets only the text that is sent. */}
           {dictating && (
             <p id="ask-dictate" className={cx('text-xs text-muted', chat ? 'mt-1.5' : 'mt-2')}>
-              Your keyboard&rsquo;s microphone can type this for you. Check the words and leave out names before you send.
+              Your keyboard&rsquo;s microphone can type this. Leave out names.
             </p>
           )}
         </form>
@@ -1349,13 +1321,13 @@ function Conversations({
                           if (busy) e.preventDefault()
                         }}
                         className={cx(
-                          'block min-w-0 flex-1 border-l-3 p-3 text-left no-underline transition-colors hover:no-underline',
+                          'block min-w-0 flex-1 border-l-3 p-3 text-left no-underline transition-colors hover:no-underline max-sm:min-h-11',
                           busy ? 'cursor-not-allowed opacity-50' : 'hover:bg-surface active:bg-surface',
                           current ? 'border-brand' : 'border-line',
                         )}
                       >
+                        {/* The title only: nearly every count read "1 question" (ask-08, D193). */}
                         <span className={cx('line-clamp-2 break-words text-sm leading-snug text-ink', current && 'font-semibold')}>{c.title}</span>
-                        <span className="mt-0.5 block text-xs text-muted">{plural(c.questions, 'question')}</span>
                       </Link>
                       <button
                         type="button"
@@ -1923,12 +1895,11 @@ function AnswerContent({ answer }: { answer: AnswerDto }) {
       {answer.timeline && <TimelineBlock timeline={answer.timeline} />}
       {library.length > 0 && <LibraryBlock entries={library} />}
       {answer.decline && (
-        // A rule-only note, so ImpactLoop's reply does not read like the asker's gray question.
+        // A rule-only note, so ImpactLoop's reply does not read like the asker's gray question. FR-04's reason, then its
+        // alternative: the two sentences say which is which, so they need no headings (ask-03, D193).
         <div className="border-l-3 border-subtle py-1 pl-4 @min-[40rem]/ask:pl-5">
-          <p className="text-base font-semibold text-ink @max-[40rem]/ask:text-sm">Why ImpactLoop does not answer this</p>
-          <p className="mt-1 max-w-xl text-pretty text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{answer.decline.reason}</p>
-          <p className="mt-3 text-base font-semibold text-ink @max-[40rem]/ask:text-sm">What you can ask instead</p>
-          <p className="mt-1 max-w-xl text-pretty text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{answer.decline.alternative}</p>
+          <p className="max-w-xl text-pretty text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{answer.decline.reason}</p>
+          <p className="mt-2 max-w-xl text-pretty text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{answer.decline.alternative}</p>
         </div>
       )}
     </>
@@ -1947,31 +1918,26 @@ function ClarifyBox({ answer }: { answer: AnswerDto }) {
     <div className="border-l-3 border-brand bg-brand-tint px-5 py-4 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3">
       <p className="text-xs font-semibold text-muted">One question first</p>
       <p className="mt-1 font-serif text-xl font-semibold leading-snug text-ink @max-[40rem]/ask:text-lg">{answer.clarifyingQuestion}</p>
+      {/* The box's placeholder ("Answer the question above") says a typed answer works too (ask-09, D193). */}
       {live && options.length > 0 ? (
-        <>
-          <p className="mt-1 text-sm text-ink-soft">Tap one, or type your answer in the question box below.</p>
-          <ul aria-label="Choices" className="mt-2 divide-y divide-line border-y border-line bg-canvas">
+        <ul aria-label="Choices" className="mt-2 divide-y divide-line border-y border-line bg-canvas">
+          {options.map((o) => (
+            <li key={o.id}>
+              <button type="button" onClick={() => pick(o.label, { pick: o.id })} className={LIST_ROW}>
+                <span aria-hidden className="shrink-0 border-l-3 border-line" />
+                <span className="py-3">{o.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        options.length > 0 && (
+          <ul className="mt-2 list-disc pl-5 text-sm text-ink-soft">
             {options.map((o) => (
-              <li key={o.id}>
-                <button type="button" onClick={() => pick(o.label, { pick: o.id })} className={LIST_ROW}>
-                  <span aria-hidden className="shrink-0 border-l-3 border-line" />
-                  <span className="py-3">{o.label}</span>
-                </button>
-              </li>
+              <li key={o.id}>{o.label}</li>
             ))}
           </ul>
-        </>
-      ) : (
-        <>
-          {options.length > 0 && (
-            <ul className="mt-2 list-disc pl-5 text-sm text-ink-soft">
-              {options.map((o) => (
-                <li key={o.id}>{o.label}</li>
-              ))}
-            </ul>
-          )}
-          <p className="mt-1 text-sm text-ink-soft">Type your answer in the question box below.</p>
-        </>
+        )
       )}
     </div>
   )
@@ -2062,7 +2028,7 @@ function VerdictBlock({ v, answer, single = false, brief = false }: { v: AnswerV
     })
   if (!hidden) details.push({ key: 'work', title: 'Show your work', body: <ShowYourWork a={a} /> })
   if (v.discussion) details.push({ key: 'discussion', title: 'Discussion questions', body: <DiscussionQuestions discussion={v.discussion} reviewQuestions={meta.reviewQuestions} notice={meta.gallupNotice} /> })
-  // A1: answers in Loopy, for a manager (Q15b): open under a card with no verdict label, in a closed section under one with a label.
+  // A1: answers in Loopy, for a manager (Q15b): open under the next step of a card with no verdict label, in a closed section under one with a label.
   const checkIns = useCheckInRows(v, answer.id)
   const answerHere = !!checkIns?.answerable && checkIns.rows.length > 0
   if (answerHere && !descriptive)
@@ -2102,13 +2068,9 @@ function VerdictBlock({ v, answer, single = false, brief = false }: { v: AnswerV
         </div>
       )}
       {single ? (
-        <>
-          <p className="text-xs font-semibold text-muted">
-            {v.teamName} · {v.typeLabel}
-          </p>
-          {/* Not reportable: the privacy panel below states the reason, so the card does not repeat it. */}
-          <VerdictCard a={hidden ? { ...a, missing: [] } : a} source={answer.explanationSource} />
-        </>
+        // The team and intervention take the card's Verdict or Result label, one line before the verdict (ask-07, D193).
+        // Not reportable: the privacy panel below states the reason, so the card does not repeat it.
+        <VerdictCard a={hidden ? { ...a, missing: [] } : a} source={answer.explanationSource} kicker={`${v.teamName} · ${v.typeLabel}`} />
       ) : (
         <Card className={cx('px-4 py-4 @min-[40rem]/ask:px-5', NARROW_FLAT_CARD)}>
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -2130,7 +2092,7 @@ function VerdictBlock({ v, answer, single = false, brief = false }: { v: AnswerV
               {a.lines.length > 0 && (
                 <div className="mt-2 divide-y divide-line">
                   {a.lines.map((l) => (
-                    <ResultLineRow key={l.measure} line={l} tier={a.tier} descriptive={descriptive} />
+                    <ResultLineRow key={l.measure} line={l} descriptive={descriptive} />
                   ))}
                 </div>
               )}
@@ -2175,6 +2137,8 @@ function VerdictBlock({ v, answer, single = false, brief = false }: { v: AnswerV
           )
         }
       />
+      {/* Right under the step that says to record them, before the disclosures (ask-04, D193). */}
+      {answerHere && descriptive && <InlineCheckIns v={v} answerId={answer.id} question={answer.question} />}
       {details.length > 0 && (
         <div className="border-y border-line">
           {details.map((d) => (
@@ -2184,7 +2148,6 @@ function VerdictBlock({ v, answer, single = false, brief = false }: { v: AnswerV
           ))}
         </div>
       )}
-      {answerHere && descriptive && <InlineCheckIns v={v} answerId={answer.id} question={answer.question} />}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <TextLink to={`/interventions/${v.interventionId}`}>Open intervention</TextLink>
         {brief && <TextLink to={briefLink(v.teamId)}>Open {v.teamName}’s review brief</TextLink>}

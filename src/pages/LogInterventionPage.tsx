@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Info, Loader2, PauseCircle, Search } from 'lucide-react'
-import { LOCK_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OWNERS, type MetaDto, type PreviewDto, type TeamResultsDto } from '../types'
+import { LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, MAX_LOG_TEAMS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OWNERS, type MetaDto, type PreviewDto, type TeamResultsDto } from '../types'
 import { useAiPause } from '../lib/aiPause'
 import { api, ApiError, dataChanged, useApi } from '../lib/api'
 import { formatDate, joinWords, plural } from '../lib/format'
@@ -60,6 +60,8 @@ const control = 'mt-1 h-11 w-full rounded-t-sm border-0 border-b-2 bg-surface px
 /** A control's classes; while its field has a problem it keeps a danger rule, focused or not (R-05). */
 const controlCls = (invalid: boolean) => cx(control, invalid ? 'border-danger' : 'border-line-strong focus:border-focus')
 const summaryCls = 'cursor-pointer list-none [&::-webkit-details-marker]:hidden'
+/** A disclosure drawn as a text link: Definition of done, Why this date. */
+const linkSummaryCls = cx(summaryCls, 'inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover hover:underline active:text-brand-hover active:underline')
 const legendCls = 'text-balance font-serif text-2xl font-semibold text-ink'
 
 const byName = (a: Team, b: Team) => a.name.localeCompare(b.name, 'en', { numeric: true })
@@ -121,7 +123,7 @@ export default function LogInterventionPage() {
 
   return (
     <Container>
-      <PageHeader eyebrow="Log intervention" title="Log what your team committed to" description="Pick an option, confirm the details, and save. It takes under two minutes, on a phone too." />
+      <PageHeader eyebrow="Log intervention" title="Log what your team committed to" />
       {teams.length === 0 ? (
         <EmptyState
           title="No teams to log for"
@@ -169,6 +171,10 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
   const [otherName, setOtherName] = useState(prefill.otherName)
   const [teamIds, setTeamIds] = useState<string[]>(prefill.teamIds)
   const [teamQuery, setTeamQuery] = useState('')
+  // D193: a long team list waits behind the search or Show all; a team tapped there stays listed, so unticking it keeps
+  // it, and focus, in place.
+  const [allTeams, setAllTeams] = useState(false)
+  const [tapped, setTapped] = useState<string[]>([])
   const [start, setStart] = useState(opened.start)
   const [focus, setFocus] = useState(prefill.focus)
   const [outcome, setOutcome] = useState(prefill.outcome)
@@ -207,7 +213,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
   const linkedRef = useRef<HTMLLabelElement>(null)
 
   // Until it is saved, a field changed from what the form opened with (a link's values or the defaults) asks before the
-  // page changes (UX-03). The team search only narrows the list.
+  // page changes (UX-03). The team search and Show all only change which teams are listed.
   const dirty =
     type !== prefill.type ||
     otherName.trim() !== prefill.otherName ||
@@ -223,8 +229,12 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
   const docked = !!useAskWidget()?.dock
 
   const option = menu.find((m) => m.type === type)
+  const listAll = teams.length <= TEAM_SEARCH_ABOVE || allTeams || teamQuery.trim() !== ''
   // Chosen teams stay in view whatever is typed, so a selection never seems to disappear.
-  const shownTeams = teams.filter((t) => teamIds.includes(t.id) || teamMatches(t.name, teamQuery))
+  const shownTeams = teams.filter((t) => teamIds.includes(t.id) || (listAll ? teamMatches(t.name, teamQuery) : tapped.includes(t.id)))
+  // Show all leaves the list it sits in: focus goes to the first team now listed (A11Y-01).
+  const teamGroup = useRef<HTMLDivElement>(null)
+  useFocusHandoff(allTeams, { onOpen: () => teamGroup.current?.querySelector('button') })
   const validStart = isIsoDate(start)
   const loggedLate = validStart && daysBetween(start, today) > LOG_LIMIT_DAYS
   const canPreview = focus !== '' && validStart
@@ -286,7 +296,10 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
     }
   }
 
-  const toggleTeam = (id: string) => setTeamIds((ids) => (multi ? (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]) : [id]))
+  const toggleTeam = (id: string) => {
+    setTapped((t) => (t.includes(id) ? t : [...t, id]))
+    setTeamIds((ids) => (multi ? (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]) : [id]))
+  }
   // B4: an HR business partner ticks a unit's teams in one function in one tap, or unticks them once all are ticked.
   const groups = useMemo(() => (multi ? teamGroups(teams, meta.units) : []), [multi, teams, meta.units])
   const toggleGroup = (g: TeamGroup) =>
@@ -418,8 +431,9 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
     if (!validStart) p.start = 'Choose a start date.'
     else if (start > maxStart) p.start = `The start date can be at most ${MAX_FUTURE_START_DAYS} days ahead.`
     else if (start < minStart) p.start = 'The start date can be at most a year in the past.'
-    if (!focus) p.focus = 'Choose a focus item.'
-    if (!outcome) p.outcome = 'Choose an intended outcome.'
+    // Choosing a menu option fills both, so until an intervention is chosen its problem stands for theirs (D193).
+    if (!focus && type) p.focus = 'Choose a focus item.'
+    if (!outcome && type) p.outcome = 'Choose an intended outcome.'
     return p
   }
   const errors: Problems = showProblems ? problems() : {}
@@ -475,10 +489,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
       <div className="min-w-0 space-y-10">
         <details className="group border border-line bg-canvas">
           <summary className={cx(summaryCls, 'flex items-center gap-3 px-6 py-4 transition-colors hover:bg-surface active:bg-surface')}>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-ink">Prefer to describe it?</span>
-              <span className="block text-sm text-ink-soft">Write a sentence and ImpactLoop fills the form for you to check.</span>
-            </span>
+            <span className="min-w-0 flex-1 text-sm font-semibold text-ink">Prefer to describe it?</span>
             <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
           </summary>
           <div className="space-y-3 border-t border-line px-6 py-4">
@@ -533,7 +544,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
           )}
           {/* While it has a problem the option grid takes the Teams picker's danger rule in the gutter. */}
           <div className={cx('mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2', errors.type && '-ml-3.75 border-l-3 border-danger pl-3')}>
-            {[...menu.map((m) => ({ type: m.type, text: m.description })), { type: OTHER, text: 'Something not on the menu. Give it a short name.' }].map((o) => {
+            {[...menu.map((m) => ({ type: m.type, text: m.description })), { type: OTHER, text: 'Something not on the menu.' }].map((o) => {
               const active = type === o.type
               return (
                 <label
@@ -579,14 +590,14 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                   className={controlCls(!!errors.other)}
                   {...invalidProps(LOG, 'other', errors.other)}
                 />
-                <span className={hintCls}>2 to 60 characters. An HR business partner categorizes it before it joins the playbook.</span>
+                <span className={hintCls}>2 to 60 characters.</span>
               </label>
               <FieldError prefix={LOG} field="other" message={errors.other} />
             </div>
           )}
           {option && (
             <details className="group mt-3">
-              <summary className={cx(summaryCls, 'inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold text-brand-strong hover:text-brand-hover hover:underline active:text-brand-hover active:underline')}>
+              <summary className={linkSummaryCls}>
                 <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
                 Definition of done
                 <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden />
@@ -602,9 +613,9 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
             {/* A long team list spans both columns instead of leaving a hole beside it. */}
             <div id="log-field-teams" className={cx(teams.length > TEAM_SEARCH_ABOVE && 'sm:col-span-2')}>
               <p id="log-teams" className={labelCls}>
-                {multi ? 'Teams (each becomes a separate entry)' : 'Team'}
+                {multi ? 'Teams' : 'Team'}
               </p>
-              {/* Under the label, not the picker: an HR business partner's picker is taller than a phone screen. */}
+              {/* Under the label, not the picker: an HR business partner's full list is taller than a phone screen. */}
               <FieldError prefix={LOG} field="teams" message={errors.teams} />
               <div className={cx('mt-1', errors.teams && '-ml-3.75 border-l-3 border-danger pl-3')}>
                 {groups.length > 0 && (
@@ -642,13 +653,13 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                       onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
                       autoComplete="off"
                       spellCheck={false}
-                      placeholder="Find a team, for example Team C"
+                      placeholder="Find a team"
                       className="h-11 w-full rounded-t-sm border-0 border-b-2 border-line-strong bg-surface pl-9 pr-3 text-base text-ink placeholder:text-muted transition-colors focus:border-focus sm:h-10 sm:text-sm"
                       {...describedByProps(LOG, 'teams', errors.teams)}
                     />
                   </span>
                 )}
-                <div role="group" aria-labelledby="log-teams" {...invalidProps(LOG, 'teams', errors.teams)} className="flex flex-wrap gap-2">
+                <div ref={teamGroup} role="group" aria-labelledby="log-teams" {...invalidProps(LOG, 'teams', errors.teams)} className="flex flex-wrap gap-2">
                   {shownTeams.map((t) => {
                     const on = teamIds.includes(t.id)
                     return (
@@ -664,7 +675,13 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                       </button>
                     )
                   })}
-                  {shownTeams.length === 0 && <p className="px-1 py-2 text-sm text-muted">No team matches &ldquo;{teamQuery.trim()}&rdquo;.</p>}
+                  {teamQuery.trim() !== '' && shownTeams.length === 0 && <p className="px-1 py-2 text-sm text-muted">No team matches &ldquo;{teamQuery.trim()}&rdquo;.</p>}
+                  {/* D193: bordered like the app's other Show all buttons, so it never reads as one more field label. */}
+                  {!listAll && (
+                    <Button variant="secondary" size="sm" className="self-center max-sm:h-11" onClick={() => setAllTeams(true)}>
+                      Show all {teams.length} teams
+                    </Button>
+                  )}
                 </div>
               </div>
               {multi && teamIds.length > 0 && <span className={hintCls}>{teamIds.length} selected</span>}
@@ -673,9 +690,6 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
               <label className="block">
                 <span className={labelCls}>Start date</span>
                 <input type="date" value={start} min={minStart} max={maxStart} onChange={(e) => setStart(e.target.value)} className={controlCls(!!errors.start)} {...invalidProps(LOG, 'start', errors.start)} />
-                <span className={hintCls}>
-                  Up to {MAX_FUTURE_START_DAYS} days ahead ({formatDate(maxStart)}).
-                </span>
                 {loggedLate && (
                   <span className="mt-1 block text-xs font-semibold text-caution">
                     More than {LOG_LIMIT_DAYS} days ago. Logged this late, it can get a descriptive result but no verdict.
@@ -711,16 +725,12 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                   </button>
                 ))}
               </div>
-              <span className={hintCls}>A role, never a name.</span>
             </div>
           </div>
         </fieldset>
 
         <fieldset className="min-w-0">
           <legend className={legendCls}>3. Focus item and intended outcome</legend>
-          <p className="mt-1 text-sm text-ink-soft">
-            {type === OTHER ? 'Choose what the team is working on.' : 'Pre-filled from the menu. Edit them to match the team’s State of the Team conversation.'}
-          </p>
           <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div id="log-field-focus">
               <label className="block">
@@ -762,7 +772,8 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
         </fieldset>
 
         <div className="space-y-4 border-t border-line pt-6">
-          <div aria-live="polite" className={cx('flex items-start gap-3 border-l-3 border-brand bg-brand-tint px-4 py-3 transition-opacity', !docked && 'lg:hidden', copy.loading && 'opacity-85')}>
+          {/* The box shows once there are dates to work out; until then its prompt is for screen readers only (D193). */}
+          <div aria-live="polite" className={cx(canPreview ? 'flex items-start gap-3 border-l-3 border-brand bg-brand-tint px-4 py-3 transition-opacity' : 'sr-only', !docked && 'lg:hidden', copy.loading && 'opacity-85')}>
             <p className="text-sm text-ink-soft">
               {copy.date ? (
                 <>
@@ -775,13 +786,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
               )}
             </p>
           </div>
-          {copy.calendar.length > 0 && (
-            <ul className={cx('max-w-xl space-y-1 text-pretty text-sm leading-snug text-ink-soft', !docked && 'lg:hidden')}>
-              {copy.calendar.map((c) => (
-                <li key={c}>{c}</li>
-              ))}
-            </ul>
-          )}
+          {copy.calendar.length > 0 && <CalendarFacts facts={copy.calendar} className={cx('max-w-xl', !docked && 'lg:hidden')} />}
           {warnings.length > 0 && (
             <div className="flex max-w-xl items-start gap-3 bg-surface p-4">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
@@ -807,12 +812,11 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
               )}
             </Alert>
           )}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+          <div className="flex">
             <Button type="submit" size="lg" disabled={saving} className="w-full sm:w-auto">
               {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
               {teamIds.length > 1 ? `Save ${teamIds.length} interventions` : 'Save intervention'}
             </Button>
-            <span className="text-pretty text-sm text-muted">After {LOCK_DAYS} days, changes to the start date, focus item, or outcome no longer alter what is assessed.</span>
           </div>
         </div>
       </div>
@@ -839,13 +843,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                 <dd className="text-right text-ink">{copy.firstAfter ?? 'Not yet known'}</dd>
               </dl>
             )}
-            {copy.calendar.length > 0 && (
-              <ul className="mt-4 space-y-2 border-t border-line pt-4 text-pretty text-sm leading-snug text-ink-soft">
-                {copy.calendar.map((c) => (
-                  <li key={c}>{c}</li>
-                ))}
-              </ul>
-            )}
+            {copy.calendar.length > 0 && <CalendarFacts facts={copy.calendar} className="mt-4 border-t border-line pt-4" />}
           </Card>
         </div>
       </aside>
@@ -864,9 +862,26 @@ function previewCopy(p: PreviewState, canPreview: boolean, type: string, focus: 
     firstAfter: p.data.firstAfter,
     note: p.data.reason ?? (focus === 'Q12' ? 'Q12 needs four after quarters' : null),
     loading: p.loading,
-    // E3: the evidence calendar's facts, under the date with no extra tap.
+    // E3: the evidence calendar's facts, under the date behind Why this date (D193).
     calendar: p.data.calendar,
   }
+}
+
+/** E3: the evidence calendar's facts, in a closed disclosure under the earliest verdict date (D193). */
+function CalendarFacts({ facts, className }: { facts: string[]; className?: string }) {
+  return (
+    <details className={cx('group', className)}>
+      <summary className={linkSummaryCls}>
+        Why this date
+        <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <ul className="mt-1.5 space-y-2 text-pretty text-sm leading-snug text-ink-soft">
+        {facts.map((c) => (
+          <li key={c}>{c}</li>
+        ))}
+      </ul>
+    </details>
+  )
 }
 
 /**

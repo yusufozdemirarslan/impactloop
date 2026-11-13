@@ -1,4 +1,4 @@
-// Team results (FR-15) beside the verdict: the change column names last quarter, a line under the items says
+// Team results (FR-15) beside the verdict: the change column names last quarter, a disclosure under the items says
 // how verdicts compare (PRD Section 7), and the current focus item links to its intervention's result. The team
 // list reads out how many teams its filters leave (WCAG 4.1.3).
 import { expect, signIn, test } from './fixtures'
@@ -25,7 +25,8 @@ test('Team C names the change column, says how verdicts compare, and links its f
   await signIn(page, 'jordan')
   await page.goto('/teams/C')
   await expect(page.getByRole('columnheader', { name: /^change since q\d \d{4}\s+\(last quarter\)$/i })).toBeVisible()
-  // PRD Section 7's wording (FR-05).
+  // PRD Section 7's wording (FR-05), inside the closed How verdicts compare disclosure (D193).
+  await page.getByText('How verdicts compare', { exact: true }).click()
   await expect(page.getByText('Verdicts compare each after quarter with the same season’s baseline quarter, and at Tier 3 with similar teams.', { exact: true })).toBeVisible()
   const focus = page.getByRole('rowheader', { name: /^Q05 Someone Cares About Me/ })
   await expect(focus.getByText('Current focus item', { exact: true })).toBeVisible()

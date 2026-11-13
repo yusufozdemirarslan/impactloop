@@ -401,7 +401,7 @@ describe('FR-12 leadership summary', () => {
         const download = await c.get(`/api/summaries/${id}/download`)
         expect(download.status).toBe(200)
         expect(download.text, `${who} ${id}`).not.toMatch(typeFigures)
-        expect(download.text, `${who} ${id}`).toContain('Not shown, so smaller groups cannot be worked out')
+        expect(download.text, `${who} ${id}`).toContain('<span class="muted">Not shown</span>')
       }
       // The approved summary keeps its wording and approval, and the database keeps what it stored.
       expect((await leader.get(`/api/summaries/${approvedRow.id}`)).json).toMatchObject({ status: 'Approved', wording: template, approvedBy: hrbpName, approvedAt: at.toISOString() })

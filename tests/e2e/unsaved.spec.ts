@@ -317,7 +317,10 @@ test.describe('every editor with unsaved input asks before the page changes, and
     await cancelLeaving(page, dialogs, 'Home')
     await expect(page.getByLabel('Stop date')).toHaveValue('2026-10-01')
     await page.getByRole('button', { name: 'Keep it running' }).click()
-    await leaveFreely(page, dialogs, 'Leadership summary', /\/summary$/)
+    // Reports opens Playbook, whose Leadership summary tab opens the summary (D193).
+    await leaveFreely(page, dialogs, 'Reports', /\/playbook$/)
+    await page.getByRole('navigation', { name: 'Reports' }).getByRole('link', { name: 'Leadership summary', exact: true }).click()
+    await expect(page).toHaveURL(/\/summary$/)
 
     await page.getByRole('button', { name: 'Edit wording' }).click()
     await page.getByLabel('Intro wording').fill('Each figure covers at least 4 teams.')

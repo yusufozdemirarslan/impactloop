@@ -195,6 +195,8 @@ test('J2: the Library’s Measures and methods tab lists the links into ImpactLo
   await page.goto('/library?tab=measures')
   const guide = page.getByRole('region', { name: 'Links into ImpactLoop', exact: true })
   await expect(guide).toBeVisible()
+  // The link shapes wait in a closed disclosure under the guide's one-line intro (LMA-08).
+  await guide.locator('summary', { hasText: 'Link shapes and tips' }).click()
   const origin = new URL(baseURL!).origin
   for (const shape of ['/ask?q=<request>', '/ask?mode=log&q=<description>', '/log?team=G&type=Coaching&focus=Q05&outcome=turnover', '/interventions/IL-1050'])
     await expect(guide.getByText(origin + shape, { exact: true })).toBeVisible()

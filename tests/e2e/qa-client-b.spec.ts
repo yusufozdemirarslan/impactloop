@@ -802,7 +802,7 @@ test('the current page, the chosen tab, Help, a chosen toggle and the reviewer c
   expect(highlight).not.toBe(canvas)
   expect(highlight).not.toBe(highlightText)
   expect(buttonText).not.toBe(canvas)
-  const modes = page.locator('section').filter({ hasText: 'Corrections in effect' })
+  const modes = page.locator('section').filter({ hasText: 'Reviewer modes' })
   const pauseSwitch = modes.getByRole('switch', { name: 'Pause verdicts' })
   const limitSwitch = modes.getByRole('switch', { name: 'Limit answers to descriptions' })
   await expect(pauseSwitch).toHaveAttribute('aria-checked', 'true')
@@ -851,6 +851,8 @@ test('the current page, the chosen tab, Help, a chosen toggle and the reviewer c
   await page.emulateMedia({ forcedColors: 'active' })
 
   await page.goto('/log')
+  // An HR business partner's long team list waits behind the team search or Show all (D193).
+  await page.getByRole('button', { name: /^Show all \d+ teams$/ }).click()
   const teamC = page.getByRole('button', { name: 'Team C', exact: true })
   await teamC.click()
   await expect(teamC).toHaveAttribute('aria-pressed', 'true')

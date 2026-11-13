@@ -40,7 +40,7 @@ test.describe('narrow phone width', () => {
     await datesWhole(page.getByText(/^Here is what has changed so far: no after quarter has arrived yet\. The earliest verdict date is /), 1)
     // Two interventions on one team overlap: Show your work names the other one with its start date.
     await page.goto('/interventions/IL-1045')
-    await page.getByText('Data, method and rules behind this result').click()
+    await page.locator('summary', { hasText: 'Show your work' }).click()
     await datesWhole(page.locator('dd').filter({ hasText: /^Coaching \(IL-1046\) from / }), 1)
   })
 })

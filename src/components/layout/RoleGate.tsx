@@ -37,7 +37,7 @@ export function NotAvailable({ reason }: { reason?: string }) {
         {/* Centered, so balanced at every width (PageHeader's left-aligned ledes stay text-pretty on a phone). */}
         <p className="mt-3 text-balance text-lg font-light text-ink">
           {reason && `${reason} `}
-          {user.roles.length > 1 ? 'Each role sees only what it needs. Choose another demo role at the top of the screen.' : 'Each account has one role, and each role sees only what it needs.'}
+          {user.roles.length > 1 ? 'Choose another demo role at the top of the screen.' : 'Each role sees only what it needs.'}
         </p>
         <ButtonLink to={user.home} className="mt-6">
           Go to your home screen

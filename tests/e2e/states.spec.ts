@@ -49,5 +49,6 @@ test('a stopped intervention on a team below the privacy minimum says why it has
   await page.goto('/interventions/IL-1055')
   await expect(page.getByText('No chart: below the privacy minimum', { exact: true })).toBeVisible()
   await expect(page.getByText(`${real.team.name} has fewer than 4 members, so its survey results and outcomes are excluded from every view and calculation, charts included.`, { exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Headline measures by quarter' })).toHaveCount(0)
+  // The chart's heading names what the team is compared with (IV-08, D193); none shows here.
+  await expect(page.getByRole('heading', { name: new RegExp(`^${real.team.name} vs `) })).toHaveCount(0)
 })

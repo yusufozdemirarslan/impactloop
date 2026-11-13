@@ -164,18 +164,20 @@ test('Correct and Stop show only while an intervention can still be corrected or
   await expect(page.getByRole('heading', { level: 2, name: 'Correct this intervention' })).toBeVisible()
 })
 
-test('the chart note tells the after quarters that arrived from those the result uses (home-5)', async ({ page }) => {
+test('the chart note tells the after quarters that arrived from those the result uses, when it uses fewer (home-5)', async ({ page }) => {
   await signIn(page, 'jordan')
-  for (const [id, note] of [
-    // Four arrived; Team GG's first after quarter was not reportable, so the final verdict uses three.
-    ['IL-0932', 'Shaded: after quarters (4 of 4); the result uses 3 of them.'],
-    ['IL-1042', 'Shaded: after quarters used (3 of 4).'],
-    // A stopped result uses none.
-    ['IL-1055', 'Shaded: after quarters (2 of 4).'],
-  ]) {
+  // Four arrived; Team GG's first after quarter was not reportable, so the final verdict uses three.
+  await page.goto('/interventions/IL-0932')
+  await opened(page, 'IL-0932')
+  await expect(page.getByText(new RegExp(`^(Baseline: |No baseline quarter).* ${escape('Shaded: after quarters (4 of 4); the result uses 3 of them.')}$`))).toBeVisible()
+  // A result using all three that arrived, and a stopped one, which uses none: the chart labels its shaded band After
+  // quarters, and the note adds nothing (D193).
+  const note = page.getByText(/^(Baseline: |No baseline quarter)/)
+  for (const id of ['IL-1042', 'IL-1055']) {
     await page.goto(`/interventions/${id}`)
     await opened(page, id)
-    await expect(page.getByText(new RegExp(`^(Baseline: |No baseline quarter).* ${escape(note)}$`))).toBeVisible()
+    await expect(note).toBeVisible()
+    await expect(note).not.toContainText('Shaded')
   }
 })
 
@@ -185,7 +187,7 @@ test('Show your work names the final verdict only on one; a result that can get 
   const showWork = async (id: string) => {
     await page.goto(`/interventions/${id}`)
     await opened(page, id)
-    await page.getByText('Data, method and rules behind this result').click()
+    await section(page, 'Show your work').locator('summary').click()
   }
   // Not reportable, descriptive only with unreliable dates, and stopped.
   for (const id of ['IL-1051', 'IL-1011', 'IL-1055']) {
@@ -236,7 +238,7 @@ test('the check-in history gives how many check-ins are recorded in all, beyond 
   expect(data.history).toHaveLength(40)
   expect(data.historyTotal).toBeGreaterThan(40)
   await page.goto('/check-ins')
-  await expect(page.getByText(`The 14 most recent of ${data.historyTotal}. Each intervention’s page lists all of its check-ins.`, { exact: true })).toBeVisible()
+  await expect(page.getByText(`The 6 most recent of ${data.historyTotal}. Each intervention’s page lists all of its check-ins.`, { exact: true })).toBeVisible()
 })
 
 test('Ask’s playbook block claims no team count when every type is hidden for the outcome (teams-2)', async ({ page }) => {
@@ -360,7 +362,7 @@ async function reopensAtStart(page: Page) {
   await storeAnswer('jordan', QUESTION)
   await signIn(page, 'jordan')
   await launcher(page).click()
-  await widget(page).getByRole('region', { name: 'Your conversations' }).getByRole('link', { name: `${QUESTION} 1 question`, exact: true }).first().click()
+  await widget(page).getByRole('region', { name: 'Your conversations' }).getByRole('link', { name: QUESTION, exact: true }).first().click()
   await expect(newest(page).getByText(QUESTION, { exact: true })).toBeVisible()
   await showsFromStart(page)
   // Closed with its button, then with Escape, and opened again each time from the launcher.
@@ -454,7 +456,7 @@ test.describe('Ask across a change of view (client-a-4)', () => {
       },
     )
     await launcher(page).click()
-    await widget(page).getByRole('region', { name: 'Your conversations' }).getByRole('link', { name: `${QUESTION} 1 question`, exact: true }).first().click()
+    await widget(page).getByRole('region', { name: 'Your conversations' }).getByRole('link', { name: QUESTION, exact: true }).first().click()
     await expect(widget(page).getByRole('region', { name: 'Conversation', exact: true }).locator('article')).toHaveCount(2)
     await showsFromStart(page)
   }

@@ -49,9 +49,11 @@ export default function LoginPage() {
       <EntryBar />
       <main className="flex flex-1 items-center justify-center px-6 py-16">
         <div className="w-full max-w-md">
-          <Wordmark />
+          {/* Back to the public landing page, which the server sends, as the landing header's own wordmark leads there (D193). */}
+          <a href="/" aria-label="ImpactLoop home" className="inline-flex no-underline hover:no-underline">
+            <Wordmark />
+          </a>
           <h1 className="mt-8 font-serif text-3xl leading-display sm:text-4xl">Sign in</h1>
-          <p className="mt-3 text-pretty text-lg font-light text-ink">Learn whether your team&rsquo;s engagement interventions made a difference, with the confidence and limits stated plainly.</p>
           <form onSubmit={submit} noValidate className="mt-8 space-y-5">
             <label className="block">
               <Eyebrow>Email</Eyebrow>
@@ -95,7 +97,7 @@ export default function LoginPage() {
               Sign in
             </Button>
           </form>
-          <p className="mt-6 text-sm leading-relaxed text-muted">ImpactLoop runs with one account that holds every role. No new accounts can be added.</p>
+          <p className="mt-6 text-sm leading-relaxed text-muted">One demo account holds every role.</p>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             The demo email and password are in <span className="font-semibold text-ink-soft">ACCOUNTS.md</span>, in the ImpactLoop project folder.
           </p>

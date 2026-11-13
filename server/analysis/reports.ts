@@ -121,10 +121,11 @@ export function dashboard(engine: Engine, teamIds: Set<string>, canCategorize = 
   })
   // One item for each reason an intervention needs attention, by the rule the Interventions tab uses too (UX-13).
   const notices = rows.flatMap((r) => attentionReasons(r).map((kind) => ({ kind, ...attentionItem(kind, r, canCategorize), interventionId: r.id })))
+  // Home's Recent interventions: verdicts first, then the newest starts; four rows, a quick look (D193), not the privacy minimum.
   const recent = rows
     .filter((r) => r.status !== 'Stopped' && ['verdict', 'descriptive', 'not-reportable'].includes(r.assessment.state))
     .sort((x, y) => Number(y.assessment.state === 'verdict') - Number(x.assessment.state === 'verdict') || y.startDate.localeCompare(x.startDate))
-    .slice(0, 6)
+    .slice(0, 4)
   return {
     latestQuarter: quarterById(engine.panel.quarterIds[engine.panel.quarterIds.length - 1])!.label,
     latestAnnualSurvey: quarterById(annual)!.label,

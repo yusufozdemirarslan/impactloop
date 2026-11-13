@@ -1,12 +1,12 @@
 // P4 phase 2: Ctrl+K (Cmd+K on a Mac) opens a bar that goes to a page by the same fixed rules as Loopy's Go links
 // (src/lib/commands.ts): no model call, nothing sent or stored, so it works while Ask is paused. For HR business partners
 // and managers; it offers only screens the role may open, teams in its scope and entries in its own list, and the pages
-// still check both. Nothing of it exists until the keys open it, so the navigation bar and every screen stay as they are.
+// still check both. Nothing of it exists until the keys or the header's Go to a page button (OPEN_BAR, D193) open it.
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { InterventionsDto } from '../../types'
 import { useApi } from '../../lib/api'
-import { BAR_KEY, BAR_TEXT, barEntry, barLinks } from '../../lib/commands'
+import { BAR_KEY, BAR_TEXT, barEntry, barLinks, OPEN_BAR } from '../../lib/commands'
 import { plural } from '../../lib/format'
 import { useAskWidget } from '../ask/AskWidget'
 import { FilterStatus } from '../ui/primitives'
@@ -25,13 +25,18 @@ export function CommandBar() {
   useEffect(() => {
     // While Loopy covers the page, its own links lead on, and the keys stay the browser's.
     if (!may || covering) return
+    const open = () => setOpenOn(key)
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || !isBarKey(e)) return
       e.preventDefault()
-      setOpenOn(key)
+      open()
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener(OPEN_BAR, open)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener(OPEN_BAR, open)
+    }
   }, [may, covering, key])
   return openOn === key ? <Bar onClosed={() => setOpenOn(null)} /> : null
 }

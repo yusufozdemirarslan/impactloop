@@ -118,7 +118,7 @@ test.describe('the landing page', () => {
     await expect(main.locator('figcaption')).toHaveCount(6)
     // What this release is, said where a visitor decides: under the hero's Sign in, on the price card and in the footer.
     await expect(main.getByText('All data in this release is synthetic, and there is no sign-up.')).toBeVisible()
-    await expect(page.locator('#pricing')).toContainText('Shown for reference: nothing is billed. There is no sign-up, trial or checkout: this release runs with one demo account, and no new accounts can be added.')
+    await expect(page.locator('#pricing')).toContainText('Shown for reference: nothing is billed. This release runs with one demo account.')
     const footer = page.getByRole('contentinfo')
     await expect(footer).toContainText(`© ${new Date().getFullYear()} ImpactLoop. All data in this release is synthetic`)
     await expect(footer).toContainText('ImpactLoop is not a Gallup product and is not endorsed by Gallup.')

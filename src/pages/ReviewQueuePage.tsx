@@ -13,7 +13,7 @@ import { useUrlChoice } from '../lib/urlState'
 import { wholeDates } from '../lib/wholeDates'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
-import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, RAIL_GRID, Select, tabPanelProps, Tabs, TEXT_ACTION, useFocusHandoff } from '../components/ui/primitives'
+import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, RAIL_GRID, ScrollRegion, Select, tabPanelProps, Tabs, TEXT_ACTION, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, ErrorState, Loadable, LoadingState } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -44,10 +44,10 @@ const CARD_STATUS: Record<NonNullable<ReviewItemDto['query']['proposal']>['statu
   undone: 'Undone',
   reset: 'Removed by Reset demo data',
 }
-const ACTION_TEXT: Record<Action, { title: string; hint: string; submit: string }> = {
-  confirm: { title: 'Confirm this answer', hint: 'The answer stays as it is, and the asker is notified.', submit: 'Confirm answer' },
-  correct: { title: 'Correct the explanation', hint: 'The new explanation must pass the answer check: only this answer’s figures and teams, and no causal wording.', submit: 'Save correction' },
-  retract: { title: 'Retract this answer', hint: 'The asker sees the answer as retracted and is notified.', submit: 'Retract answer' },
+const ACTION_TEXT: Record<Action, { hint: string; submit: string }> = {
+  confirm: { hint: 'The answer stays as it is, and the asker is notified.', submit: 'Confirm answer' },
+  correct: { hint: 'The new explanation must pass the answer check: only this answer’s figures and teams, and no causal wording.', submit: 'Save correction' },
+  retract: { hint: 'The asker sees the answer as retracted and is notified.', submit: 'Retract answer' },
 }
 /**
  * Each mode changes what every user sees, so the reviewer confirms it first, turning it on or off (R-16). Limiting
@@ -88,15 +88,8 @@ export default function ReviewQueuePage() {
   const loopy = useApi<ActionReviewDto>('/loopy-actions')
   return (
     <Container>
-      <PageHeader
-        eyebrow="Review queue · all units"
-        title="Keep answers accurate and safe"
-        description={
-          <>
-            Flagged, withheld and <span className="whitespace-nowrap">rule-based-only</span> answers, plus a random 1 in 10 of the others, are reviewed within three working days. Askers see the outcome in their notices.
-          </>
-        }
-      />
+      {/* No lede: the empty state says what the queue holds, and each answer its due date (RQ-1, D193). */}
+      <PageHeader eyebrow="Review queue · all units" title="Keep answers accurate and safe" />
       <Tabs
         label="Review sections"
         value={tab}
@@ -380,8 +373,7 @@ function ReviewForm({ item, action, onCancel, onSaved }: { item: ReviewItemDto; 
   return (
     // A form, so Enter in the note sends the review.
     <form onSubmit={submit} noValidate className="mt-4 border-t border-line pt-4">
-      <p className="text-sm font-semibold text-ink">{t.title}</p>
-      <p className="mt-0.5 text-sm leading-relaxed text-ink-soft">{t.hint}</p>
+      <p className="text-sm leading-relaxed text-ink-soft">{t.hint}</p>
       {correcting && (
         <>
           <label htmlFor={`${id}-text`} className="mt-3 block text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
@@ -453,13 +445,24 @@ function ReviewedItem({ item }: { item: ReviewItemDto }) {
 
 // ---------------------------------------------------------------- Loopy's cards as review signals (I4)
 
-/** Why a card may have been wrong, worded about Loopy's card, never about who saved or cancelled it. */
+/** What became of a card that may have been wrong (the section says why once, RQ-5), never who saved or cancelled it. */
 const signalText = (x: ActionReviewDto['signals'][number]) =>
   x.signal === 'told'
-    ? 'Cancelled and sent to reviewers: Loopy’s card may not have matched what was meant.'
+    ? 'Cancelled and sent to reviewers.'
     : x.signal === 'undone'
-      ? 'Saved, then undone the same day: Loopy’s card may not have matched what was meant.'
-      : `Its ${x.field?.toLowerCase()} field, which Loopy read from the words, was corrected after the save: Loopy’s card may have read it wrong.`
+      ? 'Saved, then undone the same day.'
+      : `Its ${x.field?.toLowerCase()} field, read from the words, was corrected after the save.`
+
+/** Loopy's cards by kind, a column for each count (RQ-7). */
+const COUNT_COLUMNS = [
+  ['made', 'Made'],
+  ['open', 'Open'],
+  ['saved', 'Saved'],
+  ['undone', 'Undone'],
+  ['cancelled', 'Cancelled'],
+  ['refused', 'Refused'],
+  ['expired', 'Expired'],
+] as const
 
 function LoopyActions({ data, reload }: { data: ActionReviewDto; reload: () => void }) {
   const toast = useToast()
@@ -477,34 +480,13 @@ function LoopyActions({ data, reload }: { data: ActionReviewDto; reload: () => v
     }
   }
   return (
+    // What needs a look leads; the counts follow it (RQ-5, D193).
     <div className="space-y-10">
-      <section aria-labelledby="loopy-counts">
-        <h2 id="loopy-counts" className="font-serif text-2xl">
-          Since the last reset or new quarter
-        </h2>
-        <p className="mt-1 max-w-xl text-pretty text-sm text-ink-soft">Loopy’s cards by kind. Counts only: no names, and no counts by person or team.</p>
-        {data.counts.length ? (
-          <dl className="mt-3 max-w-3xl">
-            {data.counts.map((c) => (
-              <div key={c.kind} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line py-2 text-sm">
-                <dt className="font-semibold text-ink">{ACTION_KIND_LABELS[c.kind]}</dt>
-                <dd className="tabular text-ink-soft">
-                  {c.made} made · {c.open} open · {c.saved} saved · {c.undone} undone · {c.cancelled} cancelled · {c.refused} refused · {c.expired} expired
-                </dd>
-              </div>
-            ))}
-          </dl>
-        ) : (
-          <EmptyState className="mt-3" title="No cards yet" text="Counts start with the first card Loopy makes." />
-        )}
-      </section>
       <section aria-labelledby="loopy-signals">
         <h2 id="loopy-signals" className="font-serif text-2xl">
           Needs a look
         </h2>
-        <p className="mt-1 max-w-xl text-pretty text-sm text-ink-soft">
-          A card cancelled and sent to reviewers, a card saved and then undone the same day, or a log whose field Loopy read from the words was corrected since. Check-in answers are counted, never listed.
-        </p>
+        <p className="mt-1 max-w-xl text-pretty text-sm text-ink-soft">Cards that may not have matched what was meant. Check-in answers are counted, never listed.</p>
         {data.signals.length ? (
           <ul className="mt-3 max-w-3xl divide-y divide-line border-y border-line">
             {data.signals.map((x) => (
@@ -520,7 +502,47 @@ function LoopyActions({ data, reload }: { data: ActionReviewDto; reload: () => v
             ))}
           </ul>
         ) : (
-          <EmptyState className="mt-3" title="Nothing needs a look" text="Cards that may have been wrong appear here." />
+          // No text: the intro above already says which cards show here (D193).
+          <EmptyState className="mt-3" title="Nothing needs a look" />
+        )}
+      </section>
+      <section aria-labelledby="loopy-counts">
+        <h2 id="loopy-counts" className="font-serif text-2xl">
+          Loopy’s cards since the last reset or new quarter
+        </h2>
+        {data.counts.length ? (
+          <ScrollRegion label="Loopy’s cards by kind" frame="mt-3 max-w-3xl">
+            <table className="w-full min-w-150 text-left text-sm">
+              <thead className="border-b border-ink text-xs text-ink">
+                <tr>
+                  <th scope="col" className="py-2.5 pr-4 font-semibold">
+                    Kind
+                  </th>
+                  {COUNT_COLUMNS.map(([key, label]) => (
+                    <th key={key} scope="col" className="py-2.5 pl-3 text-right font-semibold">
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {data.counts.map((c) => (
+                  <tr key={c.kind}>
+                    <th scope="row" className="py-2.5 pr-4 text-left font-semibold text-ink">
+                      {ACTION_KIND_LABELS[c.kind]}
+                    </th>
+                    {COUNT_COLUMNS.map(([key]) => (
+                      <td key={key} className="tabular py-2.5 pl-3 text-right text-ink-soft">
+                        {c[key]}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollRegion>
+        ) : (
+          <EmptyState className="mt-3" title="No cards yet" text="Counts start with the first card Loopy makes." />
         )}
       </section>
     </div>
@@ -578,13 +600,14 @@ function ModesCard({ only }: { only?: keyof Modes }) {
 
   return (
     <Card>
-      <CardHeader eyebrow="Reviewer modes" title="Corrections in effect" />
+      {/* One heading, FR-24's name; each switch says its effect in one line, and its confirmation in full (RQ-2, D193). */}
+      <CardHeader title="Reviewer modes" />
       <ul className="divide-y divide-line">
         {!only && (
           <>
             <ModeSwitch
               label="Limit answers to descriptions"
-              text="Answers show changes with likely ranges and no verdict label."
+              text="Answers show changes, no verdict labels."
               on={modes.limitToDescriptions}
               busy={busy === 'limitToDescriptions'}
               confirm={confirmFor('limitToDescriptions')}
@@ -594,7 +617,7 @@ function ModesCard({ only }: { only?: keyof Modes }) {
             />
             <ModeSwitch
               label="Pause verdicts"
-              text="Every screen and answer shows changes without verdict labels until you resume."
+              text="Every screen shows changes, no verdict labels."
               on={modes.pauseVerdicts}
               busy={busy === 'pauseVerdicts'}
               confirm={confirmFor('pauseVerdicts')}
@@ -606,7 +629,7 @@ function ModesCard({ only }: { only?: keyof Modes }) {
         )}
         <ModeSwitch
           label="Pause Loopy’s actions"
-          text="Loopy prepares and saves no changes until you resume; answers and every page keep working."
+          text="Loopy prepares and saves no changes."
           on={modes.pauseActions}
           busy={busy === 'pauseActions'}
           confirm={confirmFor('pauseActions')}
@@ -836,11 +859,13 @@ function Withdrawals() {
             ))}
           </ul>
         ) : (
-          <p className="mt-3 text-sm text-muted">No entries withdrawn.</p>
+          <p className="mt-0.5 text-sm text-muted">No entries withdrawn.</p>
         )}
         {adding ? (
           // A form, so Enter in the reason withdraws the entry.
           <form ref={form} onSubmit={withdraw} noValidate className="mt-3 space-y-3 border-t border-line pt-3">
+            {/* What a withdrawal does, shown once the reviewer acts (RQ-3, D193). */}
+            <p className="text-sm leading-relaxed text-ink-soft">Hides one intervention type for one function from the playbook and its answers.</p>
             <Select label="Intervention type" value={pickedType} onChange={setType} options={types.map((t) => ({ value: t, label: t }))} autoFocus />
             <Select label="Function" value={pickedFn} onChange={setFn} options={functions.map((f) => ({ value: f, label: f }))} />
             <div>
@@ -879,8 +904,7 @@ function Withdrawals() {
 
   return (
     <div>
-      <p className="text-sm font-semibold text-ink">Withdraw a playbook entry</p>
-      <p className="mt-0.5 text-sm leading-relaxed text-ink-soft">Hides one intervention type for one function from the playbook and its answers.</p>
+      <p className="text-sm font-semibold text-ink">Withdrawn playbook entries</p>
       {body}
     </div>
   )
@@ -903,16 +927,14 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
   if (!risks.length) return <EmptyState title="The risk register is empty" text="It is seeded from the risk table in the product requirements when ImpactLoop is set up. Ask an administrator to run the setup again." />
   return (
     <Card>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-270 text-left text-sm">
+      {/* The edge fade is off while a risk's edit row is open, so it never crosses the pinned form. */}
+      <ScrollRegion label="Risk register table" fade={editing === null}>
+        <table className="w-full min-w-180 text-left text-sm">
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
               <th className="px-6 py-3 font-semibold">Risk</th>
-              <th className="whitespace-nowrap px-3 py-3 font-semibold">Who could be harmed</th>
               <th className="px-3 py-3 font-semibold">Likelihood</th>
               <th className="px-3 py-3 font-semibold">Harm</th>
-              <th className="px-3 py-3 font-semibold">Warning signal</th>
-              <th className="px-3 py-3 font-semibold">Correction</th>
               <th className="px-3 py-3 font-semibold">Owner</th>
               <th className="px-6 py-3 font-semibold">Status · review</th>
             </tr>
@@ -926,6 +948,26 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
                     <span className="mt-0.5 block text-balance text-muted">
                       <span translate="no">{r.id}</span> · last correction test {formatShortDate(r.lastTest)}
                     </span>
+                    {/* The FR-24 fields the editor never changes, one tap away, so the table is narrower on a phone (RQ-4, D193). */}
+                    <details className="group mt-1">
+                      <InlineSummary>
+                        Details<span className="sr-only"> for {r.id}</span>
+                      </InlineSummary>
+                      <dl className="mt-1 max-w-md space-y-1.5 text-ink-soft">
+                        <div>
+                          <dt className="text-xs font-semibold text-muted">Who could be harmed</dt>
+                          <dd>{r.harmed}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs font-semibold text-muted">Warning signal</dt>
+                          <dd>{r.signal}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs font-semibold text-muted">Correction</dt>
+                          <dd>{r.correction}</dd>
+                        </div>
+                      </dl>
+                    </details>
                     {editing !== r.id && (
                       <button
                         ref={(el) => {
@@ -941,11 +983,8 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
                       </button>
                     )}
                   </td>
-                  <td className="px-3 py-3 text-ink-soft">{r.harmed}</td>
                   <td className={cx('px-3 py-3 font-semibold', LEVEL_STYLE[r.likelihood])}>{r.likelihood}</td>
                   <td className={cx('px-3 py-3 font-semibold', LEVEL_STYLE[r.harm])}>{r.harm}</td>
-                  <td className="px-3 py-3 text-ink-soft">{r.signal}</td>
-                  <td className="px-3 py-3 text-ink-soft">{r.correction}</td>
                   <td className="px-3 py-3 text-ink-soft">{r.owner}</td>
                   <td className="whitespace-nowrap px-6 py-3 text-ink-soft">
                     {r.status}
@@ -954,7 +993,7 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
                 </tr>
                 {editing === r.id && (
                   <tr className="bg-brand-tint">
-                    <td colSpan={8}>
+                    <td colSpan={5}>
                       <RiskForm
                         risk={r}
                         onCancel={() => setEditing(null)}
@@ -970,7 +1009,7 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </Card>
   )
 }

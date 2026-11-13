@@ -87,13 +87,14 @@ test.describe('phone width', () => {
     await serveDraftSummary(page)
     await signIn(page, 'jordan')
 
-    // Interventions: the Current result column is for wider screens; on a phone each result sits under its intervention.
+    // Interventions: the Current result column is for wider screens; on a phone each result sits under its intervention,
+    // led by its verdict chip (the tier shows on the verdict page, D193).
     await page.goto('/interventions')
     await expect(page.locator('main tbody tr').first()).toBeVisible()
     await expect(page.getByRole('columnheader', { name: 'Current result' })).toHaveCount(0)
-    const tiers = page.locator('main tbody tr').getByText(/^Tier \d/).filter({ visible: true })
-    expect(await tiers.count()).toBe(await page.locator('main tbody tr').count())
-    for (const tier of (await tiers.all()).slice(0, 5)) await across(tier, 'a result is on screen')
+    const results = page.locator('main tbody tr span.rounded-sm').filter({ visible: true })
+    expect(await results.count()).toBe(await page.locator('main tbody tr').count())
+    for (const result of (await results.all()).slice(0, 5)) await across(result, 'a result is on screen')
 
     // Leadership summary: Recommendation is pinned to the right edge, wherever the table is scrolled.
     await page.goto('/summary')
@@ -173,8 +174,9 @@ test.describe('phone width', () => {
       await expect(page.getByRole('columnheader', { name: 'Current result' })).toHaveCount(0)
       const spill = await table.evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth)
       expect(spill, `at ${width} px the table is wider than its box`).toBeLessThanOrEqual(1)
-      const tiers = table.locator('tbody tr').getByText(/^Tier \d/).filter({ visible: true })
-      expect(await tiers.count()).toBe(await table.locator('tbody tr').count())
+      // Each result's verdict chip, under its intervention.
+      const results = table.locator('tbody tr span.rounded-sm').filter({ visible: true })
+      expect(await results.count()).toBe(await table.locator('tbody tr').count())
     }
   })
 
@@ -189,7 +191,8 @@ test.describe('phone width', () => {
   })
 
   test('the main navigation reaches every screen, and the synthetic label stays readable', async ({ page }) => {
-    // The HR business partner has the longest navigation (six items: Ask is the Ask widget, D165).
+    // The HR business partner has the most screens, in five items (Reports opens Playbook and Leadership summary, D193; Ask
+    // is the Ask widget, D165).
     await signIn(page, 'jordan')
     await page.goto('/summary')
     const nav = page.getByRole('navigation', { name: 'Main' })
@@ -198,8 +201,12 @@ test.describe('phone width', () => {
     expect(row.width, 'the navigation spans the screen').toBeGreaterThanOrEqual(388)
     expect(row.height, 'the navigation row has room for its links').toBeGreaterThanOrEqual(40)
     // The current screen's item starts fully in view, even at the end of a row that scrolls sideways.
-    await expect(nav.getByRole('link', { name: 'Leadership summary', exact: true })).toBeInViewport({ ratio: 1 })
-    for (const name of ['Home', 'Interventions', 'Check-ins', 'Team results', 'Playbook']) await expect(nav.getByRole('link', { name, exact: true })).toBeAttached()
+    const reports = nav.getByRole('link', { name: 'Reports', exact: true })
+    await expect(reports).toHaveAttribute('aria-current', 'page')
+    await expect(reports).toBeInViewport({ ratio: 1 })
+    for (const name of ['Home', 'Interventions', 'Check-ins', 'Team results']) await expect(nav.getByRole('link', { name, exact: true })).toBeAttached()
+    // Reports' own navigation reaches its two screens.
+    for (const name of ['Playbook', 'Leadership summary']) await expect(page.getByRole('navigation', { name: 'Reports' }).getByRole('link', { name, exact: true })).toBeAttached()
     // A reader scrolls the row back to its first items with a swipe or the wheel, not from a script.
     await nav.hover()
     await page.mouse.wheel(-2000, 0)
@@ -216,6 +223,34 @@ test('Ask keeps the suggested questions beside the conversation on a computer', 
   const suggestions = (await page.getByRole('region', { name: 'Suggested questions' }).boundingBox())!
   const conversation = (await page.getByRole('region', { name: 'Conversation', exact: true }).boundingBox())!
   expect(suggestions.x + suggestions.width, 'the suggestions sit left of the conversation').toBeLessThanOrEqual(conversation.x)
+})
+
+test('Reports joins Playbook and Leadership summary only for a role that opens both (D193)', async ({ page }) => {
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  const tabs = page.getByRole('navigation', { name: 'Reports' })
+  // The HR business partner: one Reports item, current on both screens, which its own links switch between.
+  await signIn(page, 'jordan')
+  await page.goto('/playbook')
+  const reports = nav.getByRole('link', { name: 'Reports', exact: true })
+  await expect(reports).toHaveAttribute('aria-current', 'page')
+  await expect(nav.getByRole('link', { name: 'Leadership summary', exact: true })).toHaveCount(0)
+  await tabs.getByRole('link', { name: 'Leadership summary', exact: true }).click()
+  await expect(page).toHaveURL(/\/summary$/)
+  await expect(tabs.getByRole('link', { name: 'Leadership summary', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(reports).toHaveAttribute('aria-current', 'page')
+  // A role that opens only one of them keeps that screen's own item, with no Reports links.
+  for (const [who, path, name] of [
+    ['sam', '/playbook', 'Playbook'],
+    ['morgan', '/playbook', 'Playbook'],
+    ['avery', '/summary', 'Leadership summary'],
+  ] as const) {
+    await signOut(page)
+    await signIn(page, who)
+    await page.goto(path)
+    await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(nav.getByRole('link', { name: 'Reports', exact: true })).toHaveCount(0)
+    await expect(tabs).toHaveCount(0)
+  }
 })
 
 test.describe('narrow phone width', () => {

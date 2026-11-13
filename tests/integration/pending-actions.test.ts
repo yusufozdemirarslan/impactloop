@@ -892,7 +892,7 @@ describe('what the card shows (F18, F6)', () => {
       const preview = a.preview as { question: string; form: string; notes: string[] }
       expect(preview.question).toBe('Record this check-in?')
       expect(preview.form).toBe(`/check-ins?intervention=${row!.intervention.id}`)
-      expect(preview.notes).toEqual(lateIfNow ? ['Recorded now, it counts and is marked late: it is more than 7 days past due.'] : [])
+      expect(preview.notes).toEqual(lateIfNow ? ['Counts, but marked late: more than 7 days past due.'] : [])
       await cancel(me, a.id)
     }
   })

@@ -185,7 +185,7 @@ test.describe('E2: the review meeting', () => {
 })
 
 test.describe('E3 and E5: the evidence calendar and the notes for the team', () => {
-  test('the Log preview says the calendar with no extra tap; once saved, a plan note to copy, and the brief’s progress note', async ({ page, browserName }) => {
+  test('the Log preview says the calendar behind Why this date; once saved, a plan note to copy, and the brief’s progress note', async ({ page, browserName }) => {
     await signIn(page, 'sam')
     const model = countModelCalls(page)
     if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
@@ -203,6 +203,8 @@ test.describe('E3 and E5: the evidence calendar and the notes for the team', () 
     const calendar = (await (await page.request.post('/api/interventions/preview', { data: { startDate: start, focusItem: 'Q06', outcome: 'csat', teamIds: ['G'] } })).json()) as PreviewDto
     for (const size of SIZES) {
       await page.setViewportSize(size)
+      // Each layout has its own closed Why this date: by Save on a phone, in the side card on a computer (D193).
+      await page.getByText('Why this date', { exact: true }).filter({ visible: true }).click()
       for (const line of calendar.calendar) await expect(page.getByText(line, { exact: true }).filter({ visible: true })).toBeVisible()
     }
     await page.setViewportSize(SIZES[0])

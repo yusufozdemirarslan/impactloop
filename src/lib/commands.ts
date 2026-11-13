@@ -3,7 +3,7 @@
 // while Ask is paused. The whole text must match: a question, "show", a measure or anything else goes to Ask as before.
 // Teams come from the role's own list (/api/meta) with an exact match, Team C apart from Team CC; entries from the role's
 // own list (/api/interventions); screens from the role's own; the pages still check scope.
-import { canOpen, HOME_PATH, SCREEN_NAMES, type Screen } from '../../shared/access'
+import { canOpen, HOME_PATH, REPORTS_NAME, SCREEN_NAMES, type Screen } from '../../shared/access'
 import type { Role } from '../../shared/domain'
 
 export interface GoLink {
@@ -13,6 +13,8 @@ export interface GoLink {
 
 /** The command bar's keys (P4 phase 2): Cmd+K on a Mac, iPhone or iPad, where Ctrl+K deletes to a line's end in a text field; Ctrl+K elsewhere. */
 export const BAR_KEY = typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.platform) ? 'Cmd+K' : 'Ctrl+K'
+/** The window event the header's Go to a page button sends, which opens the bar as the keys do (D193). */
+export const OPEN_BAR = 'impactloop:open-bar'
 
 /** New copy (P4). */
 export const GO_TEXT = {
@@ -33,7 +35,7 @@ export const BAR_TEXT = {
 
 const PATHS: Partial<Record<Screen, string>> = { home: HOME_PATH, interventions: '/interventions', log: '/log', checkins: '/check-ins', teams: '/teams', playbook: '/playbook', summary: '/summary', review: '/review', dataguide: '/data-guide', library: '/library', menu: '/menu', admin: '/admin' }
 /** Other names a screen goes by, beside its own. */
-const ALIASES: Partial<Record<Screen, string[]>> = { checkins: ['check ins', 'checkins'], log: ['log form'], teams: ['teams'], summary: ['summary'], admin: ['admin'] }
+const ALIASES: Partial<Record<Screen, string[]>> = { checkins: ['check ins', 'checkins'], log: ['log form'], teams: ['teams'], playbook: [REPORTS_NAME.toLowerCase()], summary: ['summary'], admin: ['admin'] }
 const VERB = '(?:please\\s+)?(?:open|go\\s+to|take\\s+me\\s+to)\\s+(?:the\\s+)?'
 const tidy = (text: string) => text.trim().replace(/[.!]+$/, '').replace(/\s+/g, ' ')
 const ENTRY = new RegExp(`^${VERB}(IL-\\d{4,})$`, 'i')

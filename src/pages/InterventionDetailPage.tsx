@@ -4,7 +4,6 @@ import { ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleMinus, Circ
 import { LOCK_DAYS, MAX_FUTURE_START_DAYS, MAX_PAST_START_DAYS, OTHER_NAME_PATTERN, OWNERS, PRIVACY_MIN, measureName, type InterventionDetailDto, type ShownAssessment, type ShownIntervention } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
 import { formatDate, formatShortDate, plural, resultLine } from '../lib/format'
-import { logLink, type LogLinkState } from '../lib/logLink'
 import { useWide } from '../lib/media'
 import { useTrack } from '../lib/metrics'
 import { useUnsavedChanges } from '../lib/unsaved'
@@ -13,7 +12,7 @@ import { wholeDates } from '../lib/wholeDates'
 import { MOVED_TEXT } from '../../shared/briefing'
 import type { PanelState } from '../../shared/api'
 import { correctionWarnings } from '../../shared/corrections'
-import { correctable as canCorrect, stoppable as canStop } from '../../shared/links'
+import { correctable as canCorrect, nextStepLinks, stoppable as canStop } from '../../shared/links'
 import { addDays, daysBetween, isIsoDate } from '../../shared/dates'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
@@ -59,10 +58,9 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
   const { user, meta } = useAuth()
   const iv = d.intervention
   const a = iv.assessment
-  // The rules' "Expand to similar teams, or continue" can be acted on here (R-12): the same type, focus item and outcome,
-  // with no team chosen, since similar teams stay unnamed (FR-06). expansionQualifies is false while verdicts are paused.
+  // The expansion link logs the same type, focus item and outcome with no team chosen, since similar teams stay unnamed
+  // (R-12, FR-06): only an active menu option, or Other, can be logged again.
   const loggable = iv.type === 'Other' || meta.menu.some((m) => m.type === iv.type && m.status === 'Active')
-  const expand = a.expansionQualifies && loggable && user.screens.includes('log') && meta.teams.length > 1
   const [panel, setPanel] = useState<'correct' | 'stop' | null>(null)
   // Check-ins end at a stop or when the fourth after quarter arrives (FR-03, D22), and the server then refuses a stop
   // (home-4). A correction is offered while check-ins are open, and while one can still change what is assessed: within
@@ -127,19 +125,28 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
   // Each part is built once, and the layout for the screen's width places it (A11Y-08). Crossing 1024 px, as when a tablet
   // turns, draws the parts afresh, with their sections closed.
   const wide = useWide()
-  // Not reportable: the privacy panel states the reason, so the card does not repeat it (as on Ask).
-  const verdict = <VerdictCard ref={result} a={a.state === 'not-reportable' ? { ...a, missing: [] } : a} source="rule-based" />
+  // Not reportable: the privacy panel states the reason, so the card repeats it neither in its explanation nor under What
+  // is missing. Every explanation here is the rules' own, so the card has no source line (D193).
+  const verdict = <VerdictCard ref={result} a={a.state === 'not-reportable' ? { ...a, missing: [], explanation: '' } : a} source={null} />
   const chart = <HeadlineChart d={d} />
+  // The step's own links, by the rule Loopy's cards and the briefing use (A2, D193); Stop intervention sits by the title.
+  const links = nextStepLinks(
+    a,
+    { id: iv.id, type: iv.type, otherName: iv.otherName, focusItem: iv.focusItem, outcome: iv.outcome, teamFunction: d.team.function, open: stoppable },
+    { role: user.role, canLog: user.screens.includes('log') && loggable, teams: meta.teams.length },
+  ).filter((l) => l.kind !== 'stop' && (l.kind !== 'checkins' || user.screens.includes('checkins')))
   const nextStep = (
     <NextStepCard
       a={a}
       action={
-        expand ? (
-          // An "Other" entry's short name goes in router state, out of the address (UX-23). With two teams, the
-          // intervention's own and one more, there is one other team to log it for.
-          <TextLink to={logLink({ type: iv.type, focus: iv.focusItem, outcome: iv.outcome })} state={iv.otherName ? ({ name: iv.otherName } satisfies LogLinkState) : undefined} className="text-balance">
-            {meta.teams.length === 2 ? 'Log the same intervention for another team' : 'Log the same intervention for more teams'}
-          </TextLink>
+        links.length ? (
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            {links.map((l) => (
+              <TextLink key={l.kind} to={l.to} state={l.state} className="text-balance">
+                {l.text}
+              </TextLink>
+            ))}
+          </div>
         ) : d.stopUndo ? (
           <UndoStop iv={iv} team={d.team.name} note={d.stopUndo} onDone={reload} />
         ) : undefined
@@ -152,15 +159,15 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
   // The collapsed sections, in two ruled lists: the main column's, under the chart, and the side column's.
   const work = (
     <>
-      <Disclosure eyebrow="Show your work" title="Data, method and rules behind this result">
+      <Disclosure title="Show your work">
         <ShowYourWork a={a} />
       </Disclosure>
-      <Disclosure eyebrow="Change history" title={d.history.length ? `${plural(d.history.length, 'change')} since logging` : 'No changes since logging'}>
+      <Disclosure title="Change history" meta={d.history.length ? plural(d.history.length, 'change') : 'None'}>
         <HistoryList history={d.history} />
       </Disclosure>
       {/* E4: the results this entry showed before each quarter add, kept as history (PRD Section 7, Updates). */}
       {d.earlierResults.length > 0 && (
-        <Disclosure ref={earlier} id="earlier-results" eyebrow="Earlier results" title={plural(d.earlierResults.length, 'earlier result')}>
+        <Disclosure ref={earlier} id="earlier-results" title="Earlier results" meta={d.earlierResults.length}>
           <ul className="space-y-4 text-sm leading-snug">
             {d.earlierResults.map((e) => (
               <li key={e.quarterId}>
@@ -177,16 +184,16 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
   )
   const side = (
     <>
-      <Disclosure eyebrow="Completion check-ins" title={checkInSummary(d)} flush>
+      <Disclosure title="Completion check-ins" meta={checkInSummary(d)} flush>
         <CheckInList d={d} />
       </Disclosure>
       {a.caveats.length > 0 && (
-        <Disclosure eyebrow="Caveats" title={`${plural(a.caveats.length, 'limit')} to keep in mind`}>
+        <Disclosure title="Caveats" meta={a.caveats.length}>
           <CaveatsList a={a} />
         </Disclosure>
       )}
       {d.discussion && (
-        <Disclosure eyebrow="Discussion questions" title={<>For the team review on <span translate="no">{d.discussion.item.id}</span> {d.discussion.item.name}</>}>
+        <Disclosure title="Discussion questions" meta={<span translate="no">{d.discussion.item.id}</span>}>
           <DiscussionQuestions discussion={d.discussion} reviewQuestions={meta.reviewQuestions} notice={meta.gallupNotice} />
         </Disclosure>
       )}
@@ -281,8 +288,9 @@ function DetailsCard({ d }: { d: InterventionDetailDto }) {
   const iv = d.intervention
   const loggedAfter = daysBetween(iv.startDate, iv.loggedDate)
   return (
-    // Open, not boxed: a serif title over its key-value grid, between the callout and the ruled list.
-    <Card className="!border-0 px-6 py-0">
+    // Open, not boxed: a serif title over its key-value grid, between the callout and the ruled list. On phones it starts
+    // at the page's gutter, as the open chart above it does (D193).
+    <Card className="!border-0 px-6 py-0 max-sm:px-0">
       <h2 className="mb-4 font-serif text-xl font-semibold leading-tight text-ink">Intervention details</h2>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-4 md:max-lg:grid-cols-3">
         {/* The link takes 2 px of padding, as a TextLink does, so its target is at least 24 px tall (E2E-14); the negative
@@ -310,19 +318,20 @@ function DetailsCard({ d }: { d: InterventionDetailDto }) {
 }
 
 /**
- * A collapsed row for secondary detail; the rows of a group share Gallup-style rules instead of boxes. Its short label is
- * also a heading for screen readers, outside the summary, whose content is read as one button, so heading navigation
- * finds the section (A11Y-05).
+ * A collapsed row for secondary detail; the rows of a group share Gallup-style rules instead of boxes. One line: its title,
+ * then a short muted meta such as a count (D193). The title is also a heading for screen readers, outside the summary,
+ * whose content is read as one button, so heading navigation finds the section (A11Y-05).
  */
-function Disclosure({ eyebrow, title, children, flush = false, id, ref }: { eyebrow: string; title: ReactNode; children: ReactNode; flush?: boolean; id?: string; ref?: Ref<HTMLDetailsElement> }) {
+function Disclosure({ title, meta, children, flush = false, id, ref }: { title: string; meta?: ReactNode; children: ReactNode; flush?: boolean; id?: string; ref?: Ref<HTMLDetailsElement> }) {
   return (
     <>
-      <h2 className="sr-only">{eyebrow}</h2>
+      <h2 className="sr-only">{title}</h2>
       <details ref={ref} id={id} className="group bg-canvas">
         <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-6 py-4 transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
-          <span className="min-w-0">
-            <span className="block text-xs font-semibold text-muted">{eyebrow}</span>
-            <span className="mt-1 block text-balance font-serif text-xl font-semibold leading-tight text-ink">{title}</span>
+          {/* The space keeps the title and meta apart in the summary's text; between flex items it takes no room. */}
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="font-serif text-lg font-semibold leading-tight text-ink">{title}</span>{' '}
+            {meta !== undefined && <span className="text-sm text-muted">{meta}</span>}
           </span>
           <ChevronDown className="h-4 w-4 shrink-0 self-center text-muted transition-transform group-open:rotate-180" aria-hidden />
         </summary>
@@ -351,10 +360,11 @@ function HeadlineChart({ d }: { d: InterventionDetailDto }) {
       />
     )
   return (
-    <Card>
-      <CardHeader eyebrow={chart.hasComparison ? 'Team vs similar teams' : 'Team vs its own baseline'} title="Headline measures by quarter" className={cx(d.charts.length > 1 && '!border-b-0')} />
+    // On open white, as on Ask, under one title that says what is compared; the figure's caption names the measure (D193).
+    <Card className="border-0">
+      <CardHeader title={`${d.team.name} vs ${chart.hasComparison ? 'similar teams' : 'its own baseline'}`} className={cx('max-sm:px-0', d.charts.length > 1 && '!border-b-0')} />
       {d.charts.length > 1 && (
-        <div className="px-6 pt-4">
+        <div className="px-6 pt-4 max-sm:px-0">
           <Tabs
             label="Headline measure"
             value={chart.measure as string}
@@ -364,7 +374,7 @@ function HeadlineChart({ d }: { d: InterventionDetailDto }) {
           />
         </div>
       )}
-      <div {...tabPanelProps(panelId, chart.measure as string, d.charts.length > 1)} className="px-6 py-5">
+      <div {...tabPanelProps(panelId, chart.measure as string, d.charts.length > 1)} className="px-6 py-5 max-sm:px-0">
         <BeforeAfterChart chart={chart} teamLabel={d.team.name} />
         <p className="mt-3 max-w-md text-pretty text-xs leading-relaxed text-muted">{chartNote(a, chart.hasComparison)}</p>
       </div>
@@ -378,26 +388,20 @@ function chartNote(a: ShownAssessment, hasComparison: boolean) {
       ? `Baseline: ${a.plan.baseline.length} quarters before the start${a.plan.skipped.length ? ', with the quarter in between skipped' : ''}.`
       : 'No baseline quarter before the start.',
   ]
-  if (hasComparison && a.comparison) parts.push(`Dashed line: ${a.comparison.description}, shown as one combined average.`)
-  // The shaded quarters are those that arrived: the result uses only those reportable for its measures, and a stopped one
-  // uses none (home-5). Both headline lines use the same quarters.
+  // The key already says the line is dashed and one combined average (D193).
+  if (hasComparison && a.comparison) parts.push(`Similar teams: ${a.comparison.description}.`)
+  // The shaded after quarters are those that arrived, as the key names them; the note says how many the result uses only
+  // when that is fewer: those reportable for its measures (home-5, D193). Both headline lines use the same quarters.
   const arrived = a.plan.after.length
   const used = a.lines[0]?.quartersUsed
-  parts.push(
-    !arrived
-      ? 'No after quarter has arrived yet.'
-      : used === undefined
-        ? `Shaded: after quarters (${arrived} of 4).`
-        : used === arrived
-          ? `Shaded: after quarters used (${arrived} of 4).`
-          : `Shaded: after quarters (${arrived} of 4); the result uses ${used} of them.`,
-  )
+  if (!arrived) parts.push('No after quarter has arrived yet.')
+  else if (used !== undefined && used < arrived) parts.push(`Shaded: after quarters (${arrived} of 4); the result uses ${used} of them.`)
   return parts.join(' ')
 }
 
 /**
  * Results below the privacy minimum show no numbers or charts. The panel states the privacy reason once; the verdict card
- * leaves it out, as on Ask. It says check-ins can still be recorded only while they can be: they end at a stop or as the
+ * leaves it out (D193). It says check-ins can still be recorded only while they can be: they end at a stop or as the
  * fourth after quarter arrives, as the check-in list beside it says (client-a-1).
  */
 function NotReportable({ a, teamName, checkInsOpen }: { a: ShownAssessment; teamName: string; checkInsOpen: boolean }) {
@@ -425,7 +429,7 @@ function checkInSummary(d: InterventionDetailDto): ReactNode {
   if (!d.intervention.checkInsOpen) return `${recorded} recorded, check-ins ended`
   const next = d.checkIns.find((c) => !c.recordedDate && !c.overdue)
   const overdue = d.checkIns.filter((c) => c.overdue).length
-  // The title breaks before the date, never inside it (narrow phones split "Nov 2," from "2026").
+  // The summary line breaks before the date, never inside it or its overdue note (narrow phones split "Nov 2," from "2026").
   return (
     <>
       {recorded} recorded
@@ -434,7 +438,7 @@ function checkInSummary(d: InterventionDetailDto): ReactNode {
           , next due <span className="whitespace-nowrap">{formatShortDate(next.dueDate)}</span>
         </>
       )}
-      {overdue > 0 && <span className="text-caution">{` · ${overdue} overdue`}</span>}
+      {overdue > 0 && <span className="whitespace-nowrap text-caution">{` · ${overdue} overdue`}</span>}
     </>
   )
 }

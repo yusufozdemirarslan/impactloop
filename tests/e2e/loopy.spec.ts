@@ -88,14 +88,12 @@ async function failDeletes(page: Page, id: string, error: string) {
   return () => page.unroute(failing)
 }
 
-test('the assistant is Loopy: the launcher, the window, its greeting and Home’s Ask band say so; the screen is still Ask (D170)', async ({ page }) => {
+test('the assistant is Loopy: the launcher, the window, its greeting and Home’s Ask button say so; the screen is still Ask (D170)', async ({ page }) => {
   await signIn(page, 'jordan')
   await expect(launcher(page)).toHaveAccessibleName('Open Loopy')
   await expect(launcher(page)).toHaveAttribute('title', 'Open Loopy')
-  // Home's band names Loopy; its title and its link stay as they were.
-  const band = page.getByRole('region', { name: 'Ask Loopy', exact: true })
-  await expect(band.getByRole('heading', { level: 2, name: 'Did your last intervention make a difference?', exact: true })).toBeVisible()
-  await expect(band.getByRole('link', { name: 'Ask a question' })).toHaveAttribute('href', '/ask')
+  // Home's button by the title, in place of its Ask band (D193), names Loopy and opens Ask.
+  await expect(page.locator('main').getByRole('link', { name: 'Ask Loopy', exact: true })).toHaveAttribute('href', '/ask')
   // The window's bar names it, and so the dialog; the greeting introduces it.
   await launcher(page).click()
   await expect(widget(page)).toBeVisible()

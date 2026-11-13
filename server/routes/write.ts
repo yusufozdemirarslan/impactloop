@@ -664,7 +664,7 @@ export async function recordCheckIn(s: Services, user: AuthUser, id: number, inp
   const raw = engine.interventions.get(c.interventionId)
   if (raw && engine.endDate(raw) <= st.currentDate) return refuse(409, 'Check-ins ended with the final verdict.')
   if (c.dueDate > addDays(st.currentDate, 14)) return refuse(400, 'This check-in is not due yet.')
-  if (opts.dryRun) return planned({ recordedDate: c.recordedDate, response: c.response, recordedById: c.recordedById }, { recordedDate: st.currentDate, response, recordedById: user.id }, { target: `check-in:${id}`, teams: [c.intervention.teamId], title: `Check-in ${c.number} for ${c.interventionId} on ${c.intervention.team.name}`, form: `/check-ins?intervention=${c.interventionId}`, notes: isLate(c.dueDate, st.currentDate, true) ? [`Recorded now, it counts and is marked late: it is more than ${LATE_DAYS} days past due.`] : [] })
+  if (opts.dryRun) return planned({ recordedDate: c.recordedDate, response: c.response, recordedById: c.recordedById }, { recordedDate: st.currentDate, response, recordedById: user.id }, { target: `check-in:${id}`, teams: [c.intervention.teamId], title: `Check-in ${c.number} for ${c.interventionId} on ${c.intervention.team.name}`, form: `/check-ins?intervention=${c.interventionId}`, notes: isLate(c.dueDate, st.currentDate, true) ? [`Counts, but marked late: more than ${LATE_DAYS} days past due.`] : [] })
   // Only while the check-in is still open, so of two answers sent at once (two tabs, a resent request) one is recorded.
   const open = { OR: [{ recordedDate: null }, { recordedDate: { gt: st.currentDate } }] }
   const recorded = await s.db.$transaction(async (tx) => {

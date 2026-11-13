@@ -1,7 +1,8 @@
 // S10 in the browser: a request dictated on a phone (J1), links from another site that open Loopy's logging mode or the
-// Log form (J2), the follow-ups under the newest answer (N3 b) and the one-time "New in Loopy" note (N3 c). On the server
-// with an invalid AI key, and Ask's route answered here, so nothing can reach a working model: every card comes from the
-// fixed rules (N1). Every new state passes axe at a computer's and a phone's width, with no exceptions.
+// Log form (J2), the follow-ups under the newest answer (N3 b) and What I can do's audit-log sentence, the one fact of the
+// retired one-time "New in Loopy" note (N3 c, D193) not said elsewhere. On the server with an invalid AI key, and Ask's
+// route answered here, so nothing can reach a working model: every card comes from the fixed rules (N1). Every new state
+// passes axe at a computer's and a phone's width, with no exceptions.
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import type { MetaDto } from '../../shared/api'
@@ -20,9 +21,10 @@ const PHONE = SIZES[1]
 const widget = (page: Page) => page.getByRole('dialog', { name: 'Loopy', exact: true })
 const box = (page: Page) => widget(page).getByLabel('Your description', { exact: true })
 const cardOf = (page: Page) => widget(page).getByRole('group', { name: 'Log this intervention?', exact: true })
-const DICTATE = 'Your keyboard’s microphone can type this for you. Check the words and leave out names before you send.'
-const NEW_IN_LOOPY =
-  'New in Loopy. What you describe for logging is never stored, and each change you confirm goes in the audit log, as a Save on a page does. I cannot see names or individual answers, and I never rank teams or evaluate managers.'
+const DICTATE = 'Your keyboard’s microphone can type this. Leave out names.'
+/** What I can do, for a people manager: its last sentence came from the retired "New in Loopy" note (ask-01, D193). */
+const CAN_DO =
+  'I can tell you whether a meaningful improvement followed an intervention, how complete it was, and what has worked for similar teams. For your teams I can also record check-ins and prepare log entries for you to check. Nothing changes until you confirm. Each change you confirm goes in the audit log.'
 /** "November 20, 2026": a full date, as a link should carry, since "next Monday" moves by the time it is opened. */
 const fullDate = (date: string) => formatLongDate(date).replace(/^\w+, /, '')
 
@@ -235,28 +237,13 @@ test('a follow-up tapped while Loopy is docked beside the Log form still goes to
   }
 })
 
-test('“New in Loopy” says once in this browser what changed and what Loopy cannot do, after the suggestions; the next page load has none (N3 c)', async ({ page }) => {
+test('What I can do says each change you confirm goes in the audit log, the fact the retired “New in Loopy” note added (N3 c, D193)', async ({ page }) => {
   await signIn(page, 'sam')
   await openLoopy(page)
-  // Each layout keeps a copy of the starters (D168); one shows.
-  const note = widget(page).locator('p:visible', { hasText: 'New in Loopy.' })
-  await expect(note).toHaveText(NEW_IN_LOOPY)
-  const suggestions = await widget(page).getByRole('region', { name: 'Suggested questions' }).boundingBox()
-  expect((await note.boundingBox())!.y).toBeGreaterThan(suggestions!.y + suggestions!.height - 1)
-  await axeAt(page, SIZES[0])
-  // Opened again before the page loads anew, it stays where it was, so nothing moves under the reader.
-  await page.keyboard.press('Escape')
-  await expect(widget(page)).toBeHidden()
-  await openLoopy(page)
-  await expect(note).toHaveText(NEW_IN_LOOPY)
-  await page.reload()
-  await openLoopy(page)
-  await expect(note).toHaveCount(0)
-  // A phone, in a browser that has not shown it.
-  await page.evaluate(() => window.localStorage.clear())
-  await page.setViewportSize(PHONE)
-  await page.reload()
-  await openLoopy(page)
-  await expect(note).toHaveText(NEW_IN_LOOPY)
-  await axeAt(page, PHONE)
+  // One tap away under the greeting, in every view and on every opening, not once in a browser.
+  await widget(page).locator('summary', { hasText: 'What I can do' }).click()
+  const can = widget(page).getByText(/^I can tell you whether a meaningful improvement followed an intervention/)
+  await expect(can).toBeVisible()
+  await expect(can).toHaveText(CAN_DO)
+  await axeAtBothSizes(page)
 })

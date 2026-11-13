@@ -87,12 +87,12 @@ test('every solid teal button turns white under the pointer, and white outline b
   await manage.hover()
   await looks(manage, OUTLINE_UNDER_POINTER, 'Manage menu, hovered')
 
-  // Ask a question, the white button on Home's navy Ask band.
+  // Ask Loopy, the white outline link by Home's title (D193).
   await page.goto('/app')
-  const band = page.getByRole('region', { name: 'Ask Loopy', exact: true }).getByRole('link', { name: 'Ask a question' })
-  await looks(band, OUTLINE, 'Ask a question')
-  await band.hover()
-  await looks(band, OUTLINE_UNDER_POINTER, 'Ask a question, hovered')
+  const askLoopy = page.getByRole('main').getByRole('link', { name: 'Ask Loopy', exact: true })
+  await looks(askLoopy, OUTLINE, 'Ask Loopy')
+  await askLoopy.hover()
+  await looks(askLoopy, OUTLINE_UNDER_POINTER, 'Ask Loopy, hovered')
 
   // Ask, the question box's button, with a question typed in (empty, it is disabled and keeps the disabled pair).
   await page.getByRole('button', { name: 'Open Loopy' }).click()

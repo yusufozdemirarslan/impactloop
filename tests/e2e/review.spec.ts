@@ -134,7 +134,7 @@ test('the flagger sees the review’s outcome and note on the answer itself, whe
 
 test('reviewer modes change nothing until the reviewer confirms', async ({ page }) => {
   await signIn(page, 'morgan')
-  const modes = page.locator('section').filter({ hasText: 'Corrections in effect' })
+  const modes = page.locator('section').filter({ hasText: 'Reviewer modes' })
   const pause = modes.getByRole('switch', { name: 'Pause verdicts' })
   let patches = 0
   page.on('request', (r) => {
@@ -163,7 +163,7 @@ test('reviewer modes change nothing until the reviewer confirms', async ({ page 
 
 test('Loopy’s actions pause in two taps, and the Loopy actions tab lists counts and signals with no name, team or entry (I5, I4)', async ({ page }) => {
   await signIn(page, 'morgan')
-  const modes = page.locator('section').filter({ hasText: 'Corrections in effect' })
+  const modes = page.locator('section').filter({ hasText: 'Reviewer modes' })
   const pause = modes.getByRole('switch', { name: 'Pause Loopy’s actions' })
   try {
     await pause.click()
@@ -178,7 +178,7 @@ test('Loopy’s actions pause in two taps, and the Loopy actions tab lists count
   await page.getByRole('tab', { name: /^Loopy actions/ }).click()
   await expect(page).toHaveURL(/[?&]tab=actions/)
   const panel = page.getByRole('tabpanel')
-  await expect(panel.getByRole('heading', { name: 'Since the last reset or new quarter' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'Loopy’s cards since the last reset or new quarter' })).toBeVisible()
   await expect(panel.getByRole('heading', { name: 'Needs a look' })).toBeVisible()
   await expect(panel).not.toContainText(/Team [A-Z]{1,2}\b|IL-\d+/)
   const { violations } = await new AxeBuilder({ page }).include('[role="tabpanel"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()

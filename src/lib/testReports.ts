@@ -3,7 +3,7 @@
 // was not met and its limitations. Pure, so its wording is checked without a browser.
 import { andList } from './format'
 
-/** The page header and the footer already say all data is synthetic, so that limitation is not repeated here. */
+/** The footer and the demo bar already say all data is synthetic, so that limitation is not repeated here. */
 export const SAID_ELSEWHERE = /^all data\b[^.]*\bsynthetic\b/i
 
 /** One target as the evaluation records it. */

@@ -14,7 +14,7 @@ import { Button, ButtonLink, Card, Container, cx, FilterStatus, PageHeader, Sear
 import { EmptyState, Loadable } from '../components/ui/states'
 import { TeamBrief, TeamMeeting } from '../components/ui/TeamBrief'
 import NotFoundPage from './NotFoundPage'
-import { ConfidenceMeter, TierBadge, VerdictBadge } from '../components/ui/verdict'
+import { ConfidenceMeter, VerdictBadge } from '../components/ui/verdict'
 import { listed as matchesFilters } from '../../shared/links'
 
 /** The same views the success metrics accept (shared/metrics.ts), so the two cannot drift. */
@@ -24,8 +24,8 @@ const VIEWS: { value: View; label: string; empty: { title: string; text: string 
   { value: 'all', label: 'All', empty: { title: 'No interventions match these filters', text: 'Pick another intervention type.' } },
   { value: 'verdicts', label: 'With a verdict', empty: { title: 'No verdicts yet', text: 'None of these interventions has a verdict yet.' } },
   { value: 'waiting', label: 'No verdict yet', empty: { title: 'Nothing waiting for a verdict', text: 'Each of these interventions has a verdict, has stopped, or needs attention.' } },
-  { value: 'attention', label: 'Needs attention', empty: { title: 'Nothing needs attention', text: 'No check-ins are overdue, none is marked not carried out or waits for a missing check-in, and no “Other” entry waits to be categorized.' } },
-  { value: 'ended', label: 'Stopped or final', empty: { title: 'Nothing stopped or final', text: 'None of these interventions has stopped or reached its final verdict, which arrives with the fourth after quarter.' } },
+  { value: 'attention', label: 'Needs attention', empty: { title: 'Nothing needs attention', text: 'No overdue or missing check-ins, nothing marked not carried out, and no “Other” entry to categorize.' } },
+  { value: 'ended', label: 'Stopped or final', empty: { title: 'Nothing stopped or final', text: 'None has stopped or reached its final verdict yet.' } },
 ]
 
 export default function InterventionsPage() {
@@ -145,20 +145,21 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
     link.focus({ preventScroll: true })
     link.scrollIntoView({ block: 'center' })
   }, [marked, key])
-  const emptyText = filtering ? 'Change or clear the filters above, or show every intervention.' : view.empty.text
+  const emptyText = filtering ? 'Change or clear the filters above.' : view.empty.text
   // What the status line reads once the reader's changes settle: how many interventions show, or the empty state's title.
   const status = shown.length ? `${plural(shown.length, 'intervention')} shown` : view.empty.title
   // Show all interventions leaves with the empty state it sits in: focus goes to the first intervention now listed in its
   // place (A11Y-01).
   const results = useRef<HTMLDivElement>(null)
   useFocusHandoff(shown.length === 0, { onClose: () => results.current?.querySelector<HTMLElement>('tbody a') })
+  // The scope or the Unit filter names a lone unit, so the rows leave it out (D193).
+  const oneUnit = unit !== 'all' || units.length < 2
 
   return (
     <Container>
       <PageHeader
         eyebrow="Interventions"
         title="Logged interventions"
-        description="Every intervention you can see, listed by team, then start date."
         actions={
           user.screens.includes('menu') ? (
             <ButtonLink to="/menu" variant="secondary">
@@ -170,7 +171,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
       {rows.length === 0 ? (
         <EmptyState
           title="No interventions logged yet"
-          text="Interventions your teams log appear here with whether they were carried out and their current result."
+          text="Interventions your teams log appear here."
           // Secondary, beside the header's Log intervention, which is solid teal on every screen (UX-25, D166).
           action={
             user.screens.includes('log') ? (
@@ -194,9 +195,9 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                 panelId={panelId}
               />
             </div>
-            {/* On phones the filters stack at full width; from 640 px to lg they fill two columns, so four make two rows
-                of two instead of three and one. */}
-            <div className="flex w-full flex-wrap gap-4 sm:max-lg:grid sm:max-lg:grid-cols-2 lg:w-auto">
+            {/* On phones the filters stack at full width, since two side by side clip a chosen value or the team hint (D193);
+                from 640 px to lg they fill two columns, so four make two rows of two. */}
+            <div className="grid w-full grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:flex lg:w-auto lg:flex-wrap">
               {/* The exact team filter shows as a chosen toggle, so the narrowed list always says why; pressing it lists every team again. */}
               {exact && (
                 <button type="button" aria-pressed onClick={showEveryTeam} className={cx('inline-flex h-11 w-full items-center justify-between gap-2 self-end rounded-sm border px-3 text-sm font-semibold transition-colors sm:h-10 lg:w-auto', TOGGLE_ON)}>
@@ -260,11 +261,13 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                         {/* On phones the pinned Team column takes only its names' width and the Intervention column the rest
                             of the screen, so each intervention, and the result under it, stays in view at any phone width
                             (9rem: the page's gutters and the widest Team column, less the cell's right padding, with a few
-                            pixels to spare); the other columns take the rest of the table's width. From 640 px to lg
+                            pixels to spare); the other columns take the rest of the table's width. The Team column keeps
+                            at least 6rem, the width the 9rem allows it, even where a one-unit list drops the unit line, so
+                            no sliver of the Focus column shows at the screen's edge (D193). From 640 px to lg
                             the table drops its minimum width and fits the screen, with each result under its intervention:
                             the Intervention column prefers 256 px, room for its result block, and the Focus column takes at
                             least 128 px, low enough that the columns' minimums still fit at 640 px. */}
-                        <th scope="col" className="sticky left-0 z-10 bg-canvas py-3 pl-0 pr-3 font-semibold max-sm:w-px max-sm:shadow-edge-r">
+                        <th scope="col" className="sticky left-0 z-10 bg-canvas py-3 pl-0 pr-3 font-semibold max-sm:w-px max-sm:min-w-24 max-sm:shadow-edge-r">
                           Team
                         </th>
                         <th scope="col" className="px-3 py-3 font-semibold max-sm:w-[calc(100vw-9rem)] sm:max-lg:w-64">
@@ -282,7 +285,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                         </th>
                         {/* Below lg (phones and tablets) the result sits under the intervention's name instead (UX-02). */}
                         <th scope="col" className="px-3 py-3 font-semibold max-lg:hidden">
-                          Current result
+                          Current result · next step
                         </th>
                         <th scope="col" className="hidden py-3 pl-3 pr-0 font-semibold xl:table-cell">
                           Confidence
@@ -296,7 +299,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                           {/* The row's header (A11Y-05). On phones the table scrolls sideways under this pinned Team column. */}
                           <th scope="row" className={cx('sticky left-0 z-10 py-4 pr-3 text-left font-normal max-sm:shadow-edge-r', iv.id === marked ? 'border-l-3 border-l-brand bg-brand-tint pl-3' : 'bg-canvas pl-0')}>
                             <span className="whitespace-nowrap font-semibold text-ink">{iv.teamName}</span>
-                            <div className="whitespace-nowrap text-xs text-muted">{iv.unitName}</div>
+                            {!oneUnit && <div className="whitespace-nowrap text-xs text-muted">{iv.unitName}</div>}
                           </th>
                           <td className="text-pretty px-3 py-4">
                             <Link to={`/interventions/${iv.id}`} className="font-semibold">
@@ -328,23 +331,26 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                           </td>
                           <td className="tabular px-3 py-4 text-ink">
                             <span className="whitespace-nowrap">{formatShortDate(iv.startDate)}</span>
-                            {iv.loggedDate !== iv.startDate && <div className="whitespace-nowrap text-xs text-muted">Logged {formatShortDate(iv.loggedDate)}</div>}
                           </td>
                           {/* The overdue line wraps below xl, so this column's minimum stays narrow and the table fits from 640 px;
                               from xl there is room, so the labels keep one line instead of leaving a lone word. */}
                           <td className="text-pretty px-3 py-4 text-ink xl:whitespace-nowrap">
                             {completionLabel(iv.status === 'Stopped' ? 'Stopped by the team' : iv.assessment.completion)}
-                            {iv.overdue > 0 && (
-                              <div className="text-xs font-semibold text-caution">
-                                {plural(iv.overdue, 'check-in')} overdue
-                              </div>
-                            )}
+                            {/* One tap to record them: Check-ins opens at this intervention, marked and focused, as from Home (D193). */}
+                            {iv.overdue > 0 &&
+                              (user.screens.includes('checkins') ? (
+                                <div className="mt-0.5">
+                                  <TextLink to={`/check-ins?intervention=${iv.id}`}>{plural(iv.overdue, 'check-in')} overdue</TextLink>
+                                </div>
+                              ) : (
+                                <div className="text-xs font-semibold text-caution">{plural(iv.overdue, 'check-in')} overdue</div>
+                              ))}
                           </td>
                           <td className="px-3 py-4 max-lg:hidden">
                             <ResultBlock a={iv.assessment} />
                           </td>
                           <td className="hidden py-4 pl-3 pr-0 xl:table-cell">
-                            {iv.assessment.confidence ? <ConfidenceMeter confidence={iv.assessment.confidence} size="sm" /> : <span className="text-xs text-muted">No verdict</span>}
+                            {iv.assessment.confidence && <ConfidenceMeter confidence={iv.assessment.confidence} size="sm" />}
                           </td>
                         </tr>
                       ))}
@@ -373,20 +379,21 @@ function completionLabel(label: string) {
 }
 
 /**
- * A row's current result: its verdict or state, tier, next step and confidence. The Current result column shows it from
- * lg (1024 px); below that it sits under the intervention's name (UX-02).
+ * A row's current result: its verdict or state, next step and confidence; the tier shows on the verdict page (D193). The
+ * Current result column shows it from lg (1024 px); below that it sits under the intervention's name (UX-02).
  */
 function ResultBlock({ a }: { a: ShownAssessment }) {
   return (
     <>
       <VerdictBadge a={a} size="sm" />
-      {/* Set at the tier's own size and leading (its badge's own text-xs leading too), so a wrapped tier line keeps the
-          next step's leading. */}
-      <div className="mt-1 text-xs leading-snug [&>span]:leading-snug">
-        <TierBadge a={a} />
-      </div>
-      {/* A verdict's next step, as on Home, so the list shows what to expand or stop without opening each row (F-05). */}
-      {a.state === 'verdict' && <div className="mt-1.5 max-w-56 text-pretty text-xs leading-snug text-ink-soft">Next step: {a.nextStep}</div>}
+      {/* A verdict's next step, as on Home, so the list shows what to expand or stop without opening each row (F-05). From
+          lg the column's header names it, so its prefix is for screen readers only there (D193). */}
+      {a.state === 'verdict' && (
+        <div className="mt-1.5 max-w-56 text-pretty text-xs leading-snug text-ink-soft">
+          <span className="lg:sr-only">Next step: </span>
+          {a.nextStep}
+        </div>
+      )}
       {/* Narrower screens fold the confidence column in here, so it always shows with the verdict. */}
       {a.confidence && (
         <div className="mt-1.5 xl:hidden">

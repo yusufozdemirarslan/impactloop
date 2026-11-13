@@ -147,8 +147,9 @@ test('the launcher opens a compact window, which expands to cover the page, coll
   await expect(widget(page)).toBeVisible()
   await expect(launcher(page)).toBeHidden()
   await expect(box(page)).toBeFocused()
-  // Its description is Ask's scope and its request not to type names, which a screen reader hears as focus enters it.
-  await expect(widget(page)).toHaveAccessibleDescription(/^Answers cover the teams in your units and organization-wide playbook results\. Please don’t type names\.$/)
+  // Its description is its request not to type names, which a screen reader hears as focus enters it; What I can do
+  // says what Ask covers (D193).
+  await expect(widget(page)).toHaveAccessibleDescription(/^Please don’t type names\.$/)
   // Compact: a 400 px window at the bottom right, beside the page, which stays usable; the address and the title stay the page's.
   const compact = await rect(widget(page))
   expect(compact.width).toBe(400)
@@ -355,8 +356,8 @@ test('/ask and its old links open Ask over the role’s home: a conversation, a 
   await expect(newest(page).getByText(QUESTION, { exact: true })).toBeVisible()
   await expect(bar(page, 'Collapse')).toBeVisible()
   // Your conversations marks the open one; each keeps its address, for a new tab.
-  const firstLink = yours(page).getByRole('link', { name: `${QUESTION} 1 question`, exact: true }).first()
-  const secondLink = yours(page).getByRole('link', { name: `${DECLINED} 1 question`, exact: true }).first()
+  const firstLink = yours(page).getByRole('link', { name: QUESTION, exact: true }).first()
+  const secondLink = yours(page).getByRole('link', { name: DECLINED, exact: true }).first()
   await expect(firstLink).toHaveAttribute('href', `/ask?c=${first}`)
   await expect(firstLink).toHaveAttribute('aria-current', 'true')
   await expect(secondLink).not.toHaveAttribute('aria-current')
@@ -408,9 +409,9 @@ test('/ask and its old links open Ask over the role’s home: a conversation, a 
 test('links to Ask in the app open the widget where the reader is; a link opened in a new tab opens it there', async ({ page, context }) => {
   await signIn(page, 'jordan')
   const sent = questionsSent(page)
-  // Home's Ask band: the compact window, on Home.
-  const band = page.getByRole('link', { name: 'Ask a question' })
-  await band.click()
+  // Home's Ask Loopy button, by the title (D193): the compact window, on Home.
+  const askLoopy = page.getByRole('link', { name: 'Ask Loopy', exact: true })
+  await askLoopy.click()
   await expect(bar(page, 'Expand')).toBeVisible()
   await expect(box(page)).toBeFocused()
   await expect(page).toHaveURL(/\/app$/)
@@ -423,7 +424,7 @@ test('links to Ask in the app open the widget where the reader is; a link opened
   await bar(page, 'Close').click()
   // A new tab follows the address, so Ask opens there, expanded.
   const opened = context.waitForEvent('page')
-  await band.click({ modifiers: ['ControlOrMeta'] })
+  await askLoopy.click({ modifiers: ['ControlOrMeta'] })
   const tab = await opened
   await expect(bar(tab, 'Collapse')).toBeVisible()
   await expect(tab).toHaveURL(/\/app$/)
@@ -716,7 +717,7 @@ test('a flag’s reason typed in Ask survives page changes, and Ask asks first o
   await expect(reason).toHaveValue(REASON)
   expect(dialogs.seen).toEqual([])
   // Another conversation and New conversation would drop it: each asks first, and Cancel keeps it.
-  const other = yours(page).getByRole('link', { name: `${DECLINED} 1 question`, exact: true }).first()
+  const other = yours(page).getByRole('link', { name: DECLINED, exact: true }).first()
   await other.click()
   await expect.poll(() => dialogs.seen).toEqual([LEAVE])
   await expect(reason).toHaveValue(REASON)
@@ -966,7 +967,7 @@ test('in the compact window a new answer keeps its place above the box while the
   await expect(yours(page)).toHaveCount(0)
   await box(page).fill(DECLINED)
   await askButton(page).click()
-  await expect(newest(page).getByText('Why ImpactLoop does not answer this')).toBeVisible()
+  await expect(newest(page).getByText(turns.at(-1).decline.reason, { exact: true })).toBeVisible()
   await expect.poll(() => calls).toBe(2)
   const before = await rect(newest(page))
   // The list appears above the conversation; the answer stays where it was, whole above the box.
@@ -978,10 +979,9 @@ test('in the compact window a new answer keeps its place above the box while the
 })
 
 test('a smooth scroll placing a new answer still ends at its place when the lists above it load on the way (D168)', async ({ page }) => {
-  const declined = await storeAnswer('jordan', DECLINED)
   await signIn(page, 'jordan')
-  const { turns } = await (await page.request.get(`/api/ask/history?conversationId=${declined}`)).json()
-  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: turns.at(-1) }))
+  // A verdict, taller than the room above the box; the decline, without its two bold labels (D193), now fits there.
+  await serveStoredAnswer(page)
   // Your conversations: none at first; after the answer, the list comes 150 ms later, while the scroll is on its way.
   let calls = 0
   await page.route(
@@ -994,7 +994,7 @@ test('a smooth scroll placing a new answer still ends at its place when the list
     },
   )
   await launcher(page).click()
-  await box(page).fill(DECLINED)
+  await box(page).fill(QUESTION)
   await askButton(page).click()
   await expect(yours(page)).toBeVisible()
   const scroller = widget(page).locator('.overflow-y-auto')

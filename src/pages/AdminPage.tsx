@@ -60,10 +60,16 @@ export default function AdminPage() {
       <PageHeader
         eyebrow="Administration"
         title="Keep ImpactLoop running"
-        description="One account holds every role, and no account can be added. Administrators manage data loads but do not see results."
+        description="One demo account holds every role and no account can be added; administrators see no results."
       />
       <div className={cx('grid grid-cols-1 gap-8', RAIL_GRID)}>
-        <div className="min-w-0 space-y-8">
+        {/* The data column comes first, so phones open on the current date and its actions; from lg it sits at the right (D193). */}
+        <div className="min-w-0 space-y-8 lg:col-start-2 lg:row-start-1">
+          <Pane state={data} label="Loading the data status">
+            {(d) => <QuarterlyData d={d} reload={data.reload} />}
+          </Pane>
+        </div>
+        <div className="min-w-0 space-y-8 lg:col-start-1 lg:row-start-1">
           <Pane state={users} label="Loading accounts">
             {(u) => (
               <>
@@ -71,11 +77,6 @@ export default function AdminPage() {
                 <SitesAndTeams u={u} />
               </>
             )}
-          </Pane>
-        </div>
-        <div className="min-w-0 space-y-8">
-          <Pane state={data} label="Loading the data status">
-            {(d) => <QuarterlyData d={d} reload={data.reload} />}
           </Pane>
         </div>
       </div>
@@ -97,7 +98,17 @@ function Pane<T>({ state, label, children }: { state: { data?: T; error?: ApiErr
   )
 }
 
-// ---------------------------------------------------------------- accounts (left column)
+/** A disclosure's summary row in a card, as Load history, Load checks and each site draw it: a chevron, the label and a muted count. */
+function Summary({ children, count }: { children: ReactNode; count: ReactNode }) {
+  return (
+    <summary className="flex cursor-pointer list-none items-center gap-2 px-6 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-90" aria-hidden />
+      {children} <span className="font-normal text-muted">{count}</span>
+    </summary>
+  )
+}
+
+// ---------------------------------------------------------------- accounts (left column from lg, after the data on phones)
 
 function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
   const { user: me } = useAuth()
@@ -156,7 +167,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
     // A container: below 288 px of card (a 320 px phone) the Name and Role columns sit 8 px apart, and a role may take two
     // lines ("Every role"), so the demo's one account fits there too (K14).
     <Card className="@container">
-      <CardHeader eyebrow="Accounts" title={plural(u.users.length, 'account')} className="border-b-0" />
+      <CardHeader title={plural(u.users.length, 'account')} className="border-b-0" />
       {/* Relative, so the screen-reader-only header stays inside the scroll area on a phone. Phones show what an account
           is linked to under its name instead of in a column, and the table takes only the width it needs, so the actions
           stay in view on a 390 px screen (UX-02). There the columns sit 16 px apart, and the actions column keeps only the
@@ -253,29 +264,37 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
 function SitesAndTeams({ u }: { u: AdminUsersDto }) {
   return (
     <Card>
-      <CardHeader eyebrow="Units" title="Sites and teams" />
+      <CardHeader eyebrow={`${plural(u.units.length, 'site')} · ${plural(u.teams.length, 'team')}`} title="Sites and teams" />
       {u.units.length > 0 ? (
-        <div className="grid grid-cols-1 gap-6 px-6 py-5 sm:grid-cols-2">
+        // One row per site with its team count; its team names open from it (D193).
+        <ul className="divide-y divide-line">
           {u.units.map((n) => {
             const teams = u.teams.filter((t) => t.unitId === n.id).map((t) => t.name)
             return (
-              <div key={n.id}>
-                <h3 className="text-base font-semibold text-ink">{n.name}</h3>
-                {/* Each team name stays on one line ("Team G" never splits); lines break after a comma. */}
-                <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-                  {teams.length
-                    ? teams.map((t, i) => (
+              <li key={n.id}>
+                {teams.length ? (
+                  <details className="group">
+                    <Summary count={plural(teams.length, 'team')}>{n.name}</Summary>
+                    {/* Each team name stays on one line ("Team G" never splits); lines break after a comma. */}
+                    <p className="pb-4 pl-12 pr-6 text-sm leading-relaxed text-ink-soft">
+                      {teams.map((t, i) => (
                         <Fragment key={t}>
                           {i > 0 && ', '}
                           <span className="whitespace-nowrap">{t}</span>
                         </Fragment>
-                      ))
-                    : 'No teams yet'}
-                </p>
-              </div>
+                      ))}
+                    </p>
+                  </details>
+                ) : (
+                  <p className="flex items-center gap-2 py-3.5 pl-12 pr-6 text-sm">
+                    <span className="font-semibold text-ink">{n.name}</span>
+                    <span className="text-muted">No teams yet</span>
+                  </p>
+                )}
+              </li>
             )
           })}
-        </div>
+        </ul>
       ) : (
         <p className="px-6 py-5 text-sm text-ink-soft">No units are set up yet. They arrive with the original data.</p>
       )}
@@ -374,7 +393,7 @@ function CheckOption({ label, checked, onChange }: { label: string; checked: boo
   )
 }
 
-// ---------------------------------------------------------------- quarterly data (right column, FR-16)
+// ---------------------------------------------------------------- quarterly data (right column from lg, first on phones, FR-16)
 
 function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
   const { reloadMeta } = useAuth()
@@ -443,85 +462,88 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
   }
 
   let nextText = 'Every prepared quarter has been added. Reset to return to the original data.'
-  if (d.next && d.next.prepared) nextText = `Adding ${d.next.label} moves the current date to ${formatDate(d.next.arrives)}, reassesses every intervention, and notifies users.`
+  // What adding it does is said once, in its confirmation (D193).
+  if (d.next && d.next.prepared) nextText = `Next: ${d.next.label}, whose results arrive ${formatDate(d.next.arrives)}.`
   else if (d.next) nextText = `The ${d.next.label} bundle is not prepared yet, so it cannot be added.`
 
   return (
-    <>
-      <Card>
-        <div className="px-6 pb-6 pt-4">
-          <p className="text-xs font-semibold text-muted">Quarterly data</p>
-          <h2 className="mt-1 text-balance font-serif text-xl font-semibold leading-tight text-ink">Current date: {formatDate(d.currentDate)}</h2>
-          <p className="mt-2 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft">
-            Data loaded through {loadedLabel}. {nextText}
-          </p>
-          {/* A wrapped button fills its row, so the pair reads as a deliberate stack; on the wide card from 640 to 1023 px
-              the pair keeps its own widths. */}
-          <div className="mt-5 flex flex-wrap gap-3 *:grow sm:max-lg:*:grow-0">
-            {canAdd && (
-              <Button ref={addButton} onClick={() => setConfirmAdd(true)} disabled={busy !== null || confirmAdd || confirmReset}>
-                Add next quarter
-              </Button>
-            )}
-            <Button ref={resetButton} variant="secondary" onClick={() => setConfirmReset(true)} disabled={busy !== null || confirmReset || confirmAdd}>
-              Reset demo data
+    <Card>
+      <div className="px-6 pb-6 pt-4">
+        <p className="text-xs font-semibold text-muted">Quarterly data</p>
+        <h2 className="mt-1 text-balance font-serif text-xl font-semibold leading-tight text-ink">Current date: {formatDate(d.currentDate)}</h2>
+        <p className="mt-2 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft">
+          Data loaded through {loadedLabel}. {nextText}
+        </p>
+        {/* A wrapped button fills its row, so the pair reads as a deliberate stack; on the wide card from 640 to 1023 px
+            the pair keeps its own widths. */}
+        <div className="mt-5 flex flex-wrap gap-3 *:grow sm:max-lg:*:grow-0">
+          {canAdd && (
+            <Button ref={addButton} onClick={() => setConfirmAdd(true)} disabled={busy !== null || confirmAdd || confirmReset}>
+              Add next quarter
             </Button>
-          </div>
-          {/* The question names each confirmation, and the sentence describes its confirm button, as on "Other" entries. */}
-          {confirmAdd && d.next && (
-            <div role="group" aria-labelledby={`${id}-add`} className="mt-5 border-l-3 border-caution bg-caution-tint px-5 py-4">
-              <p id={`${id}-add`} className="text-sm font-semibold text-ink">
-                Add {d.next.label}?
-              </p>
-              <p id={`${id}-add-means`} className="mt-1 text-sm leading-relaxed text-ink">
-                The current date moves to {formatDate(d.next.arrives)} for everyone, every intervention is reassessed, and every user gets a notice. Only Reset undoes it.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-3">
-                <Button ref={addConfirm} onClick={addQuarter} disabled={busy !== null} aria-describedby={`${id}-add-means`}>
-                  {busy === 'add' ? 'Adding and checking…' : `Add ${d.next.label}`}
-                </Button>
-                <Button variant="secondary" onClick={() => setConfirmAdd(false)} disabled={busy !== null}>
-                  Cancel
-                </Button>
-              </div>
-            </div>
           )}
-          {confirmReset && (
-            <div role="group" aria-labelledby={`${id}-reset`} className="mt-5 border-l-3 border-caution bg-caution-tint px-5 py-4">
-              <p id={`${id}-reset`} className="text-sm font-semibold text-ink">
-                Reset to the original data?
-              </p>
-              <p id={`${id}-reset-means`} className="mt-1 text-sm leading-relaxed text-ink">
-                This restores the original synthetic data and current date, the risk register, the library and any withdrawn playbook entries, and turns the reviewer modes off. It removes added quarters, leadership summaries, any interventions, check-ins or menu changes made since, and every Loopy conversation with its ratings, flags and reviews.
-                Accounts, audit logs, test reports and AI spending are kept.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-3">
-                <Button ref={resetConfirm} onClick={reset} disabled={busy !== null} aria-describedby={`${id}-reset-means`}>
-                  {busy === 'reset' ? 'Resetting…' : 'Reset demo data'}
-                </Button>
-                <Button variant="secondary" onClick={() => setConfirmReset(false)} disabled={busy !== null}>
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          )}
+          <Button ref={resetButton} variant="secondary" onClick={() => setConfirmReset(true)} disabled={busy !== null || confirmReset || confirmAdd}>
+            Reset demo data
+          </Button>
         </div>
-        {d.ai && (
-          <p className={cx('border-t border-line px-6 py-3 text-xs leading-relaxed text-pretty', d.ai.paused ? 'font-semibold text-danger' : 'text-muted')}>
-            <span className="block max-w-md">
-              AI spending this month: about US${d.ai.spentUsd.toFixed(2)} of the US${d.ai.limitUsd} limit, estimated from token counts.{' '}
-              {d.ai.paused ? 'The limit is reached, so Ask is paused until next month.' : 'You get a notice at 50% and 80%.'}
-            </span>
-          </p>
+        {/* The question names each confirmation, and the sentence describes its confirm button, as on "Other" entries. */}
+        {confirmAdd && d.next && (
+          <div role="group" aria-labelledby={`${id}-add`} className="mt-5 border-l-3 border-caution bg-caution-tint px-5 py-4">
+            <p id={`${id}-add`} className="text-sm font-semibold text-ink">
+              Add {d.next.label}?
+            </p>
+            <p id={`${id}-add-means`} className="mt-1 text-sm leading-relaxed text-ink">
+              The current date moves to {formatDate(d.next.arrives)} for everyone, every intervention is reassessed, and every user gets a notice. Only Reset undoes it.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <Button ref={addConfirm} onClick={addQuarter} disabled={busy !== null} aria-describedby={`${id}-add-means`}>
+                {busy === 'add' ? 'Adding and checking…' : `Add ${d.next.label}`}
+              </Button>
+              <Button variant="secondary" onClick={() => setConfirmAdd(false)} disabled={busy !== null}>
+                Cancel
+              </Button>
+            </div>
+          </div>
         )}
-      </Card>
-      <LoadChecks d={d} load={latest} />
-    </>
+        {confirmReset && (
+          <div role="group" aria-labelledby={`${id}-reset`} className="mt-5 border-l-3 border-caution bg-caution-tint px-5 py-4">
+            <p id={`${id}-reset`} className="text-sm font-semibold text-ink">
+              Reset to the original data?
+            </p>
+            <p id={`${id}-reset-means`} className="mt-1 text-sm leading-relaxed text-ink">
+              This restores the original synthetic data and current date, the risk register, the library and any withdrawn playbook entries, and turns the reviewer modes off. It removes added quarters, leadership summaries, any interventions, check-ins or menu changes made since, and every Loopy conversation with its ratings, flags and reviews.
+              Accounts, audit logs, test reports and AI spending are kept.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <Button ref={resetConfirm} onClick={reset} disabled={busy !== null} aria-describedby={`${id}-reset-means`}>
+                {busy === 'reset' ? 'Resetting…' : 'Reset demo data'}
+              </Button>
+              <Button variant="secondary" onClick={() => setConfirmReset(false)} disabled={busy !== null}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+      {d.ai && (
+        <p className={cx('border-t border-line px-6 py-3 text-xs leading-relaxed text-pretty', d.ai.paused ? 'font-semibold text-danger' : 'text-muted')}>
+          <span className="block max-w-md">
+            AI spending this month: about US${d.ai.spentUsd.toFixed(2)} of the US${d.ai.limitUsd} limit
+            {d.ai.paused ? ', estimated from token counts. The limit is reached, so Ask is paused until next month.' : '; alerts at 50% and 80%.'}
+          </span>
+        </p>
+      )}
+      <LoadChecks load={latest} />
+      <LoadHistory d={d} />
+    </Card>
   )
 }
 
-/** The seven checks, with the latest added quarter's result per check. A reset after it clears the results. */
-function LoadChecks({ d, load }: { d: AdminDataDto; load: Load | undefined }) {
+/**
+ * The seven checks, with the latest added quarter's result per check: open while the latest load has results, closed
+ * before any (D193). A reset after it clears the results.
+ */
+function LoadChecks({ load }: { load: Load | undefined }) {
   const run = load?.action === 'add' ? load : undefined
   const results = new Map((run?.checks ?? []).map((c) => [c.check, c]))
   const rows: { label: string; result?: LoadCheck }[] = CHECKS.map(([check, label]) => ({ label, result: results.get(check) }))
@@ -529,51 +551,48 @@ function LoadChecks({ d, load }: { d: AdminDataDto; load: Load | undefined }) {
   for (const c of run?.checks ?? []) if (!CHECKS.some(([check]) => check === c.check)) rows.push({ label: c.check, result: c })
   const quarter = run?.quarterId ? quarterLabel(run.quarterId) : 'The quarter'
   const when = load ? formatDate(day(load.createdAt)) : ''
-  const ahead = 'Add next quarter runs these checks before loading and rejects failures with plain errors.'
 
   return (
-    <Card>
-      <CardHeader eyebrow="Load checks" title="Every load is validated" />
-      <ul className="divide-y divide-line">
-        {rows.map(({ label, result }) => (
-          <li key={label} className="px-6 py-2.5 text-sm">
-            <div className="flex min-h-6 items-center justify-between gap-3">
-              <span className={cx('text-pretty', result && !result.passed ? 'font-semibold text-ink' : 'text-ink-soft')}>{label}</span>
-              {result && <Chip tone={result.passed ? 'brand' : 'danger'}>{result.passed ? 'Passed' : 'Failed'}</Chip>}
-            </div>
-            {result && !result.passed && result.errors.length > 0 && (
-              <ul className="mt-1.5 list-disc space-y-1 pl-5 leading-relaxed text-ink">
-                {result.errors.map((e, i) => (
-                  <li key={i}>{e}</li>
-                ))}
-              </ul>
+    <details open={!!run} className="group border-t border-line">
+      <Summary count={rows.length}>Load checks</Summary>
+      <div className="border-t border-line">
+        <ul className="divide-y divide-line">
+          {rows.map(({ label, result }) => (
+            <li key={label} className="px-6 py-2.5 text-sm">
+              <div className="flex min-h-6 items-center justify-between gap-3">
+                <span className={cx('text-pretty', result && !result.passed ? 'font-semibold text-ink' : 'text-ink-soft')}>{label}</span>
+                {result && <Chip tone={result.passed ? 'brand' : 'danger'}>{result.passed ? 'Passed' : 'Failed'}</Chip>}
+              </div>
+              {result && !result.passed && result.errors.length > 0 && (
+                <ul className="mt-1.5 list-disc space-y-1 pl-5 leading-relaxed text-ink">
+                  {result.errors.map((e, i) => (
+                    <li key={i}>{e}</li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+        <p className="border-t border-line px-6 py-3 text-xs leading-relaxed text-pretty text-muted">
+          <span className="block max-w-md">
+            {!run && 'Add next quarter runs these checks first and rejects failures with plain errors.'}
+            {run?.status === 'loaded' && `Last load: ${quarter} bundle, ${when}. Failures are rejected with plain errors.`}
+            {run && run.status !== 'loaded' && (
+              <>
+                <span className="font-semibold text-danger">{quarter} was not loaded</span> ({when}). Fix the failed checks in the bundle, then add the quarter again.
+              </>
             )}
-          </li>
-        ))}
-      </ul>
-      <p className="border-t border-line px-6 py-3 text-xs leading-relaxed text-pretty text-muted">
-        <span className="block max-w-md">
-          {!run && (load ? `No quarter added since the reset on ${when}. ${ahead}` : `No quarter added since the original data. ${ahead}`)}
-          {run?.status === 'loaded' && `Last load: ${quarter} bundle, ${when}. Failures are rejected with plain errors.`}
-          {run && run.status !== 'loaded' && (
-            <>
-              <span className="font-semibold text-danger">{quarter} was not loaded</span> ({when}). Fix the failed checks in the bundle, then add the quarter again.
-            </>
-          )}
-        </span>
-      </p>
-      <LoadHistory d={d} />
-    </Card>
+          </span>
+        </p>
+      </div>
+    </details>
   )
 }
 
 function LoadHistory({ d }: { d: AdminDataDto }) {
   return (
     <details className="group border-t border-line">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-6 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
-        <ChevronRight className="h-4 w-4 text-muted transition-transform group-open:rotate-90" aria-hidden />
-        Load history <span className="font-normal text-muted">{d.loads.length}</span>
-      </summary>
+      <Summary count={d.loads.length}>Load history</Summary>
       <div className="border-t border-line">
         {d.loads.length > 0 ? (
           <ul className="divide-y divide-line">

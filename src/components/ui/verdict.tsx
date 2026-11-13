@@ -46,15 +46,19 @@ export function ConfidenceMeter({ confidence, showLabel = true, size = 'md' }: {
   )
 }
 
-export function ResultLineRow({ line, tier, descriptive }: { line: ResultLine; tier: number; descriptive: boolean }) {
+export function ResultLineRow({ line, descriptive }: { line: ResultLine; descriptive: boolean }) {
   return (
     // On phones the figure sits under its description instead of squeezing it into a narrow column.
     <div className="grid grid-cols-1 items-start gap-x-6 gap-y-1 py-3 sm:grid-cols-[1fr_auto] @max-[40rem]/ask:grid-cols-1">
       <div>
         <Eyebrow>{line.role}</Eyebrow>
         <p className="mt-0.5 text-base font-semibold text-ink @max-[40rem]/ask:text-sm">{line.measureName}</p>
+        {/* A verdict's tier line names what it is compared with, so its lines give only the range (ask-05, D193). */}
         <p className="mt-0.5 text-sm text-ink-soft">
-          {descriptive ? 'Change since the baseline' : tier === 3 ? 'Change relative to similar teams' : 'Change against the baseline'} · <span className="whitespace-nowrap">likely range <span className="tabular">{formatRange(line.low, line.high, line.decimals)}</span></span>
+          {descriptive && 'Change since the baseline · '}
+          <span className="whitespace-nowrap">
+            {descriptive ? 'likely range' : 'Likely range'} <span className="tabular">{formatRange(line.low, line.high, line.decimals)}</span>
+          </span>
         </p>
         {(line.matchedSimilarTeams || line.matchedBroaderTrend) && (
           <p className="mt-1 text-sm text-caution">
@@ -76,12 +80,16 @@ export function ResultLineRow({ line, tier, descriptive }: { line: ResultLine; t
 
 /** Who phrased an explanation of the fixed results: the AI (checked), the rules, or a reviewer's correction (FR-21, FR-23). */
 export function explanationSourceLabel(source: AnswerDto['explanationSource']) {
-  if (source === 'ai') return 'AI-written explanation of fixed results · passed the answer check'
-  if (source === 'reviewer') return 'Reviewer-corrected explanation of fixed results'
-  return 'Rule-based explanation of fixed results'
+  if (source === 'ai') return 'AI-written · passed the answer check'
+  if (source === 'reviewer') return 'Reviewer-corrected explanation'
+  return 'Rule-based explanation'
 }
 
-export function VerdictCard({ a, source = 'rule-based', ref }: { a: ShownAssessment; source?: AnswerDto['explanationSource']; ref?: Ref<HTMLDivElement> }) {
+/**
+ * `source={null}` leaves out the source line, where every explanation is the rules' own (the intervention page); `kicker`
+ * replaces the Verdict or Result pre-title, as Ask names the team and intervention there (D193).
+ */
+export function VerdictCard({ a, source = 'rule-based', kicker, ref }: { a: ShownAssessment; source?: AnswerDto['explanationSource'] | null; kicker?: string; ref?: Ref<HTMLDivElement> }) {
   const descriptive = a.state !== 'verdict' || !!a.paused
   // A focus item or outcome corrected more than 14 days after logging is shown beside the assessed ones, as exploratory:
   // its range, no label (FR-03, home-6). The engagement score and Q00, exploratory for most results, stay on Team results.
@@ -92,7 +100,7 @@ export function VerdictCard({ a, source = 'rule-based', ref }: { a: ShownAssessm
     <div ref={ref} className="border border-line bg-canvas @max-[40rem]/ask:border-0">
       <div className="px-6 py-5 @max-[40rem]/ask:p-0">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <p className="text-xs font-semibold text-muted">{a.state === 'verdict' && !a.paused ? 'Verdict' : 'Result'}</p>
+          <p className="text-xs font-semibold text-muted">{kicker ?? (a.state === 'verdict' && !a.paused ? 'Verdict' : 'Result')}</p>
           <TierBadge a={a} />
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
@@ -101,16 +109,17 @@ export function VerdictCard({ a, source = 'rule-based', ref }: { a: ShownAssessm
         </div>
         {a.matchedSimilarTeams && <p className="mt-2 text-sm font-semibold text-caution">Change matched similar teams.</p>}
         {a.matchedBroaderTrend && <p className="mt-2 text-sm font-semibold text-caution">Change matched the broader trend.</p>}
-        <p className="mt-3 max-w-xl text-pretty text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{wholeDates(a.explanation)}</p>
-        <p className="mt-2 text-xs text-muted">{explanationSourceLabel(source)}</p>
+        {/* An empty explanation (a not-reportable result on the intervention page, whose panel states why) draws no text (D193). */}
+        {a.explanation && <p className="mt-3 max-w-xl text-pretty text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">{wholeDates(a.explanation)}</p>}
+        {a.explanation && source && <p className="mt-2 text-xs text-muted">{explanationSourceLabel(source)}</p>}
       </div>
       {(a.lines.length > 0 || corrected.length > 0) && (
         <div className="divide-y divide-line border-t border-line px-6 @max-[40rem]/ask:mt-3 @max-[40rem]/ask:px-0">
           {a.lines.map((l) => (
-            <ResultLineRow key={l.measure} line={l} tier={a.tier} descriptive={descriptive} />
+            <ResultLineRow key={l.measure} line={l} descriptive={descriptive} />
           ))}
           {corrected.map((l) => (
-            <ResultLineRow key={`exploratory-${l.measure}`} line={l} tier={a.tier} descriptive />
+            <ResultLineRow key={`exploratory-${l.measure}`} line={l} descriptive />
           ))}
         </div>
       )}
@@ -144,7 +153,7 @@ export function VerdictCard({ a, source = 'rule-based', ref }: { a: ShownAssessm
   )
 }
 
-/** FR-08: the rules' next step, with an optional way to act on it (the intervention page offers to log for more teams, R-12). */
+/** FR-08: the rules' next step, with an optional way to act on it (the step's own links from shared/links.ts, R-12, A2). */
 export function NextStepCard({ a, action }: { a: Pick<ShownAssessment, 'nextStep' | 'nextStepReason'>; action?: ReactNode }) {
   return (
     <div className="border-l-3 border-brand bg-brand-tint px-5 py-4 @max-[40rem]/ask:px-4 @max-[40rem]/ask:py-3">

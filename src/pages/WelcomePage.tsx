@@ -5,7 +5,7 @@ import type { MeDto } from '../types'
 import { api, ApiError } from '../lib/api'
 import { EntryBar } from '../components/layout/EntryBar'
 import { Wordmark } from '../components/layout/Logo'
-import { Button, Eyebrow } from '../components/ui/primitives'
+import { Button } from '../components/ui/primitives'
 import { safeNext } from '../lib/safeNext'
 
 /** FR-17: the data-use notice, accepted at first sign-in. */
@@ -38,10 +38,7 @@ export default function WelcomePage() {
       <main className="flex flex-1 items-center justify-center px-6 py-16">
         <div className="w-full max-w-xl">
           <Wordmark />
-          <Eyebrow tone="brand" className="mt-8">
-            Before you start
-          </Eyebrow>
-          <h1 className="mt-2 text-balance font-serif text-3xl leading-display sm:text-4xl">How ImpactLoop uses this information</h1>
+          <h1 className="mt-8 text-balance font-serif text-3xl leading-display sm:text-4xl">How ImpactLoop uses this information</h1>
           {/* A ruled list in ink, not a checkmark feature list. */}
           <ul className="mt-6 divide-y divide-line border-y border-line text-base leading-relaxed text-ink">
             {[

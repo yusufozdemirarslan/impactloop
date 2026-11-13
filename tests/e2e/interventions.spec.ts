@@ -15,10 +15,12 @@ test('Home lists the meaningful improvements in one click, and the team search n
   await expect(page.getByRole('combobox', { name: 'Result', exact: true })).toHaveValue('Meaningful improvement')
   const rows = page.locator('main tbody tr')
   await expect(rows).toHaveCount(count)
-  // Each verdict shows its next step, so the list is ready to decide on without opening every row (F-05).
+  // Each verdict shows its next step, so the list is ready to decide on without opening every row (F-05). From lg the
+  // column's header names it, so each step's "Next step:" is for screen readers there (D193).
+  await expect(page.getByRole('columnheader', { name: 'Current result · next step', exact: true })).toBeVisible()
   for (const cell of await rows.locator('td:nth-child(6)').allInnerTexts()) {
     expect(cell).toContain('Meaningful improvement')
-    expect(cell).toContain('Next step: ')
+    expect(cell).toMatch(/Next step:\s+\S/)
   }
 
   await page.getByLabel('Team', { exact: true }).fill('Team C')

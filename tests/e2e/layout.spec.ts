@@ -76,24 +76,20 @@ const ringProblem = (page: Page) =>
   })
 
 test('a wide table on a phone fades where its columns wait out of view, just inside a pinned column (E2E-09)', async ({ page }) => {
+  // The end-to-end database holds no leadership summary, so a draft is served.
+  await serveDraftSummary(page)
   await signIn(page, 'jordan')
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/menu')
-  const options = page.getByRole('region', { name: 'Menu options', exact: true })
-  // Status stays pinned at the right edge: the columns that scroll under it fade out against its hairline.
-  const pinned = Math.round((await size(page.getByRole('columnheader', { name: 'Status', exact: true }))).width)
-  await expect.poll(() => fade(options)).toBe(`linear-gradient(to right, black, black calc(100% - ${pinned + 40}px), transparent calc(100% - ${pinned}px), black calc(100% - ${pinned}px))`)
+  await page.goto('/summary')
+  const results = page.getByRole('region', { name: 'Results by intervention type', exact: true })
+  // Recommendation stays pinned at the right edge: the columns that scroll under it fade out against its hairline.
+  const pinned = Math.round((await size(page.getByRole('columnheader', { name: 'Recommendation', exact: true }))).width)
+  await expect.poll(() => fade(results)).toBe(`linear-gradient(to right, black, black calc(100% - ${pinned + 40}px), transparent calc(100% - ${pinned}px), black calc(100% - ${pinned}px))`)
   // Scrolled to its end, only the start fades.
-  await options.evaluate((el) => {
+  await results.evaluate((el) => {
     el.scrollLeft = el.scrollWidth
   })
-  await expect.poll(() => fade(options)).toBe('linear-gradient(to right, transparent, black 40px, black)')
-  // An open option editor stays in view as the table scrolls, so nothing fades across it until it closes.
-  await page.getByRole('button', { name: 'Edit Weekly one-on-ones', exact: true }).click()
-  await expect(page.getByText('Edit Weekly one-on-ones', { exact: true })).toBeVisible()
-  await expect.poll(() => fade(options)).toBe('')
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect.poll(() => fade(options)).not.toBe('')
+  await expect.poll(() => fade(results)).toBe('linear-gradient(to right, transparent, black 40px, black)')
 
   // With nothing pinned, the box's edge fades: the Playbook's table of all cells on a 320 px phone, where its last
   // function waits.
@@ -112,31 +108,20 @@ test('a wide table focused from the keyboard keeps its whole focus ring, over it
   await serveDraftSummary(page)
   await signIn(page, 'jordan')
   await page.setViewportSize({ width: 390, height: 844 })
-  // The Menu pins Status inside the card; the summary pins Recommendation at the screen's edge, where its table runs.
-  for (const [path, name, inside] of [
-    ['/menu', 'Menu options', 'Edit Weekly one-on-ones'],
-    ['/summary', 'Results by intervention type', null],
-  ] as const) {
-    await page.goto(path)
-    const region = page.getByRole('region', { name, exact: true })
-    await expect(region, path).toHaveAttribute('tabindex', '0')
-    for (let i = 0; i < 60 && !(await region.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
-    await expect(region, path).toBeFocused()
-    // Scrolled to the middle, the table fades at both edges, just inside its pinned column at the right.
-    await region.evaluate((el) => {
-      el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
-    })
-    await expect.poll(() => fade(region), path).toMatch(/^linear-gradient\(to right, transparent, black 40px, .*transparent calc\(100% - \d+px\), black calc\(100% - \d+px\)\)$/)
-    // The ring is the global focus ring's focus blue at both side edges: the fade leaves it whole, and the pinned column
-    // stays under it.
-    expect(new Set(await edgeColors(page, region)), path).toEqual(new Set([FOCUS]))
-    // A control in the table that takes focus draws its own ring, and the table's leaves.
-    if (inside) {
-      await page.keyboard.press('Tab')
-      await expect(page.getByRole('button', { name: inside, exact: true }), path).toBeFocused()
-      expect(await edgeColors(page, region), path).not.toContain(FOCUS)
-    }
-  }
+  // The summary pins Recommendation at the screen's edge, where its table runs.
+  await page.goto('/summary')
+  const region = page.getByRole('region', { name: 'Results by intervention type', exact: true })
+  await expect(region).toHaveAttribute('tabindex', '0')
+  for (let i = 0; i < 60 && !(await region.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
+  await expect(region).toBeFocused()
+  // Scrolled to the middle, the table fades at both edges, just inside its pinned column at the right.
+  await region.evaluate((el) => {
+    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
+  })
+  await expect.poll(() => fade(region)).toMatch(/^linear-gradient\(to right, transparent, black 40px, .*transparent calc\(100% - \d+px\), black calc\(100% - \d+px\)\)$/)
+  // The ring is the global focus ring's focus blue at both side edges: the fade leaves it whole, and the pinned column
+  // stays under it.
+  expect(new Set(await edgeColors(page, region))).toEqual(new Set([FOCUS]))
 })
 
 test('a link in Home’s table that takes keyboard focus clears the pinned Team column, never scrolling under it (H1, the 2026-11-07 UI pass)', async ({ page }) => {

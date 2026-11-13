@@ -33,7 +33,7 @@ test('a team or intervention outside the scope reads Not available, with the ser
   for (const [path, reason] of outside) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1, name: 'Not available for the people manager role' }), path).toBeVisible()
-    await expect(page.getByText(`${reason} Each account has one role, and each role sees only what it needs.`, { exact: true }), path).toBeVisible()
+    await expect(page.getByText(`${reason} Each role sees only what it needs.`, { exact: true }), path).toBeVisible()
     await expect(page, path).toHaveTitle('Not available · ImpactLoop')
     await expect(page.getByRole('link', { name: 'Go to your home screen' }), path).toHaveAttribute('href', '/app')
     await expect(logShortcut(page), path).toHaveCSS('background-color', 'rgb(0, 127, 115)')
@@ -68,7 +68,7 @@ test('after a page change inside the app, focus goes to the heading of Page not 
   await page.locator('main a[href="/teams/C"]').click()
   await expect(page).toHaveURL(/\/teams\/C$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Not available for the HR business partner role' })).toBeFocused()
-  await expect(page.getByText('This team is outside your scope. Each role sees only what it needs. Choose another demo role at the top of the screen.', { exact: true })).toBeVisible()
+  await expect(page.getByText('This team is outside your scope. Choose another demo role at the top of the screen.', { exact: true })).toBeVisible()
   await expect(page).toHaveTitle('Not available · ImpactLoop')
 })
 

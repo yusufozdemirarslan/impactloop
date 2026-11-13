@@ -10,7 +10,7 @@ import { useUnsavedChanges } from '../lib/unsaved'
 import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
 import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
-import { Button, ButtonLink, Card, CardHeader, Container, cx, Eyebrow, KeyValue, PageHeader, RAIL_GRID, tabPanelProps, Tabs, TEXT_ACTION, useFocusHandoff } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, CardHeader, Container, cx, KeyValue, PageHeader, RAIL_GRID, tabPanelProps, Tabs, TEXT_ACTION, TextLink, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
 
@@ -28,6 +28,19 @@ const INPUT = 'w-full rounded-t-sm border-0 border-b-2 border-line-strong bg-sur
 /** The server's shortest title and text for an entry. */
 const TITLE_MIN = 3
 const TEXT_MIN = 10
+/** ImpactLoop's entry categories as their groups' headings (D193); any other category heads its group as it is. */
+const CATEGORY_HEADINGS: Record<string, string> = { Measure: 'Measures', Method: 'Methods', Item: 'Items' }
+
+/** A list split into groups by a key, the groups in the order their first members appear. */
+function groupBy<T>(xs: T[], key: (x: T) => string): T[][] {
+  const groups = new Map<string, T[]>()
+  for (const x of xs) {
+    const group = groups.get(key(x))
+    if (group) group.push(x)
+    else groups.set(key(x), [x])
+  }
+  return [...groups.values()]
+}
 
 export default function LibraryPage() {
   // The tab lives in the address (UX-07), so a reload, Back and a shared link keep it.
@@ -39,7 +52,7 @@ export default function LibraryPage() {
       <PageHeader
         eyebrow="Reference library"
         title="Definitions, items, and method notes"
-        description="Everything ImpactLoop cites in its answers. Gallup content appears unaltered and attributed."
+        description="Everything ImpactLoop cites in its answers."
       />
       <Tabs label="Library sections" value={tab} onChange={setTab} options={TABS} panelId={panelId} />
       {/* Loading and error states keep the tabs' left edge (their own Container's padding is dropped here). */}
@@ -68,33 +81,42 @@ function Items({ d }: { d: LibraryDto }) {
   if (!d.items.length) return <EmptyState title="No survey items loaded" text="The Q12 wording loads with the reference data at setup. Ask an administrator to run the setup again." />
   return (
     <Card className="max-sm:border-x-0 max-sm:border-t-0">
-      <ul className="divide-y divide-line">
-        {d.items.map((i) => {
-          const detail = [i.level !== i.name ? i.level : null, i.foundation ? 'foundation item' : null, i.id === 'Q00' ? 'December annual survey only' : null].filter(Boolean).join(' · ')
+      {/* Each of Gallup's levels is named once, over its items (D193); Q00, its own level, stands first without a name. */}
+      <div className="divide-y divide-line">
+        {groupBy(d.items, (i) => i.level).map((items) => {
+          const [first] = items
+          const level = first.level !== first.name ? [first.level, first.foundation && 'foundation items'].filter(Boolean).join(' · ') : null
           return (
-            <li key={i.id} className="grid grid-cols-[40px_minmax(0,1fr)] gap-3 px-0 py-5 sm:grid-cols-[48px_minmax(0,1fr)] sm:gap-4 sm:px-6">
-              <span translate="no" className="tabular text-base font-normal leading-6 text-ink-soft">{i.id}</span>
-              <div>
-                <p className="text-base font-semibold text-ink">{i.name}</p>
-                {detail && <p className="text-xs text-muted">{detail}</p>}
-                {i.wording && <p className="mt-2 font-serif text-lg italic leading-snug text-pretty text-ink">&ldquo;{i.wording}&rdquo;</p>}
-                {i.discussion.length > 0 && (
-                  <details className="group mt-3">
-                    <InlineSummary>
-                      Discussion questions<span className="sr-only"> for {i.id}, {i.name}</span> <span className="font-normal text-muted">{i.discussion.length}</span>
-                    </InlineSummary>
-                    <ol className="mt-2 list-decimal space-y-1.5 pl-10 text-sm leading-relaxed text-ink-soft">
-                      {i.discussion.map((q) => (
-                        <li key={q}>{q}</li>
-                      ))}
-                    </ol>
-                  </details>
-                )}
-              </div>
-            </li>
+            <div key={first.level}>
+              {level && <h2 className="px-0 pt-5 font-sans text-xs font-semibold text-muted sm:px-6">{level}</h2>}
+              <ul className="divide-y divide-line">
+                {items.map((i) => (
+                  <li key={i.id} className={cx('grid grid-cols-[40px_minmax(0,1fr)] gap-3 px-0 py-5 sm:grid-cols-[48px_minmax(0,1fr)] sm:gap-4 sm:px-6', level && 'first:pt-3')}>
+                    <span translate="no" className="tabular text-base font-normal leading-6 text-ink-soft">{i.id}</span>
+                    <div>
+                      <p className="text-base font-semibold text-ink">{i.name}</p>
+                      {i.id === 'Q00' && <p className="text-xs text-muted">December annual survey only</p>}
+                      {i.wording && <p className="mt-2 font-serif text-lg italic leading-snug text-pretty text-ink">&ldquo;{i.wording}&rdquo;</p>}
+                      {i.discussion.length > 0 && (
+                        <details className="group mt-3">
+                          <InlineSummary>
+                            Discussion questions<span className="sr-only"> for {i.id}, {i.name}</span> <span className="font-normal text-muted">{i.discussion.length}</span>
+                          </InlineSummary>
+                          <ol className="mt-2 list-decimal space-y-1.5 pl-10 text-sm leading-relaxed text-ink-soft">
+                            {i.discussion.map((q) => (
+                              <li key={q}>{q}</li>
+                            ))}
+                          </ol>
+                        </details>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )
         })}
-      </ul>
+      </div>
       <div className="space-y-1 border-t border-line px-0 py-4 text-xs leading-relaxed text-muted sm:px-6">
         <p className="max-w-md text-pretty">Q01 to Q12 are rated from 1 (strongly disagree) to 5 (strongly agree); Q00 from 1 (extremely dissatisfied) to 5 (extremely satisfied).</p>
         <p className="max-w-md text-pretty">
@@ -120,7 +142,7 @@ function ReviewQuestions({ d }: { d: LibraryDto }) {
           ))}
         </ol>
         <p className="mt-4 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft">
-          Teams ask these in later reviews. Each item&rsquo;s discussion questions, as shown on verdicts and team results, are listed with that item.
+          Teams ask these in later reviews.
         </p>
         {/* The items card carries the Gallup notice; without it, attribute the questions here. */}
         {!d.items.length && (
@@ -135,13 +157,25 @@ function ReviewQuestions({ d }: { d: LibraryDto }) {
 
 function Entries({ d, reload }: { d: LibraryDto; reload: () => void }) {
   const { user } = useAuth()
+  const id = useId()
   if (!d.entries.length) return <EmptyState title="No measures or method notes yet" text="ImpactLoop’s explanations load with the reference data at setup. Ask an administrator to run the setup again." />
   return (
     <>
+      {/* One group per category, in first-seen order, naming its sources once; each entry opens from its title (D193). */}
       <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
-        {d.entries.map((e) => (
-          // Only ImpactLoop's own entries are editable; Gallup wording never is.
-          <EntryCard key={e.id} entry={e} editable={user.role === 'admin' && e.source.startsWith('ImpactLoop')} onSaved={reload} />
+        {groupBy(d.entries, (e) => e.category).map((entries, g) => (
+          <section key={entries[0].category} aria-labelledby={`${id}-${g}`}>
+            <h2 id={`${id}-${g}`} className="font-serif text-2xl leading-tight text-ink">
+              {CATEGORY_HEADINGS[entries[0].category] ?? entries[0].category}
+            </h2>
+            <p className="mt-1 text-xs text-muted">{[...new Set(entries.map((e) => e.source))].join(' · ')}</p>
+            <ul className="mt-3 divide-y divide-line border-y border-line">
+              {entries.map((e) => (
+                // Only ImpactLoop's own entries are editable; Gallup wording never is.
+                <EntryRow key={e.id} entry={e} editable={user.role === 'admin' && e.source.startsWith('ImpactLoop')} onSaved={reload} />
+              ))}
+            </ul>
+          </section>
         ))}
       </div>
       {user.role === 'hrbp' && <LinksGuide />}
@@ -152,8 +186,7 @@ function Entries({ d, reload }: { d: LibraryDto; reload: () => void }) {
 /** New copy (J2): the links an HR business partner can put in a follow-up note. Each shape opens a page and never sends or saves. */
 const LINKS_GUIDE = {
   title: 'Links into ImpactLoop',
-  intro:
-    'A link in a follow-up email, meeting notes or a calendar invitation can open ImpactLoop ready to finish. A link never sends or saves anything: the person reads what it filled in, then asks, confirms or saves on ImpactLoop’s own screens.',
+  intro: 'A link in a note or invitation opens ImpactLoop ready to finish; it never sends or saves anything.',
   links: [
     { shapes: ['/ask?q=<request>'], text: 'Opens Loopy with the request typed in its box and not sent, for the person to read and ask. Up to 500 characters. For HR business partners and managers.' },
     { shapes: ['/ask?mode=log&q=<description>'], text: 'Opens Loopy ready to log, with the description typed in and not sent. Up to 600 characters. Loopy’s card saves nothing until the person confirms it.' },
@@ -179,30 +212,36 @@ function LinksGuide() {
         {LINKS_GUIDE.title}
       </h2>
       <p className="mt-2 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft">{LINKS_GUIDE.intro}</p>
-      <dl className="mt-6 divide-y divide-line border-y border-line">
-        {LINKS_GUIDE.links.map((l) => (
-          <div key={l.shapes[0]} className="py-4">
-            <dt className="break-all font-mono text-sm font-semibold text-ink">
-              {l.shapes.map((s) => (
-                <span key={s} className="block">
-                  {origin + s}
-                </span>
-              ))}
-            </dt>
-            <dd className="mt-1 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft">{l.text}</dd>
-          </div>
-        ))}
-      </dl>
-      <ul className="mt-4 max-w-xl list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink-soft">
-        {LINKS_GUIDE.tips.map((t) => (
-          <li key={t}>{t}</li>
-        ))}
-      </ul>
+      {/* A how-to, one click away (D193). */}
+      <details className="group mt-4">
+        <InlineSummary>
+          Link shapes and tips <span className="font-normal text-muted">{LINKS_GUIDE.links.length}</span>
+        </InlineSummary>
+        <dl className="mt-4 divide-y divide-line border-y border-line">
+          {LINKS_GUIDE.links.map((l) => (
+            <div key={l.shapes[0]} className="py-4">
+              <dt className="break-all font-mono text-sm font-semibold text-ink">
+                {l.shapes.map((s) => (
+                  <span key={s} className="block">
+                    {origin + s}
+                  </span>
+                ))}
+              </dt>
+              <dd className="mt-1 max-w-xl text-pretty text-sm leading-relaxed text-ink-soft">{l.text}</dd>
+            </div>
+          ))}
+        </dl>
+        <ul className="mt-4 max-w-xl list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink-soft">
+          {LINKS_GUIDE.tips.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+      </details>
     </section>
   )
 }
 
-function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boolean; onSaved: () => void }) {
+function EntryRow({ entry, editable, onSaved }: { entry: Entry; editable: boolean; onSaved: () => void }) {
   const toast = useToast()
   // Show the saved text right away; the reloaded library replaces it.
   const [e, setE] = useState(entry)
@@ -212,6 +251,8 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
     setE(entry)
   }
   const [editing, setEditing] = useState(false)
+  // An entry once edited stays open, so its saved (or kept) text shows when the editor closes.
+  const [edited, setEdited] = useState(false)
   const [title, setTitle] = useState(entry.title)
   const [body, setBody] = useState(entry.body)
   const [busy, setBusy] = useState(false)
@@ -242,6 +283,7 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
     setBody(e.body)
     setChecked(false)
     setEditing(true)
+    setEdited(true)
   }
   const save = async (ev: FormEvent) => {
     ev.preventDefault()
@@ -268,15 +310,10 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
   }
 
   return (
-    // Open entries under a thin rule, as Gallup lists its teasers, instead of a grid of identical boxes.
-    <Card as="article" className="flex flex-col break-words border-x-0 border-b-0 pt-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Eyebrow>{e.category}</Eyebrow>
-        <span className="whitespace-nowrap text-xs font-semibold text-muted">{e.source}</span>
-      </div>
+    <li className="flex items-start gap-3 break-words">
       {editing ? (
         // A form, so Enter in the title saves the entry.
-        <form onSubmit={save} noValidate className="mt-3 space-y-3">
+        <form onSubmit={save} noValidate className="min-w-0 flex-1 space-y-3 py-4">
           <div>
             <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
               Title
@@ -311,22 +348,24 @@ function EntryCard({ entry, editable, onSaved }: { entry: Entry; editable: boole
           </div>
         </form>
       ) : (
-        <>
-          <h2 className="mt-2 font-serif text-xl leading-snug">{e.title}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink">{e.body}</p>
-        </>
+        // Closed to its title and id, as Load history is; Edit stays beside it, never inside the summary (D193).
+        <details open={edited} className="group min-w-0 flex-1">
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-2 py-3 text-sm font-semibold text-ink transition-colors hover:bg-surface active:bg-surface [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-90" aria-hidden />
+            <span className="min-w-0 flex-1">{e.title}</span>
+            <span translate="no" className="tabular text-xs font-normal text-muted">
+              {e.id}
+            </span>
+          </summary>
+          <p className="pb-4 pl-8 pr-2 text-sm leading-relaxed text-pretty text-ink">{e.body}</p>
+        </details>
       )}
-      <div className="mt-auto flex items-center justify-between gap-3 pt-3">
-        <p className="text-xs text-muted">
-          Entry <span translate="no">{e.id}</span>
-        </p>
-        {editable && !editing && (
-          <Button ref={editButton} size="sm" variant="ghost" className="-my-1.5 -mr-3" onClick={start} aria-label={`Edit ${e.id}, ${e.title}`}>
-            Edit
-          </Button>
-        )}
-      </div>
-    </Card>
+      {editable && !editing && (
+        <Button ref={editButton} size="sm" variant="ghost" className="mt-1.5 shrink-0" onClick={start} aria-label={`Edit ${e.id}, ${e.title}`}>
+          Edit
+        </Button>
+      )}
+    </li>
   )
 }
 
@@ -349,7 +388,11 @@ function Menu({ d }: { d: LibraryDto }) {
     )
   return (
     <Card className="max-sm:border-x-0">
-      <CardHeader eyebrow="Intervention menu" title={`${plural(d.menu.length, 'option')} plus Other`} className="max-sm:px-0" />
+      <CardHeader
+        title={`${plural(d.menu.length, 'option')} plus Other`}
+        action={user.screens.includes('menu') ? <TextLink to="/menu">Open Menu</TextLink> : undefined}
+        className="max-sm:px-0"
+      />
       <ul className="divide-y divide-line">
         {d.menu.map((m) => (
           <li key={m.id} className="px-0 py-5 sm:px-6">

@@ -4,6 +4,33 @@ Production releases of ImpactLoop at https://impactloop-app.vercel.app, newest f
 [EXECUTION_PLAN.md](EXECUTION_PLAN.md), the commit it was built from and its Vercel deployment. Rolling back:
 [DEPLOYMENT.md](DEPLOYMENT.md) and `design-review/ROLLBACK.md` (archived; `git show v1-live:design-review/ROLLBACK.md`).
 
+## 2026-11-12: Loopy upgrades and a calm Loopy window (D188 to D192)
+
+Commit `cac16fa`, deployment `dpl_Bh4at8eEJX7TSwVdt5FqoyJQfB3p` (previous: `dpl_23tAtUESCPGeqHGCKYK1UeBU1ju9`).
+Migrations: 9, all additive, applied by the build (13 of 13): `action_epoch`, `pending_action`, `intervention_removed`,
+`result_snapshot`, `stop_removed_check_ins`, `loopy_oversight`, `loopy_tell_reviewers`, `intervention_batch` and
+`reset_epoch`. Before deploying, a restore point and a verified export of every table were taken (D192).
+
+- **Changed:**
+  - Loopy prepares changes as cards that only Confirm saves, through the pages' own services, with an audit row for each
+    step, Undo of the latest change per record, and the asker's own words checked in code (D188);
+  - every idea of the Loopy ideas report: logging, check-ins and corrections by sentence, What needs you, suggestions for
+    the page in view, and the reviewers' Loopy actions tab (D188);
+  - recorded PRD departures: Remove this log on the day it was logged, Undo a stop until the next quarter, the reviewers'
+    Pause Loopy's actions, and AI limits per session with a ceiling per account (D189);
+  - answers stream: progress at once, the rules-built card, then the checked answer, in one fixed format (D190);
+  - a calm Loopy window: a short greeting, What needs you closed with a summary, three suggestions, one Synthetic data
+    label, a phone note in place of the footer, receipts after a row's Undo and Cancel, 44 px phone targets (D191);
+  - Reset demo data, renamed so, restores the risk register too.
+- **Checks:**
+  - final QA on `9b1cc5c`: `npm run verify:full` passed with every FR-25 target met, and Loopy's evaluation passed 40 of 40
+    and 49 of 49;
+  - on `cac16fa`: `npm run verify:full` with `no-eval` passed every step, including 1,067 end-to-end tests on Chromium and
+    Firefox and 112 parity tests; FR-25 was left out for November's US$100 AI budget;
+  - on production: 60 of 60 page loads for five roles at two sizes, 4 of 4 Loopy window checks, and three manager flows (a
+    streamed verdict with its first event at 126 ms, the card at 4.3 s and the answer at 6.5 s; a check-in and its Undo; a
+    log by sentence and its removal). No 5xx and no runtime error.
+
 ## 2026-11-08: repo cleanup (D187)
 
 Commit `4ca0218`, deployment `dpl_23tAtUESCPGeqHGCKYK1UeBU1ju9` (previous: `dpl_HShxaFNWj7Su3S3FHC2se7CtiwiT`); no migration.

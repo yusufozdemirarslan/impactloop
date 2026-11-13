@@ -217,7 +217,7 @@ function Rows({ rows, datePhrase, paragraphs = false }: { rows: ActionPreview['r
 
 function Ended({ status, message, ref }: { status: ActionStatus; message: string | null; ref?: Ref<HTMLParagraphElement> }) {
   return (
-    <p ref={ref} className="mt-2 flex items-start gap-1.5 text-sm text-ink">
+    <p ref={ref} className="mt-2 flex max-w-xl items-start gap-1.5 text-pretty text-sm text-ink">
       {status === 'done' && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-strong" aria-hidden />}
       <span className="min-w-0">{endedText(status, message)}</span>
     </p>
@@ -608,7 +608,8 @@ export function ProposalCard({
         </div>
       )}
       {action.status === 'done' && action.canUndo && !asking && (
-        <Button ref={removeButton} variant="ghost" size="sm" className={`mt-2 ${TARGET}`} onClick={() => (removing.length ? ask(true) : void run('undo'))} aria-label={`${undoLabel}: ${title}`}>
+        // Framed, as the card's other buttons are: a ghost on the settled card's white reads as loose text (7b).
+        <Button ref={removeButton} variant="secondary" size="sm" className={`mt-2 ${TARGET}`} onClick={() => (removing.length ? ask(true) : void run('undo'))} aria-label={`${undoLabel}: ${title}`}>
           {spin('undo')}
           {undoLabel}
         </Button>

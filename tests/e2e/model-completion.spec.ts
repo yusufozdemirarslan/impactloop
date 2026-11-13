@@ -12,7 +12,20 @@ import { askQuestion } from './helpers'
 const QUESTION = 'Help me get ready for Team G’s review.'
 const widget = (page: Page) => page.getByRole('dialog', { name: 'Loopy', exact: true })
 const lastAnswer = (page: Page) => widget(page).getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
-const violations = async (page: Page) => (await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
+/**
+ * axe on Loopy. The docked question box floats over whatever the scroll has put under it, which axe's target size and
+ * colour contrast rules count against that control, so it sits in the flow at the conversation's end meanwhile (as
+ * rules-loopy.spec's axeAtBothSizes does), still checked.
+ */
+const violations = async (page: Page) => {
+  const docked = (position: string) => page.locator('[role="dialog"] form:has(#ask-question)').evaluate((el: HTMLElement, position) => (el.style.position = position), position)
+  await docked('static')
+  try {
+    return (await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
+  } finally {
+    await docked('')
+  }
+}
 
 /** Serves `over` on top of a plain general answer to `question`, for every question. */
 async function serveAnswer(page: Page, over: Partial<AnswerDto>, question = QUESTION) {

@@ -133,7 +133,7 @@ export function DueRow({
               variant="secondary"
               disabled={busy}
               onClick={() => onRecord(r)}
-              className="max-md:h-auto max-md:min-h-11 max-md:whitespace-normal max-md:px-2 max-md:leading-tight md:h-8 md:px-3 md:@max-[40rem]/ask:h-auto md:@max-[40rem]/ask:min-h-8 md:@max-[40rem]/ask:whitespace-normal md:@max-[40rem]/ask:px-2 md:@max-[40rem]/ask:leading-tight"
+              className="max-md:h-auto max-md:min-h-11 max-md:whitespace-normal max-md:px-2 max-md:leading-tight md:h-8 md:px-3 md:@max-[40rem]/ask:h-auto md:@max-[40rem]/ask:min-h-8 md:@max-[40rem]/ask:py-1.5 md:@max-[40rem]/ask:whitespace-normal md:@max-[40rem]/ask:px-2 md:@max-[40rem]/ask:leading-tight"
             >
               {sending === r && <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />}
               {r}

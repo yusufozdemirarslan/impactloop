@@ -30,7 +30,7 @@ export function LogReceipt({ action, saved, ref }: { action: PendingActionDto; s
   const start = action.preview.formState?.startDate
   const late = date && start ? loggedLateNote(start, meta.currentDate) : null
   return (
-    <div className="mt-2 text-sm">
+    <div className="mt-2 max-w-xl text-sm">
       <p ref={ref} className="flex items-start gap-1.5 text-ink">
         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-strong" aria-hidden />
         <span className="min-w-0 break-words">

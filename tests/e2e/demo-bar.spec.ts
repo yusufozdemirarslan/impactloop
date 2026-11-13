@@ -85,10 +85,12 @@ test('the covering Ask view shows the demo bar’s strip while the bar is shown'
   await page.goto('/ask')
   const ask = page.getByRole('dialog', { name: 'Loopy', exact: true })
   await expect(ask.getByRole('button', { name: 'Collapse' })).toBeVisible()
-  // The strip's own label, beside its Help link: the window's own, under the question box, is a second (X15).
+  // The strip carries Help; the window's one Synthetic data label is its own, under the question box (X15).
   const help = ask.getByRole('link', { name: 'Help' })
   await expect(help).toBeVisible()
-  await expect(help.locator('..').getByText('Synthetic data', { exact: true })).toBeVisible()
+  await expect(help.locator('..').getByText('Synthetic data', { exact: true })).toHaveCount(0)
+  await expect(ask.locator('form').getByText('Synthetic data', { exact: true })).toBeVisible()
+  await expect(ask.getByText('Synthetic data', { exact: true }).filter({ visible: true })).toHaveCount(1)
 })
 
 for (const width of [540, 600]) {

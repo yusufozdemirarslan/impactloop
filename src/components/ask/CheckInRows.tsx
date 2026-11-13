@@ -47,7 +47,7 @@ interface RowsValue {
   rowsFor(match: RowMatch, answerId: number): CheckInRowDto[]
   slots: Record<string, Slot>
   /** The newest receipt (X9), by its slot's key, for the polite line of the block that shows its row. */
-  said: { key: string; text: string } | null
+  said: { key: string; text: string; n: number } | null
   madeNow(actionId: string): boolean
   tap(row: CheckInRowDto, response: CheckInResponse, answerId: number): void
   /** A3: cards the server made from a sentence, each in its row's place as a tap's card would be. */
@@ -67,7 +67,15 @@ export function CheckInRowsProvider({ need, visit, onAskAgain, children }: { nee
   const state = useApi<CheckInsDto>(need ? '/check-ins' : null, { recall: false, live: true })
   const { data, reload } = state
   const [slots, setSlots] = useState<Record<string, Slot>>({})
-  const [said, setSaid] = useState<{ key: string; text: string } | null>(null)
+  // `n` makes each receipt a new node, so the same words twice are announced twice (A2).
+  const [said, setSaid] = useState<{ key: string; text: string; n: number } | null>(null)
+  const receipts = useRef(0)
+  // Once heard, the polite line empties; the row keeps the visible receipt, so browsing, a reveal or a remount never reads it again (A1).
+  useEffect(() => {
+    if (!said) return
+    const t = window.setTimeout(() => setSaid(null), 5000)
+    return () => window.clearTimeout(t)
+  }, [said])
   const tapping = useRef(new Set<string>())
   // The card a tap has just made takes focus as it appears, never when it mounts again later.
   const justMade = useRef<string | null>(null)
@@ -135,7 +143,7 @@ export function CheckInRowsProvider({ need, visit, onAskAgain, children }: { nee
           else delete next[key]
           return next
         })
-        if (text) setSaid({ key, text })
+        if (text) setSaid({ key, text, n: ++receipts.current })
       },
       settle: (key, action) => setSlots((s) => (s[key] ? { ...s, [key]: { ...s[key], action, recorded: action.status === 'done' } } : s)),
       askAgain: onAskAgain,
@@ -209,7 +217,7 @@ export function InlineCheckIns({ v, ids, answerId, question, noteOf, placed }: {
     <div ref={place} className="space-y-3">
       {/* Mounted empty, so a receipt is heard as it arrives (X9); a div, as an empty p would show in the ARIA tree. */}
       <div className="sr-only" aria-live="polite">
-        {c.said && rows.some((r) => slotKey(answerId, r.id) === c.said!.key) ? c.said.text : ''}
+        {c.said && rows.some((r) => slotKey(answerId, r.id) === c.said!.key) && <span key={c.said.n}>{c.said.text}</span>}
       </div>
       {paused && all.length > rows.length && (
         <div className="flex items-start gap-2 bg-surface px-3 py-2 text-sm leading-snug text-ink-soft">

@@ -1030,7 +1030,7 @@ export function AskChat({
           {/* The assistant introduces itself by name (D170) in one short line; what it can do is one tap away (X15). One
               element in both layouts, so its open state survives Expand and Collapse. */}
           <AgentBubble>
-            <p className="max-w-xl text-pretty text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">
+            <p className="max-w-xl text-balance text-base leading-relaxed text-ink @max-[40rem]/ask:text-sm @max-[40rem]/ask:leading-normal">
               Hello {user.name.split(' ')[0]}, I&rsquo;m Loopy. Fixed, tested rules produce every number and verdict; I explain them.
               {/* I5: a state, not a capability, so it stays in view. */}
               {capabilities.data?.paused && ' Reviewers have paused my actions for now, so I cannot prepare changes. Every page still works.'}
@@ -1174,7 +1174,8 @@ export function AskChat({
             <p id="ask-hint" className="hidden sm:block">
               Enter to {logging ? 'send' : 'ask'} · Shift+Enter for a new line
             </p>
-            {/* FR-26: the window says its data is synthetic wherever it is, with the demo bar shown or hidden (X15). */}
+            {/* FR-26: the window says its data is synthetic wherever it is, with the demo bar shown or hidden (X15); it is the
+                window's one label, so the covering views' strip carries Help only. */}
             <span className="ml-auto shrink-0">Synthetic data</span>
           </div>
           {/* J1: on a phone, the keyboard's own microphone types a description; ImpactLoop gets only the text that is sent. */}
@@ -1189,7 +1190,8 @@ export function AskChat({
         </p>
       </section>
 
-      <div className={cx('min-w-0 @min-[64rem]/ask:sticky @min-[64rem]/ask:top-6 @min-[64rem]/ask:col-start-1 @min-[64rem]/ask:row-start-2 @min-[64rem]/ask:self-start', chat && 'hidden')}>
+      {/* The first block follows the lede at the grid's own gap, not its step after another block. */}
+      <div className={cx('min-w-0 @min-[64rem]/ask:sticky @min-[64rem]/ask:top-6 @min-[64rem]/ask:col-start-1 @min-[64rem]/ask:row-start-2 @min-[64rem]/ask:self-start [&>section:first-of-type]:mt-0', chat && 'hidden')}>
         {started && (
           <div className="mb-8 hidden @min-[64rem]/ask:block">
             <NewConversation onClick={startOver} busy={busy} />
@@ -1506,33 +1508,35 @@ function Agenda({
         d &&
         (items + lines.length > 0 || hasDue || closing) && (
           <section aria-labelledby={`${id}-title`} className={chat ? undefined : 'mt-8'}>
-            <div className={cx('flex items-start justify-between gap-3', chat ? 'border-y border-line py-2' : 'mb-2')}>
-              <div className="min-w-0">
-                {heading}
-                {!open && parts.length > 0 && (
-                  <p className="mt-0.5 text-sm leading-snug text-ink">
-                    {parts.map(([label, n], i) => (
-                      <Fragment key={label}>
-                        {i > 0 && (
-                          <>
-                            <span aria-hidden className="text-muted">
-                              {' · '}
-                            </span>
-                            <span className="sr-only">, </span>
-                          </>
-                        )}
-                        <span className="whitespace-nowrap">
-                          {label} <span className="font-semibold">{n}</span>
-                        </span>
-                      </Fragment>
-                    ))}
-                  </p>
-                )}
-              </div>
-              <Button variant="ghost" size="sm" className="-mr-3 shrink-0 max-sm:h-11" aria-expanded={open} aria-controls={`${id}-body`} aria-label={`${open ? 'Hide' : 'Show'} what needs you`} onClick={() => onOpen(!open)}>
+            {/* The label and its toggle share the first line; the closed summary runs under both at the column's full width,
+                whole parts wrapping, so no line ends on a separator. */}
+            <div className={cx('grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3', chat ? 'border-y border-line py-2' : 'mb-2')}>
+              {heading}
+              {!open && parts.length > 0 && (
+                <p id={`${id}-sum`} className="col-span-2 mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-sm leading-snug text-ink">
+                  {parts.map(([label, n], i) => (
+                    <Fragment key={label}>
+                      {i > 0 && <span className="sr-only">, </span>}
+                      <span className="whitespace-nowrap">
+                        {label}: <span className="font-semibold">{n}</span>
+                      </span>
+                    </Fragment>
+                  ))}
+                </p>
+              )}
+              {/* The greeting's disclosure look, centred on the label's line: the negative margins keep its target off the row's height. */}
+              <button
+                type="button"
+                className={cx(TEXT_ACTION, 'col-start-2 row-start-1 inline-flex min-h-8 items-center gap-1 max-sm:min-h-11', chat ? '-my-2 max-sm:-my-3.5' : '-my-1')}
+                aria-expanded={open}
+                aria-controls={`${id}-body`}
+                aria-label={`${open ? 'Hide' : 'Show'} what needs you`}
+                aria-describedby={!open && parts.length > 0 ? `${id}-sum` : undefined}
+                onClick={() => onOpen(!open)}
+              >
                 {open ? 'Hide' : 'Show'}
-                <ChevronDown className={open ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
-              </Button>
+                <ChevronDown className={open ? 'h-4 w-4 shrink-0 rotate-180' : 'h-4 w-4 shrink-0'} aria-hidden />
+              </button>
             </div>
             <div id={`${id}-body`} hidden={!open} className={cx('space-y-4', chat && 'pt-3')}>
               {d.attention.length > 0 && (
@@ -1600,7 +1604,7 @@ function Agenda({
                       <ul className="mt-1 divide-y divide-line">
                         {(showAllCloses ? closes!.items : closes!.items.slice(0, AGENDA_LIMIT)).map((c) => (
                           <li key={c.text}>
-                            <Link to={c.link} className="block border-l-3 border-line px-3 py-2.5 text-sm leading-snug text-ink no-underline transition-colors hover:bg-surface hover:no-underline active:bg-surface">
+                            <Link to={c.link} className="block border-l-3 border-line px-3 py-2.5 text-sm leading-snug text-ink no-underline transition-colors hover:bg-surface hover:no-underline active:bg-surface max-sm:min-h-11 max-sm:py-3">
                               {wholeDates(c.text)}
                             </Link>
                           </li>
@@ -1816,7 +1820,7 @@ function PageChip({ answer }: { answer: AnswerDto }) {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <Chip tone="neutral">About this page: {p.kind === 'intervention' ? p.id : `Team ${p.id}`}</Chip>
       {removable && (
-        <button type="button" aria-label="Remove, and ask again without this page" onClick={() => askAgain(answer.question, { page: false })} className={cx(TEXT_ACTION, 'min-h-6')}>
+        <button type="button" aria-label="Remove, and ask again without this page" onClick={() => askAgain(answer.question, { page: false })} className={cx(TEXT_ACTION, 'min-h-6 max-sm:min-h-11')}>
           Remove
         </button>
       )}

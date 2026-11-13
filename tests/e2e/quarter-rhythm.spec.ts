@@ -208,7 +208,7 @@ test.describe('C6, N1 and N3 (a): what closes, typed check-ins, and what Loopy c
     await openLoopy(page)
     const block = widget(page).getByRole('region', { name: 'What needs you', exact: true })
     // X15: closed, its summary line names the next quarter with the count; open, the dated heading.
-    await expect(block.getByText(`Before ${closes.next!.label} ${closes.items.length}`, { exact: true }).filter({ visible: true })).toHaveCount(closes.items.length ? 1 : 0)
+    await expect(block.getByText(`Before ${closes.next!.label}: ${closes.items.length}`, { exact: true }).filter({ visible: true })).toHaveCount(closes.items.length ? 1 : 0)
     await openAgenda(page)
     const heading = CLOSES_TEXT.heading(closes.next!.label, formatLongDate(closes.next!.arrives))
     await expect(block.getByText(heading, { exact: true })).toBeVisible()

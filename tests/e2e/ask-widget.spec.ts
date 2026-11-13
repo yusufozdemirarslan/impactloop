@@ -1022,6 +1022,21 @@ test('focus on a suggested question carries over to its twin when the expanded v
   await expect(widget(page).getByRole('region', { name: 'Suggested questions' }).getByRole('button', { name, exact: true })).toBeFocused()
 })
 
+test('focus on the agenda’s Show button or Log an intervention carries over to its twin as the view changes, not to the box (A6)', async ({ page }) => {
+  await signIn(page, 'sam')
+  await page.goto('/ask')
+  for (const name of ['Show what needs you', 'Log an intervention']) {
+    await expect(bar(page, 'Collapse')).toBeVisible()
+    const control = widget(page).getByRole('button', { name, exact: true }).filter({ visible: true })
+    await control.focus()
+    await page.keyboard.press('Escape')
+    await expect(bar(page, 'Expand')).toBeVisible()
+    // The compact window's copy, inside the Conversation, now holds focus.
+    await expect(control).toBeFocused()
+    await bar(page, 'Expand').click()
+  }
+})
+
 test('the expanded view keeps the Ask page’s spacing: the box follows the greeting at the list’s own gap (D168)', async ({ page }) => {
   await signIn(page, 'jordan')
   await page.goto('/ask')
@@ -1212,27 +1227,32 @@ test('at 1024 px the compact window sits beside the page, and its opening shows 
   await firstSuggestionShown(page)
 })
 
-test('the window labels its data synthetic under the question box in every view, with the demo bar shown or hidden; an answer’s label is fine print (X15, FR-26)', async ({ page }) => {
+test('the window labels its data synthetic once, under the question box, in every view, with the demo bar shown or hidden; an answer’s label is fine print (X15, FR-26)', async ({ page }) => {
   const id = await storeAnswer('jordan', QUESTION)
   await page.setViewportSize({ width: 1280, height: 800 })
   await signIn(page, 'jordan')
   const label = widget(page).locator('form').getByText('Synthetic data', { exact: true })
+  /** The box's label in view, and no second one in the window: the covering views' strip carries Help only. */
+  const once = async (where: string) => {
+    await expect(label, where).toBeInViewport()
+    await expect(widget(page).getByText('Synthetic data', { exact: true }).filter({ visible: true }), where).toHaveCount(1)
+  }
   for (const demoBar of ['shown', 'hidden'] as const) {
     await page.setViewportSize({ width: 1280, height: 800 })
     if (demoBar === 'hidden') await page.getByRole('button', { name: 'Hide demo bar' }).click()
     await launcher(page).click()
     await expect(bar(page, 'Expand')).toBeVisible()
-    await expect(label, `the compact window, demo bar ${demoBar}`).toBeInViewport()
+    await once(`the compact window, demo bar ${demoBar}`)
     await bar(page, 'Expand').click()
     await expect(bar(page, 'Collapse')).toBeVisible()
-    await expect(label, `the expanded view, demo bar ${demoBar}`).toBeInViewport()
+    await once(`the expanded view, demo bar ${demoBar}`)
     await bar(page, 'Collapse').click()
     await bar(page, 'Close').click()
     await expect(widget(page)).toBeHidden()
     await page.setViewportSize({ width: 390, height: 844 })
     await launcher(page).click()
     await expect(bar(page, 'Close')).toBeVisible()
-    await expect(label, `the full screen, demo bar ${demoBar}`).toBeInViewport()
+    await once(`the full screen, demo bar ${demoBar}`)
     await bar(page, 'Close').click()
     await expect(widget(page)).toBeHidden()
   }

@@ -41,7 +41,8 @@ async function openAgenda(page: Page) {
  * axe on `include` at a computer's and a phone's width, opening Loopy again where a width change closed it. For a page,
  * the sticky header and the closed Loopy launcher stand aside meanwhile: they float over whatever the scroll has put under
  * them, which axe's target size rule counts against that control, whatever the state under test (the parity records
- * read each page at its top).
+ * read each page at its top). In Loopy, the docked question box does the same to whatever the scroll has put under it,
+ * for target size and colour contrast, so it sits in the flow at the conversation's end meanwhile, still checked.
  */
 async function axeAtBothSizes(page: Page, include: string) {
   const dialog = include === '[role="dialog"]'
@@ -49,13 +50,19 @@ async function axeAtBothSizes(page: Page, include: string) {
     page.evaluate((hidden) => {
       for (const el of document.querySelectorAll<HTMLElement>('div.sticky.top-0.z-30, button[title="Open Loopy"]')) el.style.visibility = hidden ? 'hidden' : ''
     }, hidden)
+  const docked = (on: boolean) =>
+    page.evaluate((on) => {
+      for (const el of document.querySelectorAll<HTMLElement>('[role="dialog"] form:has(#ask-question)')) el.style.position = on ? '' : 'static'
+    }, on)
   for (const size of SIZES) {
     await page.setViewportSize(size)
     if (dialog) await openLoopy(page)
     else await aside(true)
+    if (dialog) await docked(false)
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
     const found = (await new AxeBuilder({ page }).include(include).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations
     if (!dialog) await aside(false)
+    else await docked(true)
     expect(found.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), `${include} at ${size.width} px`).toEqual([])
   }
   await page.setViewportSize(SIZES[0])
@@ -266,8 +273,10 @@ test.describe('C1: what needs the asker, as Loopy opens', () => {
     const show = block.getByRole('button', { name: 'Show what needs you', exact: true })
     await expect(show).toHaveAttribute('aria-expanded', 'false')
     await expect(items).toHaveCount(0)
-    await expect(block.getByText(`Needs attention ${agenda.attention.length}`, { exact: true }).filter({ visible: true })).toHaveCount(1)
-    await expect(block.getByText(`Check-ins due ${agenda.due.length}`, { exact: true }).filter({ visible: true })).toHaveCount(1)
+    await expect(block.getByText(`Needs attention: ${agenda.attention.length}`, { exact: true }).filter({ visible: true })).toHaveCount(1)
+    await expect(block.getByText(`Check-ins due: ${agenda.due.length}`, { exact: true }).filter({ visible: true })).toHaveCount(1)
+    // A Tab to the button hears the counts too (A7).
+    await expect(show).toHaveAccessibleDescription(new RegExp(`^Needs attention: ${agenda.attention.length}\\s*,\\s*Check-ins due: ${agenda.due.length}\\b`))
     await show.click()
     await expect(block.getByRole('button', { name: 'Hide what needs you', exact: true })).toHaveAttribute('aria-expanded', 'true')
     await expect(items).toHaveCount(Math.min(agenda.attention.length, 5))

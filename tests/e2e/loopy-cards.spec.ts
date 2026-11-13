@@ -128,6 +128,9 @@ test('Undo and Cancel on a row’s card leave a receipt in the row until the nex
   await reloaded
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   await expect(receipt).toBeVisible()
+  // Once heard, the polite line empties, so browsing the block reads the receipt once, in its row (A1).
+  await expect(widget(page).locator('[aria-live="polite"]').filter({ hasText: /^Undone: / })).toHaveCount(0, { timeout: 10_000 })
+  await expect(receipt).toBeVisible()
 
   // The next answer in the row takes the receipt away and makes a new card.
   await answersOf(page).first().getByRole('button', { name: 'Partly done', exact: true }).click()

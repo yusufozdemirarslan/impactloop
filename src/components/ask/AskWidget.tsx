@@ -427,7 +427,12 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
       const el = document.activeElement
       const dialog = dialogRef.current
       if (el instanceof HTMLElement && dialog?.contains(el) && !el.checkVisibility()) {
-        const list = (e: Element) => e.closest('section[aria-label]')?.getAttribute('aria-label')
+        // The chat's starters sit inside the Conversation, the expanded view's beside it, so that section names no list (A6);
+        // a turn's own controls, one copy in both layouts, never stand in for a starter's twin.
+        const list = (e: Element) => {
+          const at = e.closest('section[aria-label]:not([aria-label="Conversation"]), article')
+          return at?.tagName === 'ARTICLE' ? 'turn' : at?.getAttribute('aria-label')
+        }
         const alike = [...dialog.querySelectorAll<HTMLElement>('button, a[href]')].filter((b) => b.textContent === el.textContent && b.getAttribute('aria-label') === el.getAttribute('aria-label') && list(b) === list(el))
         const shownAlike = alike.filter((b) => b.checkVisibility())
         const twin = shownAlike[alike.filter((b) => !b.checkVisibility()).indexOf(el)] ?? shownAlike[0]
@@ -861,8 +866,9 @@ function Panel() {
 }
 
 /**
- * The covering views hide the demo bar, so they show its synthetic-data label (FR-26) and Help, while the reader keeps
- * the bar shown; hidden, the strip goes with it (D167).
+ * The covering views hide the demo bar, so they show its Help while the reader keeps the bar shown; hidden, the strip goes
+ * with it (D167). The window's own label under the question box says the data is synthetic in every view (FR-26, X15),
+ * so the strip does not say it a second time.
  */
 function Strip() {
   const { shown } = useDemoBar()
@@ -870,7 +876,6 @@ function Strip() {
   return (
     <div className="shrink-0 border-b border-line bg-canvas text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
       <div className="mx-auto flex min-h-9 w-full max-w-page flex-wrap items-center gap-x-4 gap-y-1.5 px-6 py-1.5 max-sm:min-h-11 max-sm:py-0 @min-[80rem]/ask:px-0">
-        <span className="shrink-0 rounded-sm border border-ink-soft px-1.5 py-px text-ink">Synthetic data</span>
         {/* As in the demo bar: the Library, where a page change leaves Ask's covering view beside it. */}
         <Link to="/library" className="ml-auto inline-flex h-6 min-w-6 shrink-0 max-sm:min-h-11 max-sm:min-w-11 items-center justify-center gap-1.5 text-ink no-underline hover:text-brand-strong hover:no-underline active:text-brand-strong">
           <CircleHelp className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Help</span>

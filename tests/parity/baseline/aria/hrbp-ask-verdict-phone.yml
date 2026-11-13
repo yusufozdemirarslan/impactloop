@@ -32,7 +32,6 @@
   - /url: /log
 - button "JE, Jordan Ellery, HR business partner": JE
 - dialog "Loopy":
-  - text: Synthetic data
   - link "Help":
     - /url: /library
   - paragraph: Loopy
@@ -42,13 +41,13 @@
   - paragraph: Answers cover the teams in your units and organization-wide playbook results. Please don’t type names.
   - button "New conversation"
   - region "Conversation":
-    - paragraph: Hello Jordan, I’m Loopy. I can tell you whether a meaningful improvement followed an intervention, how complete it was, what has worked for similar teams, and summarize results for leaders. Fixed, tested rules produce every number and verdict; I explain them. For the teams in your units I can also record check-ins and prepare log entries for you to check. Nothing changes until you confirm.
-    - button "Log an intervention"
-    - list:
-      - listitem:
-        - 'button "Results by next step: expand or discontinue"'
-      - listitem:
-        - button "Categorize the waiting “Other” entries"
+    - paragraph: Hello Jordan, I’m Loopy. Fixed, tested rules produce every number and verdict; I explain them.
+    - group: What I can do
+    - text: "What needs you: 57 items"
+    - region "What needs you":
+      - heading "What needs you" [level=2]
+      - paragraph: "Needs attention: 13 , Check-ins due: 42 , Before Q4 2026: 2 , Reminders: 1"
+      - button "Show what needs you": Show
     - region "Suggested questions":
       - heading "Suggested questions" [level=2]
       - list:
@@ -58,47 +57,13 @@
           - button "Absenteeism changed on Team BB after work-schedule redesign. Did that make the difference?"
         - listitem:
           - button "How is weekly one-on-ones on Team UU going so far?"
-        - listitem:
-          - button "What has worked for similar teams to reduce turnover?"
+    - button "Log an intervention"
+    - list:
+      - listitem:
+        - 'button "Results by next step: expand or discontinue"'
+      - listitem:
+        - button "Categorize the waiting “Other” entries"
     - paragraph: New in Loopy. What you describe for logging is never stored, and each change you confirm goes in the audit log, as a Save on a page does. I cannot see names or individual answers, and I never rank teams or evaluate managers.
-    - text: "What needs you: 57 items"
-    - region "What needs you":
-      - heading "What needs you" [level=2]
-      - button "Hide what needs you" [expanded]: Hide
-      - paragraph: Needs attention 13
-      - list:
-        - listitem:
-          - link "1 overdue check-in Work-schedule redesign on Team DD, started Feb 2, 2026.":
-            - /url: /check-ins?intervention=IL-0985
-        - listitem:
-          - link "4 overdue check-ins Recognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.":
-            - /url: /check-ins?intervention=IL-1050
-        - listitem:
-          - link "1 overdue check-in Recognition routine on Team MM, started Jan 26, 2026.":
-            - /url: /check-ins?intervention=IL-0982
-        - listitem:
-          - link "1 overdue check-in Workload rebalancing on Team N, started Apr 13, 2026.":
-            - /url: /check-ins?intervention=IL-1000
-        - listitem:
-          - link "1 overdue check-in Coaching on Team YY, started Jul 13, 2026. Completion stays unknown until it is recorded.":
-            - /url: /check-ins?intervention=IL-1019
-      - button "Show 8 more"
-      - paragraph: Check-ins due 42
-      - link "Go to check-ins":
-        - /url: /check-ins
-      - list:
-        - listitem:
-          - link "36 / 48 teams with an intervention logged since the Q4 2025 survey":
-            - /url: /app#intervention-dashboard
-      - paragraph: Before Q4 2026 arrives (Friday, January 1, 2027)
-      - list:
-        - listitem:
-          - 'link "10 check-ins due by today: on time if recorded now, marked late if recorded after the add."':
-            - /url: /check-ins
-        - listitem:
-          - 'link "13 entries whose fourth after quarter arrives with Q4 2026: their check-ins end and they can no longer be stopped."':
-            - /url: /interventions
-      - text: Synthetic data
     - region "Your conversations":
       - heading "Your conversations" [level=2]
       - list:
@@ -214,13 +179,12 @@
       - button "Not helpful"
       - button "Flag with a reason"
       - text: Synthetic data
-    - text: ImpactLoop
-    - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees."
-    - paragraph: ImpactLoop reports at team level only, never claims proof of causation, and leaves decisions to people. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure.
+    - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."
     - text: Your question
     - textbox "Your question":
       - /placeholder: Ask about an intervention, a team, or the playbook
     - button "Ask" [disabled]
+    - text: Synthetic data
     - paragraph
 - main:
   - paragraph: Home

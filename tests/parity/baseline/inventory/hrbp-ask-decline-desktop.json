@@ -191,6 +191,12 @@
   }
  },
  {
+  "tag": "summary",
+  "role": "button",
+  "name": "What I can do",
+  "attributes": {}
+ },
+ {
   "tag": "button",
   "role": "button",
   "name": "Helpful",
@@ -246,25 +252,13 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Log an intervention",
+  "name": "Show what needs you",
   "attributes": {
-   "type": "button"
-  }
- },
- {
-  "tag": "button",
-  "role": "button",
-  "name": "Results by next step: expand or discontinue",
-  "attributes": {
-   "type": "button"
-  }
- },
- {
-  "tag": "button",
-  "role": "button",
-  "name": "Categorize the waiting “Other” entries",
-  "attributes": {
-   "type": "button"
+   "type": "button",
+   "aria-expanded": "false",
+   "aria-controls": "_r_1_-body",
+   "aria-label": "Show what needs you",
+   "aria-describedby": "_r_1_-sum"
   }
  },
  {
@@ -294,7 +288,7 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "What has worked for similar teams to reduce turnover?",
+  "name": "Log an intervention",
   "attributes": {
    "type": "button"
   }
@@ -302,102 +296,17 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Hide what needs you",
+  "name": "Results by next step: expand or discontinue",
   "attributes": {
-   "type": "button",
-   "aria-expanded": "true",
-   "aria-controls": "_r_1_-body",
-   "aria-label": "Hide what needs you"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "1 overdue check-inWork-schedule redesign on Team DD, started Feb 2, 2026.",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-0985",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "4 overdue check-insRecognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-1050",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "1 overdue check-inRecognition routine on Team MM, started Jan 26, 2026.",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-0982",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "1 overdue check-inWorkload rebalancing on Team N, started Apr 13, 2026.",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-1000",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "1 overdue check-inCoaching on Team YY, started Jul 13, 2026. Completion stays unknown until it is recorded.",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-1019",
-   "data-discover": "true"
+   "type": "button"
   }
  },
  {
   "tag": "button",
   "role": "button",
-  "name": "Show 8 more",
+  "name": "Categorize the waiting “Other” entries",
   "attributes": {
-   "type": "button",
-   "aria-expanded": "false"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Go to check-ins",
-  "attributes": {
-   "href": "/check-ins",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "36 / 48 teams with an intervention logged since the Q4 2025 survey",
-  "attributes": {
-   "href": "/app#intervention-dashboard",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "10 check-ins due by today: on time if recorded now, marked late if recorded after the add.",
-  "attributes": {
-   "href": "/check-ins",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "13 entries whose fourth after quarter arrives with Q4 2026: their check-ins end and they can no longer be stopped.",
-  "attributes": {
-   "href": "/interventions",
-   "data-discover": "true"
+   "type": "button"
   }
  },
  {

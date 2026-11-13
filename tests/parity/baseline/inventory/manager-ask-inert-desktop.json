@@ -181,6 +181,12 @@
   }
  },
  {
+  "tag": "summary",
+  "role": "button",
+  "name": "What I can do",
+  "attributes": {}
+ },
+ {
   "tag": "button",
   "role": "button",
   "name": "Helpful",
@@ -236,17 +242,13 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Log an intervention",
+  "name": "Show what needs you",
   "attributes": {
-   "type": "button"
-  }
- },
- {
-  "tag": "button",
-  "role": "button",
-  "name": "Record the check-in for Recognition routine on Team G",
-  "attributes": {
-   "type": "button"
+   "type": "button",
+   "aria-expanded": "false",
+   "aria-controls": "_r_1_-body",
+   "aria-label": "Show what needs you",
+   "aria-describedby": "_r_1_-sum"
   }
  },
  {
@@ -276,54 +278,17 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Hide what needs you",
+  "name": "Log an intervention",
   "attributes": {
-   "type": "button",
-   "aria-expanded": "true",
-   "aria-controls": "_r_1_-body",
-   "aria-label": "Hide what needs you"
+   "type": "button"
   }
  },
  {
-  "tag": "a",
-  "role": "link",
-  "name": "4 overdue check-insRecognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-1050",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Uncategorized “Other” entryOther: Weekly team huddle on Team G can join the playbook once an HR business partner categorizes it.",
-  "attributes": {
-   "href": "/interventions/IL-0995",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "summary",
+  "tag": "button",
   "role": "button",
-  "name": "Check-ins due 5",
-  "attributes": {}
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Recognition routine on Team G, due Monday, October 26, 2026: on time if recorded now, marked late if recorded after the add.",
+  "name": "Record the check-in for Recognition routine on Team G",
   "attributes": {
-   "href": "/check-ins?intervention=IL-1050",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Weekly one-on-ones on Team C (IL-1042): its fourth after quarter arrives with Q4 2026, so its check-ins end and it can no longer be stopped.",
-  "attributes": {
-   "href": "/interventions/IL-1042",
-   "data-discover": "true"
+   "type": "button"
   }
  },
  {

@@ -37,11 +37,13 @@
   - heading "Ask about your interventions" [level=1]
   - paragraph: Answers cover your teams and organization-wide playbook results. Please don’t type names.
   - region "Conversation":
-    - paragraph: Hello Jordan, I’m Loopy. I can tell you whether a meaningful improvement followed an intervention, how complete it was, and what has worked for similar teams. Fixed, tested rules produce every number and verdict; I explain them. For your teams I can also record check-ins and prepare log entries for you to check. Nothing changes until you confirm.
-    - button "Log an intervention"
-    - list:
-      - listitem:
-        - button "Record the check-in for Recognition routine on Team G"
+    - paragraph: Hello Jordan, I’m Loopy. Fixed, tested rules produce every number and verdict; I explain them.
+    - group: What I can do
+    - text: "What needs you: 9 items"
+    - region "What needs you":
+      - heading "What needs you" [level=2]
+      - paragraph: "Needs attention: 2 , Check-ins due: 5 , Before Q4 2026: 2"
+      - button "Show what needs you": Show
     - region "Suggested questions":
       - heading "Suggested questions" [level=2]
       - list:
@@ -51,29 +53,11 @@
           - button "How is recognition routine on Team G going so far?"
         - listitem:
           - button "What has worked for similar teams to reduce turnover?"
+    - button "Log an intervention"
+    - list:
+      - listitem:
+        - button "Record the check-in for Recognition routine on Team G"
     - paragraph: New in Loopy. What you describe for logging is never stored, and each change you confirm goes in the audit log, as a Save on a page does. I cannot see names or individual answers, and I never rank teams or evaluate managers.
-    - text: "What needs you: 9 items"
-    - region "What needs you":
-      - heading "What needs you" [level=2]
-      - button "Hide what needs you" [expanded]: Hide
-      - paragraph: Needs attention 2
-      - list:
-        - listitem:
-          - link "4 overdue check-ins Recognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.":
-            - /url: /check-ins?intervention=IL-1050
-        - listitem:
-          - 'link "Uncategorized “Other” entry Other: Weekly team huddle on Team G can join the playbook once an HR business partner categorizes it."':
-            - /url: /interventions/IL-0995
-      - group: Check-ins due 5
-      - paragraph: Before Q4 2026 arrives (Friday, January 1, 2027)
-      - list:
-        - listitem:
-          - 'link "Recognition routine on Team G, due Monday, October 26, 2026: on time if recorded now, marked late if recorded after the add."':
-            - /url: /check-ins?intervention=IL-1050
-        - listitem:
-          - 'link "Weekly one-on-ones on Team C (IL-1042): its fourth after quarter arrives with Q4 2026, so its check-ins end and it can no longer be stopped."':
-            - /url: /interventions/IL-1042
-      - text: Synthetic data
     - region "Your conversations":
       - heading "Your conversations" [level=2]
       - list:
@@ -128,6 +112,7 @@
       - /placeholder: What to change in the Log form
     - button "Send" [disabled]
     - paragraph: Enter to send · Shift+Enter for a new line
+    - text: Synthetic data
     - paragraph: Answer ready above the question box.
 - main:
   - paragraph: Log intervention

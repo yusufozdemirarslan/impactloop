@@ -20,7 +20,8 @@ const setSpend = (usd: number) => app.db.aiSpend.upsert({ where: { month }, upda
 const alerts = async () => (await app.db.notification.findMany({ where: { kind: 'ai-spend', user: { email: EMAIL.admin } }, orderBy: { id: 'asc' } })).map((n) => n.text)
 
 beforeAll(async () => {
-  app = await startApp({ llm })
+  // The limit as AI_MONTHLY_LIMIT_USD would set it; by default there is none (D195, tested below).
+  app = await startApp({ llm, cfg: { aiMonthlyLimitUsd: 100 } })
   hrbp = await app.as(EMAIL.hrbp)
   admin = await app.as(EMAIL.admin)
 })
@@ -84,5 +85,22 @@ describe('PRD Section 11 AI spending limit', () => {
   it('resumes when a new month starts (the total is per calendar month)', async () => {
     await app.db.aiSpend.update({ where: { month }, data: { month: '2000-01' } })
     expect((await hrbp.post('/api/ask', { question: 'Did coaching on Team M make a difference?' })).status).toBe(200)
+  })
+})
+
+describe('no monthly limit by default (D195)', () => {
+  it('meters spending but never pauses Ask, and Administration says no limit is set', async () => {
+    const open = await startApp({ llm })
+    try {
+      await open.db.aiSpend.upsert({ where: { month }, update: { usd: 1_000_000 }, create: { month, usd: 1_000_000 } })
+      const asker = await open.as(EMAIL.hrbp)
+      expect((await asker.get('/api/ai/status')).json).toEqual({ paused: false, reason: null })
+      expect((await asker.post('/api/ask', { question: QUESTION })).status).toBe(200)
+      const data = (await (await open.as(EMAIL.admin)).get('/api/admin/data')).json
+      expect(data.ai).toMatchObject({ month, limitUsd: null, paused: false })
+      expect(await open.db.notification.count({ where: { kind: 'ai-spend' } })).toBe(0)
+    } finally {
+      await open.close()
+    }
   })
 })

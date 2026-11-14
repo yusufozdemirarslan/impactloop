@@ -107,7 +107,7 @@ export const MOVED_BRAND_FILES: Record<string, string> = {
 
 export async function createApp(opts: AppOptions) {
   const { db, cfg, mode } = opts
-  // Every AI call is metered against the monthly spending limit (PRD Section 11).
+  // Every AI call is metered (PRD Section 11); a monthly limit applies only when AI_MONTHLY_LIMIT_USD sets one (D195).
   const llm = new MeteredLlm(opts.llm ?? new AzureLlm(cfg), db, cfg)
   const services = new Services(db, cfg, llm)
   // Production is served over HTTPS unless COOKIE_SECURE=false says otherwise.

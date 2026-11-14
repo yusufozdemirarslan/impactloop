@@ -74,7 +74,7 @@ describe('config()', () => {
   it('counts a value left blank, as .env.example lists them, as unset, so its default applies', () => {
     const cfg = configWith({ PORT: '', APP_ENV: '', SEED_PROFILE: ' ', SESSION_SECRET: '', DATABASE_URL: '', LLM_MODEL: '', AI_MONTHLY_LIMIT_USD: '', AI_RATE_LIMIT_PER_MINUTE: '', AI_RATE_LIMIT_PER_DAY: '  ', AI_REQUEST_DEADLINE_MS: '', VERCEL: '' })
     // Number('') is 0: a blank PORT meant a random port, and a blank spending limit paused the AI at once.
-    expect(cfg).toMatchObject({ port: 3000, appEnv: 'development', seedProfile: 'development', databaseUrl: LOCAL_DATABASE_URL, model: 'gpt-5.4', aiMonthlyLimitUsd: 100, aiRateLimitPerMinute: 20, aiRateLimitPerDay: 300, aiRequestDeadlineMs: 0 })
+    expect(cfg).toMatchObject({ port: 3000, appEnv: 'development', seedProfile: 'development', databaseUrl: LOCAL_DATABASE_URL, model: 'gpt-5.4', aiMonthlyLimitUsd: Infinity, aiRateLimitPerMinute: 20, aiRateLimitPerDay: 300, aiRequestDeadlineMs: 0 })
   })
 
   it('keeps the values that are set', () => {

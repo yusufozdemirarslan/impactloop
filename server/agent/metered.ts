@@ -170,7 +170,7 @@ export class MeteredLlm implements LlmClient {
     const month = spendMonth()
     const row = await this.db.aiSpend.findUnique({ where: { month } })
     const spentUsd = row?.usd ?? 0
-    return { month, spentUsd, calls: row?.calls ?? 0, limitUsd: this.cfg.aiMonthlyLimitUsd, paused: spentUsd >= this.cfg.aiMonthlyLimitUsd }
+    return { month, spentUsd, calls: row?.calls ?? 0, limitUsd: Number.isFinite(this.cfg.aiMonthlyLimitUsd) ? this.cfg.aiMonthlyLimitUsd : null, paused: spentUsd >= this.cfg.aiMonthlyLimitUsd }
   }
 
   /**

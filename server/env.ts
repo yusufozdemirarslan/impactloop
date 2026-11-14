@@ -69,7 +69,8 @@ export function config(): Config {
     fallbackModel: e.LLM_FALLBACK_MODEL ?? 'gpt-5',
     llmTimeoutMs: Number(e.LLM_TIMEOUT_MS ?? 45000),
     llmMaxOutputTokens: Number(e.LLM_MAX_OUTPUT_TOKENS ?? 2000),
-    aiMonthlyLimitUsd: Number(e.AI_MONTHLY_LIMIT_USD ?? 100),
+    // No monthly AI spending limit unless one is set: the university provides the AI service (D195, amending D24).
+    aiMonthlyLimitUsd: positive(e.AI_MONTHLY_LIMIT_USD, Infinity),
     aiPriceInputPerMTok: Number(e.AI_PRICE_INPUT_PER_MTOK ?? 2.5),
     aiPriceOutputPerMTok: Number(e.AI_PRICE_OUTPUT_PER_MTOK ?? 15),
     aiRateLimitPerMinute: positive(e.AI_RATE_LIMIT_PER_MINUTE, 20),

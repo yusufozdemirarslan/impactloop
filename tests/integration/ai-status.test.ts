@@ -29,7 +29,8 @@ let manager: Client
 let hrbp: Client
 
 beforeAll(async () => {
-  app = await startApp({ llm })
+  // A limit set as AI_MONTHLY_LIMIT_USD would set it; by default there is none (D195).
+  app = await startApp({ llm, cfg: { aiMonthlyLimitUsd: 100 } })
   manager = await app.as(EMAIL.manager)
   hrbp = await app.as(EMAIL.hrbp)
 })
@@ -151,7 +152,7 @@ describe('B17 the AI’s status, read before anything is asked or described', ()
 
   it('reports the AI service as not configured to every signed-in role, and nothing to a signed-out reader', async () => {
     const offLlm = new FakeLlm(defaultScript, false)
-    const off = await startApp({ llm: offLlm })
+    const off = await startApp({ llm: offLlm, cfg: { aiMonthlyLimitUsd: 100 } })
     try {
       for (const email of Object.values(EMAIL)) expect(await status(await off.as(email)), email).toEqual({ paused: true, reason: 'config' })
       expect((await off.client().get('/api/ai/status')).status).toBe(401)

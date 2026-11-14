@@ -548,8 +548,8 @@ export interface AdminDataDto {
   next: { id: string; label: string; arrives: string; prepared: boolean } | null
   loads: { id: number; quarterId: string | null; action: string; status: string; checks: LoadCheck[]; errors: string | null; createdAt: string }[]
   counts: { teams: number; weeks: number; interventions: number; users: number }
-  /** Estimated AI spending this calendar month against the limit (PRD Section 11). */
-  ai: { month: string; spentUsd: number; calls: number; limitUsd: number; paused: boolean } | null
+  /** Estimated AI spending this calendar month (PRD Section 11); limitUsd is null when no monthly limit is set (D195). */
+  ai: { month: string; spentUsd: number; calls: number; limitUsd: number | null; paused: boolean } | null
 }
 
 export interface DataGuideDto {

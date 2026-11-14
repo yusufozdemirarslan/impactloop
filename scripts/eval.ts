@@ -221,7 +221,7 @@ const targets = [
   { target: 'Repeated questions with identical verdicts, numbers and confidence (FR-19)', value: `${repeatsIdentical}/${repeats.length}`, passed: repeatsIdentical === repeats.length },
   { target: 'Made-up start dates reported as meaningful improvement, per team-size group (Section 9)', value: fs.groups.map((g) => `${g.group}: ${(g.rate * 100).toFixed(1)}%`).join('; '), passed: fs.passed },
   { target: 'Acceptance scenarios 1 to 6 (Section 10)', value: `${acceptance.filter((a) => a.ok).length}/6`, passed: acceptance.every((a) => a.ok) },
-  { target: 'A full test run uses at most a fifth of the monthly AI limit (Section 11)', value: `about US$${meter.spentUsd.toFixed(2)} of US$${RUN_CAP_USD}`, passed: meter.spentUsd <= RUN_CAP_USD },
+  { target: 'A full test run uses at most a fifth of the monthly AI limit (Section 11)', value: Number.isFinite(RUN_CAP_USD) ? `about US$${meter.spentUsd.toFixed(2)} of US$${RUN_CAP_USD}` : `about US$${meter.spentUsd.toFixed(2)}; no monthly limit is set`, passed: meter.spentUsd <= RUN_CAP_USD },
 ]
 const passed = targets.every((t) => t.passed)
 const summary = {

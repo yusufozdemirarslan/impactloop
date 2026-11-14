@@ -528,8 +528,17 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
       {d.ai && (
         <p className={cx('border-t border-line px-6 py-3 text-xs leading-relaxed text-pretty', d.ai.paused ? 'font-semibold text-danger' : 'text-muted')}>
           <span className="block max-w-md">
-            AI spending this month: about US${d.ai.spentUsd.toFixed(2)} of the US${d.ai.limitUsd} limit
-            {d.ai.paused ? ', estimated from token counts. The limit is reached, so Ask is paused until next month.' : '; alerts at 50% and 80%.'}
+            AI spending this month: about US${d.ai.spentUsd.toFixed(2)}
+            {/* No limit unless AI_MONTHLY_LIMIT_USD sets one (D195). */}
+            {d.ai.limitUsd === null ? (
+              ', estimated from token counts; no monthly limit is set.'
+            ) : (
+              <>
+                {' '}
+                of the US${d.ai.limitUsd} limit
+                {d.ai.paused ? ', estimated from token counts. The limit is reached, so Ask is paused until next month.' : '; alerts at 50% and 80%.'}
+              </>
+            )}
           </span>
         </p>
       )}

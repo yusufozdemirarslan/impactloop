@@ -4,7 +4,7 @@
 // the database, not in memory, because the deployed app runs on as many server instances as its traffic needs and each
 // one's memory would count only its own share. They run after the sign-in check, so a visitor who is not signed in never
 // reaches them, and before any model call. A sign-in starts a new session and so new counts, so each account also has a
-// day's ceiling of ACCOUNT_DAY_SESSIONS sessions' worth; the month's spending limit (server/agent/metered.ts) stays the backstop.
+// day's ceiling of ACCOUNT_DAY_SESSIONS sessions' worth; no monthly spending limit backs them unless AI_MONTHLY_LIMIT_USD sets one (D195).
 import { createHash } from 'node:crypto'
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
 import rateLimit, { type ClientRateLimitInfo, type Options, type Store } from 'express-rate-limit'

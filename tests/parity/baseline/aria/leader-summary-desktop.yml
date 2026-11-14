@@ -207,7 +207,7 @@
           - cell "95%"
           - cell "64%"
     - heading "Main caveats" [level=2]
-    - paragraph: Read these results with the caveats below.
+    - paragraph: These results are not proof that an intervention made the difference.
     - list:
       - listitem: All figures come from synthetic data for a fictional organization.
       - listitem: Results show what coincided with interventions; they are not proof that an intervention made the difference.

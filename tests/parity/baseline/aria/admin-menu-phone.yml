@@ -34,20 +34,20 @@
         - columnheader "Option"
         - columnheader "Status"
     - rowgroup:
-      - 'row "Weekly one-on-ones 15 to 30 minutes with each member, weekly. Definition of done: Every member has a one-on-one in at least 4 of every 5 weeks. Q05 Someone Cares About Me Lower voluntary turnover Active"':
-        - 'cell "Weekly one-on-ones 15 to 30 minutes with each member, weekly. Definition of done: Every member has a one-on-one in at least 4 of every 5 weeks. Q05 Someone Cares About Me Lower voluntary turnover"'
+      - 'row "Weekly one-on-ones 15 to 30 minutes with each member, weekly. Definition of done: Every member has a one-on-one in at least 4 of every 5 weeks. Suggested focus: Q05 Someone Cares About Me Outcome: Lower voluntary turnover Active"':
+        - 'cell "Weekly one-on-ones 15 to 30 minutes with each member, weekly. Definition of done: Every member has a one-on-one in at least 4 of every 5 weeks. Suggested focus: Q05 Someone Cares About Me Outcome: Lower voluntary turnover"'
         - cell "Active"
-      - 'row "Recognition routine Specific weekly recognition from the manager and peers. Definition of done: Recognition is shared in every weekly huddle and names the specific contribution. Q04 Recognition or Praise Higher productivity Active"':
-        - 'cell "Recognition routine Specific weekly recognition from the manager and peers. Definition of done: Recognition is shared in every weekly huddle and names the specific contribution. Q04 Recognition or Praise Higher productivity"'
+      - 'row "Recognition routine Specific weekly recognition from the manager and peers. Definition of done: Recognition is shared in every weekly huddle and names the specific contribution. Suggested focus: Q04 Recognition or Praise Outcome: Higher productivity Active"':
+        - 'cell "Recognition routine Specific weekly recognition from the manager and peers. Definition of done: Recognition is shared in every weekly huddle and names the specific contribution. Suggested focus: Q04 Recognition or Praise Outcome: Higher productivity"'
         - cell "Active"
-      - 'row "Coaching A monthly development conversation per member, around one stretch goal. Definition of done: Each member holds a monthly conversation and has a stretch goal on record. Q06 Encourages My Development Higher customer satisfaction Active"':
-        - 'cell "Coaching A monthly development conversation per member, around one stretch goal. Definition of done: Each member holds a monthly conversation and has a stretch goal on record. Q06 Encourages My Development Higher customer satisfaction"'
+      - 'row "Coaching A monthly development conversation per member, around one stretch goal. Definition of done: Each member holds a monthly conversation and has a stretch goal on record. Suggested focus: Q06 Encourages My Development Outcome: Higher customer satisfaction Active"':
+        - 'cell "Coaching A monthly development conversation per member, around one stretch goal. Definition of done: Each member holds a monthly conversation and has a stretch goal on record. Suggested focus: Q06 Encourages My Development Outcome: Higher customer satisfaction"'
         - cell "Active"
-      - 'row "Workload rebalancing Work reassigned fairly and matched to strengths. Definition of done: Queues and case types are reassigned and reviewed with the team each month. Q03 Do What I Do Best Lower voluntary turnover Active"':
-        - 'cell "Workload rebalancing Work reassigned fairly and matched to strengths. Definition of done: Queues and case types are reassigned and reviewed with the team each month. Q03 Do What I Do Best Lower voluntary turnover"'
+      - 'row "Workload rebalancing Work reassigned fairly and matched to strengths. Definition of done: Queues and case types are reassigned and reviewed with the team each month. Suggested focus: Q03 Do What I Do Best Outcome: Lower voluntary turnover Active"':
+        - 'cell "Workload rebalancing Work reassigned fairly and matched to strengths. Definition of done: Queues and case types are reassigned and reviewed with the team each month. Suggested focus: Q03 Do What I Do Best Outcome: Lower voluntary turnover"'
         - cell "Active"
-      - 'row "Work-schedule redesign Shifts reworked with the team for predictability and easier swaps. Definition of done: Schedules are published two weeks ahead and swaps follow the agreed process. Q02 Materials and Equipment Lower absenteeism Active"':
-        - 'cell "Work-schedule redesign Shifts reworked with the team for predictability and easier swaps. Definition of done: Schedules are published two weeks ahead and swaps follow the agreed process. Q02 Materials and Equipment Lower absenteeism"'
+      - 'row "Work-schedule redesign Shifts reworked with the team for predictability and easier swaps. Definition of done: Schedules are published two weeks ahead and swaps follow the agreed process. Suggested focus: Q02 Materials and Equipment Outcome: Lower absenteeism Active"':
+        - 'cell "Work-schedule redesign Shifts reworked with the team for predictability and easier swaps. Definition of done: Schedules are published two weeks ahead and swaps follow the agreed process. Suggested focus: Q02 Materials and Equipment Outcome: Lower absenteeism"'
         - cell "Active"
 - contentinfo:
   - text: ImpactLoop

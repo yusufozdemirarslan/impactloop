@@ -32,7 +32,7 @@
   - paragraph: "Data loaded through Q3 2026. Next: Q4 2026, whose results arrive January 1, 2027."
   - button "Add next quarter"
   - button "Reset demo data"
-  - paragraph: "AI spending this month: about US$0.00 of the US$100 limit; alerts at 50% and 80%."
+  - paragraph: "AI spending this month: about US$0.00, estimated from token counts; no monthly limit is set."
   - group: Load checks 7
   - group: Load history 0
   - heading "1 account" [level=2]

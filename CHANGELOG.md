@@ -4,6 +4,31 @@ Production releases of ImpactLoop at https://impactloop-app.vercel.app, newest f
 [EXECUTION_PLAN.md](EXECUTION_PLAN.md), the commit it was built from and its Vercel deployment. Rolling back:
 [DEPLOYMENT.md](DEPLOYMENT.md) and `design-review/ROLLBACK.md` (archived; `git show v1-live:design-review/ROLLBACK.md`).
 
+## 2026-11-14: The declutter pass (D193, D194)
+
+Commit `ea4cc35` on branch `declutter`, deployment `dpl_C2QLCt3ze3CdMX4e2TJdAxGGTNuE` (previous:
+`dpl_Bh4at8eEJX7TSwVdt5FqoyJQfB3p`, tag `pre-release-2026-11-14`). No migrations (13 of 13 were already applied).
+
+- **Changed:**
+  - Reports: the HR business partner's Playbook and Leadership summary are one nav item with a Playbook | Leadership
+    summary link row; each keeps its own address, title and role check, and other roles keep their one item (D193);
+  - every screen says less and shows more: one-line ledes or none, notes said once, method text in closed disclosures,
+    one-line disclosure rows, Team results as one table, Home without its navy band, a one-statement footer, account-menu
+    links to Library and Intervention menu, a Go to a page button, shorter Loopy, Log, Check-ins, review and landing
+    copy, and fresh landing pictures (D193);
+  - pre-release QA fixes: Loopy keeps focus on a tapped suggestion and keeps keyboard focus clear of its question box in
+    Firefox, an approval notice opens its own summary, Record check-ins shows only when one can be recorded, and smaller
+    copy and focus fixes (D194).
+- **Checks:**
+  - a preview on its own database (`impactloop_preview`, removed after release) passed 12 of 12 smoke checks;
+  - QA before release: a code review with every finding checked by a second reviewer (11 confirmed, all fixed), hands-on
+    browser QA in Chromium and Firefox at 1440, 1024 and 390 px, and a tablet review;
+  - `npm run verify:full` with `no-eval` passed every step but one Firefox test, which the QA fix then made pass (174 of
+    174 Ask tests on Chromium and Firefox), and `npm test` passed on `ea4cc35` (527 end-to-end, 112 parity); FR-25 was
+    left out for November's US$100 AI budget;
+  - on production: 12 of 12 smoke checks for three roles with no console errors, 25 of 25 landing smoke tests, and no 5xx
+    in the deployment's request log.
+
 ## 2026-11-12: Loopy upgrades and a calm Loopy window (D188 to D192)
 
 Commit `cac16fa`, deployment `dpl_Bh4at8eEJX7TSwVdt5FqoyJQfB3p` (previous: `dpl_23tAtUESCPGeqHGCKYK1UeBU1ju9`).

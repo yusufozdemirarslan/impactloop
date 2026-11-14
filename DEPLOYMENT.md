@@ -58,8 +58,9 @@ Browser ──► Vercel CDN (iad1)
   a day (900), since a new sign-in starts new session counts. The limits are counted in the database
   (`RateLimit` table), so they hold across instances, and they are checked after sign-in and before any model call.
   Over a limit, Ask and the AI fill show a message on screen with when to try again. A leadership summary is still made,
-  with its rule-based wording and no model call, as it is whenever the AI is not used. The monthly spending limit
-  (`AI_MONTHLY_LIMIT_USD`, US$100) is metered in the production database's `AiSpend` table, which Administration shows.
+  with its rule-based wording and no model call, as it is whenever the AI is not used. Spending is metered in the
+  production database's `AiSpend` table, which Administration shows, with no monthly limit: the university provides
+  the AI service (D195). Setting `AI_MONTHLY_LIMIT_USD` restores one (Ask pauses at it, with alerts at 50% and 80%).
 - **Protection.** Vercel's standard Deployment Protection is on: previews and generated deployment URLs need a Vercel
   sign-in, and the production domain is public (behind the app's own sign-in). Leave it that way.
 
@@ -208,8 +209,8 @@ vercel deploy --prod   # production: migrates the database, then serves https://
   - Every Ask question about the data makes about 3 model calls, roughly US$0.02; a greeting or thanks usually makes one.
   - The per-account limits (20 a minute, 300 a day) cap a public demo. Every visitor shares the one demo account, so they
     share those limits too.
-  - The production meter pauses AI at US$100 a month. This budget is separate from local runs, which meter their own
-    databases.
+  - No monthly spending limit pauses the AI (D195); set `AI_MONTHLY_LIMIT_USD` to restore one. The production meter is
+    separate from local runs, which meter their own databases.
 
 ## Troubleshooting
 
@@ -219,7 +220,7 @@ vercel deploy --prod   # production: migrates the database, then serves https://
   `https://` production URL. `APP_ENV=production` cookies are `Secure` and are not sent over plain HTTP.
 - **Ask or the AI fill says the AI is paused.** The reason is one of:
   - `GW_AZURE_OPENAI_KEY` or `AZURE_OPENAI_ENDPOINT` is missing (then redeploy).
-  - The monthly limit was reached (Administration shows it).
+  - A monthly limit set with `AI_MONTHLY_LIMIT_USD` was reached (Administration shows it).
   - Azure is unavailable.
 - **"Too many questions in a minute" or the daily-limit message.** The per-account AI limits were reached. They reset by
   themselves, and the message says when.

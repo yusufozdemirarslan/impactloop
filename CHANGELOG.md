@@ -4,6 +4,19 @@ Production releases of ImpactLoop at https://impactloop-app.vercel.app, newest f
 [EXECUTION_PLAN.md](EXECUTION_PLAN.md), the commit it was built from and its Vercel deployment. Rolling back:
 [DEPLOYMENT.md](DEPLOYMENT.md) and `design-review/ROLLBACK.md` (archived; `git show v1-live:design-review/ROLLBACK.md`).
 
+## 2026-11-14: No monthly AI spending limit (D195)
+
+Commit `664aec5` on `main`, deployment `dpl_93w8Dzdor9Q4YMLFSvJrYJbHWPyv` (previous: `dpl_C2QLCt3ze3CdMX4e2TJdAxGGTNuE`). No
+migrations.
+
+- **Changed:** the AI service is the university's, so no monthly spending limit pauses Loopy or the AI fill by default;
+  spending is still metered and shown in Administration, `AI_MONTHLY_LIMIT_USD` restores a limit, and the per-session and
+  per-account request limits are unchanged (D195).
+- **Checks:** `npm run verify:full` passed every step but one Chromium end-to-end test, which passed twice when run again
+  (1,066 of 1,067 in the full run); the FR-25 evaluation met every target (66/66 routed, 20/20 declines, 0 causal claims,
+  71/71 verdicts complete, 19/19 planted stories, 20/20 repeats identical, 0 privacy failures in 8 probes, 6/6 acceptance
+  scenarios; about US$5.52). On production: no limit and not paused, and 12 of 12 smoke checks.
+
 ## 2026-11-14: The declutter pass (D193, D194)
 
 Commit `ea4cc35` on branch `declutter`, deployment `dpl_C2QLCt3ze3CdMX4e2TJdAxGGTNuE` (previous:

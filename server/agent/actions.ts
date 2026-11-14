@@ -187,7 +187,7 @@ export function logFormLink(p: Partial<LogInput>): { form: string; formState: Lo
 const DEFAULTED: Record<string, string> = { menu: ' (menu default)', default: ' (default)' }
 /** A summary card's note (G5): the page's own rules, said before Confirm. */
 export const SUMMARY_NOTE = 'Its wording is drafted with AI and checked; its figures come from the rules. Editing and approval stay on the Leadership summary page.'
-/** The Log form's own sentence (LogInterventionPage). */
+/** FR-03's lock rule, said on Loopy's log card before Confirm (the Log form dropped it in D193; the intervention page says it with its date). */
 const LOCK_NOTE = `After ${LOCK_DAYS} days, changes to the start date, focus item, or outcome no longer alter what is assessed.`
 
 export const ACTIONS = new Map<string, ActionKind>([

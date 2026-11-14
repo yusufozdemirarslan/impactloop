@@ -215,7 +215,7 @@ function LinksGuide() {
       {/* A how-to, one click away (D193). */}
       <details className="group mt-4">
         <InlineSummary>
-          Link shapes and tips <span className="font-normal text-muted">{LINKS_GUIDE.links.length}</span>
+          Link shapes and tips
         </InlineSummary>
         <dl className="mt-4 divide-y divide-line border-y border-line">
           {LINKS_GUIDE.links.map((l) => (

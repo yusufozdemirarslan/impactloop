@@ -264,8 +264,8 @@ function Options({ menu, canEdit, onChanged, onStale, onAdd }: { menu: Option[];
                     <span className="block text-sm text-ink-soft">{m.description}</span>
                     <span className="mt-1.5 block text-sm text-ink-soft sm:hidden">Definition of done: {m.definitionOfDone}</span>
                     <span className="mt-1 block text-sm text-pretty text-ink sm:hidden">
-                      {measureName(m.focusItem)}
-                      <span className="mt-0.5 block text-ink-soft">{outcomeName(m.outcome)}</span>
+                      Suggested focus: {measureName(m.focusItem)}
+                      <span className="mt-0.5 block text-ink-soft">Outcome: {outcomeName(m.outcome)}</span>
                     </span>
                   </td>
                   <td className="px-3 py-4 text-sm text-ink-soft max-sm:hidden">{m.definitionOfDone}</td>

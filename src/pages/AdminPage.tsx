@@ -553,7 +553,7 @@ function LoadChecks({ load }: { load: Load | undefined }) {
   const when = load ? formatDate(day(load.createdAt)) : ''
 
   return (
-    <details open={!!run} className="group border-t border-line">
+    <details key={run ? `${run.id}-${run.createdAt}` : 'none'} open={!!run} className="group border-t border-line">
       <Summary count={rows.length}>Load checks</Summary>
       <div className="border-t border-line">
         <ul className="divide-y divide-line">

@@ -3,6 +3,8 @@
 // Needs attention and the Interventions tab of that name list the same interventions, a Needs attention notice opens
 // its check-ins, marked, and the logging tile opens the team dashboard that shows which teams logged.
 import type { Locator } from '@playwright/test'
+import type { InterventionDetailDto, MetaDto } from '../../shared/api'
+import { daysBetween } from '../../shared/dates'
 import { BELL, expect, signIn, signOut, test } from './fixtures'
 
 test('Home lists the meaningful improvements in one click, and the team search narrows them', async ({ page }) => {
@@ -110,4 +112,19 @@ test('the logging tile opens the team dashboard, which shows each team’s loggi
   await expect(dashboard).toHaveAttribute('open', '')
   await expect(dashboard.locator('summary')).toBeFocused()
   await expect(dashboard.getByRole('columnheader', { name: 'Logging' })).toBeVisible()
+})
+
+test('a verdict page offers Record check-ins only while one can be recorded: overdue, or due within 14 days (D193)', async ({ page }) => {
+  await signIn(page, 'jordan')
+  const today = ((await (await page.request.get('/api/meta')).json()) as MetaDto).currentDate
+  // IL-1049 (Team R, check-ins all recorded so far) and IL-1050 (overdue check-ins), each against the rule itself.
+  for (const id of ['IL-1049', 'IL-1050']) {
+    const d = (await (await page.request.get(`/api/interventions/${id}`)).json()) as InterventionDetailDto
+    const recordable = d.intervention.checkInsOpen && d.checkIns.some((c) => !c.recordedDate && (c.overdue || daysBetween(today, c.dueDate) <= 14))
+    await page.goto(`/interventions/${id}`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    const record = page.getByRole('link', { name: 'Record check-ins', exact: true })
+    if (recordable) await expect(record.first()).toBeVisible()
+    else await expect(record).toHaveCount(0)
+  }
 })

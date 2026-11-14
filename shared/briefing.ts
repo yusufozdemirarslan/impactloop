@@ -7,7 +7,7 @@ import { LOCK_DAYS, LOG_CAUTION_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS } fr
 export const byAgendaDue = (a: CheckInRowDto, b: CheckInRowDto) =>
   Number(b.overdue) - Number(a.overdue) || a.intervention.teamName.localeCompare(b.intervention.teamName, 'en', { numeric: true }) || a.dueDate.localeCompare(b.dueDate) || a.id - b.id
 
-/** Home's logging count (FR-13) as the agenda says it, in Home's words. */
+/** Home's logging count (FR-13), as Loopy's agenda words it. */
 export const loggingText = (logged: number, teams: number, survey: string) => `${logged} / ${teams} teams with an intervention logged since the ${survey} survey`
 
 /** The newest quarter has no leadership summary of this HR business partner's yet (FR-12). */

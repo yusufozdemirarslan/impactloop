@@ -232,12 +232,18 @@ function useMenu() {
   const onBlur = (e: FocusEvent<HTMLDivElement>) => {
     if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false)
   }
-  return { open, setOpen, ref, button, onBlur }
+  // A link in the menu closes it with focus on the menu's button, so a page change it does not make (Cancel on unsaved
+  // input, or the page already open) leaves focus there, not on the page (D193); a real one moves focus to the new title.
+  const closeToButton = () => {
+    button.current?.focus()
+    setOpen(false)
+  }
+  return { open, setOpen, ref, button, onBlur, closeToButton }
 }
 
 function Notices() {
   const { user, meta } = useAuth()
-  const { open, setOpen, ref, button, onBlur } = useMenu()
+  const { open, setOpen, ref, button, onBlur, closeToButton } = useMenu()
   const { pathname } = useLocation()
   // Loaded again on every page and whenever the data's revision moves on, as when Administration adds a quarter or resets
   // the data and reloads the metadata, so the list holds the notice that step sends without a page change (B19).
@@ -282,7 +288,7 @@ function Notices() {
                     {to ? (
                       <Link
                         to={to}
-                        onClick={() => setOpen(false)}
+                        onClick={closeToButton}
                         className="block w-full break-words px-4 py-3 text-left text-sm leading-snug text-ink-soft no-underline hover:bg-surface hover:no-underline focus-visible:-outline-offset-2 active:bg-surface"
                       >
                         {body}
@@ -313,7 +319,7 @@ const PANEL_ACTION = cx('mt-3 flex min-h-6 items-center max-sm:min-h-11', TEXT_A
 /** `compact`: a role whose nav leaves Library and Menu out, so the panel links them (D193). */
 function UserMenu({ compact }: { compact: boolean }) {
   const { user, signOut } = useAuth()
-  const { open, setOpen, ref, button, onBlur } = useMenu()
+  const { open, setOpen, ref, button, onBlur, closeToButton } = useMenu()
   return (
     // On phones the panel spans the header, as Notices' does, instead of hanging from the avatar near the screen's edge.
     <div ref={ref} onBlur={onBlur} className="sm:relative">
@@ -332,13 +338,13 @@ function UserMenu({ compact }: { compact: boolean }) {
           <p className="mt-2 border-b border-line pb-4 text-sm text-ink-soft">{user.scope}</p>
           {/* One tap away on every screen, with the demo bar and its Help hidden too (D193). */}
           {compact && (
-            <Link to="/library" onClick={() => setOpen(false)} className={PANEL_ACTION}>
+            <Link to="/library" onClick={closeToButton} className={PANEL_ACTION}>
               {SCREEN_NAMES.library}
             </Link>
           )}
           {/* Named as the Menu page's kicker names it, not "Menu" inside a menu. */}
           {compact && user.screens.includes('menu') && (
-            <Link to="/menu" onClick={() => setOpen(false)} className={PANEL_ACTION}>
+            <Link to="/menu" onClick={closeToButton} className={PANEL_ACTION}>
               Intervention menu
             </Link>
           )}

@@ -59,10 +59,11 @@ export default function LeadershipSummaryPage() {
 function Summaries({ data, reload }: { data: SummariesDto; reload: () => void }) {
   const { user } = useAuth()
   const isHrbp = user.role === 'hrbp'
-  // G4: Loopy's Open the draft names the draft in router state, read once; one this list does not hold opens the newest, as ever.
-  const { state: linkState, pathname, key } = useLocation()
+  // G4: Loopy's Open the draft names the draft in router state, and an approval notice names its summary in ?summary=
+  // (D193); either is read once, and one this list does not hold opens the newest, as ever.
+  const { state: linkState, pathname, key, search } = useLocation()
   const navigate = useNavigate()
-  const opened = (linkState as { summary?: unknown } | null)?.summary
+  const opened = (linkState as { summary?: unknown } | null)?.summary ?? (Number(new URLSearchParams(search).get('summary')) || undefined)
   const [selectedId, setSelectedId] = useState<number | null>(() => data.summaries.find((x) => x.id === opened)?.id ?? null)
   useEffect(() => {
     if (opened !== undefined) void navigate(pathname, { replace: true, state: null, preventScrollReset: true })

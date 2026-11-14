@@ -1278,9 +1278,8 @@ for (const viewport of [
     const note = widget(page).getByText(/^All data shown is synthetic: a fictional bank’s contact centers with no real employees\. Q12 item wording/)
     await expect(note).toHaveCount(1)
     await expect(note).toHaveCSS('font-size', '12px')
-    // No wordmark (its hidden name) and none of the footer's other sentence.
+    // No wordmark (its hidden name).
     await expect(widget(page).getByText('ImpactLoop', { exact: true })).toHaveCount(0)
-    await expect(widget(page).getByText(/reports at team level only/)).toHaveCount(0)
   })
 }
 

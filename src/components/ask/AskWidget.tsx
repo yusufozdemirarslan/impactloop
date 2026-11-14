@@ -657,9 +657,8 @@ function Resume() {
 /**
  * The launcher: a navy disc with the brand's flat symbol (the package's compact control for dark surfaces), 60 px, so
  * the 48 px symbol keeps its clearspace. A press of less than 5 px (10 px by touch or pen) opens Ask on release; a longer
- * one drags it, and on release it settles on the nearer side at the height it was let go. A 2 px white ring edges it on
- * the app's navy bands (on white it does not show) and sits between it and the focus outline; the transparent border
- * draws the disc's edge in forced-colors mode, where the navy fill is dropped.
+ * one drags it, and on release it settles on the nearer side at the height it was let go. A 2 px white ring sits between
+ * it and the focus outline; the transparent border draws the disc's edge in forced-colors mode, where the navy fill is dropped.
  */
 function Launcher() {
   const w = useContext(InternalContext)!
@@ -809,7 +808,7 @@ function Panel() {
         // page, and inside a covering view, which fills the window.
         '@container/ask fixed flex flex-col bg-canvas focus-visible:outline-2 focus-visible:outline-focus',
         compact ? 'focus-visible:outline-offset-2' : 'focus-visible:-outline-offset-2',
-        // The small window's frame (D168): 4 px corners the navy bar follows, the hairline that edges it over a navy band,
+        // The small window's frame (D168): 4 px corners the navy bar follows, the hairline that edges it over the page,
         // and the floating window's lift.
         // Clipped, not hidden: never a scroll container, so no focus scroll can slide the bar out of view (D193).
         compact ? 'no-print z-20 overflow-clip rounded-md border border-line shadow-float' : 'inset-0 z-40 print:static print:inset-auto print:z-auto print:block',
@@ -824,6 +823,16 @@ function Panel() {
             <div
               ref={w.scrollerRef}
               onScroll={w.noteScroll}
+              // Firefox's own focus scroll leaves a control already partly in view half under the docked question box (it
+              // ignores the scroll padding then), so one that lands under it is brought clear (WCAG 2.4.11, D193). Keyboard
+              // focus only: a press that focused a control and then moved it would lose its click.
+              onFocus={(e) => {
+                if (!e.target.matches(':focus-visible')) return
+                const form = e.target.closest('form')
+                if (form?.querySelector('#ask-question')) return
+                const dock = e.currentTarget.querySelector('#ask-question')?.closest('form')?.getBoundingClientRect()
+                if (dock && e.target.getBoundingClientRect().bottom > dock.top + 1) e.target.scrollIntoView({ block: 'nearest' })
+              }}
               className={cx(
                 'min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] pointer-fine:[scrollbar-width:thin] pointer-fine:[scrollbar-color:var(--color-line-strong)_transparent] print:overflow-visible',
                 // The scrollbar's room is kept on one side, where the compact window's and the narrower expanded view's

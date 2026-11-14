@@ -198,6 +198,8 @@ export function AskChat({
   const [pending, setPending] = useState<{ step: string; card: AnswerDto | null } | null>(null)
   // A question handed over in a link (?q=, from Home's Start here card) is typed in for the asker, never sent.
   const [draft, setDraft] = useState(() => request?.draft ?? '')
+  // The last question sent to Ask, which stays in the box when Ask is paused or fails, so it can be sent again.
+  const lastAsked = useRef<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paused, setPaused] = useState<string | null>(null)
@@ -470,6 +472,7 @@ export function AskChat({
       return
     }
     setDraft(question)
+    lastAsked.current = question
     setBusy(true)
     setError(null)
     setPaused(null)
@@ -561,6 +564,8 @@ export function AskChat({
   }, [!!refining])
   /** The "Log an intervention" starter: the box takes descriptions, and focus. Back to questions undoes it. */
   const startLogging = () => {
+    // A question left from a paused or failed ask is not a description (QA, D193); X7 sets its own words after this.
+    setDraft((d) => (d === lastAsked.current ? '' : d))
     setLogging(true)
     setShortChecked(false)
     boxRef.current?.focus({ preventScroll: true })
@@ -915,7 +920,7 @@ export function AskChat({
             <ul className={cx('divide-y divide-line', !actionsPaused && 'mt-2')}>
               {rulesStarters.map((s) => (
                 <li key={s.text}>
-                  <button type="button" onClick={s.run} disabled={busy} className={LIST_ROW}>
+                  <button type="button" onClick={() => !busy && s.run()} aria-disabled={busy || undefined} className={listRow(busy)}>
                     <span aria-hidden className="shrink-0 border-l-3 border-line" />
                     <span className="py-3">{s.text}</span>
                   </button>
@@ -1198,7 +1203,9 @@ const CATEGORIZE_STARTER = 'Categorize the waiting “Other” entries'
 const CHANGES_STARTER = 'What I changed through Loopy'
 
 /** A row of Loopy's lists of things to tap: Suggested questions, and the rules' starters (N3 a, G1, G3). */
-const LIST_ROW = 'flex w-full gap-3 pr-3 max-sm:min-h-11 text-left text-sm leading-snug text-ink transition-colors not-disabled:hover:bg-surface not-disabled:active:bg-surface disabled:cursor-not-allowed disabled:text-on-disabled'
+const LIST_ROW = 'flex w-full gap-3 pr-3 max-sm:min-h-11 text-left text-sm leading-snug text-ink transition-colors'
+/** A list row's look; while busy it is aria-disabled, never disabled, so the tapped row keeps focus (as Your conversations' rows do). */
+const listRow = (off = false) => cx(LIST_ROW, off ? 'cursor-not-allowed text-on-disabled' : 'hover:bg-surface active:bg-surface')
 
 // X15: at most three, in the server's order, so the first shows as Loopy opens.
 const SUGGESTION_LIMIT = 3
@@ -1240,7 +1247,7 @@ function Suggestions({
             const done = asked.has(q)
             return (
               <li key={q}>
-                <button type="button" onClick={() => onAsk(q)} disabled={busy} className={LIST_ROW}>
+                <button type="button" onClick={() => !busy && onAsk(q)} aria-disabled={busy || undefined} className={listRow(busy)}>
                   {/* Gallup's list rule instead of number badges: teal once asked in this conversation. */}
                   <span aria-hidden className={cx('shrink-0 border-l-3', done ? 'border-brand' : 'border-line')} />
                   <span className="py-3">{q}</span>
@@ -1769,7 +1776,7 @@ function FollowUps({ answer }: { answer: AnswerDto }) {
       <ul aria-labelledby={id} className="mt-1 divide-y divide-line">
         {texts.map((text) => (
           <li key={text}>
-            <button type="button" onClick={() => starters.run(text)} disabled={starters.busy} className={LIST_ROW}>
+            <button type="button" onClick={() => !starters.busy && starters.run(text)} aria-disabled={starters.busy || undefined} className={listRow(starters.busy)}>
               <span aria-hidden className="shrink-0 border-l-3 border-line" />
               <span className="py-3">{text}</span>
             </button>
@@ -1923,7 +1930,7 @@ function ClarifyBox({ answer }: { answer: AnswerDto }) {
         <ul aria-label="Choices" className="mt-2 divide-y divide-line border-y border-line bg-canvas">
           {options.map((o) => (
             <li key={o.id}>
-              <button type="button" onClick={() => pick(o.label, { pick: o.id })} className={LIST_ROW}>
+              <button type="button" onClick={() => pick(o.label, { pick: o.id })} className={listRow()}>
                 <span aria-hidden className="shrink-0 border-l-3 border-line" />
                 <span className="py-3">{o.label}</span>
               </button>

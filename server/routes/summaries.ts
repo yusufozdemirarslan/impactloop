@@ -37,7 +37,7 @@ export function templateWording(f: SummaryFacts): Wording {
     // The sheet's header names the units and its caveat bullets state the rules, so the wording repeats neither (D193).
     intro: `This summary covers interventions started by the end of ${f.quarterLabel}.`,
     results: improved ? `Meaningful improvements coincided with interventions on ${improved} teams, alongside results that showed no meaningful change.` : 'Verdicts so far are spread across too few teams per result to show each one.',
-    caveats: 'Read these results with the caveats below.',
+    caveats: 'These results are not proof that an intervention made the difference.',
     closing: expand.length ? `The rules point to considering wider use of ${andList(expand)}; teams and managers decide what to do next.` : 'Teams and managers decide what to do next, using these results in their team reviews.',
   }
 }
@@ -493,7 +493,7 @@ export function summaryRoutes(s: Services) {
     if (!approved) return void res.status(409).json({ error: STALE_SUMMARY })
     const x = await s.db.leadershipSummary.findUniqueOrThrow({ where: { id: v.x.id } })
     // Every account holding the leader role, the all-roles demo account too (D35), so "Leaders have a notice" holds.
-    await s.notify(await s.roleHolders('leader'), 'summary', `The ${quarterById(x.quarterId)!.label} leadership summary is approved and ready to read.`, '/summary')
+    await s.notify(await s.roleHolders('leader'), 'summary', `The ${quarterById(x.quarterId)!.label} leadership summary is approved and ready to read.`, `/summary?summary=${x.id}`)
     await s.audit(user.id, 'approve leadership summary', String(x.id))
     res.json(view(x, user.name))
   })

@@ -929,7 +929,7 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
     <Card>
       {/* The edge fade is off while a risk's edit row is open, so it never crosses the pinned form. */}
       <ScrollRegion label="Risk register table" fade={editing === null}>
-        <table className="w-full min-w-180 text-left text-sm">
+        <table className="w-full min-w-176 text-left text-sm">
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
               <th className="px-6 py-3 font-semibold">Risk</th>

@@ -447,7 +447,10 @@ describe('FR-12 leadership summary', () => {
     // Dated on the app's clock, as the sheet shows it beside the app's date (UX-04).
     expect(a.json.approvedAt.slice(0, 10)).toBe(currentDate)
     // Leaders hear it is ready: every account holding the leader role, the all-roles demo account too (D35).
-    const ready = await app.db.notification.findMany({ where: { kind: 'summary', createdAt: { gte: new Date(at - 1000) } }, select: { userId: true } })
+    const ready = await app.db.notification.findMany({ where: { kind: 'summary', createdAt: { gte: new Date(at - 1000) } }, select: { userId: true, link: true } })
+    // Each notice opens the summary it names, not whichever is newest (D193).
+    expect(ready.map((n) => n.link)).toContain(`/summary?summary=${s.id}`)
+    for (const n of ready) expect(n.link).toMatch(/^\/summary\?summary=\d+$/)
     const leaderIds = (await app.db.user.findMany({ where: { email: { in: [EMAIL.leader, EMAIL.hrbp] } }, select: { id: true } })).map((u) => u.id)
     for (const id of leaderIds) expect(ready.map((n) => n.userId)).toContain(id)
 

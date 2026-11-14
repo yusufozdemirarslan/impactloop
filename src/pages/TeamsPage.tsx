@@ -76,7 +76,7 @@ function TeamsView({ d }: { d: TeamsDto }) {
       ) : shown.length === 0 ? (
         <EmptyState
           title="No teams match these filters"
-          text="Try another unit or function, or clear the search."
+          text={`Try another ${unitFilter ? 'unit or ' : ''}function${searchable ? ', or clear the search' : ''}.`}
           action={
             <Button
               variant="secondary"

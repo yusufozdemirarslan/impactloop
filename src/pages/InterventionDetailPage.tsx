@@ -129,12 +129,13 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
   // is missing. Every explanation here is the rules' own, so the card has no source line (D193).
   const verdict = <VerdictCard ref={result} a={a.state === 'not-reportable' ? { ...a, missing: [], explanation: '' } : a} source={null} />
   const chart = <HeadlineChart d={d} />
-  // The step's own links, by the rule Loopy's cards and the briefing use (A2, D193); Stop intervention sits by the title.
+  // The step's own links, by the rule Loopy's cards and the briefing use (A2, D193); Stop intervention sits by the title,
+  // and Record check-ins shows only while one can be recorded (overdue, or due within 14 days, as Check-ins lists them).
   const links = nextStepLinks(
     a,
     { id: iv.id, type: iv.type, otherName: iv.otherName, focusItem: iv.focusItem, outcome: iv.outcome, teamFunction: d.team.function, open: stoppable },
     { role: user.role, canLog: user.screens.includes('log') && loggable, teams: meta.teams.length },
-  ).filter((l) => l.kind !== 'stop' && (l.kind !== 'checkins' || user.screens.includes('checkins')))
+  ).filter((l) => l.kind !== 'stop' && (l.kind !== 'checkins' || (user.screens.includes('checkins') && d.checkIns.some((c) => !c.recordedDate && (c.overdue || daysBetween(meta.currentDate, c.dueDate) <= 14)))))
   const nextStep = (
     <NextStepCard
       a={a}

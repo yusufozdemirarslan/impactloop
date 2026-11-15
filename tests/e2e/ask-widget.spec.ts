@@ -537,6 +537,8 @@ test('the launcher drags to the nearer side and keeps its place; a short press o
 })
 
 test('let go after a drag, the launcher slides on from where it was dropped, never from where the drag began', async ({ page }) => {
+  // The slide itself, so not the suite's reduced motion (D199).
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await signIn(page, 'jordan')
   const start = await rect(launcher(page))
   await page.mouse.move(start.x + 30, start.y + 30)
@@ -981,6 +983,8 @@ test('in the compact window a new answer keeps its place above the box while the
 })
 
 test('a smooth scroll placing a new answer still ends at its place when the lists above it load on the way (D168)', async ({ page }) => {
+  // The smooth scroll itself, so not the suite's reduced motion (D199).
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await signIn(page, 'jordan')
   // A verdict, taller than the room above the box; the decline, without its two bold labels (D193), now fits there.
   await serveStoredAnswer(page)

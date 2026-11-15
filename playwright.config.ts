@@ -18,7 +18,9 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
-  use: { baseURL: external ?? 'http://localhost:3100', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  // Reduced motion, as parity and design-review run (D199): every test reads the settled page, never one mid-fade or
+  // mid-clip; tests/e2e/motion.spec.ts asks for no preference and checks the motion itself.
+  use: { baseURL: external ?? 'http://localhost:3100', trace: 'retain-on-failure', screenshot: 'only-on-failure', reducedMotion: 'reduce' },
   // Against an outside server only the @smoke tests run, even if E2E_BASE was left set in the shell.
   grep: external ? /@smoke/ : undefined,
   projects: [

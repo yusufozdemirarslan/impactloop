@@ -291,6 +291,8 @@ test.describe('the landing page', () => {
   })
 
   test('shows keyboard focus, and its smooth scrolling stops with reduced motion @smoke', async ({ page }) => {
+    // The suite asks for reduced motion (D199); this test starts without it, to see the smooth scroll it then stops.
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.goto('/')
     await page.keyboard.press('Tab')
     const skip = page.getByRole('link', { name: 'Skip to content' })

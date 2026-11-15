@@ -16,7 +16,7 @@ The folder map, entry points and data flow are in the `codebase-overview` skill;
 
 ## Commands
 
-`npm run setup` · `npm run dev` · `npm start` · `npm run reset-db` · `npm run db:start` / `db:stop` / `db:status` · `npm run db:migrate` / `db:seed` · `npm run vercel-build` · `npm test` · `npm run verify:full` · `npm run test:parity` · `npm run parity:rerecord` · `npm run design:shoot` · `npm run landing:shots` / `landing:lighthouse` · `npm run data:generate` / `data:verify` · `npm run llm:smoke` · `npm run eval` · `npm run ai:spend`
+`npm run setup` · `npm run dev` · `npm start` · `npm run reset-db` · `npm run db:start` / `db:stop` / `db:status` · `npm run db:migrate` / `db:seed` · `npm run vercel-build` · `npm test` · `npm run verify:full` · `npm run test:parity` · `npm run parity:rerecord` · `npm run design:shoot` · `npm run landing:shots` / `landing:lighthouse` · `npm run data:generate` / `data:verify` · `npm run llm:smoke` · `npm run eval` · `npm run bench:loopy` / `bench:loopy:raw` · `npm run ai:spend`
 
 ## Hard rules
 

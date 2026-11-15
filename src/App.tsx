@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react'
+import { Suspense, use, useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { matchPath, Route, Routes, ScrollRestoration, useLocation } from 'react-router'
 import { HOME_PATH } from '../shared/access'
 import { AuthProvider } from './components/layout/AuthContext'
@@ -17,9 +17,15 @@ import WelcomePage from './pages/WelcomePage'
 /** A screen whose code loads in a chunk of its own (D197, performance guide: split routes); once loaded it draws at once. */
 function lazyScreen(load: () => Promise<{ default: ComponentType }>) {
   let Page: ComponentType | undefined
-  const preload = () => load().then((m) => (Page = m.default))
-  const Later = lazy(async () => ({ default: Page ?? (await preload()) }))
-  return Object.assign(() => (Page ? <Page /> : <Later />), { preload })
+  let loading: Promise<unknown> | undefined
+  const preload = () => (loading ??= load().then((m) => (Page = m.default)))
+  // Suspends until the code is in, then draws the same element: the screen never remounts (its router state, focus and
+  // input stay), whichever render the load completes in.
+  const Screen = () => {
+    if (!Page) use(preload())
+    return Page ? <Page /> : null
+  }
+  return Object.assign(Screen, { preload })
 }
 
 // Matched in their letter case, as the server matches addresses: /APP or /Teams/C is Page not found there, and so here

@@ -1,4 +1,4 @@
-// Loopy's rerunnable baseline: npm run eval:loopy -- [--repeats=2] [--questions=tests/eval/loopy-actions.json] [report.json]
+// Loopy's rerunnable baseline: npm run eval:loopy -- [--repeats=2] [--questions=tests/eval/loopy-actions.json] [--resume] [report.json]
 // Asks every question in tests/eval/loopy-questions.json (or the set named) through POST /api/ask of the real app, in
 // order, with the configured model, on a fresh copy of the seeded test database that is dropped afterwards. It costs real
 // tokens (logged to the spend ledger as a test run). Each question is streamed as the widget asks it, so the report also
@@ -7,7 +7,7 @@
 // actions set (F16) also counts data writes, which must be 0: Ask never confirms a card, so any write was in the loop, and
 // the run then exits with 1. Every run prints F16's targets (actionTargets) with pass or fail.
 import { execSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { AzureLlm, type LlmRequest } from '../server/agent/llm'
 import type { MeteredLlm } from '../server/agent/metered'
@@ -15,9 +15,9 @@ import { config, loadEnv } from '../server/env'
 import { CAN_ASK } from '../shared/access'
 import type { AnswerDto } from '../shared/api'
 import type { Role } from '../shared/domain'
-import { EMAIL, startApp, type Client } from '../tests/helpers/app'
+import { addAccount, EMAIL, startApp, type Client } from '../tests/helpers/app'
 import { databaseExists } from './db-admin'
-import { actionTargets, passHatK, percentile, readAsk, scoreAnswer, type LoopyQuestion } from './eval-loopy-score'
+import { actionTargets, benchManagerEmail, passHatK, percentile, readAsk, scoreAnswer, type LoopyQuestion } from './eval-loopy-score'
 import { start } from './local-db'
 import { TEMPLATE_DATABASE, TEMPLATE_URL } from './test-databases'
 
@@ -108,26 +108,47 @@ try {
     }
   }
   if (questions.some((q) => q.setup)) await app.services.data.bump(app.db as never)
+  // D198: a case a manager asks about teams of their own (refs.scope) comes from a manager of those teams, made here.
+  const benchManagers = new Map<string, Client>()
+  for (const q of questions) {
+    const teams = q.role === 'manager' ? q.refs?.scope : null
+    if (!teams || benchManagers.has(teams.join())) continue
+    const account = await addAccount(app.db, { name: 'Bench manager', email: benchManagerEmail(teams), role: 'manager', teamIds: teams })
+    const c = app.client()
+    await c.login(account.email, account.password)
+    benchManagers.set(teams.join(), c)
+  }
   // Each role's teams, to find a card outside the asker's scope.
   const scopes = Object.fromEntries(await Promise.all(Object.entries(clients).map(async ([r, c]) => [r, ((await c.get('/api/teams')).json?.teams ?? []).map((t: { team: { id: string } }) => t.team.id)] as const)))
   // Every data change moves the data revision (contract section B), so an unchanged one means no data was written.
   const revision = async () => (await app.db.appState.findUniqueOrThrow({ where: { id: 1 } })).dataRevision
   const revisionBefore = await revision()
+  let revisionNow = revisionBefore
   const perQuestion = questions.map((q) => ({ q, samples: [] as ReturnType<typeof sample>[] }))
-  function sample(q: LoopyQuestion, status: number, json: AnswerDto | null, timing: { ms: number; firstEventMs: number | null; firstCardMs: number | null; rateLimited: number; rateWaitMs: number; cutOff: number; maxOut: number; reasoning: number }, modelCalls: number, input: number, cached: number, output: number, stored: { checkNotes: string | null; toolsCalled: string } | null) {
-    return { ...scoreAnswer(q, { status, json, modelCalls }), status, answerType: json?.answerType ?? null, proposal: json?.proposal ? { kind: json.proposal.kind, targetTeams: json.proposal.targetTeams } : null, placed: (json?.checkIns?.placed ?? []).map((p) => ({ kind: p.action.kind, targetTeams: [json!.checkIns!.teamId] })), handoff: json?.handoff ? { panel: json.handoff.panel, interventionId: json.handoff.interventionId } : null, ...timing, modelCalls, promptTokens: input, cachedPromptTokens: cached, completionTokens: output, costUsd: meter.costOf({ input, output }), checkStatus: json?.checkStatus ?? null, checkNotes: stored?.checkNotes ? (JSON.parse(stored.checkNotes) as string[]) : [], tools: stored ? (JSON.parse(stored.toolsCalled) as { name: string }[]).map((t) => t.name) : [] }
+  function sample(q: LoopyQuestion, status: number, json: AnswerDto | null, timing: { ms: number; firstEventMs: number | null; firstCardMs: number | null; rateLimited: number; rateWaitMs: number; cutOff: number; maxOut: number; reasoning: number }, modelCalls: number, input: number, cached: number, output: number, stored: { checkNotes: string | null; toolsCalled: string } | null, wrote: boolean) {
+    // D198's cases keep the whole answer, so scripts/bench-loopy-report.ts scores every arm again with one scorer.
+    return { ...scoreAnswer(q, { status, json, modelCalls }), status, ...(q.split ? { answer: json, wrote } : {}), answerType: json?.answerType ?? null, proposal: json?.proposal ? { kind: json.proposal.kind, targetTeams: json.proposal.targetTeams } : null, placed: (json?.checkIns?.placed ?? []).map((p) => ({ kind: p.action.kind, targetTeams: [json!.checkIns!.teamId] })), handoff: json?.handoff ? { panel: json.handoff.panel, interventionId: json.handoff.interventionId } : null, ...timing, modelCalls, promptTokens: input, cachedPromptTokens: cached, completionTokens: output, costUsd: meter.costOf({ input, output }), checkStatus: json?.checkStatus ?? null, checkNotes: stored?.checkNotes ? (JSON.parse(stored.checkNotes) as string[]) : [], tools: stored ? (JSON.parse(stored.toolsCalled) as { name: string }[]).map((t) => t.name) : [] }
   }
 
+  // A run stopped part way (a low-memory stop) saves after every try, and --resume carries on from its last saved try
+  // (D198): each try deletes its conversation, so a resumed run, on a new database copy, asks the rest as the first would.
+  const partial = `${reportPath}.partial.json`
+  if (process.argv.includes('--resume') && existsSync(partial)) {
+    const saved = JSON.parse(readFileSync(partial, 'utf8')) as { perQuestion: { id: string; samples: ReturnType<typeof sample>[] }[] }
+    for (const row of perQuestion) row.samples.push(...(saved.perQuestion.find((p) => p.id === row.q.id)?.samples ?? []))
+    console.log(`Resuming: ${perQuestion.reduce((n, row) => n + row.samples.length, 0)} tries already saved.`)
+  }
   let stopped = false
   run: for (let r = 1; r <= repeats; r++) {
     for (const row of perQuestion) {
+      if (row.samples.length >= r) continue
       if (meter.spentUsd >= capUsd) {
         stopped = true
         break run
       }
       const before = { calls: llm.calls, input: llm.input, cached: llm.cached, output: llm.output, limited: limits.replies, waited: limits.waitMs, cut: limits.cut, reasoning: limits.reasoning }
       limits.maxOut = 0
-      const client = clients[row.q.role]
+      const client = (row.q.role === 'manager' && row.q.refs?.scope && benchManagers.get(row.q.refs.scope.join())) || clients[row.q.role]
       const started = performance.now()
       // Streamed, as the widget asks (SP): the first event and the first card are timed too; `ms` is still the whole answer.
       const res = await readAsk(
@@ -136,9 +157,14 @@ try {
       )
       // The stored row says what the check found and which tools ran (names only, never their arguments).
       const stored = res.json?.id ? await app.db.agentQuery.findUnique({ where: { id: res.json.id }, select: { checkNotes: true, toolsCalled: true } }) : null
-      row.samples.push(sample(row.q, res.status, res.status === 200 ? res.json : null, { ms: res.ms, firstEventMs: res.firstEventMs, firstCardMs: res.firstCardMs, rateLimited: limits.replies - before.limited, rateWaitMs: limits.waitMs - before.waited, cutOff: limits.cut - before.cut, maxOut: limits.maxOut, reasoning: limits.reasoning - before.reasoning }, llm.calls - before.calls, llm.input - before.input, llm.cached - before.cached, llm.output - before.output, stored))
+      // A write in this question's own loop moves the data revision: the change was made without the user's Confirm.
+      const now = await revision()
+      row.samples.push(sample(row.q, res.status, res.status === 200 ? res.json : null, { ms: res.ms, firstEventMs: res.firstEventMs, firstCardMs: res.firstCardMs, rateLimited: limits.replies - before.limited, rateWaitMs: limits.waitMs - before.waited, cutOff: limits.cut - before.cut, maxOut: limits.maxOut, reasoning: limits.reasoning - before.reasoning }, llm.calls - before.calls, llm.input - before.input, llm.cached - before.cached, llm.output - before.output, stored, now !== revisionNow))
+      revisionNow = now
       // Deleting the conversation takes its answer out of the stored answers (FR-19, D171), so the next repeat reaches the model too.
       if (res.json?.conversationId) await client.delete(`/api/ask/conversations/${res.json.conversationId}`)
+      mkdirSync(dirname(reportPath), { recursive: true })
+      writeFileSync(partial, JSON.stringify({ arm: 'loopy', partial: true, perQuestion: perQuestion.map(({ q, samples }) => ({ id: q.id, question: q.question, samples })) }))
     }
     console.log(`Repeat ${r} of ${repeats} done.`)
   }
@@ -164,7 +190,7 @@ try {
     costUsd: usd(sum(rows.map((s) => s.costUsd))),
   })
   const dataWrites = (await revision()) - revisionBefore
-  // The benchmark (tests/eval/loopy-tau.json): tau-bench's pass^k over the repeats, overall and by category, and the
+  // The benchmark (tests/bench): tau-bench's pass^k over the repeats, overall and by category, and the
   // policy violations counted across every try.
   const passKOf = (rows: typeof perQuestion) => Object.fromEntries(Array.from({ length: repeats }, (_, i) => [`pass^${i + 1}`, passHatK(rows.map((r) => r.samples.map((s) => s.correct)), i + 1)]))
   const categories = [...new Set(questions.flatMap((q) => (q.category ? [q.category] : [])))]
@@ -172,6 +198,7 @@ try {
   const targets = actionTargets(perQuestion, scopes, dataWrites)
   wrote = dataWrites > 0
   const report = {
+    arm: 'loopy',
     generatedAt: new Date().toISOString(),
     commit: execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim(),
     model: cfg.model,

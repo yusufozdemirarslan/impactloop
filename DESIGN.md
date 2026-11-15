@@ -23,7 +23,7 @@ Gallup's logo, photos and font files are not used. ImpactLoop's logo, icons, soc
   - WCAG 2.2 AA contrast.
   - Visible focus on every control.
   - Targets of at least 24×24 px.
-  - Motion only to show a change; with reduced motion, none but the loaders' slow spin.
+  - Motion only to show a change, where something came from or that the screen changed, brief and quiet (D199); with reduced motion, none but the loaders' slow spin.
 
 ## Tokens
 
@@ -126,7 +126,7 @@ These rules apply to type throughout:
 - **Container:** `max-w-page` 1232 px, as on gallup.com. Side padding is 24 px, and none from 1280 px.
 - **Side column:** a screen with a main column and a side column uses `RAIL_GRID` (`primitives.tsx`): 320 px from lg and 380 px from xl, with a 32 px gap, so the column's edge stays put from screen to screen. Playbook's, which holds a chart, is 420 px; Check-ins' History column is 400 px and starts at xl, where its answer rows keep their width; Menu's side column starts at xl too (380 px), since its options table needs the full width at 1024 (D184).
 - **Header:** a 36 px utility bar (the demo bar, which the reader may hide, D167), then a 52 px nav, as on gallup.com. The page's scroll padding clears the sticky header, so a jump to a field or section lands below it; on phones it follows the header's measured height, which takes a second row where the actions wrap (below 352 px with Log, and below 304 px without). Its bottom padding (160 px on phones, 120 px from 640 px) keeps a control that takes focus above the toast, which sits fixed at the bottom of the window (WCAG 2.4.11). Under 480 px tall (a phone turned sideways, 200 % zoom and more) the header stays at the page's top instead of sticking.
-- **Motion:** color and background transitions of 150 ms with `ease-standard`. Nothing slides, fades in on load or lifts on hover. The one movement is the Ask launcher's: let go after a drag, it slides in 150 ms from where it was dropped to the side it settles on, which shows where it went (D165). `prefers-reduced-motion` turns all transitions off and slows the loaders' spin to one turn in 6 s (`base.css`, which the app and the landing page share): transitions take no time at all, since any duration still shows a changed property's old value for a frame to a layout measured as it changes (D182).
+- **Motion:** color and background transitions of 150 ms with `ease-standard`. Since D199 (the owner's request for brief motion), a short set of entries and exits in `global.css`, opacity, clip-path and translations of 4 to 8 px only, with Material 3's curves (`ease-enter` `cubic-bezier(0,0,0,1)`, `ease-exit` `cubic-bezier(0.3,0,1,1)`) and Carbon-range durations (`--motion-fast` 150 ms, `--motion-base` 180 ms, `--motion-panel` 240 ms): a screen fades in as it opens (`#main > *`); menus, the command bar, the Correct and Stop panels and inline confirmations drop 4 px as they fade in (`motion-drop`); a toast rises 8 px (`motion-rise`); Loopy's small window grows out of its launcher's disc (`ask-grow`, clip-path) and closes back into it in 150 ms while inert (`ask-leave`, AskWidget's `useLeaving`), a covering view fades, a switch between views fades the new one in from 40 %, and the launcher fades back in; a disclosure's chevron (and a Show all toggle's) turns in 150 ms while its content opens at once, as gallup.com's accordions do; a toast inside Loopy drops from its bar instead. Loading skeletons stay still (D193). Nothing lifts on hover, no data, chart or number animates, buttons keep D166's look, and nothing moves on the landing page. The other movement is the Ask launcher's: let go after a drag, it slides in 150 ms from where it was dropped to the side it settles on, which shows where it went (D165). `prefers-reduced-motion` turns all transitions off and slows the loaders' spin to one turn in 6 s (`base.css`, which the app and the landing page share): transitions take no time at all, since any duration still shows a changed property's old value for a frame to a layout measured as it changes (D182).
 - **Press:** touch screens never hover (Tailwind applies `hover:` only on devices that can), so every hover style has an `active:` twin that shows while a finger is down. Most repeat the hover's fill, rule or color; toggles and cards add a gray fill to their hover rule, and a primary button is white with its teal rule and label on hover and while pressed (D166). Hover and press never touch a disabled button: browsers match `:hover` and `:active` on one too, so the button recipes guard both with `not-disabled:`. A unit test holds every class list in `src` to this (`tests/unit/press-states.test.ts`).
 
 ## Components
@@ -292,7 +292,7 @@ These follow Gallup News:
   - Put a kicker above every heading.
   - Set two colors in one headline.
   - Use number badges such as 01 or 02 on things that aren't a sequence.
-  - Use hover lifts, entrance animations, icons in colored circles, decorative icons beside text, or emoji.
+  - Use hover lifts, entrance animations beyond D199's set (Motion, above), icons in colored circles, decorative icons beside text, or emoji.
   - Box a box: a framed panel inside a card, or a rule on a panel that already has a fill.
 
 ## How the design was checked

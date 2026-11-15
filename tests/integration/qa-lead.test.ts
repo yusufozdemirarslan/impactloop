@@ -412,8 +412,8 @@ describe('review-2 a reviewer’s correction and the summaries the answer read',
     const question = 'Summarize Q2 2026 for the steering committee.'
     const { answer, m, item } = await flaggedAnswer(question, { quarter: '2026Q2', answerType: 'summary' })
     expect(m.quarterLabel).toBe('Q2 2026')
-    // The card is the latest quarter's, whatever quarter the model read.
-    expect(answer.json.summary.facts.quarterLabel).not.toBe('Q2 2026')
+    // The card is the quarter the model read (D198), and the correction is checked against that summary's counts.
+    expect(answer.json.summary.facts.quarterLabel).toBe('Q2 2026')
     const started = m.interventionsStartedByQuarterEnd
     const refused = await reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation: `In Q2 2026, ${started} interventions started on ${m.teamsWithInterventionsStartedByQuarterEnd} teams.` })
     expect(refused.status).toBe(400)

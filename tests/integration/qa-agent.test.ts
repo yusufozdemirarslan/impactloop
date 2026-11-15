@@ -77,13 +77,13 @@ function scripted(p: { tools?: [string, Record<string, unknown>][]; answer: Part
 type ModelSummary = { quarterLabel: string; interventionsStartedByQuarterEnd: number | null; teamsWithInterventionsStartedByQuarterEnd: number | null; note: string; byType: Record<string, unknown>[] } & Record<string, unknown>
 
 /** A model that reads the leadership summary, then answers, and rewrites, in words made from what it read. */
-function summaryScript(explain: (m: ModelSummary) => string, rewriteTo?: (m: ModelSummary) => string): Script {
+function summaryScript(explain: (m: ModelSummary) => string, rewriteTo?: (m: ModelSummary) => string, quarter: string | null = null): Script {
   let read: ModelSummary | null = null
   return (req) => {
     if (isReview(req)) return reply([], JSON.stringify({ pass: true, issues: [] }))
     if (isRewrite(req)) return reply([], rewriteTo && read ? rewriteTo(read) : null)
     const tool = req.messages.find((m) => m.role === 'tool')
-    if (!tool) return reply([toolCall('get_leadership_summary', { quarter: null })])
+    if (!tool) return reply([toolCall('get_leadership_summary', { quarter })])
     read = JSON.parse(tool.content!) as ModelSummary
     return reply([toolCall('final_answer', final({ answer_type: 'summary', restatement: 'You asked for a leadership summary.', explanation: explain(read) }))])
   }
@@ -155,6 +155,14 @@ describe('loopy-2: a leadership summary counts every intervention started by its
     expect(dropped.json).toMatchObject({ checkStatus: 'rule-based-only', explanationSource: 'rule-based', explanation: 'ImpactLoop could not phrase this answer safely. The rule-based results below are unchanged.' })
     expect(dropped.json.notes).toContain(RULE_BASED_NOTE)
     expect(await app.db.reviewItem.findUnique({ where: { queryId: dropped.json.id } })).toMatchObject({ reason: 'Rule-based only' })
+  })
+
+  it('shows the card of the quarter the summary tool read, never the latest in its place (D198)', async () => {
+    script = summaryScript((m) => `The summary covers every intervention started by the end of ${m.quarterLabel}.`, undefined, '2024Q4')
+    const { json, calls } = await ask(hrbp, 'Show the Q4 2024 leadership summary.')
+    const read = toolResults(calls)[0].result as ModelSummary
+    expect(read).toMatchObject({ quarterId: '2024Q4' })
+    expect(json.summary.facts).toMatchObject({ quarterId: '2024Q4', started: read.interventionsStartedByQuarterEnd, startedTeams: read.teamsWithInterventionsStartedByQuarterEnd })
   })
 })
 

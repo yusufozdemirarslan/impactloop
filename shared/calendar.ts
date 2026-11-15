@@ -67,3 +67,8 @@ export const CALENDAR_FIRST = '2023Q4'
 export const CALENDAR_LAST = '2029Q1'
 export const ALL_QUARTERS = quarterRange(CALENDAR_FIRST, CALENDAR_LAST)
 export const quarterById = (id: string) => ALL_QUARTERS.find((q) => q.id === id)
+/** A quarter as written: its id ("2025Q3"), label ("Q3 2025") or short form ("Q3 '25"), case and spacing aside (D198). */
+export const quarterNamed = (text: string) => {
+  const t = text.trim().replace(/\s+/g, ' ').replace(/’/g, "'").toLowerCase()
+  return ALL_QUARTERS.find((q) => [q.id, q.label, q.short].some((x) => x.toLowerCase() === t))
+}

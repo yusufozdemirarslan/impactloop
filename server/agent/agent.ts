@@ -396,9 +396,12 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     // result, and the review would only find that the facts do not back it.
     const reviewed = assembled.verdicts.length > 0 || toolsCalled.some((t) => DATA_TOOLS.has(t.name)) || (!statesNoResult && (teamsNamed(explanation).length > 0 || numbersWritten(explanation).length > 0))
     const reviewFacts = assembled.verdicts.length ? factsText : JSON.stringify([...toolResults, ...focusFacts, ...citedIds.filter((id) => !focusIds.includes(id)).map((id) => impactFacts(engine, id, modes))]).slice(0, 6000)
+    // An action turn shows only code's words (F3), so the model's explanation gets the code check (a failed turn still
+    // makes no card, contract section A) but no model review: reviewing words nobody sees cost up to three model calls
+    // and read the card's own steps as recommendations (D198).
     // The rules' blocks, which no review can change, as soon as the code check has passed.
     if (!problems.length && (assembled.verdicts.length || assembled.trend || assembled.playbook || assembled.summary)) onEvent?.({ type: 'card', answerType: final.answer_type, verdicts: assembled.verdicts, trend: assembled.trend, playbook: assembled.playbook, summary: assembled.summary })
-    if (!problems.length && reviewed) problems = await aiReview(s, reviewFacts, explanation)
+    if (!actionTurn && !problems.length && reviewed) problems = await aiReview(s, reviewFacts, explanation)
     if (problems.length) {
       // An answer with no results is rewritten from the tools' results: factsText is then "[]", which is never empty, so
       // the rewrite was sent no facts at all (loopy-2).
@@ -729,8 +732,12 @@ async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scop
     else if (modes.pauseVerdicts) notes.push(PAUSED_SUMMARY_NOTE)
     else {
       const latest = engine.panel.quarterIds[engine.panel.quarterIds.length - 1]
-      const approved = await s.db.leadershipSummary.findFirst({ where: { status: 'Approved', quarterId: latest }, orderBy: { approvedAt: 'desc' } })
-      summary = { facts: summaryFacts(engine, scope.unitIds, latest, await s.menuTypes()), approvedId: approved?.id ?? null }
+      // The quarter the summary tool read last, as of its end as the tool reads it; else the latest. Q3 2025's answer
+      // came with Q3 2026's card (D198).
+      const read = toolResults.findLast((r): r is { quarterId: string } => !!r && typeof r === 'object' && 'interventionsStartedByQuarterEnd' in r)?.quarterId
+      const quarter = read && read !== latest ? read : latest
+      const approved = await s.db.leadershipSummary.findFirst({ where: { status: 'Approved', quarterId: quarter }, orderBy: { approvedAt: 'desc' } })
+      summary = { facts: summaryFacts(quarter === latest ? engine : await s.data.engineAsOf(quarter), scope.unitIds, quarter, await s.menuTypes()), approvedId: approved?.id ?? null }
     }
   }
 

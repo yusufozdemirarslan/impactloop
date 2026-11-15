@@ -372,7 +372,9 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
  *  Mounted with the table, since the hook attaches once. Print runs no script, so the fade is dropped there. */
 function TableBox({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
-  const [fade] = useEdgeFade(box, 'end')
+  // The Intervention column ends at the screen's edge on phones (D193), so the fade stays inside its 12 px right padding
+  // and never reaches the text kept in view.
+  const [fade] = useEdgeFade(box, 'end', 12)
   return (
     <div ref={box} style={fade} className="overflow-x-auto print:mask-none!">
       {children}

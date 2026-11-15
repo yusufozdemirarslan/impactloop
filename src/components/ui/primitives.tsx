@@ -228,12 +228,12 @@ const RING = 4
 /**
  * The mask that fades a sideways-scrolling box at each edge it can still scroll toward (`start`, `end`), using only
  * transparency. A column pinned at an edge (`pinned`, its width in px) stays whole: the fade falls just inside it, so
- * what scrolls under the column fades out against its hairline.
+ * what scrolls under the column fades out against its hairline. `reach` is how far the fade goes in from the edge.
  */
-function edgeFade(start: boolean, end: boolean, pinned = { start: 0, end: 0 }): CSSProperties | undefined {
+function edgeFade(start: boolean, end: boolean, pinned = { start: 0, end: 0 }, reach = FADE): CSSProperties | undefined {
   if (!start && !end) return undefined
-  const from = !start ? 'black' : pinned.start ? `black ${pinned.start}px, transparent ${pinned.start}px, black ${pinned.start + FADE}px` : `transparent, black ${FADE}px`
-  const to = !end ? 'black' : pinned.end ? `black calc(100% - ${pinned.end + FADE}px), transparent calc(100% - ${pinned.end}px), black calc(100% - ${pinned.end}px)` : `black calc(100% - ${FADE}px), transparent`
+  const from = !start ? 'black' : pinned.start ? `black ${pinned.start}px, transparent ${pinned.start}px, black ${pinned.start + reach}px` : `transparent, black ${reach}px`
+  const to = !end ? 'black' : pinned.end ? `black calc(100% - ${pinned.end + reach}px), transparent calc(100% - ${pinned.end}px), black calc(100% - ${pinned.end}px)` : `black calc(100% - ${reach}px), transparent`
   const mask = `linear-gradient(to right, ${from}, ${to})`
   return { maskImage: mask, WebkitMaskImage: mask }
 }
@@ -273,10 +273,11 @@ function bringClear(row: HTMLElement, item: Element, pin?: number) {
  * A link or tab that takes keyboard focus keeps its whole ring (E1): the browsers leave one that already shows, even in
  * part, where it is, under the fade or past the edge, so the row brings it clear (`bringClear`), and while one has focus
  * no fade reaches its ring. `ends` is 'end' where the start edge never fades, as for a table whose first column is
- * pinned, so the fade shows only where columns wait to the right; 'both', the default, fades either edge. Returns the
- * style and a function to re-check after the content changes.
+ * pinned, so the fade shows only where columns wait to the right; 'both', the default, fades either edge. `reach` narrows
+ * the fade where text kept in view ends at the edge (a cell's padding). Returns the style and a function to re-check
+ * after the content changes.
  */
-export function useEdgeFade(ref: { current: HTMLElement | null }, ends: 'both' | 'end' = 'both'): [CSSProperties | undefined, () => void] {
+export function useEdgeFade(ref: { current: HTMLElement | null }, ends: 'both' | 'end' = 'both', reach = FADE): [CSSProperties | undefined, () => void] {
   const [edges, setEdges] = useState({ start: false, end: false })
   const update = useRef(() => {
     const el = ref.current
@@ -315,7 +316,7 @@ export function useEdgeFade(ref: { current: HTMLElement | null }, ends: 'both' |
       resized.disconnect()
     }
   }, [ref, update])
-  return [edgeFade(edges.start, edges.end), update]
+  return [edgeFade(edges.start, edges.end, undefined, reach), update]
 }
 
 /** The width of a table cell that stays pinned while its table scrolls (a sticky first or last column), else 0. */

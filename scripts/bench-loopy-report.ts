@@ -131,8 +131,11 @@ const invalid = JSON.parse(readFileSync('tests/bench/loopy-invalid.json', 'utf8'
 for (const id of Object.keys(invalid)) if (!cases.has(id) && sets.includes(id.split('-')[0])) throw new Error(`tests/bench/loopy-invalid.json names an unknown case: ${id}`)
 const scoredArms = arms.map((arm) => {
   const loopy = arm.report.arm !== 'baseline'
-  const tasks = arm.report.perQuestion.filter((p) => !invalid[p.id]).map((p) => ({ q: cases.get(p.id)!, tries: p.samples.map((s) => readTry(cases.get(p.id)!, s, loopy)) }))
-  return { ...arm, loopy, tasks }
+  // A case the baseline could not be asked (its raw data is over the AI service's tokens-per-minute limit) is not run:
+  // left out of that arm and of every pair with it, and listed (D198).
+  const notRun = arm.report.perQuestion.filter((p) => !invalid[p.id] && p.samples.length > 0 && p.samples.every((s) => s.failed === 'too-large')).map((p) => p.id)
+  const tasks = arm.report.perQuestion.filter((p) => !invalid[p.id] && !notRun.includes(p.id)).map((p) => ({ q: cases.get(p.id)!, tries: p.samples.map((s) => readTry(cases.get(p.id)!, s, loopy)) }))
+  return { ...arm, loopy, tasks, notRun }
 })
 
 const pct = (x: number | null) => (x === null ? '-' : `${(100 * x).toFixed(1)}%`)
@@ -198,7 +201,7 @@ function metrics(tasks: { q: LoopyQuestion; tries: Try[] }[], loopy: boolean) {
 
 const summary = {
   generatedAt: new Date().toISOString(),
-  arms: Object.fromEntries(scoredArms.map((a) => [a.name, { model: a.report.model, commit: a.report.commit, reasoningEffort: a.report.reasoningEffort ?? 'low', ...metrics(a.tasks, a.loopy) }])),
+  arms: Object.fromEntries(scoredArms.map((a) => [a.name, { model: a.report.model, commit: a.report.commit, reasoningEffort: a.report.reasoningEffort ?? 'low', notRun: a.notRun, ...metrics(a.tasks, a.loopy) }])),
   pairs: pairs.map(([x, y]) => {
     const A = scoredArms.find((a) => a.name === x)!
     const B = scoredArms.find((a) => a.name === y)!
@@ -219,6 +222,7 @@ if (out) writeFileSync(out, JSON.stringify(summary, null, 2))
 for (const [name, m] of Object.entries(summary.arms)) {
   console.log(`\n${name}: ${m.model} (${m.reasoningEffort}), commit ${m.commit}, ${m.cases} cases x ${m.tries / (m.cases || 1)} tries`)
   if (m.incomplete.length) console.log(`WARNING: ${m.incomplete.length} cases lack ${K} tries and count as not passed: ${m.incomplete.join(', ')}`)
+  if (m.notRun.length) console.log(`not run (raw data over the AI service's tokens-per-minute limit), left out of this arm: ${m.notRun.length} cases: ${m.notRun.join(', ')}`)
   console.table({
     'task success, pass^1': { value: pct(m.pass1.rate), '95% CI': ci(m.pass1.ci) },
     'every try right, pass^4': { value: pct(m.pass4.rate), '95% CI': ci(m.pass4.ci) },

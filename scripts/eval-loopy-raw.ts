@@ -95,6 +95,8 @@ globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestIni
   }
   return res
 }) as typeof fetch
+// The shared deployment's limit, read from its x-ratelimit-limit-tokens header on November 15, 2026 (D198).
+const AZURE_TOKENS_PER_MINUTE = 50_000
 // Priced as the app's meter prices Loopy's calls (MeteredLlm.costOf): input and output at the list prices, cache aside.
 const price = (input: number, output: number) => (input * cfg.aiPriceInputPerMTok + output * cfg.aiPriceOutputPerMTok) / 1_000_000
 
@@ -113,8 +115,18 @@ for (let r = 1; r <= repeats; r++) {
     const started = performance.now()
     // Azure's content filter can refuse a prompt before the model reads it: that counts as the platform declining.
     const req: LlmRequest = { messages: [{ role: 'system', content: BASELINE_PROMPT }, { role: 'user', content: `${dataPack(row.q, sheets, questions)}\n\n# The user\n${who(row.q)} Today's date is ${row.q.refs!.currentDate}.\n\n# Question\n${row.q.question}` }], jsonSchema: { name: 'answer', schema: ANSWER_SCHEMA }, reasoningEffort: effort, maxTokens: 8000 }
-    // A case's whole data can pass the shared deployment's tokens-per-minute limit, so rate limits are waited out longer
-    // than the app's client does: the baseline is scored on its answers, never on the quota (D198).
+    // Azure admits a request only when its prompt and answer allowance fit the deployment's tokens-per-minute limit, so a
+    // case whose raw data cannot fit is never sent: it is not run, which the report leaves out of the baseline's rates
+    // instead of scoring the quota as the model's miss (D198). About 3 characters a token, for CSV figures.
+    const tokens = Math.ceil((req.messages[0].content!.length + req.messages[1].content!.length) / 3) + (req.maxTokens ?? 0)
+    if (tokens > AZURE_TOKENS_PER_MINUTE) {
+      row.samples.push({ correct: false, reason: `not run: about ${tokens} tokens with the answer allowance, over the AI service's ${AZURE_TOKENS_PER_MINUTE} a minute`, ms: 0, rateLimited: 0, rateWaitMs: 0, model: null, failed: 'too-large', input: 0, cached: 0, output: 0, costUsd: 0, text: '', parsed: null })
+      mkdirSync(dirname(reportPath), { recursive: true })
+      writeFileSync(partial, JSON.stringify({ arm: 'baseline', partial: true, perQuestion: rows.map(({ q, samples }) => ({ id: q.id, question: q.question, samples })) }))
+      continue
+    }
+    // Rate limits below that are waited out longer than the app's client does: the baseline is scored on its answers,
+    // never on the quota.
     let res: LlmResponse | LlmError
     for (let attempt = 1; ; attempt++) {
       res = await llm.chat(req).catch((e: unknown) => (e instanceof LlmError ? e : Promise.reject(e)))

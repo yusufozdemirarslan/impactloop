@@ -4,6 +4,19 @@ Production releases of ImpactLoop at https://impactloop-app.vercel.app, newest f
 [EXECUTION_PLAN.md](EXECUTION_PLAN.md), the commit it was built from and its Vercel deployment. Rolling back:
 [DEPLOYMENT.md](DEPLOYMENT.md) and `design-review/ROLLBACK.md` (archived; `git show v1-live:design-review/ROLLBACK.md`).
 
+## 2026-11-15: Loopy's benchmark and first-try answers (D196)
+
+Commit `ff7458e` on `main`, deployment `dpl_6U93hkaXpr2WfzFycCLdN4bNTRAS` (previous: `dpl_93w8Dzdor9Q4YMLFSvJrYJbHWPyv`, tag
+`pre-release-2026-11-15`). No migrations.
+
+- **Changed:** Loopy's facts never send a verdict label's words for a single result line (a result with no label sends none;
+  a line that is not meaningful reads "within normal variation"), so more answers pass the answer check on the first try;
+  two database reads fewer per question; a tau-bench-style benchmark, `npm run bench:loopy` and `bench:loopy:raw` (D196).
+- **Checks:** `npm run verify:full` passed every step, the FR-25 evaluation meeting every target; the benchmark gave pass^4
+  100% in every category with 0 policy violations (the same model alone: 27%), and first-try answer-check passes rose from
+  88.3% to 96.8%; Loopy's actions set passed 49 of 49. On production: 12 of 12 smoke checks, no limit, and the fixed case
+  (Team Y) answered first try, its conversation then deleted.
+
 ## 2026-11-14: No monthly AI spending limit (D195)
 
 Commit `664aec5` on `main`, deployment `dpl_93w8Dzdor9Q4YMLFSvJrYJbHWPyv` (previous: `dpl_C2QLCt3ze3CdMX4e2TJdAxGGTNuE`). No

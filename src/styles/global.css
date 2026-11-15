@@ -9,6 +9,14 @@
   margin: 12mm;
 }
 
+/* A short window keeps the app's header in the page's flow (AppShell.tsx, D197), so keyboard focus and in-page jumps keep
+   only the 12 px gap from the top of the screen. Unlayered, it beats base.css's scroll padding at every width. */
+@media (height < 30rem) {
+  html {
+    scroll-padding-top: calc(var(--spacing) * 3);
+  }
+}
+
 @media print {
   /* Every text size and space in the app is in rem, so a smaller root scales them together: body text prints at 9 pt and
      the smallest captions at 6.75 pt. The leadership summary takes two pages at this size; type small enough to fit it on

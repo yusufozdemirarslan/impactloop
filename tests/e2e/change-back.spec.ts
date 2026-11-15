@@ -45,7 +45,7 @@ async function axe(page: Page, include: string, label: string) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const aside = (hidden: boolean) =>
     page.evaluate((hidden) => {
-      for (const el of document.querySelectorAll<HTMLElement>('div.sticky.top-0.z-30, button[title="Open Loopy"]')) el.style.visibility = hidden ? 'hidden' : ''
+      for (const el of document.querySelectorAll<HTMLElement>('header.sticky.top-0.z-30, button[title="Open Loopy"]')) el.style.visibility = hidden ? 'hidden' : ''
     }, hidden)
   if (onPage) await aside(true)
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))

@@ -123,6 +123,6 @@ ImpactLoop keeps Gallup's design language (type, sizes, spacing, components, str
 - **Focus:** a visible focus ring everywhere (`:focus-visible`, 2 px `focus`; white, `focus-on-dark`, on navy).
 - **Targets:** at least 24×24 px.
 - **Press:** every `hover:` style has an `active:` twin, since touch screens never hover; on buttons both are `not-disabled:` (browsers match `:hover` and `:active` on a disabled button).
-- **Motion:** `prefers-reduced-motion` turns motion off.
+- **Motion:** `prefers-reduced-motion` turns motion off, except the loaders' spin, which slows to one turn in 6 s (D197).
 - **Layout:** no horizontal page scroll at 390 px.
 - **axe:** no new violations, and a fix lowers its screen's record (the parity suite checks both).

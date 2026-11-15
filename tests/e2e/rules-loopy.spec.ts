@@ -48,7 +48,7 @@ async function axeAtBothSizes(page: Page, include: string) {
   const dialog = include === '[role="dialog"]'
   const aside = (hidden: boolean) =>
     page.evaluate((hidden) => {
-      for (const el of document.querySelectorAll<HTMLElement>('div.sticky.top-0.z-30, button[title="Open Loopy"]')) el.style.visibility = hidden ? 'hidden' : ''
+      for (const el of document.querySelectorAll<HTMLElement>('header.sticky.top-0.z-30, button[title="Open Loopy"]')) el.style.visibility = hidden ? 'hidden' : ''
     }, hidden)
   const docked = (on: boolean) =>
     page.evaluate((on) => {

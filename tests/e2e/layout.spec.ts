@@ -371,7 +371,7 @@ test('the "After quarters" label stays whole inside the chart and clear of the S
 
 test('focus brought into view clears the phone header, also where its actions take a second row (E2E-13)', async ({ page, browserName }) => {
   await signIn(page, 'jordan')
-  const header = page.getByRole('navigation', { name: 'Main' }).locator('xpath=ancestor::div[contains(@class, "sticky")][1]')
+  const header = page.getByRole('banner')
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 640 })
     await page.goto('/teams')

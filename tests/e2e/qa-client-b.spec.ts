@@ -659,8 +659,8 @@ test.describe('changes refused as made meanwhile, and focus (govern-2, govern-3,
     await expect(page.getByText('Coaching · Customer service', { exact: true })).toHaveCount(0)
     await expect(restore).toHaveCount(1)
     await expect(restore).toBeFocused()
-    // The last entry, refused the same way once that message has gone: Withdraw an entry takes focus.
-    await expect(refused).toHaveCount(0)
+    // The last entry, refused the same way: an error stays until dismissed or replaced (D197), so this refusal replaces
+    // the first, and Withdraw an entry takes focus.
     await page.keyboard.press('Enter')
     await expect(refused).toBeVisible()
     await expect(page.getByText('Recognition routine · Card disputes and fraud', { exact: true })).toHaveCount(0)
@@ -839,15 +839,18 @@ test('the current page, the chosen tab, Help, a chosen toggle and the reviewer c
   const sections = page.getByRole('tablist', { name: 'Library sections' })
   await expect(sections.locator('[aria-selected="true"]')).toHaveCSS('border-bottom-color', highlight)
   await expect(sections.locator('[aria-selected="false"]').first()).toHaveCSS('border-bottom-color', canvas)
-  // Library is reached through Help for this role, so Help is the current page there, underlined.
+  // Library is reached through Help for this role, so Help is the current page there, underlined over its Highlight rule.
   const help = page.getByRole('link', { name: 'Help', exact: true })
   await expect(help).toHaveAttribute('aria-current', 'page')
   await expect(help).toHaveCSS('text-decoration-line', 'underline')
+  await expect(help).toHaveCSS('border-bottom-color', highlight)
   await page.goto('/app')
   await expect(help).toHaveCSS('text-decoration-line', 'none')
-  // In normal colors the current item keeps its teal rule.
+  // In normal colors the current item keeps its teal rule, and the current Help takes one too, never color alone (D197).
   await page.emulateMedia({ forcedColors: 'none' })
   await expect(nav.getByRole('link', { name: 'Home', exact: true })).toHaveCSS('border-bottom-color', 'rgb(0, 127, 115)')
+  await page.goto('/library')
+  await expect(help).toHaveCSS('border-bottom-color', 'rgb(0, 127, 115)')
   await page.emulateMedia({ forcedColors: 'active' })
 
   await page.goto('/log')

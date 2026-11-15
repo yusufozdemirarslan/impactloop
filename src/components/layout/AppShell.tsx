@@ -142,8 +142,10 @@ function UtilityBar({ hideRef, onHide }: { hideRef: RefObject<HTMLButtonElement 
             // On phones the hide arrow takes the first row's end, beside Help (max-sm:mr-10), so the role switch's second row
             // keeps its room for Switch.
             'ml-auto inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1.5 no-underline hover:text-brand-strong hover:no-underline active:text-brand-strong max-sm:mr-10',
-            // Forced colors paint every link one color, so there the current page is underlined instead (a11y-1).
-            helpCurrent ? 'text-brand-strong forced-colors:underline' : 'text-ink',
+            // The current page takes a 2 px teal rule, as the main nav's current item does, so it never shows by color alone,
+            // under the icon too on phones; the 2 px top padding keeps it centered in the 24 px box. Forced colors draw the
+            // rule in Highlight and keep the underline (a11y-1, D197 navbar).
+            helpCurrent ? 'border-b-2 border-brand pt-0.5 text-brand-strong forced-colors:border-[Highlight] forced-colors:underline' : 'text-ink',
           )}
         >
           <CircleHelp className="h-3.5 w-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">Help</span>
@@ -367,7 +369,7 @@ function TopNav() {
   const { user } = useAuth()
   const { pathname } = useLocation()
   const { shown: barShown } = useDemoBar()
-  const headerRef = useRef<HTMLDivElement>(null)
+  const headerRef = useRef<HTMLElement>(null)
   const navRef = useRef<HTMLElement>(null)
   // The page's scroll padding clears this header (global.css), whose height it measures: on a narrow phone the actions
   // take a row of their own, so focus brought into view would otherwise stop under the header (E2E-13).
@@ -412,8 +414,11 @@ function TopNav() {
     nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2
   }, [pathname])
   return (
-    // Gallup's sticky nav: solid white, a 1 px rule and its shadow, 52 px tall on a computer.
-    <div ref={headerRef} inert={!!ask?.covering} className="no-print sticky top-0 z-30 border-b border-line bg-canvas shadow-pop">
+    // Gallup's sticky nav: solid white, a 1 px rule and its shadow, 52 px tall on a computer. The page's one banner
+    // landmark; the demo bar stays outside it, so it stays sticky (D197). A short window (a phone turned sideways, a page
+    // zoomed to 200 % and more) keeps it in the page's flow: sticky, its 101 to 141 px would cover a quarter of the screen
+    // or more. Relative keeps it the box its panels hang from (D197, content-first-noise-reduction).
+    <header ref={headerRef} inert={!!ask?.covering} className="no-print sticky top-0 z-30 border-b border-line bg-canvas shadow-pop [@media(height<30rem)]:relative">
       {/* Below lg the nav takes its own full-width row under the logo, scrolling sideways, so phones keep every item (PRD Screens and devices).
           Phones drop the logo's gap and tighten the actions, so the logo and actions share the first row down to 360 px wide. */}
       <Container className="flex flex-wrap items-center sm:gap-x-4 lg:h-13 lg:flex-nowrap xl:gap-x-8">
@@ -483,7 +488,7 @@ function TopNav() {
           <UserMenu compact={compact} />
         </div>
       </Container>
-    </div>
+    </header>
   )
 }
 
@@ -611,7 +616,7 @@ function Shell({ children }: { children: ReactNode }) {
     return focusPageTitle(main.current)
   }, [pathname, user.screens])
   return (
-    <div className="flex min-h-screen flex-col bg-canvas">
+    <div className="flex min-h-dvh flex-col bg-canvas">
       <a
         href="#main"
         inert={covering}

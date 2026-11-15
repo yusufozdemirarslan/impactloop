@@ -11,6 +11,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="only light" />
+    <meta name="text-scale" content="scale" />
     <title>ImpactLoop · See what changed after your teams’ engagement actions</title>
     <meta name="description" content="ImpactLoop compares a team’s results before and after an engagement intervention, and with similar teams where enough exist, then reports what changed and, once the evidence allows, a verdict with its confidence and a next step." />
     <link rel="canonical" href="{{origin}}/" />
@@ -36,7 +38,7 @@
     <link rel="stylesheet" href="/src/landing/landing.css" />
   </head>
   <body>
-    <div class="flex min-h-screen flex-col bg-canvas">
+    <div class="flex min-h-dvh flex-col bg-canvas">
       <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-sm focus:bg-canvas focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:shadow-pop">Skip to content</a>
 
       <!-- The app's sticky nav: white, a 1 px rule and its shadow, 52 px tall on a computer. From 64rem it lists the page's
@@ -67,7 +69,7 @@
              Below that the copy and its buttons come first and the screen after them, so a phone's first screen holds the
              title, the lede and Sign in (the 2026-11-07 UI pass, after the reference hero in design-review/refs).
              From 80rem the copy starts on the screen's top edge (items-start), 40 px under the title, not centered on it. -->
-        <section aria-labelledby="hero-title" class="pb-16 pt-12 sm:pt-16 lg:pb-20">
+        <section class="pb-16 pt-12 sm:pt-16 lg:pb-20">
           <div class="mx-auto grid w-full max-w-page items-center gap-x-12 gap-y-10 px-6 xl:grid-cols-12 xl:items-start xl:px-0">
             <div class="sm:text-center xl:col-span-12">
               <p class="eyebrow !text-brand-strong">Engagement action tracking</p>
@@ -108,7 +110,7 @@
 
         <!-- Gallup's dark band, in the brand's navy, carrying the sequence: four steps, each under a 3 px mint rule. A
              sequence, so numbered. -->
-        <section id="how-it-works" aria-labelledby="how-title" class="bg-brand-deep py-16 text-on-dark lg:py-20">
+        <section id="how-it-works" class="bg-brand-deep py-16 text-on-dark lg:py-20">
           <div class="mx-auto w-full max-w-page px-6 xl:px-0">
             <h2 id="how-title" class="text-balance font-serif text-3xl leading-display !text-on-dark sm:text-center lg:text-4xl">How ImpactLoop Works</h2>
             <p class="mx-auto mt-5 max-w-xl text-pretty text-lg font-light sm:text-center sm:text-balance">After a Q12 survey, each team commits to three or four actions, called interventions.</p>
@@ -140,7 +142,7 @@
         <!-- One real screen per role, each a phone screen at its real size on a gray panel: a row each up to 80rem, then three
              columns whose panels share one height (a subgrid, so the role titles line up too), each screen at its panel's
              top with its caption just under it; from 40rem the caption takes its screen's left edge and width (390 px at most). -->
-        <section id="roles" aria-labelledby="roles-title" class="py-16 lg:py-20">
+        <section id="roles" class="py-16 lg:py-20">
           <div class="mx-auto w-full max-w-page px-6 xl:px-0">
             <h2 id="roles-title" class="text-balance font-serif text-3xl leading-display lg:text-4xl">What Each Role Does in ImpactLoop</h2>
             <ul role="list" class="mt-10 grid gap-12 lg:mt-12 xl:grid-cols-3 xl:gap-8">
@@ -207,7 +209,7 @@
 
         <!-- The evidence the verdicts rest on: Gallup's stat row (the key-number highlight under a 3 px ink rule, without the
              stat tile's kicker, so the page keeps one), every number filled in from the rules engine's constants. -->
-        <section id="rules" aria-labelledby="rules-title" class="pb-16 lg:pb-20">
+        <section id="rules" class="pb-16 lg:pb-20">
           <!-- The hairline above spans the content, as Gallup's do, not the window. -->
           <div class="mx-auto w-full max-w-page px-6 xl:px-0">
             <div class="border-t border-line pt-16 lg:pt-20">
@@ -291,7 +293,7 @@
 
         <!-- Gallup's second dark band, in navy: what the AI does beside a real answer. Text is on-dark, captions
              on-dark-muted, and the list markers mint (accent-on-dark), which is 7.5:1 on navy. -->
-        <section aria-labelledby="ai-title" class="bg-brand-deep py-16 text-on-dark lg:py-20">
+        <section class="bg-brand-deep py-16 text-on-dark lg:py-20">
           <div class="mx-auto grid w-full max-w-page items-start gap-x-12 gap-y-10 px-6 lg:grid-cols-12 xl:px-0">
             <div class="lg:col-span-12">
               <h2 id="ai-title" class="text-balance font-serif text-3xl leading-display !text-on-dark lg:text-4xl">Fixed Rules Decide. The AI Explains.</h2>
@@ -333,7 +335,7 @@
         </section>
 
         <!-- Gallup's ruled groups, here the privacy rules: a 3 px teal rule beside each, no fill. -->
-        <section id="privacy" aria-labelledby="privacy-title" class="py-16 lg:py-20">
+        <section id="privacy" class="py-16 lg:py-20">
           <div class="mx-auto w-full max-w-page px-6 xl:px-0">
             <h2 id="privacy-title" class="text-balance font-serif text-3xl leading-display lg:text-4xl">How ImpactLoop Protects Employee Privacy</h2>
             <p class="mt-5 max-w-xl text-pretty text-lg font-light text-ink">Employees need to answer surveys honestly, without repercussions, so ImpactLoop reports on teams and never on people.</p>
@@ -367,7 +369,7 @@
         </section>
 
         <!-- The page ends as Gallup Access does: the gray band holding its one action, then the footer's teal rule. -->
-        <section id="pricing" aria-labelledby="pricing-title" class="bg-surface py-16 lg:py-20">
+        <section id="pricing" class="bg-surface py-16 lg:py-20">
           <div class="mx-auto w-full max-w-page px-6 xl:px-0">
             <h2 id="pricing-title" class="text-balance font-serif text-3xl leading-display lg:text-4xl">Pricing</h2>
             <!-- The card sets the measure (max-w-2xl), so the Included list's rules run from padding to padding. -->

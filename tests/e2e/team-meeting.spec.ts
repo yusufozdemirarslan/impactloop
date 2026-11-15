@@ -30,7 +30,7 @@ async function axeAtBothSizes(page: Page, include = '[role="dialog"]') {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const aside = (hidden: boolean) =>
     page.evaluate((hidden) => {
-      for (const el of document.querySelectorAll<HTMLElement>('div.sticky.top-0.z-30, button[title="Open Loopy"]')) el.style.visibility = hidden ? 'hidden' : ''
+      for (const el of document.querySelectorAll<HTMLElement>('header.sticky.top-0.z-30, button[title="Open Loopy"]')) el.style.visibility = hidden ? 'hidden' : ''
     }, hidden)
   for (const size of SIZES) {
     await page.setViewportSize(size)
@@ -231,7 +231,7 @@ test.describe('E3 and E5: the evidence calendar and the notes for the team', () 
     await axeAtBothSizes(page, 'main')
     if (browserName === 'chromium') {
       await page.getByRole('button', { name: 'Copy: Plan note for Team G', exact: true }).click()
-      await expect(page.getByText('Copied.', { exact: true })).toBeVisible()
+      await expect(page.getByRole('status').getByText('Copied.', { exact: true })).toBeVisible()
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await note.inputValue())
     }
 

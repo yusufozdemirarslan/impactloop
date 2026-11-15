@@ -75,17 +75,29 @@
     background: var(--color-selection);
     color: var(--color-on-selection);
   }
-  /* Motion only ever explains a change; with reduced motion it stops altogether. Transitions take no time at all: any
-     duration, however short, turns every change of a property into a transition, whose first frame still shows the old
-     value to a layout measured as it changes, such as Ask's placements (D182). */
+  /* Scrolling over a modal dialog (the command bar) or its backdrop never moves the page behind it (D197,
+     prevent-page-scroll-under-modal-dialog); no overflow lock on html or body. */
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  /* Motion only ever explains a change. With reduced motion, transitions take no time at all: any duration, however
+     short, turns every change of a property into a transition, whose first frame still shows the old value to a layout
+     measured as it changes, such as Ask's placements (D182). The loaders' spin, the app's one animation, slows to one
+     turn in 6 s instead of stopping, so a wait still shows it is under way; nothing measures it (D197, spinner). */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
       transition-duration: 0s !important;
       scroll-behavior: auto !important;
+    }
+    /* !important: Tailwind's animate-spin sets `animation` in the later utilities layer. */
+    .animate-spin {
+      animation-duration: 6s !important;
     }
   }
 }

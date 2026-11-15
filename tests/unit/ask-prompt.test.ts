@@ -78,7 +78,7 @@ describe('Ask facts and prompt: which way a number went, and what that meant for
     expect(line).toContain('for_the_team: improved or got worse; lower turnover and absenteeism are better')
     expect(line).toContain('Word them that way: the number rose or fell; the result improved or got worse for the team. Never say a number that rose "declined".')
     // What the model reads changed, so answers stored under the last version are not served again (FR-19).
-    expect(PROMPT_VERSION).toBe('agent-v20')
+    expect(PROMPT_VERSION).toBe('agent-v21')
   })
 })
 
@@ -123,7 +123,7 @@ describe('Loopy: its name, its first decision, and conversations that stand alon
   })
 
   it('keeps each conversation to itself: Loopy sees only this conversation’s turns, and says each one starts fresh (D172)', () => {
-    expect(lines).toContain("Each conversation stands alone: you see only this conversation's earlier turns, never another conversation's. If the user refers to an earlier or another conversation, say each conversation starts fresh and ask them to say what they need.")
+    expect(lines).toContain("Each conversation stands alone: you see only its own earlier turns. If the user refers to another conversation, say each starts fresh and ask what they need.")
   })
 
   it('keeps every rule agent-v7 gave, word for word and in its order, the restatement’s with its empty string for a greeting or thanks', () => {
@@ -134,7 +134,7 @@ describe('Loopy: its name, its first decision, and conversations that stand alon
       "- Only mention numbers that appear in tool results or the facts sent, rounded as given. Only mention teams the tools returned or the data block lists. The index holds no figures: a team's size or any count above 12 needs list_teams or list_decisions.",
       '- Each result line says which way its number went (moved: rose or fell) and, apart from that, whether it was better or worse for the team (for_the_team: improved or got worse; lower turnover and absenteeism are better). Word them that way: the number rose or fell; the result improved or got worse for the team. Never say a number that rose "declined".',
       `- Never say: ${BANNED_PHRASES.map((p) => `"${p}"`).join(', ')}, "prove" or "proof". Say "coincided with" or "consistent with", and keep confidence words exactly as the tools give them.`,
-      '- Teams are never ranked, sorted or compared by name, and managers are never evaluated. A decline or no change is learning about the intervention, not the manager.',
+      '- Teams and units are never ranked, sorted or compared by name, and managers are never evaluated. A decline or no change is learning about the intervention, not the manager.',
       "- Results are team-level only. If a tool says a team is below the privacy minimum or outside the user's scope, say so and share no numbers about it.",
       'Answer types for final_answer.answer_type:',
       '- verdict: did an intervention coincide with a meaningful change? Call compute_impact first, unless focus_facts hold that intervention.',

@@ -1,6 +1,6 @@
 // Read-only agent tools. Each one enforces the signed-in user's data scope on the server and
 // returns only team-level, privacy-filtered numbers computed by the rules (never by the model).
-import { quarterById } from '../../shared/calendar'
+import { quarterById, quarterNamed } from '../../shared/calendar'
 import { ITEM_IDS, OUTCOME_IDS, measureMeta, measureName, type MeasureId } from '../../shared/domain'
 import type { Assessment } from '../../shared/types'
 import type { AuthUser } from '../auth'
@@ -42,7 +42,7 @@ export const TOOL_DEFS: ToolDef[] = [
   ),
   fn(
     'get_metric_trend',
-    "One team's trend: quarterly items, engagement, outcomes or response rate; weekly absenteeism, productivity, csat or work_completed.",
+    "One team's trend by quarter (any metric) or by week (only absenteeism, productivity, csat, work_completed).",
     obj({ team_id: { type: 'string' }, metric: { type: 'string', enum: [...METRICS] }, granularity: { type: 'string', enum: ['quarter', 'week'] } }),
   ),
   fn(
@@ -90,6 +90,10 @@ const r = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d
  * label in most wordings (D196).
  */
 const FOR_THE_TEAM = { improved: 'improved', declined: 'got worse', 'no meaningful change': 'within normal variation' } as const
+
+/** Why a trend shows no value for a period, so an answer saying so is backed by the facts it is checked against (D198). */
+const NULL_POINT = 'A null value is below the privacy minimum (fewer than 4 people), or was not surveyed that quarter (Q00 is in the annual survey only).'
+const NULL_WEEK = 'A null value is below the privacy minimum (fewer than 4 people that week).'
 
 /** An entry's kind apart from its name, which someone typed and so reaches the model only in a marked field (I2). */
 const named = (iv: { type: string; otherName: string | null }) => ({ kind: iv.type === 'Other' ? 'Other' : 'Menu option', stored_name: iv.type === 'Other' ? iv.otherName : iv.type })
@@ -326,15 +330,17 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
         const key = metric === 'work_completed' ? 'workCompleted' : metric
         if (!['absenteeism', 'productivity', 'csat', 'workCompleted'].includes(key)) return { error: 'Weekly trends exist for absenteeism, productivity, csat and work_completed only.' }
         const pts = weekTrend(engine, team, key as 'absenteeism').slice(-26)
-        return { team: t.name, metric: metric, granularity: 'week', points: pts.map((p) => ({ week: p.period, value: p.value === null ? null : r(p.value, 1) })) }
+        return { team: t.name, metric: metric, granularity: 'week', points: pts.map((p) => ({ week: p.period, value: p.value === null ? null : r(p.value, 1) })), ...(pts.some((p) => p.value === null) ? { note: NULL_WEEK } : {}) }
       }
       const m = metric === 'work_completed' ? 'productivity' : metric
       const meta = measureMeta(m)
+      const pts = quarterTrend(engine, team, m as MeasureId)
       return {
         team: t.name,
         metric: measureName(m as MeasureId),
         granularity: 'quarter',
-        points: quarterTrend(engine, team, m as MeasureId).map((p) => ({ quarter: quarterById(p.period)!.label, value: p.value === null ? null : r(p.value, meta.decimals) })),
+        points: pts.map((p) => ({ quarter: quarterById(p.period)!.label, value: p.value === null ? null : r(p.value, meta.decimals) })),
+        ...(pts.some((p) => p.value === null) ? { note: NULL_POINT } : {}),
       }
     }
     case 'get_playbook': {
@@ -342,6 +348,9 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
       const withdrawn = await ctx.s.db.playbookWithdrawal.findMany()
       const cells = playbook(engine, String(args.outcome ?? 'all'), withdrawn, await ctx.s.menuTypes()).filter((c) => args.function === 'all' || !args.function || c.function === args.function)
       return {
+        // The outcome and function read, so the answer's review can check an answer that names them (D198).
+        outcome: String(args.outcome ?? 'all'),
+        function: args.function ? String(args.function) : 'all',
         note: 'Cells with verdicts from fewer than 4 teams are hidden, and with an outcome chosen so is any cell that would let subtraction reveal one. Results coincided with interventions; they are not proof.',
         cells: cells.map((c) => (c.suppressed ? { stored_name: c.type, function: c.function, shown: false, reason: c.withdrawn ? 'withdrawn by reviewers' : 'too few teams' } : { stored_name: c.type, function: c.function, shown: true, teams: c.teams, counts: c.counts, tier3: c.tier3, tier2: c.tier2, overlaps: c.overlaps })),
       }
@@ -350,7 +359,11 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
       if (ctx.user.role !== 'hrbp') return { error: 'Leadership summaries are requested by HR business partners.' }
       if (ctx.modes.pauseVerdicts) return { error: 'Reviewers have paused verdicts, so leadership summaries wait until they resume.' }
       const latest = engine.panel.quarterIds[engine.panel.quarterIds.length - 1]
-      const q = typeof args.quarter === 'string' && engine.panel.quarterIds.includes(args.quarter) ? args.quarter : latest
+      // A quarter as written ("Q3 2025" or "2025Q3"); one with no data is an error, never the latest quarter in its place:
+      // "Q3 2025" was answered with Q3 2026's summary (D198).
+      const asked = typeof args.quarter === 'string' && args.quarter.trim() ? (quarterNamed(args.quarter)?.id ?? null) : latest
+      if (!asked || !engine.panel.quarterIds.includes(asked)) return { error: `No quarter "${String(args.quarter)}" with data: quarters run from ${quarterById(engine.panel.quarterIds[0])!.label} to ${quarterById(latest)!.label}.` }
+      const q = asked
       const e = await ctx.s.data.engineAsOf(q)
       return summaryForModel(summaryFacts(e, scope.unitIds, q, await ctx.s.menuTypes()))
     }

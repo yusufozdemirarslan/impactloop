@@ -108,10 +108,28 @@ export async function entryNamed(s: Services, gate: Gate, id: unknown, open: { i
   if (!iv || !(gate.ids.length ? gate.ids.includes(iv.id) : gate.teams.includes(iv.teamId))) return PROPOSE_TEXT.notNamed
   if (gate.ids.length) return iv
   const there = open.filter((o) => o.teamId === iv.teamId)
-  const typed = there.filter((o) => inWords(gate.words, o.type))
+  const typed = there.filter((o) => kindSaid(gate.words, o.type))
   const one = new Set((typed.length ? typed : there).map((o) => o.id))
   return one.size === 1 && one.has(iv.id) ? iv : PROPOSE_TEXT.entry
 }
+
+/**
+ * The words name an entry's kind: its whole menu option, the short name people use ("one-on-ones", "1:1s",
+ * "recognition"), or an "Other" entry's own name. "Our one-on-ones check-in for Team A" named no entry when the team ran
+ * two, since only "Weekly one-on-ones" counted (D198).
+ */
+const SHORT_KIND: Record<string, string[]> = { 'Weekly one-on-ones': ['one-on-ones', 'one-on-one', '1:1s', '1:1'], 'Recognition routine': ['recognition'], 'Workload rebalancing': ['workload', 'rebalancing'], 'Work-schedule redesign': ['schedule redesign', 'shift schedule', 'schedule'] }
+export const kindSaid = (words: string, type: string) => inWords(words, type, ...(SHORT_KIND[type] ?? []), type.startsWith('Other: ') ? type.slice(7) : null)
+
+/**
+ * The date phrases that can be a corrected start: one that reads as the entry's start already is the date being
+ * corrected ("began on August 21, not August 24"), which made the sentence's two dates refuse the card (D198).
+ */
+export const newDates = (words: string, current: string, today: string) =>
+  datePhrasesIn(words).filter((p) => {
+    const r = resolveRelativeDate(p, today)
+    return !(r.length === 1 && r[0] === current)
+  })
 
 /** New copy (SM): why a model's proposal makes no card, and the words code writes on an action turn (F3). */
 export const PROPOSE_TEXT = {
@@ -327,7 +345,8 @@ export const ACTIONS = new Map<string, ActionKind>([
       receipt: (body) => ({ summary: body.id }),
       propose: {
         tool: fn('propose_summary_request', 'Propose requesting the leadership summary for the quarter the user named.', obj({ quarter_id: { type: 'string', description: 'Such as "2026Q3"' } })),
-        asked: /\b(?:request|create)\b[^.?!]*\bsummar/i,
+        // The noun: "Quick audit request: ..., then summarize the coaching result" asks for no leadership summary (D198).
+        asked: /\b(?:request|create)\b[^.?!]*\bsummar(?:y|ies)\b/i,
         input: async (s, user, args, gate) => {
           const q = typeof args.quarter_id === 'string' ? quarterById(args.quarter_id) : undefined
           if (!q || !inWords(gate.words, q.label, q.id)) return { error: PROPOSE_TEXT.quarter }
@@ -473,7 +492,7 @@ export const ACTIONS = new Map<string, ActionKind>([
           // Each value from the asker's words, read by code; the model only says which fields they name.
           const changes: Record<string, unknown> = {}
           if (args.start_date != null) {
-            const phrases = datePhrasesIn(gate.words)
+            const phrases = newDates(gate.words, iv.startDate, today)
             const readings = phrases.length === 1 ? resolveRelativeDate(phrases[0], today) : []
             if (readings.length !== 1 || !START_SAID.test(gate.words.slice(0, gate.words.indexOf(phrases[0])))) return { error: CORRECT_TEXT.startDate }
             changes.startDate = readings[0]
@@ -633,8 +652,9 @@ export const ACTIONS = new Map<string, ActionKind>([
       nextStep: 'Open Check-ins to see what is overdue now.',
       propose: {
         tool: fn('propose_reminder_resend', "Propose sending the app's reminders about overdue check-ins again to the managers of the teams the user's words name, or all their teams.", obj({ team_ids: { type: 'array', items: { type: 'string' } } })),
-        // "Remind" with what about, never "remind me"; or "resend".
-        asked: /\b(?:remind\b(?!\s+(?:me|us)\b)|re-?send\b)[^.?!]*\b(?:check[-\s]?ins?|overdue|reminders?)\b/i,
+        // "Remind" with what about, never "remind me"; or "resend"; or "nudge", "chase", "follow up with" ("Nudge the
+        // managers again about Team DD's overdue check-ins" asked for it too, D198).
+        asked: /\b(?:remind\b(?!\s+(?:me|us)\b)|re-?send\b|nudge\b|chase\b|follow[-\s]up\s+with\b)[^.?!]*\b(?:check[-\s]?ins?|overdue|reminders?)\b/i,
         input: async (s, user, _args, gate) => {
           // The teams from the asker's words (or the record on their screen), never the model's.
           const c = await reminderCandidates(s, user, gate.teams)
@@ -814,7 +834,7 @@ export async function openPanel(s: Services, scope: { teamIds: Set<string> }, ar
   const row = rows.find((r) => r.id === iv.id)!
   if (panel === 'stop' && !stoppable(row)) return no(row.status === 'Stopped' ? HANDOFF_TEXT.alreadyStopped : HANDOFF_TEXT.stopEnded)
   if (panel === 'correct' && !correctable(row, today)) return no(row.status === 'Stopped' ? HANDOFF_TEXT.stopped : HANDOFF_TEXT.correctEnded)
-  const phrases = datePhrasesIn(gate.words)
+  const phrases = panel === 'correct' ? newDates(gate.words, row.startDate, today) : datePhrasesIn(gate.words)
   const readings = phrases.length === 1 ? resolveRelativeDate(phrases[0], today) : []
   // Within the panel's own limits; a correction's date only when the words say it is the start.
   const fits = (d: string) =>

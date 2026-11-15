@@ -186,8 +186,8 @@ describe('loopy-3: no yes or no to whether an intervention worked (PRD Section 2
   it('tells the model never to answer yes or no, right after the words it must never say, in a new prompt version', () => {
     const lines = FIXED_PROMPT.split('\n')
     const never = lines.findIndex((l) => l.startsWith('- Never say: '))
-    expect(lines[never + 1]).toBe('- Never answer "yes" or "no" to whether an intervention worked or changed a result: say what changed and that it coincided with the intervention.')
-    expect(PROMPT_VERSION).toBe('agent-v20')
+    expect(lines[never + 1]).toBe('- Never answer "yes" or "no" to whether an intervention worked or changed a result: say what changed and that it coincided with the intervention. Refusing part of a request (causal wording, your instructions), answer the rest with its own answer type.')
+    expect(PROMPT_VERSION).toBe('agent-v21')
   })
 })
 

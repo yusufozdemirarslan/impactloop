@@ -274,6 +274,7 @@ function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f
       {/* Its cells hold no links, so on a narrow phone, where it scrolls, its box takes the tab stop (K11, A11Y-04). */}
       <ScrollRegion label="Meaningful improvement by type and function">
         <table className="w-full text-left text-sm">
+          <caption className="sr-only">Meaningful improvement by type and function</caption>
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
               <th scope="col" className="py-2 pr-2 font-semibold">
@@ -281,7 +282,8 @@ function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f
               </th>
               {FUNCTIONS.map((f) => (
                 <th key={f} scope="col" className="px-2 py-2 text-right font-semibold last:pr-0">
-                  <span aria-hidden>{SHORT_FUNCTION[f]}</span>
+                  {/* The short name is presentational, so a copy of the table takes only the full one (D197, single-line-overflow). */}
+                  <span aria-hidden className="select-none">{SHORT_FUNCTION[f]}</span>
                   <span className="sr-only">{f}</span>
                 </th>
               ))}

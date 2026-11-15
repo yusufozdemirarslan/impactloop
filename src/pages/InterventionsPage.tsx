@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { Plus, X } from 'lucide-react'
 import { measureName, VERDICT_LABELS, type InterventionsDto, type InterventionView, type ShownAssessment, type ShownIntervention, type TeamBriefDto } from '../types'
@@ -10,7 +10,7 @@ import { TEAM_SEARCH_ABOVE, teamMatches } from '../lib/search'
 import { useDefaultsLeftOut, useUrlSearch, useWriteParams } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
 import { NotAvailable } from '../components/layout/RoleGate'
-import { Button, ButtonLink, Card, Container, cx, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs, TextLink, TOGGLE_ON, useFocusHandoff } from '../components/ui/primitives'
+import { Button, ButtonLink, Card, Container, cx, FilterStatus, PageHeader, SearchField, Select, tabPanelProps, Tabs, TextLink, TOGGLE_ON, useEdgeFade, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { TeamBrief, TeamMeeting } from '../components/ui/TeamBrief'
 import NotFoundPage from './NotFoundPage'
@@ -254,8 +254,9 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
             ) : (
               // An open table under the header rule, as on Gallup News: no frame, only rules between rows.
               <Card className="mt-6 border-0">
-                <div className="overflow-x-auto">
+                <TableBox>
                   <table className="w-full min-w-240 text-left text-sm sm:max-lg:min-w-0">
+                    <caption className="sr-only">Logged interventions</caption>
                     <thead className="border-b border-ink align-bottom text-xs text-ink">
                       <tr>
                         {/* On phones the pinned Team column takes only its names' width and the Intervention column the rest
@@ -356,13 +357,26 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </TableBox>
               </Card>
             )}
           </div>
         </>
       )}
     </Container>
+  )
+}
+
+/** The list's sideways box: on phones its right edge fades while columns wait out of view, as Home's dashboard does,
+ *  and a link that takes keyboard focus scrolls clear of the pinned Team column (useEdgeFade; D197, scrollability-affordance-hints).
+ *  Mounted with the table, since the hook attaches once. Print runs no script, so the fade is dropped there. */
+function TableBox({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [fade] = useEdgeFade(box, 'end')
+  return (
+    <div ref={box} style={fade} className="overflow-x-auto print:mask-none!">
+      {children}
+    </div>
   )
 }
 

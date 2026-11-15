@@ -542,6 +542,7 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
         <div className="min-w-0">
           <h2 className="font-serif text-2xl">What was tried and completed</h2>
           <table className="mt-4 w-full text-left text-sm">
+            <caption className="sr-only">What was tried and completed</caption>
             <thead className="border-b border-ink text-xs text-ink">
               <tr>
                 <th className="py-2 pr-3 font-semibold">Intervention type</th>
@@ -549,10 +550,11 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
                 <th className="py-2 pl-3 text-right font-semibold">Carried out</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line print:[&_td]:py-1.5">
+            {/* Every cell, the row header too, takes the print padding (D197). */}
+            <tbody className="divide-y divide-line print:[&_tr>*]:py-1.5">
               {f.byType.map((t) => (
                 <tr key={t.type}>
-                  <td className="py-2.5 pr-3 text-ink">{t.type}</td>
+                  <th scope="row" className="py-2.5 pr-3 text-left font-normal text-ink">{t.type}</th>
                   <td className="tabular py-2.5 text-right text-ink">
                     <TeamCount n={t.started} />
                   </td>
@@ -591,6 +593,7 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
             column before it keeps a gap from its rule. A wider Verdicts column keeps its counts to three lines. */}
         <ScrollRegion label="Results by intervention type" frame="-mx-6 mt-5 sm:mx-0" className="pl-6 sm:pl-0">
           <table className="w-full min-w-200 text-left text-sm sm:min-w-160">
+            <caption className="sr-only">Results by intervention type</caption>
             <thead className="border-b border-ink align-bottom text-xs text-ink">
               <tr>
                 <th className="text-balance py-2 pr-4 font-semibold print:text-wrap">Intervention type</th>
@@ -600,7 +603,7 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
                 <th className="text-balance py-2 pl-6 font-semibold max-sm:sticky max-sm:right-0 max-sm:bg-canvas max-sm:pr-6 max-sm:shadow-edge-l print:text-wrap">Recommendation</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line text-pretty print:text-wrap print:[&_td]:py-1.5">
+            <tbody className="divide-y divide-line text-pretty print:text-wrap print:[&_tr>*]:py-1.5">
               {f.byType.map((t) => (
                 <ResultRow key={t.type} t={t} />
               ))}
@@ -639,6 +642,7 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
         <div className="min-w-0">
           <h2 className="font-serif text-2xl">Follow-through by unit</h2>
           <table className="mt-4 w-full text-left text-sm">
+            <caption className="sr-only">Follow-through by unit</caption>
             <thead className="border-b border-ink text-xs text-ink">
               <tr>
                 <th className="py-2 pr-3 font-semibold">Unit</th>
@@ -647,10 +651,10 @@ function Sheet({ s, version, draft, onChange, problems }: { s: SummaryDto; versi
                 <th className="py-2 pl-3 text-right font-semibold">Carried out</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line print:[&_td]:py-1.5">
+            <tbody className="divide-y divide-line print:[&_tr>*]:py-1.5">
               {f.followThrough.map((u) => (
                 <tr key={u.unit}>
-                  <td className="py-2.5 pr-3 text-ink">{u.unit}</td>
+                  <th scope="row" className="py-2.5 pr-3 text-left font-normal text-ink">{u.unit}</th>
                   {u.teams === null ? (
                     <td colSpan={3} className="py-2.5 text-right text-muted">
                       Fewer than 4 teams
@@ -703,7 +707,7 @@ function ResultRow({ t }: { t: TypeFacts }) {
   if (!t.recommendation)
     return (
       <tr className="align-top">
-        <td className="whitespace-nowrap py-3 pr-4 font-semibold text-ink">{t.type}</td>
+        <th scope="row" className="whitespace-nowrap py-3 pr-4 text-left font-semibold text-ink">{t.type}</th>
         <td colSpan={3} className="py-3 pr-4 text-muted">
           Fewer than 4 teams with a verdict
         </td>
@@ -715,7 +719,7 @@ function ResultRow({ t }: { t: TypeFacts }) {
   const oc = t.outcomeChange
   return (
     <tr className="align-top">
-      <td className="whitespace-nowrap py-3 pr-4 font-semibold text-ink">{t.type}</td>
+      <th scope="row" className="whitespace-nowrap py-3 pr-4 text-left font-semibold text-ink">{t.type}</th>
       {/* The counts show only when each covers at least 4 teams (B04), the table's note saying so once; the tiers, outcome
           change and recommendation show either way. */}
       <td className="py-3 pr-4 text-ink-soft max-sm:min-w-48">
@@ -763,7 +767,7 @@ function Words({ part, text, draft, onChange, problems, quiet }: { part: Part; t
         <label htmlFor={id} className="eyebrow">
           {partName(part)} wording
         </label>
-        <span className={cx('tabular text-xs', count > MAX_WORDS ? 'font-semibold text-danger' : 'text-muted')}>
+        <span id={`${id}-count`} className={cx('tabular text-xs', count > MAX_WORDS ? 'font-semibold text-danger' : 'text-muted')}>
           {count} of {MAX_WORDS} words
         </span>
       </div>
@@ -774,7 +778,8 @@ function Words({ part, text, draft, onChange, problems, quiet }: { part: Part; t
         rows={3}
         maxLength={900}
         aria-invalid={own.length > 0}
-        aria-describedby={own.length > 0 ? `${id}-problems` : undefined}
+        // The word count is the field's hint, read before any problem (D197, forms).
+        aria-describedby={own.length > 0 ? `${id}-count ${id}-problems` : `${id}-count`}
         className={cx('w-full rounded-t-sm border-0 border-b-2 bg-surface p-3 text-base leading-relaxed text-ink transition-colors', own.length > 0 ? 'border-danger' : 'border-line-strong focus:border-focus')}
       />
       {own.length > 0 && (

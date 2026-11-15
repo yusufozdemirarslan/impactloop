@@ -174,6 +174,7 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
           card's 24 px edge while no account has an action, so the demo's one account also fits a 360 px screen (K14). */}
       <ScrollRegion label="Accounts" className="relative">
         <table className="w-full min-w-140 text-left text-sm max-sm:min-w-0">
+          <caption className="sr-only">Accounts</caption>
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
               <th className="px-6 py-3 font-semibold max-sm:pr-2 @max-2xs:pr-1">Name</th>
@@ -217,12 +218,13 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
                           }}
                           aria-expanded={linking === x.id}
                           className="aria-expanded:bg-brand-tint"
+                          aria-label={`${x.role === 'hrbp' ? 'Edit units' : 'Edit teams'} for ${x.name}`}
                         >
                           {x.role === 'hrbp' ? 'Edit units' : 'Edit teams'}
                         </Button>
                       )}
                       {x.id !== me.id && !x.allRoles && (
-                        <Button size="sm" variant="ghost" onClick={() => setActive(x, !x.active)}>
+                        <Button size="sm" variant="ghost" aria-label={`${x.active ? 'Deactivate' : 'Reactivate'} ${x.name}`} onClick={() => setActive(x, !x.active)}>
                           {x.active ? 'Deactivate' : 'Reactivate'}
                         </Button>
                       )}

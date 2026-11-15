@@ -19,12 +19,19 @@ import { DiscussionQuestions, NextStepCard } from './verdict'
 
 function Crumb({ title }: { title: string }) {
   return (
-    <nav aria-label="Breadcrumb" className="no-print flex items-center gap-1.5 pt-8 text-sm text-muted">
-      <Link to="/interventions" className="inline-flex min-h-6 items-center">
-        Interventions
-      </Link>
-      <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-      <span aria-current="page">{title}</span>
+    <nav aria-label="Breadcrumb" className="no-print pt-8 text-sm text-muted">
+      {/* An ordered list, so the trail reads as steps in order (D197, breadcrumbs); the chevron stays decorative. */}
+      <ol className="flex items-center gap-1.5">
+        <li className="flex">
+          <Link to="/interventions" className="inline-flex min-h-6 items-center">
+            Interventions
+          </Link>
+        </li>
+        <li className="flex items-center gap-1.5">
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+          <span aria-current="page">{title}</span>
+        </li>
+      </ol>
     </nav>
   )
 }

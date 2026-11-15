@@ -203,12 +203,19 @@ function InterventionDetail({ d, reload }: { d: InterventionDetailDto; reload: (
 
   return (
     <Container>
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 pt-8 text-sm text-muted">
-        <Link to="/interventions" className="inline-flex min-h-6 items-center">
-          Interventions
-        </Link>
-        <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-        <span aria-current="page" translate="no">{iv.id}</span>
+      <nav aria-label="Breadcrumb" className="pt-8 text-sm text-muted">
+        {/* An ordered list, so the trail reads as steps in order (D197, breadcrumbs); the chevron stays decorative. */}
+        <ol className="flex items-center gap-1.5">
+          <li className="flex">
+            <Link to="/interventions" className="inline-flex min-h-6 items-center">
+              Interventions
+            </Link>
+          </li>
+          <li className="flex items-center gap-1.5">
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+            <span aria-current="page" translate="no">{iv.id}</span>
+          </li>
+        </ol>
       </nav>
       <header className="flex flex-wrap items-end justify-between gap-6 pb-8 pt-4">
         <div className="min-w-0 max-w-3xl">
@@ -676,6 +683,7 @@ function CorrectForm({ iv: latest, start, onDone, onCancel }: { iv: ShownInterve
               <input
                 ref={dateField}
                 type="date"
+                required
                 value={startDate}
                 min={addDays(iv.loggedDate, -MAX_PAST_START_DAYS)}
                 max={addDays(meta.currentDate, MAX_FUTURE_START_DAYS)}
@@ -695,6 +703,7 @@ function CorrectForm({ iv: latest, start, onDone, onCancel }: { iv: ShownInterve
                 <input
                   ref={nameField}
                   type="text"
+                  required
                   value={otherName}
                   maxLength={60}
                   onChange={(e) => setOtherName(e.target.value)}
@@ -788,12 +797,14 @@ function StopForm({ iv, date: read, onDone, onCancel }: { iv: ShownIntervention;
           <input
             ref={dateField}
             type="date"
+            required
             value={date}
             min={iv.startDate}
             max={meta.currentDate}
             onChange={(e) => setDate(e.target.value)}
             className={inputClass}
-            aria-invalid={error?.onDate || undefined}
+            // "false" until the form shows a message, so a native constraint never reads as an error first (D197).
+            aria-invalid={!!error?.onDate}
             aria-describedby={error?.onDate ? errorId : undefined}
           />
         </label>

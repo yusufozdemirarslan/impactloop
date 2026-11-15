@@ -386,6 +386,7 @@ function ReviewForm({ item, action, onCancel, onSaved }: { item: ReviewItemDto; 
             onChange={(e) => setText(e.target.value)}
             rows={4}
             maxLength={700}
+            required
             aria-invalid={!!textProblem}
             aria-describedby={textProblem ? `${id}-error` : undefined}
             className={cx(INPUT, 'mt-1.5 w-full py-2 leading-relaxed')}
@@ -513,6 +514,7 @@ function LoopyActions({ data, reload }: { data: ActionReviewDto; reload: () => v
         {data.counts.length ? (
           <ScrollRegion label="Loopy’s cards by kind" frame="mt-3 max-w-3xl">
             <table className="w-full min-w-150 text-left text-sm">
+              <caption className="sr-only">Loopy’s cards by kind</caption>
               <thead className="border-b border-ink text-xs text-ink">
                 <tr>
                   <th scope="col" className="py-2.5 pr-4 font-semibold">
@@ -876,6 +878,7 @@ function Withdrawals() {
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   maxLength={300}
+                  required
                   autoComplete="off"
                   placeholder="What the reviewers found"
                   className={cx(INPUT, 'h-11 sm:h-10')}
@@ -930,6 +933,7 @@ function RiskRegister({ risks, reload }: { risks: RiskDto[]; reload: () => void 
       {/* The edge fade is off while a risk's edit row is open, so it never crosses the pinned form. */}
       <ScrollRegion label="Risk register table" fade={editing === null}>
         <table className="w-full min-w-176 text-left text-sm">
+          <caption className="sr-only">Risk register</caption>
           <thead className="border-b border-ink text-xs text-ink">
             <tr>
               <th className="px-6 py-3 font-semibold">Risk</th>

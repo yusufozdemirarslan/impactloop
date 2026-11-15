@@ -263,6 +263,7 @@ function PlantedResults({ truth }: { truth: Truth }) {
       <CardHeader title="Planted stories and their results in the original data" className="border-b-0" />
       {decisions.length ? (
         <table className="block w-full text-left text-sm lg:table">
+          <caption className="sr-only">Planted stories and their results in the original data</caption>
           <thead className="hidden border-b border-ink text-xs text-ink lg:table-header-group">
             <tr>
               <th scope="col" className="px-6 py-3 font-semibold">
@@ -285,11 +286,14 @@ function PlantedResults({ truth }: { truth: Truth }) {
           <tbody className="block divide-y divide-line lg:table-row-group">
             {decisions.map((d) => (
               <tr key={d.decision} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-6 py-4 lg:table-row lg:p-0">
-                <td className="block basis-full font-semibold sm:basis-auto lg:table-cell lg:whitespace-nowrap lg:px-6 lg:py-3">{d.team}</td>
-                <td className="block basis-full text-ink-soft sm:basis-0 sm:grow lg:table-cell lg:px-3 lg:py-3">{d.intervention}</td>
+                <th scope="row" className="block basis-full text-left font-semibold sm:basis-auto lg:table-cell lg:whitespace-nowrap lg:px-6 lg:py-3">{d.team}</th>
+                {/* Below lg the thead is hidden, so each unnamed cell carries its column's header for screen readers (D197,
+                    responsive-table); Team and Tier name themselves. */}
+                <td className="block basis-full text-ink-soft sm:basis-0 sm:grow lg:table-cell lg:px-3 lg:py-3"><span className="sr-only lg:hidden">Intervention: </span>{d.intervention}</td>
                 {/* At 1024 px and up the chip's column takes only the chip's width, so the columns that wrap (Intervention and Next
                     step) share the rest. */}
                 <td className="block lg:table-cell lg:w-px lg:whitespace-nowrap lg:px-3 lg:py-3">
+                  <span className="sr-only lg:hidden">Result: </span>
                   <ResultChip label={d.expected_verdict} />
                 </td>
                 {/* From 640 px to lg the tier takes a fixed width at the row's end, so the chips beside it line up. */}
@@ -297,7 +301,7 @@ function PlantedResults({ truth }: { truth: Truth }) {
                   Tier {d.expected_tier}
                   {d.expected_confidence ? ` · ${d.expected_confidence}` : ''}
                 </td>
-                <td className="block basis-full text-pretty text-ink-soft lg:table-cell lg:px-6 lg:py-3">{d.expected_next_step}</td>
+                <td className="block basis-full text-pretty text-ink-soft lg:table-cell lg:px-6 lg:py-3"><span className="sr-only lg:hidden">Next step: </span>{d.expected_next_step}</td>
               </tr>
             ))}
           </tbody>
@@ -390,6 +394,7 @@ function StoryMetrics({ d }: { d: Decision }) {
   return (
     <ScrollRegion label={`Sizes for ${d.team} · ${d.intervention}`}>
       <table className="w-full min-w-135 text-left text-sm">
+        <caption className="sr-only">{`Sizes for ${d.team} · ${d.intervention}`}</caption>
         <thead className="border-b border-ink">
           <tr>
             <th className={th}>Metric</th>
@@ -403,7 +408,7 @@ function StoryMetrics({ d }: { d: Decision }) {
             const { unit, decimals } = measureMeta(m.metric)
             return (
               <tr key={m.metric}>
-                <td className={cx(td, 'font-semibold text-ink')}>{m.metric_name}</td>
+                <th scope="row" className={cx(td, 'text-left font-semibold text-ink')}>{m.metric_name}</th>
                 <td className={cx(td, 'tabular text-right text-ink')}>{m.approximate_size === null ? '—' : formatChange(m.approximate_size, decimals, unit)}</td>
                 <td className={cx(td, 'tabular text-right text-ink-soft')}>{m.likely_range ? formatRange(m.likely_range[0], m.likely_range[1], decimals) : '—'}</td>
                 <td className={cx(td, 'tabular text-right text-ink-soft')}>{m.size_to_variation_ratio === null ? '—' : `${m.size_to_variation_ratio.toFixed(1)}×`}</td>
@@ -439,6 +444,7 @@ function AddedQuarterResults({ q }: { q: AddedQuarter }) {
       <p className="mb-1 mt-6 text-xs font-semibold text-muted">Planted stories</p>
       <ScrollRegion label={`Planted stories, ${quarterLabel(q.quarter_added)} added`}>
         <table className="w-full min-w-160 text-left text-sm">
+          <caption className="sr-only">{`Planted stories, ${quarterLabel(q.quarter_added)} added`}</caption>
           <thead className="border-b border-ink">
             <tr>
               <th className={th}>Team</th>
@@ -451,9 +457,9 @@ function AddedQuarterResults({ q }: { q: AddedQuarter }) {
               const [label, ...rest] = p.result.split(', ')
               return (
                 <tr key={p.decision}>
-                  <td className={cx(td, 'whitespace-nowrap')}>
+                  <th scope="row" className={cx(td, 'whitespace-nowrap text-left font-normal')}>
                     <span className="font-semibold text-ink">{p.team}</span> <span className="text-xs text-muted">{p.decision}</span>
-                  </td>
+                  </th>
                   <td className={td}>
                     <ResultChip label={label} />
                     {rest.length > 0 && (
@@ -513,6 +519,7 @@ function ContractTableRow({ t }: { t: ContractTable }) {
     >
       <ScrollRegion label={`Columns of ${t.file}`}>
         <table className="w-full min-w-190 text-left text-sm">
+          <caption className="sr-only">{`Columns of ${t.file}`}</caption>
           <thead className="border-b border-ink">
             <tr>
               <th className={th}>Column</th>
@@ -526,7 +533,7 @@ function ContractTableRow({ t }: { t: ContractTable }) {
           <tbody className="divide-y divide-line">
             {t.columns.map((c) => (
               <tr key={c.name}>
-                <td className={cx(td, 'whitespace-nowrap font-mono text-ink')}>{c.name}</td>
+                <th scope="row" className={cx(td, 'whitespace-nowrap text-left font-mono font-normal text-ink')}>{c.name}</th>
                 <td className={cx(td, 'text-ink-soft')}>{c.type}</td>
                 <td className={cx(td, c.required ? 'text-ink' : 'text-muted')}>{c.required ? 'Required' : 'Optional'}</td>
                 <td className={cx(td, 'text-ink-soft')}>{c.unit ?? '—'}</td>
@@ -607,6 +614,7 @@ function Reports({ reports, falseStart }: { reports: Report[]; falseStart: Truth
         <Card className="mt-4">
           <ScrollRegion label="False-start test by team size" className="px-6">
             <table className="w-full min-w-130 text-left text-sm">
+              <caption className="sr-only">False-start test by team size</caption>
               <thead className="border-b border-ink">
                 <tr>
                   <th className={th}>Team size</th>
@@ -619,7 +627,7 @@ function Reports({ reports, falseStart }: { reports: Report[]; falseStart: Truth
               <tbody className="divide-y divide-line">
                 {falseStart.groups.map((grp) => (
                   <tr key={grp.group}>
-                    <td className={cx(td, 'font-semibold text-ink')}>{grp.group}</td>
+                    <th scope="row" className={cx(td, 'text-left font-semibold text-ink')}>{grp.group}</th>
                     <td className={cx(td, 'tabular text-right text-ink-soft')}>{grp.assessed}</td>
                     <td className={cx(td, 'tabular text-right text-ink-soft')}>{grp.improvements}</td>
                     <td className={cx(td, 'tabular text-right text-ink')}>{(grp.rate * 100).toFixed(1)}%</td>

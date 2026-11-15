@@ -338,6 +338,7 @@ function TeamTable({ d }: { d: TeamDashboardDto }) {
           // the screen last showed is dropped there.
           <div ref={boxRef} style={fade} className="overflow-x-auto max-[60rem]:scroll-pl-36 print:mask-none!">
             <table className="w-full min-w-4xl text-left text-sm">
+              <caption className="sr-only">Intervention dashboard</caption>
               <thead className="border-b border-ink align-bottom text-xs text-ink">
                 <tr>
                   {/* Where the table scrolls (below about 946 px: its 896 px minimum, the gutters and the frame), the

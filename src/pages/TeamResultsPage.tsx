@@ -49,12 +49,19 @@ function TeamResults({ r }: { r: TeamResultsDto }) {
 
   return (
     <Container>
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 pt-8 text-sm text-muted">
-        <Link to="/teams" className="inline-flex min-h-6 items-center">
-          Team results
-        </Link>
-        <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-        <span aria-current="page">{t.name}</span>
+      <nav aria-label="Breadcrumb" className="pt-8 text-sm text-muted">
+        {/* An ordered list, so the trail reads as steps in order (D197, breadcrumbs); the chevron stays decorative. */}
+        <ol className="flex items-center gap-1.5">
+          <li className="flex">
+            <Link to="/teams" className="inline-flex min-h-6 items-center">
+              Team results
+            </Link>
+          </li>
+          <li className="flex items-center gap-1.5">
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+            <span aria-current="page">{t.name}</span>
+          </li>
+        </ol>
       </nav>
       {/* Below the privacy minimum the page is one 768 px column, so the actions end where the content does (D193). */}
       <header className={cx('flex flex-wrap items-end justify-between gap-6 pb-8 pt-4', t.suppressed && 'max-w-3xl')}>
@@ -238,6 +245,7 @@ function ItemsCard({ r, focusIv }: { r: TeamResultsDto; focusIv?: ShownIntervent
       />
       <ScrollRegion label="Item averages">
         <table className="w-full text-left text-sm">
+          <caption className="sr-only">Item averages</caption>
           <thead className="border-b border-ink text-xs text-ink @max-2xs:hyphens-auto">
             <tr>
               <th scope="col" className="py-2.5 pl-4 pr-2 font-semibold sm:pl-6 sm:pr-3 @max-sm:pr-1 @max-2xs:pl-3">

@@ -72,7 +72,7 @@ export async function fillLogForm(s: Services, user: AuthUser, description: unkn
   const text = typeof description === 'string' ? description.trim() : ''
   if (text.length < 10 || text.length > 600) return { ok: false, status: 400, body: { error: 'Describe the intervention in a sentence or two.' } }
   // This month's spending limit before the configuration, in the order the AI's status gives them, as Ask meets them (B17).
-  if (s.llm instanceof MeteredLlm && (await s.llm.status()).paused) return paused(FILL_PAUSED.limit)
+  if (s.llm instanceof MeteredLlm && (await s.llm.limitReached())) return paused(FILL_PAUSED.limit)
   if (!s.llm.available()) return paused(FILL_PAUSED.config)
   const scope = await s.scope(user)
   const menu = await s.db.menuOption.findMany({ where: { status: 'Active' }, orderBy: { id: 'asc' } })

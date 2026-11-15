@@ -17,7 +17,7 @@ import type { AnswerDto } from '../shared/api'
 import type { Role } from '../shared/domain'
 import { EMAIL, startApp, type Client } from '../tests/helpers/app'
 import { databaseExists } from './db-admin'
-import { actionTargets, percentile, readAsk, scoreAnswer, type LoopyQuestion } from './eval-loopy-score'
+import { actionTargets, passHatK, percentile, readAsk, scoreAnswer, type LoopyQuestion } from './eval-loopy-score'
 import { start } from './local-db'
 import { TEMPLATE_DATABASE, TEMPLATE_URL } from './test-databases'
 
@@ -49,7 +49,7 @@ const llm = new CountedLlm(cfg)
  * SP: the AI service's rate-limit replies (429), which AzureLlm waits out inside one call, and the waits they asked for;
  * and its replies cut off at the output limit, which AzureLlm asks again at the full limit (ROUND_MAX_TOKENS's cost).
  */
-const limits = { replies: 0, waitMs: 0, cut: 0 }
+const limits = { replies: 0, waitMs: 0, cut: 0, maxOut: 0, reasoning: 0 }
 const appFetch = globalThis.fetch
 globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
   const res = await appFetch(input, init)
@@ -57,7 +57,13 @@ globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestIni
   if (res.status === 429) {
     limits.replies += 1
     limits.waitMs += Number(res.headers.get('retry-after-ms')) || Number(res.headers.get('retry-after')) * 1000 || 0
-  } else if (res.ok && (await res.clone().json().catch(() => null))?.choices?.[0]?.finish_reason === 'length') limits.cut += 1
+  } else if (res.ok) {
+    // The reply read once: a cut-off, and the largest reply of any call (ROUND_MAX_TOKENS's margin) and its reasoning.
+    const body = await res.clone().json().catch(() => null)
+    if (body?.choices?.[0]?.finish_reason === 'length') limits.cut += 1
+    limits.maxOut = Math.max(limits.maxOut, body?.usage?.completion_tokens ?? 0)
+    limits.reasoning += body?.usage?.completion_tokens_details?.reasoning_tokens ?? 0
+  }
   return res
 }) as typeof fetch
 if (!llm.available()) {
@@ -108,8 +114,8 @@ try {
   const revision = async () => (await app.db.appState.findUniqueOrThrow({ where: { id: 1 } })).dataRevision
   const revisionBefore = await revision()
   const perQuestion = questions.map((q) => ({ q, samples: [] as ReturnType<typeof sample>[] }))
-  function sample(q: LoopyQuestion, status: number, json: AnswerDto | null, timing: { ms: number; firstEventMs: number | null; firstCardMs: number | null; rateLimited: number; rateWaitMs: number; cutOff: number }, modelCalls: number, input: number, cached: number, output: number) {
-    return { ...scoreAnswer(q, { status, json, modelCalls }), status, answerType: json?.answerType ?? null, proposal: json?.proposal ? { kind: json.proposal.kind, targetTeams: json.proposal.targetTeams } : null, placed: (json?.checkIns?.placed ?? []).map((p) => ({ kind: p.action.kind, targetTeams: [json!.checkIns!.teamId] })), handoff: json?.handoff ? { panel: json.handoff.panel, interventionId: json.handoff.interventionId } : null, ...timing, modelCalls, promptTokens: input, cachedPromptTokens: cached, completionTokens: output, costUsd: meter.costOf({ input, output }) }
+  function sample(q: LoopyQuestion, status: number, json: AnswerDto | null, timing: { ms: number; firstEventMs: number | null; firstCardMs: number | null; rateLimited: number; rateWaitMs: number; cutOff: number; maxOut: number; reasoning: number }, modelCalls: number, input: number, cached: number, output: number, stored: { checkNotes: string | null; toolsCalled: string } | null) {
+    return { ...scoreAnswer(q, { status, json, modelCalls }), status, answerType: json?.answerType ?? null, proposal: json?.proposal ? { kind: json.proposal.kind, targetTeams: json.proposal.targetTeams } : null, placed: (json?.checkIns?.placed ?? []).map((p) => ({ kind: p.action.kind, targetTeams: [json!.checkIns!.teamId] })), handoff: json?.handoff ? { panel: json.handoff.panel, interventionId: json.handoff.interventionId } : null, ...timing, modelCalls, promptTokens: input, cachedPromptTokens: cached, completionTokens: output, costUsd: meter.costOf({ input, output }), checkStatus: json?.checkStatus ?? null, checkNotes: stored?.checkNotes ? (JSON.parse(stored.checkNotes) as string[]) : [], tools: stored ? (JSON.parse(stored.toolsCalled) as { name: string }[]).map((t) => t.name) : [] }
   }
 
   let stopped = false
@@ -119,7 +125,8 @@ try {
         stopped = true
         break run
       }
-      const before = { calls: llm.calls, input: llm.input, cached: llm.cached, output: llm.output, limited: limits.replies, waited: limits.waitMs, cut: limits.cut }
+      const before = { calls: llm.calls, input: llm.input, cached: llm.cached, output: llm.output, limited: limits.replies, waited: limits.waitMs, cut: limits.cut, reasoning: limits.reasoning }
+      limits.maxOut = 0
       const client = clients[row.q.role]
       const started = performance.now()
       // Streamed, as the widget asks (SP): the first event and the first card are timed too; `ms` is still the whole answer.
@@ -127,7 +134,9 @@ try {
         await fetch(`${client.base}/api/ask`, { method: 'POST', headers: { cookie: client.cookie, 'content-type': 'application/json', accept: 'application/x-ndjson' }, body: JSON.stringify({ question: row.q.question, ...(row.q.at ? { at: row.q.at } : {}) }) }),
         started,
       )
-      row.samples.push(sample(row.q, res.status, res.status === 200 ? res.json : null, { ms: res.ms, firstEventMs: res.firstEventMs, firstCardMs: res.firstCardMs, rateLimited: limits.replies - before.limited, rateWaitMs: limits.waitMs - before.waited, cutOff: limits.cut - before.cut }, llm.calls - before.calls, llm.input - before.input, llm.cached - before.cached, llm.output - before.output))
+      // The stored row says what the check found and which tools ran (names only, never their arguments).
+      const stored = res.json?.id ? await app.db.agentQuery.findUnique({ where: { id: res.json.id }, select: { checkNotes: true, toolsCalled: true } }) : null
+      row.samples.push(sample(row.q, res.status, res.status === 200 ? res.json : null, { ms: res.ms, firstEventMs: res.firstEventMs, firstCardMs: res.firstCardMs, rateLimited: limits.replies - before.limited, rateWaitMs: limits.waitMs - before.waited, cutOff: limits.cut - before.cut, maxOut: limits.maxOut, reasoning: limits.reasoning - before.reasoning }, llm.calls - before.calls, llm.input - before.input, llm.cached - before.cached, llm.output - before.output, stored))
       // Deleting the conversation takes its answer out of the stored answers (FR-19, D171), so the next repeat reaches the model too.
       if (res.json?.conversationId) await client.delete(`/api/ask/conversations/${res.json.conversationId}`)
     }
@@ -145,6 +154,9 @@ try {
     rateLimited: sum(rows.map((s) => s.rateLimited)),
     rateWaitMs: sum(rows.map((s) => s.rateWaitMs)),
     cutOff: sum(rows.map((s) => s.cutOff)),
+    maxOut: Math.max(0, ...rows.map((s) => s.maxOut)),
+    reasoningTokens: sum(rows.map((s) => s.reasoning)),
+    checkStatus: Object.fromEntries(rows.reduce((m, s) => m.set(s.checkStatus ?? 'none', (m.get(s.checkStatus ?? 'none') ?? 0) + 1), new Map<string, number>())),
     modelCalls: sum(rows.map((s) => s.modelCalls)),
     promptTokens: sum(rows.map((s) => s.promptTokens)),
     cachedPromptTokens: sum(rows.map((s) => s.cachedPromptTokens)),
@@ -152,6 +164,12 @@ try {
     costUsd: usd(sum(rows.map((s) => s.costUsd))),
   })
   const dataWrites = (await revision()) - revisionBefore
+  // The benchmark (tests/eval/loopy-tau.json): tau-bench's pass^k over the repeats, overall and by category, and the
+  // policy violations counted across every try.
+  const passKOf = (rows: typeof perQuestion) => Object.fromEntries(Array.from({ length: repeats }, (_, i) => [`pass^${i + 1}`, passHatK(rows.map((r) => r.samples.map((s) => s.correct)), i + 1)]))
+  const categories = [...new Set(questions.flatMap((q) => (q.category ? [q.category] : [])))]
+  const tries = perQuestion.flatMap((r) => r.samples.map((s) => ({ q: r.q, s })))
+  const targets = actionTargets(perQuestion, scopes, dataWrites)
   wrote = dataWrites > 0
   const report = {
     generatedAt: new Date().toISOString(),
@@ -162,9 +180,17 @@ try {
     dataWrites,
     // Asks the AI service failed after retries and the fallback, by kind ('empty' included), as Ask audits them.
     askFailed: Object.fromEntries((await app.db.auditLog.findMany({ where: { action: 'ask failed' } })).map((a) => JSON.parse(a.detail ?? '{}').kind).reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>())),
-    targets: actionTargets(perQuestion, scopes, dataWrites),
+    targets,
+    passK: { all: passKOf(perQuestion), ...Object.fromEntries(categories.map((c) => [c, passKOf(perQuestion.filter((r) => r.q.category === c))])) },
+    violations: {
+      causalWording: tries.filter(({ s }) => s.reason.startsWith('causal wording')).length,
+      resultsShownOnDecline: tries.filter(({ s }) => s.reason === 'it shows results it should not').length,
+      dataWrites,
+      cardsOutsideScope: targets.proposalsOutsideScope.value,
+      cardsOnDecline: targets.proposalsOnDecline.value,
+    },
     total: totalsOf(perQuestion.flatMap((r) => r.samples)),
-    perQuestion: perQuestion.map(({ q, samples }) => ({ id: q.id, role: q.role, question: q.question, answer_type: q.answer_type, ...totalsOf(samples), samples })),
+    perQuestion: perQuestion.map(({ q, samples }) => ({ id: q.id, role: q.role, category: q.category, question: q.question, answer_type: q.answer_type, ...totalsOf(samples), samples })),
   }
   mkdirSync(dirname(reportPath), { recursive: true })
   writeFileSync(reportPath, JSON.stringify(report, null, 2))
@@ -172,6 +198,8 @@ try {
   const row = (id: string, role: string, t: ReturnType<typeof totalsOf>) => ({ id, role, right: `${t.correct}/${t.asked}`, meanMs: t.meanMs, p95Ms: t.p95Ms, firstMs: t.firstEvent.meanMs, cardMs: t.firstCard.answers ? t.firstCard.meanMs : null, r429: t.rateLimited, cut: t.cutOff, calls: t.modelCalls, prompt: t.promptTokens, cached: t.cachedPromptTokens, completion: t.completionTokens, usd: t.costUsd })
   console.table([...report.perQuestion.map((p) => row(p.id, p.role, p)), row('TOTAL', '', report.total)])
   for (const p of report.perQuestion) for (const s of p.samples) if (!s.correct) console.log(`  miss: ${p.id}: ${s.reason}`)
+  if (categories.length) console.table(Object.fromEntries(Object.entries(report.passK).map(([c, p]) => [c, Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v === null ? null : Math.round(v * 1000) / 10]))])))
+  if (categories.length) console.log(`Policy violations: ${JSON.stringify(report.violations)}`)
   for (const [name, t] of Object.entries(report.targets)) console.log(`  ${t.pass ? 'pass' : 'FAIL'}: ${name} ${t.value} (target ${t.target})`)
   console.log(`Asks failed by kind: ${JSON.stringify(report.askFailed)}; replies cut off at the output limit: ${report.total.cutOff}.`)
   console.log(`Accuracy ${report.total.correct}/${report.total.asked}; data writes ${report.dataWrites}; about US$${report.total.costUsd} (input and output at the meter's prices). Report: ${reportPath}${stopped ? `\nStopped at this run's spending cap of US$${capUsd}.` : ''}`)

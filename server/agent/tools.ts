@@ -85,9 +85,11 @@ const r = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d
 
 /**
  * A result line's meaning for the team, in words that cannot be read as the number falling: a rise in turnover is worse
- * for the team, and its line said "declined", which the model repeated as "turnover declined 78 pp" (RV-05).
+ * for the team, and its line said "declined", which the model repeated as "turnover declined 78 pp" (RV-05). A line that is
+ * not meaningful is within normal variation (FR-05), never a verdict label's words, which the check reads as the result's
+ * label in most wordings (D196).
  */
-const FOR_THE_TEAM = { improved: 'improved', declined: 'got worse', 'no meaningful change': 'no meaningful change' } as const
+const FOR_THE_TEAM = { improved: 'improved', declined: 'got worse', 'no meaningful change': 'within normal variation' } as const
 
 /** An entry's kind apart from its name, which someone typed and so reaches the model only in a marked field (I2). */
 const named = (iv: { type: string; otherName: string | null }) => ({ kind: iv.type === 'Other' ? 'Other' : 'Menu option', stored_name: iv.type === 'Other' ? iv.otherName : iv.type })
@@ -98,6 +100,9 @@ export function impactFacts(engine: Engine, id: string, modes: ToolContext['mode
   const s = interventionSummary(engine, iv)
   const a: Assessment = s.assessment
   const descriptive = modes.pauseVerdicts || modes.limitToDescriptions
+  // A result with no verdict label (not carried out, completion unknown, below the evidence minimum) gives its lines no
+  // verdict words either, as under the reviewer modes: a label's words are the check's to refuse there (FR-18, D196).
+  const unlabeled = descriptive || !a.label
   // The result and next step in the words of the card beside the answer, which name the mode in force (govern-5).
   const shown = moded(a, modes)
   const confidenceReasons = descriptive ? [] : a.confidenceReasons
@@ -134,8 +139,8 @@ export function impactFacts(engine: Engine, id: string, modes: ToolContext['mode
         likely_range: [r(l.low, l.decimals), r(l.high, l.decimals)],
         unit: l.unit,
         compared_with: descriptive ? null : a.tier === 3 ? 'similar teams' : 'own baseline',
-        meaningful: descriptive ? null : l.meaningful,
-        for_the_team: descriptive ? null : FOR_THE_TEAM[l.direction],
+        meaningful: unlabeled ? null : l.meaningful,
+        for_the_team: unlabeled ? null : FOR_THE_TEAM[l.direction],
         before_after_change: r(l.beforeAfter, l.decimals),
         similar_teams_change: descriptive || l.comparisonChange === null ? null : r(l.comparisonChange, l.decimals),
         matched_similar_teams: descriptive ? null : l.matchedSimilarTeams,

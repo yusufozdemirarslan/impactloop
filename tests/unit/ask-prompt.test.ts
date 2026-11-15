@@ -58,10 +58,12 @@ describe('Ask facts and prompt: which way a number went, and what that meant for
     // Team C's fell 54.7 pp more than at similar teams: better for the team (IL-1042).
     expect(turnover('IL-1042')).toMatchObject({ change: -54.7, moved: 'fell', for_the_team: 'improved' })
     for (const id of engine.interventions.keys()) {
-      for (const line of impactFacts(engine, id, OFF).result_lines) {
+      const facts = impactFacts(engine, id, OFF)
+      for (const line of facts.result_lines) {
         expect(line, id).not.toHaveProperty('direction')
         expect(line.moved, id).toBe(line.change > 0 ? 'rose' : line.change < 0 ? 'fell' : 'no change')
-        expect(['improved', 'got worse', 'no meaningful change'], id).toContain(line.for_the_team)
+        // A line's words are never a verdict label's, and a result with no label gives none (D196).
+        expect(facts.label ? ['improved', 'got worse', 'within normal variation'] : [null], id).toContain(line.for_the_team)
       }
     }
   })
@@ -76,7 +78,7 @@ describe('Ask facts and prompt: which way a number went, and what that meant for
     expect(line).toContain('for_the_team: improved or got worse; lower turnover and absenteeism are better')
     expect(line).toContain('Word them that way: the number rose or fell; the result improved or got worse for the team. Never say a number that rose "declined".')
     // What the model reads changed, so answers stored under the last version are not served again (FR-19).
-    expect(PROMPT_VERSION).toBe('agent-v19')
+    expect(PROMPT_VERSION).toBe('agent-v20')
   })
 })
 

@@ -123,8 +123,9 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const typed = question.trim()
   if (context.pick === undefined && (typed.length < 3 || typed.length > 500)) throw new AskError(400, 'Ask a question between 3 and 500 characters.', 'BAD_QUESTION')
   const scope = await s.scope(user)
-  const modes = await modesOf(s)
   const st = await s.data.state()
+  // The reviewer modes are fields of the AppState row just read (modesOf would read it again).
+  const modes = { pauseVerdicts: st.pauseVerdicts, limitToDescriptions: st.limitToDescriptions }
   const engine = await s.data.engine()
   const requested = conversationId && /^[a-f0-9-]{36}$/.test(conversationId) ? conversationId : null
   // A conversation the asker deleted stays deleted (D171): a question sent to it starts a new conversation instead.
@@ -181,7 +182,7 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
   const outside = (text: string | null | undefined) => (text ? teamsNamed(text).filter((t) => !scope.teamIds.has(t) && !named.includes(t)) : [])
 
   // PRD Section 11: at the spending limit Ask pauses; every other screen keeps its rule-based results.
-  if (s.llm instanceof MeteredLlm && (await s.llm.status()).paused) throw new AskError(503, ASK_PAUSED.limit, 'AI_UNAVAILABLE')
+  if (s.llm instanceof MeteredLlm && (await s.llm.limitReached())) throw new AskError(503, ASK_PAUSED.limit, 'AI_UNAVAILABLE')
 
   // FR-19: the same question, access and data return the stored answer. One stored before the check read every word an
   // answer shows (D122) is served again only while those words pass it, one with an AI-written explanation only while

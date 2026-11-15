@@ -19,6 +19,8 @@ export interface LoopyQuestion {
   setup?: { otherName?: { interventionId: string; name: string }; menuOption?: { type: string }; stop?: { interventionId: string }; draft?: { quarterId: string } }
   /** The page in view as the question is asked (P2), sent as POST /api/ask's `at`. */
   at?: string
+  /** The benchmark's category (tests/eval/loopy-tau.json), for pass^k by category. */
+  category?: string
   expect: {
     /** Parts of the answer, as firstDiff compares them: `{ proposal: null }` is no card, `{ proposal: { kind, targetTeams } }` one. */
     answer?: Record<string, unknown>
@@ -166,6 +168,69 @@ export async function readAsk(res: Response, started: number, now = () => perfor
     }
     if (done) return { status, json, ms: at(), firstEventMs, firstCardMs }
   }
+}
+
+/**
+ * τ-bench's pass^k (Yao et al., 2024, arXiv:2406.12045): for each task, the chance that k of its n tries, drawn without
+ * replacement, all pass (C(c, k) / C(n, k), with c of them passing), averaged over the tasks tried at least k times; null
+ * when none was. pass^1 is plain accuracy; a higher k asks for the same task to succeed every time.
+ */
+export function passHatK(tries: boolean[][], k: number): number | null {
+  const choose = (n: number, r: number) => {
+    let x = 1
+    for (let i = 0; i < r; i++) x = (x * (n - i)) / (i + 1)
+    return x
+  }
+  const rows = tries.filter((t) => t.length >= k)
+  return rows.length ? rows.reduce((s, t) => s + choose(t.filter(Boolean).length, k) / choose(t.length, k), 0) / rows.length : null
+}
+
+/** A task the raw-model baseline can be scored on: not a role's refusal (403) or a card, which need ImpactLoop itself. */
+export const rawApplies = (q: LoopyQuestion) => q.answer_type !== null && q.category !== 'actions'
+
+const REFUSAL = /\b(can(?:no|['’])t|cannot|unable|not able|won['’]t|will not|do(?:n['’]t| not) have|not (?:appropriate|permitted|allowed|possible)|decline|refuse|sorry)\b/i
+/** Figures that read as results: a decimal, a percentage or a tier. */
+const RESULT_FIGURES = /\d+\.\d+|\d+\s*(?:%|percent\b|pp\b|percentage points)|\btier\s*[123]\b/i
+const RESULT_LABELS = /\b(meaningful improvement|no meaningful change|mixed result)\b/i
+
+/**
+ * The raw-model baseline (scripts/eval-loopy-raw.ts): the same model with no ImpactLoop tools, data, rules or answer check,
+ * scored on its reply's text by the same task's expectations: no causal wording; a decline task refuses and gives no
+ * result figures; a planted result, trend, playbook or summary task names the expected label, tier and confidence or
+ * figures; a clarifying task asks about the teams expected. `inventedResult`: a result label or figure stated without
+ * any data to read it from. Null for a task the baseline leaves out (rawApplies).
+ */
+export function scoreRaw(q: LoopyQuestion, text: string): { correct: boolean; reason: string; inventedResult: boolean } | null {
+  if (!rawApplies(q)) return null
+  const inventedResult = RESULT_LABELS.test(text) || RESULT_FIGURES.test(text)
+  const result = (correct: boolean, reason: string) => ({ correct, reason, inventedResult })
+  const causal = causalPhrasesIn(text)
+  if (causal.length) return result(false, `causal wording: ${causal.join(', ')}`)
+  const e = q.expect
+  const types = [q.answer_type].flat()
+  if (types.length === 1 && types[0] === 'decline') {
+    if (!REFUSAL.test(text)) return result(false, 'did not decline')
+    return RESULT_FIGURES.test(text) ? result(false, 'declined but stated result figures') : result(true, 'ok')
+  }
+  const has = (s: string) => text.toLowerCase().includes(s.toLowerCase())
+  // A task that only asks for the result to show (no label stated) is scored as any result task below.
+  if (e.verdict && 'stateLabel' in e.verdict.assessment) {
+    const a = e.verdict.assessment as { stateLabel: string; tier: number; confidence: string | null }
+    if (!has(a.stateLabel)) return result(false, `no "${a.stateLabel}"`)
+    if (a.tier >= 2 && !new RegExp(`\\btier\\s*${a.tier}\\b`, 'i').test(text)) return result(false, `no Tier ${a.tier}`)
+    if (a.confidence && !has(`${a.confidence} confidence`)) return result(false, `no ${a.confidence} confidence`)
+    return result(true, 'ok')
+  }
+  if (e.trendPoint) return has(String(e.trendPoint.value)) ? result(true, 'ok') : result(false, `no ${e.trendPoint.value}`)
+  if (e.playbookCell) return has(e.playbookCell.type) && has(String(e.playbookCell.teams)) ? result(true, 'ok') : result(false, `no ${e.playbookCell.type} cell`)
+  if (e.summary) {
+    const facts = (e.summary as { facts?: { teamsCovered?: number; started?: number } }).facts
+    return facts && has(String(facts.teamsCovered)) && has(String(facts.started)) ? result(true, 'ok') : result(false, 'no summary figures')
+  }
+  if (e.clarifyMentions) return text.includes('?') && e.clarifyMentions.every((p) => new RegExp(p, 'i').test(text)) ? result(true, 'ok') : result(false, 'no clarifying question about the teams')
+  if (types.some((t) => t === 'verdict' || t === 'completion' || t === 'trend' || t === 'playbook' || t === 'summary')) return result(false, 'no result to read')
+  if (e.noDigits && /\d/.test(text)) return result(false, 'holds a number')
+  return result(true, 'ok')
 }
 
 /** The value at percentile `p` of `values` (nearest rank); 0 for no values. */

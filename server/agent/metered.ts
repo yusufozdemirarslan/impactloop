@@ -173,6 +173,11 @@ export class MeteredLlm implements LlmClient {
     return { month, spentUsd, calls: row?.calls ?? 0, limitUsd: Number.isFinite(this.cfg.aiMonthlyLimitUsd) ? this.cfg.aiMonthlyLimitUsd : null, paused: spentUsd >= this.cfg.aiMonthlyLimitUsd }
   }
 
+  /** This month's limit reached; with no limit set (D195's default) there is no row to read before each call. */
+  async limitReached() {
+    return Number.isFinite(this.cfg.aiMonthlyLimitUsd) && (await this.status()).paused
+  }
+
   /**
    * Whether AI calls are paused, and why, as far as the meter knows without calling the model (B17), in the order Ask
    * meets them: this month's spending limit, no key or endpoint, or the last call's outage within FAILURE_MEMORY_MS.
@@ -180,12 +185,12 @@ export class MeteredLlm implements LlmClient {
    */
   async pause(): Promise<AiStatusDto> {
     const outage = this.failure && Date.now() - this.failure.at < FAILURE_MEMORY_MS ? this.failure.reason : null
-    const reason = (await this.status()).paused ? 'limit' : !this.available() ? 'config' : outage
+    const reason = (await this.limitReached()) ? 'limit' : !this.available() ? 'config' : outage
     return { paused: reason !== null, reason }
   }
 
   async chat(req: LlmRequest): Promise<LlmResponse> {
-    if ((await this.status()).paused) throw new LlmError('limit', 'This month’s AI spending limit is reached.')
+    if (await this.limitReached()) throw new LlmError('limit', 'This month’s AI spending limit is reached.')
     // The last call's outcome stands for the service's state: an outage is kept for a while, and any other end forgets it.
     // A call whose failure its caller passes over (bestEffort) leaves it as it was when it fails.
     const res = await this.inner.chat(req).catch((e: unknown) => {

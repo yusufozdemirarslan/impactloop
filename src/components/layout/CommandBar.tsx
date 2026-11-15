@@ -102,7 +102,7 @@ function Bar({ onClosed }: { onClosed: () => void }) {
       }}
       // A press and release outside the bar (on the backdrop or beside it) close it.
       onClick={(e) => pressedOutside.current && e.target === e.currentTarget && close()}
-      className="mt-24 w-full max-w-none bg-transparent px-4 outline-none"
+      className="motion-drop mt-24 w-full max-w-none bg-transparent px-4 outline-none"
     >
       <div className="relative mx-auto max-w-xl border border-line bg-canvas text-ink shadow-pop">
         <div className="p-4">

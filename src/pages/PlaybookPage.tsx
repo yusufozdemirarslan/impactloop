@@ -314,7 +314,7 @@ function AllCells({ types, cellOf }: { types: string[]; cellOf: (type: string, f
         <details className="group/read">
           <summary className={cx(TEXT_ACTION, 'inline-flex min-h-6 cursor-pointer list-none items-center gap-1 max-sm:min-h-11 [&::-webkit-details-marker]:hidden')}>
             How to read the playbook
-            <ChevronDown className="h-4 w-4 shrink-0 group-open/read:rotate-180" aria-hidden />
+            <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open/read:rotate-180" aria-hidden />
           </summary>
           <ul className="mt-1 max-w-md list-disc space-y-1 pl-5 text-xs leading-relaxed text-muted marker:text-subtle">
             <li>Types keep menu order; nothing is ranked or added up across cells.</li>

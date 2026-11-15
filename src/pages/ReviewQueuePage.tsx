@@ -719,7 +719,7 @@ function ModeSwitch({
       {confirm && (
         // The confirm style of "Add next quarter" and "Reset demo data", which also change every user's screens. The question
         // names the group, and the sentence describes the confirm button.
-        <div role="group" aria-labelledby={`${id}-ask`} className="mt-3 border-l-3 border-caution bg-caution-tint px-4 py-3">
+        <div role="group" aria-labelledby={`${id}-ask`} className="mt-3 border-l-3 border-caution bg-caution-tint px-4 py-3 motion-drop">
           <p id={`${id}-ask`} className="text-sm font-semibold text-ink">{confirm.title}</p>
           <p id={`${id}-means`} className="mt-1 text-sm leading-relaxed text-ink">{confirm.text}</p>
           <div className="mt-3 flex flex-wrap gap-2">

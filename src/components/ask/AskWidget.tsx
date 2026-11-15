@@ -117,6 +117,8 @@ export const useAskWidget = () => useContext(PublicContext)
 
 interface Internal {
   shown: Shown
+  /** What the window draws: what shows, or, for the moment its close runs (D199), the view that just closed. */
+  drawn: Shown
   lastView: AskView
   roomy: boolean
   wide: boolean
@@ -454,15 +456,18 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
 
   // While the widget covers the page: the page cannot scroll behind it, and the system Back gesture or Escape closes it
   // where the browser offers a close watcher (Chromium), without adding a history entry.
+  // The lock holds while a covering view's close runs too (D199), so the page's scrollbar never returns under it mid-fade.
+  const closing = useLeaving(shown === 'closed')
+  const locked = covering || (closing && lastView.current !== 'compact')
   useLayoutEffect(() => {
-    if (!covering) return
+    if (!locked) return
     const root = document.documentElement
     const before = root.style.overflow
     root.style.overflow = 'hidden'
     return () => {
       root.style.overflow = before
     }
-  }, [covering])
+  }, [locked])
   useEffect(() => {
     const Watcher = (window as unknown as { CloseWatcher?: new () => { onclose: (() => void) | null; destroy(): void } }).CloseWatcher
     if (!covering || !Watcher) return
@@ -554,6 +559,7 @@ export function AskWidgetProvider({ enabled, children }: { enabled: boolean; chi
   )
   const internal: Internal = {
     shown,
+    drawn: closing ? lastView.current : shown,
     lastView: lastView.current,
     roomy,
     wide,
@@ -757,7 +763,7 @@ function Launcher() {
         dragged.current = false
         w.openFromLauncher()
       }}
-      className="no-print fixed z-20 flex size-15 cursor-pointer touch-none select-none items-center justify-center rounded-full border-2 border-transparent bg-brand-deep shadow-pop transition-[background-color,transform] duration-150 ease-standard [-webkit-touch-callout:none] ring-2 ring-canvas hover:bg-brand-deep-hover active:bg-brand-deep-active"
+      className="no-print fixed z-20 flex size-15 cursor-pointer touch-none select-none items-center justify-center rounded-full border-2 border-transparent bg-brand-deep shadow-pop transition-[background-color,transform,opacity] duration-150 ease-standard starting:opacity-0 [-webkit-touch-callout:none] ring-2 ring-canvas hover:bg-brand-deep-hover active:bg-brand-deep-active"
       style={{ [placement.side]: edge, bottom: launcherBottom(edge, placement.bottom) }}
     >
       <img src={FLAT_SYMBOL_SRC} alt="" width={1008} height={500} draggable={false} className="pointer-events-none block h-auto w-12" />
@@ -768,10 +774,50 @@ function Launcher() {
   )
 }
 
+/** How long the window's close runs (D199): --motion-fast in theme.css. */
+const LEAVE_MS = 150
+
+/**
+ * Whether the window is still running its close (D199): it stays drawn, inert, for LEAVE_MS after it closed, so the close
+ * shows in every browser (Firefox cannot animate `display`). Never with reduced motion, where it closes at once.
+ */
+function useLeaving(closed: boolean) {
+  const [leaving, setLeaving] = useState(false)
+  const [wasClosed, setWasClosed] = useState(closed)
+  // Decided in the render that closes it: a commit that hid it first would let the launcher's focus() compute it as
+  // display:none, and its close could then only start from @starting-style, which is where it ends.
+  if (closed !== wasClosed) {
+    setWasClosed(closed)
+    setLeaving(closed && window.matchMedia('(prefers-reduced-motion: no-preference)').matches)
+  }
+  useEffect(() => {
+    if (!leaving) return
+    const timer = window.setTimeout(() => setLeaving(false), LEAVE_MS)
+    return () => window.clearTimeout(timer)
+  }, [leaving])
+  return leaving
+}
+
 /** One window: compact (floating), expanded (covering the page) or full screen. Its nodes never change between views. */
 function Panel() {
   const w = useContext(InternalContext)!
-  const { shown } = w
+  const shown = w.drawn
+  const leaving = w.drawn !== w.shown
+  // A switch between open views (Expand, Collapse, a phone's full screen) fades the new one in from 40 %, opacity only, so
+  // nothing Ask measures moves (D199); none with reduced motion.
+  const was = useRef(shown)
+  const fade = useRef<Animation | undefined>(undefined)
+  useLayoutEffect(() => {
+    const from = was.current
+    was.current = shown
+    const el = w.dialogRef.current
+    if (!el || from === shown || from === 'closed' || shown === 'closed') return
+    if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches) fade.current = el.animate?.([{ opacity: 0.4 }, { opacity: 1 }], { duration: 150, easing: 'cubic-bezier(0, 0, 0, 1)' })
+  }, [shown, w.dialogRef])
+  // A close during that fade runs its own: the fade, a Web Animation, would otherwise hold the window bright.
+  useLayoutEffect(() => {
+    if (leaving) fade.current?.cancel()
+  }, [leaving])
   const compact = shown === 'compact'
   const covering = shown === 'expanded' || shown === 'full'
   const view = shown === 'closed' ? w.lastView : shown
@@ -780,12 +826,18 @@ function Panel() {
   // shorter, down to a floor, under which it stays as near the launcher as the header allows.
   const room = `(100dvh - var(--chrome-top, 90px) - ${GAP}px)`
   const height = `max(min(${WINDOW_MAX}px, calc(${room} - ${w.placement.bottom}px)), min(${WINDOW_MIN}px, calc(${room} - ${w.edge}px)))`
+  const bottom = `clamp(${w.edge}px, ${w.placement.bottom}px, calc(${room} - ${height}))`
+  const lift = `calc(${launcherBottom(w.edge, w.placement.bottom)} - ${bottom})`
+  const corner = `calc(100% - ${LAUNCHER}px)`
   const style = compact
     ? {
         [w.placement.side]: w.edge,
         width: `min(25rem, calc(100vw - ${2 * w.edge}px))`,
         height,
-        bottom: `clamp(${w.edge}px, ${w.placement.bottom}px, calc(${room} - ${height}))`,
+        bottom,
+        // Where it grows from and closes to (D199, global.css): the launcher's disc on its side, lifted by however far the
+        // window's bottom sits under the launcher's when the window is clamped below the header.
+        '--ask-from': w.placement.side === 'right' ? `inset(calc(${corner} - ${lift}) 0 ${lift} ${corner} round ${LAUNCHER / 2}px)` : `inset(calc(${corner} - ${lift}) ${corner} ${lift} 0 round ${LAUNCHER / 2}px)`,
       }
     : shown === 'full' && w.fullBox
       ? { top: w.fullBox.top, height: w.fullBox.height, bottom: 'auto' }
@@ -798,6 +850,7 @@ function Panel() {
       aria-describedby="ask-lede"
       tabIndex={-1}
       hidden={shown === 'closed'}
+      inert={leaving}
       onFocus={() => w.noteInside(true)}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) w.noteInside(false)
@@ -812,10 +865,13 @@ function Panel() {
         // and the floating window's lift.
         // Clipped, not hidden: never a scroll container, so no focus scroll can slide the bar out of view (D193).
         compact ? 'no-print z-20 overflow-clip rounded-md border border-line shadow-float' : 'inset-0 z-40 print:static print:inset-auto print:z-auto print:block',
+        // Opening and closing (D199, global.css): the small window grows from its launcher, a covering view fades in.
+        compact ? 'ask-grow' : 'motion-fade',
+        leaving && 'ask-leave',
       )}
       style={style}
     >
-      <ToastScope forward={shown === 'closed'}>
+      <ToastScope forward={w.shown === 'closed'}>
         {(outlet) => (
           <>
             {covering && <Strip />}
@@ -910,9 +966,10 @@ const iconButton = (navy: boolean) =>
  */
 function Bar({ outlet }: { outlet: ReactNode }) {
   const w = useContext(InternalContext)!
-  const covering = w.shown === 'expanded' || w.shown === 'full'
-  const expanded = w.shown === 'expanded'
-  const navy = w.shown !== 'closed' && isChat(w.shown, w.phone)
+  // Drawn as the view that shows, or the one whose close is running (D199), so the bar keeps its look as it goes.
+  const covering = w.drawn === 'expanded' || w.drawn === 'full'
+  const expanded = w.drawn === 'expanded'
+  const navy = w.drawn !== 'closed' && isChat(w.drawn, w.phone)
   return (
     <div className={cx('relative z-10 shrink-0 border-b', navy ? 'border-brand-deep bg-brand-deep' : 'border-line bg-canvas', covering && 'shadow-pop')}>
       <div className={cx('flex items-center gap-1', covering ? 'mx-auto h-14 w-full max-w-page px-6 @min-[40rem]/ask:h-13 @min-[80rem]/ask:px-0' : 'h-13 pl-4 pr-2')}>
@@ -984,11 +1041,11 @@ function MoveMenu() {
         if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false)
       }}
     >
-      <button ref={button} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Move" title="Move" className={iconButton(w.shown !== 'closed' && isChat(w.shown, w.phone))}>
+      <button ref={button} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Move" title="Move" className={iconButton(w.drawn !== 'closed' && isChat(w.drawn, w.phone))}>
         <Move className="size-4.5" aria-hidden />
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-20 mt-1 w-56 rounded-sm border border-line bg-canvas p-1 shadow-pop">
+        <div className="absolute right-0 top-full z-20 mt-1 w-56 rounded-sm border border-line bg-canvas p-1 shadow-pop motion-drop">
           <button type="button" className={item} onClick={() => act({ side: side === 'right' ? 'left' : 'right', bottom })}>
             {side === 'right' ? <ArrowLeftToLine className="size-4 shrink-0 text-muted" aria-hidden /> : <ArrowRightToLine className="size-4 shrink-0 text-muted" aria-hidden />}
             {side === 'right' ? 'Move to the left' : 'Move to the right'}

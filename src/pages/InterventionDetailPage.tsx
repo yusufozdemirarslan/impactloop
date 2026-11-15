@@ -663,7 +663,7 @@ function CorrectForm({ iv: latest, start, onDone, onCancel }: { iv: ShownInterve
   }
 
   return (
-    <Card className="mb-8 p-5 sm:p-6">
+    <Card className="mb-8 p-5 motion-drop sm:p-6">
       <form onSubmit={submit} noValidate>
         <h2 className="font-serif text-xl font-semibold leading-tight text-ink">Correct this intervention</h2>
         <p className="mt-1 text-sm text-ink-soft">Fix details logged by mistake. Earlier values stay in the change history.</p>
@@ -786,7 +786,7 @@ function StopForm({ iv, date: read, onDone, onCancel }: { iv: ShownIntervention;
   }
 
   return (
-    <Card className="mb-8 p-5 sm:p-6">
+    <Card className="mb-8 p-5 motion-drop sm:p-6">
       <form onSubmit={submit} noValidate>
         <h2 className="font-serif text-xl font-semibold leading-tight text-ink">Stop this intervention</h2>
         <p className="mt-1 max-w-2xl text-sm text-ink-soft">
@@ -871,7 +871,7 @@ function UndoStop({ iv, team, note, onDone }: { iv: ShownIntervention; team: str
         e.preventDefault()
         setAsking(false)
       }}
-      className="border-l-3 border-caution bg-caution-tint px-4 py-3"
+      className="border-l-3 border-caution bg-caution-tint px-4 py-3 motion-drop"
     >
       <p id={`${id}-question`} className="break-words text-sm font-semibold text-ink">
         Undo the stop on <span translate="no">{iv.id}</span>, {what}?

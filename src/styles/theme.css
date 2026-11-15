@@ -131,9 +131,15 @@
   --shadow-edge-l: inset 1px 0 0 0 var(--color-line);
   --shadow-edge-r: inset -1px 0 0 0 var(--color-line);
 
-  /* Motion: short, and only to show a change (reduced motion turns it off, global.css). */
+  /* Motion: short, and only to show a change or where something came from (D199); reduced motion turns it off (base.css,
+     global.css). Material 3's standard curves; durations in IBM Carbon's productive range, an exit about 60 % of its entry. */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
   --default-transition-timing-function: var(--ease-standard);
+  --motion-fast: 150ms;
+  --motion-base: 180ms;
+  --motion-panel: 240ms;
 
   /* Layout */
   --container-page: 1232px;

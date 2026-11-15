@@ -142,7 +142,7 @@ export function Briefing({
           {d.results.length > LIMIT && (
             <Button variant="ghost" size="sm" className="-mt-2 max-sm:h-11" onClick={() => onShowAll(!showAll)} aria-expanded={showAll}>
               {showAll ? 'Show fewer' : `Show ${d.results.length - LIMIT} more`}
-              <ChevronDown className={showAll ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
+              <ChevronDown className={showAll ? 'h-4 w-4 rotate-180 transition-transform' : 'h-4 w-4 transition-transform'} aria-hidden />
             </Button>
           )}
           {/* E4: what moved since the result just before the add, in team-name order with no counts (the card's guardrail); folded. */}

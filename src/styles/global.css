@@ -17,6 +17,72 @@
   }
 }
 
+/* Motion (D199): brief, and only to show that something opened, where it came from or that the screen changed. Opacity,
+   clip-path and short translations only, so nothing reflows and Ask's own measurements (getBoundingClientRect) read the
+   settled layout; transforms that would shift a measured box are left out. All of it waits for prefers-reduced-motion:
+   no-preference: with reduced motion the app shows each state at once (base.css), and the parity, design-review and
+   end-to-end runs, which ask for reduced motion, see settled pages. Entries use @starting-style (Baseline 2024), which
+   older browsers skip: they show the end state at once. App only: the landing page imports base.css, not this file. */
+@media (prefers-reduced-motion: no-preference) {
+  /* A screen as it opens (each page is a new child of main): a fade, no movement. */
+  #main > *,
+  .motion-fade {
+    transition: opacity var(--motion-base) var(--ease-enter);
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  /* A menu, popover or panel opened in place: 4 px down from its trigger as it fades in (Atlassian's menus: 150 ms). */
+  .motion-drop {
+    transition:
+      opacity var(--motion-fast) var(--ease-enter),
+      translate var(--motion-fast) var(--ease-enter);
+    @starting-style {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+  /* A toast rises 8 px into place at the foot of the screen. */
+  .motion-rise {
+    transition:
+      opacity var(--motion-panel) var(--ease-enter),
+      translate var(--motion-panel) var(--ease-enter);
+    @starting-style {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
+  /* The command bar's backdrop fades with it. */
+  dialog.motion-drop::backdrop {
+    transition: opacity var(--motion-fast) var(--ease-enter);
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  /* Loopy's small window grows out of its launcher: from the 60 px disc in its corner (--ask-from, AskWidget.tsx) to the
+     whole window, which then clips nothing (the -3rem keeps its shadow). Closing runs it back, faster, while the window
+     is inert (ask-leave), and the launcher fades in where it closes. */
+  .ask-grow {
+    clip-path: inset(-3rem);
+    transition:
+      opacity var(--motion-base) var(--ease-enter),
+      clip-path var(--motion-panel) var(--ease-enter);
+    @starting-style {
+      opacity: 0;
+      clip-path: var(--ask-from);
+    }
+  }
+  .ask-leave {
+    opacity: 0;
+    pointer-events: none;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-exit);
+  }
+  .ask-grow.ask-leave {
+    clip-path: var(--ask-from);
+  }
+}
+
 @media print {
   /* Every text size and space in the app is in rem, so a smaller root scales them together: body text prints at 9 pt and
      the smallest captions at 6.75 pt. The leadership summary takes two pages at this size; type small enough to fit it on

@@ -27,7 +27,7 @@ export function ToastCard({ message, tone, onDismiss, onHold, edged = false }: {
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) onHold(false)
       }}
-      className={cx('pointer-events-auto flex max-w-lg items-start gap-3 rounded-md bg-utility px-4 py-3 text-sm text-on-dark shadow-pop', edged && 'ring-2 ring-canvas')}
+      className={cx('pointer-events-auto flex max-w-lg items-start gap-3 rounded-md bg-utility px-4 py-3 text-sm text-on-dark shadow-pop', edged ? 'motion-drop ring-2 ring-canvas' : 'motion-rise')}
     >
       {tone === 'error' ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-tint" aria-hidden /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent-on-dark" aria-hidden />}
       <p className="min-w-0 break-words">{message}</p>

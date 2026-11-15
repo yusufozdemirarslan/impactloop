@@ -320,7 +320,7 @@ function ItemsCard({ r, focusIv }: { r: TeamResultsDto; focusIv?: ShownIntervent
           <details className="group">
             <summary className={cx(TEXT_ACTION, 'inline-flex min-h-6 cursor-pointer list-none items-center gap-1 max-sm:min-h-11 [&::-webkit-details-marker]:hidden')}>
               How verdicts compare
-              <ChevronDown className="h-4 w-4 shrink-0 group-open:rotate-180" aria-hidden />
+              <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
             </summary>
             <p className="mt-1">Verdicts compare each after quarter with the same season&rsquo;s baseline quarter, and at Tier 3 with similar teams.</p>
           </details>

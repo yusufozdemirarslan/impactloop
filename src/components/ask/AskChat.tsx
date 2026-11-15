@@ -1016,7 +1016,7 @@ export function AskChat({
             <details className="group/can mt-1">
               <summary className={cx(TEXT_ACTION, 'inline-flex min-h-8 cursor-pointer list-none items-center gap-1 max-sm:min-h-11 [&::-webkit-details-marker]:hidden')}>
                 What I can do
-                <ChevronDown className="h-4 w-4 shrink-0 group-open/can:rotate-180" aria-hidden />
+                <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open/can:rotate-180" aria-hidden />
               </summary>
               <p className="mt-1 max-w-xl text-pretty text-sm leading-normal text-ink-soft">
                 I can tell you whether a meaningful improvement followed an intervention, how complete it was,{' '}
@@ -1360,7 +1360,7 @@ function Conversations({
           {all.length > CONVERSATION_LIMIT && (
             <Button variant="ghost" size="sm" className="mt-1 max-sm:h-11" onClick={() => onShowAll(!showAll)} aria-expanded={showAll}>
               {showAll ? 'Show fewer' : `Show ${all.length - CONVERSATION_LIMIT} more`}
-              <ChevronDown className={showAll ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
+              <ChevronDown className={showAll ? 'h-4 w-4 rotate-180 transition-transform' : 'h-4 w-4 transition-transform'} aria-hidden />
             </Button>
           )}
         </>
@@ -1386,7 +1386,7 @@ function DeleteConfirmation({ chat, busy, deletion }: { chat: boolean; busy: boo
         e.preventDefault()
         deletion.cancel()
       }}
-      className={cx('min-w-0 flex-1 border-l-3 border-caution bg-caution-tint', chat ? 'p-3' : 'px-5 py-4')}
+      className={cx('min-w-0 flex-1 border-l-3 border-caution bg-caution-tint motion-drop', chat ? 'p-3' : 'px-5 py-4')}
     >
       <p id={`${id}-question`} className="text-sm font-semibold text-ink">
         Delete this conversation?
@@ -1516,7 +1516,7 @@ function Agenda({
                 onClick={() => onOpen(!open)}
               >
                 {open ? 'Hide' : 'Show'}
-                <ChevronDown className={open ? 'h-4 w-4 shrink-0 rotate-180' : 'h-4 w-4 shrink-0'} aria-hidden />
+                <ChevronDown className={open ? 'h-4 w-4 shrink-0 rotate-180 transition-transform' : 'h-4 w-4 shrink-0 transition-transform'} aria-hidden />
               </button>
             </div>
             <div id={`${id}-body`} hidden={!open} className={cx('space-y-4', chat && 'pt-3')}>
@@ -1538,7 +1538,7 @@ function Agenda({
                   {d.attention.length > AGENDA_LIMIT && (
                     <Button variant="ghost" size="sm" className="mt-1 max-sm:h-11" onClick={() => onShowAll(!showAll)} aria-expanded={showAll}>
                       {showAll ? 'Show fewer' : `Show ${d.attention.length - AGENDA_LIMIT} more`}
-                      <ChevronDown className={showAll ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
+                      <ChevronDown className={showAll ? 'h-4 w-4 rotate-180 transition-transform' : 'h-4 w-4 transition-transform'} aria-hidden />
                     </Button>
                   )}
                 </div>
@@ -1595,7 +1595,7 @@ function Agenda({
                     {closes!.items.length > AGENDA_LIMIT && (
                       <Button variant="ghost" size="sm" className="mt-1 max-sm:h-11" onClick={() => onShowAllCloses(!showAllCloses)} aria-expanded={showAllCloses}>
                         {showAllCloses ? 'Show fewer' : `Show ${closes!.items.length - AGENDA_LIMIT} more`}
-                        <ChevronDown className={showAllCloses ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
+                        <ChevronDown className={showAllCloses ? 'h-4 w-4 rotate-180 transition-transform' : 'h-4 w-4 transition-transform'} aria-hidden />
                       </Button>
                     )}
                     {closes!.notes.map((n) => (

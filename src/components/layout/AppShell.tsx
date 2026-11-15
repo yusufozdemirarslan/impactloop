@@ -271,7 +271,7 @@ function Notices() {
         {unread > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-2xs font-bold text-on-dark">{unread}</span>}
       </button>
       {open && (
-        <div className="absolute inset-x-6 top-full z-40 mt-2 rounded-sm border border-line bg-canvas shadow-pop sm:inset-x-auto sm:right-0 sm:w-80">
+        <div className="absolute inset-x-6 top-full z-40 mt-2 rounded-sm border border-line bg-canvas motion-drop shadow-pop sm:inset-x-auto sm:right-0 sm:w-80">
           <p className="border-b border-line px-4 py-3 text-sm font-semibold text-ink">Notices</p>
           {data && data.notifications.length > 0 ? (
             <ul className="max-h-80 divide-y divide-line overflow-y-auto overscroll-contain">
@@ -333,7 +333,7 @@ function UserMenu({ compact }: { compact: boolean }) {
       </button>
       {/* From 640 px the panel hangs from this 40 px trigger, 2 px lower than the 36 px bell, so 6 px opens it on Notices' line. */}
       {open && (
-        <div className="absolute inset-x-6 top-full z-40 mt-2 rounded-sm border border-line bg-canvas p-4 shadow-pop sm:inset-x-auto sm:right-0 sm:mt-1.5 sm:w-72">
+        <div className="absolute inset-x-6 top-full z-40 mt-2 rounded-sm border border-line bg-canvas p-4 motion-drop shadow-pop sm:inset-x-auto sm:right-0 sm:mt-1.5 sm:w-72">
           <p className="text-sm font-semibold text-ink">{user.name}</p>
           <p className="text-sm text-muted">{user.roleLabel}</p>
           {/* A hairline sets the account's facts apart from its actions. */}

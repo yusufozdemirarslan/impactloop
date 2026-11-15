@@ -490,7 +490,7 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
         </div>
         {/* The question names each confirmation, and the sentence describes its confirm button, as on "Other" entries. */}
         {confirmAdd && d.next && (
-          <div role="group" aria-labelledby={`${id}-add`} className="mt-5 border-l-3 border-caution bg-caution-tint px-5 py-4">
+          <div role="group" aria-labelledby={`${id}-add`} className="mt-5 border-l-3 border-caution bg-caution-tint px-5 py-4 motion-drop">
             <p id={`${id}-add`} className="text-sm font-semibold text-ink">
               Add {d.next.label}?
             </p>
@@ -508,7 +508,7 @@ function QuarterlyData({ d, reload }: { d: AdminDataDto; reload: () => void }) {
           </div>
         )}
         {confirmReset && (
-          <div role="group" aria-labelledby={`${id}-reset`} className="mt-5 border-l-3 border-caution bg-caution-tint px-5 py-4">
+          <div role="group" aria-labelledby={`${id}-reset`} className="mt-5 border-l-3 border-caution bg-caution-tint px-5 py-4 motion-drop">
             <p id={`${id}-reset`} className="text-sm font-semibold text-ink">
               Reset to the original data?
             </p>

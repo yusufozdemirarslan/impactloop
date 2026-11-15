@@ -183,7 +183,7 @@ function NeedsAttention({ notices }: { notices: Notice[] }) {
         <div className="border-t border-line px-3 py-2">
           <Button variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
             {showAll ? 'Show fewer' : `Show ${sorted.length - NOTICE_LIMIT} more`}
-            <ChevronDown className={showAll ? 'h-4 w-4 rotate-180' : 'h-4 w-4'} aria-hidden />
+            <ChevronDown className={showAll ? 'h-4 w-4 rotate-180 transition-transform' : 'h-4 w-4 transition-transform'} aria-hidden />
           </Button>
         </div>
       )}
@@ -327,7 +327,7 @@ function TeamTable({ d }: { d: TeamDashboardDto }) {
           <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-2xs font-medium uppercase tracking-kicker text-brand-strong max-sm:absolute max-sm:right-6 max-sm:top-4">
             <span className="group-open:hidden">Show</span>
             <span className="hidden group-open:inline">Hide</span>
-            <ChevronDown className="h-4 w-4 group-open:rotate-180" aria-hidden />
+            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
           </span>
         </summary>
         {rows.length === 0 ? (

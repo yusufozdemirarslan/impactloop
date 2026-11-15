@@ -1045,7 +1045,7 @@ function LoggedPanel({ logged, teams, onAnother, titleRef }: { logged: Logged; t
             e.preventDefault()
             keep()
           }}
-          className="mt-6 border-l-3 border-caution bg-caution-tint px-5 py-4"
+          className="mt-6 border-l-3 border-caution bg-caution-tint px-5 py-4 motion-drop"
         >
           <p id={`${id}-question`} className="break-words text-sm font-semibold text-ink">
             {ids.length === 1 ? `Remove ${ids[0]}, ${typeLabel} on ${teamName(rows[0].teamId)}?` : `Remove ${joinWords(ids)}, ${typeLabel} on ${joinWords(rows.map((c) => teamName(c.teamId)))}?`}

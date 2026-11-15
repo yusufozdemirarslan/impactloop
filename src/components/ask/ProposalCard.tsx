@@ -589,7 +589,7 @@ export function ProposalCard({
             e.preventDefault()
             ask(false)
           }}
-          className="mt-3 border-l-3 border-caution bg-caution-tint px-4 py-3"
+          className="mt-3 border-l-3 border-caution bg-caution-tint px-4 py-3 motion-drop"
         >
           <p id={`${id}-remove`} className="break-words text-sm font-semibold text-ink">
             Remove {joinWords(removing)}, {title}?

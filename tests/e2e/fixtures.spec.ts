@@ -10,10 +10,13 @@ test('a response that lands between a press and its release reaches the page aft
     await route.fulfill({ json: { ok: true } })
   })
   // A button whose place moves once the response is in, as Your conversations moves when Loopy's agenda arrives above it.
+  // Built as nodes, not an HTML string: the production policy enforces Trusted Types (D197).
   await page.evaluate(() => {
-    document.body.insertAdjacentHTML('afterbegin', '<div id="above"></div><button id="target">Target</button>')
-    document.getElementById('target')!.addEventListener('click', () => ((window as unknown as { clicked: boolean }).clicked = true))
-    void fetch('/api/health').then(() => (document.getElementById('above')!.style.height = '300px'))
+    const above = Object.assign(document.createElement('div'), { id: 'above' })
+    const target = Object.assign(document.createElement('button'), { id: 'target', textContent: 'Target' })
+    document.body.prepend(above, target)
+    target.addEventListener('click', () => ((window as unknown as { clicked: boolean }).clicked = true))
+    void fetch('/api/health').then(() => (above.style.height = '300px'))
   })
   const box = (await page.locator('#target').boundingBox())!
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)

@@ -39,13 +39,23 @@ const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 const RELOAD_HERE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0"><title>Opening ImpactLoop</title></head><body><p>Opening ImpactLoop…</p></body></html>'
 
 /**
- * helmet's headers. The production build keeps helmet's default content security policy, but asks browsers to upgrade
+ * helmet's headers. The production build starts from helmet's default content security policy, but asks browsers to upgrade
  * requests to HTTPS only when the app is served over HTTPS (`https`, as for secure cookies). Over plain HTTP, a local
  * run or a phone on the local network, that directive makes Safari and other WebKit browsers request every script and
- * style sheet over HTTPS, which the server does not answer, so the page stays blank.
+ * style sheet over HTTPS, which the server does not answer, so the page stays blank. The policy allows no <base> and no
+ * framing at all, not even by the app's own pages (security guide 1.4, 3.2; D197), with X-Frame-Options: DENY for
+ * browsers that lack frame-ancestors.
  */
 export function securityHeaders(mode: Mode, https: boolean): HelmetOptions {
-  return { contentSecurityPolicy: mode === 'prod' ? { directives: { upgradeInsecureRequests: https ? [] : null } } : false, crossOriginEmbedderPolicy: false }
+  const directives = {
+    upgradeInsecureRequests: https ? [] : null,
+    baseUri: ["'none'"],
+    frameAncestors: ["'none'"],
+    // Trusted Types (security guide 3.3): no string may reach innerHTML, eval or a script URL; React renders text.
+    // Browsers without Trusted Types ignore the directive.
+    requireTrustedTypesFor: ["'script'"],
+  }
+  return { contentSecurityPolicy: mode === 'prod' ? { directives } : false, crossOriginEmbedderPolicy: false, xFrameOptions: { action: 'deny' } }
 }
 
 /**
@@ -119,6 +129,11 @@ export async function createApp(opts: AppOptions) {
   // visitor's address for the sign-in limits. Elsewhere nothing is trusted, so a client cannot pick its own address.
   if (process.env.VERCEL) app.set('trust proxy', 1)
   app.use(helmet(securityHeaders(mode, https)))
+  // The app uses no camera, microphone or location, so they stay off (Permissions-Policy; security and privacy guides, D197).
+  app.use((_req, res, next) => {
+    res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+    next()
+  })
   // API responses hold team results, accounts and summaries, so the browser keeps no copy of any, as of pages (D105):
   // errors and the summary download too (api-7).
   app.use('/api', (_req, res, next) => {
@@ -221,7 +236,9 @@ export async function createApp(opts: AppOptions) {
       if (path.startsWith('/api')) return next()
       const user = req.user
       // The public landing page, for everyone; its header offers Sign in, or Open app to a signed-in visitor.
-      if (path === '/') return void res.status(200).set('Cache-Control', 'no-store').type('html').send(fillLanding(await landing(), landingValues(req)))
+      // Nothing on it is private, so Back and Forward may restore it (the back-forward cache), while any other visit asks
+      // the server again, whose answer follows the session (Sign in or Open app); private keeps shared caches out (D197).
+      if (path === '/') return void res.status(200).set('Cache-Control', 'private, no-cache').type('html').send(fillLanding(await landing(), landingValues(req)))
       if (path === '/login') return user?.noticeAccepted ? void res.redirect(302, ROLE_HOME[user.role]) : page(res, req.originalUrl)
       // J2: a link from another site (an email, a calendar) comes without the session cookie, which is SameSite=Strict. The
       // page asks for its own address once more from here, which sends the cookie: a signed-in visitor goes straight on,

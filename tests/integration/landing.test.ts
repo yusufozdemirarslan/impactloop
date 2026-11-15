@@ -1,4 +1,4 @@
-// The public landing page at / (server/landing.ts): open to everyone, sent no-store and without starting a session, with
+// The public landing page at / (server/landing.ts): open to everyone, sent private, no-cache and without starting a session, with
 // the header's Sign in for a visitor and Open app, to the role's own first screen, for anyone signed in. Home moved to
 // /app and keeps the page guard it had at /.
 import { existsSync } from 'node:fs'
@@ -25,11 +25,11 @@ async function accountLink(c: Client) {
 }
 
 describe('the landing page', () => {
-  it('is public, sent no-store, and starts no session for a visitor', async () => {
+  it('is public, sent private no-cache, and starts no session for a visitor', async () => {
     const r = await app.client().get('/')
     expect(r.status).toBe(200)
     expect(r.headers.get('content-type')).toMatch(/^text\/html/)
-    expect(r.headers.get('cache-control')).toBe('no-store')
+    expect(r.headers.get('cache-control')).toBe('private, no-cache')
     expect(r.headers.getSetCookie()).toEqual([])
     expect(r.text).toContain('<h1 id="hero-title"')
     expect(r.text).not.toMatch(/\{\{\w+\}\}/)

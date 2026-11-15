@@ -54,6 +54,8 @@ test('the approved leadership summary prints on two Letter or A4 pages, from the
 
   // The downloaded copy, as GET /api/summaries/:id/download sends it: one file, its fonts embedded.
   const { renderSummaryHtml } = await import('../../server/routes/summaries')
+  // The downloaded file opens with none of the app's headers; setContent's document.write would meet the app page's Trusted Types.
+  await page.goto('about:blank')
   await page.setContent(renderSummaryHtml(summary))
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   for (const format of FORMATS) expect(pageCount(await page.pdf({ format })), `the download on ${format}`).toBeLessThanOrEqual(2)

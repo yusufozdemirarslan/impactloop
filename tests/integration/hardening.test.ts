@@ -236,8 +236,8 @@ describe('corrections and entries (code review)', () => {
 })
 
 describe('security headers (WebKit check, ENG-14)', () => {
-  /** The content security policy a server with these headers sends; a bare app, so no production build is needed. */
-  async function policy(mode: Mode, https: boolean) {
+  /** The headers a server with these settings sends; a bare app, so no production build is needed. */
+  async function headers(mode: Mode, https: boolean) {
     const server = express()
       .use(helmet(securityHeaders(mode, https)))
       .get('/', (_req, res) => void res.send('ok'))
@@ -245,7 +245,7 @@ describe('security headers (WebKit check, ENG-14)', () => {
     await once(server, 'listening')
     try {
       const r = await fetch(`http://localhost:${(server.address() as AddressInfo).port}/`)
-      return r.headers.get('content-security-policy')
+      return r.headers
     } finally {
       server.close()
     }
@@ -253,12 +253,27 @@ describe('security headers (WebKit check, ENG-14)', () => {
 
   it('keeps helmet’s policy for the production build, and asks for HTTPS upgrades only when the app is served over HTTPS', async () => {
     // Over plain HTTP the upgrade made Safari and WebKit request every script over HTTPS and show a blank page.
-    const plain = await policy('prod', false)
+    const plain = (await headers('prod', false)).get('content-security-policy')
     expect(plain).toContain("default-src 'self'")
     expect(plain).toContain("script-src 'self'")
     expect(plain).not.toContain('upgrade-insecure-requests')
-    expect(await policy('prod', true)).toContain('upgrade-insecure-requests')
-    expect(await policy('dev', false)).toBeNull()
+    expect((await headers('prod', true)).get('content-security-policy')).toContain('upgrade-insecure-requests')
+    expect((await headers('dev', false)).get('content-security-policy')).toBeNull()
+  })
+
+  it('allows no <base> and no framing, not even by its own pages (security guide 1.4, 3.2)', async () => {
+    const h = await headers('prod', true)
+    expect(h.get('content-security-policy')).toContain("base-uri 'none'")
+    expect(h.get('content-security-policy')).toContain("frame-ancestors 'none'")
+    expect(h.get('x-frame-options')).toBe('DENY')
+  })
+
+  it('enforces Trusted Types (security guide 3.3)', async () => {
+    expect((await headers('prod', true)).get('content-security-policy')).toContain("require-trusted-types-for 'script'")
+  })
+
+  it('turns off the camera, microphone and location on every response', async () => {
+    expect((await app.client().get('/api/health')).headers.get('permissions-policy')).toBe('camera=(), microphone=(), geolocation=()')
   })
 })
 

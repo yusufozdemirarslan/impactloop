@@ -43,7 +43,8 @@ let logged: string[] = []
 
 test.beforeEach(async ({ page }) => {
   logged = []
-  // Every save in this spec answers with the new entries' ids, from a card or from the Log page.
+  // Every save in this spec answers with the new entries' ids, from a card or from the Log page. The body is read after
+  // the page may already show the result, so the tests poll this list.
   page.on('response', async (r) => {
     const path = new URL(r.url()).pathname
     if (r.request().method() !== 'POST' || r.status() >= 300 || !(path.endsWith('/confirm') || path === '/api/interventions')) return
@@ -220,7 +221,7 @@ test('Save logs it; the receipt opens the entry, Remove this log takes it back, 
   const receipt = card.getByText('Intervention logged: Workload rebalancing for Team G.', { exact: true })
   await expect(receipt).toBeVisible()
   await expect(receipt.locator('xpath=ancestor-or-self::p[1]')).toBeFocused()
-  expect(logged).toHaveLength(1)
+  await expect.poll(() => logged.length).toBe(1)
   const [id] = logged
   await expect(card.getByText(/^Earliest verdict date: /)).toBeVisible()
   await expect(card.getByRole('link', { name: `Open ${id}`, exact: true })).toHaveAttribute('href', `/interventions/${id}`)
@@ -343,7 +344,7 @@ test('Same for another team makes a card for a team chosen from a list built by 
   await expect(second.locator('dt:text-is("Start date") + dd')).toHaveText(formatLongDate(today))
   await second.getByRole('button', { name: 'Save: Workload rebalancing for Team C', exact: true }).click()
   await expect(second.getByText('Intervention logged: Workload rebalancing for Team C.', { exact: true })).toBeVisible()
-  expect(logged).toHaveLength(2)
+  await expect.poll(() => logged.length).toBe(2)
   expect(sent).toEqual([SENTENCE])
   expect(model).toEqual([])
 })
@@ -481,7 +482,7 @@ test('the Log page offers Remove this log after a save, with its own confirmatio
   await page.getByLabel('Start date').fill(addDays(today, 3))
   await page.getByRole('button', { name: 'Save intervention' }).click()
   await expect(page.getByRole('heading', { name: 'Intervention logged' })).toBeVisible()
-  expect(logged).toHaveLength(1)
+  await expect.poll(() => logged.length).toBe(1)
   const [id] = logged
 
   const remove = page.getByRole('button', { name: 'Remove this log', exact: true })
@@ -722,13 +723,13 @@ test.describe('requests read by fixed rules', () => {
     await axeAtBothSizes(page)
     await recognition.getByRole('button', { name: 'Save: Recognition routine for Team C', exact: true }).click()
     await expect(recognition.getByText('Intervention logged: Recognition routine for Team C.', { exact: true })).toBeVisible()
-    expect(logged).toHaveLength(2)
+    await expect.poll(() => logged.length).toBe(2)
     // The other card still waits for its own Save or Cancel.
     await expect(workload.getByRole('button', { name: 'Save: Workload rebalancing for Team C', exact: true })).toBeVisible()
     await axeAtBothSizes(page)
     await workload.getByRole('button', { name: 'Cancel: Workload rebalancing for Team C', exact: true }).click()
     await expect(workload.getByText('Cancelled. Nothing changed.', { exact: true })).toBeVisible()
-    expect(logged).toHaveLength(2)
+    await expect.poll(() => logged.length).toBe(2)
   })
 })
 
@@ -816,7 +817,7 @@ test.describe('Loopy fills the Log form beside it', () => {
     await page.getByRole('button', { name: 'Save intervention', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Intervention logged', exact: true })).toBeVisible()
     expect(writes).toEqual(['/api/interventions'])
-    expect(logged).toHaveLength(1)
+    await expect.poll(() => logged.length).toBe(1)
     await expect(cardOf(page).getByRole('button', { name: /^Put these in the form/ })).toHaveCount(0)
   })
 

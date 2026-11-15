@@ -88,6 +88,8 @@ test('the launcher sits at the bottom right of every screen of the roles that as
     await page.goto(path)
     await expect(launcher(page), path).toBeVisible()
     await expect(nav(page, 'Ask'), path).toHaveCount(0)
+    // The screen's own code loads on its first visit (D197): its title shows once it has.
+    await expect(page.locator('main h1'), path).toBeVisible()
     await fontsLoaded(page)
   }
   // A 60 px disc 24 px in from the corner, which says it opens a dialog.

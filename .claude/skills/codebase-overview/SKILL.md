@@ -29,7 +29,7 @@ Five roles (`hrbp`, `manager`, `leader`, `reviewer`, `admin`) on one seeded demo
 - `server/app.ts` `createApp()`: helmet, `/api/health`, JSON body (64 kb, NUL removed), database sessions, Passport, same-origin JSON guard, the `/api` routers, then the page guard (sign-in, notice, role and scope checked before the app shell is sent).
 - `server/vercel.ts`: the Vercel function (the same app in `prod` mode); `scripts/vercel-build.ts` bundles it with `data/` (Build Output API, `maxDuration` 300).
 - `src/main.tsx` (`createBrowserRouter`) → `src/App.tsx` → `src/pages/*Page.tsx`; `src/lib/api.ts` is the one fetch wrapper (401 → `/login`, 428 → `/welcome`, 403 listeners, Back/Forward response memory).
-- Ask UI: `src/components/ask/AskWidget.tsx` (floating widget, D165) and `AskChat.tsx`; shell in `src/components/layout/`, UI kit in `src/components/ui/`, charts in `src/components/charts/charts.tsx`.
+- Ask UI: `src/components/ask/AskWidget.tsx` (floating widget, D165) and `AskChat.tsx`; shell in `src/components/layout/`, UI kit in `src/components/ui/`, charts in `src/components/charts/charts.tsx` (the Recharts drawings load on their own from `drawings.tsx`, colors in `paint.ts`, D197).
 - Landing: `landing.html` + `src/landing/landing.css`, filled per request by `server/landing.ts` `fillLanding()` (HTML-escaped `{{name}}` values).
 - Scripts: `verify.ts` (npm test), `local-db.ts`, `reset-db.ts`, `seed.ts`, `generate-data.ts`, `verify-data.ts`, `lint-content.ts`, `eval.ts`, `llm-smoke.ts`, `e2e-prep.ts`, `screen-changes.ts`, `vercel-build.ts`.
 

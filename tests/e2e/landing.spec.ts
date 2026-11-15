@@ -393,6 +393,8 @@ test.describe('the price in the app', () => {
     await page.goto('/')
     await account(page).click()
     await signIn(page, 'jordan')
+    // Off the app first, as layout.spec.ts does: Home's own requests must not meet the role switch below.
+    await page.goto('about:blank')
     expect((await page.request.post('/api/auth/role', { data: { role: 'admin' } })).status()).toBe(200)
     await page.goto('/admin')
     // Seats: active accounts that can act as a people manager (a manager, or the account that holds every role).

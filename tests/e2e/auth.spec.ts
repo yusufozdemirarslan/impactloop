@@ -86,7 +86,7 @@ test('Back after Sign out goes to sign in, and signing in again returns to that 
 })
 
 test('an app page that opens once the session has ended goes to sign in instead of loading for ever (E2E-03)', async ({ page }) => {
-  allowed.statuses.add('401 /api/auth/me')
+  allowed.statuses.add('401 /api/auth/me').add('401 /api/meta')
   await signIn(page, 'jordan')
   // The app's page as a browser could still hold it from before Sign out; the server itself no longer sends it then.
   const kept = await (await page.request.get('/teams/C')).text()

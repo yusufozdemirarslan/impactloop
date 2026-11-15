@@ -1,29 +1,53 @@
-import { useEffect, type ReactNode } from 'react'
-import { Route, Routes, ScrollRestoration } from 'react-router'
+import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react'
+import { matchPath, Route, Routes, ScrollRestoration, useLocation } from 'react-router'
 import { HOME_PATH } from '../shared/access'
 import { AuthProvider } from './components/layout/AuthContext'
 import { AppShell } from './components/layout/AppShell'
 import { RoleGate } from './components/layout/RoleGate'
+import { Container } from './components/ui/primitives'
+import { Loadable, LoadingState } from './components/ui/states'
 import { ToastProvider } from './components/ui/Toast'
 import { UnsavedChangesProvider } from './lib/unsaved'
 import HomePage from './pages/HomePage'
 import AskPage from './pages/AskPage'
-import InterventionsPage from './pages/InterventionsPage'
-import InterventionDetailPage from './pages/InterventionDetailPage'
-import LogInterventionPage from './pages/LogInterventionPage'
-import CheckInsPage from './pages/CheckInsPage'
-import TeamsPage from './pages/TeamsPage'
-import TeamResultsPage from './pages/TeamResultsPage'
-import PlaybookPage from './pages/PlaybookPage'
-import LeadershipSummaryPage from './pages/LeadershipSummaryPage'
-import ReviewQueuePage from './pages/ReviewQueuePage'
-import DataGuidePage from './pages/DataGuidePage'
-import LibraryPage from './pages/LibraryPage'
-import MenuPage from './pages/MenuPage'
-import AdminPage from './pages/AdminPage'
 import NotFoundPage from './pages/NotFoundPage'
 import LoginPage from './pages/LoginPage'
 import WelcomePage from './pages/WelcomePage'
+
+/** A screen whose code loads in a chunk of its own (D197, performance guide: split routes); once loaded it draws at once. */
+function lazyScreen(load: () => Promise<{ default: ComponentType }>) {
+  let Page: ComponentType | undefined
+  const preload = () => load().then((m) => (Page = m.default))
+  const Later = lazy(async () => ({ default: Page ?? (await preload()) }))
+  return Object.assign(() => (Page ? <Page /> : <Later />), { preload })
+}
+
+// Matched in their letter case, as the server matches addresses: /APP or /Teams/C is Page not found there, and so here
+// too, instead of a screen under that title (auth-4).
+const SCREENS: [path: string, screen: string, Page: ComponentType & { preload?: () => Promise<unknown> }][] = [
+  [HOME_PATH, 'home', HomePage],
+  ['/ask', 'ask', AskPage],
+  ['/interventions', 'interventions', lazyScreen(() => import('./pages/InterventionsPage'))],
+  ['/interventions/:id', 'interventions', lazyScreen(() => import('./pages/InterventionDetailPage'))],
+  ['/log', 'log', lazyScreen(() => import('./pages/LogInterventionPage'))],
+  ['/check-ins', 'checkins', lazyScreen(() => import('./pages/CheckInsPage'))],
+  ['/teams', 'teams', lazyScreen(() => import('./pages/TeamsPage'))],
+  ['/teams/:id', 'teams', lazyScreen(() => import('./pages/TeamResultsPage'))],
+  ['/playbook', 'playbook', lazyScreen(() => import('./pages/PlaybookPage'))],
+  ['/summary', 'summary', lazyScreen(() => import('./pages/LeadershipSummaryPage'))],
+  ['/review', 'review', lazyScreen(() => import('./pages/ReviewQueuePage'))],
+  ['/data-guide', 'dataguide', lazyScreen(() => import('./pages/DataGuidePage'))],
+  ['/library', 'library', lazyScreen(() => import('./pages/LibraryPage'))],
+  ['/menu', 'menu', lazyScreen(() => import('./pages/MenuPage'))],
+  ['/admin', 'admin', lazyScreen(() => import('./pages/AdminPage'))],
+]
+
+// While a later visit's screen loads, main shows the page-level loading state the screens show while their data loads.
+const pageLoading = (
+  <Loadable state={{ loading: true, reload: () => undefined }} skeleton>
+    {() => null}
+  </Loadable>
+)
 
 const gate = (screen: string, el: ReactNode) => <RoleGate screen={screen}>{el}</RoleGate>
 
@@ -34,30 +58,30 @@ function LandingPage() {
 }
 
 function SignedIn() {
+  // A full page load fetches its own screen's code alongside who is signed in, and the shell and the screen then draw in
+  // one pass, as before the split: nothing mounts between them, so the screen's ids never depend on timing (D197).
+  const { pathname } = useLocation()
+  const [first] = useState(() => SCREENS.find(([path]) => matchPath({ path, caseSensitive: true }, pathname))?.[2].preload?.())
+  const [ready, setReady] = useState(!first)
+  useEffect(() => void first?.finally(() => setReady(true)).catch(() => undefined), [first])
   return (
     <AuthProvider>
-      <AppShell>
-        {/* Matched in their letter case, as the server matches addresses: /APP or /Teams/C is Page not found there, and so
-            here too, instead of a screen under that title (auth-4). */}
-        <Routes>
-          <Route caseSensitive path={HOME_PATH} element={gate('home', <HomePage />)} />
-          <Route caseSensitive path="/ask" element={gate('ask', <AskPage />)} />
-          <Route caseSensitive path="/interventions" element={gate('interventions', <InterventionsPage />)} />
-          <Route caseSensitive path="/interventions/:id" element={gate('interventions', <InterventionDetailPage />)} />
-          <Route caseSensitive path="/log" element={gate('log', <LogInterventionPage />)} />
-          <Route caseSensitive path="/check-ins" element={gate('checkins', <CheckInsPage />)} />
-          <Route caseSensitive path="/teams" element={gate('teams', <TeamsPage />)} />
-          <Route caseSensitive path="/teams/:id" element={gate('teams', <TeamResultsPage />)} />
-          <Route caseSensitive path="/playbook" element={gate('playbook', <PlaybookPage />)} />
-          <Route caseSensitive path="/summary" element={gate('summary', <LeadershipSummaryPage />)} />
-          <Route caseSensitive path="/review" element={gate('review', <ReviewQueuePage />)} />
-          <Route caseSensitive path="/data-guide" element={gate('dataguide', <DataGuidePage />)} />
-          <Route caseSensitive path="/library" element={gate('library', <LibraryPage />)} />
-          <Route caseSensitive path="/menu" element={gate('menu', <MenuPage />)} />
-          <Route caseSensitive path="/admin" element={gate('admin', <AdminPage />)} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </AppShell>
+      {ready ? (
+        <AppShell>
+          <Suspense fallback={pageLoading}>
+            <Routes>
+              {SCREENS.map(([path, screen, Page]) => (
+                <Route key={path} caseSensitive path={path} element={gate(screen, <Page />)} />
+              ))}
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
+        </AppShell>
+      ) : (
+        <Container>
+          <LoadingState label="Loading ImpactLoop" />
+        </Container>
+      )}
     </AuthProvider>
   )
 }

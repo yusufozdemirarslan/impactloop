@@ -58,8 +58,11 @@ async function cancelLeaving(page: Page, dialogs: Dialogs, link: string) {
 /** A main-menu link leaves without asking. */
 async function leaveFreely(page: Page, dialogs: Dialogs, link: string, to: RegExp) {
   const asked = dialogs.seen.length
+  const from = (await page.locator('main h1').first().textContent()) ?? ''
   await mainLink(page, link).click()
   await expect(page).toHaveURL(to)
+  // A screen's code loads on its first visit (D197) while this one stays drawn: wait until the next has replaced it.
+  await expect(page.locator('main h1').first()).not.toHaveText(from)
   expect(dialogs.seen).toHaveLength(asked)
 }
 

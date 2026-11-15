@@ -18,7 +18,8 @@ export function pauseTracking(on: boolean) {
  */
 export function track(event: ClientMetricEvent) {
   if (paused) return
-  void fetch('/api/events', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(event), credentials: 'same-origin' }).catch(() => undefined)
+  // Low priority: a metric never holds up the data the screen is waiting for.
+  void fetch('/api/events', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(event), credentials: 'same-origin', priority: 'low' }).catch(() => undefined)
 }
 
 /**

@@ -1,60 +1,19 @@
-import { Fragment, memo, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  LabelList,
-  Line,
-  ZIndexLayer,
-  DefaultZIndexes,
-  LineChart,
-  ReferenceArea,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-  useChartWidth,
-  useXAxisScale,
-  type LabelProps,
-} from 'recharts'
+import { lazy, memo, Suspense, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { InterventionChart, VerdictLabel } from '../../types'
-import { beforeAfterTable, chartValue, trendTable, verdictTable, type ChartTableData } from '../../lib/chartTables'
-import { afterLabelBox, CHAR_WIDTH, LABEL_INSET, labelColumn, segmentLabelFits } from '../../lib/chartLabels'
-import { formatNumber } from '../../lib/format'
+import { beforeAfterTable, trendTable, verdictTable, type ChartTableData } from '../../lib/chartTables'
+import { labelColumn } from '../../lib/chartLabels'
 import { VERDICT_LABELS } from '../../../shared/domain'
-import { VERDICT_PAINT, type VerdictThemeColor } from '../../../shared/verdictPaint'
+import { VERDICT_PAINT } from '../../../shared/verdictPaint'
+import { C, PAINT } from './paint'
 
-// Colors come only from theme tokens (src/styles/theme.css, valued by the brand package's impactloop.css). Each var() is
-// written out in full: Tailwind emits a theme variable only when a scanned file names it.
-const C = {
-  team: 'var(--color-chart-team)',
-  comparison: 'var(--color-chart-comparison)',
-  baseline: 'var(--color-chart-baseline)',
-  grid: 'var(--color-chart-grid)',
-  ink: 'var(--color-ink)',
-  muted: 'var(--color-muted)',
-  tint: 'var(--color-brand-tint)',
-  canvas: 'var(--color-canvas)',
-}
-
-/** The theme colors a verdict's segment can use (shared/verdictPaint.ts), each named in full for the same reason. */
-const PAINT: Record<VerdictThemeColor, string> = {
-  canvas: 'var(--color-canvas)',
-  ink: 'var(--color-ink)',
-  'chart-improve': 'var(--color-chart-improve)',
-  'chart-neutral': 'var(--color-chart-neutral)',
-  'chart-neutral-edge': 'var(--color-chart-neutral-edge)',
-  'chart-mixed': 'var(--color-chart-mixed)',
-  'chart-decline': 'var(--color-chart-decline)',
-}
-
-/** Tooltips: Recharts colors each row in its series color, which can be pale (No meaningful change), so rows are ink. */
-const TOOLTIP = { contentStyle: { border: `1px solid ${C.grid}`, borderRadius: 2, fontSize: 12, backgroundColor: C.canvas }, itemStyle: { color: C.ink } }
-/** A line chart's hover line in the gridlines' color: Recharts' own default (#ccc) is outside the brand palette (D169). */
-const LINE_CURSOR = { stroke: C.grid, strokeWidth: 1, fill: 'none' }
-
-const axisTick = { fill: C.muted, fontSize: 12 }
+// Recharts loads with the first chart, in its own chunk (drawings.tsx, D197); meanwhile the drawing's box keeps its fixed
+// height (B18), so nothing under it moves.
+const loadDrawings = () => import('./drawings')
+const BeforeAfterDrawing = lazy(() => loadDrawings().then((m) => ({ default: m.BeforeAfterDrawing })))
+const TrendDrawing = lazy(() => loadDrawings().then((m) => ({ default: m.TrendDrawing })))
+const VerdictDrawing = lazy(() => loadDrawings().then((m) => ({ default: m.VerdictDrawing })))
+// Fetched once the page has loaded, so a chart rarely waits for it; a failure here is left to the chart that needs it.
+window.addEventListener('load', () => void loadDrawings().catch(() => undefined), { once: true })
 
 /** Round, evenly spaced ticks covering [from, to] (steps of 1, 2, 2.5 or 5 times a power of ten), as on Gallup News; never below zero. */
 function niceTicks(lowest: number, to: number, parts = 4) {
@@ -67,31 +26,6 @@ function niceTicks(lowest: number, to: number, parts = 4) {
   return Array.from({ length: Math.round((last - first) / step) + 1 }, (_, i) => +(first + i * step).toFixed(10))
 }
 const decimalsOf = (n: number) => (String(n).split('.')[1] ?? '').length
-/** 'After quarters' in the shaded band's top right, wrapping to the band so it never crosses the Start line; drawn above the
- *  gridlines. Wrapped labels are HTML in a foreignObject, so the browser wraps them in the real font: Recharts' own word
- *  measuring can read a stale 16 px style in Chrome and keeps those widths for the session. A band too narrow for a word
- *  lends the label room up to the Start line and the chart's edge, so the chart never cuts it off (afterLabelBox, E2E-11). */
-function AfterQuartersLabel({ viewBox, start }: LabelProps & { start: string | null }) {
-  const scale = useXAxisScale()
-  const chartWidth = useChartWidth()
-  const v = viewBox as { x: number; y: number; width: number } | undefined
-  const startX = start ? scale?.(start) : undefined
-  const box = v && chartWidth ? afterLabelBox(v, typeof startX === 'number' ? startX : undefined, chartWidth) : null
-  if (!v || !box) return null
-  return (
-    <ZIndexLayer zIndex={DefaultZIndexes.label}>
-      <foreignObject x={box.x} y={v.y + 5} width={box.width} height={32} className="overflow-visible">
-        {/* The label as wide as the band (at least its longer word), then the room to the chart's edge, which gives way first. */}
-        <div className="flex justify-end">
-          <p className="shrink-0 text-right text-xs leading-tight text-muted" style={{ width: box.wrap, minWidth: 'min-content' }}>
-            After quarters
-          </p>
-          <span style={{ flexBasis: box.gap }} />
-        </div>
-      </foreignObject>
-    </ZIndexLayer>
-  )
-}
 
 /** The numbers a chart plots, as a table only screen readers get (R-17). The clipped box keeps the table, which would otherwise size to its content, from widening the page. */
 function ChartTable({ table }: { table: ChartTableData }) {
@@ -123,10 +57,13 @@ function ChartTable({ table }: { table: ChartTableData }) {
   )
 }
 
-/** Explains the line styles to sighted readers; the chart's table names each series for screen readers. */
+/**
+ * Explains the line styles to sighted readers; the chart's table names each series for screen readers. In forced colors
+ * the key and every drawing keep their own colors on white, since the lines and bars keep theirs (D197).
+ */
 export function LineKey({ comparison = true, baseline = true, teamLabel = 'Team', comparisonLabel = 'Similar teams, combined average' }: { comparison?: boolean; baseline?: boolean; teamLabel?: string; comparisonLabel?: string }) {
   return (
-    <div aria-hidden className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-ink-soft">
+    <div aria-hidden className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-ink-soft forced-colors:bg-canvas forced-colors:forced-color-adjust-none">
       <span className="inline-flex items-center gap-2">
         <svg width="28" height="8" aria-hidden>
           <line x1="0" y1="4" x2="28" y2="4" stroke={C.team} strokeWidth="2.5" />
@@ -156,7 +93,6 @@ export function LineKey({ comparison = true, baseline = true, teamLabel = 'Team'
 
 /** FR-09: headline measure by quarter, with start date, baseline average and (Tier 3) the comparison group. */
 export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: InterventionChart; height?: number; teamLabel: string }) {
-  const after = chart.points.filter((p) => p.phase === 'After')
   const vals = chart.points.flatMap((p) => [p.team, p.comparison]).filter((v): v is number => typeof v === 'number')
   const lo = Math.min(...vals)
   const hi = Math.max(...vals)
@@ -173,49 +109,10 @@ export function BeforeAfterChart({ chart, height = 260, teamLabel }: { chart: In
       {/* The drawing is for sighted readers and takes no focus; the table below gives the same numbers (R-17). Its
           height is fixed, never measured, so a resize under print media, where the box's height follows the drawing,
           cannot read a height of 0 and leave the chart undrawn (B18). */}
-      <div aria-hidden className="tabular">
-        <ResponsiveContainer width="100%" height={height}>
-          <LineChart accessibilityLayer={false} data={chart.points} margin={{ top: 18, right: 16, bottom: 4, left: 0 }}>
-            {/* The after-start band sits under the grid lines. Both use Recharts' own layers, since any other z-index adds an SVG group. */}
-            <CartesianGrid stroke={C.grid} vertical={false} zIndex={DefaultZIndexes.barBackground} />
-            {after.length > 0 && (
-              <ReferenceArea
-                x1={after[0].label}
-                x2={after[after.length - 1].label}
-                fill={C.tint}
-                fillOpacity={1}
-                ifOverflow="extendDomain"
-                zIndex={DefaultZIndexes.grid}
-                label={<AfterQuartersLabel start={chart.startQuarter} />}
-              />
-            )}
-            <XAxis dataKey="label" tick={axisTick} tickMargin={8} tickLine={false} axisLine={{ stroke: C.grid }} />
-            <YAxis
-              // Every measure here is a rate, score or index, so the axis never runs below zero.
-              domain={[ticks[0], ticks[ticks.length - 1]]}
-              ticks={ticks}
-              tick={axisTick}
-              tickLine={false}
-              axisLine={false}
-              width={44}
-              tickFormatter={(v: number) => `${formatNumber(v, places)}${chart.unitSuffix}`}
-            />
-            {chart.baselineAverage !== null && <ReferenceLine y={chart.baselineAverage} stroke={C.baseline} strokeDasharray="1 3" strokeLinecap="round" strokeWidth={1.5} />}
-            {chart.startQuarter && (
-              <ReferenceLine x={chart.startQuarter} stroke={C.ink} strokeWidth={1} label={{ value: 'Start', position: 'top', fill: C.ink, fontSize: 12, fontWeight: 600 }} />
-            )}
-            <Tooltip
-              isAnimationActive={false}
-              cursor={LINE_CURSOR}
-              {...TOOLTIP}
-              formatter={(v, name) => [chartValue(v, chart.decimals, chart.unitSuffix), name === 'team' ? teamLabel : 'Similar teams']}
-            />
-            {chart.hasComparison && (
-              <Line type="linear" dataKey="comparison" stroke={C.comparison} strokeWidth={2} strokeDasharray="5 4" dot={false} isAnimationActive={false} connectNulls />
-            )}
-            <Line type="linear" dataKey="team" stroke={C.team} strokeWidth={2.5} dot={{ r: 3.5, fill: C.team, strokeWidth: 0 }} isAnimationActive={false} connectNulls={false} />
-          </LineChart>
-        </ResponsiveContainer>
+      <div aria-hidden className="tabular forced-colors:bg-canvas forced-colors:forced-color-adjust-none">
+        <Suspense fallback={<div style={{ height }} />}>
+          <BeforeAfterDrawing chart={chart} height={height} teamLabel={teamLabel} ticks={ticks} places={places} />
+        </Suspense>
       </div>
       <ChartTable table={beforeAfterTable(chart, teamLabel)} />
     </figure>
@@ -254,18 +151,10 @@ export const TrendChart = memo(function TrendChart({
     <div>
       {/* The drawing is for sighted readers and takes no focus; the table gives the same numbers, gaps included (R-17).
           Its height is fixed, as in BeforeAfterChart (B18). */}
-      <div aria-hidden className="tabular">
-        <ResponsiveContainer width="100%" height={height}>
-          <LineChart accessibilityLayer={false} data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-            <CartesianGrid stroke={C.grid} vertical={false} />
-            <XAxis dataKey="label" tick={axisTick} tickMargin={8} tickLine={false} axisLine={{ stroke: C.baseline }} interval="preserveStartEnd" minTickGap={18} />
-            {/* A labeled scale, so the gridlines carry values and a small change is not mistaken for a large one. */}
-            <YAxis domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} interval={0} tick={axisTick} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => `${formatNumber(v, places)}${suffix}`} />
-            <Tooltip isAnimationActive={false} cursor={LINE_CURSOR} {...TOOLTIP} formatter={(v, n) => [chartValue(v, decimals, suffix), n === 'value' ? seriesLabel : 'Company average']} />
-            {hasCompany && <Line dataKey="company" stroke={C.comparison} strokeWidth={1.5} strokeDasharray="5 4" dot={false} isAnimationActive={false} />}
-            <Line dataKey="value" stroke={C.team} strokeWidth={2.25} dot={{ r: 2.5, fill: C.team, strokeWidth: 0 }} isAnimationActive={false} connectNulls={false} />
-          </LineChart>
-        </ResponsiveContainer>
+      <div aria-hidden className="tabular forced-colors:bg-canvas forced-colors:forced-color-adjust-none">
+        <Suspense fallback={<div style={{ height }} />}>
+          <TrendDrawing data={data} height={height} decimals={decimals} suffix={suffix} seriesLabel={seriesLabel} ticks={ticks} places={places} hasCompany={hasCompany} />
+        </Suspense>
       </div>
       <ChartTable table={trendTable({ label, seriesLabel, data, decimals, suffix })} />
     </div>
@@ -286,42 +175,6 @@ function useWidth(ref: RefObject<HTMLElement | null>) {
   }, [ref])
   return width
 }
-
-/**
- * A category label flush left under the legend, as on Gallup News, wrapping inside the label column. Lines break between
- * words, never at a word's own hyphen ("Weekly / one-on-ones", not "Weekly one-on- / ones"); a word wider than the
- * column may still break where the browser can.
- */
-function CategoryTick({ y, payload, labelWidth }: { y?: number; payload?: { value: string }; labelWidth: number }) {
-  if (y === undefined) return null
-  // Centred on its bar and wrapped by the browser, as the band label above.
-  return (
-    <foreignObject x={0} y={y - 18} width={labelWidth} height={36} className="overflow-visible">
-      <div className="flex h-full items-center text-xs leading-tight text-ink">
-        <span>
-          {(payload?.value ?? '').split(' ').map((word, i) => (
-            <Fragment key={i}>
-              {i > 0 && ' '}
-              <span className={word.length * CHAR_WIDTH <= labelWidth ? 'whitespace-nowrap' : undefined}>{word}</span>
-            </Fragment>
-          ))}
-        </span>
-      </div>
-    </foreignObject>
-  )
-}
-
-/** A count centered in its bar segment, wherever its digits fit; a narrower segment shows none (the table has every count). */
-const segmentLabel = (fill: string) =>
-  function SegmentLabel({ x, y, width, height, value }: LabelProps) {
-    const [left, top, w, h] = [x, y, width, height].map(Number)
-    if (!value || !segmentLabelFits(Number(value), w)) return null
-    return (
-      <text x={left + w / 2} y={top + h / 2} fill={fill} fontSize={12} fontWeight={600} textAnchor="middle" dominantBaseline="central">
-        {value}
-      </text>
-    )
-  }
 
 export function VerdictKey({ labels }: { labels: VerdictLabel[] }) {
   return (
@@ -352,23 +205,13 @@ export const VerdictBars = memo(function VerdictBars({ data, height = 220, label
   return (
     <div>
       {/* The key and the drawing are for sighted readers; the table gives the same counts, one row per bar (R-17). */}
-      <div aria-hidden className="tabular @container">
+      <div aria-hidden className="tabular @container forced-colors:bg-canvas forced-colors:forced-color-adjust-none">
         <VerdictKey labels={labels} />
         {/* Its height is fixed, as in BeforeAfterChart (B18). */}
         <div ref={box} className="mt-2">
-          <ResponsiveContainer width="100%" height={height}>
-            {/* Gallup News bars: no gridlines or value axis; each segment carries its count. */}
-            <BarChart accessibilityLayer={false} data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 8 }} barCategoryGap={10}>
-              <XAxis type="number" allowDecimals={false} hide domain={[0, 'dataMax']} />
-              <YAxis type="category" dataKey="name" width={column} tick={<CategoryTick labelWidth={column - LABEL_INSET} />} tickLine={false} axisLine={false} />
-              <Tooltip isAnimationActive={false} cursor={{ fill: C.tint }} {...TOOLTIP} />
-              {labels.map((l) => (
-                <Bar key={l} dataKey={l} stackId="v" maxBarSize={24} fill={PAINT[VERDICT_PAINT[l].fill]} stroke={PAINT[VERDICT_PAINT[l].edge]} strokeWidth={1} isAnimationActive={false}>
-                  <LabelList dataKey={l} content={segmentLabel(PAINT[VERDICT_PAINT[l].label])} />
-                </Bar>
-              ))}
-            </BarChart>
-          </ResponsiveContainer>
+          <Suspense fallback={<div style={{ height }} />}>
+            <VerdictDrawing data={data} height={height} column={column} />
+          </Suspense>
         </div>
       </div>
       <ChartTable table={verdictTable(label, data)} />

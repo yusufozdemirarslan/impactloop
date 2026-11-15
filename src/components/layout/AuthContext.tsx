@@ -20,7 +20,9 @@ const Ctx = createContext<AuthValue | null>(null)
 /** The signed-in user and organization metadata. The server enforces access; this only shapes the UI. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const me = useApi<MeDto>('/auth/me')
-  const meta = useApi<MetaDto>(me.data ? '/meta' : null, { live: true })
+  // Requested with /auth/me, not after it: the server sends this page only to a signed-in reader (server/app.ts), so
+  // the two answers arrive in one round trip instead of two.
+  const meta = useApi<MetaDto>('/meta', { live: true })
   // Set once this page starts a full page load of its own, Sign out or a role switch (K12).
   const left = useRef(false)
   const signOut = useCallback(async () => {
@@ -110,7 +112,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   if (error && error.status !== 401 && error.status !== 428)
     return (
       <Container className="py-16">
-        <ErrorState error={error} onRetry={() => (me.error ? me.reload() : meta.reload())} />
+        {/* Both load at once, so both can have failed: one Try again loads each failed one again. */}
+        <ErrorState
+          error={error}
+          onRetry={() => {
+            if (me.error) me.reload()
+            if (meta.error) meta.reload()
+          }}
+        />
       </Container>
     )
   if (!me.data || !meta.data)

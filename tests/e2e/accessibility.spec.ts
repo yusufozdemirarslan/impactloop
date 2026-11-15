@@ -85,6 +85,8 @@ test('an intervention chart is a named figure with its numbers as a table, and n
   await expect(table.getByRole('columnheader')).toHaveText(['Quarter', 'Period', 'Team C', 'Similar teams'])
   // Four baseline and three after quarters (FR-09 test in tests/integration/interventions.test.ts), plus the header.
   await expect(table.getByRole('row')).toHaveCount(8)
+  // The drawing loads on its own (D197): wait for it, so the next line checks a drawn chart.
+  await expect(figure.locator('svg.recharts-surface')).toBeVisible()
   await expect(figure.locator('svg[tabindex], [role="application"]')).toHaveCount(0)
   await page.getByRole('tab', { name: 'Voluntary turnover', exact: true }).focus()
   await page.keyboard.press('ArrowRight')

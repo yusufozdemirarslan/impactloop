@@ -1,4 +1,4 @@
-// How each verdict is painted in a bar chart: the screen's charts (src/components/charts/charts.tsx), the downloaded
+// How each verdict is painted in a bar chart: the screen's charts (src/components/charts/paint.ts), the downloaded
 // leadership summary (server/routes/summaries.ts) and the contrast tests (tests/unit/brand.test.ts) read this one
 // map. Colors are named by their theme token (a --color-<name> in src/styles/theme.css), never by value (D163).
 import type { VerdictLabel } from './domain'

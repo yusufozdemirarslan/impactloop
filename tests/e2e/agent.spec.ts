@@ -34,7 +34,7 @@ test.describe('live model', { tag: '@live' }, () => {
     // A new conversation loses nothing: the earlier one reopens from Your conversations (no second model call).
     const conversation = page.getByRole('region', { name: 'Conversation', exact: true })
     await page.getByRole('button', { name: 'New conversation' }).click()
-    await expect(page.getByText(/^New conversation started\./)).toBeVisible()
+    await expect(page.getByRole('status').getByText(/^New conversation started\./)).toBeVisible()
     await expect(conversation.locator('article')).toHaveCount(0)
     // Newest first: the Firefox run also lists the Chromium run's copy further down.
     await page.getByRole('region', { name: 'Your conversations' }).getByRole('link', { name: /^Tell me a joke about bankers\./ }).first().click()

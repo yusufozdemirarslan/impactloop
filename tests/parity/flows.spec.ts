@@ -82,7 +82,7 @@ test('Ask: the launcher opens it, a stored conversation reopens, a new one start
   await ask.getByRole('region', { name: 'Your conversations' }).getByRole('link', { name: /^Is the recognition routine on Team F working\?/ }).click()
   await expect(conversation.locator('article').last().getByText('Is the recognition routine on Team F working?', { exact: true })).toBeVisible()
   await ask.getByRole('button', { name: 'New conversation' }).click()
-  await expect(ask.getByText(/^New conversation started\./)).toBeVisible()
+  await expect(ask.getByRole('status').getByText(/^New conversation started\./)).toBeVisible()
   await expect(conversation.locator('article')).toHaveCount(0)
   await ask.getByLabel('Your question').fill(reply.question)
   await ask.getByRole('button', { name: 'Ask', exact: true }).click()

@@ -232,12 +232,12 @@ test('the Loopy actions tab while it loads, empty, with a row that needs a look,
     (route) => (fails ? route.fulfill({ status: 500, json: { error: 'It could not be noted. Try again.' } }) : route.fulfill({ json: { ok: true } })),
   )
   await noted.click()
-  await expect(page.getByText('It could not be noted. Try again.')).toBeVisible()
+  await expect(page.getByRole('status').getByText('It could not be noted. Try again.')).toBeVisible()
   await expect(noted).toBeVisible()
   fails = false
   body = { counts, signals: [] }
   await noted.click()
-  await expect(page.getByText('Noted. Add it as a test case.')).toBeVisible()
+  await expect(page.getByRole('status').getByText('Noted. Add it as a test case.')).toBeVisible()
   await expect(noted).toHaveCount(0)
   await expect(panel.getByText('Nothing needs a look', { exact: true })).toBeVisible()
   await axeBoth('the row noted')

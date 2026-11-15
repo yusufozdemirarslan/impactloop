@@ -180,7 +180,7 @@ test.describe('G7: a waiting “Other” entry made a menu option', () => {
       await does.fill('New members get a peer buddy for their first 90 days.')
       await form.getByLabel('Definition of done', { exact: true }).fill('Every new member has a buddy named in week one.')
       await form.getByRole('button', { name: 'Add option', exact: true }).click()
-      await expect(page.getByText(`${name} added. Teams can log it now.`, { exact: true })).toBeVisible()
+      await expect(page.getByRole('status').getByText(`${name} added. Teams can log it now.`, { exact: true })).toBeVisible()
       const after = await get<MenuDto>(page, '/api/menu')
       expect(after.menu.find((m) => m.type === name)).toMatchObject({ focusItem: entry.focusItem, outcome: entry.outcome, description: 'New members get a peer buddy for their first 90 days.', definitionOfDone: 'Every new member has a buddy named in week one.', status: 'Active' })
       // The entry still waits, for its own category step, and no one was sent a notice.

@@ -834,7 +834,7 @@ function Panel() {
                 if (dock && e.target.getBoundingClientRect().bottom > dock.top + 1) e.target.scrollIntoView({ block: 'nearest' })
               }}
               className={cx(
-                'min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] pointer-fine:[scrollbar-width:thin] pointer-fine:[scrollbar-color:var(--color-line-strong)_transparent] print:overflow-visible',
+                'min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] pointer-fine:[scrollbar-color:var(--color-line-strong)_transparent] print:overflow-visible',
                 // The scrollbar's room is kept on one side, where the compact window's and the narrower expanded view's
                 // insets line up with the bar; from xl the expanded view's column is centered, so the room is kept on both
                 // sides and the column lines up with the bar's (D184).

@@ -848,7 +848,8 @@ export function AskChat({
     askDraft()
   }
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+    // keyCode 229: Safari's confirming Enter, whose isComposing is already false (D197, ime-safe-enter-submit).
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
       e.preventDefault()
       askDraft()
     }
@@ -1118,7 +1119,8 @@ export function AskChat({
               aria-invalid={tooShort || undefined}
               aria-describedby={cx(tooShort && SHORT_ID, logging && 'ask-logging', 'ask-hint', dictating && 'ask-dictate')}
               className={cx(
-                'field-sizing-content min-w-0 flex-1 resize-none bg-transparent text-ink outline-none placeholder:text-muted',
+                // Without field-sizing the box can still be pulled taller (D197, browser-ui-theming).
+                'field-sizing-content min-w-0 flex-1 resize-y supports-[field-sizing:content]:resize-none bg-transparent text-ink outline-none placeholder:text-muted',
                 // Chat text in the small window, which only computers open; the full screen keeps 16 px, so iOS does not
                 // zoom, and the expanded view the Ask page's field.
                 compact ? 'max-h-32 min-h-10 py-2.5 text-sm leading-5' : phone ? 'max-h-40 min-h-11 py-2.5 text-base leading-6' : 'max-h-48 min-h-12 py-3 text-base leading-6',

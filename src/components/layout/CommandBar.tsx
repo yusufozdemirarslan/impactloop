@@ -4,6 +4,7 @@
 // still check both. Nothing of it exists until the keys or the header's Go to a page button (OPEN_BAR, D193) open it.
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+import { X } from 'lucide-react'
 import type { InterventionsDto } from '../../types'
 import { useApi } from '../../lib/api'
 import { BAR_KEY, BAR_TEXT, barEntry, barLinks, OPEN_BAR } from '../../lib/commands'
@@ -47,6 +48,8 @@ function Bar({ onClosed }: { onClosed: () => void }) {
   const navigate = useNavigate()
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
+  // A press outside closes the bar only when its release is outside too, so a selection dragged out of the field never does (D197).
+  const pressedOutside = useRef(false)
   const id = useId()
   const [text, setText] = useState('')
   const [active, setActive] = useState(0)
@@ -81,7 +84,8 @@ function Bar({ onClosed }: { onClosed: () => void }) {
       // A press on the bar's own text keeps focus in it, so Escape is still the bar's.
       tabIndex={-1}
       onKeyDown={(e) => {
-        if (e.key !== 'Escape') return
+        // An input method's Escape (cancelling a conversion) is not the bar's (D197, ime-safe-enter-submit).
+        if (e.key !== 'Escape' || e.nativeEvent.isComposing || e.keyCode === 229) return
         // The key is the bar's: Loopy, open behind it, stays open (D165).
         e.preventDefault()
         close()
@@ -90,11 +94,17 @@ function Bar({ onClosed }: { onClosed: () => void }) {
         e.preventDefault()
         close()
       }}
-      // A press outside the bar (on the backdrop or beside it) closes it.
-      onClick={(e) => e.target === e.currentTarget && close()}
+      onPointerDown={(e) => {
+        pressedOutside.current = e.target === e.currentTarget
+      }}
+      onPointerUp={(e) => {
+        if (e.target !== e.currentTarget) pressedOutside.current = false
+      }}
+      // A press and release outside the bar (on the backdrop or beside it) close it.
+      onClick={(e) => pressedOutside.current && e.target === e.currentTarget && close()}
       className="mt-24 w-full max-w-none bg-transparent px-4 outline-none"
     >
-      <div className="mx-auto max-w-xl border border-line bg-canvas text-ink shadow-pop">
+      <div className="relative mx-auto max-w-xl border border-line bg-canvas text-ink shadow-pop">
         <div className="p-4">
           <label id={`${id}-title`} htmlFor={`${id}-input`} className="text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
             {BAR_TEXT.title}
@@ -110,6 +120,8 @@ function Bar({ onClosed }: { onClosed: () => void }) {
             aria-describedby={`${id}-hint`}
             value={text}
             autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
             spellCheck={false}
             onChange={(e) => {
               const v = e.target.value
@@ -119,6 +131,8 @@ function Bar({ onClosed }: { onClosed: () => void }) {
               if (barEntry(v)) setWantEntries(true)
             }}
             onKeyDown={(e) => {
+              // Keys an input method is using (confirming or choosing a conversion) are never the bar's; 229 is Safari's confirming Enter (D197, ime-safe-enter-submit).
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return
               // Focus stays in the bar until Escape or a choice.
               if (e.key === 'Tab') e.preventDefault()
               else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && links.length) {
@@ -153,6 +167,17 @@ function Bar({ onClosed }: { onClosed: () => void }) {
         {/* A keyboard's instruction, so it follows the device (a computer), as the question box's does. */}
         <p className="hidden border-t border-line px-4 py-2 text-xs text-muted sm:block">{BAR_TEXT.keys}</p>
         <FilterStatus text={links.length ? `${plural(links.length, 'page')} to open` : BAR_TEXT.none} edits={edits} />
+        {/* A visible way out beside Escape and a press outside (D197, light-dismiss-a-dialog), over the corner so nothing moves; Tab stays in the field, so it is no Tab stop. */}
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={() => close()}
+          aria-label="Close"
+          title="Close"
+          className="absolute right-1.5 top-1.5 flex size-9 items-center justify-center rounded-sm text-ink transition-colors not-disabled:hover:bg-surface not-disabled:active:bg-surface"
+        >
+          <X className="size-4.5" aria-hidden />
+        </button>
       </div>
     </dialog>
   )

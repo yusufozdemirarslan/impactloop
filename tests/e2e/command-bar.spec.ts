@@ -123,6 +123,27 @@ for (const [size, viewport] of Object.entries(SIZES))
     })
   })
 
+test('a selection dragged out of the field keeps the bar open; a press outside or Close shuts it (D197)', async ({ page }) => {
+  await signIn(page, 'sam')
+  await page.goto('/app')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.keyboard.press(KEY)
+  await expect(box(page)).toBeFocused()
+  await page.keyboard.type('Team C')
+  // Pressed in the field and released on the backdrop above the bar.
+  const field = (await box(page).boundingBox())!
+  await page.mouse.move(field.x + field.width - 4, field.y + field.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(8, 8)
+  await page.mouse.up()
+  await expect(box(page)).toHaveValue('Team C')
+  await page.mouse.click(8, 8)
+  await expect(bar(page)).toHaveCount(0)
+  await page.keyboard.press(KEY)
+  await bar(page).getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(bar(page)).toHaveCount(0)
+})
+
 test('Loopy’s Go links name the keys on a computer; Escape is the bar’s, so Loopy stays open and its box has focus back', async ({ page }) => {
   await page.setViewportSize(SIZES.desktop)
   await signIn(page, 'sam')
@@ -155,6 +176,8 @@ test('Back closes the bar, which belongs to the page it was opened on', async ({
   await page.keyboard.type('check-ins')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/check-ins/)
+  // The screen's code loads on its first visit (D197): the bar is opened on Check-ins once it shows.
+  await expect(page.getByRole('heading', { level: 1, name: 'Did we do what we said we would?' })).toBeVisible()
   await page.keyboard.press(KEY)
   await expect(box(page)).toBeFocused()
   await page.goBack()

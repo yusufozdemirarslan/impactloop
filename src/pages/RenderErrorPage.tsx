@@ -16,7 +16,7 @@ export default function RenderErrorPage() {
     if (!document.activeElement || document.activeElement === document.body) title.current?.focus({ preventScroll: true })
   }, [])
   return (
-    <div className="flex min-h-screen flex-col bg-canvas">
+    <div className="flex min-h-dvh flex-col bg-canvas">
       <EntryBar />
       <main className="flex flex-1 items-center justify-center px-6 py-16">
         <div className="w-full max-w-xl">

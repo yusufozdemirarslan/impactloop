@@ -9,7 +9,7 @@ import { plural } from '../lib/format'
 import { useUnsavedChanges } from '../lib/unsaved'
 import { useUrlChoice } from '../lib/urlState'
 import { useAuth } from '../components/layout/AuthContext'
-import { FieldError, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
+import { FieldError, fieldErrorId, FormError, invalidProps, useFocusAfterRender } from '../components/ui/fields'
 import { Button, ButtonLink, Card, CardHeader, Container, cx, KeyValue, PageHeader, RAIL_GRID, tabPanelProps, Tabs, TEXT_ACTION, TextLink, useFocusHandoff } from '../components/ui/primitives'
 import { EmptyState, Loadable } from '../components/ui/states'
 import { useToast } from '../components/ui/Toast'
@@ -321,6 +321,7 @@ function EntryRow({ entry, editable, onSaved }: { entry: Entry; editable: boolea
                 ref={titleField}
                 value={title}
                 onChange={(ev) => setTitle(ev.target.value)}
+                required
                 maxLength={80}
                 autoComplete="off"
                 className={cx(INPUT, 'h-11 sm:h-10')}
@@ -332,11 +333,24 @@ function EntryRow({ entry, editable, onSaved }: { entry: Entry; editable: boolea
           <div>
             <label className="flex flex-col gap-1.5 text-2xs font-semibold uppercase tracking-kicker text-ink-soft">
               Text
-              <textarea ref={textField} value={body} onChange={(ev) => setBody(ev.target.value)} rows={6} maxLength={800} className={cx(INPUT, 'py-2 leading-relaxed')} {...invalidProps(id, 'text', messages.text)} />
+              {/* The count left is the field's hint, read before any message, so the 800 limit is not a silent stop (D197). */}
+              <textarea
+                ref={textField}
+                value={body}
+                onChange={(ev) => setBody(ev.target.value)}
+                required
+                rows={6}
+                maxLength={800}
+                className={cx(INPUT, 'py-2 leading-relaxed')}
+                {...invalidProps(id, 'text', messages.text)}
+                aria-describedby={messages.text ? `${id}-left ${fieldErrorId(id, 'text')}` : `${id}-left`}
+              />
             </label>
             <FieldError prefix={id} field="text" message={messages.text} alert />
           </div>
-          <p className="tabular text-xs text-muted">{800 - body.length} characters left.</p>
+          <p id={`${id}-left`} className="tabular text-xs text-muted">
+            {800 - body.length} characters left.
+          </p>
           <FormError message={nothing} />
           <div className="flex flex-wrap gap-3">
             <Button ref={saveButton} type="submit" size="sm" disabled={busy || !title.trim() || !body.trim()}>

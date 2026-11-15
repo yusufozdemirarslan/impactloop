@@ -8,9 +8,9 @@ import { cx } from './primitives'
 /** The id of a field's message: `<prefix>-error-<field>`, as the Log form's `log-error-teams`. */
 export const fieldErrorId = (prefix: string, field: string) => `${prefix}-error-${field}`
 
-/** Marks a field that has a problem and points it at the message under it; nothing while it has none. */
+/** Marks a field that has a problem and points it at the message under it; until then it is marked valid, so a browser never reads a native constraint (required, min, max) as an error before the form shows one. */
 export const invalidProps = (prefix: string, field: string, message?: string | null) =>
-  message ? { 'aria-invalid': true, 'aria-describedby': fieldErrorId(prefix, field) } : {}
+  message ? { 'aria-invalid': true, 'aria-describedby': fieldErrorId(prefix, field) } : { 'aria-invalid': false }
 
 /**
  * Points each control of a grouped field (an option, a team, the team search) at the field's message, so the control

@@ -591,6 +591,8 @@ export function SearchField({
           onBlur={onBlur}
           autoComplete="off"
           spellCheck={false}
+          autoCapitalize="none"
+          autoCorrect="off"
           placeholder={placeholder}
           className="h-11 w-full rounded-t-sm border-0 border-b-2 border-line-strong bg-surface pl-9 pr-3 text-base font-normal normal-case tracking-normal text-ink transition-colors placeholder:text-muted focus:border-focus sm:h-10 sm:text-sm"
         />

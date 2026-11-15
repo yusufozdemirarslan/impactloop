@@ -582,6 +582,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                   ref={otherRef}
                   value={otherName}
                   onChange={(e) => setOtherName(e.target.value)}
+                  required
                   maxLength={60}
                   // A name for this entry, not one the browser should offer from earlier forms or mark as misspelled (UX-19).
                   autoComplete="off"
@@ -653,6 +654,8 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
                       onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
                       autoComplete="off"
                       spellCheck={false}
+                      autoCapitalize="none"
+                      autoCorrect="off"
                       placeholder="Find a team"
                       className="h-11 w-full rounded-t-sm border-0 border-b-2 border-line-strong bg-surface pl-9 pr-3 text-base text-ink placeholder:text-muted transition-colors focus:border-focus sm:h-10 sm:text-sm"
                       {...describedByProps(LOG, 'teams', errors.teams)}
@@ -689,7 +692,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
             <div id="log-field-start">
               <label className="block">
                 <span className={labelCls}>Start date</span>
-                <input type="date" value={start} min={minStart} max={maxStart} onChange={(e) => setStart(e.target.value)} className={controlCls(!!errors.start)} {...invalidProps(LOG, 'start', errors.start)} />
+                <input type="date" value={start} min={minStart} max={maxStart} onChange={(e) => setStart(e.target.value)} required className={controlCls(!!errors.start)} {...invalidProps(LOG, 'start', errors.start)} />
                 {loggedLate && (
                   <span className="mt-1 block text-xs font-semibold text-caution">
                     More than {LOG_LIMIT_DAYS} days ago. Logged this late, it can get a descriptive result but no verdict.
@@ -735,7 +738,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
             <div id="log-field-focus">
               <label className="block">
                 <span className={labelCls}>Focus item</span>
-                <select value={focus} onChange={(e) => setFocus(e.target.value)} className={controlCls(!!errors.focus)} {...invalidProps(LOG, 'focus', errors.focus)}>
+                <select value={focus} onChange={(e) => setFocus(e.target.value)} required className={controlCls(!!errors.focus)} {...invalidProps(LOG, 'focus', errors.focus)}>
                   {!focus && (
                     <option value="" disabled>
                       Choose a focus item
@@ -753,7 +756,7 @@ function LogForm({ teams, multi, onLogged, ref }: { teams: Team[]; multi: boolea
             <div id="log-field-outcome">
               <label className="block">
                 <span className={labelCls}>Intended outcome</span>
-                <select value={outcome} onChange={(e) => setOutcome(e.target.value)} className={controlCls(!!errors.outcome)} {...invalidProps(LOG, 'outcome', errors.outcome)}>
+                <select value={outcome} onChange={(e) => setOutcome(e.target.value)} required className={controlCls(!!errors.outcome)} {...invalidProps(LOG, 'outcome', errors.outcome)}>
                   {!outcome && (
                     <option value="" disabled>
                       Choose an outcome

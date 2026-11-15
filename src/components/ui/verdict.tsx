@@ -326,6 +326,7 @@ export function RateFlag({ answerId, rating = null, flagged: wasFlagged = false,
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               maxLength={300}
+              required
               autoComplete="off"
               placeholder="What looks wrong?"
               className="h-8 min-w-60 flex-1 max-sm:h-11 rounded-t-sm border-0 border-b-2 border-line-strong bg-surface px-2 text-base text-ink transition-colors placeholder:text-muted focus:border-focus aria-[invalid=true]:border-danger sm:text-sm"

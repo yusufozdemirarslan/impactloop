@@ -138,10 +138,10 @@ test('Add option shows one problem at a time, under its field, which takes focus
   await expect(name).toHaveAccessibleDescription('Give the option a name of 3 to 60 characters.')
   // One message at a time: the other empty fields wait for the next save.
   await expect(page.getByRole('alert')).toHaveCount(1)
-  await expect(does).not.toHaveAttribute('aria-invalid')
+  await expect(does).toHaveAttribute('aria-invalid', 'false')
   // The message goes as soon as its field is fixed, and Enter saves again: the next problem takes focus.
   await name.fill('Peer feedback circles')
-  await expect(name).not.toHaveAttribute('aria-invalid')
+  await expect(name).toHaveAttribute('aria-invalid', 'false')
   await expect(page.getByRole('alert')).toHaveCount(0)
   await name.press('Enter')
   await expect(does).toBeFocused()

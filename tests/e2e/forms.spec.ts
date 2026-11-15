@@ -71,6 +71,25 @@ test('fields for names and addresses offer no earlier entries, mark no spelling 
   }
 })
 
+test('Sign in marks only the field still empty, and its message goes once both are filled (D197)', async ({ page }) => {
+  await page.goto('/login')
+  const email = page.getByLabel('Email')
+  const password = page.getByLabel('Password')
+  // Required, yet marked valid at rest, so no browser reads the empty fields as errors on load.
+  await expect(email).toHaveAttribute('required', '')
+  await expect(email).toHaveAttribute('aria-invalid', 'false')
+  await email.fill('someone@example.com')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(password).toBeFocused()
+  await expect(password).toHaveAttribute('aria-invalid', 'true')
+  await expect(password).toHaveAccessibleDescription('Enter your email and password.')
+  await expect(email).toHaveAttribute('aria-invalid', 'false')
+  await expect(email).not.toHaveAttribute('aria-describedby')
+  await password.fill('anything')
+  await expect(password).toHaveAttribute('aria-invalid', 'false')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
 test('Ask explains a question of one or two characters under the box, which keeps focus (UX-06)', async ({ page }) => {
   await signIn(page, 'jordan')
   let asked = 0
@@ -121,7 +140,7 @@ test('a short flag reason is explained under its box, and Enter sends the flag (
   await expect(reason).toHaveAccessibleDescription('Give a reason of at least 3 characters.')
   expect(flags).toEqual([])
   await reason.fill('The comparison group looks too small.')
-  await expect(reason).not.toHaveAttribute('aria-invalid')
+  await expect(reason).toHaveAttribute('aria-invalid', 'false')
   await reason.press('Enter')
   await expect(answer.getByText('Flagged for review')).toBeVisible()
   expect(flags).toEqual([{ reason: 'The comparison group looks too small.' }])
@@ -144,7 +163,7 @@ test('a flag form closed after a short reason opens again empty, with no message
   await expect(reason).toHaveCount(0)
   await flag.click()
   await expect(reason).toHaveValue('')
-  await expect(reason).not.toHaveAttribute('aria-invalid')
+  await expect(reason).toHaveAttribute('aria-invalid', 'false')
   await expect(answer.getByRole('alert')).toHaveCount(0)
 })
 
@@ -159,7 +178,7 @@ test('a withdrawal form cancelled after a short reason opens again empty, with n
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await withdraw.click()
   await expect(reason).toHaveValue('')
-  await expect(reason).not.toHaveAttribute('aria-invalid')
+  await expect(reason).toHaveAttribute('aria-invalid', 'false')
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -182,7 +201,7 @@ test('Fill the form explains a description that is too short at its box, and sen
   await expect(box).toHaveAccessibleDescription('Describe it in at least 10 characters.')
   // Long enough, the message goes. (Fill the form is not pressed again: that would ask the model.)
   await box.fill('Weekly team huddles')
-  await expect(box).not.toHaveAttribute('aria-invalid')
+  await expect(box).toHaveAttribute('aria-invalid', 'false')
   expect(parses).toBe(0)
 })
 
@@ -325,7 +344,7 @@ test('the risk editor shows a correction test after the current date, or a revie
   await expect(last).toHaveAccessibleDescription('The last correction test cannot be after the current date (October 26, 2026).')
   // Fixed, its message goes; a review before the last test is the review date's problem.
   await last.fill(lastTest)
-  await expect(last).not.toHaveAttribute('aria-invalid')
+  await expect(last).toHaveAttribute('aria-invalid', 'false')
   await review.fill('2026-01-01')
   await review.press('Enter')
   await expect(review).toBeFocused()
@@ -499,7 +518,7 @@ test('a wording save the check refuses focuses the first part it marked, which r
   await page.getByRole('button', { name: 'Save wording' }).click()
   await expect(results).toBeFocused()
   await expect(results).toHaveAttribute('aria-invalid', 'true')
-  await expect(results).toHaveAccessibleDescription('Summaries never name a team.')
+  await expect(results).toHaveAccessibleDescription(/^\d+ of 90 words Summaries never name a team\.$/)
   await expect(page.getByLabel('Intro wording')).toHaveAttribute('aria-invalid', 'false')
 })
 
@@ -548,7 +567,7 @@ test('a wording save sends the wording it opened with, and a stale tab stays ref
   await intro.fill(`${opened} Edited.`)
   const reloaded = page.waitForResponse((r) => r.url().endsWith('/api/summaries') && r.request().method() === 'GET')
   await page.getByRole('button', { name: 'Save wording' }).click()
-  await expect(page.getByText(STALE)).toBeVisible()
+  await expect(page.getByRole('status').getByText(STALE)).toBeVisible()
   expect(sent).toHaveLength(1)
   expect(sent[0].from.intro).toBe(opened)
   expect(sent[0].wording.intro).toBe(`${opened} Edited.`)

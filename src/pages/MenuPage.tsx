@@ -467,6 +467,7 @@ function OptionForm({
               value={type}
               onChange={(e) => setType(e.target.value)}
               maxLength={60}
+              required
               autoComplete="off"
               placeholder="For example: Peer feedback circles"
               autoFocus={autoFocus && !prefill}
@@ -490,6 +491,7 @@ function OptionForm({
               maxLength={300}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+              required
               autoFocus={autoFocus && (!!opened || !!prefill)}
               aria-describedby={prefill ? `${id}-copied` : undefined}
               className={cx(control, 'py-2')}
@@ -507,6 +509,7 @@ function OptionForm({
               maxLength={300}
               value={definitionOfDone}
               onChange={(e) => setDefinitionOfDone(e.target.value)}
+              required
               className={cx(control, 'py-2')}
               {...invalidProps(id, 'definitionOfDone', messageAt('definitionOfDone'))}
             />
@@ -516,7 +519,7 @@ function OptionForm({
         <div>
           <label className="block">
             <span className={labelCls}>Suggested focus item</span>
-            <select ref={controls.focusItem} value={focusItem} onChange={(e) => setFocusItem(e.target.value)} className={cx(control, 'h-11 sm:h-10')} {...invalidProps(id, 'focusItem', messageAt('focusItem'))}>
+            <select ref={controls.focusItem} value={focusItem} onChange={(e) => setFocusItem(e.target.value)} required className={cx(control, 'h-11 sm:h-10')} {...invalidProps(id, 'focusItem', messageAt('focusItem'))}>
               {!focusItem && (
                 <option value="" disabled>
                   Choose a focus item
@@ -534,7 +537,7 @@ function OptionForm({
         <div>
           <label className="block">
             <span className={labelCls}>Suggested intended outcome</span>
-            <select ref={controls.outcome} value={outcome} onChange={(e) => setOutcome(e.target.value)} className={cx(control, 'h-11 sm:h-10')} {...invalidProps(id, 'outcome', messageAt('outcome'))}>
+            <select ref={controls.outcome} value={outcome} onChange={(e) => setOutcome(e.target.value)} required className={cx(control, 'h-11 sm:h-10')} {...invalidProps(id, 'outcome', messageAt('outcome'))}>
               {!outcome && (
                 <option value="" disabled>
                   Choose an outcome

@@ -68,7 +68,7 @@ test.describe('problems show at their fields', () => {
     await expect(teams).toHaveAccessibleDescription('Choose a team.')
     await expect(teams.getByRole('button', { name: 'Team G' })).toHaveAccessibleDescription('Choose a team.')
     // Until an intervention is chosen, its problem stands for the focus item's and the outcome's (D193).
-    await expect(page.getByLabel('Focus item')).not.toHaveAttribute('aria-invalid')
+    await expect(page.getByLabel('Focus item')).toHaveAttribute('aria-invalid', 'false')
     await expect(page.getByRole('alert')).toHaveText('Check the form: Choose an intervention. Choose a team.')
 
     // "Other" fills neither, so once it is chosen each reads its own problem.
@@ -78,11 +78,11 @@ test.describe('problems show at their fields', () => {
 
     // Coaching fills the focus item and outcome, so only the team is left.
     await page.getByRole('radio', { name: /^Coaching/ }).check()
-    await expect(types).not.toHaveAttribute('aria-invalid')
-    await expect(page.getByLabel('Focus item')).not.toHaveAttribute('aria-invalid')
+    await expect(types).toHaveAttribute('aria-invalid', 'false')
+    await expect(page.getByLabel('Focus item')).toHaveAttribute('aria-invalid', 'false')
     await expect(page.getByRole('alert')).toHaveText('Choose a team.')
     await teams.getByRole('button', { name: 'Team G' }).click()
-    await expect(teams).not.toHaveAttribute('aria-invalid')
+    await expect(teams).toHaveAttribute('aria-invalid', 'false')
     await expect(page.getByRole('alert')).toHaveCount(0)
 
     const start = page.getByLabel('Start date')
@@ -91,7 +91,7 @@ test.describe('problems show at their fields', () => {
     await expect(start).toBeFocused()
     await expect(start).toHaveAccessibleDescription('The start date can be at most 90 days ahead.')
     await start.fill('2026-11-02')
-    await expect(start).not.toHaveAttribute('aria-invalid')
+    await expect(start).toHaveAttribute('aria-invalid', 'false')
     expect(posts).toBe(0)
   })
 
@@ -120,7 +120,7 @@ test.describe('problems show at their fields', () => {
     await expect(name).toHaveAttribute('aria-invalid', 'true')
     await expect(name).toHaveAccessibleDescription('Use letters, numbers and simple punctuation only.')
     await name.fill('Huddle')
-    await expect(name).not.toHaveAttribute('aria-invalid')
+    await expect(name).toHaveAttribute('aria-invalid', 'false')
     await expect(page.getByRole('alert')).toHaveCount(0)
   })
 })

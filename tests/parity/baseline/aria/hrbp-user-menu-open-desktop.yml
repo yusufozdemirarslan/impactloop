@@ -11,33 +11,34 @@
   - option "Reviewer"
   - option "Administrator"
 - button "Hide demo bar" [expanded]
-- link "ImpactLoop home":
-  - /url: /app
-  - text: ImpactLoop
-- navigation "Main":
-  - link "Home":
+- banner:
+  - link "ImpactLoop home":
     - /url: /app
-  - link "Interventions":
-    - /url: /interventions
-  - link "Check-ins":
-    - /url: /check-ins
-  - link "Team results":
-    - /url: /teams
-  - link "Reports":
-    - /url: /playbook
-- button "Go to a page (Ctrl+K)"
-- button "Notices"
-- link "Log intervention":
-  - /url: /log
-- button "JE, Jordan Ellery, HR business partner" [expanded]: JE
-- paragraph: Jordan Ellery
-- paragraph: HR business partner
-- paragraph: Ashford Center, Bellmont Center, Carrow Center and Dunmore Center · 48 teams
-- link "Library":
-  - /url: /library
-- link "Intervention menu":
-  - /url: /menu
-- button "Sign out"
+    - text: ImpactLoop
+  - navigation "Main":
+    - link "Home":
+      - /url: /app
+    - link "Interventions":
+      - /url: /interventions
+    - link "Check-ins":
+      - /url: /check-ins
+    - link "Team results":
+      - /url: /teams
+    - link "Reports":
+      - /url: /playbook
+  - button "Go to a page (Ctrl+K)"
+  - button "Notices"
+  - link "Log intervention":
+    - /url: /log
+  - button "JE, Jordan Ellery, HR business partner" [expanded]: JE
+  - paragraph: Jordan Ellery
+  - paragraph: HR business partner
+  - paragraph: Ashford Center, Bellmont Center, Carrow Center and Dunmore Center · 48 teams
+  - link "Library":
+    - /url: /library
+  - link "Intervention menu":
+    - /url: /menu
+  - button "Sign out"
 - button "Open Loopy"
 - main:
   - paragraph: Home

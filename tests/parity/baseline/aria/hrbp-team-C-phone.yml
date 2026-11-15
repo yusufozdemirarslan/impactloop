@@ -11,30 +11,33 @@
   - option "Reviewer"
   - option "Administrator"
 - button "Hide demo bar" [expanded]
-- link "ImpactLoop home":
-  - /url: /app
-  - text: ImpactLoop
-- navigation "Main":
-  - link "Home":
+- banner:
+  - link "ImpactLoop home":
     - /url: /app
-  - link "Interventions":
-    - /url: /interventions
-  - link "Check-ins":
-    - /url: /check-ins
-  - link "Team results":
-    - /url: /teams
-  - link "Reports":
-    - /url: /playbook
-- button "Notices"
-- link "Log intervention":
-  - /url: /log
-- button "JE, Jordan Ellery, HR business partner": JE
+    - text: ImpactLoop
+  - navigation "Main":
+    - link "Home":
+      - /url: /app
+    - link "Interventions":
+      - /url: /interventions
+    - link "Check-ins":
+      - /url: /check-ins
+    - link "Team results":
+      - /url: /teams
+    - link "Reports":
+      - /url: /playbook
+  - button "Notices"
+  - link "Log intervention":
+    - /url: /log
+  - button "JE, Jordan Ellery, HR business partner": JE
 - button "Open Loopy"
 - main:
   - navigation "Breadcrumb":
-    - link "Team results":
-      - /url: /teams
-    - text: Team C
+    - list:
+      - listitem:
+        - link "Team results":
+          - /url: /teams
+      - listitem: Team C
   - paragraph: Customer service · 17 members
   - heading "Team C" [level=1]
   - paragraph: Q3 2026 results for the State of the Team conversation.
@@ -58,7 +61,8 @@
   - paragraph: Response rate 89%, a data-quality signal only.
   - heading "Item averages" [level=2]
   - text: Foundation item
-  - table:
+  - table "Item averages":
+    - caption: Item averages
     - rowgroup:
       - row "Item Team average Change since Q2 2026 (last quarter) Company average":
         - columnheader "Item"

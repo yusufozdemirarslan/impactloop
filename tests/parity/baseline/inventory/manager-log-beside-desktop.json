@@ -456,6 +456,8 @@
   "role": "textbox",
   "name": "Start date",
   "attributes": {
+   "required": "",
+   "aria-invalid": "false",
    "type": "date"
   },
   "value": "2026-10-26"
@@ -498,7 +500,10 @@
   "tag": "select",
   "role": "combobox",
   "name": "Focus item",
-  "attributes": {},
+  "attributes": {
+   "required": "",
+   "aria-invalid": "false"
+  },
   "value": "Q03",
   "options": [
    "Q01 = Q01 Know What's Expected",
@@ -519,7 +524,10 @@
   "tag": "select",
   "role": "combobox",
   "name": "Intended outcome",
-  "attributes": {},
+  "attributes": {
+   "required": "",
+   "aria-invalid": "false"
+  },
   "value": "turnover",
   "options": [
    "turnover = Lower voluntary turnover",

@@ -11,20 +11,21 @@
   - option "Reviewer" [selected]
   - option "Administrator"
 - button "Hide demo bar" [expanded]
-- link "ImpactLoop home":
-  - /url: /review
-  - text: ImpactLoop
-- navigation "Main":
-  - link "Playbook":
-    - /url: /playbook
-  - link "Review queue":
+- banner:
+  - link "ImpactLoop home":
     - /url: /review
-  - link "Data guide":
-    - /url: /data-guide
-  - link "Library":
-    - /url: /library
-- button "Notices"
-- button "JE, Jordan Ellery, Reviewer": JE
+    - text: ImpactLoop
+  - navigation "Main":
+    - link "Playbook":
+      - /url: /playbook
+    - link "Review queue":
+      - /url: /review
+    - link "Data guide":
+      - /url: /data-guide
+    - link "Library":
+      - /url: /library
+  - button "Notices"
+  - button "JE, Jordan Ellery, Reviewer": JE
 - main:
   - paragraph: Reference library
   - heading "Definitions, items, and method notes" [level=1]

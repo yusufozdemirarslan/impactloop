@@ -11,24 +11,25 @@
   - option "Reviewer"
   - option "Administrator"
 - button "Hide demo bar" [expanded]
-- link "ImpactLoop home":
-  - /url: /app
-  - text: ImpactLoop
-- navigation "Main":
-  - link "Home":
+- banner:
+  - link "ImpactLoop home":
     - /url: /app
-  - link "Interventions":
-    - /url: /interventions
-  - link "Check-ins":
-    - /url: /check-ins
-  - link "Team results":
-    - /url: /teams
-  - link "Reports":
-    - /url: /summary
-- button "Notices"
-- link "Log intervention":
-  - /url: /log
-- button "JE, Jordan Ellery, HR business partner": JE
+    - text: ImpactLoop
+  - navigation "Main":
+    - link "Home":
+      - /url: /app
+    - link "Interventions":
+      - /url: /interventions
+    - link "Check-ins":
+      - /url: /check-ins
+    - link "Team results":
+      - /url: /teams
+    - link "Reports":
+      - /url: /summary
+  - button "Notices"
+  - link "Log intervention":
+    - /url: /log
+  - button "JE, Jordan Ellery, HR business partner": JE
 - button "Open Loopy"
 - main:
   - navigation "Reports":
@@ -56,7 +57,8 @@
       - paragraph: teams with a decline
     - paragraph: This summary covers interventions started by the end of Q3 2026.
     - heading "What was tried and completed" [level=2]
-    - table:
+    - table "What was tried and completed":
+      - caption: What was tried and completed
       - rowgroup:
         - row "Intervention type Teams started Carried out":
           - columnheader "Intervention type"
@@ -64,23 +66,23 @@
           - columnheader "Carried out"
       - rowgroup:
         - row "Weekly one-on-ones 15 9":
-          - cell "Weekly one-on-ones"
+          - rowheader "Weekly one-on-ones"
           - cell "15"
           - cell "9"
         - row "Recognition routine 15 10":
-          - cell "Recognition routine"
+          - rowheader "Recognition routine"
           - cell "15"
           - cell "10"
         - row "Coaching 17 11":
-          - cell "Coaching"
+          - rowheader "Coaching"
           - cell "17"
           - cell "11"
         - row "Workload rebalancing 17 7":
-          - cell "Workload rebalancing"
+          - rowheader "Workload rebalancing"
           - cell "17"
           - cell "7"
         - row "Work-schedule redesign 16 16":
-          - cell "Work-schedule redesign"
+          - rowheader "Work-schedule redesign"
           - cell "16"
           - cell "16"
     - paragraph: "Teams by completion, all types: 39 carried out; 7 partly carried out; 4 not carried out; 6 completion unknown; 8 not yet assessed."
@@ -105,7 +107,8 @@
     - heading "What improved, what did not, and what to do next" [level=2]
     - paragraph: Meaningful improvements coincided with interventions on 15 teams, alongside results that showed no meaningful change.
     - region "Results by intervention type":
-      - table:
+      - table "Results by intervention type":
+        - caption: Results by intervention type
         - rowgroup:
           - row "Intervention type Verdicts Tiers · confidence Outcome change vs similar teams Recommendation":
             - columnheader "Intervention type"
@@ -115,31 +118,31 @@
             - columnheader "Recommendation"
         - rowgroup:
           - row "Weekly one-on-ones Not shown Tiers 2 and 3 Moderate and Low confidence −23.4 pp voluntary turnover Keep testing":
-            - cell "Weekly one-on-ones"
+            - rowheader "Weekly one-on-ones"
             - cell "Not shown"
             - cell "Tiers 2 and 3 Moderate and Low confidence"
             - cell "−23.4 pp voluntary turnover"
             - cell "Keep testing"
           - row "Recognition routine 5 meaningful improvement, 5 no meaningful change from 10 teams Tiers 2 and 3 High, Moderate and Low confidence +1.5 pts productivity Keep testing":
-            - cell "Recognition routine"
+            - rowheader "Recognition routine"
             - cell "5 meaningful improvement, 5 no meaningful change from 10 teams"
             - cell "Tiers 2 and 3 High, Moderate and Low confidence"
             - cell "+1.5 pts productivity"
             - cell "Keep testing"
           - row "Coaching Not shown Tiers 2 and 3 High, Moderate and Low confidence Fewer than 4 Tier 3 teams Keep testing":
-            - cell "Coaching"
+            - rowheader "Coaching"
             - cell "Not shown"
             - cell "Tiers 2 and 3 High, Moderate and Low confidence"
             - cell "Fewer than 4 Tier 3 teams"
             - cell "Keep testing"
           - row "Workload rebalancing Not shown Tiers 2 and 3 High, Moderate and Low confidence −11.5 pp voluntary turnover Keep testing":
-            - cell "Workload rebalancing"
+            - rowheader "Workload rebalancing"
             - cell "Not shown"
             - cell "Tiers 2 and 3 High, Moderate and Low confidence"
             - cell "−11.5 pp voluntary turnover"
             - cell "Keep testing"
           - row "Work-schedule redesign Not shown Tiers 2 and 3 High, Moderate and Low confidence −0.3 pp absenteeism Keep testing":
-            - cell "Work-schedule redesign"
+            - rowheader "Work-schedule redesign"
             - cell "Not shown"
             - cell "Tiers 2 and 3 High, Moderate and Low confidence"
             - cell "−0.3 pp absenteeism"
@@ -192,7 +195,8 @@
           - cell "37.8%"
     - paragraph: "Q4 '23: 26.8% Q3 '26: 37.8%"
     - heading "Follow-through by unit" [level=2]
-    - table:
+    - table "Follow-through by unit":
+      - caption: Follow-through by unit
       - rowgroup:
         - row "Unit Teams On-time check-ins Carried out":
           - columnheader "Unit"
@@ -201,22 +205,22 @@
           - columnheader "Carried out"
       - rowgroup:
         - row "Ashford Center 12 96% 85%":
-          - cell "Ashford Center"
+          - rowheader "Ashford Center"
           - cell "12"
           - cell "96%"
           - cell "85%"
         - row "Bellmont Center 12 89% 94%":
-          - cell "Bellmont Center"
+          - rowheader "Bellmont Center"
           - cell "12"
           - cell "89%"
           - cell "94%"
         - row "Carrow Center 11 97% 68%":
-          - cell "Carrow Center"
+          - rowheader "Carrow Center"
           - cell "11"
           - cell "97%"
           - cell "68%"
         - row "Dunmore Center 12 95% 64%":
-          - cell "Dunmore Center"
+          - rowheader "Dunmore Center"
           - cell "12"
           - cell "95%"
           - cell "64%"

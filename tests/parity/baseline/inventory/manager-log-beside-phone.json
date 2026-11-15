@@ -446,6 +446,8 @@
   "role": "textbox",
   "name": "",
   "attributes": {
+   "required": "",
+   "aria-invalid": "false",
    "type": "date",
    "(inside inert)": "true"
   },
@@ -494,6 +496,8 @@
   "role": "combobox",
   "name": "",
   "attributes": {
+   "required": "",
+   "aria-invalid": "false",
    "(inside inert)": "true"
   },
   "value": "",
@@ -518,6 +522,8 @@
   "role": "combobox",
   "name": "",
   "attributes": {
+   "required": "",
+   "aria-invalid": "false",
    "(inside inert)": "true"
   },
   "value": "",

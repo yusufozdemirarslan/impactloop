@@ -11,20 +11,21 @@
   - option "Reviewer" [selected]
   - option "Administrator"
 - button "Hide demo bar" [expanded]
-- link "ImpactLoop home":
-  - /url: /review
-  - text: ImpactLoop
-- navigation "Main":
-  - link "Playbook":
-    - /url: /playbook
-  - link "Review queue":
+- banner:
+  - link "ImpactLoop home":
     - /url: /review
-  - link "Data guide":
-    - /url: /data-guide
-  - link "Library":
-    - /url: /library
-- button "Notices"
-- button "JE, Jordan Ellery, Reviewer": JE
+    - text: ImpactLoop
+  - navigation "Main":
+    - link "Playbook":
+      - /url: /playbook
+    - link "Review queue":
+      - /url: /review
+    - link "Data guide":
+      - /url: /data-guide
+    - link "Library":
+      - /url: /library
+  - button "Notices"
+  - button "JE, Jordan Ellery, Reviewer": JE
 - main:
   - paragraph: Organization-wide
   - heading "What has worked for similar teams" [level=1]
@@ -119,7 +120,8 @@
           - cell "0"
           - cell "1"
     - heading "Meaningful improvement by type and function" [level=2]
-    - table:
+    - table "Meaningful improvement by type and function":
+      - caption: Meaningful improvement by type and function
       - rowgroup:
         - row "Type Customer service Card disputes and fraud":
           - columnheader "Type"

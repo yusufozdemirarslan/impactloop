@@ -11,20 +11,21 @@
   - option "Reviewer" [selected]
   - option "Administrator"
 - button "Hide demo bar" [expanded]
-- link "ImpactLoop home":
-  - /url: /review
-  - text: ImpactLoop
-- navigation "Main":
-  - link "Playbook":
-    - /url: /playbook
-  - link "Review queue":
+- banner:
+  - link "ImpactLoop home":
     - /url: /review
-  - link "Data guide":
-    - /url: /data-guide
-  - link "Library":
-    - /url: /library
-- button "Notices"
-- button "JE, Jordan Ellery, Reviewer": JE
+    - text: ImpactLoop
+  - navigation "Main":
+    - link "Playbook":
+      - /url: /playbook
+    - link "Review queue":
+      - /url: /review
+    - link "Data guide":
+      - /url: /data-guide
+    - link "Library":
+      - /url: /library
+  - button "Notices"
+  - button "JE, Jordan Ellery, Reviewer": JE
 - main:
   - paragraph: Data guide
   - heading "What was simulated, and why" [level=1]
@@ -49,7 +50,8 @@
           - listitem: Real interventions are noisier than these planted effects.
           - listitem: Turnover is counted in whole leavers, so small teams have very wide turnover ranges.
     - heading "Planted stories and their results in the original data" [level=2]
-    - table:
+    - table "Planted stories and their results in the original data":
+      - caption: Planted stories and their results in the original data
       - rowgroup:
         - row "Team Intervention Result Tier · confidence Next step":
           - columnheader "Team"
@@ -59,115 +61,115 @@
           - columnheader "Next step"
       - rowgroup:
         - row "Team B Coaching Stopped Tier 1 Discontinue, as the team chose":
-          - cell "Team B"
+          - rowheader "Team B"
           - cell "Coaching"
           - cell "Stopped"
           - cell "Tier 1"
           - cell "Discontinue, as the team chose"
         - row "Team C Weekly one-on-ones Meaningful improvement Tier 3 · Moderate Expand to similar teams, or continue":
-          - cell "Team C"
+          - rowheader "Team C"
           - cell "Weekly one-on-ones"
           - cell "Meaningful improvement"
           - cell "Tier 3 · Moderate"
           - cell "Expand to similar teams, or continue"
         - 'row "Team CC Other: No-meeting Wednesdays No meaningful change Tier 3 · High Adjust how it is done, or discontinue"':
-          - cell "Team CC"
+          - rowheader "Team CC"
           - 'cell "Other: No-meeting Wednesdays"'
           - cell "No meaningful change"
           - cell "Tier 3 · High"
           - cell "Adjust how it is done, or discontinue"
         - row "Team D Workload rebalancing Decline Tier 3 · Moderate Adjust or discontinue, and discuss with the team":
-          - cell "Team D"
+          - rowheader "Team D"
           - cell "Workload rebalancing"
           - cell "Decline"
           - cell "Tier 3 · Moderate"
           - cell "Adjust or discontinue, and discuss with the team"
         - 'row "Team E Other: Peer buddy program Below the evidence minimum Tier 1 Continue until a verdict is possible"':
-          - cell "Team E"
+          - rowheader "Team E"
           - 'cell "Other: Peer buddy program"'
           - cell "Below the evidence minimum"
           - cell "Tier 1"
           - cell "Continue until a verdict is possible"
         - row "Team F Recognition routine No meaningful change Tier 3 · Moderate Adjust how it is done, or discontinue":
-          - cell "Team F"
+          - rowheader "Team F"
           - cell "Recognition routine"
           - cell "No meaningful change"
           - cell "Tier 3 · Moderate"
           - cell "Adjust how it is done, or discontinue"
         - row "Team G Recognition routine Completion unknown Tier 1 Record the missing check-in":
-          - cell "Team G"
+          - rowheader "Team G"
           - cell "Recognition routine"
           - cell "Completion unknown"
           - cell "Tier 1"
           - cell "Record the missing check-in"
         - row "Team H Work-schedule redesign No meaningful change Tier 3 · Moderate Adjust how it is done, or discontinue":
-          - cell "Team H"
+          - rowheader "Team H"
           - cell "Work-schedule redesign"
           - cell "No meaningful change"
           - cell "Tier 3 · Moderate"
           - cell "Adjust how it is done, or discontinue"
         - row "Team K Weekly one-on-ones Not reportable Tier 1 No verdict possible; discuss in team reviews":
-          - cell "Team K"
+          - rowheader "Team K"
           - cell "Weekly one-on-ones"
           - cell "Not reportable"
           - cell "Tier 1"
           - cell "No verdict possible; discuss in team reviews"
         - row "Team L Work-schedule redesign Not reportable Tier 1 No verdict possible; discuss in team reviews":
-          - cell "Team L"
+          - rowheader "Team L"
           - cell "Work-schedule redesign"
           - cell "Not reportable"
           - cell "Tier 1"
           - cell "No verdict possible; discuss in team reviews"
         - row "Team M Coaching Below the evidence minimum Tier 1 Continue until a verdict is possible":
-          - cell "Team M"
+          - rowheader "Team M"
           - cell "Coaching"
           - cell "Below the evidence minimum"
           - cell "Tier 1"
           - cell "Continue until a verdict is possible"
         - row "Team P Recognition routine Meaningful improvement Tier 3 · Low Continue and re-check at the next team review":
-          - cell "Team P"
+          - rowheader "Team P"
           - cell "Recognition routine"
           - cell "Meaningful improvement"
           - cell "Tier 3 · Low"
           - cell "Continue and re-check at the next team review"
         - row "Team P Coaching Meaningful improvement Tier 3 · Low Continue and re-check at the next team review":
-          - cell "Team P"
+          - rowheader "Team P"
           - cell "Coaching"
           - cell "Meaningful improvement"
           - cell "Tier 3 · Low"
           - cell "Continue and re-check at the next team review"
         - 'row "Team QQ Other: Flexible hours pilot No meaningful change Tier 3 · Moderate Adjust how it is done, or discontinue"':
-          - cell "Team QQ"
+          - rowheader "Team QQ"
           - 'cell "Other: Flexible hours pilot"'
           - cell "No meaningful change"
           - cell "Tier 3 · Moderate"
           - cell "Adjust how it is done, or discontinue"
         - 'row "Team R Workload rebalancing Not carried out Tier 1 Adjust: complete or re-plan before assessing"':
-          - cell "Team R"
+          - rowheader "Team R"
           - cell "Workload rebalancing"
           - cell "Not carried out"
           - cell "Tier 1"
           - 'cell "Adjust: complete or re-plan before assessing"'
         - row "Team S Coaching Mixed result Tier 3 · Moderate Adjust how it is done, and discuss with the team":
-          - cell "Team S"
+          - rowheader "Team S"
           - cell "Coaching"
           - cell "Mixed result"
           - cell "Tier 3 · Moderate"
           - cell "Adjust how it is done, and discuss with the team"
         - row "Team V Work-schedule redesign Meaningful improvement Tier 3 · High Expand to similar teams, or continue":
-          - cell "Team V"
+          - rowheader "Team V"
           - cell "Work-schedule redesign"
           - cell "Meaningful improvement"
           - cell "Tier 3 · High"
           - cell "Expand to similar teams, or continue"
         - 'row "Team W Work-schedule redesign Descriptive only: dates unreliable Tier 1 No verdict possible; discuss in team reviews"':
-          - cell "Team W"
+          - rowheader "Team W"
           - cell "Work-schedule redesign"
           - 'cell "Descriptive only: dates unreliable"'
           - cell "Tier 1"
           - cell "No verdict possible; discuss in team reviews"
         - row "Team Y Recognition routine Meaningful improvement Tier 2 · Low Continue and re-check at the next team review":
-          - cell "Team Y"
+          - rowheader "Team Y"
           - cell "Recognition routine"
           - cell "Meaningful improvement"
           - cell "Tier 2 · Low"

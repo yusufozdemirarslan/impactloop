@@ -11,24 +11,25 @@
   - option "Reviewer"
   - option "Administrator"
 - button "Hide demo bar" [expanded]
-- link "ImpactLoop home":
-  - /url: /app
-  - text: ImpactLoop
-- navigation "Main":
-  - link "Home":
+- banner:
+  - link "ImpactLoop home":
     - /url: /app
-  - link "Interventions":
-    - /url: /interventions
-  - link "Check-ins":
-    - /url: /check-ins
-  - link "Team results":
-    - /url: /teams
-  - link "Playbook":
-    - /url: /playbook
-- button "Notices"
-- link "Log intervention":
-  - /url: /log
-- button "JE, Jordan Ellery, People manager": JE
+    - text: ImpactLoop
+  - navigation "Main":
+    - link "Home":
+      - /url: /app
+    - link "Interventions":
+      - /url: /interventions
+    - link "Check-ins":
+      - /url: /check-ins
+    - link "Team results":
+      - /url: /teams
+    - link "Playbook":
+      - /url: /playbook
+  - button "Notices"
+  - link "Log intervention":
+    - /url: /log
+  - button "JE, Jordan Ellery, People manager": JE
 - dialog "Loopy":
   - link "Help":
     - /url: /library
@@ -244,7 +245,8 @@
   - heading "Intervention dashboard" [level=2]
   - group:
     - text: Intervention dashboard 2 teams, A to Z · never ranked or scored Hide
-    - table:
+    - table "Intervention dashboard":
+      - caption: Intervention dashboard
       - rowgroup:
         - row "Team Interventions Completion Latest verdict Logging since Q4 2025 survey Check-ins on time Overdue":
           - columnheader "Team"

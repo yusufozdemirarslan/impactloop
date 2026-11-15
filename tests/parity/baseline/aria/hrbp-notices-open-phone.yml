@@ -11,26 +11,27 @@
   - option "Reviewer"
   - option "Administrator"
 - button "Hide demo bar" [expanded]
-- link "ImpactLoop home":
-  - /url: /app
-  - text: ImpactLoop
-- navigation "Main":
-  - link "Home":
+- banner:
+  - link "ImpactLoop home":
     - /url: /app
-  - link "Interventions":
-    - /url: /interventions
-  - link "Check-ins":
-    - /url: /check-ins
-  - link "Team results":
-    - /url: /teams
-  - link "Reports":
-    - /url: /playbook
-- button "Notices" [expanded]
-- paragraph: Notices
-- paragraph: No notices yet. Quarterly results, reviews and new logs appear here, never by email or text.
-- link "Log intervention":
-  - /url: /log
-- button "JE, Jordan Ellery, HR business partner": JE
+    - text: ImpactLoop
+  - navigation "Main":
+    - link "Home":
+      - /url: /app
+    - link "Interventions":
+      - /url: /interventions
+    - link "Check-ins":
+      - /url: /check-ins
+    - link "Team results":
+      - /url: /teams
+    - link "Reports":
+      - /url: /playbook
+  - button "Notices" [expanded]
+  - paragraph: Notices
+  - paragraph: No notices yet. Quarterly results, reviews and new logs appear here, never by email or text.
+  - link "Log intervention":
+    - /url: /log
+  - button "JE, Jordan Ellery, HR business partner": JE
 - button "Open Loopy"
 - main:
   - paragraph: Home

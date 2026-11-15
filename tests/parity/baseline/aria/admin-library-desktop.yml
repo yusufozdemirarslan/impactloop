@@ -11,18 +11,19 @@
   - option "Reviewer"
   - option "Administrator" [selected]
 - button "Hide demo bar" [expanded]
-- link "ImpactLoop home":
-  - /url: /admin
-  - text: ImpactLoop
-- navigation "Main":
-  - link "Administration":
+- banner:
+  - link "ImpactLoop home":
     - /url: /admin
-  - link "Menu":
-    - /url: /menu
-  - link "Library":
-    - /url: /library
-- button "Notices"
-- button "JE, Jordan Ellery, Administrator": JE
+    - text: ImpactLoop
+  - navigation "Main":
+    - link "Administration":
+      - /url: /admin
+    - link "Menu":
+      - /url: /menu
+    - link "Library":
+      - /url: /library
+  - button "Notices"
+  - button "JE, Jordan Ellery, Administrator": JE
 - main:
   - paragraph: Reference library
   - heading "Definitions, items, and method notes" [level=1]

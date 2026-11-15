@@ -304,6 +304,8 @@
   "role": "textbox",
   "name": "Start date",
   "attributes": {
+   "required": "",
+   "aria-invalid": "false",
    "type": "date"
   },
   "value": "2026-10-26"
@@ -346,7 +348,10 @@
   "tag": "select",
   "role": "combobox",
   "name": "Focus item",
-  "attributes": {},
+  "attributes": {
+   "required": "",
+   "aria-invalid": "false"
+  },
   "value": "",
   "options": [
    " = Choose a focus item",
@@ -368,7 +373,10 @@
   "tag": "select",
   "role": "combobox",
   "name": "Intended outcome",
-  "attributes": {},
+  "attributes": {
+   "required": "",
+   "aria-invalid": "false"
+  },
   "value": "",
   "options": [
    " = Choose an outcome",

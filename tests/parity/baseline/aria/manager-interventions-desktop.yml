@@ -11,25 +11,26 @@
   - option "Reviewer"
   - option "Administrator"
 - button "Hide demo bar" [expanded]
-- link "ImpactLoop home":
-  - /url: /app
-  - text: ImpactLoop
-- navigation "Main":
-  - link "Home":
+- banner:
+  - link "ImpactLoop home":
     - /url: /app
-  - link "Interventions":
-    - /url: /interventions
-  - link "Check-ins":
-    - /url: /check-ins
-  - link "Team results":
-    - /url: /teams
-  - link "Playbook":
-    - /url: /playbook
-- button "Go to a page (Ctrl+K)"
-- button "Notices"
-- link "Log intervention":
-  - /url: /log
-- button "JE, Jordan Ellery, People manager": JE
+    - text: ImpactLoop
+  - navigation "Main":
+    - link "Home":
+      - /url: /app
+    - link "Interventions":
+      - /url: /interventions
+    - link "Check-ins":
+      - /url: /check-ins
+    - link "Team results":
+      - /url: /teams
+    - link "Playbook":
+      - /url: /playbook
+  - button "Go to a page (Ctrl+K)"
+  - button "Notices"
+  - link "Log intervention":
+    - /url: /log
+  - button "JE, Jordan Ellery, People manager": JE
 - button "Open Loopy"
 - main:
   - paragraph: Interventions
@@ -54,7 +55,8 @@
     - option "Recognition routine"
     - option "Other"
   - tabpanel "All 3":
-    - table:
+    - table "Logged interventions":
+      - caption: Logged interventions
       - rowgroup:
         - row "Team Intervention Focus item · intended outcome Started Carried out? Current result · next step Confidence":
           - columnheader "Team"

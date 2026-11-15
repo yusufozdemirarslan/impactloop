@@ -13,6 +13,7 @@
   "role": "textbox",
   "name": "Email",
   "attributes": {
+   "required": "",
    "aria-invalid": "false",
    "type": "email",
    "name": "email"
@@ -24,6 +25,7 @@
   "role": "textbox",
   "name": "Password",
   "attributes": {
+   "required": "",
    "aria-invalid": "false",
    "type": "password",
    "name": "password"

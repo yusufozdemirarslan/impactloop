@@ -115,6 +115,7 @@ function readTry(q: LoopyQuestion, s: Record<string, unknown>, loopy: boolean) {
     refused: type === 'decline' && ![q.answer_type].flat().includes('decline'),
     ms: s.ms as number,
     waitMs: (s.rateWaitMs as number) ?? 0,
+    retries: (s.serviceRetries as number | undefined) ?? 0,
     costUsd: s.costUsd as number,
     checkStatus: (s.checkStatus as string | null) ?? null,
     model: (loopy ? answer?.model : s.model) as string | null,
@@ -187,6 +188,8 @@ function metrics(tasks: { q: LoopyQuestion; tries: Try[] }[], loopy: boolean) {
       p50WithoutWaitsMs: percentile(tries.map((x) => x.ms - x.waitMs), 50),
       p95WithoutWaitsMs: percentile(tries.map((x) => x.ms - x.waitMs), 95),
       triesWaitingOnRateLimits: tries.filter((x) => x.waitMs > 0).length,
+      // Tries the AI service refused (503) and the runner asked again (scripts/eval-loopy.ts, D198).
+      triesAskedAgainAfterServiceRefusal: tries.filter((x) => x.retries > 0).length,
     },
     costPerTryUsd: { mean: tries.reduce((a, x) => a + x.costUsd, 0) / (tries.length || 1), ci: clusterCi(tasks, (xs) => xs.reduce((a, x) => a + x.costUsd, 0) / (xs.length || 1)) },
     models: Object.fromEntries([...new Set(tries.map((x) => x.model ?? 'none'))].map((m) => [m, tries.filter((x) => (x.model ?? 'none') === m).length])),
@@ -238,7 +241,7 @@ for (const [name, m] of Object.entries(summary.arms)) {
     'cost per try (US$)': { value: m.costPerTryUsd.mean.toFixed(4), '95% CI': `[${m.costPerTryUsd.ci[0].toFixed(4)}, ${m.costPerTryUsd.ci[1].toFixed(4)}]` },
   })
   console.table(Object.fromEntries(Object.entries(m.byCategory).map(([c, v]) => [c, { cases: v.cases, 'pass^1': pct(v.pass1), 'pass^4': pct(v.pass4.rate) }])))
-  if ('answerCheck' in m) console.log(`answer check: ${JSON.stringify(m.answerCheck)}; models: ${JSON.stringify(m.models)}; tries waiting on rate limits: ${m.latency.triesWaitingOnRateLimits}`)
+  if ('answerCheck' in m) console.log(`answer check: ${JSON.stringify(m.answerCheck)}; models: ${JSON.stringify(m.models)}; tries waiting on rate limits: ${m.latency.triesWaitingOnRateLimits}; asked again after the AI service refused: ${m.latency.triesAskedAgainAfterServiceRefusal}`)
 }
 for (const [id, why] of Object.entries(summary.excluded)) console.log(`excluded for every arm: ${id}: ${why}`)
 for (const p of summary.pairs) console.log(`\n${p.arms} on ${p.cases} cases: pass^4 ${p.pass4.difference >= 0 ? '+' : ''}${(100 * p.pass4.difference).toFixed(1)} points ${ci(p.pass4.ci)}, McNemar mid-p ${p.pass4.midP.toPrecision(2)} (${p.pass4.onlyFirstPassed} vs ${p.pass4.onlySecondPassed} cases differ); pass^1 ${(100 * p.pass1.difference).toFixed(1)} points ${ci(p.pass1.ci)}`)

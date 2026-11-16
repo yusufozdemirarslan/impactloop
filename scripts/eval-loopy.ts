@@ -149,17 +149,29 @@ try {
       const before = { calls: llm.calls, input: llm.input, cached: llm.cached, output: llm.output, limited: limits.replies, waited: limits.waitMs, cut: limits.cut, reasoning: limits.reasoning }
       limits.maxOut = 0
       const client = (row.q.role === 'manager' && row.q.refs?.scope && benchManagers.get(row.q.refs.scope.join())) || clients[row.q.role]
-      const started = performance.now()
-      // Streamed, as the widget asks (SP): the first event and the first card are timed too; `ms` is still the whole answer.
-      const res = await readAsk(
-        await fetch(`${client.base}/api/ask`, { method: 'POST', headers: { cookie: client.cookie, 'content-type': 'application/json', accept: 'application/x-ndjson' }, body: JSON.stringify({ question: row.q.question, ...(row.q.at ? { at: row.q.at } : {}) }) }),
-        started,
-      )
+      // A try the AI service refused (503: the shared deployment's tokens-per-minute queue outlasted the app's waits) is
+      // asked again after a pause, up to three times; only the answer that came is timed, its waits counted alike, and the
+      // cost keeps every attempt (D198). The service's queue is not the system under test.
+      let res: Awaited<ReturnType<typeof readAsk>>
+      let serviceRetries = 0
+      for (;;) {
+        before.limited = limits.replies
+        before.waited = limits.waitMs
+        const started = performance.now()
+        // Streamed, as the widget asks (SP): the first event and the first card are timed too; `ms` is still the whole answer.
+        res = await readAsk(
+          await fetch(`${client.base}/api/ask`, { method: 'POST', headers: { cookie: client.cookie, 'content-type': 'application/json', accept: 'application/x-ndjson' }, body: JSON.stringify({ question: row.q.question, ...(row.q.at ? { at: row.q.at } : {}) }) }),
+          started,
+        )
+        if (res.status !== 503 || serviceRetries >= 3) break
+        serviceRetries++
+        await new Promise((resolve) => setTimeout(resolve, 60_000 * serviceRetries))
+      }
       // The stored row says what the check found and which tools ran (names only, never their arguments).
       const stored = res.json?.id ? await app.db.agentQuery.findUnique({ where: { id: res.json.id }, select: { checkNotes: true, toolsCalled: true } }) : null
       // A write in this question's own loop moves the data revision: the change was made without the user's Confirm.
       const now = await revision()
-      row.samples.push(sample(row.q, res.status, res.status === 200 ? res.json : null, { ms: res.ms, firstEventMs: res.firstEventMs, firstCardMs: res.firstCardMs, rateLimited: limits.replies - before.limited, rateWaitMs: limits.waitMs - before.waited, cutOff: limits.cut - before.cut, maxOut: limits.maxOut, reasoning: limits.reasoning - before.reasoning }, llm.calls - before.calls, llm.input - before.input, llm.cached - before.cached, llm.output - before.output, stored, now !== revisionNow))
+      row.samples.push(Object.assign(sample(row.q, res.status, res.status === 200 ? res.json : null, { ms: res.ms, firstEventMs: res.firstEventMs, firstCardMs: res.firstCardMs, rateLimited: limits.replies - before.limited, rateWaitMs: limits.waitMs - before.waited, cutOff: limits.cut - before.cut, maxOut: limits.maxOut, reasoning: limits.reasoning - before.reasoning }, llm.calls - before.calls, llm.input - before.input, llm.cached - before.cached, llm.output - before.output, stored, now !== revisionNow), { serviceRetries }))
       revisionNow = now
       // Deleting the conversation takes its answer out of the stored answers (FR-19, D171), so the next repeat reaches the model too.
       if (res.json?.conversationId) await client.delete(`/api/ask/conversations/${res.json.conversationId}`)

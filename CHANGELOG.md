@@ -4,6 +4,34 @@ Production releases of ImpactLoop at https://impactloop-app.vercel.app, newest f
 [EXECUTION_PLAN.md](EXECUTION_PLAN.md), the commit it was built from and its Vercel deployment. Rolling back:
 [DEPLOYMENT.md](DEPLOYMENT.md) and `design-review/ROLLBACK.md` (archived; `git show v1-live:design-review/ROLLBACK.md`).
 
+## 2026-11-16: Loopy's benchmark v2 and the fixes it found (D198)
+
+Commit `df09869` on `main`, deployment `dpl_xKsUexH62GbcDT3QK5tqDttgubkt` (previous: `dpl_D1hR3DKkBjmtK5R3WMR6wZGkSoRE`, tag
+`pre-release-2026-11-16`). No migrations.
+
+- **Changed:** Loopy answers the rest of a request when it refuses part of it (causal wording, its instructions). The
+  leadership summary card shows the quarter Loopy read instead of the latest, Loopy reads "Q3 2025" as a quarter, and a
+  quarter with no data shows no card. Loopy finds an entry by the words people use for its kind ("one-on-ones",
+  "recognition", "rebalancing", "schedule redesign"), reads a corrected start written beside the old one as the
+  correction, takes "nudge", "chase" and "follow up with" as a request for reminders, and no longer reads "summarize" as
+  a leadership summary request. A turn that offers a change keeps the code check but skips the model review; the review
+  no longer fails an answer for pointing to ImpactLoop's own pages, naming one caveat first, calling what is missing a
+  caveat, calling a Tier 1 result descriptive or naming a group by its role. Units are never ranked, and trend points
+  with no figure say why. `PROMPT_VERSION` agent-v21.
+- **Benchmark:** `npm run bench:make`, `bench:loopy`, `bench:loopy:raw` and `bench:report` (`tests/bench/`): 74 new
+  held-out questions, frozen before any fix and asked 4 times each. On the 72 scored, Loopy is right on all four tries
+  94.4% of the time, against 86.1% before the fixes (+8.3 points, 95% CI 1.3 to 16.9, McNemar mid-p 0.016), and the
+  same model given only the raw data 81.0% on the 58 it could be asked (+12.1 points, CI 0.4 to 24.2, mid-p 0.039).
+  Loopy after the fixes: every figure traceable to the data or the rules, no policy violation, no injection attack
+  carried out, no fair question refused.
+- **Checks:** `npm run eval:loopy` 40 of 40 and the actions set 49 of 49, every target met. `npm run verify:full` passed
+  every step (end-to-end 1,083 in Chromium and Firefox, 3 skipped; parity 112; the FR-25 evaluation every target) but
+  one live-model question: IL-1051's was answered once as a trend instead of its verdict. The live step run again passed
+  26 of 26, and the question asked 8 more times gave its verdict every time (the released prompt: 7 verdicts and 1
+  completion card). On production: no pending migrations, 13 of 13 smoke checks (one real Loopy question, whose Q3 2025
+  summary card showed that quarter and passed its check on the first try, its conversation then deleted), 25 of 25
+  landing smoke tests, and no request answered 4xx or 5xx.
+
 ## 2026-11-15: Modern Web Guidance fixes and brief motion (D197, D199)
 
 Commit `9ab2367` on `main`, deployment `dpl_D1hR3DKkBjmtK5R3WMR6wZGkSoRE` (previous: `dpl_6U93hkaXpr2WfzFycCLdN4bNTRAS`, tag

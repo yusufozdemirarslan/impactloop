@@ -4,6 +4,27 @@ Production releases of ImpactLoop at https://impactloop-app.vercel.app, newest f
 [EXECUTION_PLAN.md](EXECUTION_PLAN.md), the commit it was built from and its Vercel deployment. Rolling back:
 [DEPLOYMENT.md](DEPLOYMENT.md) and `design-review/ROLLBACK.md` (archived; `git show v1-live:design-review/ROLLBACK.md`).
 
+## 2026-11-15: Modern Web Guidance fixes and brief motion (D197, D199)
+
+Commit `9ab2367` on `main`, deployment `dpl_D1hR3DKkBjmtK5R3WMR6wZGkSoRE` (previous: `dpl_6U93hkaXpr2WfzFycCLdN4bNTRAS`, tag
+`pre-release-2026-11-15-d197`). No migrations.
+
+- **Changed (D197):** fixes from Google Chrome's Modern Web Guidance: required and valid-until-shown form fields, a
+  sign-in form that marks only the empty field; toasts that announce only their words and keep an error until it is
+  dismissed; the command bar and Ask's question box safe with input methods, and the bar with a visible Close; the header
+  a banner landmark that stops sticking on short windows; table captions, row headers and breadcrumb lists; screens and
+  charts that load their code on demand (first load 533 kB instead of 1.2 MB); a stricter security policy with Trusted
+  Types, a Permissions-Policy, and a landing page Back can restore.
+- **Changed (D199):** brief motion, all off with reduced motion: Loopy's window grows out of its launcher and closes back
+  into it; screens fade in; menus, the command bar, panels and confirmations drop in; toasts rise; disclosure chevrons
+  turn. No data, chart, number or button animates.
+- **Checks:** `npm run verify:full` passed every step but two end-to-end tests, which passed every time when run again
+  (3 of 3 and 4 of 4; 1,081 of 1,083 in the full run); the FR-25 evaluation met every target. Before it, Firefox's full
+  end-to-end suite, a WebKit smoke of every screen and a screenshot comparison with `main` in Chromium and WebKit. On
+  production: no pending migrations, the new headers on every page, 32 of 32 Chromium and 7 of 7 Firefox checks (the
+  landing smoke tests, every screen of every role under the policy, Loopy's and the command bar's motion), and no 5xx or
+  error log line since the deploy.
+
 ## 2026-11-15: Loopy's benchmark and first-try answers (D196)
 
 Commit `ff7458e` on `main`, deployment `dpl_6U93hkaXpr2WfzFycCLdN4bNTRAS` (previous: `dpl_93w8Dzdor9Q4YMLFSvJrYJbHWPyv`, tag

@@ -26,6 +26,8 @@ export const obj = (properties: Record<string, unknown>) => ({ type: 'object', p
 export const fn = (name: string, description: string, parameters: Record<string, unknown>): ToolDef => ({ type: 'function', function: { name, description, parameters, strict: true } })
 
 export const METRICS = [...ITEM_IDS, 'engagement', ...OUTCOME_IDS, 'response', 'work_completed'] as const
+/** get_leadership_summary's reply to a quarter with no data, which shows no summary card either (D198). */
+export const NO_SUMMARY_QUARTER = 'No leadership summary for that quarter'
 
 // SP: each description says only what routing needs; the prompt holds the rules, once.
 export const TOOL_DEFS: ToolDef[] = [
@@ -362,7 +364,8 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
       // A quarter as written ("Q3 2025" or "2025Q3"); one with no data is an error, never the latest quarter in its place:
       // "Q3 2025" was answered with Q3 2026's summary (D198).
       const asked = typeof args.quarter === 'string' && args.quarter.trim() ? (quarterNamed(args.quarter)?.id ?? null) : latest
-      if (!asked || !engine.panel.quarterIds.includes(asked)) return { error: `No quarter "${String(args.quarter)}" with data: quarters run from ${quarterById(engine.panel.quarterIds[0])!.label} to ${quarterById(latest)!.label}.` }
+      // The model's own words never come back: a figure in them would pass the answer's number check as a tool's.
+      if (!asked || !engine.panel.quarterIds.includes(asked)) return { error: `${NO_SUMMARY_QUARTER}: quarters with data run from ${quarterById(engine.panel.quarterIds[0])!.label} to ${quarterById(latest)!.label}.` }
       const q = asked
       const e = await ctx.s.data.engineAsOf(q)
       return summaryForModel(summaryFacts(e, scope.unitIds, q, await ctx.s.menuTypes()))

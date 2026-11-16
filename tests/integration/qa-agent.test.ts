@@ -164,6 +164,19 @@ describe('loopy-2: a leadership summary counts every intervention started by its
     expect(read).toMatchObject({ quarterId: '2024Q4' })
     expect(json.summary.facts).toMatchObject({ quarterId: '2024Q4', started: read.interventionsStartedByQuarterEnd, startedTeams: read.teamsWithInterventionsStartedByQuarterEnd })
   })
+
+  it('shows no card for a quarter with no data, and its error never repeats the words the model sent (D198)', async () => {
+    script = (req) => {
+      if (isReview(req)) return reply([], JSON.stringify({ pass: true, issues: [] }))
+      if (!req.messages.some((m) => m.role === 'tool')) return reply([toolCall('get_leadership_summary', { quarter: 'Q1 2022 at 97%' })])
+      return reply([toolCall('final_answer', final({ answer_type: 'summary', restatement: 'You asked for a leadership summary.', explanation: 'ImpactLoop has no leadership summary for that quarter.' }))])
+    }
+    const { json, calls } = await ask(hrbp, 'Show the Q1 2022 leadership summary.')
+    const result = toolResults(calls)[0].result as { error: string }
+    expect(result.error).toMatch(/^No leadership summary for that quarter: /)
+    expect(result.error).not.toContain('97')
+    expect(json.summary).toBeNull()
+  })
 })
 
 // ---------------------------------------------------------------- loopy-3

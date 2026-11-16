@@ -108,7 +108,9 @@ export async function entryNamed(s: Services, gate: Gate, id: unknown, open: { i
   if (!iv || !(gate.ids.length ? gate.ids.includes(iv.id) : gate.teams.includes(iv.teamId))) return PROPOSE_TEXT.notNamed
   if (gate.ids.length) return iv
   const there = open.filter((o) => o.teamId === iv.teamId)
-  const typed = there.filter((o) => kindSaid(gate.words, o.type))
+  // The kind's own name first, so a short name in other words ("one-on-one coaching") never makes it ambiguous.
+  const exact = there.filter((o) => inWords(gate.words, o.type))
+  const typed = exact.length ? exact : there.filter((o) => kindSaid(gate.words, o.type))
   const one = new Set((typed.length ? typed : there).map((o) => o.id))
   return one.size === 1 && one.has(iv.id) ? iv : PROPOSE_TEXT.entry
 }
@@ -118,17 +120,20 @@ export async function entryNamed(s: Services, gate: Gate, id: unknown, open: { i
  * "recognition"), or an "Other" entry's own name. "Our one-on-ones check-in for Team A" named no entry when the team ran
  * two, since only "Weekly one-on-ones" counted (D198).
  */
-const SHORT_KIND: Record<string, string[]> = { 'Weekly one-on-ones': ['one-on-ones', 'one-on-one', '1:1s', '1:1'], 'Recognition routine': ['recognition'], 'Workload rebalancing': ['workload', 'rebalancing'], 'Work-schedule redesign': ['schedule redesign', 'shift schedule', 'schedule'] }
+const SHORT_KIND: Record<string, string[]> = { 'Weekly one-on-ones': ['one-on-ones', 'one-on-one', '1:1s', '1:1'], 'Recognition routine': ['recognition'], 'Workload rebalancing': ['rebalancing'], 'Work-schedule redesign': ['schedule redesign', 'shift schedule'] }
 export const kindSaid = (words: string, type: string) => inWords(words, type, ...(SHORT_KIND[type] ?? []), type.startsWith('Other: ') ? type.slice(7) : null)
 
 /**
- * The date phrases that can be a corrected start: one that reads as the entry's start already is the date being
- * corrected ("began on August 21, not August 24"), which made the sentence's two dates refuse the card (D198).
+ * The date phrases that can be a corrected start: a date the words rule out ("not August 24", "instead of", "rather
+ * than") that is the entry's start already is the date being corrected, which made the sentence's two dates refuse the
+ * card (D198). Every other date stays, so a date the user rules out is never proposed and two candidates still refuse.
  */
 export const newDates = (words: string, current: string, today: string) =>
   datePhrasesIn(words).filter((p) => {
+    const at = words.indexOf(p)
+    const ruledOut = /\b(?:not|instead\s+of|rather\s+than|wasn['’]t|isn['’]t)\s+(?:on\s+|the\s+)?$/i.test(words.slice(Math.max(0, at - 24), at))
     const r = resolveRelativeDate(p, today)
-    return !(r.length === 1 && r[0] === current)
+    return !(ruledOut && r.length === 1 && r[0] === current)
   })
 
 /** New copy (SM): why a model's proposal makes no card, and the words code writes on an action turn (F3). */
@@ -652,9 +657,10 @@ export const ACTIONS = new Map<string, ActionKind>([
       nextStep: 'Open Check-ins to see what is overdue now.',
       propose: {
         tool: fn('propose_reminder_resend', "Propose sending the app's reminders about overdue check-ins again to the managers of the teams the user's words name, or all their teams.", obj({ team_ids: { type: 'array', items: { type: 'string' } } })),
-        // "Remind" with what about, never "remind me"; or "resend"; or "nudge", "chase", "follow up with" ("Nudge the
-        // managers again about Team DD's overdue check-ins" asked for it too, D198).
-        asked: /\b(?:remind\b(?!\s+(?:me|us)\b)|re-?send\b|nudge\b|chase\b|follow[-\s]up\s+with\b)[^.?!]*\b(?:check[-\s]?ins?|overdue|reminders?)\b/i,
+        // "Remind" with what about, never "remind me"; or "resend"; or, asked for ("Nudge the managers again about Team DD's
+        // overdue check-ins", "Can you chase ..."), "nudge", "chase" or "follow up with", never inside advice ("How
+        // should managers follow up with ...", D198).
+        asked: /\b(?:remind\b(?!\s+(?:me|us)\b)|re-?send\b)[^.?!]*\b(?:check[-\s]?ins?|overdue|reminders?)\b|(?:^|[.!?,:;]\s*|\bplease\s+|\b(?:can|could|would|will)\s+you\s+)(?:nudge|chase|follow[-\s]up\s+with)\b[^.?!]*\b(?:check[-\s]?ins?|overdue|reminders?)\b/i,
         input: async (s, user, _args, gate) => {
           // The teams from the asker's words (or the record on their screen), never the model's.
           const c = await reminderCandidates(s, user, gate.teams)

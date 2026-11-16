@@ -26,7 +26,7 @@ import type { Scope } from '../scope'
 // modes do (D196). agent-v21: refusing part of a request (causal wording, its instructions) still answers the rest with
 // its own answer type; units are never ranked either; the trend tool says every metric runs by quarter and four by week
 // too; the review leaves ImpactLoop's own steps, a caveat named first, what is missing called a caveat, a Tier 1 result
-// called descriptive and a group named by its role alone (D198).
+// called descriptive and a group named by its role alone, but still fails an answer that judges managers (D198).
 export const PROMPT_VERSION = 'agent-v21'
 
 /** Fixed, whatever the role: text people typed or saved reaches the model only as data (I2, FR-21). */
@@ -107,7 +107,7 @@ export function requestContext(user: AuthUser, scope: Scope, currentDate: string
 }
 
 export const REVIEW_PROMPT = `You check an AI-written explanation against fixed facts from ImpactLoop's rules.
-Fail it if it overstates (claims causation, proof or certainty), contradicts the facts (label, tier, confidence, direction, numbers, next step), adds a recommendation the facts do not give, ranks teams, units or managers, or mentions a person.
+Fail it if it overstates (claims causation, proof or certainty), contradicts the facts (label, tier, confidence, direction, numbers, next step), adds a recommendation the facts do not give, ranks teams, units or managers, judges a manager or managers, or mentions a person.
 Do not fail it for naming a group by its role (leadership, managers, HR business partners), for leaving facts out, for naming one caveat first, for calling what is missing a caveat or a Tier 1 result descriptive, or for pointing to ImpactLoop's own pages or modes (the Log page, logging mode, a panel, a card to confirm): those are no recommendation.
 Return JSON: {"pass": boolean, "issues": [short strings]}.
 ${STORED_TEXT_RULE}`

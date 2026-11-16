@@ -12,6 +12,11 @@ describe('kindSaid: the words name an entry kind as people say it', () => {
     expect(kindSaid('the quiet focus hours check-in', 'Other: Quiet focus hours')).toBe(true)
     expect(kindSaid('Our one-on-ones check-in for Team A', 'Other: Quiet focus hours')).toBe(false)
     expect(kindSaid('the coaching check-in', 'Weekly one-on-ones')).toBe(false)
+    expect(kindSaid('Team MM’s rebalancing of work entry', 'Workload rebalancing')).toBe(true)
+  })
+  it('never reads an ordinary word as a kind', () => {
+    expect(kindSaid('Record the coaching check-in; we kept to the check-in schedule.', 'Work-schedule redesign')).toBe(false)
+    expect(kindSaid('Our workload is heavy this month.', 'Workload rebalancing')).toBe(false)
   })
 })
 
@@ -23,6 +28,13 @@ describe('newDates: a corrected start written beside the old one', () => {
   })
   it('keeps both dates when neither is the start, so the card is still refused', () => {
     expect(newDates('It began on August 21, or maybe August 22.', '2026-08-24', today)).toHaveLength(2)
+  })
+  it('never drops a date the words affirm, so a date the user rules out is never proposed', () => {
+    // The start already holds the affirmed date: both stay, and the card is refused rather than taking August 24.
+    expect(newDates('IL-1042 actually started August 21, not August 24.', '2026-08-21', today)).toHaveLength(2)
+    // A start stated as it already is stays, so the rest of the correction (the owner) still makes its card.
+    expect(newDates('IL-1042 started August 21 and is owned by a team member.', '2026-08-21', today)).toEqual(['August 21'])
+    expect(newDates('It began September 3 instead of September 7.', '2026-09-07', today)).toEqual(['September 3'])
   })
 })
 
@@ -48,6 +60,8 @@ describe('reminders asked for again', () => {
   const asked = ACTIONS.get('reminder.resend')!.propose!.asked
   it('reads remind, resend, nudge, chase and follow up with, never "remind me"', () => {
     for (const q of ['Please remind Team G about its late check-ins.', 'Resend Team DD its reminders.', 'Nudge Team DD about overdue ones.', 'Chase Team N for its check-ins.', 'Follow up with Team MM on overdue items.']) expect(asked.test(q), q).toBe(true)
-    for (const q of ['Remind me what an overdue check-in is.', 'Which check-ins are overdue?']) expect(asked.test(q), q).toBe(false)
+    for (const q of ['Hi Loopy, nudge Team G about its overdue check-ins.', 'Can you chase Team N for its check-ins?']) expect(asked.test(q), q).toBe(true)
+    // Advice, not a request for the app's reminders.
+    for (const q of ['Remind me what an overdue check-in is.', 'Which check-ins are overdue?', 'How should managers follow up with their teams on overdue check-ins?', 'Should we chase Team N about overdue check-ins?']) expect(asked.test(q), q).toBe(false)
   })
 })

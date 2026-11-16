@@ -25,7 +25,7 @@ import { pageContext } from './pageContext'
 import { insertAction, type Actor } from './pending'
 import { FIXED_PROMPT, PROMPT_VERSION, requestContext, REVIEW_PROMPT, REWRITE_PROMPT } from './prompt'
 import { readCatchUp, readCheckIn, readLogRequest } from './readRequest'
-import { ANSWER_TYPES, FINAL_ANSWER, TOOL_DEFS, entriesNamed, focusEntries, idsIn, impactFacts, rollouts, runTool, scopeSummary, startedCounts, summaryForModel, type ToolContext } from './tools'
+import { ANSWER_TYPES, FINAL_ANSWER, NO_SUMMARY_QUARTER, TOOL_DEFS, entriesNamed, focusEntries, idsIn, impactFacts, rollouts, runTool, scopeSummary, startedCounts, summaryForModel, type ToolContext } from './tools'
 
 export type AnswerType = (typeof ANSWER_TYPES)[number]
 
@@ -407,7 +407,8 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
       // the rewrite was sent no facts at all (loopy-2).
       const rewritten = await rewrite(s, reviewFacts, explanation, problems)
       const again = rewritten ? checkExplanation(rewritten, allowedNumbers, allowedTeams, facts) : ['No rewrite returned.']
-      const review = !again.length && reviewed && rewritten ? await aiReview(s, reviewFacts, rewritten) : []
+      // An action turn's rewrite is not reviewed either: its words are never shown (F3).
+      const review = !actionTurn && !again.length && reviewed && rewritten ? await aiReview(s, reviewFacts, rewritten) : []
       if (rewritten && !again.length && !review.length) {
         explanation = rewritten
         checkStatus = 'rewritten'
@@ -735,9 +736,11 @@ async function assemble(s: Services, engine: Engine, user: AuthUser, scope: Scop
       // The quarter the summary tool read last, as of its end as the tool reads it; else the latest. Q3 2025's answer
       // came with Q3 2026's card (D198).
       const read = toolResults.findLast((r): r is { quarterId: string } => !!r && typeof r === 'object' && 'interventionsStartedByQuarterEnd' in r)?.quarterId
+      // A quarter the tool found no data for shows no card, rather than the latest quarter's beside words about another.
+      const noQuarter = !read && toolResults.some((r) => !!r && typeof r === 'object' && String((r as { error?: unknown }).error ?? '').startsWith(NO_SUMMARY_QUARTER))
       const quarter = read && read !== latest ? read : latest
-      const approved = await s.db.leadershipSummary.findFirst({ where: { status: 'Approved', quarterId: quarter }, orderBy: { approvedAt: 'desc' } })
-      summary = { facts: summaryFacts(quarter === latest ? engine : await s.data.engineAsOf(quarter), scope.unitIds, quarter, await s.menuTypes()), approvedId: approved?.id ?? null }
+      const approved = noQuarter ? null : await s.db.leadershipSummary.findFirst({ where: { status: 'Approved', quarterId: quarter }, orderBy: { approvedAt: 'desc' } })
+      if (!noQuarter) summary = { facts: summaryFacts(quarter === latest ? engine : await s.data.engineAsOf(quarter), scope.unitIds, quarter, await s.menuTypes()), approvedId: approved?.id ?? null }
     }
   }
 

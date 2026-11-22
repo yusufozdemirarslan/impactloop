@@ -15,7 +15,7 @@ const list = (xs: string[]) => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(
 
 export async function scopeFor(db: Db, user: AuthUser): Promise<Scope> {
   const units = await db.unit.findMany({ orderBy: { name: 'asc' } })
-  const teams = await db.team.findMany({ select: { id: true, unitId: true } })
+  const teams = await db.team.findMany({ select: { id: true, name: true, unitId: true } })
   switch (user.role) {
     case 'hrbp': {
       const unitIds = new Set(user.unitIds)
@@ -25,7 +25,7 @@ export async function scopeFor(db: Db, user: AuthUser): Promise<Scope> {
     case 'manager': {
       const teamIds = new Set(user.teamIds)
       const unitIds = new Set(teams.filter((t) => teamIds.has(t.id)).map((t) => t.unitId))
-      return { teamIds, unitIds, teamLevel: true, label: `${user.teamIds.length === 1 ? 'Team' : 'Teams'} ${list(user.teamIds)}` }
+      return { teamIds, unitIds, teamLevel: true, label: list(user.teamIds.map((id) => teams.find((t) => t.id === id)?.name ?? id)) }
     }
     case 'leader':
       return { teamIds: new Set(), unitIds: new Set(units.map((u) => u.id)), teamLevel: false, label: 'Steering committee · all units, unit level only' }

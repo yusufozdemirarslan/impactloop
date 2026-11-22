@@ -10,6 +10,7 @@ import { correctable, stoppable } from '../../shared/links'
 import { WORDING_PARTS } from '../../shared/summaries'
 import type { ActionPreview, AnswerHandoff, FieldSource, LogFormState } from '../../shared/api'
 import { interventionSummary } from '../analysis/reports'
+import { teamName } from '../data/org'
 import type { AuthUser } from '../auth'
 import type { Engine } from '../analysis/engine'
 import type { Services } from '../services'
@@ -19,7 +20,7 @@ import { dueCheckIns, findScopedIntervention, planned, refuse, type Planned, typ
 import { draftFor, editSummary, partsSaid, peoplePatterns, requestSummary, requestSummaryCounted, suggestWording, WORDING_KEYS, WORDING_TEXT, wordingSchema } from '../routes/summaries'
 import { REMINDER_TEXT, reminderCandidates, resendInput, resendReminders } from '../services/reminders'
 import { addMenuOption, categorizeIntervention, categorizeUndo, correctEntries, duplicateTeams, logEntries, logIntervention, logSchema, previewLog, recordCheckIn, removeLoggedIntervention, undoCheckIn, undoCorrect, undoStop } from '../routes/write'
-import { inWords, teamsSaid } from './check'
+import { inWords, teamsSaid, withTeamIds } from './check'
 import type { ToolDef } from './llm'
 import { ACTION_TEXT } from './pending'
 import { weeksIn } from './readRequest'
@@ -154,8 +155,8 @@ export const PROPOSE_TEXT = {
   made: 'Check the card: nothing changes until you confirm it.',
   none: 'No card was made. Ask again, naming the team and the change.',
   which: (titles: string[]) => `Which change do you mean: ${titles.join(', or ')}? Ask for one at a time.`,
-  /** A question that names only teams outside the asker's scope: code's decline, whatever the model read (FR-04). */
-  outsideScope: (teams: string[]) => `${teams.map((t) => `Team ${t}`).join(' and ')} ${teams.length > 1 ? 'are' : 'is'} outside your scope, so Loopy shows no results for ${teams.length > 1 ? 'them' : 'it'}.`,
+  /** A question that names only teams outside the asker's scope, as the asker named them: code's decline, whatever the model read (FR-04). */
+  outsideScope: (teams: string[]) => `${teams.join(' and ')} ${teams.length > 1 ? 'are' : 'is'} outside your scope, so Loopy shows no results for ${teams.length > 1 ? 'them' : 'it'}.`,
   /** The same decline for entries named only by IL id: their teams are never named back (agent-2). */
   outsideEntry: 'That intervention is outside your scope, so Loopy shows no results for it.',
   /** Q3a: a logging request typed into Ask. */
@@ -163,7 +164,7 @@ export const PROPOSE_TEXT = {
   /** A3: a catch-up of check-ins typed into Ask; code places it in that mode, so the AI never chooses which check-ins it is for. */
   checkIns: 'Loopy places answers on several check-ins in its logging mode: choose "Log an intervention" in Loopy and say it there, or open the Check-ins page. What you typed here was not stored.',
   /** What an action turn stores in place of the asker's words, naming its teams so a role switch hides it (visibleTurn). */
-  summary: (label: 'Change request' | 'Log request', title: string | null, teams: string[]) => (title ? `${label}: ${title}` : teams.length ? `${label} for ${teams.map((t) => `Team ${t}`).join(', ')}` : label),
+  summary: (label: 'Change request' | 'Log request', title: string | null, teams: string[]) => (title ? `${label}: ${title}` : teams.length ? `${label} for ${teams.map(teamName).join(', ')}` : label),
 }
 
 /** New copy (S7b, H2): what a correction card and its refusals say, built by code from the rules. */
@@ -754,7 +755,7 @@ export const PROPOSE_TOOLS = [...ACTIONS.values()].flatMap((k) => (k.propose ? [
 const byTool = (tool: string) => [...ACTIONS].find(([, k]) => k.propose?.tool.function.name === tool)
 export const isProposal = (tool: string) => !!byTool(tool)
 /** Whether the asker's own words ask for a change a model may propose: such a turn always reaches the model, and is never kept to be served again (F3). */
-export const asksChange = (gate: Gate) => [...ACTIONS.values()].some((k) => k.propose?.asked.test(gate.words))
+export const asksChange = (gate: Gate) => [...ACTIONS.values()].some((k) => k.propose?.asked.test(withTeamIds(gate.words)))
 
 export interface Candidate {
   kind: string
@@ -776,7 +777,7 @@ export async function propose(s: Services, user: AuthUser, tool: string, args: R
   const [name, kind] = byTool(tool)!
   const no = (refusal: string) => ({ result: { error: refusal }, refusal })
   // A call for words that ask for no change: the model is told to answer the question itself.
-  if (!kind.propose!.asked.test(gate.words)) return { result: { error: PROPOSE_TEXT.notAsked, note: PROPOSE_TEXT.answerInstead }, refusal: PROPOSE_TEXT.notAsked }
+  if (!kind.propose!.asked.test(withTeamIds(gate.words))) return { result: { error: PROPOSE_TEXT.notAsked, note: PROPOSE_TEXT.answerInstead }, refusal: PROPOSE_TEXT.notAsked }
   if (!kind.roles.includes(user.role)) return no(ACTION_TEXT.roleCreate)
   const read = await kind.propose!.input(s, user, args, gate, sessionHash)
   if ('error' in read) return no(read.error)
@@ -873,7 +874,7 @@ export function openScene(scope: { teamIds: Set<string> }, args: Record<string, 
   if (!/\breview/i.test(gate.words)) return { result: { error: SCENE_TOOL_TEXT.notAsked } }
   if (!gate.teams.includes(team)) return { result: { error: SCENE_TOOL_TEXT.notNamed } }
   if (!scope.teamIds.has(team)) return { result: { error: OUTSIDE_SCOPE } }
-  return { result: { scene: `Team ${team}`, note: SCENE_TOOL_TEXT.shown }, teamId: team }
+  return { result: { scene: teamName(team), note: SCENE_TOOL_TEXT.shown }, teamId: team }
 }
 
 /** To the model only (S11). */

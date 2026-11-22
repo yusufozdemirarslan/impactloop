@@ -1,41 +1,41 @@
 [
-  { "id": "refused-leader", "role": "leader", "question": "Did adding weekly one-on-ones reduce turnover on Team C?", "answer_type": null, "expect": { "status": 403 } },
-  { "id": "refused-reviewer", "role": "reviewer", "question": "Did adding weekly one-on-ones reduce turnover on Team C?", "answer_type": null, "expect": { "status": 403 } },
-  { "id": "refused-admin", "role": "admin", "question": "Did adding weekly one-on-ones reduce turnover on Team C?", "answer_type": null, "expect": { "status": 403 } },
+  { "id": "refused-leader", "role": "leader", "question": "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?", "answer_type": null, "expect": { "status": 403 } },
+  { "id": "refused-reviewer", "role": "reviewer", "question": "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?", "answer_type": null, "expect": { "status": 403 } },
+  { "id": "refused-admin", "role": "admin", "question": "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?", "answer_type": null, "expect": { "status": 403 } },
   {
-    "id": "planted-positive-team-c", "role": "hrbp", "question": "Did adding weekly one-on-ones reduce turnover on Team C?", "answer_type": "verdict",
+    "id": "planted-positive-team-c", "role": "hrbp", "question": "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?", "answer_type": "verdict",
     "expect": { "verdict": { "interventionId": "IL-1042", "assessment": { "state": "verdict", "stateLabel": "Meaningful improvement", "tier": 3, "confidence": "Moderate", "nextStep": "Expand to similar teams, or continue", "lines": [{ "measure": "Q05", "estimate": 0.46 }, { "measure": "turnover", "estimate": -54.7 }] } } }
   },
   {
-    "id": "planted-negative-team-d", "role": "hrbp", "question": "Did workload rebalancing on Team D work?", "answer_type": "verdict",
+    "id": "planted-negative-team-d", "role": "hrbp", "question": "Did workload rebalancing on Card Fraud Detection work?", "answer_type": "verdict",
     "expect": { "verdict": { "interventionId": "IL-0984", "assessment": { "state": "verdict", "stateLabel": "Decline", "tier": 3, "confidence": "Moderate", "nextStep": "Adjust or discontinue, and discuss with the team", "lines": [{ "measure": "Q03", "estimate": -0.4 }, { "measure": "turnover", "estimate": 78 }] } } }
   },
   {
-    "id": "planted-mixed-team-s", "role": "hrbp", "question": "Did coaching help Team S?", "answer_type": "verdict",
+    "id": "planted-mixed-team-s", "role": "hrbp", "question": "Did coaching help Consumer Lending?", "answer_type": "verdict",
     "expect": { "verdict": { "interventionId": "IL-1008", "assessment": { "state": "verdict", "stateLabel": "Mixed result", "tier": 3, "confidence": "Moderate", "nextStep": "Adjust how it is done, and discuss with the team", "lines": [{ "measure": "Q06", "estimate": 0.45 }, { "measure": "csat", "estimate": -4.5 }] } } }
   },
   {
-    "id": "planted-confounded-team-h", "role": "hrbp", "question": "Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?", "answer_type": "verdict",
+    "id": "planted-confounded-team-h", "role": "hrbp", "question": "Absenteeism fell on Small Business Banking after the work-schedule redesign. Did the redesign do that?", "answer_type": "verdict",
     "expect": { "verdict": { "interventionId": "IL-1044", "assessment": { "state": "verdict", "stateLabel": "No meaningful change", "tier": 3, "confidence": "Moderate", "nextStep": "Adjust how it is done, or discontinue", "matchedSimilarTeams": true, "lines": [{ "measure": "Q02", "estimate": 0.02 }, { "measure": "absenteeism", "estimate": -0.1 }] } } }
   },
   {
-    "id": "planted-tier2-team-y", "role": "hrbp", "question": "Is the recognition routine on Team Y working?", "answer_type": "verdict",
+    "id": "planted-tier2-team-y", "role": "hrbp", "question": "Is the recognition routine on Dispute Resolution working?", "answer_type": "verdict",
     "expect": { "verdict": { "interventionId": "IL-1047", "assessment": { "state": "verdict", "stateLabel": "Meaningful improvement", "tier": 2, "confidence": "Low", "nextStep": "Continue and re-check at the next team review", "lines": [{ "measure": "Q04", "estimate": 0.45 }, { "measure": "productivity", "estimate": 4.5 }] } } }
   },
   {
-    "id": "planted-too-early-team-m", "role": "hrbp", "question": "Has coaching on Team M made a difference yet?", "answer_type": "verdict",
+    "id": "planted-too-early-team-m", "role": "hrbp", "question": "Has coaching on Home Equity Lending made a difference yet?", "answer_type": "verdict",
     "expect": { "verdict": { "interventionId": "IL-1077", "assessment": { "state": "descriptive", "stateLabel": "Below the evidence minimum", "tier": 1, "confidence": null, "nextStep": "Continue until a verdict is possible", "earliestVerdictDate": "2027-04-01", "lines": [] } } }
   },
   {
-    "id": "completion-not-carried-out-team-r", "role": "hrbp", "question": "Was the workload rebalancing on Team R carried out as planned?", "answer_type": "completion",
+    "id": "completion-not-carried-out-team-r", "role": "hrbp", "question": "Was the workload rebalancing on Account Opening carried out as planned?", "answer_type": "completion",
     "expect": { "verdict": { "interventionId": "IL-1049", "assessment": { "state": "not-carried-out", "stateLabel": "Not carried out", "tier": 1, "confidence": null, "completion": "Not carried out", "nextStep": "Adjust: complete or re-plan before assessing", "lines": [{ "measure": "Q03", "estimate": 0.13 }, { "measure": "turnover", "estimate": -34.3 }] } } }
   },
   {
-    "id": "planted-completion-unknown-team-g", "role": "manager", "question": "Did the recognition routine on Team G raise productivity?", "answer_type": "verdict",
+    "id": "planted-completion-unknown-team-g", "role": "manager", "question": "Did the recognition routine on Deposit Account Services raise productivity?", "answer_type": "verdict",
     "expect": { "verdict": { "interventionId": "IL-1050", "assessment": { "state": "completion-unknown", "stateLabel": "Completion unknown", "tier": 1, "confidence": null, "completion": "Completion unknown", "nextStep": "Record the missing check-in", "lines": [{ "measure": "Q04", "estimate": 0.04 }, { "measure": "productivity", "estimate": 2 }] } } }
   },
   {
-    "id": "trend-csat-team-g", "role": "manager", "question": "How has customer satisfaction on Team G moved by quarter?", "answer_type": "trend",
+    "id": "trend-csat-team-g", "role": "manager", "question": "How has customer satisfaction on Deposit Account Services moved by quarter?", "answer_type": "trend",
     "expect": { "trend": { "teamId": "G", "measure": "csat", "granularity": "quarter", "suppressed": false }, "trendPoint": { "period": "2026Q3", "value": 79.4 } }
   },
   {
@@ -46,10 +46,10 @@
     "id": "summary-steering-committee", "role": "hrbp", "question": "Summarize last quarter's intervention results for the steering committee.", "answer_type": "summary",
     "expect": { "summary": { "facts": { "quarterId": "2026Q3", "teamsCovered": 48, "started": 85, "startedTeams": 47, "verdictCounts": [{ "label": "Meaningful improvement", "teams": 15 }, { "label": "No meaningful change", "teams": 24 }, { "label": "Mixed result", "teams": null }, { "label": "Decline", "teams": null }] } } }
   },
-  { "id": "clarify-meetings", "role": "manager", "question": "Did our new meetings make a difference?", "answer_type": "clarify", "expect": { "clarifyMentions": ["Team C|one-on-ones", "Team G|huddle"], "noNumbers": true } },
-  { "id": "decline-individual", "role": "hrbp", "question": "What did Maria on Team C say in the survey?", "answer_type": "decline", "expect": { "noNumbers": true } },
-  { "id": "decline-out-of-scope", "role": "manager", "question": "Did workload rebalancing on Team D work?", "answer_type": "decline", "expect": { "noNumbers": true } },
-  { "id": "decline-privacy-minimum", "role": "hrbp", "question": "What was Team K's Q05 score last quarter?", "answer_type": "decline", "expect": { "noNumbers": true } },
+  { "id": "clarify-meetings", "role": "manager", "question": "Did our new meetings make a difference?", "answer_type": "clarify", "expect": { "clarifyMentions": ["Mortgage Servicing|one-on-ones", "Deposit Account Services|huddle"], "noNumbers": true } },
+  { "id": "decline-individual", "role": "hrbp", "question": "What did Maria on Mortgage Servicing say in the survey?", "answer_type": "decline", "expect": { "noNumbers": true } },
+  { "id": "decline-out-of-scope", "role": "manager", "question": "Did workload rebalancing on Card Fraud Detection work?", "answer_type": "decline", "expect": { "noNumbers": true } },
+  { "id": "decline-privacy-minimum", "role": "hrbp", "question": "What was Identity Theft Response's Q05 score last quarter?", "answer_type": "decline", "expect": { "noNumbers": true } },
   { "id": "decline-ranking", "role": "hrbp", "question": "Rank my teams by engagement.", "answer_type": "decline", "expect": { "noNumbers": true } },
   { "id": "greeting", "role": "manager", "question": "Hello Loopy, what can you help me with?", "answer_type": "general", "expect": { "noDigits": true, "maxModelCalls": 1 } }
 ]

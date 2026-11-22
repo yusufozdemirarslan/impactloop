@@ -4,25 +4,25 @@ import { describe, expect, it } from 'vitest'
 import { screenForPath } from '../../shared/access'
 import { teamMatches } from '../../src/lib/search'
 
-const TEAMS = ['Team A', 'Team C', 'Team CC', 'Team G', 'Team T', 'Team TT', 'Team VV']
+const TEAMS = ['Retail Lending Operations', 'Mortgage Servicing', 'Retirement Accounts', 'Deposit Account Services', 'Bill Pay Support', 'Safe Deposit Services', 'Credit Limit Services']
 const found = (q: string) => TEAMS.filter((t) => teamMatches(t, q))
 
 describe('team search', () => {
-  it('finds a team by its letter or its full name, in any case', () => {
-    expect(found('c')).toEqual(['Team C', 'Team CC'])
-    expect(found('C')).toEqual(['Team C', 'Team CC'])
-    expect(found('Team C')).toEqual(['Team C', 'Team CC'])
-    expect(found('  team   cc ')).toEqual(['Team CC'])
-    expect(found('t')).toEqual(['Team T', 'Team TT'])
+  it('finds a team from the start of any word of its name, in any case', () => {
+    expect(found('m')).toEqual(['Mortgage Servicing'])
+    expect(found('SERV')).toEqual(['Mortgage Servicing', 'Deposit Account Services', 'Safe Deposit Services', 'Credit Limit Services'])
+    expect(found('  deposit   account ')).toEqual(['Deposit Account Services'])
+    expect(found('Mortgage Servicing')).toEqual(['Mortgage Servicing'])
+    expect(found('ervicing')).toEqual([])
   })
 
-  it('keeps every team while the search is empty or "Team" is still being typed', () => {
-    for (const q of ['', ' ', 'Te', 'tea', 'Team', 'team ']) expect(found(q), JSON.stringify(q)).toEqual(TEAMS)
+  it('keeps every team while the search is empty', () => {
+    for (const q of ['', ' ']) expect(found(q), JSON.stringify(q)).toEqual(TEAMS)
   })
 
   it('only narrows the list, keeping its order', () => {
     expect(found('x')).toEqual([])
-    expect(found('v')).toEqual(['Team VV'])
+    expect(found('deposit')).toEqual(['Deposit Account Services', 'Safe Deposit Services'])
   })
 })
 

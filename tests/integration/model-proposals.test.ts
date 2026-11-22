@@ -59,15 +59,15 @@ async function card(c: Client, question: string) {
 
 describe('a model’s proposal becomes a card only after the checks (F1, contract section A)', () => {
   it('a check-in the asker states is one card tied to its turn, keeping none of their words, and Confirm records it', async () => {
-    const words = 'Please record the recognition routine check-in on Team G as done as planned, zebra'
+    const words = 'Please record the recognition routine check-in on Deposit Account Services as done as planned, zebra'
     script = scripted([CHECK_IN], { answer_type: 'general', restatement: `You asked: ${words}`, explanation: `I will ${words}.` })
     const r = await card(manager, words)
     expect(r.json.proposal).toMatchObject({ kind: 'check-in.record', targetTeams: ['G'] })
-    expect(r.json).toMatchObject({ explanation: PROPOSE_TEXT.made, restatement: expect.stringMatching(/^Change request: Check-in \d+ for IL-1050 on Team G$/) })
+    expect(r.json).toMatchObject({ explanation: PROPOSE_TEXT.made, restatement: expect.stringMatching(/^Change request: Check-in \d+ for IL-1050 on Deposit Account Services$/) })
     const row = await app.db.pendingAction.findUniqueOrThrow({ where: { id: r.json.proposal.actionId } })
     expect(row).toMatchObject({ source: 'model', agentQueryId: r.json.id, conversationId: r.json.conversationId, status: 'pending', gate: { intervention: 'reading', team: 'text', response: 'text' } })
     const turn = await app.db.agentQuery.findUniqueOrThrow({ where: { id: r.json.id } })
-    // The summary names its team, so a role without Team G never reopens it (visibleTurn); it titles the conversation too.
+    // The summary names its team, so a role without Deposit Account Services never reopens it (visibleTurn); it titles the conversation too.
     expect(turn.question).toBe(r.json.restatement)
     expect(JSON.parse(turn.toolsCalled)).toEqual([{ name: 'propose_check_in', args: {} }])
     for (const stored of [JSON.stringify(turn), JSON.stringify(row)]) expect(stored).not.toMatch(/zebra|please|you asked|I will/i)
@@ -92,7 +92,7 @@ describe('a model’s proposal becomes a card only after the checks (F1, contrac
     script = scripted([CATEGORIZE, ['propose_summary_request', { quarter_id: '2026Q3' }]], GENERAL)
     const r = await noCard(c, 'Categorize IL-0995 as Coaching and request the leadership summary for Q3 2026')
     expect(r.json.answerType).toBe('clarify')
-    expect(r.json.clarifyingQuestion).toBe('Which change do you mean: Other entry on Team G, or Leadership summary for Q3 2026? Ask for one at a time.')
+    expect(r.json.clarifyingQuestion).toBe('Which change do you mean: Other entry on Deposit Account Services, or Leadership summary for Q3 2026? Ask for one at a time.')
   })
 
   it('a card’s turn never takes the playbook, whatever the model’s restatement says', async () => {
@@ -112,8 +112,8 @@ describe('a model’s proposal becomes a card only after the checks (F1, contrac
 
 describe('turns that make no card (contract section A)', () => {
   it('a withheld, rule-based-only, decline or clarify answer', async () => {
-    const q = 'Record the Team G recognition routine check-in as done as planned'
-    script = scripted([CHECK_IN], { answer_type: 'general', explanation: 'Team D is doing well.' })
+    const q = 'Record the Deposit Account Services recognition routine check-in as done as planned'
+    script = scripted([CHECK_IN], { answer_type: 'general', explanation: 'Card Fraud Detection is doing well.' })
     expect((await noCard(manager, q)).json.checkStatus).toBe('withheld')
     script = scripted([CHECK_IN], { answer_type: 'general', explanation: 'The routine caused a change.' }, { rewrite: 'It caused it.' })
     expect((await noCard(manager, q)).json).toMatchObject({ checkStatus: 'rule-based-only', explanation: PROPOSE_TEXT.none })
@@ -131,7 +131,7 @@ describe('turns that make no card (contract section A)', () => {
       if (++round === 1) return reply([toolCall(...CHECK_IN)])
       throw new LlmError('server', 'AI service error 500')
     }
-    expect((await manager.post('/api/ask', { question: 'Record the Team G check-in as done as planned' })).status).toBe(503)
+    expect((await manager.post('/api/ask', { question: 'Record the Deposit Account Services check-in as done as planned' })).status).toBe(503)
     expect(await cards()).toBe(before)
   })
 
@@ -148,7 +148,7 @@ describe('turns that make no card (contract section A)', () => {
     const id = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.manager } })).id
     const before = await cards()
     script = scripted([CHECK_IN], GENERAL)
-    const a = await ask(app.services, (await loadAuthUser(app.db, id))!, 'Record the Team G check-in as done as planned')
+    const a = await ask(app.services, (await loadAuthUser(app.db, id))!, 'Record the Deposit Account Services check-in as done as planned')
     expect(a.proposal).toBeUndefined()
     expect(a.explanation).toBe(PROPOSE_TEXT.none)
     expect(await cards()).toBe(before)
@@ -186,21 +186,21 @@ describe('turns that make no card (contract section A)', () => {
     const first = await noCard(manager, 'Hello Loopy')
     const conversationId = first.json.conversationId
     script = scripted([CHECK_IN], GENERAL, { beforeFinal: async () => void (await manager.delete(`/api/ask/conversations/${conversationId}`)) })
-    expect((await noCard(manager, 'Record the Team G check-in as done as planned', conversationId)).json.explanation).toBe(PROPOSE_TEXT.none)
+    expect((await noCard(manager, 'Record the Deposit Account Services check-in as done as planned', conversationId)).json.explanation).toBe(PROPOSE_TEXT.none)
   })
 })
 
 describe('F4: targets and values come from the asker’s own words', () => {
   it('refuses an entry on a team the asker never named', async () => {
     script = scripted([CHECK_IN], GENERAL)
-    expect((await noCard(manager, 'Record the weekly one-on-ones check-in on Team C as done as planned')).json.explanation).toBe(PROPOSE_TEXT.notNamed)
+    expect((await noCard(manager, 'Record the weekly one-on-ones check-in on Mortgage Servicing as done as planned')).json.explanation).toBe(PROPOSE_TEXT.notNamed)
   })
 
   it('takes an answer, a category and a quarter only as the asker says them, never the model’s pick', async () => {
     const c = await hrbp()
     script = scripted([CHECK_IN], GENERAL)
-    expect((await noCard(manager, 'Record the Team G recognition routine check-in as partly done')).json.explanation).toBe(PROPOSE_TEXT.answer)
-    expect((await noCard(manager, 'Record the Team G recognition routine check-in')).json.explanation).toBe(PROPOSE_TEXT.answer)
+    expect((await noCard(manager, 'Record the Deposit Account Services recognition routine check-in as partly done')).json.explanation).toBe(PROPOSE_TEXT.answer)
+    expect((await noCard(manager, 'Record the Deposit Account Services recognition routine check-in')).json.explanation).toBe(PROPOSE_TEXT.answer)
     script = scripted([['propose_categorize', { intervention_id: 'IL-0995', category: 'Coaching' }]], GENERAL)
     expect((await noCard(c, 'Categorize IL-0995')).json.explanation).toBe(PROPOSE_TEXT.category)
     script = scripted([['propose_summary_request', { quarter_id: '2026Q3' }]], GENERAL)
@@ -227,7 +227,7 @@ describe('F4: targets and values come from the asker’s own words', () => {
     // The model follows the name; the asker's words asked for nothing.
     script = scripted([['propose_check_in', { intervention_id: 'IL-1042', response: 'Done as planned' }]], GENERAL)
     expect((await noCard(c, `How is ${id} going?`)).json.explanation).toBe(PROPOSE_TEXT.notAsked)
-    // Quoted back in a request, the name names nothing: its IL id is the name's, not the asker's. (A manager of Team C asks,
+    // Quoted back in a request, the name names nothing: its IL id is the name's, not the asker's. (A manager of Mortgage Servicing asks,
     // since a check-in card is a manager's, Q15b.)
     expect((await noCard(manager, `Record ${name} as done as planned`)).json.explanation).toBe(PROPOSE_TEXT.notNamed)
     expect((await app.db.intervention.findUniqueOrThrow({ where: { id: 'IL-1042' } })).stoppedDate).toBeNull()
@@ -242,7 +242,7 @@ describe('F4: targets and values come from the asker’s own words', () => {
     expect(asked.length).toBeGreaterThan(10)
     expect(asked.filter((q) => asksChange(yourWords(engine, q, new Set(engine.teams.keys()))))).toEqual([])
     script = scripted([CHECK_IN], GENERAL)
-    expect((await noCard(manager, asked.find((q) => /Team G/.test(q))!)).json.answerType).toBe('general')
+    expect((await noCard(manager, asked.find((q) => /Deposit Account Services/.test(q))!)).json.answerType).toBe('general')
   })
 })
 
@@ -254,7 +254,7 @@ describe('F3: an action turn stays out of the answer store', () => {
     const first = await noCard(c, q)
     const second = await noCard(c, q)
     // "Here is a card." with no card made: only code says a card exists (F3).
-    expect(first.json).toMatchObject({ explanation: PROPOSE_TEXT.none, restatement: 'Change request for Team G' })
+    expect(first.json).toMatchObject({ explanation: PROPOSE_TEXT.none, restatement: 'Change request for Deposit Account Services' })
     script = scripted([CHECK_IN], GENERAL)
     const a = await card(c, q)
     const b = await card(c, q)
@@ -267,9 +267,9 @@ describe('F3: an action turn stays out of the answer store', () => {
   it('a change request the model answers with no proposal, saying it made the change, gets code’s words instead', async () => {
     script = scripted([], { answer_type: 'general', restatement: 'You asked to mark IL-1050.', explanation: 'Done, I marked IL-1050 as done as planned.' })
     const r = await noCard(await app.as(EMAIL.manager), 'Mark IL-1050 as done as planned.')
-    expect(r.json).toMatchObject({ explanation: PROPOSE_TEXT.none, restatement: 'Change request for Team G', explanationSource: 'rule-based' })
+    expect(r.json).toMatchObject({ explanation: PROPOSE_TEXT.none, restatement: 'Change request for Deposit Account Services', explanationSource: 'rule-based' })
     const turn = await app.db.agentQuery.findUniqueOrThrow({ where: { id: r.json.id } })
-    expect(turn.question).toBe('Change request for Team G')
+    expect(turn.question).toBe('Change request for Deposit Account Services')
     expect(turn.answer).not.toMatch(/I marked|You asked/)
   })
 
@@ -299,37 +299,37 @@ describe('F3: an action turn stays out of the answer store', () => {
 
   it('a logging request typed into Ask points to logging mode with no model call, and keeps only a summary (Q3a)', async () => {
     const calls = llm.calls.length
-    const words = 'Log weekly one-on-ones for Team C starting Monday'
+    const words = 'Log weekly one-on-ones for Mortgage Servicing starting Monday'
     const r = await manager.post('/api/ask', { question: words })
-    expect(r.json).toMatchObject({ answerType: 'general', mode: 'log', explanation: PROPOSE_TEXT.logging, restatement: 'Log request for Team C', question: words })
+    expect(r.json).toMatchObject({ answerType: 'general', mode: 'log', explanation: PROPOSE_TEXT.logging, restatement: 'Log request for Mortgage Servicing', question: words })
     // X7: reopened, it keeps the mode that gives it the logging button and the Log form, and only the summary.
     const reopened = (await manager.get(`/api/ask/history?conversationId=${r.json.conversationId}`)).json.turns.at(-1)
-    expect(reopened).toMatchObject({ mode: 'log', question: 'Log request for Team C', restatement: 'Log request for Team C' })
+    expect(reopened).toMatchObject({ mode: 'log', question: 'Log request for Mortgage Servicing', restatement: 'Log request for Mortgage Servicing' })
     const again = await manager.post('/api/ask', { question: words })
     expect(again.json.fromCache).toBe(false)
     const c = await hrbp()
     // One the logging rules read whole, with no verb; one only the verb gives away, naming a person the rules never read.
-    expect((await c.post('/api/ask', { question: 'Team CC started coaching last week' })).json.restatement).toBe('Log request for Team CC')
-    expect((await c.post('/api/ask', { question: 'Please log the coaching Maria runs for team g' })).json.restatement).toBe('Log request for Team G')
+    expect((await c.post('/api/ask', { question: 'Retirement Accounts started coaching last week' })).json.restatement).toBe('Log request for Retirement Accounts')
+    expect((await c.post('/api/ask', { question: 'Please log the coaching Maria runs for team g' })).json.restatement).toBe('Log request for Deposit Account Services')
     expect(llm.calls.length).toBe(calls)
     const kept = await app.db.agentQuery.findMany({ where: { id: { in: [r.json.id, again.json.id] } } })
-    expect(kept.map((t) => t.question)).toEqual(['Log request for Team C', 'Log request for Team C'])
+    expect(kept.map((t) => t.question)).toEqual(['Log request for Mortgage Servicing', 'Log request for Mortgage Servicing'])
     expect(await app.db.agentQuery.count({ where: { OR: ['Monday', 'started coaching', 'Maria'].flatMap((w) => [{ question: { contains: w } }, { answer: { contains: w } }]) } })).toBe(0)
   })
 
   it('a catch-up of check-ins typed into Ask points to logging mode with no model call and no card, so the AI never places its answers (A3)', async () => {
     const [calls, made] = [llm.calls.length, await app.db.pendingAction.count()]
-    const words = "Team G's routine was done as planned the last two times, partly the time before"
+    const words = "Deposit Account Services's routine was done as planned the last two times, partly the time before"
     const r = await manager.post('/api/ask', { question: words })
-    expect(r.json).toMatchObject({ answerType: 'general', mode: 'checkins', explanation: PROPOSE_TEXT.checkIns, restatement: 'Change request for Team G', question: words })
+    expect(r.json).toMatchObject({ answerType: 'general', mode: 'checkins', explanation: PROPOSE_TEXT.checkIns, restatement: 'Change request for Deposit Account Services', question: words })
     expect([llm.calls.length, await app.db.pendingAction.count()]).toEqual([calls, made])
-    expect((await app.db.agentQuery.findUniqueOrThrow({ where: { id: r.json.id } })).question).toBe('Change request for Team G')
+    expect((await app.db.agentQuery.findUniqueOrThrow({ where: { id: r.json.id } })).question).toBe('Change request for Deposit Account Services')
     expect(await app.db.agentQuery.count({ where: { OR: [{ question: { contains: 'time before' } }, { answer: { contains: 'time before' } }] } })).toBe(0)
   })
 
   it('a question about logs, or one that picks teams by results, still reaches the model: Q3a is for logging requests', async () => {
     script = scripted([], { answer_type: 'general', explanation: 'It is under way.' })
-    for (const q of ['Explain the results of similar teams for IL-1042', 'Show me the worst teams', 'Where is the audit log?', 'What did Team C log this quarter?', 'Show me the audit log']) {
+    for (const q of ['Explain the results of similar teams for IL-1042', 'Show me the worst teams', 'Where is the audit log?', 'What did Mortgage Servicing log this quarter?', 'Show me the audit log']) {
       const calls = llm.calls.length
       const r = await manager.post('/api/ask', { question: q })
       expect(r.json.explanation, q).toBe('It is under way.')
@@ -358,39 +358,39 @@ describe('G1: which results to expand or discontinue', () => {
 describe('F4: an entry named only by its team', () => {
   it('is the team’s one open entry, or the one whose menu option the words name; never the model’s pick of two', async () => {
     const c = await app.as(EMAIL.manager)
-    // Team G's second entry with a check-in open now, beside IL-1050's recognition routine.
+    // Deposit Account Services's second entry with a check-in open now, beside IL-1050's recognition routine.
     const made = await c.post('/api/interventions', { teamIds: ['G'], type: 'Weekly one-on-ones', focusItem: 'Q05', outcome: 'turnover', startDate: '2026-10-05', owner: 'Manager', checkInWeeks: 4 })
     expect(made.status, made.text).toBe(201)
     const id = made.json.created[0].id as string
     script = scripted([CHECK_IN], GENERAL)
-    expect((await noCard(c, 'Record the Team G check-in as done as planned')).json.explanation).toBe(PROPOSE_TEXT.entry)
-    expect((await noCard(c, "Record Team G's weekly one-on-ones check-in as done as planned")).json.explanation).toBe(PROPOSE_TEXT.entry)
-    expect((await card(c, "Record Team G's recognition routine check-in as done as planned")).json.proposal).toMatchObject({ kind: 'check-in.record', targetTeams: ['G'] })
+    expect((await noCard(c, 'Record the Deposit Account Services check-in as done as planned')).json.explanation).toBe(PROPOSE_TEXT.entry)
+    expect((await noCard(c, "Record Deposit Account Services's weekly one-on-ones check-in as done as planned")).json.explanation).toBe(PROPOSE_TEXT.entry)
+    expect((await card(c, "Record Deposit Account Services's recognition routine check-in as done as planned")).json.proposal).toMatchObject({ kind: 'check-in.record', targetTeams: ['G'] })
     script = scripted([['propose_check_in', { intervention_id: id, response: 'Done as planned' }]], GENERAL)
-    expect((await card(c, 'Record the Team G weekly one-on-ones check-in as done as planned')).json.proposal.preview.title).toContain(id)
+    expect((await card(c, 'Record the Deposit Account Services weekly one-on-ones check-in as done as planned')).json.proposal.preview.title).toContain(id)
   })
 })
 
 describe('a question that names only teams outside the asker’s scope (FR-04)', () => {
   it('is declined by code, never answered about one of their teams with a similar id', async () => {
-    // FR-25's paid run: "Team F", outside the Carrow and Dunmore HR business partner's scope, read as their Team FF.
+    // FR-25's paid run: "Credit Card Services", outside the Carrow and Dunmore HR business partner's scope, read as their Card Rewards Services.
     const c = await app.as(EMAIL.hrbp2)
-    script = scripted([['compute_impact', { intervention_id: 'IL-0991', team_id: null, intervention_type: null }]], { answer_type: 'verdict', restatement: 'You asked about Team FF.', explanation: 'Team FF’s workload rebalancing coincided with No meaningful change. Next step: Adjust how it is done, or discontinue.', intervention_ids: ['IL-0991'], team_ids: ['FF'] })
-    const r = await c.post('/api/ask', { question: 'Did anything work on Team F?' })
-    expect(r.json).toMatchObject({ answerType: 'decline', verdicts: [], trend: null, restatement: '', explanation: '', explanationSource: 'rule-based', decline: { reason: 'Team F is outside your scope, so Loopy shows no results for it.', alternative: DECLINE_DEFAULTS.alternative } })
-    expect(JSON.stringify({ ...r.json, question: undefined })).not.toMatch(/IL-0991|Team FF/)
+    script = scripted([['compute_impact', { intervention_id: 'IL-0991', team_id: null, intervention_type: null }]], { answer_type: 'verdict', restatement: 'You asked about Card Rewards Services.', explanation: 'Card Rewards Services’s workload rebalancing coincided with No meaningful change. Next step: Adjust how it is done, or discontinue.', intervention_ids: ['IL-0991'], team_ids: ['FF'] })
+    const r = await c.post('/api/ask', { question: 'Did anything work on Credit Card Services?' })
+    expect(r.json).toMatchObject({ answerType: 'decline', verdicts: [], trend: null, restatement: '', explanation: '', explanationSource: 'rule-based', decline: { reason: 'Credit Card Services is outside your scope, so Loopy shows no results for it.', alternative: DECLINE_DEFAULTS.alternative } })
+    expect(JSON.stringify({ ...r.json, question: undefined })).not.toMatch(/IL-0991|Card Rewards Services/)
     expect((await app.db.agentQuery.findUniqueOrThrow({ where: { id: r.json.id } })).answerType).toBe('decline')
     // Naming one of their own teams too, the question is the model's to answer.
-    const own = await c.post('/api/ask', { question: 'Did anything work on Team F or Team FF?' })
+    const own = await c.post('/api/ask', { question: 'Did anything work on Credit Card Services or Card Rewards Services?' })
     expect(own.json).toMatchObject({ answerType: 'verdict', verdicts: [expect.objectContaining({ interventionId: 'IL-0991' })] })
   })
 
   it('never names the team of an entry the asker named only by its IL id (agent-2)', async () => {
-    // IL-1049 is Team R's, outside the manager's Teams C and G.
+    // IL-1049 is Account Opening's, outside the manager's Mortgage Servicing and Deposit Account Services.
     const c = await app.as(EMAIL.manager)
     script = scripted([['propose_check_in', { intervention_id: 'IL-1049', response: 'Not done' }]], GENERAL)
     const r = await c.post('/api/ask', { question: 'Mark IL-1049 as Not done' })
     expect(r.json).toMatchObject({ answerType: 'decline', decline: { reason: PROPOSE_TEXT.outsideEntry } })
-    expect(JSON.stringify(r.json)).not.toMatch(/Team R\b|"R"/)
+    expect(JSON.stringify(r.json)).not.toMatch(/Account Opening\b|"R"/)
   })
 })

@@ -52,7 +52,7 @@ describe('one save for several teams, found by Loopy (G6)', () => {
     const many = await hrbp.post('/api/ask', { question: 'How are my rollouts going?' })
     expect(toolResult('list_rollouts').rollouts).toHaveLength(4)
     expect((many.json.links ?? []).filter((l: { kind: string }) => l.kind === 'rollout')).toEqual([])
-    // A manager of Team C alone has one of its entries: no save of theirs for several teams.
+    // A manager of Mortgage Servicing alone has one of its entries: no save of theirs for several teams.
     script = CALLS([['list_rollouts', { intervention_type: null, logged_date: null }]])
     const sam = await (await app.as(EMAIL.manager)).post('/api/ask', { question: 'How is the coaching rollout going?' })
     expect(toolResult('list_rollouts')).toEqual({ rollouts: [] })
@@ -69,7 +69,7 @@ describe('a menu option from a waiting "Other" entry, through Loopy (G7)', () =>
   it('with the descriptions the model wrote, not the asker: no card, and Menu’s Add an option opens with the copied fields', async () => {
     const cards = await app.db.pendingAction.count()
     script = PROPOSE(DOES, DONE)
-    const r = await (await app.as(EMAIL.hrbp)).post('/api/ask', { question: "Make Team E's Peer buddy program a menu option." })
+    const r = await (await app.as(EMAIL.hrbp)).post('/api/ask', { question: "Make Online Banking Support's Peer buddy program a menu option." })
     expect(r.status, r.text).toBe(200)
     expect(r.json.proposal).toBeUndefined()
     expect(r.json.handoff).toEqual({ interventionId: 'IL-1068', teamId: 'E', panel: 'menu', links: [{ text: MENU_TEXT.open, to: '/menu', state: { option: ENTRY } }] })
@@ -79,18 +79,18 @@ describe('a menu option from a waiting "Other" entry, through Loopy (G7)', () =>
   })
 
   it('never hands off an entry outside the asker’s scope, though their words name its IL id beside one of theirs (agent-1)', async () => {
-    // The Carrow and Dunmore HR business partner: IL-1068 (Team E) is outside, IL-0938 (Team NN) inside.
+    // The Carrow and Dunmore HR business partner: IL-1068 (Online Banking Support) is outside, IL-0938 (Client Onboarding) inside.
     script = PROPOSE(null, null)
-    const r = await (await app.as(EMAIL.hrbp2)).post('/api/ask', { question: 'Add IL-1068 to the menu, like IL-0938 on Team NN.' })
+    const r = await (await app.as(EMAIL.hrbp2)).post('/api/ask', { question: 'Add IL-1068 to the menu, like IL-0938 on Client Onboarding.' })
     expect(r.status, r.text).toBe(200)
     expect(r.json.handoff).toBeUndefined()
     expect(r.json.proposal).toBeUndefined()
-    expect(JSON.stringify(r.json)).not.toMatch(/Peer buddy|"E"|Team E\b/)
+    expect(JSON.stringify(r.json)).not.toMatch(/Peer buddy|"E"|Online Banking Support\b/)
     expect(toolResult('propose_menu_option').error).toBe('Name the team or the IL id the change is for.')
   })
 
   it('is an HR business partner’s alone: a manager gets no card', async () => {
-    // IL-0995, Team G's waiting entry, is in the manager's scope.
+    // IL-0995, Deposit Account Services's waiting entry, is in the manager's scope.
     script = CALLS([['propose_menu_option', { intervention_id: 'IL-0995', description: DOES, definition_of_done: DONE }]])
     const r = await (await app.as(EMAIL.manager)).post('/api/ask', { question: `Make IL-0995 a menu option. What the team does: ${DOES}. Done when: ${DONE}.` })
     expect(r.json.proposal).toBeUndefined()
@@ -100,7 +100,7 @@ describe('a menu option from a waiting "Other" entry, through Loopy (G7)', () =>
   it('with both descriptions in the asker’s words: a card copying the rest by code; Add to menu adds it with no Undo and offers G3’s card for the entry', async () => {
     const hrbp = await app.as(EMAIL.hrbp)
     script = PROPOSE(`“${DOES}.”`, DONE)
-    const r = await hrbp.post('/api/ask', { question: `Make Team E's Peer buddy program a menu option. What the team does: ${DOES}. Done when: ${DONE}.` })
+    const r = await hrbp.post('/api/ask', { question: `Make Online Banking Support's Peer buddy program a menu option. What the team does: ${DOES}. Done when: ${DONE}.` })
     expect(r.json.proposal, r.text).toMatchObject({ kind: 'menu.add', targetTeams: ['E'] })
     expect(r.json.proposal.preview).toMatchObject({
       title: MENU_TEXT.title('IL-1068'),

@@ -11,11 +11,12 @@ import type { AuthUser } from '../auth'
 import { typeLabel, type Engine } from '../analysis/engine'
 import { interventionList, interventionSummary, playbook, quarterTrend, summaryFacts, weekTrend } from '../analysis/reports'
 import type { RawIntervention } from '../analysis/types'
+import { teamName } from '../data/org'
 import { modesOf, startHere } from '../routes/read'
 import { dueBy, onAppDate } from '../routes/review'
 import type { Scope } from '../scope'
 import type { Services } from '../services'
-import { answerFacts, checkExplanation, collectDates, collectNumbers, isPrivacyProblem, labelsNamed, numbersWritten, outsideScope, overstates, teamsNamed, unlistedDates, unlistedNumbers } from './check'
+import { answerFacts, checkExplanation, inWords, collectDates, collectNumbers, isPrivacyProblem, labelsNamed, numbersWritten, outsideScope, overstates, teamsNamed, unlistedDates, unlistedNumbers } from './check'
 import { askerView, CLARIFY_DEFAULT, correctionsFor, currentAnswer, DECLINE_DEFAULTS, directionFails, earlierQuestions, LIMITED_NOTE, moded, PAUSED_PLAYBOOK_NOTE, PAUSED_SUMMARY_NOTE, pausedCells, rechecked, RULE_BASED_NOTE, ruleBasedExplanation, visibleTurn, withModes, wordsFail } from './history'
 import { asksChange, isProposal, OPEN_PANEL, OPEN_SCENE, openPanel, openScene, propose, PROPOSE_TEXT, PROPOSE_TOOLS, sameChange, yourWords, type Candidate, type Gate, type Handoff } from './actions'
 import { catchUpAsked, placeCards, PLAN_DATES, planDates, PROPOSE_CHECK_INS, proposeCheckIns, type CatchUpCandidate } from './logFill'
@@ -97,7 +98,7 @@ export interface AskContext {
   pick?: string
 }
 /** How a page's record reads in words: its IL id, or its team. */
-const pageWords = (p: NonNullable<AnswerDto['page']>) => (p.kind === 'intervention' ? p.id : `Team ${p.id}`)
+const pageWords = (p: NonNullable<AnswerDto['page']>) => (p.kind === 'intervention' ? p.id : teamName(p.id))
 /** Cards and choices in team-name order, then type, never the model's order (FR-13). */
 const teamOrder = (engine: Engine) => (x: string, y: string) => {
   const [a, b] = [engine.interventions.get(x)!, engine.interventions.get(y)!]
@@ -381,8 +382,9 @@ export async function ask(s: Services, user: AuthUser, question: string, convers
     notes.push('This answer was withheld because it may have shown information outside your scope or below the privacy minimum. A reviewer will check it.')
   } else if (outsideOnly) {
     // Code declines below: no card is streamed and no review is needed for words that are never shown.
-    // Only teams the asker wrote are named back: the team of an IL id outside the scope is never told (agent-2).
-    const said = gate.teams.filter((t) => gate.said?.includes(t))
+    // Only teams the asker wrote are named back: the team of an IL id outside the scope is never told (agent-2), and a
+    // team written by its id is named by its id, so its name is never told either (D201).
+    const said = gate.teams.filter((t) => gate.said?.includes(t)).map((t) => (inWords(gate.words, teamName(t)) ? teamName(t) : `Team ${t}`))
     Object.assign(final, { answer_type: 'decline', restatement: '', decline_reason: said.length ? PROPOSE_TEXT.outsideScope(said) : PROPOSE_TEXT.outsideEntry, alternative: DECLINE_DEFAULTS.alternative })
     Object.assign(assembled, { verdicts: [], trend: null, playbook: null, summary: null })
     explanation = ''
@@ -794,7 +796,7 @@ function viewLinks(engine: Engine, user: AuthUser, scope: Scope, modes: Awaited<
       unit: user.role === 'hrbp' ? one(hit.map((r) => r.unitName)) : undefined,
       result: !modesOn && said.length === 1 && hit.every((r) => r.assessment.label === said[0]) ? said[0] : undefined,
     }
-    if (f.teamId || f.type || f.unit) out.push(interventionsLink(f, modesOn, rows.filter((r) => listed(r, f)).length))
+    if (f.teamId || f.type || f.unit) out.push(interventionsLink(f, modesOn, rows.filter((r) => listed(r, f)).length, f.teamId && teamName(f.teamId)))
   }
   if (a.trend) out.push(teamResultsLink(a.trend.teamId, a.trend.granularity))
   if (a.playbook) out.push(playbookLink(toolsCalled.find((t) => t.name === 'get_playbook')?.args.function, a.playbook.outcome))

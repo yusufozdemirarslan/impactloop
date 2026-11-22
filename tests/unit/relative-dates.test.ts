@@ -74,7 +74,7 @@ describe('resolveRelativeDate', () => {
     expect(read('starting Monday November 2nd, 2026')).toEqual(['2026-11-02'])
     expect(read('Friday, 6 November')).toEqual(['2026-11-06'])
     expect(read('Tuesday, November 2')).toEqual([])
-    expect(datePhrasesIn('Starting Monday, November 2: a recognition routine for Team C.')).toEqual(['Starting Monday, November 2'])
+    expect(datePhrasesIn('Starting Monday, November 2: a recognition routine for Mortgage Servicing.')).toEqual(['Starting Monday, November 2'])
   })
 
   it('reads nothing it cannot place', () => {
@@ -87,14 +87,14 @@ describe('resolveRelativeDate', () => {
 
 describe('datePhrasesIn', () => {
   it('finds each date phrase as written, and no routine or interval', () => {
-    expect(datePhrasesIn('Team G starts workload rebalancing from Monday, check-ins every two weeks.')).toEqual(['from Monday'])
+    expect(datePhrasesIn('Deposit Account Services starts workload rebalancing from Monday, check-ins every two weeks.')).toEqual(['from Monday'])
     expect(datePhrasesIn('Weekly one-on-ones on Mondays for team c, every 2 weeks.')).toEqual([])
     expect(datePhrasesIn('Coaching began two weeks ago; review next Friday.')).toEqual(['two weeks ago', 'next Friday'])
-    expect(datePhrasesIn('Recognition routine for Team CC starting November 2.')).toEqual(['November 2'])
-    expect(datePhrasesIn('Started 2026-10-12 on Team A.')).toEqual(['2026-10-12'])
-    expect(datePhrasesIn('Team G starts coaching now; Team C right away.')).toEqual(['now', 'right away'])
+    expect(datePhrasesIn('Recognition routine for Retirement Accounts starting November 2.')).toEqual(['November 2'])
+    expect(datePhrasesIn('Started 2026-10-12 on Retail Lending Operations.')).toEqual(['2026-10-12'])
+    expect(datePhrasesIn('Deposit Account Services starts coaching now; Mortgage Servicing right away.')).toEqual(['now', 'right away'])
     // "from now" belongs to its count, and "now" inside another word is no phrase.
-    expect(datePhrasesIn('Coaching for Team G starts two weeks from now.')).toEqual(['two weeks from now'])
+    expect(datePhrasesIn('Coaching for Deposit Account Services starts two weeks from now.')).toEqual(['two weeks from now'])
     expect(datePhrasesIn('Nowhere do we know of a snowy start.')).toEqual([])
   })
 })

@@ -1,0 +1,57 @@
+-- Teams have bank team names now, not "Team <id>" (D201): a database seeded before then gets them, as in
+-- data/csv/teams.csv. Only names change; ids, and every row that refers to a team by id, stay as they are. A new database
+-- has an empty Team table here and gets the names from the seed, so nothing is updated in it.
+UPDATE "Team" AS t
+SET "name" = v.name
+FROM (
+  VALUES
+    ('A', 'Retail Lending Operations'),
+    ('B', 'Auto Loan Servicing'),
+    ('C', 'Mortgage Servicing'),
+    ('E', 'Online Banking Support'),
+    ('F', 'Credit Card Services'),
+    ('G', 'Deposit Account Services'),
+    ('H', 'Small Business Banking'),
+    ('J', 'Student Loan Servicing'),
+    ('L', 'Wealth Advisory'),
+    ('M', 'Home Equity Lending'),
+    ('D', 'Card Fraud Detection'),
+    ('K', 'Identity Theft Response'),
+    ('P', 'Premier Client Services'),
+    ('Q', 'Mobile App Support'),
+    ('R', 'Account Opening'),
+    ('S', 'Consumer Lending'),
+    ('T', 'Bill Pay Support'),
+    ('V', 'Investment Services'),
+    ('W', 'Overdraft Services'),
+    ('X', 'Payroll Services'),
+    ('N', 'Chargeback Operations'),
+    ('U', 'Account Takeover Response'),
+    ('Y', 'Dispute Resolution'),
+    ('Z', 'Fraud Claims'),
+    ('AA', 'Commercial Banking'),
+    ('BB', 'Treasury Services'),
+    ('CC', 'Retirement Accounts'),
+    ('DD', 'International Banking'),
+    ('EE', 'Account Maintenance'),
+    ('FF', 'Card Rewards Services'),
+    ('GG', 'Merchant Services'),
+    ('HH', 'Estate Settlement'),
+    ('JJ', 'Foreign Exchange Services'),
+    ('KK', 'Transaction Monitoring'),
+    ('LL', 'Scam Recovery'),
+    ('MM', 'Merchant Disputes'),
+    ('NN', 'Client Onboarding'),
+    ('PP', 'Savings Accounts'),
+    ('QQ', 'Digital Wallet Support'),
+    ('RR', 'Loan Collections'),
+    ('SS', 'Branch Support Desk'),
+    ('TT', 'Safe Deposit Services'),
+    ('UU', 'Priority Client Care'),
+    ('VV', 'Credit Limit Services'),
+    ('WW', 'Complaint Resolution'),
+    ('XX', 'Wire Fraud Investigations'),
+    ('YY', 'Fraud Prevention'),
+    ('ZZ', 'Stolen Card Services')
+) AS v ("id", "name")
+WHERE t."id" = v."id";

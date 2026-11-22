@@ -70,7 +70,7 @@ export const PLANTED: InterventionSpec[] = [
   },
   {
     id: 'IL-0995', teamId: 'G', type: 'Other', otherName: 'Weekly team huddle', category: null, focus: 'Q07', outcome: 'csat', start: '2025-03-03', loggedAfter: 1, owner: 'Manager', interval: 4,
-    effect: { focus: 0.05, outcome: 0.4 }, planted: true, story: 'A weekly 15-minute team meeting; supports the vague "did the meetings help?" question for Teams C and G.',
+    effect: { focus: 0.05, outcome: 0.4 }, planted: true, story: 'A weekly 15-minute team meeting; supports the vague "did the meetings help?" question for Mortgage Servicing and Deposit Account Services.',
   },
   {
     id: 'IL-1008', teamId: 'S', type: 'Coaching', category: 'Coaching', focus: 'Q06', outcome: 'csat', start: '2025-07-07', loggedAfter: 0, owner: 'Manager', interval: 4,

@@ -1,4 +1,4 @@
-// Interventions: the verdict detail behind every answer on the planted Team C story (FR-05 to FR-10,
+// Interventions: the verdict detail behind every answer on the planted Mortgage Servicing story (FR-05 to FR-10,
 // FR-14), quick logging with its earliest verdict date (FR-02), and corrections, history and stops
 // with their check-in schedules (FR-03).
 import { readFileSync } from 'node:fs'
@@ -7,6 +7,7 @@ import { addDays, daysBetween } from '../../shared/dates'
 import { BANNED_PHRASES, MAX_LOG_TEAMS, REVIEW_QUESTIONS } from '../../shared/domain'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 import { FakeLlm, defaultScript, reply } from '../helpers/fake-llm'
+import { teamsNamed } from '../../server/agent/check'
 
 const TODAY = '2026-10-26'
 const gallup = JSON.parse(readFileSync('data/reference/gallup.json', 'utf8'))
@@ -27,7 +28,7 @@ beforeAll(async () => {
 })
 afterAll(async () => app?.close())
 
-/** A valid logging form for Team C, starting a week from today. */
+/** A valid logging form for Mortgage Servicing, starting a week from today. */
 const form = (over: Record<string, unknown> = {}) => ({ teamIds: ['C'], type: 'Weekly one-on-ones', focusItem: 'Q05', outcome: 'turnover', startDate: '2026-11-02', owner: 'Manager', checkInWeeks: 4, ...over })
 const ivNumber = (id: string) => Number(id.slice(3))
 const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length
@@ -76,20 +77,20 @@ describe('FR-06 comparison with similar teams', () => {
     const d = await detail('IL-1042')
     const a = d.intervention.assessment
     expect(a.comparison).toMatchObject({ defensible: true, inStep: true })
-    // PRD Section 8: Team C has at least 6 qualifying, in-step similar teams.
+    // PRD Section 8: Mortgage Servicing has at least 6 qualifying, in-step similar teams.
     expect(a.comparison.teams).toBeGreaterThanOrEqual(6)
     expect(a.comparison.description).toContain(String(a.comparison.teams))
     expect(a.comparison.description).toMatch(/customer service/i)
     expect(a.comparison.description).toContain('Q05')
     // No other team is named anywhere in the response, and no member list of the group is sent.
-    expect([...new Set(JSON.stringify(d).match(/\bTeam [A-Z]{1,2}\b/g))]).toEqual(['Team C'])
+    expect(teamsNamed(JSON.stringify(d))).toEqual(['C'])
     expect(JSON.stringify(d)).not.toMatch(/"teamIds"/)
     for (const chart of d.charts) for (const p of chart.points) expect(typeof p.comparison).toBe('number')
   })
 })
 
 describe('FR-07 verdict and confidence', () => {
-  it('gives the planted Team C verdict with a result line per headline measure and every confidence reason', async () => {
+  it('gives the planted Mortgage Servicing verdict with a result line per headline measure and every confidence reason', async () => {
     const want = planted('IL-1042')
     const a = (await detail('IL-1042')).intervention.assessment
     expect(a.state).toBe('verdict')
@@ -99,7 +100,7 @@ describe('FR-07 verdict and confidence', () => {
     expect(a.tierName).toBe('Compared with similar teams')
     expect(a.confidence).toBe('Moderate')
     expect(a.confidence).toBe(want.expected_confidence)
-    // PRD Section 8: only the "fewer than four after quarters" flag applies to Team C.
+    // PRD Section 8: only the "fewer than four after quarters" flag applies to Mortgage Servicing.
     expect(a.confidenceReasons).toHaveLength(1)
     expect(a.confidenceReasons[0]).toMatch(/four after quarters/i)
     expect(a.lines.map((l: { role: string; measure: string }) => [l.role, l.measure])).toEqual([
@@ -230,7 +231,7 @@ describe('FR-02 quick logging', () => {
     const late = await manager.post('/api/interventions/preview', { startDate: '2026-09-03', focusItem: 'Q06' })
     expect(late.json).toMatchObject({ earliestVerdictDate: null, firstAfter: 'Q4 2026', skipped: ['Q3 2026'], baseline: ['Q3 2025', 'Q4 2025', 'Q1 2026', 'Q2 2026'] })
     expect(late.json.reason).toMatch(/30 days/)
-    // The planted Team M coaching started that day and is below the evidence minimum until then.
+    // The planted Home Equity Lending coaching started that day and is below the evidence minimum until then.
     const m = (await detail('IL-1077')).intervention.assessment
     expect(m).toMatchObject({ state: 'descriptive', stateLabel: 'Below the evidence minimum', earliestVerdictDate: '2027-04-01', nextStep: 'Continue until a verdict is possible' })
     // Q12, a past-year question, needs four after quarters.
@@ -322,7 +323,7 @@ describe('FR-02 quick logging', () => {
     // No batch is guessed for entries saved before or with the original data.
     expect(rows.filter((x) => x.batchId === ids[0]).map((x) => x.id).sort()).toEqual([...ids].sort())
     expect(rows.filter((x) => !x.loggedDuringUse).every((x) => x.batchId === null)).toBe(true)
-    // Only entries in the reader's scope: Sam manages Team C of the three.
+    // Only entries in the reader's scope: Sam manages Mortgage Servicing of the three.
     const mine = ((await manager.get('/api/interventions')).json.interventions as Row[]).filter((x) => x.batchId === ids[0])
     expect(mine.map((x) => x.teamId)).toEqual(['C'])
     expect((await detail(ids[1])).intervention.batchId).toBe(ids[0])
@@ -389,7 +390,7 @@ describe('FR-02 quick logging', () => {
   })
 
   it('shows no earliest verdict date on saving when no verdict is possible (privacy minimum, or logged more than 30 days late)', async () => {
-    // Team K has 3 members: it can still log interventions (PRD Section 9), but its results are never reportable.
+    // Identity Theft Response has 3 members: it can still log interventions (PRD Section 9), but its results are never reportable.
     const k = await logOne(hrbp, { teamIds: ['K'] })
     const ka = (await detail(k.id)).intervention.assessment
     expect(ka).toMatchObject({ state: 'not-reportable', nextStep: 'No verdict possible; discuss in team reviews' })
@@ -400,7 +401,7 @@ describe('FR-02 quick logging', () => {
     expect(la).toMatchObject({ state: 'unreliable', nextStep: 'No verdict possible; discuss in team reviews' })
     expect(la.earliestVerdictDate).toBeUndefined()
     // FR-02 "Saving shows the earliest verdict date, if any": neither entry has one, as its own page says.
-    expect.soft(k.earliestVerdictDate, 'Team K (privacy minimum)').toBeNull()
+    expect.soft(k.earliestVerdictDate, 'Identity Theft Response (privacy minimum)').toBeNull()
     expect.soft(late.earliestVerdictDate, 'logged 45 days after the start').toBeNull()
   })
 
@@ -414,12 +415,12 @@ describe('FR-02 quick logging', () => {
     }
     const notReportable = 'Results are not reportable under the privacy minimum, so no verdict date applies.'
 
-    // Team L: too few of its baseline quarters meet the privacy minimum, so its entry can never get a verdict, while the
+    // Wealth Advisory: too few of its baseline quarters meet the privacy minimum, so its entry can never get a verdict, while the
     // calendar alone gives July 1, 2027.
     const l = await preview(['L'])
     expect(l).toMatchObject({ earliestVerdictDate: null, reason: 'Too few baseline quarters meet the privacy minimum, so results are not reportable and no verdict date applies.', firstAfter: 'Q1 2027' })
     expect((await preview([])).earliestVerdictDate).toBe('2027-07-01')
-    // Teams K and L: neither entry can, and saving says the same as the preview.
+    // Identity Theft Response and Wealth Advisory: neither entry can, and saving says the same as the preview.
     const kl = await preview(['K', 'L'])
     expect(kl).toMatchObject({ earliestVerdictDate: null, reason: notReportable })
     const saved = await save(['K', 'L'])
@@ -428,7 +429,7 @@ describe('FR-02 quick logging', () => {
       ['L', null],
     ])
     expect(saved.reason).toBe(notReportable)
-    // With Team C as well, C's entry gets the date the preview promises, and nothing needs explaining.
+    // With Mortgage Servicing as well, C's entry gets the date the preview promises, and nothing needs explaining.
     expect(await preview(['C', 'K', 'L'])).toMatchObject({ earliestVerdictDate: '2027-07-01', reason: null })
     // A start 55 days ago: logged too late, so neither the preview nor the save gives a date, and both say why.
     const start = addDays(TODAY, -55)
@@ -442,12 +443,12 @@ describe('FR-02 quick logging', () => {
   })
 
   it('fills the form from a plain-language description for confirmation and keeps no copy of the description', async () => {
-    const description = 'From next Monday Team C starts weekly one-on-ones to bring turnover down; we check in every two weeks.'
+    const description = 'From next Monday Mortgage Servicing starts weekly one-on-ones to bring turnover down; we check in every two weeks.'
     const count = await app.db.intervention.count()
     const r = await manager.post('/api/interventions/parse', { description })
     expect(r.status).toBe(200)
     expect(r.json.fields).toMatchObject({ type: 'Weekly one-on-ones', focus_item: 'Q05', intended_outcome: 'turnover', owner: 'Manager', check_in_weeks: 2, start_date: '2026-11-02' })
-    // Team D is outside this manager's teams, so the fill drops it.
+    // Card Fraud Detection is outside this manager's teams, so the fill drops it.
     expect(r.json.fields.team_ids).toEqual(['C'])
     expect(llm.calls.some((c) => c.messages.some((m) => m.content === description))).toBe(true)
     // Nothing is saved until the user confirms, and the description is kept nowhere.
@@ -501,7 +502,7 @@ describe('FR-03 corrections, history and stops', () => {
     const d = await detail('IL-1043')
     const a = d.intervention.assessment
     expect(d.intervention).toMatchObject({ focusItem: 'Q07', outcome: 'csat' })
-    // Still the planted Team F result, on the original headline measures.
+    // Still the planted Credit Card Services result, on the original headline measures.
     expect(a.lines.map((l: { role: string; measure: string }) => [l.role, l.measure])).toEqual([
       ['Focus item', 'Q04'],
       ['Intended outcome', 'productivity'],

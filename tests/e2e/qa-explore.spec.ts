@@ -95,12 +95,12 @@ test('X2: in the expanded view the quarter briefing and its cards are in the con
 
 test('X7: a logging request asked as a question offers logging mode with its words and the Log form, with nothing to rate', async ({ page }) => {
   await signIn(page, 'jordan')
-  const words = 'Log coaching for Team A and Team B starting today'
+  const words = 'Log coaching for Retail Lending Operations and Auto Loan Servicing starting today'
   const asked: string[] = []
   page.on('request', (r) => {
     if (r.method() === 'POST' && /^\/api\/(ask|ask\/log-request)$/.test(new URL(r.url()).pathname)) asked.push(new URL(r.url()).pathname)
   })
-  const reply = { id: ++answerId, conversationId: randomUUID(), question: words, answerType: 'general', mode: 'log', restatement: 'Log request for Team A, Team B', explanation: 'Loopy logs interventions in its own mode.', explanationSource: 'rule-based', verdicts: [], trend: null, playbook: null, summary: null, library: [], decline: null, clarifyingQuestion: null, notes: [], checkStatus: 'passed', model: 'rules', synthetic: true, fromCache: false, latencyMs: 1 }
+  const reply = { id: ++answerId, conversationId: randomUUID(), question: words, answerType: 'general', mode: 'log', restatement: 'Log request for Retail Lending Operations, Auto Loan Servicing', explanation: 'Loopy logs interventions in its own mode.', explanationSource: 'rule-based', verdicts: [], trend: null, playbook: null, summary: null, library: [], decline: null, clarifyingQuestion: null, notes: [], checkStatus: 'passed', model: 'rules', synthetic: true, fromCache: false, latencyMs: 1 }
   await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: reply }))
   const { answer } = await askQuestion(page, words)
   await expect(answer.getByRole('link', { name: 'Open the Log form', exact: true })).toHaveAttribute('href', '/log')
@@ -130,11 +130,11 @@ test('X10: a log card’s announcement names its own Save', async ({ page }) => 
   await page.getByRole('button', { name: /^Open Loopy/ }).click()
   await widget(page).getByRole('button', { name: 'Log an intervention', exact: true }).first().click()
   const box = widget(page).getByLabel('Your description', { exact: true })
-  await box.fill('Team G starts workload rebalancing today.')
+  await box.fill('Deposit Account Services starts workload rebalancing today.')
   await box.press('Enter')
   const card = widget(page).getByRole('group', { name: 'Log this intervention?', exact: true })
-  await expect(card.locator('[aria-live="polite"]').first()).toHaveText('Card ready: Log this intervention? Workload rebalancing for Team G. Save or cancel it.')
-  await card.getByRole('button', { name: 'Cancel: Workload rebalancing for Team G', exact: true }).click()
+  await expect(card.locator('[aria-live="polite"]').first()).toHaveText('Card ready: Log this intervention? Workload rebalancing for Deposit Account Services. Save or cancel it.')
+  await card.getByRole('button', { name: 'Cancel: Workload rebalancing for Deposit Account Services', exact: true }).click()
   await expect(card.getByText('Cancelled. Nothing changed.', { exact: true })).toBeVisible()
   expect(made).not.toBeNull()
 })
@@ -146,11 +146,11 @@ test('X12: with the AI unreachable, the paused panel links the team the question
   await page.goto('/app')
   await page.getByRole('button', { name: /^Open Loopy/ }).click()
   const box = widget(page).getByLabel('Your question', { exact: true })
-  await box.fill('Did adding weekly one-on-ones reduce turnover on Team C?')
+  await box.fill('Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?')
   await box.press('Enter')
   await expect(widget(page).getByRole('status').filter({ hasText: /^Ask is paused/ })).toBeVisible()
-  await expect(widget(page).getByRole('link', { name: 'Open Team results for Team C', exact: true })).toHaveAttribute('href', '/teams/C')
-  await expect(widget(page).getByRole('link', { name: 'Open Team C’s interventions', exact: true })).toHaveAttribute('href', '/interventions?teamId=C')
+  await expect(widget(page).getByRole('link', { name: 'Open Team results for Mortgage Servicing', exact: true })).toHaveAttribute('href', '/teams/C')
+  await expect(widget(page).getByRole('link', { name: 'Open Mortgage Servicing’s interventions', exact: true })).toHaveAttribute('href', '/interventions?teamId=C')
 })
 
 test('X13: the Loopy actions tab has its own pause switch, and its counts include the open cards', async ({ page }) => {

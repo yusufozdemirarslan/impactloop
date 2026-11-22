@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { Engine, planQuarters } from '../../server/analysis/engine'
 import { rawFromCsv } from '../../server/data/load'
 import { BANNED_PHRASES } from '../../shared/domain'
+import { ANY_TEAM } from '../helpers/teams'
 
 const truth = JSON.parse(readFileSync('data/ground_truth.json', 'utf8'))
 const engine = new Engine(rawFromCsv())
@@ -36,7 +37,7 @@ describe('planted decisions reach their intended results (FR-05 to FR-08, FR-18)
     })
   }
 
-  it('Team M gets its recorded verdict after two quarters are added (acceptance scenario 6)', () => {
+  it('Home Equity Lending gets its recorded verdict after two quarters are added (acceptance scenario 6)', () => {
     for (const d of truth.after_two_quarters) {
       const a = afterTwo.assess(d.decision)
       expect(a.label).toBe(d.expected_verdict)
@@ -76,7 +77,7 @@ describe('periods and verdict rules (PRD Section 7)', () => {
   it('describes comparison groups without naming teams (FR-06)', () => {
     for (const iv of engine.interventions.values()) {
       const c = engine.assess(iv.id).comparison
-      if (c) expect(c.description).not.toMatch(/Team [A-Z]/)
+      if (c) expect(c.description).not.toMatch(ANY_TEAM)
     }
   })
 

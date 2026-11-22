@@ -68,7 +68,7 @@ describe('the evaluation’s retry policy (SM-L1)', () => {
   it('never asks again after an answer, even a wrong one, or after a refusal', async () => {
     plan = ['answer']
     answer = { answer_type: 'decline', explanation: 'No.', decline_reason: 'Not that.', alternative: 'Ask another.' }
-    const wrong = await evaluate('Did weekly one-on-ones on Team C make a difference, once more?')
+    const wrong = await evaluate('Did weekly one-on-ones on Mortgage Servicing make a difference, once more?')
     expect(wrong.asked).toBe(1)
     expect(wrong.result).toMatchObject({ answerType: 'decline' })
     expect(wrong.failures).toEqual([])

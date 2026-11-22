@@ -4,7 +4,7 @@
 // Teams come from the role's own list (/api/meta) with an exact match, Team C apart from Team CC; entries from the role's
 // own list (/api/interventions); screens from the role's own; the pages still check scope.
 import { canOpen, HOME_PATH, REPORTS_NAME, SCREEN_NAMES, type Screen } from '../../shared/access'
-import type { Role } from '../../shared/domain'
+import { namesAsIds, type Role } from '../../shared/domain'
 
 export interface GoLink {
   text: string
@@ -45,7 +45,7 @@ export const entryAsked = (text: string) => ENTRY.exec(tidy(text))?.[1].toUpperC
 
 /** `entries`: the ids in the role's own list (/api/interventions); an entry outside it is never offered. */
 export function recognize(text: string, role: Role, teams: { id: string; name: string }[], entries: string[] = []): GoLink[] | null {
-  const t = tidy(text)
+  const t = tidy(namesAsIds(text, teams, true))
   const may = (screen: Screen) => canOpen(role, screen)
   const teamLinks = (id: string, which: 'teams' | 'interventions' | 'both') => {
     const team = teams.find((x) => x.id === id.toUpperCase())
@@ -79,7 +79,7 @@ export const entriesNamed = (text: string) => [...text.matchAll(/\bIL-\d{4,}\b/g
  * rules above. Never a reading of the text: only a way to a page it names.
  */
 export function namedLinks(text: string, role: Role, teams: { id: string; name: string }[], entries: string[] = []): GoLink[] {
-  const links = [...text.matchAll(/\b(IL-\d{4,})\b|\bteam ([a-z]{1,2})\b/gi)].flatMap((m) => (m[1] ? recognize(`open ${m[1]}`, role, teams, entries) : recognize(`open team ${m[2]}`, role, teams)) ?? [])
+  const links = [...namesAsIds(text, teams, true).matchAll(/\b(IL-\d{4,})\b|\bteam ([a-z]{1,2})\b/gi)].flatMap((m) => (m[1] ? recognize(`open ${m[1]}`, role, teams, entries) : recognize(`open team ${m[2]}`, role, teams)) ?? [])
   return links.filter((l, i) => links.findIndex((x) => x.to === l.to) === i)
 }
 

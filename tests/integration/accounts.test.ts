@@ -18,7 +18,7 @@ interface AccountRow {
 }
 
 // The only demo account (ACCOUNTS.md): every role, signing in as the HR business partner of all four sites,
-// and managing Teams C and G in the manager role.
+// and managing Mortgage Servicing and Deposit Account Services in the manager role.
 const DEMO_EXPECTED: AccountRow[] = [{ email: EMAIL.hrbp, role: 'hrbp', allRoles: true, units: ['ashford', 'bellmont', 'carrow', 'dunmore'], teams: ['C', 'G'] }]
 // Seeded only when APP_ENV=test: one role each, for the role and isolation tests.
 const TEST_EXPECTED: AccountRow[] = [

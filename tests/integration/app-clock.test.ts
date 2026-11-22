@@ -34,7 +34,7 @@ afterAll(async () => {
 const day = (t: string | Date | null | undefined) => (t ? new Date(t).toISOString().slice(0, 10) : null)
 const idOf = async (email: string) => (await app.db.user.findUniqueOrThrow({ where: { email } })).id
 
-/** Logs one intervention for Team J or Team C as the HR business partner; returns its id. */
+/** Logs one intervention for Student Loan Servicing or Mortgage Servicing as the HR business partner; returns its id. */
 async function log(body: Record<string, unknown>) {
   const r = await jordan.post('/api/interventions', { focusItem: 'Q06', outcome: 'csat', owner: 'Manager', checkInWeeks: 2, ...body })
   expect(r.status, r.text).toBe(201)
@@ -70,10 +70,10 @@ describe('UX-04 dates on the app clock', () => {
 
   it('dates notices on the app date, and lists the newest first whatever its date', async () => {
     const from = (await app.db.notification.aggregate({ _max: { id: true } }))._max.id ?? 0
-    // Logging for Team C tells its manager; a flag tells the reviewers; the review's outcome tells the asker.
+    // Logging for Mortgage Servicing tells its manager; a flag tells the reviewers; the review's outcome tells the asker.
     await log({ teamIds: ['C'], type: 'Other', otherName: 'Clock test rota', startDate: '2026-10-19' })
     const spy = vi.spyOn(Math, 'random').mockReturnValue(0.99)
-    const asked = await jordan.post('/api/ask', { question: 'Did weekly one-on-ones on Team C reduce turnover?' }).finally(() => spy.mockRestore())
+    const asked = await jordan.post('/api/ask', { question: 'Did weekly one-on-ones on Mortgage Servicing reduce turnover?' }).finally(() => spy.mockRestore())
     expect(asked.status).toBe(200)
     expect((await jordan.post(`/api/answers/${asked.json.id}/flag`, { reason: 'Checking the notice dates.' })).status).toBe(200)
     const item = await app.db.reviewItem.findUniqueOrThrow({ where: { queryId: asked.json.id } })

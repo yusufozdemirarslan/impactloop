@@ -137,7 +137,7 @@ export class Panel {
         })
       }
       // Weekly points for trend charts, every week before the current date. A team below the minimum over its whole
-      // history has none (Team K). Otherwise a week with fewer than 4 members, or in a loaded quarter whose average
+      // history has none (Identity Theft Response). Otherwise a week with fewer than 4 members, or in a loaded quarter whose average
       // members is under 4, keeps its date and shows no figure, so no week shows what its quarter hides (PRD Section 9,
       // D26, teams-4). The rules never read these points: they use the quarter cells above.
       const own = weeksByTeam.get(team.id) ?? []
@@ -201,8 +201,8 @@ export class Panel {
     return this.weekPoints.get(teamId) ?? []
   }
 
-  /** No loaded quarter meets the privacy minimum (Team K): nothing about the team is shown or used. A team that
-   * dips below it in some quarters (Team LL) stays reportable in the others, as the PRD's per-quarter rule says. */
+  /** No loaded quarter meets the privacy minimum (Identity Theft Response): nothing about the team is shown or used. A team that
+   * dips below it in some quarters (Scam Recovery) stays reportable in the others, as the PRD's per-quarter rule says. */
   belowMinimum(teamId: string) {
     return !this.quarterIds.some((q) => this.cell(teamId, q)?.outcomeReportable)
   }

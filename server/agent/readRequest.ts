@@ -1,12 +1,12 @@
 // N1: a plainly worded logging request read by fixed rules, with no model call, so it costs nothing and works while
-// Ask is paused or at a limit. Every word must be read: menu options by name, teams by id ("Team C", any letter case,
-// Team C apart from Team CC), a team set (F14), date phrases (F15), an owner, an interval of weeks, a focus item by id
+// Ask is paused or at a limit. Every word must be read: menu options by name, teams by name or id ("Mortgage Servicing",
+// "Team C", any letter case, Team C apart from Team CC), a team set (F14), date phrases (F15), an owner, an interval of weeks, a focus item by id
 // and an outcome by name, and a few words that change nothing ("log", "for", "starting"). Anything else, as a person,
 // "my team", "monthly" or a question, means the sentence is not read here and goes to the AI fill: half a reading is
 // never used. Several options are read only when they share one team and one date phrase.
 import { COUNTS, datePhrasesIn, monthOf, MONTH_WORDS, resolveRelativeDate, toDate } from '../../shared/dates'
 import { OUTCOMES, type CheckInResponse } from '../../shared/domain'
-import { inWords, KNOWN_TEAMS, SAID_LIST, teamsSaid } from './check'
+import { inWords, KNOWN_TEAMS, SAID_LIST, teamsSaid, withTeamIds } from './check'
 import { teamSetSaid, type TeamSet } from './teamSets'
 
 export interface RulesRead {
@@ -31,6 +31,7 @@ export const weeksIn = (text: string) => [...text.matchAll(new RegExp(`\\bevery\
 /** The sentence's fields, `results` for teams chosen by results (F14), or null when any word is left unread. */
 export function readLogRequest(text: string, menuTypes: string[]): RulesRead | 'results' | null {
   if (text.includes('?')) return null
+  text = withTeamIds(text)
   let rest = text
   const blank = (start: number, end: number) => void (rest = rest.slice(0, start) + ' '.repeat(end - start) + rest.slice(end))
   /** Every match of `re` in what is left, each blanked once read; any letter case unless `flags` says otherwise. */
@@ -88,7 +89,7 @@ const CHECK_IN_FILLER = new Set('record recorded mark please the a an our its it
 export function readCheckIn(text: string, menuTypes: string[]): { teamId: string; type: string } | null {
   if (text.includes('?')) return null
   // A possessive ("Team G's") names the team.
-  let rest = text.replace(/\b(teams?\s+[a-z]{1,2})['’]s\b/gi, '$1')
+  let rest = withTeamIds(text).replace(/\b(teams?\s+[a-z]{1,2})['’]s\b/gi, '$1')
   // Options first, so one whose name holds a check-in's own words ("Pulse check-in") is still read whole.
   const types = [...menuTypes].sort((a, b) => b.length - a.length).filter((type) => {
     const re = new RegExp(`\\b${escape(type).replace(/[-\s]+/g, '[-\\s]+')}s?\\b`, 'gi')
@@ -173,7 +174,7 @@ const CATCH_UP_FILLER = new Set([...CHECK_IN_FILLER, ...'only just both they the
  */
 export function readCatchUp(text: string, menuTypes: string[]): CatchUp | null {
   if (text.includes('?')) return null
-  let rest = text.replace(/\b(teams?\s+[a-z]{1,2})['’]s\b/gi, '$1')
+  let rest = withTeamIds(text).replace(/\b(teams?\s+[a-z]{1,2})['’]s\b/gi, '$1')
   const ids = [...rest.matchAll(SAID_LIST)].flatMap((m) => m[1].toUpperCase().split(/[^A-Z]+/).filter((w) => w && w !== 'AND' && w !== 'TEAM' && w !== 'TEAMS'))
   if (ids.length !== 1 || !KNOWN_TEAMS.has(ids[0])) return null
   rest = rest.replace(SAID_LIST, ' ')

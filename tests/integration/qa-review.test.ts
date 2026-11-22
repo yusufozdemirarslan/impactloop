@@ -326,7 +326,7 @@ describe('govern-3 one review per item', () => {
 
 describe('govern-10 check notes in the review queue', () => {
   it('lists each note once when the check made today finds again what the answer check noted', async () => {
-    // IL-0920 (Team HH): productivity rose. An explanation stored as rewritten says it fell, and the answer check of the
+    // IL-0920 (Estate Settlement): productivity rose. An explanation stored as rewritten says it fell, and the answer check of the
     // first wording noted just that (agent.ts keeps those notes with the rewritten answer).
     const engine = await app.services.data.engine()
     const iv = engine.interventions.get('IL-0920')!
@@ -335,11 +335,11 @@ describe('govern-10 check notes in the review queue', () => {
     expect(productivity.estimate).toBeGreaterThan(0)
     const explanation = `Productivity fell ${Math.abs(productivity.estimate).toFixed(1)} pts; productivity was lower than at similar teams.`
     const verdicts = [{ interventionId: iv.id, teamId: iv.teamId, teamName: sum.teamName, typeLabel: sum.typeLabel, status: sum.status, assessment: sum.assessment, charts: [], discussion: null }]
-    const answer = { answerType: 'verdict', restatement: 'You asked about the recognition routine on Team HH.', explanation, explanationSource: 'ai', verdicts, trend: null, playbook: null, summary: null, library: [], decline: null, clarifyingQuestion: null, notes: [], checkStatus: 'rewritten', model: 'fake-model', synthetic: true, allowedNumbers: [], allowedTeams: [iv.teamId] }
+    const answer = { answerType: 'verdict', restatement: 'You asked about the recognition routine on Estate Settlement.', explanation, explanationSource: 'ai', verdicts, trend: null, playbook: null, summary: null, library: [], decline: null, clarifyingQuestion: null, notes: [], checkStatus: 'rewritten', model: 'fake-model', synthetic: true, allowedNumbers: [], allowedTeams: [iv.teamId] }
     const notes = directionNotes(answer as unknown as StoredAnswer)
     expect(notes.length).toBeGreaterThan(0)
     const q = await app.db.agentQuery.create({
-      data: { userId: jordanId, conversationId: randomUUID(), question: 'Did the recognition routine on Team HH help?', answerType: 'verdict', answer: JSON.stringify(answer), model: 'fake-model', toolsCalled: '[]', latencyMs: 1, cacheKey: `qa-review ${randomUUID()}`, checkStatus: 'rewritten', checkNotes: JSON.stringify([notes[0]]) },
+      data: { userId: jordanId, conversationId: randomUUID(), question: 'Did the recognition routine on Estate Settlement help?', answerType: 'verdict', answer: JSON.stringify(answer), model: 'fake-model', toolsCalled: '[]', latencyMs: 1, cacheKey: `qa-review ${randomUUID()}`, checkStatus: 'rewritten', checkNotes: JSON.stringify([notes[0]]) },
     })
     // Reopened, it reads rule-based only and waits for review (D143).
     const item = await app.db.reviewItem.create({ data: { queryId: q.id, reason: 'Rule-based only', dueBy: '2026-10-29' } })

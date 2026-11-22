@@ -48,7 +48,7 @@ beforeAll(async () => {
 afterAll(async () => app?.close())
 
 let day = 0
-/** A fresh running entry for Team C, every four weeks, owned by the Manager. */
+/** A fresh running entry for Mortgage Servicing, every four weeks, owned by the Manager. */
 async function logged() {
   const startDate = `2026-09-${String(++day).padStart(2, '0')}`
   const r = await hrbp.post('/api/interventions', { teamIds: ['C'], type: 'Coaching', focusItem: 'Q06', outcome: 'csat', startDate, owner: 'Manager', checkInWeeks: 4 })

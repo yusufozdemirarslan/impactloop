@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { Engine } from '../server/analysis/engine'
 import { falseStartTest } from '../server/analysis/falseStart'
 import { buildFiles } from '../server/data/export'
+import { teamName } from '../server/data/org'
 import { BASE_QUARTERS, CURRENT_DATE, FUTURE_DATE, generate, rawFromDataset } from '../server/data/generator'
 import { verifyPlanted } from '../server/data/verify'
 
@@ -22,7 +23,7 @@ if (changed.length) {
 const checks = verifyPlanted(rawFromDataset(ds, BASE_QUARTERS, CURRENT_DATE), rawFromDataset(ds, [...BASE_QUARTERS, '2026Q4', '2027Q1'], FUTURE_DATE))
 for (const c of checks) {
   const got = c.actual.state === 'verdict' ? `${c.actual.label}, Tier ${c.actual.tier}, ${c.actual.confidence}` : c.actual.state
-  console.log(`  ${c.ok ? 'ok  ' : 'FAIL'} ${c.id} Team ${c.teamId.padEnd(2)} ${c.when === 'original data' ? '' : '(after two added quarters) '}${got}${c.ok ? '' : ` -> ${c.problems.join('; ')}`}`)
+  console.log(`  ${c.ok ? 'ok  ' : 'FAIL'} ${c.id} ${teamName(c.teamId).padEnd(25)} ${c.when === 'original data' ? '' : '(after two added quarters) '}${got}${c.ok ? '' : ` -> ${c.problems.join('; ')}`}`)
 }
 const bad = checks.filter((c) => !c.ok).length
 console.log(`planted stories: ${checks.length - bad} of ${checks.length} match`)

@@ -86,13 +86,13 @@ describe('refusalOf', () => {
 
   it('ends a card the service refused at Confirm with a code of its own, as a log card’s duplicate (B1)', () => {
     const nextStep = 'Open the Log form to check the fields and save from there.'
-    expect(refused(409, 'Team G already has this intervention starting October 26, 2026 (IL-1101). Open it to correct it instead.', 'DUPLICATE', { nextStep }).step).toMatchObject({ text: nextStep, action: 'open', ended: 'failed' })
+    expect(refused(409, 'Deposit Account Services already has this intervention starting October 26, 2026 (IL-1101). Open it to correct it instead.', 'DUPLICATE', { nextStep }).step).toMatchObject({ text: nextStep, action: 'open', ended: 'failed' })
     expect(refused(400, 'Coaching was retired, so teams can no longer log it. Choose another option or Other.', 'OPTION_INACTIVE', { nextStep }).step.ended).toBe('failed')
   })
 
   it('names the entry a refusal points at, which the card opens instead of the form (F19)', () => {
     const nextStep = 'Open the Log form to check the fields and save from there.'
-    expect(refused(409, 'Team G already has this intervention starting October 26, 2026 (IL-1101). Open it to correct it instead.', 'DUPLICATE', { nextStep, interventionId: 'IL-1101' }).record).toBe('IL-1101')
+    expect(refused(409, 'Deposit Account Services already has this intervention starting October 26, 2026 (IL-1101). Open it to correct it instead.', 'DUPLICATE', { nextStep, interventionId: 'IL-1101' }).record).toBe('IL-1101')
     expect(refused(409, 'This entry has a recorded check-in, so it can no longer be removed.', 'ACTION_CHANGED', { nextStep: 'Open the entry to see it as it is now.', interventionId: 'IL-1102' })).toMatchObject({ record: 'IL-1102', step: { action: 'open' } })
     expect(refused(409, 'x', 'ACTION_CHANGED').record).toBeUndefined()
   })

@@ -167,7 +167,7 @@ async function until(check: () => Promise<boolean>, what: string) {
 
 describe('D171 deleting a conversation', () => {
   it('deletes the asker’s own conversation from their list and history, keeps its turns in the query log, audits it, and finds nothing the second time', async () => {
-    const q = 'Did weekly one-on-ones reduce turnover on Team C?'
+    const q = 'Did weekly one-on-ones reduce turnover on Mortgage Servicing?'
     const first = (await ask(jordan, q)).answer
     const x = first.conversationId
     const follow = (await ask(jordan, 'And how complete was it?', x)).answer
@@ -205,7 +205,7 @@ describe('D171 deleting a conversation', () => {
   })
 
   it('finds no conversation of another account’s, which stays listed for its asker, and is closed to roles without Ask', async () => {
-    const own = (await ask(sam, 'Did weekly one-on-ones on Team G work?')).answer.conversationId
+    const own = (await ask(sam, 'Did weekly one-on-ones on Deposit Account Services work?')).answer.conversationId
     expect(await remove(jordan, own)).toMatchObject({ status: 404, json: { error: 'No conversation with that id.' } })
     expect(await remove(priya, own)).toMatchObject({ status: 404, json: { error: 'No conversation with that id.' } })
     for (const role of ['leader', 'reviewer', 'admin'] as const) {
@@ -218,16 +218,16 @@ describe('D171 deleting a conversation', () => {
     expect((await remove(app.client(), own)).status).toBe(401)
 
     expect((await list(sam)).map((c) => c.id)).toContain(own)
-    expect((await history(sam, own)).turns.map((t) => t.question)).toEqual(['Did weekly one-on-ones on Team G work?'])
+    expect((await history(sam, own)).turns.map((t) => t.question)).toEqual(['Did weekly one-on-ones on Deposit Account Services work?'])
     expect(await app.db.agentQuery.count({ where: { conversationId: own, deletedAt: { not: null } } })).toBe(0)
   })
 
   it('leaves the turn with reviewers, whose outcome then sends the asker no notice (FR-23)', async () => {
-    const a = (await ask(sam, 'Did the weekly team huddle on Team G help?')).answer
+    const a = (await ask(sam, 'Did the weekly team huddle on Deposit Account Services help?')).answer
     const item = await flag(sam, a.id)
     expect((await remove(sam, a.conversationId)).json).toEqual({ conversationId: a.conversationId, deleted: 1 })
     const queued = (await reviewer.get('/api/review')).json.items.find((i: { id: number }) => i.id === item.id)
-    expect(queued).toMatchObject({ reason: 'Flagged', status: 'Open', query: { id: a.id, question: 'Did the weekly team huddle on Team G help?', explanation: a.explanation, flagReason: 'Checking where a deleted answer goes.', retracted: false } })
+    expect(queued).toMatchObject({ reason: 'Flagged', status: 'Open', query: { id: a.id, question: 'Did the weekly team huddle on Deposit Account Services help?', explanation: a.explanation, flagReason: 'Checking where a deleted answer goes.', retracted: false } })
 
     expect((await reviewer.post(`/api/review/${item.id}`, { action: 'confirm', note: 'Matches the rule-based result.' })).status).toBe(200)
     expect(await app.db.reviewItem.findUniqueOrThrow({ where: { id: item.id } })).toMatchObject({ status: 'Confirmed', reviewNote: 'Matches the rule-based result.' })
@@ -238,8 +238,8 @@ describe('D171 deleting a conversation', () => {
 
   it('takes the asker’s review notices away with the conversation, in a one-role account and in the account that holds every role (FR-22, R-16)', async () => {
     for (const [who, client, q] of [
-      ['sam', sam, 'Did weekly one-on-ones on Team C help?'],
-      ['jordan', jordan, 'Did workload rebalancing on Team D work?'],
+      ['sam', sam, 'Did weekly one-on-ones on Mortgage Servicing help?'],
+      ['jordan', jordan, 'Did workload rebalancing on Card Fraud Detection work?'],
     ] as const) {
       const a = (await ask(client, q)).answer
       const item = await flag(client, a.id)
@@ -260,7 +260,7 @@ describe('D171 deleting a conversation', () => {
   })
 
   it('answers a question sent with a deleted conversation’s id in a new conversation, giving the model none of the deleted turns', async () => {
-    const q = 'Did the recognition routine on Team F work?'
+    const q = 'Did the recognition routine on Credit Card Services work?'
     const first = (await ask(jordan, q)).answer
     const x = first.conversationId
     expect((await remove(jordan, x)).status).toBe(200)
@@ -353,7 +353,7 @@ describe('D171 deleting a conversation', () => {
   })
 
   it('takes away a review outcome sent while the conversation was being deleted', async () => {
-    const a = (await ask(sam, 'Did weekly one-on-ones on Team G help turnover?')).answer
+    const a = (await ask(sam, 'Did weekly one-on-ones on Deposit Account Services help turnover?')).answer
     const item = await flag(sam, a.id)
     // The reviewer's outcome has read the turn, still there, and waits as it sends the notice; the asker deletes meanwhile.
     let reached!: () => void
@@ -405,8 +405,8 @@ describe('D171 a review of a deleted answer', () => {
   }
 
   for (const [action, outcome, q] of [
-    ['retract', 'retraction', 'Did the weekly team huddle on Team G make a difference?'],
-    ['correct', 'correction', 'Did weekly one-on-ones on Team C make a difference?'],
+    ['retract', 'retraction', 'Did the weekly team huddle on Deposit Account Services make a difference?'],
+    ['correct', 'correction', 'Did weekly one-on-ones on Mortgage Servicing make a difference?'],
   ] as const) {
     it(`gives a ${outcome} to the reviewed answer alone, never to a fresh answer to the same question asked after its conversation was deleted (FR-19, FR-23)`, async () => {
       const a = (await ask(sam, q)).answer
@@ -427,7 +427,7 @@ describe('D171 a review of a deleted answer', () => {
   }
 
   it('never gives a deleted answer’s correction to a fresh answer to the same question, on screen or to Loopy (D172)', async () => {
-    const q = 'Did workload rebalancing on Team D make a difference?'
+    const q = 'Did workload rebalancing on Card Fraud Detection make a difference?'
     const a = (await ask(dana, q)).answer
     const item = await flag(dana, a.id)
     expect((await reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation: CORRECTION })).status).toBe(200)
@@ -446,7 +446,7 @@ describe('D171 a review of a deleted answer', () => {
   })
 
   it('tells the asker of an outcome on a deleted answer at the copy of it they still have, which took the outcome too (FR-22)', async () => {
-    const q = 'Did coaching on Team M make a difference?'
+    const q = 'Did coaching on Home Equity Lending make a difference?'
     const original = (await ask(jordan, q)).answer
     const copy = (await ask(jordan, q)).answer
     expect(copy).toMatchObject({ fromCache: true, explanation: original.explanation })
@@ -466,7 +466,7 @@ describe('D171 a review of a deleted answer', () => {
   })
 
   it('takes away an outcome sent to the copy while the copy’s conversation was being deleted', async () => {
-    const q = 'Did weekly one-on-ones on Team G make a difference to turnover?'
+    const q = 'Did weekly one-on-ones on Deposit Account Services make a difference to turnover?'
     const original = (await ask(sam, q)).answer
     const copy = (await ask(sam, q)).answer
     expect(copy.fromCache).toBe(true)
@@ -492,7 +492,7 @@ describe('D171 a review of a deleted answer', () => {
 
 describe('D172 each conversation stands alone', () => {
   it('gives a new conversation nothing from an earlier one, and a follow-up its own conversation’s earlier turn', async () => {
-    const qa = 'Did the work-schedule redesign on Team W lower absenteeism?'
+    const qa = 'Did the work-schedule redesign on Overdraft Services lower absenteeism?'
     const a = (await ask(jordan, qa)).answer
     const fresh = await ask(jordan, 'What else should I know about it?')
     expect(fresh.answer.conversationId).not.toBe(a.conversationId)
@@ -511,7 +511,7 @@ describe('D172 each conversation stands alone', () => {
   })
 
   it('serves the same question in a new conversation from storage while the first exists, and answers it afresh once that one is deleted (FR-19)', async () => {
-    const q = 'Did coaching help Team S?'
+    const q = 'Did coaching help Consumer Lending?'
     const a = await ask(jordan, q)
     expect(a.answer.fromCache).toBe(false)
     expect(a.calls.length).toBeGreaterThan(0)

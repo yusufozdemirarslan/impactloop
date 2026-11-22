@@ -81,8 +81,8 @@ test('an intervention chart is a named figure with its numbers as a table, and n
   await page.goto('/interventions/IL-1042')
   const figure = page.getByRole('figure', { name: 'Voluntary turnover by quarter' })
   const table = figure.getByRole('table')
-  await expect(table).toHaveAccessibleName(/^Voluntary turnover by quarter, Team C and similar teams/)
-  await expect(table.getByRole('columnheader')).toHaveText(['Quarter', 'Period', 'Team C', 'Similar teams'])
+  await expect(table).toHaveAccessibleName(/^Voluntary turnover by quarter, Mortgage Servicing and similar teams/)
+  await expect(table.getByRole('columnheader')).toHaveText(['Quarter', 'Period', 'Mortgage Servicing', 'Similar teams'])
   // Four baseline and three after quarters (FR-09 test in tests/integration/interventions.test.ts), plus the header.
   await expect(table.getByRole('row')).toHaveCount(8)
   // The drawing loads on its own (D197): wait for it, so the next line checks a drawn chart.
@@ -96,17 +96,17 @@ test('an intervention chart is a named figure with its numbers as a table, and n
 
 test('below the privacy minimum there is no chart or table, a gap reads "Not reportable", and the playbook table lists only the types it shows', async ({ page }) => {
   await signIn(page, 'jordan')
-  // Team K has fewer than 4 members.
+  // Identity Theft Response has fewer than 4 members.
   await page.goto('/interventions/IL-1051')
   await expect(page.getByRole('heading', { level: 2, name: 'Not reportable', exact: true })).toBeVisible()
   await expect(page.getByRole('figure')).toHaveCount(0)
   await expect(page.getByRole('table')).toHaveCount(0)
   await page.goto('/teams/K')
-  await expect(page.getByRole('heading', { level: 1, name: 'Team K', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Identity Theft Response', exact: true })).toBeVisible()
   await expect(page.getByRole('figure')).toHaveCount(0)
   await expect(page.getByRole('table')).toHaveCount(0)
 
-  // Team LL: one quarter of voluntary turnover is below the privacy minimum, a gap in the drawing.
+  // Scam Recovery: one quarter of voluntary turnover is below the privacy minimum, a gap in the drawing.
   await page.goto('/teams/LL')
   const turnover = page.getByRole('figure', { name: 'Voluntary turnover', exact: true })
   await expect(turnover.getByRole('cell', { name: 'Not reportable', exact: true })).toHaveCount(1)
@@ -193,7 +193,7 @@ test('every table that scrolls sideways on the data guide and the playbook is a 
   await page.setViewportSize({ width: 390, height: 844 })
   // The planted stories, the results after each added quarter, the data contract's files and the false-start test.
   for (const [section, region] of [
-    ['stories', 'Sizes for Team C · Weekly one-on-ones'],
+    ['stories', 'Sizes for Mortgage Servicing · Weekly one-on-ones'],
     ['contract', /^Columns of /],
     ['reports', 'False-start test by team size'],
   ] as const) {
@@ -228,7 +228,7 @@ test('on a phone, Tab and screen readers meet the intervention and team pages in
     else if (await work.evaluate((el) => el === document.activeElement)) reached.push('Show your work')
   }
   expect(reached).toEqual(['the next step’s link', 'Show your work'])
-  // Team C shows its key numbers first, then the item table: the page holds them in that order too.
+  // Mortgage Servicing shows its key numbers first, then the item table: the page holds them in that order too.
   await page.goto('/teams/C')
   await expect(page.getByRole('heading', { level: 2, name: 'Item averages' })).toBeVisible()
   const order = await page.locator('main').evaluate((main) => {
@@ -260,7 +260,7 @@ test('section titles are headings, the menu options table is named, each interve
   const rows = page.locator('main tbody tr')
   await expect(rows.first()).toBeVisible()
   await expect(page.getByRole('rowheader')).toHaveCount(await rows.count())
-  await expect(page.getByRole('rowheader').first()).toHaveAccessibleName(/^Team \w+ \w+ Center$/)
+  await expect(page.getByRole('rowheader').first()).toHaveAccessibleName(/^\S.* \w+ Center$/)
   await page.goto('/menu')
   await expect(page.getByRole('table', { name: 'Menu options', exact: true })).toBeVisible()
   await page.goto('/library')
@@ -269,9 +269,9 @@ test('section titles are headings, the menu options table is named, each interve
   await expect(page.getByRole('link', { name: 'Help', exact: true })).not.toHaveAttribute('aria-current')
 
   // An answer about several teams titles each team's result with a heading, as a single answer's verdict is one: the
-  // stored Team C answer, served with the stored Team D verdict beside its own.
-  const teamC = await storeAnswer('jordan', 'Did adding weekly one-on-ones reduce turnover on Team C?')
-  const teamD = await storeAnswer('jordan', 'Did workload rebalancing on Team D work?')
+  // stored Mortgage Servicing answer, served with the stored Card Fraud Detection verdict beside its own.
+  const teamC = await storeAnswer('jordan', 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?')
+  const teamD = await storeAnswer('jordan', 'Did workload rebalancing on Card Fraud Detection work?')
   await page.route(
     (url) => url.pathname === '/api/ask/history' && url.searchParams.get('conversationId') === teamC,
     async (route) => {
@@ -284,8 +284,8 @@ test('section titles are headings, the menu options table is named, each interve
   )
   await page.goto(`/ask?c=${teamC}`)
   const conversation = page.getByRole('region', { name: 'Conversation', exact: true })
-  await expect(conversation.getByRole('heading', { level: 2, name: 'Team C · Weekly one-on-ones', exact: true })).toBeVisible()
-  await expect(conversation.getByRole('heading', { level: 2, name: 'Team D · Workload rebalancing', exact: true })).toBeVisible()
+  await expect(conversation.getByRole('heading', { level: 2, name: 'Mortgage Servicing · Weekly one-on-ones', exact: true })).toBeVisible()
+  await expect(conversation.getByRole('heading', { level: 2, name: 'Card Fraud Detection · Workload rebalancing', exact: true })).toBeVisible()
 
   // Administration's current date and the review queue's open answers, in those roles. (Ask's expanded view covers the
   // header, so it collapses first, D165.)

@@ -26,11 +26,11 @@ describe('Loopy action sentences', () => {
   })
 
   it('S9: the reminders’ words and the wording card’s and comparison’s use none of the banned phrases, and a reminder names no sender', () => {
-    const fns = (o: Record<string, unknown>) => Object.values(o).map((v) => (typeof v === 'function' ? (v as (...a: string[]) => string)('IL-1050', 'Team G') : String(v)))
+    const fns = (o: Record<string, unknown>) => Object.values(o).map((v) => (typeof v === 'function' ? (v as (...a: string[]) => string)('IL-1050', 'Deposit Account Services') : String(v)))
     const sentences = [...fns(REMINDER_TEXT), ...fns(WORDING_TEXT), ...fns(MENU_TEXT), HANDOFF_TEXT.page, ...Object.values(COMPARE_TEXT), ...Object.values(WORDING_PARTS), ...Object.values(COUNT_LABEL), BRIEFING_TEXT.reminders, rolloutLink('IL-1100', 'Recognition routine', '2026-10-26', 10).line!]
     for (const text of sentences) for (const phrase of BANNED_PHRASES) expect(text.toLowerCase(), text).not.toContain(phrase.toLowerCase())
     // The app's own words, the same for every team: no HR business partner, no person, no count (G2).
-    expect(REMINDER_TEXT.notice('Recognition routine', 'Team G')).toBe('Recognition routine on Team G has overdue check-ins. Open Check-ins to record them.')
+    expect(REMINDER_TEXT.notice('Recognition routine', 'Deposit Account Services')).toBe('Recognition routine on Deposit Account Services has overdue check-ins. Open Check-ins to record them.')
   })
 
   it('S9: no kind approves a leadership summary; approval stays the page’s two steps (G4)', () => {
@@ -48,9 +48,9 @@ describe('S9 rules that read words and pair summaries (G2, G4)', () => {
     const wording = ACTIONS.get('summary.wording')!.propose!.asked
     const remind = ACTIONS.get('reminder.resend')!.propose!.asked
     for (const q of ['Make the introduction one sentence.', 'Rewrite the summary in plainer words', 'Change the caveats of my draft', 'Make the results paragraph one sentence.', 'Shorten the results part']) expect(wording.test(q), q).toBe(true)
-    for (const q of ['How did the results change for Team C?', 'Show me the Q3 2026 summary', 'Make sense of the results for Team C']) expect(wording.test(q), q).toBe(false)
+    for (const q of ['How did the results change for Mortgage Servicing?', 'Show me the Q3 2026 summary', 'Make sense of the results for Mortgage Servicing']) expect(wording.test(q), q).toBe(false)
     const menu = ACTIONS.get('menu.add')!.propose!.asked
-    for (const q of ["Make Team E's Peer buddy program a menu option.", 'Add IL-1068 to the menu']) expect(menu.test(q), q).toBe(true)
+    for (const q of ["Make Online Banking Support's Peer buddy program a menu option.", 'Add IL-1068 to the menu']) expect(menu.test(q), q).toBe(true)
     for (const q of ['What is a menu option?', 'Which menu options are retired?']) expect(menu.test(q), q).toBe(false)
     for (const q of ['Remind the managers about overdue check-ins in my units.', 'Resend the reminders']) expect(remind.test(q), q).toBe(true)
     for (const q of ['Remind me what Q12 measures about check-ins', 'Do managers get reminders?', 'Were they reminded about check-ins?']) expect(remind.test(q), q).toBe(false)

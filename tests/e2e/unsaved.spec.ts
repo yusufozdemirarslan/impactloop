@@ -11,7 +11,7 @@ import { serveDraftSummary, storeAnswer } from './helpers'
 
 const LEAVE = 'Leave this page? Changes you have not saved will be lost.'
 /** A question with a stored answer (the parity fixture), so an answer shows without asking the model. */
-const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?'
 
 interface Dialogs {
   /** How the next dialog is answered. */
@@ -82,7 +82,7 @@ const openAnswer = (id: number, question: string) => ({
     answerType: 'verdict',
     checkStatus: 'passed',
     checkNotes: [],
-    explanation: 'Coaching on Team S coincided with no meaningful change.',
+    explanation: 'Coaching on Consumer Lending coincided with no meaningful change.',
     restatement: null,
     verdicts: [],
     flagReason: 'Checking that an unsaved review asks before leaving.',
@@ -353,7 +353,7 @@ test.describe('every editor with unsaved input asks before the page changes, and
   })
 
   test('reviewer: a review, a risk and a withdrawal', async ({ page }) => {
-    const question = 'Did coaching help Team S?'
+    const question = 'Did coaching help Consumer Lending?'
     // The queue keeps listing the answer, as before a reload after its review; the review is answered here.
     await page.route('**/api/review', (route) => route.fulfill({ json: { items: [openAnswer(9301, question)] } }))
     await page.route('**/api/review/*', (route) => route.fulfill({ json: { status: 'Confirmed' } }))
@@ -364,9 +364,9 @@ test.describe('every editor with unsaved input asks before the page changes, and
 
     const item = page.getByRole('tabpanel', { name: /^Answers to review/ }).getByRole('listitem').filter({ hasText: question })
     await item.getByRole('button', { name: 'Correct', exact: true }).click()
-    await item.getByLabel('Corrected explanation').fill('Coaching on Team S coincided with a meaningful improvement.')
+    await item.getByLabel('Corrected explanation').fill('Coaching on Consumer Lending coincided with a meaningful improvement.')
     await cancelLeaving(page, dialogs, 'Playbook')
-    await expect(item.getByLabel('Corrected explanation')).toHaveValue('Coaching on Team S coincided with a meaningful improvement.')
+    await expect(item.getByLabel('Corrected explanation')).toHaveValue('Coaching on Consumer Lending coincided with a meaningful improvement.')
     await item.getByRole('button', { name: 'Cancel', exact: true }).click()
     await item.getByRole('button', { name: 'Confirm', exact: true }).click()
     await item.getByLabel(/^Note to the asker/).fill('Checked against the data guide.')
@@ -424,7 +424,7 @@ test.describe('every editor with unsaved input asks before the page changes, and
 
     const sam = page.getByRole('row').filter({ hasText: 'sam.whitlock@example.com' })
     await sam.getByRole('button', { name: 'Edit teams' }).click()
-    const teamD = page.getByRole('checkbox', { name: 'Team D', exact: true })
+    const teamD = page.getByRole('checkbox', { name: 'Card Fraud Detection', exact: true })
     await teamD.click()
     await cancelLeaving(page, dialogs, 'Library')
     await expect(teamD).toBeChecked()

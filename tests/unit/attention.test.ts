@@ -42,9 +42,9 @@ describe('Home and the Interventions tab', () => {
   const SCOPES: [string, Set<string>][] = [
     ['HR business partner of all four sites', inUnits('ashford', 'bellmont', 'carrow', 'dunmore')],
     ['HR business partner of Carrow and Dunmore', inUnits('carrow', 'dunmore')],
-    ['manager of Teams C and G', new Set(['C', 'G'])],
-    ['manager of Team D', new Set(['D'])],
-    ['manager of Team QQ', new Set(['QQ'])],
+    ['manager of Mortgage Servicing and Deposit Account Services', new Set(['C', 'G'])],
+    ['manager of Card Fraud Detection', new Set(['D'])],
+    ['manager of Digital Wallet Support', new Set(['QQ'])],
   ]
 
   it.each(SCOPES)('name the same interventions for the %s, Home with one item for each reason', (_, teamIds) => {
@@ -55,7 +55,7 @@ describe('Home and the Interventions tab', () => {
     for (const r of tab) expect(notices.filter((n) => n.interventionId === r.id).map((n) => n.kind), r.id).toEqual(attentionReasons(r))
   })
 
-  it('keep the counts the screens show: 13 for the HR business partner of all four sites (1 among the improvements), 2 for the manager of Teams C and G', () => {
+  it('keep the counts the screens show: 13 for the HR business partner of all four sites (1 among the improvements), 2 for the manager of Mortgage Servicing and Deposit Account Services', () => {
     const all = interventionList(engine, SCOPES[0][1])
     expect(all.filter(needsAttention)).toHaveLength(13)
     expect(all.filter((r) => r.assessment.label === 'Meaningful improvement' && needsAttention(r))).toHaveLength(1)
@@ -90,8 +90,8 @@ describe('Home and the Interventions tab', () => {
       const r = rows.find((x) => x.id === n.interventionId)!
       expect(n.text.endsWith('Completion stays unknown until it is recorded.'), `${n.interventionId}: ${r.assessment.completion}`).toBe(r.assessment.completion === 'Completion unknown')
     }
-    // Team DD's work-schedule redesign was carried out and has its verdict; Team G's recognition routine waits on its check-ins.
-    expect(overdue.find((n) => n.interventionId === 'IL-0985')!.text).toBe('Work-schedule redesign on Team DD, started Feb 2, 2026.')
-    expect(overdue.find((n) => n.interventionId === 'IL-1050')!.text).toBe('Recognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.')
+    // International Banking's work-schedule redesign was carried out and has its verdict; Deposit Account Services's recognition routine waits on its check-ins.
+    expect(overdue.find((n) => n.interventionId === 'IL-0985')!.text).toBe('Work-schedule redesign on International Banking, started Feb 2, 2026.')
+    expect(overdue.find((n) => n.interventionId === 'IL-1050')!.text).toBe('Recognition routine on Deposit Account Services, started Feb 16, 2026. Completion stays unknown until it is recorded.')
   })
 })

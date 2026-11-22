@@ -14,6 +14,7 @@ import { requireRole, type AuthUser } from '../auth'
 import { isLate } from '../analysis/checkins'
 import { combineVerdictDates, finalVerdictDate, NO_VERDICT_DATE, planQuarters, requiredAfter, typeLabel } from '../analysis/engine'
 import type { RawIntervention } from '../analysis/types'
+import { teamName } from '../data/org'
 import type { NoticeKind, Services } from '../services'
 import { userOf } from '../services'
 import { onAppDate } from '../services/clock'
@@ -144,7 +145,7 @@ async function duplicatesOf(db: Prisma.TransactionClient, b: Plan) {
 const findDuplicate = async (db: Prisma.TransactionClient, b: Plan) => [...(await duplicatesOf(db, b)).values()][0] ?? null
 
 /** The save's refusal of a duplicate, which the preview says before Save (H1). */
-const duplicateText = (teamId: string, startDate: string, id: string) => `Team ${teamId} already has this intervention starting ${formatDate(startDate)} (${id}). Open it to correct it instead.`
+const duplicateText = (teamId: string, startDate: string, id: string) => `${teamName(teamId)} already has this intervention starting ${formatDate(startDate)} (${id}). Open it to correct it instead.`
 
 /** B5: each of the plan's teams in the user's scope that already runs it, with the save's own refusal for that team. */
 export async function duplicateTeams(s: Services, user: AuthUser, b: Plan) {
@@ -163,7 +164,7 @@ export async function logIntervention(s: Services, user: AuthUser, input: unknow
   const st = await s.data.state()
   if (user.role === 'manager' && b.teamIds.length > 1) return refuse(400, 'Log one team at a time.')
   const scope = await s.scope(user)
-  for (const t of b.teamIds) if (!scope.teamIds.has(t)) return refuse(403, `Team ${t} is outside your scope.`)
+  for (const t of b.teamIds) if (!scope.teamIds.has(t)) return refuse(403, 'This team is outside your scope.')
   const menu = await s.db.menuOption.findUnique({ where: { type: b.type } })
   // An option retired since the form opened is named, and the code tells the form to load the menu again, so it stops
   // offering the option and keeps everything else (B12).
@@ -240,7 +241,7 @@ export async function logIntervention(s: Services, user: AuthUser, input: unknow
   for (const c of entries) {
     await s.audit(user.id, 'log intervention', c.id, { teamId: c.teamId, type: b.type })
     const audience = (await s.teamAudience(c.teamId)).filter((id) => id !== user.id)
-    await s.notify(audience, 'logged', `${b.type === 'Other' ? `Other: ${b.otherName}` : b.type} was logged for Team ${c.teamId}.`, `/interventions/${c.id}`)
+    await s.notify(audience, 'logged', `${b.type === 'Other' ? `Other: ${b.otherName}` : b.type} was logged for ${teamName(c.teamId)}.`, `/interventions/${c.id}`)
   }
   return { ok: true as const, status: 201, body: { created: entries, reason: combineVerdictDates(dates).reason }, undo }
 }
@@ -890,7 +891,7 @@ export async function removeLoggedIntervention(s: Services, user: AuthUser, inpu
   if (opts.dryRun) return planned({ removedDate: null }, { removedDate: today })
   const label = (iv: Intervention) => (iv.type === 'Other' ? `Other: ${iv.otherName}` : iv.type)
   const notices: Prisma.NotificationCreateManyInput[] = []
-  for (const iv of entries) for (const userId of (await s.teamAudience(iv.teamId)).filter((id) => id !== user.id)) notices.push({ userId, kind: 'logged' satisfies NoticeKind, text: `${label(iv)}, logged for Team ${iv.teamId} on ${formatDate(today)}, was removed.`, link: null, createdAt: onAppDate(today) })
+  for (const iv of entries) for (const userId of (await s.teamAudience(iv.teamId)).filter((id) => id !== user.id)) notices.push({ userId, kind: 'logged' satisfies NoticeKind, text: `${label(iv)}, logged for ${teamName(iv.teamId)} on ${formatDate(today)}, was removed.`, link: null, createdAt: onAppDate(today) })
   try {
     await s.db.$transaction(async (tx) => {
       await s.data.lock(tx)
@@ -914,7 +915,7 @@ export async function removeLoggedIntervention(s: Services, user: AuthUser, inpu
   }
   await opts.committed?.(null)
   for (const iv of entries) await s.audit(user.id, 'remove intervention', iv.id, { teamId: iv.teamId, type: iv.type })
-  const list = entries.map((iv) => `${iv.id} (${label(iv)}, Team ${iv.teamId})`).join(', ')
+  const list = entries.map((iv) => `${iv.id} (${label(iv)}, ${teamName(iv.teamId)})`).join(', ')
   return { ok: true as const, status: 200, body: { removed: ids, message: `Removed: ${list}. ${ids.length === 1 ? 'It no longer counts' : 'They no longer count'}, and a record of the removal is kept.` }, undo: null }
 }
 

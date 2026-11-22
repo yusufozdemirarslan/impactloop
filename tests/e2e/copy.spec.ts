@@ -7,13 +7,13 @@ import { draftSummary, exampleSummary } from './helpers'
 
 test('a not-reportable intervention states its privacy reason once and shows no numbers', async ({ page }) => {
   await signIn(page, 'jordan')
-  // Team K: fewer than 4 members.
+  // Identity Theft Response: fewer than 4 members.
   await page.goto('/interventions/IL-1051')
   await expect(page.getByRole('heading', { level: 2, name: 'Not reportable', exact: true })).toBeVisible()
   await expect(page.getByText(/has fewer than 4 members/)).toHaveCount(1)
   await expect(page.getByText('What is missing', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('figure')).toHaveCount(0)
-  // Team L: too few baseline quarters met the privacy minimum; the panel keeps the server's reason.
+  // Wealth Advisory: too few baseline quarters met the privacy minimum; the panel keeps the server's reason.
   await page.goto('/interventions/IL-1048')
   await expect(page.getByRole('heading', { level: 2, name: 'Not reportable', exact: true })).toBeVisible()
   await expect(page.getByText(/baseline quarters meet the privacy minimum/)).toHaveCount(1)

@@ -8,7 +8,7 @@ import { allowed, BELL, expect, noticeLinks, signIn, test } from './fixtures'
 
 const AT = '2026-10-26T12:00:00.000Z'
 const NOTICES: NotificationsDto['notifications'] = [
-  { id: 9101, kind: 'overdue', text: 'Check-in 2 for Weekly one-on-ones on Team C (IL-1042) is overdue.', link: '/check-ins?intervention=IL-1042', createdAt: AT, readAt: null },
+  { id: 9101, kind: 'overdue', text: 'Check-in 2 for Weekly one-on-ones on Mortgage Servicing (IL-1042) is overdue.', link: '/check-ins?intervention=IL-1042', createdAt: AT, readAt: null },
   { id: 9102, kind: 'quarter', text: 'Q3 2026 results arrived. Verdicts and charts are up to date.', link: '/app', createdAt: AT, readAt: null },
   { id: 9103, kind: 'review', text: 'A reviewer looked at an answer you flagged.', link: null, createdAt: AT, readAt: null },
 ]
@@ -42,7 +42,7 @@ test('the bell counts one unread notice in the singular, and each notice that op
   await bell.click()
   // Links to the screens the notices open; the one with nowhere to go stays text.
   await expect(noticeLinks(page)).toHaveCount(2)
-  const overdue = noticeLinks(page).filter({ hasText: 'Check-in 2 for Weekly one-on-ones on Team C (IL-1042) is overdue.' })
+  const overdue = noticeLinks(page).filter({ hasText: 'Check-in 2 for Weekly one-on-ones on Mortgage Servicing (IL-1042) is overdue.' })
   await expect(overdue).toHaveAttribute('href', '/check-ins?intervention=IL-1042')
   await expect(noticeLinks(page).filter({ hasText: 'Q3 2026 results arrived.' })).toHaveAttribute('href', '/app')
   await expect(panel(page).getByText('A reviewer looked at an answer you flagged.')).toBeVisible()

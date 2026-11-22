@@ -4,10 +4,8 @@
 /** A team search appears once a scope has more teams than this (an HR business partner's units); managers have one or two. */
 export const TEAM_SEARCH_ABOVE = 8
 
-/** Whether a team name matches a typed search: "c" and "Team C" both find Team C (and Team CC). */
+/** Whether a team name matches a typed search from the start of any of its words: "mort" and "servicing" both find Mortgage Servicing. */
 export function teamMatches(name: string, query: string) {
   const q = query.trim().toLowerCase().replace(/\s+/g, ' ')
-  // While "Team" is still being typed, every team stays in view.
-  if (q.length >= 2 && 'team'.startsWith(q)) return true
-  return name.toLowerCase().replace(/^team\s*/, '').startsWith(q.replace(/^team\s*/, ''))
+  return ` ${name.toLowerCase()}`.includes(` ${q}`)
 }

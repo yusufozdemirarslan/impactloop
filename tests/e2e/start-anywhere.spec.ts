@@ -69,7 +69,7 @@ test('a link in an email opens Loopy in logging mode with its request typed in a
   allowed.statuses.add('403 /api/ask/log-request')
   await signIn(page, 'sam')
   const { currentDate } = (await (await page.request.get('/api/meta')).json()) as MetaDto
-  const text = `Log weekly one-on-ones for Team G from ${fullDate(addDays(currentDate, 25))}.`
+  const text = `Log weekly one-on-ones for Deposit Account Services from ${fullDate(addDays(currentDate, 25))}.`
   const pages: string[] = []
   page.on('framenavigated', (f) => {
     if (f === page.mainFrame()) pages.push(new URL(f.url()).pathname)
@@ -88,16 +88,16 @@ test('a link in an email opens Loopy in logging mode with its request typed in a
   const replied = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/ask/log-request')
   await widget(page).getByRole('button', { name: 'Send', exact: true }).click()
   expect(((await (await replied).json()) as { readBy?: string }).readBy).toBe('rules')
-  await cardOf(page).getByRole('button', { name: 'Cancel: Weekly one-on-ones for Team G', exact: true }).click()
+  await cardOf(page).getByRole('button', { name: 'Cancel: Weekly one-on-ones for Deposit Account Services', exact: true }).click()
   await expect(cardOf(page).getByText('Cancelled. Nothing changed.', { exact: true })).toBeVisible()
 
   // A team outside the scope: the server refuses it at Send, so no card is made.
-  await fromEmail(page, new URL(`/ask?mode=log&q=${encodeURIComponent(text.replace('Team G', 'Team D'))}`, baseURL).href)
-  await expect(box(page)).toHaveValue(text.replace('Team G', 'Team D'))
+  await fromEmail(page, new URL(`/ask?mode=log&q=${encodeURIComponent(text.replace('Deposit Account Services', 'Card Fraud Detection'))}`, baseURL).href)
+  await expect(box(page)).toHaveValue(text.replace('Deposit Account Services', 'Card Fraud Detection'))
   const refused = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/ask/log-request')
   await widget(page).getByRole('button', { name: 'Send', exact: true }).click()
   expect((await refused).status()).toBe(403)
-  await expect(widget(page).getByText('Team D is outside your scope.', { exact: false })).toBeVisible()
+  await expect(widget(page).getByText('This team is outside your scope.', { exact: false })).toBeVisible()
   await expect(cardOf(page)).toHaveCount(0)
 })
 
@@ -109,8 +109,8 @@ test('a Log link from another site keeps only the values valid for this user: te
   await expect(page).toHaveURL(/\/log\?/)
   await expect(page.getByRole('radio', { name: /^Coaching/ })).toBeChecked()
   const teams = page.getByRole('group', { name: 'Team', exact: true })
-  await expect(teams.getByRole('button', { name: 'Team G', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await expect(teams.getByRole('button', { name: 'Team D', exact: true })).toHaveCount(0)
+  await expect(teams.getByRole('button', { name: 'Deposit Account Services', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(teams.getByRole('button', { name: 'Card Fraud Detection', exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Focus item')).toHaveValue(coaching.focusItem)
   await expect(page.getByLabel('Intended outcome')).toHaveValue(coaching.outcome)
 })
@@ -130,13 +130,13 @@ test('on a phone, the logging box says the keyboard’s microphone works, takes 
   const replied = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/ask/log-request')
   await widget(page).getByRole('button', { name: 'Send', exact: true }).click()
   expect(((await (await replied).json()) as { readBy?: string }).readBy).toBe('rules')
-  await expect(cardOf(page).getByRole('button', { name: 'Save: Weekly one-on-ones for Team G', exact: true })).toBeVisible()
+  await expect(cardOf(page).getByRole('button', { name: 'Save: Weekly one-on-ones for Deposit Account Services', exact: true })).toBeVisible()
   expect(sent).toEqual(['/api/ask/log-request'])
   await axeAtBothSizes(page)
   // Questions are not descriptions: no hint, and the box keeps a question's limit.
   await page.setViewportSize(PHONE)
   await openLoopy(page)
-  await cardOf(page).getByRole('button', { name: 'Cancel: Weekly one-on-ones for Team G', exact: true }).click()
+  await cardOf(page).getByRole('button', { name: 'Cancel: Weekly one-on-ones for Deposit Account Services', exact: true }).click()
   await expect(widget(page).getByText(DICTATE, { exact: true })).toHaveCount(0)
   await expect(widget(page).getByLabel('Your question', { exact: true })).toHaveAttribute('maxlength', '500')
   // A computer has no such hint, not even in the description a screen reader reads with the box.
@@ -149,11 +149,11 @@ test('on a phone, the logging box says the keyboard’s microphone works, takes 
 
 test('under the newest answer only, a starter for a team it shows, sent to the rules; none for another team, the card’s own entry or after a decline (N3 b)', async ({ page }) => {
   await signIn(page, 'sam')
-  const VERDICT = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+  const VERDICT = 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?'
   const DECLINE = 'Tell me a joke about bankers.'
-  const own = checkInStarter('Weekly one-on-ones', 'Team C')
-  const sameTeam = checkInStarter('Coaching', 'Team C')
-  const otherTeam = checkInStarter('Recognition routine', 'Team G')
+  const own = checkInStarter('Weekly one-on-ones', 'Mortgage Servicing')
+  const sameTeam = checkInStarter('Coaching', 'Mortgage Servicing')
+  const otherTeam = checkInStarter('Recognition routine', 'Deposit Account Services')
   // The live list as the server would give it (its rules are in tests/unit/briefing.test.ts): three overdue check-ins.
   await page.route(
     (u) => u.pathname === '/api/ask/capabilities',
@@ -199,8 +199,8 @@ test('under the newest answer only, a starter for a team it shows, sent to the r
 test('a follow-up tapped while Loopy is docked beside the Log form still goes to the rules’ reader, never to the form’s AI fill (N3 b)', async ({ page }) => {
   await signIn(page, 'sam')
   const { currentDate } = (await (await page.request.get('/api/meta')).json()) as MetaDto
-  const VERDICT = 'Did adding weekly one-on-ones reduce turnover on Team C?'
-  const sameTeam = checkInStarter('Coaching', 'Team C')
+  const VERDICT = 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?'
+  const sameTeam = checkInStarter('Coaching', 'Mortgage Servicing')
   await page.route(
     (u) => u.pathname === '/api/ask/capabilities',
     async (route) => {
@@ -220,9 +220,9 @@ test('a follow-up tapped while Loopy is docked beside the Log form still goes to
     await expect(answer.getByRole('list', { name: 'Next', exact: true }).getByRole('button')).toHaveText([sameTeam])
     // A card the rules make, put in the Log form beside Loopy: the box now takes changes to that form.
     await widget(page).getByRole('button', { name: 'Log an intervention', exact: true }).first().click()
-    await box(page).fill(`Log weekly one-on-ones for Team G from ${fullDate(addDays(currentDate, 25))}.`)
+    await box(page).fill(`Log weekly one-on-ones for Deposit Account Services from ${fullDate(addDays(currentDate, 25))}.`)
     await widget(page).getByRole('button', { name: 'Send', exact: true }).click()
-    await cardOf(page).getByRole('button', { name: 'Put these in the form: Weekly one-on-ones for Team G', exact: true }).click()
+    await cardOf(page).getByRole('button', { name: 'Put these in the form: Weekly one-on-ones for Deposit Account Services', exact: true }).click()
     await expect(box(page)).toHaveAttribute('placeholder', 'What to change in the Log form')
 
     const sent = countRequests(page)
@@ -231,7 +231,7 @@ test('a follow-up tapped while Loopy is docked beside the Log form still goes to
     await widget(page).getByRole('list', { name: 'Next', exact: true }).getByRole('button', { name: sameTeam, exact: true }).click()
     expect((await replied).request().postDataJSON()).toEqual({ text: sameTeam })
     expect(sent).toEqual(['/api/ask/log-request'])
-    await cardOf(page).getByRole('button', { name: 'Cancel: Weekly one-on-ones for Team G', exact: true }).click()
+    await cardOf(page).getByRole('button', { name: 'Cancel: Weekly one-on-ones for Deposit Account Services', exact: true }).click()
   } finally {
     await page.request.delete(`/api/ask/conversations/${id}`)
   }

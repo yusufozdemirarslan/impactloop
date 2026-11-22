@@ -20,6 +20,7 @@ import { moded, PAUSED_ENDED_NOTE, resultChanged, withModes, type StoredAnswer }
 import { pageContext } from '../../server/agent/pageContext'
 import { rawFromCsv } from '../../server/data/load'
 import type { Scope } from '../../server/scope'
+import { teamsNamed } from '../../server/agent/check'
 
 const engine = new Engine(rawFromCsv())
 const OFF = { pauseVerdicts: false, limitToDescriptions: false }
@@ -63,7 +64,7 @@ describe('agenda (C1)', () => {
         if (!order) expect(byName(engine.teams.get(engine.interventions.get(prev.interventionId)!.teamId)!.name, engine.teams.get(engine.interventions.get(n.interventionId)!.teamId)!.name)).toBeLessThanOrEqual(0)
       }
     }
-    // Team G's "Other" entry comes after its overdue check-ins, as on Home, though the dashboard lists it first.
+    // Deposit Account Services's "Other" entry comes after its overdue check-ins, as on Home, though the dashboard lists it first.
     expect(agenda(engine, MANAGER, 'manager', []).attention.map((n) => [n.kind, n.interventionId])).toEqual([
       ['overdue', 'IL-1050'],
       ['uncategorized', 'IL-0995'],
@@ -77,8 +78,8 @@ describe('agenda (C1)', () => {
 
   it('lists due check-ins overdue first, then by team name and due date', () => {
     const row = (id: number, teamName: string, dueDate: string, overdue: boolean) => ({ id, number: 1, dueDate, recordedDate: null, response: null, late: false, lateIfNow: false, overdue, intervention: { id: 'IL-1', typeLabel: 'Coaching', teamId: teamName.slice(5), teamName, status: 'Active' } }) as CheckInRowDto
-    const due = [row(1, 'Team G', '2026-10-30', false), row(2, 'Team G', '2026-10-01', true), row(3, 'Team C', '2026-11-01', false), row(4, 'Team C', '2026-10-05', true), row(5, 'Team C', '2026-10-28', false)]
-    expect(agenda(engine, MANAGER, 'manager', due).due.map((r) => r.id)).toEqual([4, 2, 5, 3, 1])
+    const due = [row(1, 'Deposit Account Services', '2026-10-30', false), row(2, 'Deposit Account Services', '2026-10-01', true), row(3, 'Mortgage Servicing', '2026-11-01', false), row(4, 'Mortgage Servicing', '2026-10-05', true), row(5, 'Mortgage Servicing', '2026-10-28', false)]
+    expect(agenda(engine, MANAGER, 'manager', due).due.map((r) => r.id)).toEqual([2, 4, 1, 5, 3])
   })
 })
 
@@ -104,7 +105,7 @@ describe('Engine.predictedFlags (F13)', () => {
   })
 
   it('names a predicted overlap on the team, worded with "if"', () => {
-    // Team C's weekly one-on-ones (IL-1042: Q05, turnover) run until January 1, 2027, into this entry's after quarters.
+    // Mortgage Servicing's weekly one-on-ones (IL-1042: Q05, turnover) run until January 1, 2027, into this entry's after quarters.
     expect(engine.predictedFlags(entry('C', 'Q01', 'turnover', '2026-10-12'))).toEqual([PREDICTED_FLAGS.overlap('Weekly one-on-ones (IL-1042)', 'intended outcome')])
     expect(engine.predictedFlags(entry('C', 'Q05', 'csat', '2026-10-19'))).toEqual([PREDICTED_FLAGS.overlap('Weekly one-on-ones (IL-1042)', 'focus item')])
     // Started today, its first after quarter begins as IL-1042 ends.
@@ -120,7 +121,7 @@ describe('Engine.predictedFlags (F13)', () => {
   })
 
   it('gives a team below the privacy minimum only that reason, never its other entries', () => {
-    // Team K has IL-1051 (Q05, turnover), which would otherwise overlap.
+    // Identity Theft Response has IL-1051 (Q05, turnover), which would otherwise overlap.
     expect(engine.panel.belowMinimum('K')).toBe(true)
     expect(engine.predictedFlags(entry('K', 'Q05', 'turnover', '2026-10-12'))).toEqual([NO_VERDICT_DATE.privacy])
   })
@@ -199,7 +200,7 @@ describe('resultChanged (A5)', () => {
 })
 
 describe('pageContext (P5)', () => {
-  const scope = { teamIds: new Set(['C', 'G']), unitIds: new Set(['ashford']), teamLevel: true, label: 'Teams C and G' } as Scope
+  const scope = { teamIds: new Set(['C', 'G']), unitIds: new Set(['ashford']), teamLevel: true, label: 'Mortgage Servicing and Deposit Account Services' } as Scope
 
   it('reads an intervention or a team in the scope from the page’s address alone', () => {
     expect(pageContext(engine, scope, '/interventions/IL-1050')).toMatchObject({ kind: 'intervention', iv: { id: 'IL-1050' } })
@@ -223,17 +224,17 @@ describe('S6 rules-only sentences (C2, C5, C6, G5, N1, N3, A2)', () => {
       KICKOFF_TEXT.arrived('Q4 2026'),
       KICKOFF_TEXT.rule,
       KICKOFF_TEXT.logged(0, 2, 'Q4 2026'),
-      KICKOFF_TEXT.teamResults('Team C'),
-      KICKOFF_TEXT.logFor('Team C'),
+      KICKOFF_TEXT.teamResults('Mortgage Servicing'),
+      KICKOFF_TEXT.logFor('Mortgage Servicing'),
       CLOSES_TEXT.heading('Q4 2026', 'Friday, January 1, 2027'),
-      CLOSES_TEXT.checkIn('Recognition routine', 'Team G', 'Monday, October 26, 2026'),
-      CLOSES_TEXT.ending('Weekly one-on-ones', 'Team C', 'IL-1042', 'Q4 2026'),
+      CLOSES_TEXT.checkIn('Recognition routine', 'Deposit Account Services', 'Monday, October 26, 2026'),
+      CLOSES_TEXT.ending('Weekly one-on-ones', 'Mortgage Servicing', 'IL-1042', 'Q4 2026'),
       CLOSES_TEXT.undo,
       CLOSES_TEXT.lock,
       CLOSES_TEXT.none,
-      noCheckInText('Coaching', 'Team C'),
+      noCheckInText('Coaching', 'Mortgage Servicing'),
       CHECK_IN_NOTE,
-      checkInStarter('Recognition routine', 'Team G'),
+      checkInStarter('Recognition routine', 'Deposit Account Services'),
       capabilityText([]),
       capabilityText(capabilities('hrbp', OFF)),
       SUMMARY_NOTE,
@@ -246,7 +247,7 @@ describe('S6 rules-only sentences (C2, C5, C6, G5, N1, N3, A2)', () => {
 
   it('know the few whole capability questions, and only those', () => {
     for (const q of ['What can you do?', 'what can you do', 'How can you help me?', 'What can Loopy do?']) expect(isCapabilityQuestion(q), q).toBe(true)
-    for (const q of ['What can you do about Team C?', 'Can you do it?', 'What did the coaching do?']) expect(isCapabilityQuestion(q), q).toBe(false)
+    for (const q of ['What can you do about Mortgage Servicing?', 'Can you do it?', 'What did the coaching do?']) expect(isCapabilityQuestion(q), q).toBe(false)
   })
 })
 
@@ -316,7 +317,7 @@ describe('the quarter briefing’s rules (C2, C6, N3 a) on the seed data', () =>
     const open = quarterResults(engine, new Set(engine.teams.keys()), '2026Q3', OFF, 'hrbp', menu)
     expect(open.some((r) => r.label)).toBe(true)
     for (const r of open) expect(r.links.filter((l) => l.kind === 'discussion'), r.interventionId).toEqual(r.label ? [{ kind: 'discussion', text: 'Discussion questions', to: `/interventions/${r.interventionId}` }] : [])
-    // Never a result that can get no verdict (Team K and L below the privacy minimum), nor one stopped before (IL-1055).
+    // Never a result that can get no verdict (Identity Theft Response and Wealth Advisory below the privacy minimum), nor one stopped before (IL-1055).
     for (const id of ['IL-1051', 'IL-1048', 'IL-1055']) expect(all.map((r) => r.interventionId), id).not.toContain(id)
     // Kinds in order, team names in order inside each.
     const order = ['final', 'reached', 'unknown']
@@ -339,18 +340,18 @@ describe('the quarter briefing’s rules (C2, C6, N3 a) on the seed data', () =>
   })
 
   it('lists check-ins that came due since the clock last moved, each with its own on-time state', () => {
-    const row = (id: number, dueDate: string) => ({ id, number: 1, dueDate, recordedDate: null, response: null, late: false, lateIfNow: false, overdue: false, intervention: { id: 'IL-1', typeLabel: 'Coaching', teamId: 'C', teamName: 'Team C', status: 'Active' } }) as CheckInRowDto
+    const row = (id: number, dueDate: string) => ({ id, number: 1, dueDate, recordedDate: null, response: null, late: false, lateIfNow: false, overdue: false, intervention: { id: 'IL-1', typeLabel: 'Coaching', teamId: 'C', teamName: 'Mortgage Servicing', status: 'Active' } }) as CheckInRowDto
     // With no add yet, since Q3 2026's data arrived (October 1, 2026), up to today.
     expect(cameDue(engine, '2026Q3', [row(1, '2026-09-28'), row(2, '2026-10-05'), row(3, '2026-10-26'), row(4, '2026-11-02')]).map((r) => r.id)).toEqual([2, 3])
   })
 
   it('says what closes at the next add: on-time check-ins, then entries whose fourth after quarter arrives with it', () => {
     const next = { id: '2026Q4', label: 'Q4 2026', arrives: '2027-01-01' }
-    const row = (id: number, dueDate: string, lateIfNow: boolean) => ({ id, number: 1, dueDate, recordedDate: null, response: null, late: false, lateIfNow, overdue: dueDate < engine.currentDate, intervention: { id: 'IL-1050', typeLabel: 'Recognition routine', teamId: 'G', teamName: 'Team G', status: 'Active' } }) as CheckInRowDto
+    const row = (id: number, dueDate: string, lateIfNow: boolean) => ({ id, number: 1, dueDate, recordedDate: null, response: null, late: false, lateIfNow, overdue: dueDate < engine.currentDate, intervention: { id: 'IL-1050', typeLabel: 'Recognition routine', teamId: 'G', teamName: 'Deposit Account Services', status: 'Active' } }) as CheckInRowDto
     const c = nextQuarterForecast(engine, MANAGER, next, [row(1, '2026-10-26', false), row(2, '2026-09-28', true), row(3, '2026-11-02', false)])
-    expect(c.items.map((i) => i.text)).toEqual([CLOSES_TEXT.checkIn('Recognition routine', 'Team G', 'Monday, October 26, 2026'), CLOSES_TEXT.ending('Weekly one-on-ones', 'Team C', 'IL-1042', 'Q4 2026')])
+    expect(c.items.map((i) => i.text)).toEqual([CLOSES_TEXT.checkIn('Recognition routine', 'Deposit Account Services', 'Monday, October 26, 2026'), CLOSES_TEXT.ending('Weekly one-on-ones', 'Mortgage Servicing', 'IL-1042', 'Q4 2026')])
     expect(c.items.map((i) => i.link)).toEqual(['/check-ins?intervention=IL-1050', '/interventions/IL-1042'])
-    expect(nextQuarterForecast(engine, new Set(['D']), next, []).items.every((i) => !/Team [CG]\b/.test(i.text))).toBe(true)
+    expect(nextQuarterForecast(engine, new Set(['D']), next, []).items.every((i) => !teamsNamed(i.text).some((t) => t === 'C' || t === 'G'))).toBe(true)
     expect(nextQuarterForecast(engine, MANAGER, null, [])).toEqual({ next: null, items: [], notes: [] })
     // A stopped entry's check-ins have already ended.
     const raw = rawFromCsv()
@@ -371,9 +372,9 @@ describe('the quarter briefing’s rules (C2, C6, N3 a) on the seed data', () =>
   it('starts from Home’s overdue check-ins, up to three, never an "Other" entry', () => {
     const attention = agenda(engine, MANAGER, 'manager', []).attention
     const all = [...MENU_TYPES]
-    expect(checkInStarters(engine, attention, all)).toEqual([checkInStarter('Recognition routine', 'Team G')])
-    // IL-0995 is Team G's "Other" entry.
-    expect(checkInStarters(engine, [{ kind: 'overdue', interventionId: 'IL-0995' }, ...attention], all)).toEqual([checkInStarter('Recognition routine', 'Team G')])
+    expect(checkInStarters(engine, attention, all)).toEqual([checkInStarter('Recognition routine', 'Deposit Account Services')])
+    // IL-0995 is Deposit Account Services's "Other" entry.
+    expect(checkInStarters(engine, [{ kind: 'overdue', interventionId: 'IL-0995' }, ...attention], all)).toEqual([checkInStarter('Recognition routine', 'Deposit Account Services')])
     const many = [...engine.interventions.values()].filter((iv) => iv.type !== 'Other').map((iv) => ({ kind: 'overdue' as const, interventionId: iv.id }))
     expect(checkInStarters(engine, many, all)).toHaveLength(3)
   })
@@ -401,7 +402,7 @@ describe('S6b rules-only cards (C6, E1, G1, E4) and their sentences', () => {
       CLOSES_TEXT.checkIns(12),
       CLOSES_TEXT.endings(3, 'Q4 2026'),
       BRIEF_TEXT.nextDue('Thursday, November 12, 2026'),
-      BRIEF_TEXT.privacy('Team K'),
+      BRIEF_TEXT.privacy('Identity Theft Response'),
       ...Object.values(PORTFOLIO_TEXT.reasons),
       PORTFOLIO_TEXT.paused,
       PORTFOLIO_TEXT.limited,
@@ -438,17 +439,17 @@ describe('S6b rules-only cards (C6, E1, G1, E4) and their sentences', () => {
     const due = [row(1, 'IL-1042', 'C', '2026-11-02'), row(2, 'IL-1050', 'G', '2026-10-26')]
     const discussion = { item: { id: 'Q05', name: 'Q05', wording: 'x' }, paragraphs: ['a', 'b', 'c'] }
     const b = teamBrief(engine, 'C', OFF, 'manager', menu, 2, due, (id) => (id === 'Q05' ? discussion : null))
-    expect(b.team).toEqual({ id: 'C', name: 'Team C', suppressed: false })
+    expect(b.team).toEqual({ id: 'C', name: 'Mortgage Servicing', suppressed: false })
     expect(b.completion.map((x) => [x.interventionId, x.due.map((r) => r.id)])).toEqual([['IL-1042', [1]]])
     expect(b.results.map((r) => [r.interventionId, r.discussion])).toEqual([['IL-1042', discussion]])
     expect(b.results[0].label).toBe(engine.assess('IL-1042').label)
     expect(b.notes).toEqual([])
-    // Team G's entry from 2025 has ended; only its active one waits on check-ins.
+    // Deposit Account Services's entry from 2025 has ended; only its active one waits on check-ins.
     const g = teamBrief(engine, 'G', OFF, 'manager', menu, 2, due, () => null)
     expect(g.results.length).toBeGreaterThan(g.completion.length)
     for (const x of g.completion) expect(interventionSummary(engine, engine.interventions.get(x.interventionId)!).status, x.interventionId).toBe('Active')
     const k = teamBrief(engine, 'K', OFF, 'hrbp', menu, 48, [], () => null)
-    expect(k.notes).toEqual([BRIEF_TEXT.privacy('Team K')])
+    expect(k.notes).toEqual([BRIEF_TEXT.privacy('Identity Theft Response')])
     for (const r of k.results) expect(r, r.interventionId).toMatchObject({ label: null, confidence: null, tier: 1 })
     expect(teamBrief(engine, 'C', PAUSE, 'manager', menu, 2, [], () => null).results[0]).toMatchObject({ label: null, confidence: null, links: [] })
     // A page, so it follows the pause only, as the entry's page does; limiting answers to descriptions is Loopy's.
@@ -486,41 +487,41 @@ describe('S6b rules-only cards (C6, E1, G1, E4) and their sentences', () => {
     const kept = (over: object = {}) => ({ interventionId: 'IL-1042', state: a.state, stateLabel: a.stateLabel, label: a.label ?? null, tier: a.tier, confidence: a.confidence ?? null, reasons: a.confidenceReasons, isFinal: a.isFinal, ...over })
     expect(whatMoved(engine, MANAGER, [kept()], OFF)).toEqual([])
     expect(whatMoved(engine, MANAGER, [kept({ confidence: other, reasons: [...a.confidenceReasons, gone] })], OFF)).toEqual([
-      { interventionId: 'IL-1042', typeLabel: 'Weekly one-on-ones', teamId: 'C', teamName: 'Team C', changes: [MOVED_TEXT.confidence(other, a.confidence!), MOVED_TEXT.flagGone(gone)] },
+      { interventionId: 'IL-1042', typeLabel: 'Weekly one-on-ones', teamId: 'C', teamName: 'Mortgage Servicing', changes: [MOVED_TEXT.confidence(other, a.confidence!), MOVED_TEXT.flagGone(gone)] },
     ])
     // From no verdict to a verdict: the state alone, never a tier, confidence or flag line beside it.
     expect(whatMoved(engine, MANAGER, [kept({ state: 'descriptive', stateLabel: 'Below the evidence minimum', label: null, tier: 1, confidence: null, reasons: [] })], OFF)[0].changes).toEqual([MOVED_TEXT.state('Below the evidence minimum', a.stateLabel)])
     for (const modes of [PAUSE, LIMIT]) expect(whatMoved(engine, MANAGER, [kept({ confidence: other, tier: a.tier === 3 ? 2 : 3 })], modes), JSON.stringify(modes)).toEqual([])
     expect(whatMoved(engine, new Set(['D']), [kept({ confidence: other })], OFF)).toEqual([])
-    // Team K is below the privacy minimum: an earlier verdict is never set beside its result now.
+    // Identity Theft Response is below the privacy minimum: an earlier verdict is never set beside its result now.
     expect(whatMoved(engine, new Set(['K']), [{ interventionId: 'IL-1051', state: 'verdict', stateLabel: 'Meaningful improvement', label: 'Meaningful improvement', tier: 3, confidence: 'High', reasons: [], isFinal: false }], OFF)).toEqual([])
   })
 })
 
 describe('followUps (N3 b): the live starters an answer shows, for its own teams only', () => {
-  const G = checkInStarter('Recognition routine', 'Team G')
-  const C = checkInStarter('Coaching', 'Team C')
-  const CC = checkInStarter('Coaching', 'Team CC')
+  const G = checkInStarter('Recognition routine', 'Deposit Account Services')
+  const C = checkInStarter('Coaching', 'Mortgage Servicing')
+  const CC = checkInStarter('Coaching', 'Retirement Accounts')
   const card = (teamName: string, typeLabel: string) => ({ teamName, typeLabel }) as AnswerVerdict
   const answer = (over: Partial<Parameters<typeof followUps>[1]>): Parameters<typeof followUps>[1] => ({ answerType: 'verdict', verdicts: [], trend: null, ...over })
 
-  it('offers a starter for a team on the answer’s cards, never one for another team (Team C apart from Team CC)', () => {
-    expect(followUps([G, C, CC], answer({ verdicts: [card('Team C', 'Weekly one-on-ones')] }))).toEqual([C])
-    expect(followUps([G, C, CC], answer({ verdicts: [card('Team CC', 'Weekly one-on-ones')] }))).toEqual([CC])
+  it('offers a starter for a team on the answer’s cards, never one for another team (Mortgage Servicing apart from Retirement Accounts)', () => {
+    expect(followUps([G, C, CC], answer({ verdicts: [card('Mortgage Servicing', 'Weekly one-on-ones')] }))).toEqual([C])
+    expect(followUps([G, C, CC], answer({ verdicts: [card('Retirement Accounts', 'Weekly one-on-ones')] }))).toEqual([CC])
   })
 
   it('offers one for the team of a trend answer', () => {
-    expect(followUps([G, C], answer({ answerType: 'trend', trend: { teamId: 'G', teamName: 'Team G' } as NonNullable<AnswerDto['trend']> }))).toEqual([G])
+    expect(followUps([G, C], answer({ answerType: 'trend', trend: { teamId: 'G', teamName: 'Deposit Account Services' } as NonNullable<AnswerDto['trend']> }))).toEqual([G])
   })
 
   it('leaves out an entry whose card the answer shows, since A1’s rows are on it', () => {
-    expect(followUps([G, C], answer({ verdicts: [card('Team G', 'Recognition routine'), card('Team C', 'Workload rebalancing')] }))).toEqual([C])
+    expect(followUps([G, C], answer({ verdicts: [card('Deposit Account Services', 'Recognition routine'), card('Mortgage Servicing', 'Workload rebalancing')] }))).toEqual([C])
   })
 
   it('offers none after a decline or a clarifying question, or once the starter is gone (its check-in recorded)', () => {
-    expect(followUps([C], answer({ answerType: 'decline', verdicts: [card('Team C', 'Weekly one-on-ones')] }))).toEqual([])
-    expect(followUps([C], answer({ answerType: 'clarify', verdicts: [card('Team C', 'Weekly one-on-ones')] }))).toEqual([])
-    expect(followUps([], answer({ verdicts: [card('Team C', 'Weekly one-on-ones')] }))).toEqual([])
+    expect(followUps([C], answer({ answerType: 'decline', verdicts: [card('Mortgage Servicing', 'Weekly one-on-ones')] }))).toEqual([])
+    expect(followUps([C], answer({ answerType: 'clarify', verdicts: [card('Mortgage Servicing', 'Weekly one-on-ones')] }))).toEqual([])
+    expect(followUps([], answer({ verdicts: [card('Mortgage Servicing', 'Weekly one-on-ones')] }))).toEqual([])
     expect(followUps([C], answer({ answerType: 'playbook' }))).toEqual([])
   })
 })

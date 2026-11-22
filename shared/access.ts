@@ -69,18 +69,18 @@ export const NOT_AVAILABLE_TITLE = 'Not available · ImpactLoop'
 
 /**
  * The browser title for a page path (WCAG 2.4.2): '<screen> · ImpactLoop', with the id first on a detail page
- * ('IL-1042 · Interventions · ImpactLoop', 'Team C · Team results · ImpactLoop'). `screens` are the ones the signed-in
- * role may open; any other screen is titled as the page it shows instead, as is an unknown path. A detail page whose
- * record does not exist or is outside the scope takes the same titles once the server says so (E2E-04).
+ * ('IL-1042 · Interventions · ImpactLoop', 'Mortgage Servicing · Team results · ImpactLoop', the name from the role's own
+ * `teams`, none for a team outside them). `screens` are the ones the signed-in role may open; any other screen is titled
+ * as the page it shows instead, as is an unknown path. A detail page whose record does not exist or is outside the scope
+ * takes the same titles once the server says so (E2E-04).
  */
-export function pageTitle(path: string, screens: readonly string[]): string {
+export function pageTitle(path: string, screens: readonly string[], teams: readonly { id: string; name: string }[] = []): string {
   const screen = screenForPath(path)
   if (!screen) return NOT_FOUND_TITLE
   if (!screens.includes(screen)) return NOT_AVAILABLE_TITLE
   const p = bare(path)
   const team = /^\/teams\/([A-Z]{1,2})$/.exec(p)?.[1]
-  // Team names are "Team <id>" (server/data/org.ts).
-  const detail = /^\/interventions\/(IL-\d{4,})$/.exec(p)?.[1] ?? (team ? `Team ${team}` : null)
+  const detail = /^\/interventions\/(IL-\d{4,})$/.exec(p)?.[1] ?? teams.find((t) => t.id === team)?.name ?? null
   return [detail, SCREEN_NAMES[screen], 'ImpactLoop'].filter(Boolean).join(' · ')
 }
 

@@ -122,7 +122,7 @@ describe('an "Other" entry logged twice under another case or spacing (log-3, D1
     for (const name of ['LUNCH AND LEARN', 'lunch  and  learn', ' Lunch and learn ', 'Lunch And  Learn']) {
       const r = await manager.post('/api/interventions', other(name))
       expect(r.status, name).toBe(409)
-      expect(r.json).toMatchObject({ code: 'DUPLICATE', interventionId: id, error: `Team G already has this intervention starting September 14, 2026 (${id}). Open it to correct it instead.` })
+      expect(r.json).toMatchObject({ code: 'DUPLICATE', interventionId: id, error: `Deposit Account Services already has this intervention starting September 14, 2026 (${id}). Open it to correct it instead.` })
     }
     expect((await manager.post('/api/interventions', other('Lunch and learn sessions'))).status).toBe(201)
     // Names stay stored as typed.
@@ -145,12 +145,12 @@ describe('ids past PostgreSQL’s integer range in the write routes (api-4)', ()
 })
 
 describe('final verdicts and weekly points through the API (home-5, teams-4)', () => {
-  it('lists Team GG’s verdicts as final, with check-ins closed', async () => {
+  it('lists Merchant Services’s verdicts as final, with check-ins closed', async () => {
     const list = (await hrbp.get('/api/interventions')).json.interventions as { id: string; status: string; checkInsOpen: boolean }[]
     for (const id of ['IL-0932', 'IL-0942']) expect(list.find((x) => x.id === id), id).toMatchObject({ status: 'Final verdict', checkInsOpen: false })
   })
 
-  it('gives no figure for Team U’s weeks of 3 members, in the team’s results and in its weekly trends', async () => {
+  it('gives no figure for Account Takeover Response’s weeks of 3 members, in the team’s results and in its weekly trends', async () => {
     const r = await hrbp.get('/api/teams/U')
     expect(r.status).toBe(200)
     for (const m of ['absenteeism', 'productivity', 'csat', 'workCompleted']) {

@@ -297,13 +297,13 @@ describe('FR-01 categorizing "Other" entries', () => {
   })
 
   it('undoes a category set in ImpactLoop: the entry waits again, leaves the playbook, and its history keeps both steps (R-15)', async () => {
-    // The test above categorized Team G's "Weekly team huddle" (IL-0995) as Coaching.
+    // The test above categorized Deposit Account Services's "Weekly team huddle" (IL-0995) as Coaching.
     expect((await app.db.intervention.findUniqueOrThrow({ where: { id: 'IL-0995' } })).playbookCategory).toBe('Coaching')
     const cell = async () => (await playbookCells()).find((c) => c.type === 'Coaching' && c.function === 'Customer service')!
     const categorized = await cell()
     const r = await hrbp.post('/api/interventions/IL-0995/categorize/undo')
     expect(r.status).toBe(200)
-    expect(r.json).toEqual({ category: null, message: 'Undone: Weekly team huddle on Team G is no longer categorized as Coaching. It is waiting to be categorized again.' })
+    expect(r.json).toEqual({ category: null, message: 'Undone: Weekly team huddle on Deposit Account Services is no longer categorized as Coaching. It is waiting to be categorized again.' })
     expect((await menu()).uncategorized.map((u) => u.id)).toContain('IL-0995')
     expect((await hrbp.get('/api/dashboard')).json.notices.filter((n: { kind: string; interventionId: string }) => n.kind === 'uncategorized' && n.interventionId === 'IL-0995')).toHaveLength(1)
     const after = await cell()
@@ -323,17 +323,17 @@ describe('FR-01 categorizing "Other" entries', () => {
 
   it('lets only an HR business partner of the entry’s units undo a category, and only one set in ImpactLoop (R-15)', async () => {
     const categoryOf = async (id: string) => (await app.db.intervention.findUniqueOrThrow({ where: { id } })).playbookCategory
-    // Team E's "Peer buddy program" (IL-1068) was categorized in the first test of this block.
+    // Online Banking Support's "Peer buddy program" (IL-1068) was categorized in the first test of this block.
     expect(await categoryOf('IL-1068')).toBe('Weekly one-on-ones')
     expect((await manager.post('/api/interventions/IL-1068/categorize/undo')).status).toBe(403)
     for (const email of [EMAIL.leader, EMAIL.reviewer, EMAIL.admin]) expect((await (await app.as(email)).post('/api/interventions/IL-1068/categorize/undo')).status, email).toBe(403)
-    // Carrow and Dunmore only (test-only account): Team E is in Ashford.
+    // Carrow and Dunmore only (test-only account): Online Banking Support is in Ashford.
     expect((await (await app.as(EMAIL.hrbp2)).post('/api/interventions/IL-1068/categorize/undo')).status).toBe(403)
     // A write from another site never reaches the route.
     expect((await hrbp.req('POST', '/api/interventions/IL-1068/categorize/undo', {}, { origin: 'https://evil.example' })).status).toBe(403)
     expect((await hrbp.post('/api/interventions/IL-1042/categorize/undo')).status).toBe(400)
     expect((await hrbp.post('/api/interventions/IL-9999/categorize/undo')).status).toBe(404)
-    // Team VV's "Mentoring circles" came categorized with the original data: nothing to undo.
+    // Credit Limit Services's "Mentoring circles" came categorized with the original data: nothing to undo.
     const seeded = await hrbp.post('/api/interventions/IL-0936/categorize/undo')
     expect(seeded.status).toBe(409)
     expect(seeded.json.error).toMatch(/original data/)
@@ -343,7 +343,7 @@ describe('FR-01 categorizing "Other" entries', () => {
 
   it('takes back one step only, to the category before, and only once when two undos arrive together (R-15)', async () => {
     const categoryOf = async () => (await app.db.intervention.findUniqueOrThrow({ where: { id: 'IL-1068' } })).playbookCategory
-    // Team E's "Peer buddy program" (IL-1068), categorized as Weekly one-on-ones, gets a second category (D51), over the
+    // Online Banking Support's "Peer buddy program" (IL-1068), categorized as Weekly one-on-ones, gets a second category (D51), over the
     // category the request names (UX-11).
     expect((await hrbp.post('/api/interventions/IL-1068/categorize', { category: 'Coaching', from: 'Weekly one-on-ones' })).json).toEqual({ category: 'Coaching', changeId: expect.any(Number) })
     // Both undos read the entry and its latest change before either writes (left alone, the second request reads after
@@ -353,7 +353,7 @@ describe('FR-01 categorizing "Other" entries', () => {
     const tries = await Promise.all([undo(), undo()]).finally(() => (latestChangeRead = null))
     expect(gate.met, 'both undos read the latest change before either wrote').toBe(true)
     expect(tries.map((t) => t.status).sort((a, b) => a - b)).toEqual([200, 409])
-    expect(tries.find((t) => t.status === 200)!.json).toEqual({ category: 'Weekly one-on-ones', message: 'Undone: Peer buddy program on Team E is categorized as Weekly one-on-ones again.' })
+    expect(tries.find((t) => t.status === 200)!.json).toEqual({ category: 'Weekly one-on-ones', message: 'Undone: Peer buddy program on Online Banking Support is categorized as Weekly one-on-ones again.' })
     expect(tries.find((t) => t.status === 409)!.json.error).toMatch(/already undone/)
     expect(await categoryOf()).toBe('Weekly one-on-ones')
     // The first category stays: an undo is not undone in turn.
@@ -391,7 +391,7 @@ describe('FR-01 categorizing "Other" entries', () => {
     for (const email of [EMAIL.leader, EMAIL.reviewer, EMAIL.admin]) expect((await (await app.as(email)).post('/api/interventions/IL-0995/categorize', { category: 'Coaching' })).status).toBe(403)
     expect((await hrbp.post('/api/interventions/IL-1042/categorize', { category: 'Coaching' })).status).toBe(400)
     for (const category of ['Team offsite', 'Other', '', undefined]) expect((await hrbp.post('/api/interventions/IL-0995/categorize', { category })).status, String(category)).toBe(400)
-    // An HR business partner outside the entry's units (test-only: Carrow and Dunmore) is refused for Team G's entry.
+    // An HR business partner outside the entry's units (test-only: Carrow and Dunmore) is refused for Deposit Account Services's entry.
     const categoryOf = async () => (await app.db.intervention.findUniqueOrThrow({ where: { id: 'IL-0995' } })).playbookCategory
     const was = await categoryOf()
     expect((await (await app.as(EMAIL.hrbp2)).post('/api/interventions/IL-0995/categorize', { category: 'Recognition routine' })).status).toBe(403)
@@ -403,7 +403,7 @@ describe('FR-01 categorizing "Other" entries', () => {
 })
 
 describe('UX-11 categorizing over the category the screen showed, and undoing only the change it made', () => {
-  /** Logs a fresh "Other" entry for Team J, waiting to be categorized; returns its id. */
+  /** Logs a fresh "Other" entry for Student Loan Servicing, waiting to be categorized; returns its id. */
   async function waiting(name: string) {
     const r = await hrbp.post('/api/interventions', { teamIds: ['J'], type: 'Other', otherName: name, focusItem: 'Q10', outcome: 'turnover', startDate: '2026-10-19', owner: 'Manager', checkInWeeks: 4 })
     expect(r.status, r.text).toBe(201)

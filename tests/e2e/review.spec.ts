@@ -5,8 +5,9 @@ import AxeBuilder from '@axe-core/playwright'
 import type { Route } from '@playwright/test'
 import { allowed, BELL, expect, noticeLinks, signIn, signOut, test } from './fixtures'
 import { askQuestion, storeAnswer } from './helpers'
+import { ANY_TEAM } from '../helpers/teams'
 
-const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?'
 
 test.describe('live model', { tag: '@live' }, () => {
   // One retry, for an AI service failure (a withheld answer is not stored, so the retry asks again). Running first keeps
@@ -102,7 +103,7 @@ test('a double click sends one rating and one flag, and the pressed thumb keeps 
 })
 
 test('the flagger sees the review’s outcome and note on the answer itself, where the notice leads (FR-22, B16)', async ({ page }) => {
-  const question = 'Is the recognition routine on Team F working?'
+  const question = 'Is the recognition routine on Credit Card Services working?'
   const conversationId = await storeAnswer('jordan', question)
   await signIn(page, 'jordan')
   await page.goto(`/ask?c=${conversationId}`)
@@ -180,7 +181,8 @@ test('Loopy’s actions pause in two taps, and the Loopy actions tab lists count
   const panel = page.getByRole('tabpanel')
   await expect(panel.getByRole('heading', { name: 'Loopy’s cards since the last reset or new quarter' })).toBeVisible()
   await expect(panel.getByRole('heading', { name: 'Needs a look' })).toBeVisible()
-  await expect(panel).not.toContainText(/Team [A-Z]{1,2}\b|IL-\d+/)
+  await expect(panel).not.toContainText(ANY_TEAM)
+  await expect(panel).not.toContainText(/IL-\d+/)
   const { violations } = await new AxeBuilder({ page }).include('[role="tabpanel"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
   expect(violations.map((v) => v.id)).toEqual([])
 })

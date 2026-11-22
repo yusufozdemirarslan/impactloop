@@ -58,7 +58,7 @@ describe('the minute limit', () => {
 
   it('counts the Log form’s AI fill with Ask, and the fill keeps Ask’s message', async () => {
     expect((await hrbp.post('/api/ask', { question: 'What is ImpactLoop?' })).status).toBe(200)
-    const filled = await hrbp.post('/api/interventions/parse', { description: 'Weekly coaching sessions for Team C, starting next Monday.' })
+    const filled = await hrbp.post('/api/interventions/parse', { description: 'Weekly coaching sessions for Mortgage Servicing, starting next Monday.' })
     expect(filled.status, filled.text).toBe(200)
     expect(filled.json.fields).toMatchObject({ type: 'Coaching', team_ids: ['C'] })
     passed(await askProbe(hrbp))
@@ -83,7 +83,7 @@ describe('the minute limit', () => {
   })
 
   it('neither counts nor refuses a logging sentence fixed rules read whole, which calls no model (N1)', async () => {
-    const read = () => hrbp.post('/api/ask/log-request', { text: 'Coaching for Team C from November 20.' })
+    const read = () => hrbp.post('/api/ask/log-request', { text: 'Coaching for Mortgage Servicing from November 20.' })
     const calls = llm.calls.length
     for (const r of [await read(), await read()]) {
       expect(r.status, r.text).toBe(201)
@@ -94,7 +94,7 @@ describe('the minute limit', () => {
     expect((await read()).status).toBe(201)
     expect(llm.calls.length).toBe(calls)
     // A sentence the rules do not read whole goes to the fill, which the limit refuses.
-    expect((await hrbp.post('/api/ask/log-request', { text: 'Coaching for Team C from November 20, as agreed.' })).json).toEqual(MINUTE_QUESTIONS)
+    expect((await hrbp.post('/api/ask/log-request', { text: 'Coaching for Mortgage Servicing from November 20, as agreed.' })).json).toEqual(MINUTE_QUESTIONS)
   })
 
   it('counts a leadership summary’s request too, and over the limit makes the summary with its rule-based wording and no model call', async () => {

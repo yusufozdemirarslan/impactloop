@@ -7,9 +7,9 @@ import type { Locator, Page } from '@playwright/test'
 import { allowed, expect, signIn, test } from './fixtures'
 import { storeAnswer } from './helpers'
 
-const TEAM_C = 'Did adding weekly one-on-ones reduce turnover on Team C?'
-const TEAM_D = 'Did workload rebalancing on Team D work?'
-const TEAM_F = 'Is the recognition routine on Team F working?'
+const TEAM_C = 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?'
+const TEAM_D = 'Did workload rebalancing on Card Fraud Detection work?'
+const TEAM_F = 'Is the recognition routine on Credit Card Services working?'
 const BANKERS = 'Tell me a joke about bankers.'
 /** The confirmation's sentence, which describes its Delete. */
 const SENTENCE = 'It leaves Your conversations, and Loopy will not use it again. Answers already sent to reviewers stay with them.'
@@ -130,7 +130,7 @@ test('while reviewers pause Loopy’s actions, the greeting says so without open
 })
 
 test('a conversation is deleted after a confirmation in place of its row, which Cancel and Escape take back; a reload keeps it gone (D171)', async ({ page }) => {
-  // Three conversations, listed newest first ahead of any earlier ones: bankers, then Team F, then Team D.
+  // Three conversations, listed newest first ahead of any earlier ones: bankers, then Credit Card Services, then Card Fraud Detection.
   const older = await storeAnswer('jordan', TEAM_D)
   const middle = await storeAnswer('jordan', TEAM_F)
   const newest = await storeAnswer('jordan', BANKERS)

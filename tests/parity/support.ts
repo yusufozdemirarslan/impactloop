@@ -19,7 +19,7 @@ import { axeUpdate, fixedViolations, literalSignInDates, newViolations, recordin
 /** Records instead of comparing, only in the runs npm run parity:rerecord starts for the screens it names (records.ts). */
 export const UPDATE = recording(process.env)
 export const DEMO = DEMO_ACCOUNTS[0]
-/** Conversations stored in fixtures/ask-conversations.json: a Team C verdict and a declined question. */
+/** Conversations stored in fixtures/ask-conversations.json: a Mortgage Servicing verdict and a declined question. */
 export const CONVERSATION = { verdict: 'a87dfcae-74b8-4342-a043-05c64e7f2743', decline: '5019a4c9-dcb8-46c0-b706-3e18fc4f8f00' }
 
 export const VIEWPORTS = {
@@ -100,7 +100,7 @@ const confirmAnswer = async (page: Page) => {
   await blur(page)
 }
 const openInertCard = async (page: Page) => {
-  const preview = { title: 'Check-in 1 for IL-1050 on Team G', question: 'Record this check-in?', form: null, rows: [{ label: 'Answer', before: 'Not recorded', after: 'Done as planned' }], notes: [] }
+  const preview = { title: 'Check-in 1 for IL-1050 on Deposit Account Services', question: 'Record this check-in?', form: null, rows: [{ label: 'Answer', before: 'Not recorded', after: 'Done as planned' }], notes: [] }
   const turn = { id: 900_002, conversationId: CARD_CONVERSATION, question: 'Record the check-in', answerType: 'general', explanation: 'Here is a card.', notes: [], checkStatus: 'passed', fromCache: false, latencyMs: 1, retracted: false, proposal: { actionId: '00000000-0000-4000-8000-000000000a02', kind: 'check-in.record', targetTeams: ['G'], preview, outcome: { status: 'done', message: 'Recorded on time: Done as planned.' } } }
   await page.route((url) => url.pathname === '/api/ask/history', (route) => route.fulfill({ json: { conversationId: CARD_CONVERSATION, turns: [turn], hidden: 0 } }))
   await page.goto(`/ask?c=${CARD_CONVERSATION}`)
@@ -115,7 +115,7 @@ const fillLogBeside = async (page: Page) => {
   await page.getByRole('button', { name: 'Open Loopy' }).click()
   await loopy(page).getByRole('button', { name: 'Log an intervention', exact: true }).first().click()
   const box = loopy(page).getByLabel('Your description', { exact: true })
-  await box.fill('Team G starts workload rebalancing from today, check-ins every four weeks.')
+  await box.fill('Deposit Account Services starts workload rebalancing from today, check-ins every four weeks.')
   await box.press('Enter')
   const card = loopy(page).getByRole('group', { name: 'Log this intervention?', exact: true })
   await expect(card).toBeVisible()

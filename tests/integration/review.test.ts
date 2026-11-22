@@ -100,7 +100,7 @@ function threeWorkingDaysAfter(iso: string) {
 
 describe('FR-22 rate or flag answers', () => {
   it('lets only the person who asked rate an answer helpful or not helpful', async () => {
-    const a = await ask(c.hrbp, 'Did weekly one-on-ones reduce turnover on Team C?')
+    const a = await ask(c.hrbp, 'Did weekly one-on-ones reduce turnover on Mortgage Servicing?')
     expect(a.verdicts[0]).toMatchObject({ interventionId: 'IL-1042', assessment: { label: 'Meaningful improvement', tier: 3, confidence: 'Moderate' } })
 
     const up = await c.hrbp.post(`/api/answers/${a.id}/rate`, { helpful: true })
@@ -110,7 +110,7 @@ describe('FR-22 rate or flag answers', () => {
     expect(down.status).toBe(200)
     expect(down.json).toEqual({ rating: 'not-helpful' })
 
-    // Another asker cannot rate it, even a manager whose teams include Team C; roles without Ask cannot either.
+    // Another asker cannot rate it, even a manager whose teams include Mortgage Servicing; roles without Ask cannot either.
     for (const other of [c.manager, c.hrbp2]) expect([403, 404]).toContain((await other.post(`/api/answers/${a.id}/rate`, { helpful: true })).status)
     for (const role of [c.reviewer, c.leader, c.admin]) expect((await role.post(`/api/answers/${a.id}/rate`, { helpful: true })).status).toBe(403)
     expect((await c.hrbp.post(`/api/answers/${a.id}/rate`, { helpful: 'yes' })).status).toBe(400)
@@ -123,7 +123,7 @@ describe('FR-22 rate or flag answers', () => {
   })
 
   it('turns a flag with a reason into a Flagged review item due three working days later, and audits it', async () => {
-    const a = await ask(c.hrbp, 'Is the recognition routine on Team F working?')
+    const a = await ask(c.hrbp, 'Is the recognition routine on Credit Card Services working?')
     expect(await reviewItem(a.id)).toBeNull()
 
     expect((await c.hrbp.post(`/api/answers/${a.id}/flag`, { reason: 'no' })).status).toBe(400)
@@ -149,7 +149,7 @@ describe('FR-22 rate or flag answers', () => {
   })
 
   it('turns an existing spot-check item into a Flagged one instead of adding a second item', async () => {
-    const a = await ask(c.hrbp, 'Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?', 0.05)
+    const a = await ask(c.hrbp, 'Absenteeism fell on Small Business Banking after the work-schedule redesign. Did the redesign do that?', 0.05)
     expect(a.verdicts[0].assessment).toMatchObject({ interventionId: 'IL-1044', label: 'No meaningful change', matchedSimilarTeams: true })
     const spot = await reviewItem(a.id)
     expect(spot).toMatchObject({ reason: 'Random spot-check', status: 'Open', dueBy: DUE })
@@ -161,7 +161,7 @@ describe('FR-22 rate or flag answers', () => {
 
   it('tells every reviewer in the app about a new flag, once while the answer waits (R-16)', async () => {
     const count = async () => (await notices(c.reviewer, 'flag')).length
-    const q = 'Did weekly one-on-ones reduce turnover on Team C?'
+    const q = 'Did weekly one-on-ones reduce turnover on Mortgage Servicing?'
     const a = await ask(hrbpB, q)
     const before = await count()
     await flag(hrbpB, a.id, 'The comparison group looks too small.')
@@ -172,7 +172,7 @@ describe('FR-22 rate or flag answers', () => {
     await flag(hrbpB, a.id, 'And the range is wide.')
     expect(await count()).toBe(before + 1)
     // A spot-check that becomes a flag is news to reviewers.
-    const spot = await ask(hrbpB, 'Did coaching help Team S?', 0.05)
+    const spot = await ask(hrbpB, 'Did coaching help Consumer Lending?', 0.05)
     expect(await reviewItem(spot.id)).toMatchObject({ reason: 'Random spot-check' })
     await flag(hrbpB, spot.id)
     expect(await count()).toBe(before + 2)
@@ -182,7 +182,7 @@ describe('FR-22 rate or flag answers', () => {
   })
 
   it('notifies reviewers once when two flags on one answer arrive together, and again once a review closes it (UX-12)', async () => {
-    const q = 'Did weekly one-on-ones on Team C help, as far as the data shows?'
+    const q = 'Did weekly one-on-ones on Mortgage Servicing help, as far as the data shows?'
     const a = await ask(hrbpC, q)
     // Each account holding the reviewer role gets one notice per flag that puts the answer in the queue.
     const reviewers = (await app.services.roleHolders('reviewer')).length
@@ -214,18 +214,18 @@ describe('FR-22 rate or flag answers', () => {
 
 describe('FR-23 human review and spot-checks', () => {
   it('queues a random 1 in 10 of other answers as spot-checks, due three working days later', async () => {
-    const drawn = await ask(c.hrbp, 'Did coaching help Team S?', 0.05)
+    const drawn = await ask(c.hrbp, 'Did coaching help Consumer Lending?', 0.05)
     expect(await reviewItem(drawn.id)).toMatchObject({ reason: 'Random spot-check', status: 'Open', dueBy: DUE })
-    const edge = await ask(c.hrbp, 'Did the recognition routine on Team J make a difference?', 0.099)
+    const edge = await ask(c.hrbp, 'Did the recognition routine on Student Loan Servicing make a difference?', 0.099)
     expect(await reviewItem(edge.id)).toMatchObject({ reason: 'Random spot-check' })
-    const notDrawn = await ask(c.hrbp, 'Did the work-schedule redesign on Team W lower absenteeism?', 0.1)
+    const notDrawn = await ask(c.hrbp, 'Did the work-schedule redesign on Overdraft Services lower absenteeism?', 0.1)
     expect(await reviewItem(notDrawn.id)).toBeNull()
-    const farOff = await ask(c.hrbp, 'Did the recognition routine on Team Z help?', 0.5)
+    const farOff = await ask(c.hrbp, 'Did the recognition routine on Fraud Claims help?', 0.5)
     expect(await reviewItem(farOff.id)).toBeNull()
   })
 
   it('shows reviewers every queued answer with its question, verdict summary, check status and flag reason', async () => {
-    const q = 'Did the work-schedule redesign on Team V reduce absenteeism?'
+    const q = 'Did the work-schedule redesign on Investment Services reduce absenteeism?'
     const a = await ask(c.hrbp, q)
     const item = await flag(c.hrbp, a.id, 'Is this really High confidence?')
 
@@ -249,7 +249,7 @@ describe('FR-23 human review and spot-checks', () => {
         flagReason: 'Is this really High confidence?',
         model: 'fake-model',
         retracted: false,
-        verdicts: [{ interventionId: 'IL-0961', teamName: 'Team V', stateLabel: 'Meaningful improvement', tier: 3, confidence: 'High' }],
+        verdicts: [{ interventionId: 'IL-0961', teamName: 'Investment Services', stateLabel: 'Meaningful improvement', tier: 3, confidence: 'High' }],
       },
     })
     expect(listed.receivedAt).toEqual(expect.any(String))
@@ -261,7 +261,7 @@ describe('FR-23 human review and spot-checks', () => {
   })
 
   it('confirms an answer, tells the asker in the app and writes the review to the audit log', async () => {
-    const a = await ask(c.hrbp, 'Did the recognition routine on Team P improve productivity?')
+    const a = await ask(c.hrbp, 'Did the recognition routine on Premier Client Services improve productivity?')
     const item = await flag(c.hrbp, a.id)
     const before = (await notices(c.hrbp, 'review')).length
     // The flagged answer as Ask reopens it, where the review notice leads (FR-22): flagged, with no outcome yet.
@@ -297,12 +297,12 @@ describe('FR-23 human review and spot-checks', () => {
 
   it('stamps each review after those already made that app day, so the reviewed list keeps its order', async () => {
     const today = (await c.hrbp.get('/api/meta')).json.currentDate
-    const first = await flag(c.hrbp, (await ask(c.hrbp, 'Did coaching on Team S make a difference?')).id)
+    const first = await flag(c.hrbp, (await ask(c.hrbp, 'Did coaching on Consumer Lending make a difference?')).id)
     expect((await c.reviewer.post(`/api/review/${first.id}`, { action: 'confirm' })).status).toBe(200)
     // As if that review had been made late one evening, and the next one early the following real day.
     const late = new Date(`${today}T23:59:00.000Z`)
     await app.db.reviewItem.update({ where: { id: first.id }, data: { reviewedAt: late } })
-    const second = await flag(c.hrbp, (await ask(c.hrbp, 'Did coaching on Team M make a difference?')).id)
+    const second = await flag(c.hrbp, (await ask(c.hrbp, 'Did coaching on Home Equity Lending make a difference?')).id)
     expect((await c.reviewer.post(`/api/review/${second.id}`, { action: 'confirm' })).status).toBe(200)
     const stamp = (await app.db.reviewItem.findUniqueOrThrow({ where: { id: second.id } })).reviewedAt!
     expect(stamp.getTime()).toBeGreaterThan(late.getTime())
@@ -310,7 +310,7 @@ describe('FR-23 human review and spot-checks', () => {
   })
 
   it('accepts a correction only if it passes the answer check, and later stored answers show it', async () => {
-    const q = 'Did workload rebalancing on Team D work?'
+    const q = 'Did workload rebalancing on Card Fraud Detection work?'
     const a = await ask(hrbpB, q)
     expect(a.verdicts[0].assessment).toMatchObject({ interventionId: 'IL-0984', label: 'Decline', tier: 3, confidence: 'Moderate' })
     const strange = 63.8
@@ -321,9 +321,9 @@ describe('FR-23 human review and spot-checks', () => {
     const correct = (explanation?: string) => c.reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation })
 
     for (const bad of [
-      'Workload rebalancing caused the decline on Team D.', // banned causal wording
-      'Team D declined while Team QQ improved over the same quarters.', // a team outside this answer
-      `Team D's voluntary turnover rose ${strange} points against similar teams.`, // a number not in the analysis
+      'Workload rebalancing caused the decline on Card Fraud Detection.', // banned causal wording
+      'Card Fraud Detection declined while Digital Wallet Support improved over the same quarters.', // a team outside this answer
+      `Card Fraud Detection's voluntary turnover rose ${strange} points against similar teams.`, // a number not in the analysis
       'Too short', // not an explanation
       undefined,
     ]) {
@@ -333,7 +333,7 @@ describe('FR-23 human review and spot-checks', () => {
     expect(await reviewItem(a.id)).toMatchObject({ status: 'Open' })
     expect((await storedQuery(a.id)).correctedExplanation).toBeNull()
 
-    const fixed = "Team D's Q03 and voluntary turnover moved in an unfavorable direction compared with similar teams. Confidence is Moderate. This is learning about the intervention, not about the manager."
+    const fixed = "Card Fraud Detection's Q03 and voluntary turnover moved in an unfavorable direction compared with similar teams. Confidence is Moderate. This is learning about the intervention, not about the manager."
     const ok = await correct(fixed)
     expect(ok.status).toBe(200)
     expect(ok.json).toEqual({ status: 'Corrected' })
@@ -357,13 +357,13 @@ describe('FR-23 human review and spot-checks', () => {
   })
 
   it('rejects a correction that contradicts the result: a team said to improve, or a change said to go the other way (B07)', async () => {
-    const a = await ask(hrbpB, 'Is the recognition routine on Team F making a difference?')
+    const a = await ask(hrbpB, 'Is the recognition routine on Credit Card Services making a difference?')
     expect(a.verdicts[0].assessment).toMatchObject({ interventionId: 'IL-1043', label: 'No meaningful change', tier: 3, confidence: 'Moderate' })
     const item = await flag(hrbpB, a.id)
     const correct = (explanation: string) => c.reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation })
     for (const [bad, problem] of [
-      ['Team F improved.', 'Says Team F improved, but its result is No meaningful change.'],
-      ["Team F's productivity fell 0.6 pts compared with similar teams.", 'Says productivity fell, but the analysis shows it rose (+0.6 pts).'],
+      ['Credit Card Services improved.', 'Says Credit Card Services improved, but its result is No meaningful change.'],
+      ["Credit Card Services's productivity fell 0.6 pts compared with similar teams.", 'Says productivity fell, but the analysis shows it rose (+0.6 pts).'],
     ]) {
       const r = await correct(bad)
       expect(r.status, bad).toBe(400)
@@ -371,23 +371,23 @@ describe('FR-23 human review and spot-checks', () => {
     }
     expect(await reviewItem(a.id)).toMatchObject({ status: 'Open' })
     expect((await storedQuery(a.id)).correctedExplanation).toBeNull()
-    const fixed = "Team F's Q04 Recognition or Praise and productivity moved no more than at similar teams. Confidence is Moderate."
+    const fixed = "Credit Card Services's Q04 Recognition or Praise and productivity moved no more than at similar teams. Confidence is Moderate."
     expect((await correct(fixed)).status).toBe(200)
     expect((await storedQuery(a.id)).correctedExplanation).toBe(fixed)
   })
 
   it('rejects a correction that states a label or confidence the analysis does not give', async () => {
-    const a = await ask(hrbpB, 'Is the recognition routine on Team Y working?')
+    const a = await ask(hrbpB, 'Is the recognition routine on Dispute Resolution working?')
     expect(a.verdicts[0].assessment).toMatchObject({ interventionId: 'IL-1047', label: 'Meaningful improvement', tier: 2, confidence: 'Low' })
     const item = await flag(hrbpB, a.id)
     // FR-21's fixed checks include "label, tier, confidence ... correct"; this contradicts both.
-    const r = await c.reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation: "Team Y's result is No meaningful change, with High confidence." })
+    const r = await c.reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation: "Dispute Resolution's result is No meaningful change, with High confidence." })
     expect(r.status).toBe(400)
     expect((await storedQuery(a.id)).correctedExplanation).toBeNull()
   })
 
   it('retracts an answer so it is never served again, and tells the asker', async () => {
-    const q = 'Did workload rebalancing on Team R reduce turnover?'
+    const q = 'Did workload rebalancing on Account Opening reduce turnover?'
     const a = await ask(hrbpB, q)
     const item = await flag(hrbpB, a.id)
     const before = (await notices(hrbpB, 'review')).length
@@ -412,7 +412,7 @@ describe('FR-23 human review and spot-checks', () => {
   })
 
   it('stops serving a retracted answer even when the reviewer retracted the copy that was served from storage', async () => {
-    const q = 'How is coaching on Team Q going so far?'
+    const q = 'How is coaching on Mobile App Support going so far?'
     const first = await ask(hrbpB, q)
     const copy = await ask(hrbpB, q)
     expect(copy.fromCache).toBe(true)
@@ -426,12 +426,12 @@ describe('FR-23 human review and spot-checks', () => {
   })
 
   it('shows a correction made to the copy that was served from storage when the question is asked again', async () => {
-    const q = 'Has the peer buddy program on Team E made a difference?'
+    const q = 'Has the peer buddy program on Online Banking Support made a difference?'
     await ask(hrbpB, q)
     const copy = await ask(hrbpB, q)
     expect(copy.fromCache).toBe(true)
     const item = await flag(hrbpB, copy.id)
-    const fixed = "Team E's peer buddy program has too few after quarters for a verdict. Here is what has changed so far, shown with ranges and no label."
+    const fixed = "Online Banking Support's peer buddy program has too few after quarters for a verdict. Here is what has changed so far, shown with ranges and no label."
     expect((await c.reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation: fixed })).status).toBe(200)
 
     const again = await ask(hrbpB, q)
@@ -545,7 +545,7 @@ describe('FR-24 reviewer modes', () => {
       const listed = (await c.hrbp.get('/api/interventions')).json.interventions.find((x: { id: string }) => x.id === 'IL-1042')
       expect(listed.assessment).toMatchObject({ paused: true, tier: 1 })
       expect(listed.assessment.label).toBeUndefined()
-      const asked = await ask(hrbpC, 'Did the one-on-ones on Team C make a difference?')
+      const asked = await ask(hrbpC, 'Did the one-on-ones on Mortgage Servicing make a difference?')
       expect(asked.verdicts[0].assessment).toMatchObject({ paused: true, tier: 1, stateLabel: 'Verdicts paused by reviewers' })
       expect(asked.verdicts[0].assessment.label).toBeUndefined()
     } finally {
@@ -575,7 +575,7 @@ describe('FR-24 reviewer modes', () => {
   })
 
   it('limits new Ask answers to descriptions, then gives verdicts again when turned off', async () => {
-    const q = 'Did weekly one-on-ones on Team C lower turnover?'
+    const q = 'Did weekly one-on-ones on Mortgage Servicing lower turnover?'
     const before = await ask(hrbpC, q)
     expect(before.verdicts[0].assessment).toMatchObject({ label: 'Meaningful improvement', tier: 3 })
     expect((await modes({ limitToDescriptions: true, pauseActions: false })).json).toEqual({ pauseVerdicts: false, limitToDescriptions: true, pauseActions: false })
@@ -660,14 +660,14 @@ describe('FR-23 due dates after the current date moves', () => {
   }
 
   it('dates a flag raised after a quarter is added three working days from the new current date', async () => {
-    const a = await ask(hrbpC, 'Did the work-schedule redesign on Team L reduce absenteeism?')
+    const a = await ask(hrbpC, 'Did the work-schedule redesign on Wealth Advisory reduce absenteeism?')
     expect(await reviewItem(a.id)).toBeNull()
     const today = await addQuarter()
     expect(await flag(hrbpC, a.id)).toMatchObject({ reason: 'Flagged', status: 'Open', dueBy: threeWorkingDaysAfter(today) })
   })
 
   it('also resets the due date when a later flag turns an older spot-check item into a Flagged one', async () => {
-    const a = await ask(hrbpC, 'Has coaching on Team M made a difference yet?', 0.05)
+    const a = await ask(hrbpC, 'Has coaching on Home Equity Lending made a difference yet?', 0.05)
     const asked = (await hrbpC.get('/api/meta')).json.currentDate
     expect(await reviewItem(a.id)).toMatchObject({ reason: 'Random spot-check', dueBy: threeWorkingDaysAfter(asked) })
     const today = await addQuarter()

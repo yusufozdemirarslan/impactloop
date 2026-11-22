@@ -75,7 +75,7 @@ test('the first sign-in shows the data-use notice, and sign-out ends the session
 test('Back after Sign out goes to sign in, and signing in again returns to that page (E2E-03, B09)', async ({ page }) => {
   await signIn(page, 'jordan')
   await page.goto('/teams/C')
-  await expect(page.getByRole('heading', { level: 1, name: 'Team C' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Mortgage Servicing' })).toBeVisible()
   await signOut(page)
   // The server keeps the page from the browser's stores, so Back asks it again and it sends a signed-out reader to sign in.
   await page.goBack()

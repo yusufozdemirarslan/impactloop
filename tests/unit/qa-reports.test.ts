@@ -119,7 +119,7 @@ describe('govern-4 the summary wording check reads names and money in any form',
 
   it('finds a team named in any letter case, joined by a hyphen, or before the word team', () => {
     for (const [text, ids] of [
-      ['Team CC improved.', ['CC']],
+      ['Retirement Accounts improved.', ['CC']],
       ['team cc improved.', ['CC']],
       ['TEAM CC improved.', ['CC']],
       ['Team-CC improved.', ['CC']],

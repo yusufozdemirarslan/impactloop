@@ -449,7 +449,7 @@ export function AskChat({
       return
     }
     // P6: "Get ready for Team C’s review" sets the scene from the rules alone; the server checks the team's scope.
-    const scene = pick ? null : sceneTeam(question)
+    const scene = pick ? null : sceneTeam(question, meta.teams)
     if (scene) {
       say(question, { kind: 'scene', teamId: scene })
       setDraft((d) => (d === question ? '' : d))
@@ -1795,11 +1795,12 @@ function FollowUps({ answer }: { answer: AnswerDto }) {
  */
 function PageChip({ answer }: { answer: AnswerDto }) {
   const askAgain = useContext(AskAgain)
+  const { meta } = useAuth()
   const removable = useContext(Newest) === answer.id && !answer.proposal && !answer.handoff
   const p = answer.page!
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <Chip tone="neutral">About this page: {p.kind === 'intervention' ? p.id : `Team ${p.id}`}</Chip>
+      <Chip tone="neutral">About this page: {p.kind === 'intervention' ? p.id : (meta.teams.find((t) => t.id === p.id)?.name ?? p.id)}</Chip>
       {removable && (
         <button type="button" aria-label="Remove, and ask again without this page" onClick={() => askAgain(answer.question, { page: false })} className={cx(TEXT_ACTION, 'min-h-6 max-sm:min-h-11')}>
           Remove

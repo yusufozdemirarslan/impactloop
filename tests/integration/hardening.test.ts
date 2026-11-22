@@ -34,7 +34,7 @@ describe('logging the same intervention twice', () => {
     expect(first.status).toBe(201)
     const again = await manager.post('/api/interventions', form())
     expect(again.status).toBe(409)
-    expect(again.json.error).toMatch(/Team G already has this intervention starting October 19, 2026/)
+    expect(again.json.error).toMatch(/Deposit Account Services already has this intervention starting October 19, 2026/)
     expect(again.json.error).toContain(first.json.created[0].id)
     // The entry it duplicates comes apart from the sentence too, so the Log form can link to it (B22).
     expect(again.json).toMatchObject({ code: 'DUPLICATE', interventionId: first.json.created[0].id })
@@ -93,9 +93,9 @@ describe('accounts (D35)', () => {
 
 describe('Ask responses', () => {
   it('never include the answer check’s internal lists, fresh, stored, in history or in the conversation list', async () => {
-    const fresh = await manager.post('/api/ask', { question: 'Did weekly one-on-ones on Team C reduce turnover?' })
+    const fresh = await manager.post('/api/ask', { question: 'Did weekly one-on-ones on Mortgage Servicing reduce turnover?' })
     expect(fresh.status).toBe(200)
-    const cached = await manager.post('/api/ask', { question: 'Did weekly one-on-ones on Team C reduce turnover?' })
+    const cached = await manager.post('/api/ask', { question: 'Did weekly one-on-ones on Mortgage Servicing reduce turnover?' })
     expect(cached.json.fromCache).toBe(true)
     const history = await manager.get(`/api/ask/history?conversationId=${fresh.json.conversationId}`)
     for (const a of [fresh.json, cached.json, ...history.json.turns]) {
@@ -121,10 +121,10 @@ describe('trend answers', () => {
       expect(r.status, question).toBe(200)
       return r.json
     }
-    const c = await ask('How is Team C doing lately?', 'C')
+    const c = await ask('How is Mortgage Servicing doing lately?', 'C')
     expect(c.trend).toMatchObject({ teamId: 'C', measure: 'engagement', suppressed: false })
     expect(c.trend.points.filter((p: { value: number | null }) => p.value !== null).length).toBeGreaterThan(4)
-    const k = await ask('How is Team K doing lately?', 'K')
+    const k = await ask('How is Identity Theft Response doing lately?', 'K')
     expect(k.trend).toMatchObject({ teamId: 'K', suppressed: true, points: [] })
     script = defaultScript
   })

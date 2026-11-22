@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { pageTitle, ROLE_SCREENS, SCREEN_NAMES, type Screen } from '../../shared/access'
 
 const ALL = Object.keys(SCREEN_NAMES) as Screen[]
+/** The role's own teams, as /api/meta lists them. */
+const OWN = [{ id: 'C', name: 'Mortgage Servicing' }, { id: 'LL', name: 'Scam Recovery' }]
 
 /** A path for each screen, as the main navigation and the header's Log intervention link it. */
 const PATHS: Record<Screen, string> = {
@@ -44,15 +46,17 @@ describe('page titles', () => {
   it('put the id first on a detail page', () => {
     expect(pageTitle('/interventions/IL-1042', ALL)).toBe('IL-1042 · Interventions · ImpactLoop')
     expect(pageTitle('/interventions/IL-10420', ALL)).toBe('IL-10420 · Interventions · ImpactLoop')
-    expect(pageTitle('/teams/C', ALL)).toBe('Team C · Team results · ImpactLoop')
-    expect(pageTitle('/teams/LL', ALL)).toBe('Team LL · Team results · ImpactLoop')
+    expect(pageTitle('/teams/C', ALL, OWN)).toBe('Mortgage Servicing · Team results · ImpactLoop')
+    expect(pageTitle('/teams/LL', ALL, OWN)).toBe('Scam Recovery · Team results · ImpactLoop')
+    // A team outside the role's own is never named.
+    expect(pageTitle('/teams/QQ', ALL, OWN)).toBe('Team results · ImpactLoop')
   })
 
   it('ignore a query string, a hash and a trailing slash', () => {
-    expect(pageTitle('/interventions?result=Meaningful%20improvement&team=Team%20C', ALL)).toBe('Interventions · ImpactLoop')
+    expect(pageTitle('/interventions?result=Meaningful%20improvement&team=Mortgage%20Servicing', ALL)).toBe('Interventions · ImpactLoop')
     expect(pageTitle('/menu?entry=IL-1016', ALL)).toBe('Menu · ImpactLoop')
     expect(pageTitle('/app#intervention-dashboard', ALL)).toBe('Home · ImpactLoop')
-    expect(pageTitle('/teams/C/', ALL)).toBe('Team C · Team results · ImpactLoop')
+    expect(pageTitle('/teams/C/', ALL, OWN)).toBe('Mortgage Servicing · Team results · ImpactLoop')
     expect(pageTitle('/interventions/IL-1042?x=1', ALL)).toBe('IL-1042 · Interventions · ImpactLoop')
   })
 

@@ -8,7 +8,7 @@ import type { AnswerDto, CheckInRowDto } from '../../shared/api'
 import { allowed, expect, signIn, test } from './fixtures'
 import { storeAnswer } from './helpers'
 
-const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?'
 const DECLINED = 'Tell me a joke about bankers.'
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 

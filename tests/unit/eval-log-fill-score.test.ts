@@ -10,7 +10,7 @@ import { OUTCOME_IDS, OWNERS } from '../../shared/domain'
 
 const set = JSON.parse(readFileSync('data/eval/log-requests.json', 'utf8')) as { appDate: string; requests: LogRequestCase[] }
 const DAY = '2026-10-26'
-const base: LogRequestCase = { id: 'x', role: 'hrbp', text: 'Team G starts coaching tomorrow.', expect: { teamIds: ['G', 'C'], type: 'Coaching', start: 1 } }
+const base: LogRequestCase = { id: 'x', role: 'hrbp', text: 'Deposit Account Services starts coaching tomorrow.', expect: { teamIds: ['G', 'C'], type: 'Coaching', start: 1 } }
 
 describe('scoreLogRequest', () => {
   it('scores each expected field on its own', () => {

@@ -66,7 +66,7 @@ describe('P1: the page’s own panel rules', () => {
 
 describe('P2: a page’s path resolves to a record in the scope, or to nothing', () => {
   const engine = new Engine(rawFromCsv())
-  const scope: Scope = { teamIds: new Set(['C', 'G']), unitIds: new Set(), teamLevel: true, label: 'Teams C and G' }
+  const scope: Scope = { teamIds: new Set(['C', 'G']), unitIds: new Set(), teamLevel: true, label: 'Mortgage Servicing and Deposit Account Services' }
   it('reads the record from the path alone, and only one in the scope', () => {
     expect(pageContext(engine, scope, '/interventions/IL-1042?panel=stop#x')).toMatchObject({ kind: 'intervention', iv: { id: 'IL-1042' } })
     expect(pageContext(engine, scope, '/teams/G/')).toEqual({ kind: 'team', teamId: 'G' })
@@ -79,14 +79,14 @@ describe('P2: a page’s path resolves to a record in the scope, or to nothing',
     expect(FIXED_PROMPT).toContain('When it has viewing, that is the record on the user\'s screen (an IL id or a team)')
     expect(FIXED_PROMPT).toContain('- To stop or correct an intervention the user names, call open_panel once with its IL id and the panel')
     expect(FIXED_PROMPT).toContain('- For clarify, find the interventions the question could mean with list_decisions and put their IL ids in intervention_ids')
-    expect(PROMPT_VERSION).toBe('agent-v21')
+    expect(PROMPT_VERSION).toBe('agent-v22')
   })
 })
 
 describe('S7a copy (hard rule 5)', () => {
   it('uses none of the banned words', () => {
-    const sentences = [PICK_GONE, HANDOFF_TEXT.stopped, HANDOFF_TEXT.stopEnded, HANDOFF_TEXT.alreadyStopped, HANDOFF_TEXT.correctEnded, HANDOFF_TEXT.offered, HANDOFF_TEXT.stop('IL-1050, Recognition routine on Team G', 4, '2026-10-23'), HANDOFF_TEXT.stop('IL-1050, Recognition routine on Team G', 1, undefined), HANDOFF_TEXT.correct('IL-1042, Weekly one-on-ones on Team C', '2026-01-12'), HANDOFF_TEXT.correct('IL-1042, Weekly one-on-ones on Team C', undefined), OPEN_PANEL.function.description, interventionsLink({ type: 'Coaching', unit: 'Carrow', teamId: 'C', result: 'Decline' }, false, 5).text, teamResultsLink('C', 'week').text]
+    const sentences = [PICK_GONE, HANDOFF_TEXT.stopped, HANDOFF_TEXT.stopEnded, HANDOFF_TEXT.alreadyStopped, HANDOFF_TEXT.correctEnded, HANDOFF_TEXT.offered, HANDOFF_TEXT.stop('IL-1050, Recognition routine on Deposit Account Services', 4, '2026-10-23'), HANDOFF_TEXT.stop('IL-1050, Recognition routine on Deposit Account Services', 1, undefined), HANDOFF_TEXT.correct('IL-1042, Weekly one-on-ones on Mortgage Servicing', '2026-01-12'), HANDOFF_TEXT.correct('IL-1042, Weekly one-on-ones on Mortgage Servicing', undefined), OPEN_PANEL.function.description, interventionsLink({ type: 'Coaching', unit: 'Carrow', teamId: 'C', result: 'Decline' }, false, 5).text, teamResultsLink('C', 'week').text]
     for (const text of sentences) for (const phrase of BANNED_PHRASES) expect(text.toLowerCase(), text).not.toContain(phrase.toLowerCase())
-    expect(HANDOFF_TEXT.stop('IL-1050, Recognition routine on Team G', 4, '2026-10-23')).toBe('That is IL-1050, Recognition routine on Team G. A stop can be undone only until the next quarter is added, and its 4 overdue check-ins can no longer be recorded after it. The Stop panel opens with Friday, October 23, 2026 as the stop date: check it, then press Confirm stop. Nothing changes until you do.')
+    expect(HANDOFF_TEXT.stop('IL-1050, Recognition routine on Deposit Account Services', 4, '2026-10-23')).toBe('That is IL-1050, Recognition routine on Deposit Account Services. A stop can be undone only until the next quarter is added, and its 4 overdue check-ins can no longer be recorded after it. The Stop panel opens with Friday, October 23, 2026 as the stop date: check it, then press Confirm stop. Nothing changes until you do.')
   })
 })

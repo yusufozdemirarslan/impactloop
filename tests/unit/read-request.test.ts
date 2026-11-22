@@ -19,29 +19,29 @@ const read = (text: string) => readLogRequest(text, MENU)
 
 describe('readLogRequest', () => {
   it('reads a plain request whole: option, team, date, interval, owner, focus item and outcome', () => {
-    expect(read('Log weekly one-on-ones for Team G from next Monday.')).toEqual({ types: ['Weekly one-on-ones'], teamIds: ['G'], set: null })
-    expect(read('Team G starts workload rebalancing tomorrow, check-ins every two weeks, owned by a team member.')).toEqual({ types: ['Workload rebalancing'], teamIds: ['G'], set: null, checkInWeeks: 2, owner: 'Team member' })
-    expect(read('Coaching for Team C from tomorrow with a focus on Q04, aimed at productivity.')).toEqual({ types: ['Coaching'], teamIds: ['C'], set: null, focusItem: 'Q04', outcome: 'productivity' })
+    expect(read('Log weekly one-on-ones for Deposit Account Services from next Monday.')).toEqual({ types: ['Weekly one-on-ones'], teamIds: ['G'], set: null })
+    expect(read('Deposit Account Services starts workload rebalancing tomorrow, check-ins every two weeks, owned by a team member.')).toEqual({ types: ['Workload rebalancing'], teamIds: ['G'], set: null, checkInWeeks: 2, owner: 'Team member' })
+    expect(read('Coaching for Mortgage Servicing from tomorrow with a focus on Q04, aimed at productivity.')).toEqual({ types: ['Coaching'], teamIds: ['C'], set: null, focusItem: 'Q04', outcome: 'productivity' })
     expect(read('Log work schedule redesign for teams c and g starting November 2.')).toEqual({ types: ['Work-schedule redesign'], teamIds: ['C', 'G'], set: null })
   })
 
-  it('keeps Team C apart from Team CC, in any letter case', () => {
+  it('keeps Mortgage Servicing apart from Retirement Accounts, in any letter case', () => {
     expect(read('Coaching for team cc tomorrow.')).toMatchObject({ teamIds: ['CC'] })
-    expect(read('Coaching for Team C tomorrow.')).toMatchObject({ teamIds: ['C'] })
+    expect(read('Coaching for Mortgage Servicing tomorrow.')).toMatchObject({ teamIds: ['C'] })
   })
 
-  it('reads the article "a" after a team as a word, never as Team A', () => {
-    expect(read('Log coaching for Team C and a focus on Q04 from Monday.')).toEqual({ types: ['Coaching'], teamIds: ['C'], set: null, focusItem: 'Q04' })
-    expect(read('Log coaching for Team G and a check-in every 3 weeks from Monday.')).toEqual({ types: ['Coaching'], teamIds: ['G'], set: null, checkInWeeks: 3 })
-    expect(read('Log coaching for Team G, and a focus on Q04, from tomorrow.')).toMatchObject({ teamIds: ['G'] })
-    expect(read('Log coaching for Team A and Team C from tomorrow.')).toMatchObject({ teamIds: ['A', 'C'] })
+  it('reads the article "a" after a team as a word, never as Retail Lending Operations', () => {
+    expect(read('Log coaching for Mortgage Servicing and a focus on Q04 from Monday.')).toEqual({ types: ['Coaching'], teamIds: ['C'], set: null, focusItem: 'Q04' })
+    expect(read('Log coaching for Deposit Account Services and a check-in every 3 weeks from Monday.')).toEqual({ types: ['Coaching'], teamIds: ['G'], set: null, checkInWeeks: 3 })
+    expect(read('Log coaching for Deposit Account Services, and a focus on Q04, from tomorrow.')).toMatchObject({ teamIds: ['G'] })
+    expect(read('Log coaching for Retail Lending Operations and Mortgage Servicing from tomorrow.')).toMatchObject({ teamIds: ['A', 'C'] })
   })
 
   it('reads several options for one team and one date phrase, in the order named (B2)', () => {
-    expect(read('Log coaching and a recognition routine for Team C from tomorrow.')).toMatchObject({ types: ['Coaching', 'Recognition routine'], teamIds: ['C'] })
+    expect(read('Log coaching and a recognition routine for Mortgage Servicing from tomorrow.')).toMatchObject({ types: ['Coaching', 'Recognition routine'], teamIds: ['C'] })
     // Which team or date goes with which option is not read.
-    expect(read('Coaching for Team C and a recognition routine for Team G.')).toBeNull()
-    expect(read('Coaching for Team C from tomorrow and a recognition routine from November 2.')).toBeNull()
+    expect(read('Coaching for Mortgage Servicing and a recognition routine for Deposit Account Services.')).toBeNull()
+    expect(read('Coaching for Mortgage Servicing from tomorrow and a recognition routine from November 2.')).toBeNull()
   })
 
   it('reads a team set (F14), and says so of a set chosen by results', () => {
@@ -53,20 +53,20 @@ describe('readLogRequest', () => {
   it('never guesses: a word it does not read sends the sentence to the fill', () => {
     for (const text of [
       'Coaching for my team tomorrow.',
-      'Team G starts coaching after the holidays.',
-      'Team G starts peer shadowing tomorrow.',
-      'Coaching for Team G with Priya from tomorrow.',
-      'Team G starts coaching tomorrow, monthly check-ins.',
-      'Coaching for Team C or Team D from tomorrow.',
+      'Deposit Account Services starts coaching after the holidays.',
+      'Deposit Account Services starts peer shadowing tomorrow.',
+      'Coaching for Deposit Account Services with Priya from tomorrow.',
+      'Deposit Account Services starts coaching tomorrow, monthly check-ins.',
+      'Coaching for Mortgage Servicing or Card Fraud Detection from tomorrow.',
       'Coaching for Team QZ from tomorrow.',
-      'Should Team G start coaching tomorrow?',
-      'Coaching for Team G from tomorrow?',
+      'Should Deposit Account Services start coaching tomorrow?',
+      'Coaching for Deposit Account Services from tomorrow?',
       'Coaching for team c only, not team cc, from tomorrow.',
-      'Team G stops coaching tomorrow.',
+      'Deposit Account Services stops coaching tomorrow.',
       'Coaching for every team in Springfield from tomorrow.',
       // A lone lower-case "a" after "team" is the article, and "team Q&A" is no team.
       'Log for team a recognition routine from Monday.',
-      'Log coaching and a team Q&A for Team C from Monday.',
+      'Log coaching and a team Q&A for Mortgage Servicing from Monday.',
     ])
       expect(read(text), text).toBeNull()
   })
@@ -104,31 +104,31 @@ describe('readCheckIn (N1: a typed check-in only opens its row)', () => {
   const checkIn = (text: string) => readCheckIn(text, MENU)
 
   it('reads one team, one option and a check-in’s own words, every word read', () => {
-    expect(checkIn("Team G's recognition routine was done as planned this week")).toEqual({ teamId: 'G', type: 'Recognition routine' })
-    expect(checkIn('Record the check-in for Recognition routine on Team G')).toEqual({ teamId: 'G', type: 'Recognition routine' })
+    expect(checkIn("Deposit Account Services's recognition routine was done as planned this week")).toEqual({ teamId: 'G', type: 'Recognition routine' })
+    expect(checkIn('Record the check-in for Recognition routine on Deposit Account Services')).toEqual({ teamId: 'G', type: 'Recognition routine' })
     expect(checkIn('coaching on team cc was partly done today.')).toEqual({ teamId: 'CC', type: 'Coaching' })
-    expect(checkIn('Team C’s weekly one-on-ones: not done this week')).toEqual({ teamId: 'C', type: 'Weekly one-on-ones' })
+    expect(checkIn('Mortgage Servicing’s weekly one-on-ones: not done this week')).toEqual({ teamId: 'C', type: 'Weekly one-on-ones' })
     // Its own starter sentence (N3 a).
-    expect(checkIn(checkInStarter('Workload rebalancing', 'Team D'))).toEqual({ teamId: 'D', type: 'Workload rebalancing' })
+    expect(checkIn(checkInStarter('Workload rebalancing', 'Card Fraud Detection'))).toEqual({ teamId: 'D', type: 'Workload rebalancing' })
     // An option whose name holds a check-in's own words (menu names are free text) is read whole, starter and all.
     const pulse = [...MENU, 'Pulse check-in']
-    expect(readCheckIn(checkInStarter('Pulse check-in', 'Team G'), pulse)).toEqual({ teamId: 'G', type: 'Pulse check-in' })
-    expect(readCheckIn("Team G's pulse check-in was done as planned", pulse)).toEqual({ teamId: 'G', type: 'Pulse check-in' })
-    expect(readCheckIn('Team G pulse check-in this week', pulse)).toBeNull()
+    expect(readCheckIn(checkInStarter('Pulse check-in', 'Deposit Account Services'), pulse)).toEqual({ teamId: 'G', type: 'Pulse check-in' })
+    expect(readCheckIn("Deposit Account Services's pulse check-in was done as planned", pulse)).toEqual({ teamId: 'G', type: 'Pulse check-in' })
+    expect(readCheckIn('Deposit Account Services pulse check-in this week', pulse)).toBeNull()
   })
 
   it('never guesses: no check-in words, two answers, two teams or options, a question or any other word reads nothing', () => {
     for (const text of [
-      'Log coaching for Team G from next Monday.',
-      'Team G recognition routine was done as planned but coaching was not done',
-      'Team G recognition routine done as planned, not done',
-      'Team C and Team G recognition routine was done as planned',
-      'Was Team G recognition routine done as planned?',
-      'Team G recognition routine was done as planned by Priya',
-      'Log coaching for Team G, done as planned',
+      'Log coaching for Deposit Account Services from next Monday.',
+      'Deposit Account Services recognition routine was done as planned but coaching was not done',
+      'Deposit Account Services recognition routine done as planned, not done',
+      'Mortgage Servicing and Deposit Account Services recognition routine was done as planned',
+      'Was Deposit Account Services recognition routine done as planned?',
+      'Deposit Account Services recognition routine was done as planned by Priya',
+      'Log coaching for Deposit Account Services, done as planned',
       'Team OO coaching was done as planned',
       'the recognition routine was done as planned',
-      'Team G recognition routine this week',
+      'Deposit Account Services recognition routine this week',
     ])
       expect(checkIn(text), text).toBeNull()
   })
@@ -141,7 +141,7 @@ describe('readCheckIn (N1: a typed check-in only opens its row)', () => {
 
 describe('readCatchUp and placeRows (A3: a catch-up in one sentence, placed by code)', () => {
   const catchUp = (text: string) => readCatchUp(text, MENU)
-  // Team G's recognition routine on Monday, October 26, 2026: four check-ins overdue, one due today.
+  // Deposit Account Services's recognition routine on Monday, October 26, 2026: four check-ins overdue, one due today.
   const TODAY = '2026-10-26'
   const ROWS = ['2026-07-06', '2026-08-03', '2026-08-31', '2026-09-28', '2026-10-26'].map((dueDate, i) => ({ id: 1062 + i, dueDate }))
   const place = (text: string) => {
@@ -151,7 +151,7 @@ describe('readCatchUp and placeRows (A3: a catch-up in one sentence, placed by c
   }
 
   it('reads the team, the entry by its name or words of it, and one answer for each part', () => {
-    expect(catchUp("Team G's routine was done as planned the last two times, partly the time before")).toEqual({
+    expect(catchUp("Deposit Account Services's routine was done as planned the last two times, partly the time before")).toEqual({
       teamId: 'G',
       type: null,
       words: ['routine'],
@@ -160,58 +160,58 @@ describe('readCatchUp and placeRows (A3: a catch-up in one sentence, placed by c
         { answer: 'Partly done', at: [{ before: 1 }] },
       ],
     })
-    expect(catchUp('Team G’s recognition routine: September 28 partly done, the rest done as planned')).toMatchObject({ teamId: 'G', type: 'Recognition routine', words: [], parts: [{ answer: 'Partly done', at: [{ date: 'September 28' }] }, { answer: 'Done as planned', at: [{ rest: true }] }] })
+    expect(catchUp('Deposit Account Services’s recognition routine: September 28 partly done, the rest done as planned')).toMatchObject({ teamId: 'G', type: 'Recognition routine', words: [], parts: [{ answer: 'Partly done', at: [{ date: 'September 28' }] }, { answer: 'Done as planned', at: [{ rest: true }] }] })
     // Check-ins said before their answer, or an answer before its check-ins.
     expect(catchUp('For team g, July and August were not done')?.parts).toEqual([{ answer: 'Not done', at: [{ month: 6 }, { month: 7 }] }])
-    expect(catchUp('Done as planned for Team G’s routine: the last two')?.parts).toEqual([{ answer: 'Done as planned', at: [{ last: 2 }] }])
+    expect(catchUp('Done as planned for Deposit Account Services’s routine: the last two')?.parts).toEqual([{ answer: 'Done as planned', at: [{ last: 2 }] }])
     // A hedge is read as no answer.
-    expect(catchUp("Team G's routine was done as planned the last time, mostly the time before")?.parts[1]).toEqual({ answer: null, hedge: 'mostly', at: [{ before: 1 }] })
+    expect(catchUp("Deposit Account Services's routine was done as planned the last time, mostly the time before")?.parts[1]).toEqual({ answer: null, hedge: 'mostly', at: [{ before: 1 }] })
   })
 
-  it('keeps Team C apart from Team CC, in any letter case', () => {
-    expect(catchUp("Team CC's coaching was done as planned the last time")?.teamId).toBe('CC')
+  it('keeps Mortgage Servicing apart from Retirement Accounts, in any letter case', () => {
+    expect(catchUp("Retirement Accounts's coaching was done as planned the last time")?.teamId).toBe('CC')
     expect(catchUp("team c's one-on-ones were partly done the last two times")?.teamId).toBe('C')
-    expect(catchUp('Team C and Team CC were done as planned the last time')).toBeNull()
+    expect(catchUp('Mortgage Servicing and Retirement Accounts were done as planned the last time')).toBeNull()
   })
 
   it('never guesses: a question, two answers in one part, a word it cannot read or an answer with no check-ins reads nothing', () => {
     for (const text of [
-      "Was Team G's routine done as planned the last two times?",
-      "Team G's routine was done as planned and partly done the last time",
-      "Team G's results were done as planned the last two times",
-      'Team G did the recognition routine as planned every month except September',
-      "Team G's routine was done as planned",
-      "Team G's routine: the last two times",
+      "Was Deposit Account Services's routine done as planned the last two times?",
+      "Deposit Account Services's routine was done as planned and partly done the last time",
+      "Deposit Account Services's results were done as planned the last two times",
+      'Deposit Account Services did the recognition routine as planned every month except September',
+      "Deposit Account Services's routine was done as planned",
+      "Deposit Account Services's routine: the last two times",
       'The routine was done as planned the last two times',
-      "Team G's recognition routine was done as planned by Priya the last time",
+      "Deposit Account Services's recognition routine was done as planned by Priya the last time",
       // Check-ins with no answer after a part with its own: August may go with either answer.
-      'Team G did the routine as planned in July and August but partly in September',
-      'Team G did the routine as planned in July and August, partly in September',
+      'Deposit Account Services did the routine as planned in July and August but partly in September',
+      'Deposit Account Services did the routine as planned in July and August, partly in September',
     ])
       expect(catchUp(text), text).toBeNull()
   })
 
   it('places answers by count, "before", "the rest", a month and a date; blank rows get nothing', () => {
-    expect(place("Team G's routine was done as planned the last two times, partly the time before")).toEqual({ '2026-08-31': 'Done as planned', '2026-09-28': 'Done as planned', '2026-08-03': 'Partly done' })
-    expect(place('Team G’s recognition routine: September 28 partly done, the rest done as planned')).toEqual({ '2026-09-28': 'Partly done', '2026-07-06': 'Done as planned', '2026-08-03': 'Done as planned', '2026-08-31': 'Done as planned' })
-    expect(place('Team G’s routine was not done in August')).toEqual({ '2026-08-03': 'Not done', '2026-08-31': 'Not done' })
-    expect(place('Team G’s routine was done as planned the first time')).toEqual({ '2026-07-06': 'Done as planned' })
+    expect(place("Deposit Account Services's routine was done as planned the last two times, partly the time before")).toEqual({ '2026-08-31': 'Done as planned', '2026-09-28': 'Done as planned', '2026-08-03': 'Partly done' })
+    expect(place('Deposit Account Services’s recognition routine: September 28 partly done, the rest done as planned')).toEqual({ '2026-09-28': 'Partly done', '2026-07-06': 'Done as planned', '2026-08-03': 'Done as planned', '2026-08-31': 'Done as planned' })
+    expect(place('Deposit Account Services’s routine was not done in August')).toEqual({ '2026-08-03': 'Not done', '2026-08-31': 'Not done' })
+    expect(place('Deposit Account Services’s routine was done as planned the first time')).toEqual({ '2026-07-06': 'Done as planned' })
     // A check-in not yet overdue is answered only by its date: "all" and counts cover overdue ones.
-    expect(place("Team G's check-ins were all done as planned")).toEqual({ '2026-07-06': 'Done as planned', '2026-08-03': 'Done as planned', '2026-08-31': 'Done as planned', '2026-09-28': 'Done as planned' })
-    expect(place("Team G's routine was partly done today")).toEqual({ '2026-10-26': 'Partly done' })
+    expect(place("Deposit Account Services's check-ins were all done as planned")).toEqual({ '2026-07-06': 'Done as planned', '2026-08-03': 'Done as planned', '2026-08-31': 'Done as planned', '2026-09-28': 'Done as planned' })
+    expect(place("Deposit Account Services's routine was partly done today")).toEqual({ '2026-10-26': 'Partly done' })
     // A hedge's check-in stays blank.
-    expect(place("Team G's routine was done as planned the last time, mostly the time before")).toEqual({ '2026-09-28': 'Done as planned', '2026-08-31': null })
+    expect(place("Deposit Account Services's routine was done as planned the last time, mostly the time before")).toEqual({ '2026-09-28': 'Done as planned', '2026-08-31': null })
   })
 
   it('places nothing when a part names check-ins that are not there or gives one check-in two answers', () => {
     for (const text of [
-      "Team G's routine was done as planned the last five times",
-      "Team G's routine was done as planned in October",
-      "Team G's routine was done as planned on September 29",
-      "Team G's routine was done as planned the last time, not done the last time",
-      "Team G's routine was done as planned the time before",
-      "Team G's routine was all done as planned, all partly done",
-      "Team G's routine was not done the last 0 times",
+      "Deposit Account Services's routine was done as planned the last five times",
+      "Deposit Account Services's routine was done as planned in October",
+      "Deposit Account Services's routine was done as planned on September 29",
+      "Deposit Account Services's routine was done as planned the last time, not done the last time",
+      "Deposit Account Services's routine was done as planned the time before",
+      "Deposit Account Services's routine was all done as planned, all partly done",
+      "Deposit Account Services's routine was not done the last 0 times",
     ])
       expect(place(text), text).toBeNull()
   })
@@ -225,7 +225,7 @@ describe('readCatchUp and placeRows (A3: a catch-up in one sentence, placed by c
   })
 
   it('says its new sentences with no causal words', () => {
-    const sentences = [CATCH_UP_TEXT.placed(3, 'Recognition routine', 'Team G'), CATCH_UP_TEXT.unplaced, CATCH_UP_TEXT.hedge('mostly', ['August 31, 2026']), CATCH_UP_TEXT.which(['Coaching', 'Recognition routine'], 'Team G'), CATCH_UP_TEXT.same('Recognition routine', 'Team G'), CATCH_UP_TEXT.none('Team G'), PROPOSE_TEXT.checkIns]
+    const sentences = [CATCH_UP_TEXT.placed(3, 'Recognition routine', 'Deposit Account Services'), CATCH_UP_TEXT.unplaced, CATCH_UP_TEXT.hedge('mostly', ['August 31, 2026']), CATCH_UP_TEXT.which(['Coaching', 'Recognition routine'], 'Deposit Account Services'), CATCH_UP_TEXT.same('Recognition routine', 'Deposit Account Services'), CATCH_UP_TEXT.none('Deposit Account Services'), PROPOSE_TEXT.checkIns]
     for (const text of sentences) for (const phrase of BANNED_PHRASES) expect(text.toLowerCase(), text).not.toContain(phrase.toLowerCase())
     expect(CATCH_UP_TEXT.hedge('mostly', ['August 31, 2026'])).toBe('“Mostly” does not match one answer. For the check-in due August 31, 2026, choose Done as planned, Partly done or Not done.')
   })

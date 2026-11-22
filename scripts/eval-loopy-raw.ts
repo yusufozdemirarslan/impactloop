@@ -9,6 +9,7 @@ import { execSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { AzureLlm, LlmError, type LlmRequest, type LlmResponse } from '../server/agent/llm'
+import { teamName } from '../server/data/org'
 import { config, loadEnv } from '../server/env'
 import { dataPack, loadSheets } from './bench-data'
 import { passHatK, scoreBaseline, type LoopyQuestion } from './eval-loopy-score'
@@ -80,7 +81,7 @@ export const ANSWER_SCHEMA = obj({
   proposal: nullable(obj({ kind: { type: 'string', enum: ['check-in.record', 'categorize', 'menu.add', 'summary.request', 'correct', 'stop.undo', 'summary.wording', 'reminder.resend'] }, intervention_id: nullable({ type: 'string' }), team_ids: { type: 'array', items: { type: 'string' } }, values: { type: 'array', items: obj({ field: { type: 'string' }, value: { type: 'string' } }) } })),
 })
 
-const who = (q: LoopyQuestion) => (q.refs!.scope ? `The user is the manager of ${q.refs!.scope.map((t) => `Team ${t}`).join(' and ')}, and may see only those teams.` : 'The user is an HR business partner for all four sites (all 48 teams).')
+const who = (q: LoopyQuestion) => (q.refs!.scope ? `The user is the manager of ${q.refs!.scope.map(teamName).join(' and ')}, and may see only those teams.` : 'The user is an HR business partner for all four sites (all 48 teams).')
 
 const sheets = loadSheets()
 const rows = questions.map((q) => ({ q, samples: [] as { correct: boolean; reason: string; ms: number; rateLimited: number; rateWaitMs: number; model: string | null; failed: string | null; input: number; cached: number; output: number; costUsd: number; text: string; parsed: unknown }[] }))

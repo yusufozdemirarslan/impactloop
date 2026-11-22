@@ -77,7 +77,7 @@ test.describe('G6: one save for several teams, listed together', () => {
     await signIn(page, 'jordan')
     const model = countModelCalls(page)
     const meta = await get<MetaDto>(page, '/api/meta')
-    // Team C with two teams Sam does not manage (Sam manages C and G), and one more team saved on its own.
+    // Mortgage Servicing with two teams Sam does not manage (Sam manages C and G), and one more team saved on its own.
     const [a, b, d] = meta.teams.filter((t) => t.id !== 'C' && t.id !== 'G').sort(byName)
     const c = meta.teams.find((t) => t.id === 'C')!
     const option = meta.menu.find((m) => m.status === 'Active')!
@@ -124,7 +124,7 @@ test.describe('G6: one save for several teams, listed together', () => {
       }
       expect(model).toEqual([])
 
-      // Counts cover only the reader's scope: Sam sees Team C's entry alone, so it links to no other entry.
+      // Counts cover only the reader's scope: Sam sees Mortgage Servicing's entry alone, so it links to no other entry.
       const other = await browser.newContext({ baseURL })
       try {
         const sam = await other.newPage()

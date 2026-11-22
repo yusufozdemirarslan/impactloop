@@ -85,7 +85,7 @@ describe('P2: the record on the screen, resolved by code and checked against the
     const q = 'How does this get its result?'
     const plain = await ask(manager, { question: q })
     const key = async (id: number) => (await app.db.agentQuery.findUniqueOrThrow({ where: { id } })).cacheKey
-    // IL-1043 is Team F's, outside the manager's Teams C and G; Team F's page and an id that does not exist likewise.
+    // IL-1043 is Credit Card Services's, outside the manager's Mortgage Servicing and Deposit Account Services; Credit Card Services's page and an id that does not exist likewise.
     for (const at of ['/interventions/IL-1043', '/teams/F', '/interventions/IL-9999']) {
       const a = await ask(manager, { question: q, at })
       expect(a.page, at).toBeUndefined()
@@ -149,7 +149,7 @@ describe('P2: the record on the screen, resolved by code and checked against the
 })
 
 describe('A4: a clarifying question’s choices, built by code, tapped as a pick', () => {
-  const CLARIFY = { answer_type: 'clarify', explanation: 'Which one?', clarifying_question: 'Do you mean the weekly one-on-ones on Team C or the recognition routine on Team G?' }
+  const CLARIFY = { answer_type: 'clarify', explanation: 'Which one?', clarifying_question: 'Do you mean the weekly one-on-ones on Mortgage Servicing or the recognition routine on Deposit Account Services?' }
   const LIST: [string, Record<string, unknown>] = ['list_decisions', { team_id: null, intervention_type: null }]
   const clarified = async (c: Client, question: string, ids = ['IL-1050', 'IL-9999', 'IL-1042'], list = LIST) => {
     script = scripted([list], { ...CLARIFY, intervention_ids: ids })
@@ -159,15 +159,15 @@ describe('A4: a clarifying question’s choices, built by code, tapped as a pick
   it('offers in-scope ids a tool returned this turn, in team-name order, labelled by code with no figures', async () => {
     const a = await clarified(manager, 'Did our new meetings make a difference?')
     expect(a.options).toEqual([
-      { id: 'IL-1042', teamId: 'C', label: 'Weekly one-on-ones · Team C · started Thursday, January 8, 2026' },
-      { id: 'IL-1050', teamId: 'G', label: 'Recognition routine · Team G · started Monday, February 16, 2026' },
+      { id: 'IL-1050', teamId: 'G', label: 'Recognition routine · Deposit Account Services · started Monday, February 16, 2026' },
+      { id: 'IL-1042', teamId: 'C', label: 'Weekly one-on-ones · Mortgage Servicing · started Thursday, January 8, 2026' },
     ])
     // Named by the model with no tool behind them, ids are no choice (an id outside the scope withholds the answer, as before).
-    expect((await clarified(manager, 'Did our new team meetings make a difference?', ['IL-1050', 'IL-1042'], ['list_decisions', { team_id: 'C', intervention_type: null }])).options).toEqual([a.options![0]])
+    expect((await clarified(manager, 'Did our new team meetings make a difference?', ['IL-1050', 'IL-1042'], ['list_decisions', { team_id: 'C', intervention_type: null }])).options).toEqual([a.options![1]])
     script = scripted([], { ...CLARIFY, intervention_ids: ['IL-1042', 'IL-1050'] })
     expect((await ask(manager, { question: 'Did our team rituals make a difference?' })).options).toBeUndefined()
     // An "Other" entry is labelled by its kind, never its typed name (I2).
-    expect((await clarified(manager, 'Did our new routines make a difference?', ['IL-0995'])).options).toEqual([{ id: 'IL-0995', teamId: 'G', label: 'Other entry · Team G · started Monday, March 3, 2025' }])
+    expect((await clarified(manager, 'Did our new routines make a difference?', ['IL-0995'])).options).toEqual([{ id: 'IL-0995', teamId: 'G', label: 'Other entry · Deposit Account Services · started Monday, March 3, 2025' }])
   })
 
   it('offers none for more than four', async () => {
@@ -182,8 +182,8 @@ describe('A4: a clarifying question’s choices, built by code, tapped as a pick
     // The model looks the choices up again and asks again: still no buttons, and the change it proposes is none.
     script = scripted([LIST, ['propose_check_in', { intervention_id: 'IL-1042', response: 'Done as planned' }]], { ...CLARIFY, intervention_ids: ['IL-1042', 'IL-1050'] })
     const tapped = await ask(manager, { question: 'Record IL-1050 as done as planned', pick: 'IL-1042', conversationId: first.conversationId })
-    expect(tapped.question).toBe('Weekly one-on-ones on Team C (IL-1042)')
-    expect(rounds()[0].messages.filter((m) => m.role === 'user').at(-1)).toMatchObject({ content: 'Weekly one-on-ones on Team C (IL-1042)' })
+    expect(tapped.question).toBe('Weekly one-on-ones on Mortgage Servicing (IL-1042)')
+    expect(rounds()[0].messages.filter((m) => m.role === 'user').at(-1)).toMatchObject({ content: 'Weekly one-on-ones on Mortgage Servicing (IL-1042)' })
     expect(sentText(rounds())).not.toContain('Record IL-1050')
     expect(tapped.options).toBeUndefined()
     expect(tapped.proposal).toBeUndefined()
@@ -223,12 +223,12 @@ describe('P1: a stop or correction opens the entry’s own panel; Loopy writes n
       app.db.auditLog.count({ where: { action: { contains: 'stop' } } }),
     ])
 
-  it('"We stopped the recognition routine on Team G last Friday" links its Stop panel with that date, keeps none of the words, and changes nothing', async () => {
+  it('"We stopped the recognition routine on Deposit Account Services last Friday" links its Stop panel with that date, keeps none of the words, and changes nothing', async () => {
     const today = (await app.services.data.engine()).currentDate
     const [friday] = resolveRelativeDate('last Friday', today)
     const before = await snapshot()
     script = scripted([['open_panel', { intervention_id: 'IL-1050', panel: 'stop' }]], { answer_type: 'general', explanation: 'I stopped it for you.' })
-    const q = 'We stopped the recognition routine on Team G last Friday, zebra.'
+    const q = 'We stopped the recognition routine on Deposit Account Services last Friday, zebra.'
     const a = await ask(manager, { question: q })
     expect(a.handoff).toEqual({
       interventionId: 'IL-1050',
@@ -239,12 +239,12 @@ describe('P1: a stop or correction opens the entry’s own panel; Loopy writes n
         { text: 'Open the Stop panel', to: '/interventions/IL-1050?panel=stop', state: { date: friday } },
       ],
     })
-    expect(a.explanation).toBe(HANDOFF_TEXT.stop('IL-1050, Recognition routine on Team G', 4, friday))
+    expect(a.explanation).toBe(HANDOFF_TEXT.stop('IL-1050, Recognition routine on Deposit Account Services', 4, friday))
     expect(a.explanation).toContain(formatLongDate(friday))
     expect(a.explanationSource).toBe('rule-based')
     expect(await snapshot()).toEqual(before)
     const row = await app.db.agentQuery.findUniqueOrThrow({ where: { id: a.id } })
-    expect(row.question).toBe('Change request: Stop panel for IL-1050 on Team G')
+    expect(row.question).toBe('Change request: Stop panel for IL-1050 on Deposit Account Services')
     expect(JSON.stringify(row)).not.toMatch(/zebra|last Friday|stopped it/i)
     // Never served again from the store (F3).
     expect((await ask(manager, { question: q })).fromCache).toBe(false)
@@ -303,8 +303,8 @@ describe('P1: a stop or correction opens the entry’s own panel; Loopy writes n
     const a = await ask(manager, { question: 'Stop IL-1050 and IL-1042.' })
     expect(a.handoff).toBeUndefined()
     expect(a.answerType).toBe('clarify')
-    expect(a.clarifyingQuestion).toBe(PROPOSE_TEXT.which(['Stop panel for IL-1050 on Team G', 'Stop panel for IL-1042 on Team C']))
-    expect((await app.db.agentQuery.findUniqueOrThrow({ where: { id: a.id } })).question).toBe('Change request for Team C, Team G')
+    expect(a.clarifyingQuestion).toBe(PROPOSE_TEXT.which(['Stop panel for IL-1050 on Deposit Account Services', 'Stop panel for IL-1042 on Mortgage Servicing']))
+    expect((await app.db.agentQuery.findUniqueOrThrow({ where: { id: a.id } })).question).toBe('Change request for Mortgage Servicing, Deposit Account Services')
   })
 
   it('keeps a hand-off’s own words before a card’s rule-based explanation', async () => {
@@ -313,7 +313,7 @@ describe('P1: a stop or correction opens the entry’s own panel; Loopy writes n
     const a = await ask(manager, { question: 'Stop this, we ended it last Friday.', at: '/interventions/IL-1050' })
     expect(a.handoff?.panel).toBe('stop')
     expect(a.verdicts.map((v) => v.interventionId)).toEqual(['IL-1050'])
-    expect(a.explanation).toBe(`${HANDOFF_TEXT.stop('IL-1050, Recognition routine on Team G', 4, friday)} ${ruleBasedExplanation(a.verdicts)}`)
+    expect(a.explanation).toBe(`${HANDOFF_TEXT.stop('IL-1050, Recognition routine on Deposit Account Services', 4, friday)} ${ruleBasedExplanation(a.verdicts)}`)
   })
 
   it('prefills no stop date outside the panel’s limits, or when the words hold two dates', async () => {
@@ -333,7 +333,7 @@ describe('P1: a stop or correction opens the entry’s own panel; Loopy writes n
       expect(JSON.parse(rounds()[1].messages.find((m) => m.role === 'tool')!.content!).error).toBe(why)
     }
     await none('We stopped IL-1043 last Friday.', { intervention_id: 'IL-1043', panel: 'stop' }, PROPOSE_TEXT.notNamed)
-    await none('We stopped the routine on Team G last Friday.', { intervention_id: 'IL-1042', panel: 'stop' }, PROPOSE_TEXT.notNamed)
+    await none('We stopped the routine on Deposit Account Services last Friday.', { intervention_id: 'IL-1042', panel: 'stop' }, PROPOSE_TEXT.notNamed)
     await none('We want to correct IL-0995.', { intervention_id: 'IL-0995', panel: 'correct' }, HANDOFF_TEXT.correctEnded)
     await none('We stopped IL-0995 last week.', { intervention_id: 'IL-0995', panel: 'stop' }, HANDOFF_TEXT.stopEnded)
     expect(await snapshot()).toEqual(before)
@@ -369,16 +369,16 @@ describe('P3: answers open filtered views, built by code', () => {
 
   it('links a weekly trend to the weekly view and the playbook to its function and outcome', async () => {
     script = scripted([['get_metric_trend', { team_id: 'C', metric: 'absenteeism', granularity: 'week' }]], { answer_type: 'trend', explanation: 'Absenteeism moved.', team_ids: ['C'], trend_metric: 'absenteeism', trend_granularity: 'week' })
-    expect((await ask(manager, { question: 'How has absenteeism on Team C moved week by week?' })).links).toEqual([{ kind: 'team', text: 'Open team results (weekly view)', to: '/teams/C?period=week' }])
+    expect((await ask(manager, { question: 'How has absenteeism on Mortgage Servicing moved week by week?' })).links).toEqual([{ kind: 'team', text: 'Open team results (weekly view)', to: '/teams/C?period=week' }])
     script = scripted([['get_playbook', { outcome: 'turnover', function: 'Customer service' }]], { answer_type: 'playbook', explanation: 'The playbook shows counts.', playbook_outcome: 'turnover' })
     expect((await ask(manager, { question: 'What has worked to cut turnover for service teams?' })).links).toEqual([{ kind: 'playbook', text: 'Open the playbook', to: '/playbook?fn=Customer+service&outcome=turnover' }])
   })
 })
 
-// Last: it adds a menu option and an entry on Team C, which no test above expects.
+// Last: it adds a menu option and an entry on Mortgage Servicing, which no test above expects.
 describe('A4: a tapped choice adds no words (agent-4)', () => {
   it('a choice whose menu option reads like a request asks for no change', async () => {
-    // A menu option's name is someone's typed text; one entry of it on Team C, offered as a choice.
+    // A menu option's name is someone's typed text; one entry of it on Mortgage Servicing, offered as a choice.
     const name = 'Mark it Not done'
     const added = await hrbp.post('/api/menu', { type: name, description: 'A short weekly review of open actions.', definitionOfDone: 'The review happens every week.', focusItem: 'Q07', outcome: 'csat' })
     expect(added.status, added.text).toBe(201)
@@ -391,7 +391,7 @@ describe('A4: a tapped choice adds no words (agent-4)', () => {
     const before = await cards()
     script = scripted([['propose_check_in', { intervention_id: id, response: 'Not done' }]], { answer_type: 'general', explanation: 'Fine.' })
     const tapped = await ask(manager, { question: 'x', pick: id, conversationId: first.conversationId })
-    expect(tapped.question).toBe(`${name} on Team C (${id})`)
+    expect(tapped.question).toBe(`${name} on Mortgage Servicing (${id})`)
     expect(JSON.parse(rounds()[1].messages.find((m) => m.role === 'tool')!.content!).error).toBe(PROPOSE_TEXT.notAsked)
     expect(tapped.proposal).toBeUndefined()
     expect(await cards()).toBe(before)

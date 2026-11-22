@@ -58,8 +58,8 @@ const ENGINES: [string, Engine][] = [
 ]
 
 // A customer service Coaching cell with three intended outcomes: customer satisfaction (5 teams, as seeded),
-// turnover (Team VV as seeded plus four Workload rebalancing verdicts re-filed as categorized "Other" entries)
-// and productivity (Team P alone).
+// turnover (Credit Limit Services as seeded plus four Workload rebalancing verdicts re-filed as categorized "Other" entries)
+// and productivity (Premier Client Services alone).
 const mixed = recategorized({ 'IL-0926': 'Coaching', 'IL-0962': 'Coaching', 'IL-0991': 'Coaching', 'IL-0954': 'Coaching' })
 
 describe('FR-11 playbook cells by intervention type and function', () => {
@@ -106,14 +106,14 @@ describe('FR-11 playbook cells by intervention type and function', () => {
     const shown = playbook(base, 'all', []).filter((c) => !c.suppressed)
     expect(shown.some((c) => c.counts['No meaningful change'] > 0)).toBe(true)
     expect(shown.some((c) => c.counts.Decline > 0)).toBe(true)
-    // Team H's planted "no meaningful change" (IL-1044, work-schedule redesign) is one of its cell's verdicts.
+    // Small Business Banking's planted "no meaningful change" (IL-1044, work-schedule redesign) is one of its cell's verdicts.
     const h = verdictRecords(base).filter((r) => r.teamId === 'H')
     expect(h).toEqual([expect.objectContaining({ type: 'Work-schedule redesign', fn: 'Customer service', label: 'No meaningful change', tier: 3 })])
     expect(findCell(shown, 'Work-schedule redesign', 'Customer service').teams).toBe(teamsOf(inCell(verdictRecords(base), { type: 'Work-schedule redesign', function: 'Customer service' })))
   })
 
   it('counts teams, not interventions, toward the minimum of 4', () => {
-    // Card disputes Weekly one-on-ones: Teams XX and ZZ as seeded, plus Team XX again and Team N.
+    // Card disputes Weekly one-on-ones: Wire Fraud Investigations and Stolen Card Services as seeded, plus Wire Fraud Investigations again and Chargeback Operations.
     const threeTeams = recategorized({ 'IL-0916': 'Weekly one-on-ones', 'IL-0918': 'Weekly one-on-ones' })
     const recs = inCell(verdictRecords(threeTeams), { type: 'Weekly one-on-ones', function: 'Card disputes and fraud' })
     expect([recs.length, teamsOf(recs)]).toEqual([4, 3])
@@ -254,7 +254,7 @@ describe('FR-01 and PRD Section 8: only categorized entries from the original da
     const uncategorized = [...base.interventions.values()].filter((iv) => iv.type === 'Other' && !iv.playbookCategory)
     expect(uncategorized.filter((iv) => base.assess(iv.id).state === 'verdict').length).toBeGreaterThan(0)
 
-    // IL-1016 (Team CC, "Other: No-meeting Wednesdays", aimed at productivity): No meaningful change, Tier 3.
+    // IL-1016 (Retirement Accounts, "Other: No-meeting Wednesdays", aimed at productivity): No meaningful change, Tier 3.
     const cc = base.assess('IL-1016')
     expect([cc.state, cc.label, cc.tier]).toEqual(['verdict', 'No meaningful change', 3])
     const before = findCell(playbook(base, 'all', []), 'Recognition routine', 'Customer service')
@@ -267,7 +267,7 @@ describe('FR-01 and PRD Section 8: only categorized entries from the original da
   })
 
   it('leaves out interventions logged during use, even once they reach a verdict', () => {
-    // Team B logs a recognition routine during use (current date October 26, 2026) that started September 28, 2026;
+    // Auto Loan Servicing logs a recognition routine during use (current date October 26, 2026) that started September 28, 2026;
     // after two more quarters, with check-ins done, it has a verdict of its own.
     const quarters = ['2026Q4', '2027Q1']
     const logged = (loggedDuringUse: boolean): RawData => {

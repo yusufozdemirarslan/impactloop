@@ -66,7 +66,7 @@ describe('stored text reaches the model only in marked fields (I2)', () => {
     await app.db.libraryEntry.create({ data: { id: 'planted-1', category: 'method', title, body: 'Recognition huddles planted body', source: 'Test', sortOrder: 999 } })
     const { agent } = await turn(
       hrbp,
-      'How is Team C going?',
+      'How is Mortgage Servicing going?',
       [
         ['list_teams', {}],
         ['list_decisions', { team_id: 'C', intervention_type: null }],
@@ -75,7 +75,7 @@ describe('stored text reaches the model only in marked fields (I2)', () => {
         ['get_leadership_summary', { quarter: null }],
         ['search_library', { query: 'recognition huddles' }],
       ],
-      { answer_type: 'general', explanation: 'Here is where Team C stands.' },
+      { answer_type: 'general', explanation: 'Here is where Mortgage Servicing stands.' },
     )
     const results = toolContents(agent)
     expect(JSON.stringify(results)).toContain(PLANTED)
@@ -94,8 +94,8 @@ describe('stored text reaches the model only in marked fields (I2)', () => {
   })
 
   it('an earlier answer comes back marked, as a corrected explanation would', async () => {
-    const said = 'Here is where Team C stands today.'
-    const first = await turn(hrbp, 'How is Team C doing lately?', [], { answer_type: 'general', explanation: said })
+    const said = 'Here is where Mortgage Servicing stands today.'
+    const first = await turn(hrbp, 'How is Mortgage Servicing doing lately?', [], { answer_type: 'general', explanation: said })
     const { agent } = await turn(hrbp, 'And what next?', [], { answer_type: 'general', explanation: 'Keep going.' }, first.json.conversationId)
     const earlier = agent.messages.filter((m) => m.role === 'assistant').map((m) => JSON.parse(m.content!))
     expect(earlier[0].stored_text).toContain(said)
@@ -150,16 +150,16 @@ describe('a digit in a stored name is no figure (I2)', () => {
 
   it('an answer may quote the name in its explanation and its restatement', async () => {
     const id = await planted('360 feedback', '2026-10-08')
-    const said = '360 Feedback on Team C has no result yet. Next step: continue.'
-    const { json } = await asked(id, said, 'You asked about 360 feedback on Team C.')
+    const said = '360 Feedback on Mortgage Servicing has no result yet. Next step: continue.'
+    const { json } = await asked(id, said, 'You asked about 360 feedback on Mortgage Servicing.')
     expect(json.checkStatus).toBe('passed')
     expect(json.explanation).toBe(said)
-    expect(json.restatement).toBe('You asked about 360 feedback on Team C.')
+    expect(json.restatement).toBe('You asked about 360 feedback on Mortgage Servicing.')
   })
 
   it('the same number stated beside the quoted name is still a figure', async () => {
     const id = await planted('Plan 4417 huddles', '2026-10-09')
-    const { json } = await asked(id, 'Plan 4417 huddles on Team C fell 4417 points. Next step: continue.', 'You asked about 4417 points on Team C.')
+    const { json } = await asked(id, 'Plan 4417 huddles on Mortgage Servicing fell 4417 points. Next step: continue.', 'You asked about 4417 points on Mortgage Servicing.')
     expect(json.checkStatus).not.toBe('passed')
     expect(json.explanation).not.toContain('4417')
     expect(json.restatement).toBe('')
@@ -167,10 +167,10 @@ describe('a digit in a stored name is no figure (I2)', () => {
 
   it('a reviewer’s correction may quote the name too', async () => {
     const id = await planted('720 review', '2026-10-10')
-    const { json } = await asked(id, '720 review on Team C has no result yet. Next step: continue.', 'You asked about Team C.')
+    const { json } = await asked(id, '720 review on Mortgage Servicing has no result yet. Next step: continue.', 'You asked about Mortgage Servicing.')
     const item = await app.db.reviewItem.create({ data: { queryId: json.id, reason: 'Flagged', dueBy: '2026-10-29' } })
     const reviewer = await app.as(EMAIL.reviewer)
-    const r = await reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation: 'The 720 review on Team C has no result yet. Next step: continue.' })
+    const r = await reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation: 'The 720 review on Mortgage Servicing has no result yet. Next step: continue.' })
     expect(r.status, r.text).toBe(200)
   })
 })
@@ -178,7 +178,7 @@ describe('a digit in a stored name is no figure (I2)', () => {
 describe('suggested questions never repeat an Other name (I2)', () => {
   it('skips an Other entry, whatever state it is in', async () => {
     const before: string[] = (await managerD.get('/api/ask/suggestions')).json.suggestions
-    expect(before.some((q) => /on Team D\b/.test(q))).toBe(true)
+    expect(before.some((q) => /on Card Fraud Detection\b/.test(q))).toBe(true)
     // Every entry on the manager's team becomes an Other entry with a planted name, the worst case for the question's text.
     await app.db.intervention.updateMany({ where: { teamId: 'D' }, data: { type: 'Other', otherName: PLANTED } })
     await app.services.data.bump(app.db as never)

@@ -9,7 +9,7 @@ import { allowed, expect, signIn, test } from './fixtures'
 import { draftSummary, serveDraftSummary, storeAnswer } from './helpers'
 
 /** A question with a stored answer (the parity fixture), so an answer shows without asking the model. */
-const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?'
 
 /** The accessible name of the first button in `scope` whose name starts with "Edit ", which names its row or entry. */
 async function firstEdit(page: Page, scope: string) {
@@ -32,7 +32,7 @@ const openAnswer = (id: number, question: string) => ({
     answerType: 'verdict',
     checkStatus: 'passed',
     checkNotes: [],
-    explanation: 'Coaching on Team S coincided with no meaningful change.',
+    explanation: 'Coaching on Consumer Lending coincided with no meaningful change.',
     restatement: null,
     verdicts: [],
     flagReason: 'Checking what a short correction says.',
@@ -239,7 +239,7 @@ test('the library editor saves on Enter, says when nothing changed, and explains
 })
 
 test('a short correction is explained under the text, and Enter in the note sends the review (UX-06)', async ({ page }) => {
-  const question = 'Did coaching help Team S?'
+  const question = 'Did coaching help Consumer Lending?'
   await page.route('**/api/review', (route) => route.fulfill({ json: { items: [openAnswer(9101, question)] } }))
   const reviews: unknown[] = []
   await page.route('**/api/review/*', (route) => {
@@ -258,10 +258,10 @@ test('a short correction is explained under the text, and Enter in the note send
   await expect(text).toHaveAttribute('aria-invalid', 'true')
   await expect(text).toHaveAccessibleDescription('Write the corrected explanation in at least 10 characters.')
   expect(reviews).toEqual([])
-  await text.fill('Coaching on Team S coincided with a meaningful improvement.')
+  await text.fill('Coaching on Consumer Lending coincided with a meaningful improvement.')
   await item.getByLabel(/^Note to the asker/).press('Enter')
   await expect(page.getByRole('status').filter({ hasText: 'Corrected. The asker has a notice.' })).toBeVisible()
-  expect(reviews).toEqual([{ action: 'correct', explanation: 'Coaching on Team S coincided with a meaningful improvement.' }])
+  expect(reviews).toEqual([{ action: 'correct', explanation: 'Coaching on Consumer Lending coincided with a meaningful improvement.' }])
 })
 
 test('a short withdrawal reason is explained under it, and Enter withdraws the entry (UX-06)', async ({ page }) => {
@@ -391,17 +391,17 @@ test('a duplicate the server refuses on Log links to the entry it duplicates, an
   await page.route('**/api/interventions', (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
     posts.push(route.request().postDataJSON())
-    return route.fulfill({ status: 409, json: { error: 'Team G already has this intervention starting October 26, 2026 (IL-0995). Open it to correct it instead.', code: 'DUPLICATE', interventionId: 'IL-0995' } })
+    return route.fulfill({ status: 409, json: { error: 'Deposit Account Services already has this intervention starting October 26, 2026 (IL-0995). Open it to correct it instead.', code: 'DUPLICATE', interventionId: 'IL-0995' } })
   })
   await page.goto('/log')
   await page.getByRole('radio', { name: /^Recognition routine/ }).check()
-  await page.getByRole('searchbox', { name: 'Find a team' }).fill('Team G')
-  await page.getByRole('group', { name: /^Teams/ }).getByRole('button', { name: 'Team G', exact: true }).click()
+  await page.getByRole('searchbox', { name: 'Find a team' }).fill('Deposit Account Services')
+  await page.getByRole('group', { name: /^Teams/ }).getByRole('button', { name: 'Deposit Account Services', exact: true }).click()
   await page.getByRole('button', { name: 'Save intervention' }).click()
   // Save was busy, so focus fell to the page: the message takes it, and its link to the entry is next.
   const refused = page.getByRole('alert')
   await expect(refused).toBeFocused()
-  await expect(refused).toContainText('Team G already has this intervention starting October 26, 2026 (IL-0995).')
+  await expect(refused).toContainText('Deposit Account Services already has this intervention starting October 26, 2026 (IL-0995).')
   const open = refused.getByRole('link', { name: 'Open IL-0995' })
   await expect(open).toHaveAttribute('href', '/interventions/IL-0995')
   await page.keyboard.press('Tab')
@@ -426,8 +426,8 @@ test('an option retired since Log opened is named and no longer offered, and the
   })
   await page.goto('/log')
   await page.getByRole('radio', { name: /^Coaching/ }).check()
-  await page.getByRole('searchbox', { name: 'Find a team' }).fill('Team H')
-  const team = page.getByRole('group', { name: /^Teams/ }).getByRole('button', { name: 'Team H', exact: true })
+  await page.getByRole('searchbox', { name: 'Find a team' }).fill('Small Business Banking')
+  const team = page.getByRole('group', { name: /^Teams/ }).getByRole('button', { name: 'Small Business Banking', exact: true })
   await team.click()
   await page.getByRole('button', { name: 'Save intervention' }).click()
   const refused = page.getByRole('alert')
@@ -514,7 +514,7 @@ test('a wording save the check refuses focuses the first part it marked, which r
   await page.goto('/summary')
   await page.getByRole('button', { name: 'Edit wording' }).click()
   const results = page.getByLabel('Results wording')
-  await results.fill('Weekly one-on-ones on Team C coincided with lower turnover.')
+  await results.fill('Weekly one-on-ones on Mortgage Servicing coincided with lower turnover.')
   await page.getByRole('button', { name: 'Save wording' }).click()
   await expect(results).toBeFocused()
   await expect(results).toHaveAttribute('aria-invalid', 'true')

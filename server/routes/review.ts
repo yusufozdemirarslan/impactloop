@@ -9,6 +9,7 @@ import { currentAnswer, directionNotes, rechecked } from '../agent/history'
 import { actionReview, cardOutcomes, noteAction } from '../agent/pending'
 import { startedCounts, summaryForModel } from '../agent/tools'
 import { playbookTypes } from '../analysis/reports'
+import { teamName } from '../data/org'
 import type { Services } from '../services'
 import { userOf } from '../services'
 import { onAppDate } from '../services/clock'
@@ -98,7 +99,7 @@ export function reviewRoutes(s: Services) {
             flagReason: i.query.feedback.find((f) => f.flagReason)?.flagReason ?? null,
             proposal: answer.proposal ? { title: answer.proposal.preview.title as string, status: card?.status ?? 'expired' } : null,
             // P2: "this" in the question is the record on the asker's screen.
-            viewing: answer.page ? (answer.page.kind === 'intervention' ? answer.page.id : `Team ${answer.page.id}`) : null,
+            viewing: answer.page ? (answer.page.kind === 'intervention' ? answer.page.id : teamName(answer.page.id)) : null,
             model: i.query.model,
             retracted: i.query.retracted,
           },

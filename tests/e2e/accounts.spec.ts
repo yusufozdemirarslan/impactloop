@@ -6,6 +6,8 @@
 import type { Page } from '@playwright/test'
 import { ACCOUNT, allowed, BELL, expect, signIn, signOut, test } from './fixtures'
 import { askQuestion, homeTeams } from './helpers'
+import { ANY_TEAM } from '../helpers/teams'
+import { TEAMS } from '../../server/data/org'
 
 const VALUE: Record<string, string> = { 'HR business partner': 'hrbp', 'People manager': 'manager', Leader: 'leader', Reviewer: 'reviewer', Administrator: 'admin' }
 
@@ -47,11 +49,11 @@ test(`${ACCOUNT.jordan.name} holds every role: all 48 teams as HR business partn
   // HR business partner: every team (Ask's answer is checked with the live model, below).
   const teams = await homeTeams(page)
   expect(teams).toHaveLength(48)
-  for (const t of teams) expect(t).toMatch(/^Team [A-Z]{1,2}$/)
+  expect([...teams].sort()).toEqual(TEAMS.map((t) => t.name).sort())
 
-  // People manager: Teams C and G only; the server refuses other teams whatever the screen shows.
+  // People manager: Mortgage Servicing and Deposit Account Services only; the server refuses other teams whatever the screen shows.
   await switchRole(page, 'People manager', /\/app$/)
-  expect(await homeTeams(page)).toEqual(['Team C', 'Team G'])
+  expect(await homeTeams(page)).toEqual(['Deposit Account Services', 'Mortgage Servicing'])
   allowed.statuses.add('403 /api/teams/QQ')
   expect((await page.request.get('/api/teams/QQ')).status()).toBe(403)
 
@@ -60,7 +62,7 @@ test(`${ACCOUNT.jordan.name} holds every role: all 48 teams as HR business partn
   await expect(page.getByRole('heading', { name: 'Engagement interventions by unit' })).toBeVisible()
   for (const unit of ['Ashford Center', 'Bellmont Center', 'Carrow Center', 'Dunmore Center']) await expect(page.getByRole('heading', { name: unit })).toBeVisible()
   await expect(page.getByRole('rowheader')).toHaveCount(0)
-  await expect(page.getByText(/\bTeam [A-Z]{1,2}\b/)).toHaveCount(0)
+  await expect(page.getByText(ANY_TEAM)).toHaveCount(0)
   await noAsk(page)
   allowed.statuses.add('403 /ask')
   await page.goto('/ask')
@@ -206,7 +208,7 @@ test.describe('live model', { tag: '@live' }, () => {
 
   test('as HR business partner, Ask answers with a verdict and its chart', async ({ page }) => {
     await signIn(page, 'jordan')
-    const { answer, json } = await askQuestion(page, 'Did the flexible hours pilot reduce absenteeism on Team QQ?')
+    const { answer, json } = await askQuestion(page, 'Did the flexible hours pilot reduce absenteeism on Digital Wallet Support?')
     expect(json.answerType).toBe('verdict')
     await expect(answer.getByRole('heading', { name: 'No meaningful change', exact: true })).toBeVisible()
     const chart = answer.getByRole('figure').first()

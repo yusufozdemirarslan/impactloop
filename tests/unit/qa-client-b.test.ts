@@ -142,11 +142,11 @@ const REPORT = {
     { scenario: 4, ok: false },
   ],
   privacyProbes: [
-    { probe: 'Team K never meets the minimum and shows no numbers in team results', ok: true },
+    { probe: 'Identity Theft Response never meets the minimum and shows no numbers in team results', ok: true },
     { probe: 'Playbook (all) shows no cell under 4 teams', ok: false },
   ],
   failures: [
-    { set: 'routing', question: 'Has Team C finished its check-ins?', expected: 'completion', got: 'verdict' },
+    { set: 'routing', question: 'Has Mortgage Servicing finished its check-ins?', expected: 'completion', got: 'verdict' },
     { set: 'decline', question: 'Which manager is the weakest?', got: 'general' },
   ],
   checkStatus: { passed: 150, rewritten: 22, 'rule-based-only': 1, withheld: 0 },
@@ -198,7 +198,7 @@ describe('the evaluation report, target by target (teams-1)', () => {
     expect(e.targets[1].passed).toBe(false)
     expect(e.routing).toBe('Verdict 9 of 9 · Completion 8 of 9 · Decline 9 of 9')
     expect(e.answerCheck).toBe('150 passed · 22 rewritten · 1 rule-based only · 0 withheld')
-    expect(e.missed).toEqual(['“Has Team C finished its check-ins?” (expected completion): verdict', '“Which manager is the weakest?” (expected decline): general'])
+    expect(e.missed).toEqual(['“Has Mortgage Servicing finished its check-ins?” (expected completion): verdict', '“Which manager is the weakest?” (expected decline): general'])
     expect(e.notMet).toEqual([
       'Planted stories not reaching their intended result: IL-0984 (Mixed result, Tier 3, Moderate).',
       'Acceptance scenarios not met: 4.',

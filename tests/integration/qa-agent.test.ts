@@ -16,7 +16,7 @@ const llm = new FakeLlm((req, n) => script(req, n))
 let app: Awaited<ReturnType<typeof startApp>>
 /** Jordan, the demo account, as the HR business partner of all four sites. */
 let hrbp: Client
-/** The manager of Teams C and G. */
+/** The manager of Mortgage Servicing and Deposit Account Services. */
 let manager: Client
 let reviewer: Client
 let managerId = 0
@@ -182,11 +182,11 @@ describe('loopy-2: a leadership summary counts every intervention started by its
 // ---------------------------------------------------------------- loopy-3
 
 describe('loopy-3: no yes or no to whether an intervention worked (PRD Section 2, FR-07)', () => {
-  const right = 'Team C’s voluntary turnover fell 54.7 pp more than at 7 similar teams, which coincided with the weekly one-on-ones. Next step: Expand to similar teams, or continue.'
+  const right = 'Mortgage Servicing’s voluntary turnover fell 54.7 pp more than at 7 similar teams, which coincided with the weekly one-on-ones. Next step: Expand to similar teams, or continue.'
 
   it('rewrites a verdict explanation that opens with "Yes."', async () => {
     script = scripted({ tools: [['compute_impact', IL1042]], answer: { answer_type: 'verdict', explanation: `Yes. ${right}`, intervention_ids: ['IL-1042'], team_ids: ['C'] }, rewrite: right })
-    const { json, calls } = await ask(manager, 'Did adding weekly one-on-ones reduce turnover on Team C?')
+    const { json, calls } = await ask(manager, 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?')
     expect(json).toMatchObject({ checkStatus: 'rewritten', explanation: right, explanationSource: 'ai' })
     expect(answersYesOrNo(json.explanation)).toBe(false)
     expect(JSON.parse((await storedQuery(json.id)).checkNotes!)).toEqual([YES_OR_NO])
@@ -199,7 +199,7 @@ describe('loopy-3: no yes or no to whether an intervention worked (PRD Section 2
 
   it('reopens rule-based, sends to review once, and never serves again a stored verdict explanation that opens with "Yes."', async () => {
     script = scripted({ tools: [['compute_impact', IL1042]], answer: { answer_type: 'verdict', explanation: right, intervention_ids: ['IL-1042'], team_ids: ['C'] } })
-    const q = 'Have the weekly one-on-ones on Team C made a difference to turnover?'
+    const q = 'Have the weekly one-on-ones on Mortgage Servicing made a difference to turnover?'
     const first = await ask(manager, q)
     expect(first.json).toMatchObject({ checkStatus: 'passed', explanation: right, explanationSource: 'ai' })
     // As an answer stored before the check read a yes or a no.
@@ -225,13 +225,13 @@ describe('loopy-3: no yes or no to whether an intervention worked (PRD Section 2
 // ---------------------------------------------------------------- govern-5 and govern-6
 
 describe('govern-5 and govern-6: reviewer modes in their own words, and once they have ended (FR-24)', () => {
-  const verdict = () => scripted({ tools: [['compute_impact', IL1042]], answer: { answer_type: 'verdict', explanation: 'Team C’s voluntary turnover fell 54.7 pp. Next step: Continue.', intervention_ids: ['IL-1042'], team_ids: ['C'] } })
+  const verdict = () => scripted({ tools: [['compute_impact', IL1042]], answer: { answer_type: 'verdict', explanation: 'Mortgage Servicing’s voluntary turnover fell 54.7 pp. Next step: Continue.', intervention_ids: ['IL-1042'], team_ids: ['C'] } })
 
   it('names the mode in force in a new answer’s result, in the model’s facts and in its instructions', async () => {
     script = verdict()
     await modes({ limitToDescriptions: true })
     try {
-      const { json, calls } = await ask(hrbp, 'Did the one-on-ones on Team C coincide with lower turnover?')
+      const { json, calls } = await ask(hrbp, 'Did the one-on-ones on Mortgage Servicing coincide with lower turnover?')
       const a = json.verdicts[0].assessment
       expect(a).toMatchObject({ ...LIMITED, tier: 1 })
       expect(a.label).toBeUndefined()
@@ -244,7 +244,7 @@ describe('govern-5 and govern-6: reviewer modes in their own words, and once the
     }
     await modes({ pauseVerdicts: true })
     try {
-      const { json, calls } = await ask(hrbp, 'Did the one-on-ones on Team C coincide with lower turnover?')
+      const { json, calls } = await ask(hrbp, 'Did the one-on-ones on Mortgage Servicing coincide with lower turnover?')
       expect(json.verdicts[0].assessment).toMatchObject({ stateLabel: 'Verdicts paused by reviewers', nextStep: 'Continue; reviewers have paused verdicts' })
       expect(toolResults(calls)[0].result.assessments[0]).toMatchObject({ result: 'Verdicts paused by reviewers', next_step: 'Continue; reviewers have paused verdicts' })
       expect(JSON.stringify(toolResults(calls))).not.toMatch(/limited answers/)
@@ -257,7 +257,7 @@ describe('govern-5 and govern-6: reviewer modes in their own words, and once the
 
   it('says a mode was on when an answer was given, once the mode is off, and gives a fresh answer when asked again', async () => {
     script = verdict()
-    const q = 'Has Team C’s turnover moved since the weekly one-on-ones started?'
+    const q = 'Has Mortgage Servicing’s turnover moved since the weekly one-on-ones started?'
     let limited: any
     await modes({ limitToDescriptions: true })
     try {
@@ -298,7 +298,7 @@ describe('govern-5 and govern-6: reviewer modes in their own words, and once the
     let paused: any
     await modes({ pauseVerdicts: true })
     try {
-      paused = (await ask(hrbp, 'Did turnover on Team C fall after the weekly one-on-ones began?')).json
+      paused = (await ask(hrbp, 'Did turnover on Mortgage Servicing fall after the weekly one-on-ones began?')).json
       // The pause gives a verdict no note: only its card says verdicts are paused.
       expect(paused).toMatchObject({ answerType: 'verdict', checkStatus: 'passed', notes: [] })
       expect(paused.verdicts[0].assessment).toMatchObject({ stateLabel: 'Verdicts paused by reviewers', nextStep: 'Continue; reviewers have paused verdicts', tier: 1 })
@@ -319,7 +319,7 @@ describe('govern-5 and govern-6: reviewer modes in their own words, and once the
 // ---------------------------------------------------------------- log-1
 
 describe('log-1: the logging fill keeps what it read when the interval is one the form does not offer (FR-02, D48, D85)', () => {
-  const description = 'Team C will start coaching sessions on December 1 to lift customer satisfaction, with check-ins every 10 weeks.'
+  const description = 'Mortgage Servicing will start coaching sessions on December 1 to lift customer satisfaction, with check-ins every 10 weeks.'
   const FILLED = { type: 'Coaching', other_name: null, team_ids: ['C'], start_date: '2026-12-01', focus_item: 'Q06', intended_outcome: 'csat', owner: null, check_in_weeks: 4 }
   const filling = (content: string): Script => (req, n) => (req.jsonSchema?.name === 'log_form' ? reply([], content) : defaultScript(req, n))
   const lastFill = async () => JSON.parse((await app.db.auditLog.findFirstOrThrow({ where: { action: 'ai form fill', userId: managerId }, orderBy: { id: 'desc' } })).detail!)

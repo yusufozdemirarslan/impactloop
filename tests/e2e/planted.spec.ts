@@ -1,5 +1,5 @@
 // Planted ground-truth decisions (data/ground_truth.json) reach their verdicts and caveats, on the
-// intervention screen and through Ask: positive (Team C), negative (D), no effect (F) and the one
+// intervention screen and through Ask: positive (Mortgage Servicing), negative (D), no effect (F) and the one
 // confounded by the company-wide scheduling change (H). The Ask half asks the live model, so it runs in the full check
 // only (@live).
 import { BANNED_PHRASES } from '../../shared/domain'
@@ -7,10 +7,10 @@ import { expect, signIn, test } from './fixtures'
 import { askQuestion } from './helpers'
 
 const PLANTED = [
-  { id: 'IL-1042', story: 'positive', as: 'jordan', question: 'Did adding weekly one-on-ones reduce turnover on Team C?', verdict: 'Meaningful improvement', confidence: 'Moderate', caveat: null },
-  { id: 'IL-0984', story: 'negative', as: 'jordan', question: 'Did workload rebalancing on Team D work?', verdict: 'Decline', confidence: 'Moderate', caveat: null },
-  { id: 'IL-1043', story: 'no effect', as: 'jordan', question: 'Is the recognition routine on Team F working?', verdict: 'No meaningful change', confidence: 'Moderate', caveat: null },
-  { id: 'IL-1044', story: 'confounded', as: 'jordan', question: 'Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?', verdict: 'No meaningful change', confidence: 'Moderate', caveat: 'Change matched similar teams.' },
+  { id: 'IL-1042', story: 'positive', as: 'jordan', question: 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?', verdict: 'Meaningful improvement', confidence: 'Moderate', caveat: null },
+  { id: 'IL-0984', story: 'negative', as: 'jordan', question: 'Did workload rebalancing on Card Fraud Detection work?', verdict: 'Decline', confidence: 'Moderate', caveat: null },
+  { id: 'IL-1043', story: 'no effect', as: 'jordan', question: 'Is the recognition routine on Credit Card Services working?', verdict: 'No meaningful change', confidence: 'Moderate', caveat: null },
+  { id: 'IL-1044', story: 'confounded', as: 'jordan', question: 'Absenteeism fell on Small Business Banking after the work-schedule redesign. Did the redesign do that?', verdict: 'No meaningful change', confidence: 'Moderate', caveat: 'Change matched similar teams.' },
 ] as const
 
 const expected = (p: (typeof PLANTED)[number]) => `${p.verdict}, Tier 3, ${p.confidence}${p.caveat ? `, "${p.caveat}"` : ''}`

@@ -159,7 +159,7 @@ beforeAll(async () => {
   ids.checkIn = (await app.db.checkIn.findFirst({ where: { interventionId: 'IL-1042', recordedDate: null }, orderBy: { number: 'asc' } }))!.id
   ids.menu = (await app.db.menuOption.findFirst({ orderBy: { id: 'asc' } }))!.id
   ids.user = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.managerD } })).id
-  const answer = await as.hrbp.post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Team C?' })
+  const answer = await as.hrbp.post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Mortgage Servicing?' })
   expect(answer.status).toBe(200)
   ids.answer = answer.json.id
   ids.conversation = answer.json.conversationId
@@ -346,14 +346,14 @@ describe('Section 4 screens: every page path is guarded on the server', () => {
   })
 
   it('loads a link from another site once more from the page itself, so the session cookie (SameSite=Strict) goes with it (J2)', async () => {
-    const p = `/ask?mode=log&q=${encodeURIComponent('Log weekly one-on-ones for Team G from November 2, 2026.')}`
+    const p = `/ask?mode=log&q=${encodeURIComponent('Log weekly one-on-ones for Deposit Account Services from November 2, 2026.')}`
     const crossSite = { 'sec-fetch-site': 'cross-site' }
     const r = await app.client().req('GET', p, undefined, crossSite)
     expect(r.status).toBe(200)
     expect(r.headers.get('cache-control')).toBe('no-store')
     expect(r.text).toContain('<meta http-equiv="refresh" content="0">')
     // The page names no address and keeps none of the link's words.
-    expect(r.text).not.toMatch(/Team G|one-on-ones|url=/i)
+    expect(r.text).not.toMatch(/Deposit Account Services|one-on-ones|url=/i)
     // That reload comes from the page itself: without a session it is sent to sign in, as any other visit.
     for (const site of ['same-origin', 'none']) {
       const again = await app.client().req('GET', p, undefined, { 'sec-fetch-site': site })

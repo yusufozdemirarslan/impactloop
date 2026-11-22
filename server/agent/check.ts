@@ -1,20 +1,22 @@
 // Automated answer check (FR-21): fixed checks on every AI-written explanation, plus helpers
 // to collect the numbers and teams an answer may mention.
 import { monthOf } from '../../shared/dates'
-import { causalPhrasesIn, ITEM_IDS, ITEM_META, VERDICT_LABELS, measureMeta } from '../../shared/domain'
+import { causalPhrasesIn, ITEM_IDS, ITEM_META, VERDICT_LABELS, measureMeta, namesAsIds } from '../../shared/domain'
 import { formatChange } from '../../shared/format'
-import { TEAMS } from '../data/org'
+import { teamName, TEAMS } from '../data/org'
 
 export const KNOWN_TEAMS = new Set(TEAMS.map((t) => t.id))
+/** Text with every team's name written as "Team <id>", its length kept (namesAsIds, D201). */
+export const withTeamIds = (text: string) => namesAsIds(text, TEAMS)
 
 /** One list of teams in text ("Team C", "Teams C, F, and AA", "teams AA and C"), with where it ends. */
 const TEAM_LIST = /\b[Tt]eams?\s+([A-Z]{1,2}(?:(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or|&)\s+)[A-Z]{1,2})*)\b/g
 const teamIdsIn = (list: string) => list.split(/[^A-Z]+/).filter((t) => KNOWN_TEAMS.has(t))
 
-/** Team ids named in text: "Team C", "Teams C, F, and AA", "teams AA and C". */
+/** Team ids named in text: a team's name, "Team C", "Teams C, F, and AA", "teams AA and C". */
 export function teamsNamed(text: string) {
   const out: string[] = []
-  for (const m of text.matchAll(TEAM_LIST)) out.push(...teamIdsIn(m[1]))
+  for (const m of withTeamIds(text).matchAll(TEAM_LIST)) out.push(...teamIdsIn(m[1]))
   return [...new Set(out)]
 }
 
@@ -26,7 +28,8 @@ export const SAID_LIST = new RegExp(`\\b[Tt]eams?\\s+(${SAID_ID}(?:(?:\\s*,\\s*(
 /** Team ids an asker's own words name in any letter case ("team c", "Teams cc and D"), Team C still apart from Team CC (F4's gate). */
 export function teamsSaid(text: string) {
   const out: string[] = []
-  for (const m of text.matchAll(SAID_LIST)) out.push(...teamIdsIn(m[1].toUpperCase()))
+  // A possessive ("Mortgage Servicing's", "Team G's") names the team.
+  for (const m of withTeamIds(text).replace(/\b(teams?\s+[a-z]{1,2})['’]s\b/gi, '$1').matchAll(SAID_LIST)) out.push(...teamIdsIn(m[1].toUpperCase()))
   return [...new Set(out)]
 }
 
@@ -371,7 +374,8 @@ export function directionProblems(text: string, verdicts: VerdictFacts[]): strin
     const own = verdicts.filter((v) => !teams.length || teams.includes(v.teamId))
     return (own.length ? own : verdicts).flatMap((v) => v.lines.filter((l) => l.measure === measure))
   }
-  for (const sentence of text.split(/(?<=[.!?;])\s+/)) {
+  // Team names read as "Team <id>" everywhere below.
+  for (const sentence of withTeamIds(text).split(/(?<=[.!?;])\s+/)) {
     if (NO_RESULT_SENTENCE.test(sentence)) continue
     const named = teamsNamed(sentence).filter((t) => verdicts.some((v) => v.teamId === t))
     const mentions = measureMentions(sentence)
@@ -445,7 +449,7 @@ export function directionProblems(text: string, verdicts: VerdictFacts[]): strin
         const labels = verdicts.filter((v) => v.teamId === team).map((v) => v.label).filter((x): x is string => !!x)
         if (!labels.length) continue
         const fits = (l: string) => l === 'Mixed result' || l === (claim === 'better' ? 'Meaningful improvement' : 'Decline') || (l === 'No meaningful change' && HEDGE.test(sentence))
-        if (!labels.some(fits)) problems.push(`Says Team ${team} ${found.word}, but its result is ${labels.join(' or ')}.`)
+        if (!labels.some(fits)) problems.push(`Says ${teamName(team)} ${found.word}, but its result is ${labels.join(' or ')}.`)
       }
     })
   }
@@ -600,7 +604,7 @@ export function checkExplanation(text: string, allowedNumbers: number[], allowed
 }
 
 /** The privacy problem of a team named outside an answer's scope. */
-export const outsideScope = (team: string) => `Mentions Team ${team}, which is outside this answer's scope.`
+export const outsideScope = (team: string) => `Mentions ${teamName(team)}, which is outside this answer's scope.`
 
 /** Problems that make the answer unsafe to show at all (withheld rather than rewritten). */
-export const isPrivacyProblem = (p: string) => p.startsWith('Mentions Team')
+export const isPrivacyProblem = (p: string) => p.endsWith("which is outside this answer's scope.")

@@ -5,7 +5,7 @@ import { ChevronRight } from 'lucide-react'
 import type { AdminDataDto, AdminUsersDto, LoadCheck, Role } from '../types'
 import { LOAD_CHECKS, ROLE_LABELS } from '../types'
 import { api, ApiError, useApi } from '../lib/api'
-import { andList, formatDate, plural, quarterLabel, shortDay } from '../lib/format'
+import { formatDate, plural, quarterLabel, shortDay } from '../lib/format'
 import { useUnsavedChanges } from '../lib/unsaved'
 import { useAuth } from '../components/layout/AuthContext'
 import { Button, Card, CardHeader, Chip, Container, cx, PageHeader, RAIL_GRID, ScrollRegion, useFocusHandoff } from '../components/ui/primitives'
@@ -42,15 +42,6 @@ const namesOnOneLine = (names: string[], tail = ''): ReactNode =>
       </span>
     </Fragment>
   ))
-/** "Team C" or "Teams C and G", with the word kept on the first id's line. */
-const teamIds = (ids: string[]): ReactNode => (
-  <>
-    <span className="whitespace-nowrap">
-      {ids.length === 1 ? 'Team' : 'Teams'} {ids[0]}
-    </span>
-    {andList(ids).slice(ids[0].length)}
-  </>
-)
 
 export default function AdminPage() {
   const data = useApi<AdminDataDto>('/admin/data')
@@ -127,21 +118,22 @@ function Accounts({ u, reload }: { u: AdminUsersDto; reload: () => void }) {
 
   // The same scope wording each user sees for their own account.
   const linkedTo = (x: Account): ReactNode => {
+    // In the account's own order, as its scope label says them (server/scope.ts).
+    const teamNames = (ids: string[]) => namesOnOneLine(ids.flatMap((id) => u.teams.find((t) => t.id === id)?.name ?? []))
     if (x.role === 'hrbp') {
       const names = u.units.filter((n) => x.unitIds.includes(n.id)).map((n) => n.name)
       const teams = u.teams.filter((t) => x.unitIds.includes(t.unitId)).length
       return names.length ? (
         <>
           {namesOnOneLine(names, ` · ${plural(teams, 'team')}`)}
-          {x.allRoles && x.teamIds.length > 0 && <>; as manager, {teamIds(x.teamIds)}</>}
+          {x.allRoles && x.teamIds.length > 0 && <>; as manager, {teamNames(x.teamIds)}</>}
         </>
       ) : (
         <span className="text-caution">No units linked</span>
       )
     }
     if (x.role === 'manager') {
-      const ids = u.teams.filter((t) => x.teamIds.includes(t.id)).map((t) => t.id)
-      return ids.length ? teamIds(ids) : <span className="text-caution">No teams linked</span>
+      return u.teams.some((t) => x.teamIds.includes(t.id)) ? teamNames(x.teamIds) : <span className="text-caution">No teams linked</span>
     }
     if (x.role === 'leader') return 'Steering committee · all units, unit level only'
     if (x.role === 'reviewer') return 'People analytics · all units'
@@ -277,7 +269,7 @@ function SitesAndTeams({ u }: { u: AdminUsersDto }) {
                 {teams.length ? (
                   <details className="group">
                     <Summary count={plural(teams.length, 'team')}>{n.name}</Summary>
-                    {/* Each team name stays on one line ("Team G" never splits); lines break after a comma. */}
+                    {/* Each team name stays on one line; lines break after a comma. */}
                     <p className="pb-4 pl-12 pr-6 text-sm leading-relaxed text-ink-soft">
                       {teams.map((t, i) => (
                         <Fragment key={t}>

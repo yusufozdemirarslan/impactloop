@@ -203,7 +203,7 @@ describe('FR-16 bundle check before "Add next quarter"', () => {
   })
 
   it('rejects a weekly row from an earlier quarter (quarter order)', async () => {
-    // Team CC has no week of January 27, 2025 in the original data, so nothing else would stop this row.
+    // Retirement Accounts has no week of January 27, 2025 in the original data, so nothing else would stop this row.
     const dir = bundle({ weeks: (rows) => rows.push({ ...rows.find((r) => r.team_id === 'CC')!, week_start: '2025-01-27', quarter_id: '2025Q1' }) })
     expect((await failed(dir)).map((r) => r.check)).toEqual(['Quarter order'])
   })

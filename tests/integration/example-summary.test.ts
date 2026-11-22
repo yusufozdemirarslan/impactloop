@@ -13,6 +13,7 @@ import { resetData } from '../../server/services/quarters'
 import { seedExampleSummary } from '../../server/services/seed'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 import { FakeLlm } from '../helpers/fake-llm'
+import { ANY_TEAM } from '../helpers/teams'
 
 let app: Awaited<ReturnType<typeof startApp>>
 let hrbp: Client
@@ -61,7 +62,7 @@ describe('R-08 example leadership summary', () => {
     expect(list).toHaveLength(1)
     const facts = list[0].facts
     expect(normalized(facts)).toEqual(normalized(JSON.parse(readFileSync('data/ground_truth.json', 'utf8')).acceptance_scenario_5_summary.facts))
-    expect(JSON.stringify(facts)).not.toMatch(/Team [A-Z]{1,2}\b/)
+    expect(JSON.stringify(facts)).not.toMatch(ANY_TEAM)
   })
 
   it('uses the rule-based template wording, which passes the FR-12 recheck and claims no causation', async () => {
@@ -71,7 +72,7 @@ describe('R-08 example leadership summary', () => {
     expect(wording).toEqual(templateWording(facts))
     expect(await checkWording(app.services, wording, facts)).toEqual([])
     const text = Object.values(wording).join(' ')
-    expect(text).not.toMatch(/Team [A-Z]{1,2}\b/)
+    expect(text).not.toMatch(ANY_TEAM)
     expect(text).not.toMatch(/\b(caused|proved|because of|due to|led to|drove|resulted in)\b/i)
     expect(text).toMatch(/coincided with/)
   })
@@ -82,7 +83,7 @@ describe('R-08 example leadership summary', () => {
     expect(r.text).toContain('Synthetic data')
     expect(r.text).toContain(SYNTHETIC_NOTICE)
     expect(r.text).toContain(`Approved ${formatDate(CURRENT_DATE)} by Jordan Ellery`)
-    expect(r.text).not.toMatch(/Team [A-Z]{1,2}\b/)
+    expect(r.text).not.toMatch(ANY_TEAM)
   })
 
   it('comes back after an administrator resets the data outside tests, and not in tests', { timeout: 120_000 }, async () => {

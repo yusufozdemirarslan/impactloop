@@ -14,7 +14,7 @@ import { andList, formatChange } from '../../shared/format'
 import { COUNT_LABEL, summaryVersion } from '../../shared/summaries'
 import { requireRole, type AuthUser } from '../auth'
 import { readSummaryFacts, storeSummaryFacts, summaryFacts, type SummaryFacts } from '../analysis/reports'
-import { inWords, overstates, teamsNamed, withoutDays } from '../agent/check'
+import { inWords, overstates, teamsNamed, withoutDays, withTeamIds } from '../agent/check'
 import { PAUSED_SUMMARY_NOTE } from '../agent/history'
 import { aiDeadline, withAiDeadline } from '../agent/llm'
 import { STORED_TEXT_RULE } from '../agent/prompt'
@@ -52,6 +52,7 @@ const TEAM_IDS = new Set(TEAMS.map((t) => t.id))
  */
 export function summaryTeamsNamed(text: string) {
   const id = (t: string) => TEAM_IDS.has(t.toUpperCase()) && (t.length === 2 || t === t.toUpperCase())
+  text = withTeamIds(text)
   const out = new Set(teamsNamed(text))
   for (const m of text.matchAll(/\bteams?[\s-]+([a-z]{1,2}(?:(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or|&)\s+)[a-z]{1,2})*)\b/gi))
     for (const t of m[1].split(/[^A-Za-z]+/)) if (t && id(t)) out.add(t.toUpperCase())

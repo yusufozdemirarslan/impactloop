@@ -51,7 +51,7 @@ afterAll(async () => {
 describe('the AI request deadline on the AI routes', () => {
   it('ends the Log form’s AI fill at the deadline, saying the AI is unavailable', { timeout: 30_000 }, async () => {
     aiCalls = 0
-    const { value: r, ms } = await timed(() => hrbp.post('/api/interventions/parse', { description: 'Weekly coaching sessions for Team C, starting next Monday.' }))
+    const { value: r, ms } = await timed(() => hrbp.post('/api/interventions/parse', { description: 'Weekly coaching sessions for Mortgage Servicing, starting next Monday.' }))
     expect(r.status).toBe(503)
     expect(r.json).toEqual({ error: FILL_PAUSED.down, code: 'AI_UNAVAILABLE' })
     // One call, which ran until the deadline: no retry and no fallback model after it.

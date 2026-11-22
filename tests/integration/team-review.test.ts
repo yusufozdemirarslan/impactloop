@@ -80,7 +80,7 @@ describe('a team review brief (E1)', () => {
     const detail = await ok<InterventionDetailDto>(c.manager, '/api/interventions/IL-1042')
     const a = detail.intervention.assessment
     const { due } = await ok<CheckInsDto>(c.manager, '/api/check-ins')
-    expect(brief).toMatchObject({ team: { id: 'C', name: 'Team C', suppressed: false }, reviewQuestions: REVIEW_QUESTIONS, answerInLoopy: true, gallupNotice: detail.discussion!.notice, notes: [], link: '/interventions?team=C&view=review' })
+    expect(brief).toMatchObject({ team: { id: 'C', name: 'Mortgage Servicing', suppressed: false }, reviewQuestions: REVIEW_QUESTIONS, answerInLoopy: true, gallupNotice: detail.discussion!.notice, notes: [], link: '/interventions?team=C&view=review' })
     expect(brief.completion).toEqual([{ interventionId: 'IL-1042', typeLabel: 'Weekly one-on-ones', completion: a.completion, nextDue: detail.intervention.nextDue, due: due.filter((r) => r.intervention.id === 'IL-1042'), link: '/check-ins?intervention=IL-1042' }])
     const [r] = brief.results
     expect(brief.results).toHaveLength(1)
@@ -101,8 +101,8 @@ describe('a team review brief (E1)', () => {
 
   it('shows a team below the privacy minimum by states and dates only, and says so', async () => {
     const brief = await ok<TeamBriefDto>(c.hrbp, '/api/ask/team-brief/K')
-    expect(brief.team).toEqual({ id: 'K', name: 'Team K', suppressed: true })
-    expect(brief.notes).toEqual([BRIEF_TEXT.privacy('Team K')])
+    expect(brief.team).toEqual({ id: 'K', name: 'Identity Theft Response', suppressed: true })
+    expect(brief.notes).toEqual([BRIEF_TEXT.privacy('Identity Theft Response')])
     expect(brief.results.length).toBeGreaterThan(0)
     for (const r of brief.results) {
       expect(r, r.interventionId).toMatchObject({ stateLabel: 'Not reportable', label: null, tier: 1, confidence: null, earliestVerdictDate: null })
@@ -142,7 +142,7 @@ describe('the team review scene in Loopy (P6)', () => {
     expect([refused.status, refused.json]).toEqual([403, { error: 'This team is outside your scope.' }])
     for (const k of ['reviewer', 'admin'] as const) expect((await scene(c[k], 'C')).status, k).toBe(403)
     const k = (await scene(c.hrbp, 'K')).json as TeamBriefDto
-    expect(k.notes).toEqual([BRIEF_TEXT.privacy('Team K')])
+    expect(k.notes).toEqual([BRIEF_TEXT.privacy('Identity Theft Response')])
     for (const r of k.results) expect(r, r.interventionId).toMatchObject({ label: null, tier: 1, confidence: null, earliestVerdictDate: null })
   })
 })
@@ -159,7 +159,7 @@ describe('the Log preview’s evidence calendar (E3)', () => {
     expect((await preview({ startDate: '2026-11-02', focusItem: 'Q04' })).calendar).toEqual([PLAN_TEXT.cutoff('Q1 2027', 'March 1, 2027')])
   })
 
-  it('names a baseline quarter still to arrive, and refuses no date it may still give (Team GG in January)', async () => {
+  it('names a baseline quarter still to arrive, and refuses no date it may still give (Merchant Services in January)', async () => {
     const p = await preview({ startDate: '2027-01-18', focusItem: 'Q04', teamIds: ['GG'] })
     expect(p).toMatchObject({ earliestVerdictDate: null, reason: null, calendar: [PLAN_TEXT.pending('Q4 2026', 'January 1, 2027'), PLAN_TEXT.cutoff('Q1 2027', 'March 1, 2027')] })
     expect(p.teams).toEqual([expect.objectContaining({ teamId: 'GG', earliestVerdictDate: null, reason: null })])
@@ -224,7 +224,7 @@ describe('categorizing a waiting "Other" entry from one card (G3)', () => {
     expect(made.status, JSON.stringify(made.json)).toBe(201)
     const action = made.json.action as PendingActionDto
     expect(action.preview).toEqual({
-      title: 'Other entry on Team G',
+      title: 'Other entry on Deposit Account Services',
       question: 'Categorize as Recognition routine?',
       form: '/menu?entry=IL-0995',
       rows: [
@@ -248,7 +248,7 @@ describe('categorizing a waiting "Other" entry from one card (G3)', () => {
     expect(again.json.error).toBe('The category of this entry changed meanwhile. Reload the page to see it as it is now.')
     const undone = await c.hrbp.post(`/api/ask/actions/${action.id}/undo`)
     expect(undone.status, JSON.stringify(undone.json)).toBe(200)
-    expect(undone.json.message).toBe('Undone: Weekly team huddle on Team G is no longer categorized as Recognition routine. It is waiting to be categorized again.')
+    expect(undone.json.message).toBe('Undone: Weekly team huddle on Deposit Account Services is no longer categorized as Recognition routine. It is waiting to be categorized again.')
     expect(await category('IL-0995')).toBeNull()
   })
 
@@ -308,7 +308,7 @@ describe('earlier results kept at a quarter add (E4)', () => {
     const now = (await ok<InterventionDetailDto>(c.manager, '/api/interventions/IL-1042')).intervention.assessment
     const was = before.intervention.assessment
     const moved = b.moved.find((m) => m.interventionId === 'IL-1042')!
-    expect(moved).toMatchObject({ typeLabel: 'Weekly one-on-ones', teamId: 'C', teamName: 'Team C' })
+    expect(moved).toMatchObject({ typeLabel: 'Weekly one-on-ones', teamId: 'C', teamName: 'Mortgage Servicing' })
     // Its fourth after quarter arrived with Q4 2026 (the card's example).
     expect(moved.changes).toContain(MOVED_TEXT.final)
     if (was.confidence !== now.confidence) expect(moved.changes).toContain(MOVED_TEXT.confidence(was.confidence!, now.confidence!))

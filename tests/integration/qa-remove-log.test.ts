@@ -25,7 +25,7 @@ const wrapDb = (db: Db) =>
   }) as unknown as Db
 
 let app: Awaited<ReturnType<typeof startApp>>
-/** The demo account (HR business partner of every site), a manager of Teams C and G, and an HR business partner of Carrow and Dunmore. */
+/** The demo account (HR business partner of every site), a manager of Mortgage Servicing and Deposit Account Services, and an HR business partner of Carrow and Dunmore. */
 let hrbp: Client
 let manager: Client
 let hrbp2: Client
@@ -59,13 +59,13 @@ describe('removing a log the day it was logged', () => {
     const rev = await revision()
     const r = await remove(manager, [id])
     expect(r.status, r.text).toBe(200)
-    expect(r.json).toEqual({ removed: [id], message: `Removed: ${id} (Coaching, Team C). It no longer counts, and a record of the removal is kept.` })
+    expect(r.json).toEqual({ removed: [id], message: `Removed: ${id} (Coaching, Mortgage Servicing). It no longer counts, and a record of the removal is kept.` })
     expect(await removedDate(id)).toBe(TODAY)
     expect(await app.db.checkIn.count({ where: { interventionId: id } })).toBe(0)
     expect(await app.db.interventionChange.findMany({ where: { interventionId: id }, select: { kind: true, field: true, oldValue: true, newValue: true } })).toEqual([{ kind: 'remove', field: 'removedDate', oldValue: null, newValue: TODAY }])
     expect(await app.db.notification.count({ where: { link: `/interventions/${id}` } })).toBe(0)
     const notice = await app.db.notification.findFirstOrThrow({ where: { userId: me.id, kind: 'logged' }, orderBy: { id: 'desc' } })
-    expect(notice).toMatchObject({ text: 'Coaching, logged for Team C on October 26, 2026, was removed.', link: null })
+    expect(notice).toMatchObject({ text: 'Coaching, logged for Mortgage Servicing on October 26, 2026, was removed.', link: null })
     expect((await hrbp.get('/api/notifications')).json.notifications.map((n: { text: string }) => n.text)).toContain(notice.text)
     expect(await revision()).toBe(rev + 1)
     expect(await app.db.auditLog.count({ where: { action: 'remove intervention', target: id } })).toBe(1)
@@ -91,7 +91,7 @@ describe('removing a log the day it was logged', () => {
     expect((await admin.get('/api/admin/data')).json.counts.interventions).toBe(count)
     // A stale logged notice for it, had one been kept, would not show either.
     const me = await jordan()
-    await app.db.notification.create({ data: { userId: me.id, kind: 'logged', text: 'Coaching was logged for Team C.', link: `/interventions/${id}` } })
+    await app.db.notification.create({ data: { userId: me.id, kind: 'logged', text: 'Coaching was logged for Mortgage Servicing.', link: `/interventions/${id}` } })
     expect((await hrbp.get('/api/notifications')).json.notifications.map((n: { link: string | null }) => n.link)).not.toContain(`/interventions/${id}`)
     // The same plan again is a new entry, never the removed one's duplicate, and takes a new id.
     const entry = await app.db.intervention.findUniqueOrThrow({ where: { id } })

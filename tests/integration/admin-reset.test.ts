@@ -130,7 +130,7 @@ describe('POST /api/admin/reset', () => {
       expect((await reviewer.post('/api/playbook/withdrawals', { type: 'Coaching', function: 'Customer service', reason: 'Checking an outlier.' })).status).toBe(201)
       expect((await reviewer.patch('/api/reviewer-modes', { limitToDescriptions: true, pauseVerdicts: true, pauseActions: true })).status).toBe(200)
       const { id: userId } = await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.hrbp } })
-      const turn = { userId, conversationId: randomUUID(), question: 'How is Team C?', answerType: 'general', answer: '{}', model: 'fake-model', toolsCalled: '[]', latencyMs: 1, checkStatus: 'passed' }
+      const turn = { userId, conversationId: randomUUID(), question: 'How is Mortgage Servicing?', answerType: 'general', answer: '{}', model: 'fake-model', toolsCalled: '[]', latencyMs: 1, checkStatus: 'passed' }
       const { id: queryId } = await app.db.agentQuery.create({ data: { ...turn, cacheKey: 'reset-open' } })
       // A conversation its asker deleted (D171) is kept for reviewers until now; a reset removes it too.
       await app.db.agentQuery.create({ data: { ...turn, cacheKey: 'reset-deleted', deletedAt: new Date() } })

@@ -42,10 +42,10 @@ describe('D35 one account that holds every role', () => {
   })
 
   it('gets each role’s data and limits from the server', async () => {
-    // Manager: Teams C and G only, and Ask about them.
+    // Manager: Mortgage Servicing and Deposit Account Services only, and Ask about them.
     await switchTo(jordan, 'manager')
-    expect(await teamIds(jordan)).toEqual(['C', 'G'])
-    expect((await jordan.get('/api/dashboard')).json.rows.map((r: { team: { id: string } }) => r.team.id)).toEqual(['C', 'G'])
+    expect(await teamIds(jordan)).toEqual(['G', 'C'])
+    expect((await jordan.get('/api/dashboard')).json.rows.map((r: { team: { id: string } }) => r.team.id)).toEqual(['G', 'C'])
     expect((await jordan.get('/api/teams/QQ')).status).toBe(403)
     expect((await jordan.get('/api/menu')).status).toBe(403)
 
@@ -53,14 +53,14 @@ describe('D35 one account that holds every role', () => {
     await switchTo(jordan, 'leader')
     expect((await jordan.get('/api/dashboard')).json).toMatchObject({ kind: 'units' })
     expect((await jordan.get('/api/teams')).status).toBe(403)
-    expect((await jordan.post('/api/ask', { question: 'Did coaching on Team C work?' })).status).toBe(403)
+    expect((await jordan.post('/api/ask', { question: 'Did coaching on Mortgage Servicing work?' })).status).toBe(403)
     expect((await jordan.get('/api/summaries')).status).toBe(200)
 
     // Reviewer: the review queue, risk register and data guide; no Ask and no administration.
     await switchTo(jordan, 'reviewer')
     for (const p of ['/api/review', '/api/risks', '/api/data-guide']) expect((await jordan.get(p)).status, p).toBe(200)
     expect((await jordan.get('/api/admin/data')).status).toBe(403)
-    expect((await jordan.post('/api/ask', { question: 'Did coaching on Team C work?' })).status).toBe(403)
+    expect((await jordan.post('/api/ask', { question: 'Did coaching on Mortgage Servicing work?' })).status).toBe(403)
 
     // Administrator: data loads and the accounts list, and no results.
     await switchTo(jordan, 'admin')
@@ -120,7 +120,7 @@ describe('D35 one account that holds every role', () => {
 
   it('shows each notice only in the roles it is for, so a flag waits for the Reviewer role (R-16)', async () => {
     await switchTo(jordan, 'hrbp')
-    const asked = await jordan.post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Team C?' })
+    const asked = await jordan.post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Mortgage Servicing?' })
     expect(asked.status).toBe(200)
     expect((await jordan.post(`/api/answers/${asked.json.id}/flag`, { reason: 'Checking who hears about flags.' })).status).toBe(200)
     const flags = async () => (await jordan.get('/api/notifications')).json.notifications.filter((n: { kind: string }) => n.kind === 'flag')
@@ -134,7 +134,7 @@ describe('D35 one account that holds every role', () => {
     const shown = await flags()
     expect(shown).toHaveLength(1)
     expect(shown[0]).toMatchObject({ link: '/review', readAt: null })
-    expect(shown[0].text).toContain('Did weekly one-on-ones reduce turnover on Team C?')
+    expect(shown[0].text).toContain('Did weekly one-on-ones reduce turnover on Mortgage Servicing?')
     // Opening the bell as Reviewer marks it read.
     expect((await jordan.post('/api/notifications/read')).status).toBe(204)
     expect((await flags())[0].readAt).not.toBeNull()
@@ -143,7 +143,7 @@ describe('D35 one account that holds every role', () => {
 
   it('lists a reviewer’s outcome only in a role that may reopen the answer it quotes (R-16)', async () => {
     await switchTo(jordan, 'hrbp')
-    const question = 'Did workload rebalancing on Team D work?'
+    const question = 'Did workload rebalancing on Card Fraud Detection work?'
     const asked = await jordan.post('/api/ask', { question })
     expect(asked.status).toBe(200)
     expect((await jordan.post(`/api/answers/${asked.json.id}/flag`, { reason: 'Checking where the outcome shows.' })).status).toBe(200)
@@ -151,7 +151,7 @@ describe('D35 one account that holds every role', () => {
     const item = (await jordan.get('/api/review')).json.items.find((i: { query: { id: number } }) => i.query.id === asked.json.id)
     expect((await jordan.post(`/api/review/${item.id}`, { action: 'confirm', note: 'Checked against the data guide.' })).status).toBe(200)
     const outcomes = async () => (await jordan.get('/api/notifications')).json.notifications.filter((n: { kind: string; text: string }) => n.kind === 'review' && n.text.includes(question))
-    // As manager of Teams C and G, Team D is out of scope: Ask hides the conversation, and the bell hides its outcome.
+    // As manager of Mortgage Servicing and Deposit Account Services, Card Fraud Detection is out of scope: Ask hides the conversation, and the bell hides its outcome.
     await switchTo(jordan, 'manager')
     expect(await outcomes()).toEqual([])
     await switchTo(jordan, 'hrbp')
@@ -168,8 +168,8 @@ describe('D35 one account that holds every role', () => {
   it('fills the bell with the newest notices the role may see, past newer ones it may not (R-16)', async () => {
     const userId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.hrbp } })).id
     const at = Date.now() + 60_000
-    // One notice about Team C (IL-1042), then 30 newer ones about a team outside the manager's Teams C and G.
-    const seen = await app.db.notification.create({ data: { userId, kind: 'logged', text: 'Bell window test: Team C', link: '/interventions/IL-1042', createdAt: new Date(at) } })
+    // One notice about Mortgage Servicing (IL-1042), then 30 newer ones about a team outside the manager's Mortgage Servicing and Deposit Account Services.
+    const seen = await app.db.notification.create({ data: { userId, kind: 'logged', text: 'Bell window test: Mortgage Servicing', link: '/interventions/IL-1042', createdAt: new Date(at) } })
     await app.db.notification.createMany({ data: Array.from({ length: 30 }, (_, i) => ({ userId, kind: 'logged', text: `Bell window test: another team ${i}`, link: '/interventions/IL-0970', createdAt: new Date(at + (i + 1) * 1000) })) })
     try {
       await switchTo(jordan, 'manager')
@@ -187,7 +187,7 @@ describe('D35 one account that holds every role', () => {
     const samId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.manager } })).id
     // A withheld answer to a question naming a team outside Sam's (FR-21): Ask leaves the turn out, but its outcome is Sam's to read.
     const q = await app.db.agentQuery.create({
-      data: { userId: samId, conversationId: '00000000-0000-4000-8000-0000000000aa', question: 'How did the flexible hours pilot on Team QQ go?', answerType: 'verdict', answer: JSON.stringify({ answerType: 'verdict', restatement: 'You asked about a pilot.', explanation: null, verdicts: [], notes: ['Withheld for review.'] }), toolsCalled: '[]', latencyMs: 1, cacheKey: 'one-role-outcome-test', checkStatus: 'withheld' },
+      data: { userId: samId, conversationId: '00000000-0000-4000-8000-0000000000aa', question: 'How did the flexible hours pilot on Digital Wallet Support go?', answerType: 'verdict', answer: JSON.stringify({ answerType: 'verdict', restatement: 'You asked about a pilot.', explanation: null, verdicts: [], notes: ['Withheld for review.'] }), toolsCalled: '[]', latencyMs: 1, cacheKey: 'one-role-outcome-test', checkStatus: 'withheld' },
     })
     await app.db.notification.create({ data: { userId: samId, kind: 'review', text: `A reviewer confirmed it: "${q.question}"`, link: `/ask?c=${q.conversationId}&turn=${q.id}` } })
     const outcomes = (await sam.get('/api/notifications')).json.notifications.filter((n: { kind: string; link: string }) => n.kind === 'review' && n.link.endsWith(`&turn=${q.id}`))
@@ -200,7 +200,7 @@ describe('D35 one account that holds every role', () => {
     expect(r.status).toBe(201)
     const link = `/interventions/${r.json.created[0].id}`
     const listed = async () => (await jordan.get('/api/notifications')).json.notifications.filter((n: { link: string | null }) => n.link === link)
-    // As manager of Teams C and G, Team CC is out of scope: not listed, and not marked read.
+    // As manager of Mortgage Servicing and Deposit Account Services, Retirement Accounts is out of scope: not listed, and not marked read.
     await switchTo(jordan, 'manager')
     expect(await listed()).toEqual([])
     expect((await jordan.post('/api/notifications/read')).status).toBe(204)

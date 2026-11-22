@@ -61,7 +61,7 @@ describe('FR-03 check-in list', () => {
       expect(c.intervention.status).toBe('Active')
       expect(c.overdue).toBe(c.dueDate < TODAY)
     }
-    // Team G's recognition routine has four overdue check-ins and one due today.
+    // Deposit Account Services's recognition routine has four overdue check-ins and one due today.
     const g = due.filter((c) => c.intervention.id === 'IL-1050')
     expect(g.map((c) => [c.number, c.overdue])).toEqual([
       [5, true],
@@ -83,7 +83,7 @@ describe('FR-03 check-in list', () => {
       expect(c.late).toBe(daysBetween(c.dueDate, c.recordedDate!) > 7)
     }
     expect(history.map((c) => c.recordedDate)).toEqual(history.map((c) => c.recordedDate).sort().reverse())
-    // Team G's huddle check-in recorded 13 days after its due date counts, marked late.
+    // Deposit Account Services's huddle check-in recorded 13 days after its due date counts, marked late.
     expect(history.find((c) => c.intervention.id === 'IL-0995' && c.number === 11)).toMatchObject({ late: true, response: 'Done as planned' })
   })
 
@@ -235,7 +235,7 @@ describe('FR-03 recording a check-in', () => {
     expect(c).toMatchObject({ recordedDate: TODAY, response: 'Not done' })
     const r = await hrbp.post(`/api/check-ins/${c.id}/undo`, {})
     expect(r.status).toBe(200)
-    expect(r.json.message).toMatch(/^Undone: Not done for .+ on Team \w+ is no longer recorded\.$/)
+    expect(r.json.message).toMatch(/^Undone: Not done for .+ on .+ is no longer recorded\.$/)
     expect(await checkIn('IL-1000', 5)).toMatchObject({ recordedDate: null, response: null, overdue: true })
     expect((await hrbp.get('/api/check-ins')).json.due.some((x: Row) => x.id === c.id)).toBe(true)
     const d = await detail('IL-1000')
@@ -244,7 +244,7 @@ describe('FR-03 recording a check-in', () => {
     // The right answer can then be recorded, and the confirmation names what was recorded.
     const again = await hrbp.post(`/api/check-ins/${c.id}`, { response: 'Done as planned' })
     expect(again.status).toBe(200)
-    expect(again.json.message).toMatch(/^Recorded: Done as planned for .+ on Team \w+\. It counts, and is marked late/)
+    expect(again.json.message).toMatch(/^Recorded: Done as planned for .+ on .+\. It counts, and is marked late/)
     expect(await checkIn('IL-1000', 5)).toMatchObject({ recordedDate: TODAY, response: 'Done as planned', late: true })
     expect((await detail('IL-1000')).intervention.assessment.completion).toBe('Carried out')
   })
@@ -314,7 +314,7 @@ describe('FR-03 recording a check-in', () => {
   })
 
   it('ends check-ins at the final verdict, leaving that verdict as it was', async () => {
-    // Team J's recognition routine reached its final verdict on January 1, 2026, with its July 2025 check-in missed.
+    // Student Loan Servicing's recognition routine reached its final verdict on January 1, 2026, with its July 2025 check-in missed.
     const before = (await detail('IL-0912')).intervention
     expect(before.status).toBe('Final verdict')
     expect(before.assessment).toMatchObject({ state: 'verdict', isFinal: true, finalVerdictDate: '2026-01-01' })

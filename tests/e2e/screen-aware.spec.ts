@@ -74,10 +74,10 @@ test('a question carries the page’s path, never its search; an answer about th
 
 test('the newest clarifying question’s choices are taps that send a pick; once answered they read as text (A4)', async ({ page }) => {
   const options = [
-    { id: 'IL-1042', teamId: 'C', label: 'Weekly one-on-ones · Team C · started Thursday, January 8, 2026' },
-    { id: 'IL-1050', teamId: 'G', label: 'Recognition routine · Team G · started Monday, February 16, 2026' },
+    { id: 'IL-1042', teamId: 'C', label: 'Weekly one-on-ones · Mortgage Servicing · started Thursday, January 8, 2026' },
+    { id: 'IL-1050', teamId: 'G', label: 'Recognition routine · Deposit Account Services · started Monday, February 16, 2026' },
   ]
-  const { sent, conversationId } = await serve(page, [{ answerType: 'clarify', clarifyingQuestion: 'Do you mean the one-on-ones on Team C or the routine on Team G?', explanation: null, options }, { explanation: 'About IL-1042.' }])
+  const { sent, conversationId } = await serve(page, [{ answerType: 'clarify', clarifyingQuestion: 'Do you mean the one-on-ones on Mortgage Servicing or the routine on Deposit Account Services?', explanation: null, options }, { explanation: 'About IL-1042.' }])
   await page.goto('/app')
   await ask(page, 'Did our new meetings make a difference?')
   const choices = newest(page).getByRole('list', { name: 'Choices', exact: true })
@@ -98,7 +98,7 @@ test('an answer with more results than its cards says how many and links them (P
   const detail = await get<InterventionDetailDto>(page, '/api/interventions/IL-1042')
   const iv = detail.intervention
   const verdict = { interventionId: iv.id, teamId: iv.teamId, teamName: iv.teamName, typeLabel: iv.typeLabel, status: iv.status, assessment: iv.assessment, charts: [], discussion: null }
-  await serve(page, [{ answerType: 'verdict', verdicts: [verdict, { ...verdict, interventionId: 'IL-1050', teamId: 'G', teamName: 'Team G' }], links: [{ kind: 'interventions', text: 'Open all on Interventions (type: Weekly one-on-ones)', to: '/interventions?type=Weekly+one-on-ones', of: 14 }] }])
+  await serve(page, [{ answerType: 'verdict', verdicts: [verdict, { ...verdict, interventionId: 'IL-1050', teamId: 'G', teamName: 'Deposit Account Services' }], links: [{ kind: 'interventions', text: 'Open all on Interventions (type: Weekly one-on-ones)', to: '/interventions?type=Weekly+one-on-ones', of: 14 }] }])
   await page.goto('/app')
   await ask(page, 'Show me every weekly one-on-ones intervention.')
   await expect(newest(page).getByText('Showing 2 of 14', { exact: true })).toBeVisible()
@@ -118,7 +118,7 @@ test('a hand-off opens the Stop panel with Loopy’s date, read once, and nothin
   const date = '2026-10-23'
   await serve(page, [{ explanation: 'That is IL-1050. Nothing changes until you do.', handoff: { interventionId: 'IL-1050', teamId: 'G', panel: 'stop', links: [{ text: 'Record the check-ins first', to: '/check-ins?intervention=IL-1050' }, { text: 'Open the Stop panel', to: '/interventions/IL-1050?panel=stop', state: { date } }] } }])
   await page.goto('/app')
-  await ask(page, 'We stopped the recognition routine on Team G last Friday.')
+  await ask(page, 'We stopped the recognition routine on Deposit Account Services last Friday.')
   await expect(newest(page).getByRole('link', { name: 'Record the check-ins first' })).toHaveAttribute('href', '/check-ins?intervention=IL-1050')
   expect(await axe(page)).toEqual([])
   await newest(page).getByRole('link', { name: 'Open the Stop panel', exact: true }).click()
@@ -170,7 +170,7 @@ test('a panel link on the entry’s own page asks before it replaces a panel hol
   const typed = (await weeks.inputValue()) === '3' ? '4' : '3'
   await weeks.selectOption(typed)
   const correctPanel = page.getByRole('heading', { name: 'Correct this intervention', exact: true })
-  await ask(page, 'We stopped the recognition routine on Team G last Friday.')
+  await ask(page, 'We stopped the recognition routine on Deposit Account Services last Friday.')
   await ask(page, 'And again, please.')
   const links = widget(page).getByRole('link', { name: 'Open the Stop panel', exact: true })
   await expect(links).toHaveCount(2)
@@ -212,12 +212,12 @@ for (const [size, viewport] of Object.entries(SIZES)) {
     const more = interventionsLink(filters, false, n)
     const verdict = { interventionId: iv.id, teamId: iv.teamId, teamName: iv.teamName, typeLabel: iv.typeLabel, status: iv.status, assessment: iv.assessment, charts: [], discussion: null }
     const options = [
-      { id: 'IL-1042', teamId: 'C', label: 'Weekly one-on-ones · Team C · started Thursday, January 8, 2026' },
-      { id: 'IL-1050', teamId: 'G', label: 'Recognition routine · Team G · started Monday, February 16, 2026' },
+      { id: 'IL-1042', teamId: 'C', label: 'Weekly one-on-ones · Mortgage Servicing · started Thursday, January 8, 2026' },
+      { id: 'IL-1050', teamId: 'G', label: 'Recognition routine · Deposit Account Services · started Monday, February 16, 2026' },
     ]
     await serve(page, [
       // P2's chip and its Remove, beside the choices.
-      { answerType: 'clarify', clarifyingQuestion: 'Do you mean the one-on-ones on Team C or the routine on Team G?', explanation: null, options, page: { kind: 'team', id: 'G', teamId: 'G' } },
+      { answerType: 'clarify', clarifyingQuestion: 'Do you mean the one-on-ones on Mortgage Servicing or the routine on Deposit Account Services?', explanation: null, options, page: { kind: 'team', id: 'G', teamId: 'G' } },
       { answerType: 'verdict', verdicts: [verdict], links: [more] },
       stopHandoff({ date: '2026-10-23' }),
     ])
@@ -230,7 +230,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
     await choices.getByRole('button', { name: options[0].label, exact: true }).click()
     await expect(newest(page).getByText(`Showing 1 of ${n}`, { exact: true })).toBeVisible()
     expect(await axe(page), 'filtered view').toEqual([])
-    await ask(page, 'We stopped the recognition routine on Team G last Friday.')
+    await ask(page, 'We stopped the recognition routine on Deposit Account Services last Friday.')
     await expect(newest(page).getByRole('link', { name: 'Open the Stop panel', exact: true })).toBeVisible()
     expect(await axe(page), 'hand-off').toEqual([])
 

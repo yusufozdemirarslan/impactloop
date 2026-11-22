@@ -68,8 +68,8 @@ describe('before a quarter is added', () => {
     const closes = await rulesOnly(() => closesOf(c.manager))
     expect(closes.next).toEqual({ id: '2026Q4', label: 'Q4 2026', arrives: '2027-01-01' })
     expect(closes.items).toEqual([
-      { date: '2026-10-26', text: CLOSES_TEXT.checkIn('Recognition routine', 'Team G', 'Monday, October 26, 2026'), link: '/check-ins?intervention=IL-1050' },
-      { date: '2027-01-01', text: CLOSES_TEXT.ending('Weekly one-on-ones', 'Team C', 'IL-1042', 'Q4 2026'), link: '/interventions/IL-1042' },
+      { date: '2026-10-26', text: CLOSES_TEXT.checkIn('Recognition routine', 'Deposit Account Services', 'Monday, October 26, 2026'), link: '/check-ins?intervention=IL-1050' },
+      { date: '2027-01-01', text: CLOSES_TEXT.ending('Weekly one-on-ones', 'Mortgage Servicing', 'IL-1042', 'Q4 2026'), link: '/interventions/IL-1042' },
     ])
     expect(closes.notes).toEqual([])
     // Each role's own teams only.
@@ -132,7 +132,7 @@ describe('a quarter add (F8) and its briefing (C2, C5, A2)', () => {
         interventionId: 'IL-1042',
         typeLabel: 'Weekly one-on-ones',
         teamId: 'C',
-        teamName: 'Team C',
+        teamName: 'Mortgage Servicing',
         stateLabel: a.stateLabel,
         label: a.label,
         tier: a.tier,
@@ -156,15 +156,15 @@ describe('a quarter add (F8) and its briefing (C2, C5, A2)', () => {
     expect(b.kickoff).toEqual({
       text: KICKOFF_TEXT.arrived('Q4 2026'),
       links: [
-        { text: 'Team C results', to: '/teams/C' },
-        { text: 'Team G results', to: '/teams/G' },
+        { text: 'Deposit Account Services results', to: '/teams/G' },
+        { text: 'Mortgage Servicing results', to: '/teams/C' },
         { text: 'Playbook', to: '/playbook' },
       ],
       rule: KICKOFF_TEXT.rule,
       logged: KICKOFF_TEXT.logged(0, 2, 'Q4 2026'),
       logLinks: [
-        { text: 'Log intervention for Team C', to: '/log?team=C' },
-        { text: 'Log intervention for Team G', to: '/log?team=G' },
+        { text: 'Log intervention for Deposit Account Services', to: '/log?team=G' },
+        { text: 'Log intervention for Mortgage Servicing', to: '/log?team=C' },
       ],
     })
   })

@@ -9,7 +9,7 @@ import { PLAN_TEXT } from '../../shared/briefing'
 import { expect, signIn, test } from './fixtures'
 import { askQuestion } from './helpers'
 
-const QUESTION = 'Help me get ready for Team G’s review.'
+const QUESTION = 'Help me get ready for Deposit Account Services’s review.'
 const widget = (page: Page) => page.getByRole('dialog', { name: 'Loopy', exact: true })
 const lastAnswer = (page: Page) => widget(page).getByRole('region', { name: 'Conversation', exact: true }).locator('article').last()
 /**
@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('a typed team review shows the rules’ review set, and planned starts their dates with the Log form one tap away', async ({ page }) => {
-  const timeline = { rows: [{ teamId: 'G', title: PLAN_TEXT.ifStarts('Team G', 'Monday, November 2, 2026'), lines: [PLAN_TEXT.verdicts('July 1, 2027', 'January 1, 2028'), PLAN_TEXT.firstCheckIn('Monday, November 30, 2026', 4)] }], form: '/log?team=G&type=Recognition+routine', formState: { startDate: '2026-11-02' } }
+  const timeline = { rows: [{ teamId: 'G', title: PLAN_TEXT.ifStarts('Deposit Account Services', 'Monday, November 2, 2026'), lines: [PLAN_TEXT.verdicts('July 1, 2027', 'January 1, 2028'), PLAN_TEXT.firstCheckIn('Monday, November 30, 2026', 4)] }], form: '/log?team=G&type=Recognition+routine', formState: { startDate: '2026-11-02' } }
   await serveAnswer(page, { scene: { teamId: 'G' }, timeline })
   await askQuestion(page, QUESTION)
   const answer = lastAnswer(page)
@@ -63,7 +63,7 @@ test('a catch-up’s cards sit in their rows’ places, each with its own Confir
   expect(made.status()).toBe(201)
   const { action } = (await made.json()) as { action: PendingActionDto }
   try {
-    const said = 'Team G did the recognition routine partly in July, and the rest is still to come.'
+    const said = 'Deposit Account Services did the recognition routine partly in July, and the rest is still to come.'
     await serveAnswer(page, { checkIns: { interventionId: 'IL-1050', teamId: 'G', ids: due.map((r) => r.id), placed: [{ row: due[0], action }] } }, said)
     await askQuestion(page, said)
     const answer = lastAnswer(page)

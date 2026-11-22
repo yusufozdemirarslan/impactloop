@@ -240,31 +240,31 @@ test.describe.serial('S9: a leadership summary co-pilot and the app’s reminder
     const { REMINDER_TEXT } = await import('../../server/services/reminders')
     await signIn(page, 'sam')
     const reminders = [
-      { text: REMINDER_TEXT.notice('Recognition routine', 'Team G'), link: { text: REMINDER_TEXT.open, to: '/check-ins?intervention=IL-1050' } },
-      { text: REMINDER_TEXT.logging('Team C', 'Q4 2026'), link: { text: 'Log intervention for Team C', to: '/log?team=C' } },
+      { text: REMINDER_TEXT.notice('Recognition routine', 'Deposit Account Services'), link: { text: REMINDER_TEXT.open, to: '/check-ins?intervention=IL-1050' } },
+      { text: REMINDER_TEXT.logging('Mortgage Servicing', 'Q4 2026'), link: { text: 'Log intervention for Mortgage Servicing', to: '/log?team=C' } },
     ]
     await page.route(
       (url) => url.pathname === '/api/ask/briefing',
       (route) => route.fulfill({ json: { quarterId: '2026Q3', label: 'Q3 2026', replaced: false, results: [], due: [], reviewQuestions: [], answerInLoopy: true, summary: null, kickoff: null, moved: [], reminders } }),
     )
     await page.goto('/ask?briefing=2026Q3')
-    const list = widget(page).getByRole('listitem').filter({ hasText: REMINDER_TEXT.notice('Recognition routine', 'Team G') })
+    const list = widget(page).getByRole('listitem').filter({ hasText: REMINDER_TEXT.notice('Recognition routine', 'Deposit Account Services') })
     await expect(widget(page).getByText('Reminders', { exact: true }).filter({ visible: true })).toBeVisible()
     await expect(list.getByRole('link', { name: REMINDER_TEXT.open, exact: true })).toHaveAttribute('href', '/check-ins?intervention=IL-1050')
-    await expect(widget(page).getByRole('link', { name: 'Log intervention for Team C', exact: true })).toHaveAttribute('href', '/log?team=C')
+    await expect(widget(page).getByRole('link', { name: 'Log intervention for Mortgage Servicing', exact: true })).toHaveAttribute('href', '/log?team=C')
     await axeLoopy(page, 'the briefing’s reminders')
   })
 
   test('the reminders sent again from a card, with no Undo, and a manager’s bell opens the rows (G2)', async ({ page }) => {
     const { REMINDER_TEXT } = await import('../../server/services/reminders')
     await signIn(page, 'jordan')
-    const words = 'Remind the managers about the overdue check-ins on Team G.'
+    const words = 'Remind the managers about the overdue check-ins on Deposit Account Services.'
     const action = await modelCard(page, 'reminder.resend', { interventionIds: ['IL-1050'], noManager: false, capped: false, more: false }, { teams: 'text' })
     await serveCard(page, words, action, ['G'])
     await askQuestion(page, words)
 
     const card = widget(page).getByRole('group', { name: 'Send these reminders again?', exact: true })
-    await expect(card.locator('dt:text-is("Team G, IL-1050") + dd')).toHaveText('Recognition routine')
+    await expect(card.locator('dt:text-is("Deposit Account Services, IL-1050") + dd')).toHaveText('Recognition routine')
     for (const note of [REMINDER_TEXT.same, 'This cannot be undone.']) await expect(card.getByText(note, { exact: true })).toBeVisible()
     // No page sends reminders, so there is no form to edit in.
     await expect(card.getByRole('link', { name: 'Edit in the form' })).toHaveCount(0)
@@ -278,7 +278,7 @@ test.describe.serial('S9: a leadership summary co-pilot and the app’s reminder
     await signOut(page)
     await signIn(page, 'sam')
     await page.getByRole('button', { name: BELL }).click()
-    const notice = noticeLinks(page).filter({ hasText: REMINDER_TEXT.notice('Recognition routine', 'Team G') })
+    const notice = noticeLinks(page).filter({ hasText: REMINDER_TEXT.notice('Recognition routine', 'Deposit Account Services') })
     await expect(notice.first()).toHaveAttribute('href', '/check-ins?intervention=IL-1050')
     await notice.first().click()
     await expect(page).toHaveURL(/\/check-ins\?intervention=IL-1050$/)

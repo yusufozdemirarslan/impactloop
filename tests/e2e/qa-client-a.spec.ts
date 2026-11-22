@@ -15,7 +15,7 @@ import type { AnswerDto, AskHistoryDto, InterventionDetailDto, MenuDto, Playbook
 import { expect, signIn, test } from './fixtures'
 import { askQuestion, storeAnswer } from './helpers'
 
-const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?'
 const DECLINED = 'Tell me a joke about bankers.'
 /** 60 letters with no space, the longest "Other" name the Log form takes. */
 const LONG_NAME = 'Crosstrainingrotationprogramforallsupportspecialistsxyzabcde'
@@ -122,7 +122,7 @@ test('the privacy panel says check-ins can still be recorded only while they can
   await signIn(page, 'jordan')
   // The panel's sentence under its title, in the chart's place.
   const reason = page.getByText('Not reportable: below the privacy minimum', { exact: true }).locator('xpath=following-sibling::p[1]')
-  // IL-0906 (Team U) stays Active and not reportable on its baseline, and its fourth after quarter has arrived.
+  // IL-0906 (Account Takeover Response) stays Active and not reportable on its baseline, and its fourth after quarter has arrived.
   await page.goto('/interventions/IL-0906')
   await opened(page, 'IL-0906')
   await expect(section(page, 'Completion check-ins').locator('summary')).toContainText('15 recorded, check-ins ended')
@@ -166,7 +166,7 @@ test('Correct and Stop show only while an intervention can still be corrected or
 
 test('the chart note tells the after quarters that arrived from those the result uses, when it uses fewer (home-5)', async ({ page }) => {
   await signIn(page, 'jordan')
-  // Four arrived; Team GG's first after quarter was not reportable, so the final verdict uses three.
+  // Four arrived; Merchant Services's first after quarter was not reportable, so the final verdict uses three.
   await page.goto('/interventions/IL-0932')
   await opened(page, 'IL-0932')
   await expect(page.getByText(new RegExp(`^(Baseline: |No baseline quarter).* ${escape('Shaded: after quarters (4 of 4); the result uses 3 of them.')}$`))).toBeVisible()
@@ -304,7 +304,7 @@ test.describe('a 320 px phone', () => {
     await page.goto('/log')
     await page.getByRole('radio', { name: /^Other/ }).check()
     await page.getByRole('textbox', { name: /^Short name/ }).fill(LONG_NAME)
-    await page.getByRole('group', { name: 'Team', exact: true }).getByRole('button', { name: 'Team C', exact: true }).click()
+    await page.getByRole('group', { name: 'Team', exact: true }).getByRole('button', { name: 'Mortgage Servicing', exact: true }).click()
     await page.getByLabel('Focus item').selectOption('Q10')
     await page.getByLabel('Intended outcome').selectOption('turnover')
     // The save is answered here, so nothing is logged.
@@ -314,7 +314,7 @@ test.describe('a 320 px phone', () => {
     )
     await page.getByRole('button', { name: 'Save intervention' }).click()
     await expect(page.getByRole('heading', { name: 'Intervention logged' })).toBeVisible()
-    const link = page.getByRole('link', { name: `Team C · Other: ${LONG_NAME}` })
+    const link = page.getByRole('link', { name: `Mortgage Servicing · Other: ${LONG_NAME}` })
     await expect(link).toBeVisible()
     expect(await rightEdge(link)).toBeLessThanOrEqual(await rightEdge(link.locator('xpath=ancestor::li[1]')))
     expect(await sideways(page)).toBeLessThanOrEqual(0)
@@ -527,7 +527,7 @@ test.describe('Ask across a change of view (client-a-4)', () => {
       expect(Math.abs((await top()) - at), what).toBeLessThanOrEqual(2)
     }
     // A follow-up typed in, so Ask takes focus too; then focus on the window.
-    await question.fill('Is Team G on track?')
+    await question.fill('Is Deposit Account Services on track?')
     await widget(page).focus()
     // Reading the newest answer from its start, far from the conversation's end: focus put in the box by script.
     await readFromAbove(page)

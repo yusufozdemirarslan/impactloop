@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { quarterById } from '../../shared/calendar'
 import { daysBetween } from '../../shared/dates'
 import { EMAIL, startApp, type Client } from '../helpers/app'
+import { ANY_TEAM } from '../helpers/teams'
 
 const COMPLETIONS = ['Carried out', 'Partly carried out', 'Not carried out', 'Completion unknown', 'Not yet assessed']
 const MIN_TEAMS = 4
@@ -60,8 +61,8 @@ describe('FR-13 intervention dashboard', () => {
     expect(rows.map((r: any) => r.team.id).sort()).toEqual(teams.map((t) => t.id).sort())
     const names = rows.map((r: any) => r.team.name)
     expect(names).toEqual(alphabetical(names))
-    expect(names[0]).toBe('Team A')
-    expect(names[names.length - 1]).toBe('Team ZZ')
+    expect(names[0]).toBe('Account Maintenance')
+    expect(names[names.length - 1]).toBe('Wire Fraud Investigations')
     expect(d.json.kpis.teams).toBe(48)
 
     // The test-only HR business partner of Carrow and Dunmore gets exactly those units' 24 teams.
@@ -82,7 +83,7 @@ describe('FR-13 intervention dashboard', () => {
       expect(row.interventions.map((x: any) => x.id).sort(), id).toEqual(own.map((x) => x.id).sort())
       for (const x of row.interventions) expect(x.typeLabel, id).toBe(own.find((o) => o.id === x.id).typeLabel)
 
-      // A team that has logged nothing yet (Team LL) has no latest verdict and nothing recorded.
+      // A team that has logged nothing yet (Scam Recovery) has no latest verdict and nothing recorded.
       if (own.length === 0) {
         expect(row, id).toMatchObject({ latest: null, loggedSinceAnnual: false, onTimeShare: null, overdue: 0 })
         continue
@@ -115,7 +116,7 @@ describe('FR-13 intervention dashboard', () => {
     expect(byId.get('D')).toMatchObject({ loggedSinceAnnual: false, latest: { id: 'IL-0984', label: 'Decline' } })
     expect(byId.get('M')).toMatchObject({ loggedSinceAnnual: true, latest: { id: 'IL-1077', label: null, stateLabel: 'Below the evidence minimum', completion: 'Not yet assessed' } })
     expect(byId.get('K')).toMatchObject({ latest: { id: 'IL-1051', label: null, stateLabel: 'Not reportable' } })
-    // Team G's newest intervention has no verdict yet (its completion is unknown), and Team DD's is below the evidence
+    // Deposit Account Services's newest intervention has no verdict yet (its completion is unknown), and International Banking's is below the evidence
     // minimum: each row keeps the team's latest verdict, with that intervention's completion.
     expect(byId.get('G')).toMatchObject({ latest: { id: 'IL-0995', label: 'No meaningful change', stateLabel: 'No meaningful change', completion: 'Carried out', tier: 3 } })
     expect(byId.get('DD')).toMatchObject({ latest: { id: 'IL-0985', label: 'No meaningful change', completion: 'Carried out', tier: 3 } })
@@ -173,7 +174,8 @@ describe('FR-13 intervention dashboard', () => {
     const m = await app.as(EMAIL.manager)
     const d = (await m.get('/api/dashboard')).json
     expect(d.kind).toBe('teams')
-    expect(d.rows.map((r: any) => r.team.id)).toEqual(['C', 'G'])
+    // Deposit Account Services before Mortgage Servicing.
+    expect(d.rows.map((r: any) => r.team.id)).toEqual(['G', 'C'])
     expect(d.kpis.teams).toBe(2)
     const allowed = new Set(mine.filter((iv) => iv.teamId === 'C' || iv.teamId === 'G').map((iv) => iv.id))
     expect(d.kpis.interventions).toBe(allowed.size)
@@ -201,7 +203,7 @@ describe('FR-13 intervention dashboard', () => {
     expect(d.notices).toBeUndefined()
     expect(d.recent).toBeUndefined()
     const text = JSON.stringify(d)
-    expect(text).not.toMatch(/Team [A-Z]{1,2}\b/)
+    expect(text).not.toMatch(ANY_TEAM)
     expect(text).not.toMatch(/\bIL-\d{4}\b/)
     expect([...keysDeep(d)].filter((k) => /^(team|teamId|teamName|interventions?|latest)$/.test(k))).toEqual([])
 
@@ -276,8 +278,8 @@ describe('FR-13 intervention dashboard', () => {
   })
 
   // Last: it logs an entry and switches a reviewer mode.
-  it('offers Home’s Start here example only where Team C is in scope, never a copy logged during use, and none while verdicts are paused', async () => {
-    const example = { interventionId: 'IL-1042', teamName: 'Team C', typeLabel: 'Weekly one-on-ones', question: 'Did adding weekly one-on-ones reduce turnover on Team C?' }
+  it('offers Home’s Start here example only where Mortgage Servicing is in scope, never a copy logged during use, and none while verdicts are paused', async () => {
+    const example = { interventionId: 'IL-1042', teamName: 'Mortgage Servicing', typeLabel: 'Weekly one-on-ones', question: 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?' }
     expect((await hrbp.get('/api/dashboard')).json.startHere).toEqual(example)
     expect((await (await app.as(EMAIL.manager)).get('/api/dashboard')).json.startHere).toEqual(example)
     for (const c of [hrbp2, await app.as(EMAIL.managerD), await app.as(EMAIL.managerQQ)]) expect((await c.get('/api/dashboard')).json.startHere).toBeNull()

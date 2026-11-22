@@ -10,7 +10,7 @@ describe('readAskAddress', () => {
   })
 
   it('opens logging mode for ?mode=log only, with the text typed in and never more than the box takes (J2)', () => {
-    const q = 'Log weekly one-on-ones for Team G from November 2, 2026.'
+    const q = 'Log weekly one-on-ones for Deposit Account Services from November 2, 2026.'
     expect(readAskAddress(`?mode=log&q=${encodeURIComponent(q)}`)).toEqual({ conversation: null, draft: q, briefing: null, logging: true })
     expect(readAskAddress('?mode=log')).toEqual({ conversation: null, draft: null, briefing: null, logging: true })
     for (const other of ['?mode=LOG', '?mode=logging', '?mode=', '?mode=log%20', '?q=Log+coaching', '?log=1']) expect(readAskAddress(other).logging, other).toBe(false)

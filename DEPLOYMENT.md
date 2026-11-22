@@ -138,6 +138,8 @@ vercel deploy --prod   # production: migrates the database, then serves https://
     H3): older code reads every `Intervention` row, so an entry removed since would come back as running with no
     check-ins. Delete the removed rows first, in the Neon SQL editor: `DELETE FROM "Intervention" WHERE "removedDate" IS
     NOT NULL;` (their history rows go with them), or reset the data after the rollback.
+  - Before rolling back past `20261121120000_bank_team_names` (D201): older code reads teams only as "Team <id>", so
+    set the names back first, in the Neon SQL editor: `UPDATE "Team" SET "name" = 'Team ' || "id";`.
 - **Logs.** Hobby keeps runtime logs for under an hour, so `--since` reaches back at most `59m` (`1h` is refused):
   - `vercel logs --environment production` lists the function's log lines of the last 30 minutes (each AI call writes
     an `[ai-spend]` line; errors are logged as `level:error`, which `-q "level:error"` selects).

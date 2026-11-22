@@ -48,7 +48,7 @@ describe('FR-15 team results view', () => {
     const r = await hrbp.get('/api/teams/C')
     expect(r.status).toBe(200)
     const t = r.json
-    expect(t.team).toMatchObject({ id: 'C', name: 'Team C', suppressed: false })
+    expect(t.team).toMatchObject({ id: 'C', name: 'Mortgage Servicing', suppressed: false })
     expect(t.latestQuarter).toBe('Q3 2026')
     expect(t.previousQuarter).toBe('Q2 2026')
     expect(t.items).toHaveLength(12)
@@ -160,7 +160,7 @@ describe('FR-15 team results view', () => {
     expect(t.outcomes.find((o: any) => o.id === 'turnover').company).toBeCloseTo(mean(turnover), 9)
   })
 
-  it('shows Team K as suppressed with no numbers, but lists its intervention', async () => {
+  it('shows Identity Theft Response as suppressed with no numbers, but lists its intervention', async () => {
     const r = await hrbp.get('/api/teams/K')
     expect(r.status).toBe(200)
     const k = r.json
@@ -180,7 +180,7 @@ describe('FR-15 team results view', () => {
     const c = (await hrbp.get('/api/teams/C')).json
     expect(k.items.map((i: any) => i.company)).toEqual(c.items.map((i: any) => i.company))
 
-    // Team K still logs interventions: its weekly one-on-ones is listed, not reportable, without result lines.
+    // Identity Theft Response still logs interventions: its weekly one-on-ones is listed, not reportable, without result lines.
     const iv = k.interventions.find((x: any) => x.id === 'IL-1051')
     expect(iv).toBeDefined()
     expect(iv.typeLabel).toBe('Weekly one-on-ones')
@@ -190,7 +190,7 @@ describe('FR-15 team results view', () => {
     expect(iv.assessment.lines).toEqual([])
     expect(iv.assessment.exploratory).toEqual([])
 
-    // Trend requests for Team K return no values either.
+    // Trend requests for Identity Theft Response return no values either.
     for (const m of ['turnover', 'Q05', 'engagement', 'response']) {
       const tr = await hrbp.get(`/api/teams/K/trend?measure=${m}`)
       expect(tr.status, m).toBe(200)
@@ -198,7 +198,7 @@ describe('FR-15 team results view', () => {
     }
   })
 
-  it('leaves change since last quarter blank when the previous quarter is below the privacy minimum (Team L)', async () => {
+  it('leaves change since last quarter blank when the previous quarter is below the privacy minimum (Wealth Advisory)', async () => {
     const latest = await survey('L', '2026Q3')
     const previous = await survey('L', '2026Q2')
     expect(latest.responses).toBeGreaterThanOrEqual(MIN)

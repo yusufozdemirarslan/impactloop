@@ -67,7 +67,7 @@ interface Shot {
   captures: Capture[]
 }
 
-/** The stored Ask conversation about Team H's work-schedule redesign (tests/parity/fixtures/ask-conversations.json). */
+/** The stored Ask conversation about Small Business Banking's work-schedule redesign (tests/parity/fixtures/ask-conversations.json). */
 const TEAM_H_ANSWER = 'e3a6bbe2-645d-43dd-b7ab-47950da7139c'
 
 /** The same part at 1x and 2x. */
@@ -93,11 +93,11 @@ const work = (last: string) => async (find: Find): Promise<Rect> => {
 }
 
 /** A question on Ask and its answer, down to the rule 12 px under the AI's explanation label (the chat's result lines start there), which closes the picture. */
-const askAnswer = (width: number) => async (find: Find) => span(width, (await find('Absenteeism fell on Team H', 'bubble')).y - 24, (await find('AI-written', 'parent')).bottom + 13)
+const askAnswer = (width: number) => async (find: Find) => span(width, (await find('Absenteeism fell on Small Business Banking', 'bubble')).y - 24, (await find('AI-written', 'parent')).bottom + 13)
 
 /** The screens the landing page shows, each in the role that uses it. */
 const SHOTS: Shot[] = [
-  // The hero: the final verdict on a work-schedule redesign for Team V (IL-0961): Meaningful improvement, Tier 3, High
+  // The hero: the final verdict on a work-schedule redesign for Investment Services (IL-0961): Meaningful improvement, Tier 3, High
   // confidence against 25 similar teams, and its two measures. At 1091 px the card is as wide as the hero's picture
   // column (691 px: 1091 less the gutters, the 32 px gap and the 320 px side rail, D184); on a phone, the card down to
   // the rule under its explanation, which the hero shows after its text and buttons.
@@ -116,7 +116,7 @@ const SHOTS: Shot[] = [
         rect: async (find) => {
           const card = await find('Meaningful improvement', 'card')
           // The verdict page shows no source line (IV-13, D193), so the crop ends under the explanation (engine.ts explain()).
-          const head = await find("Team V's")
+          const head = await find("Investment Services's")
           return [card.x, card.y, card.width, head.bottom + 1 - card.y]
         },
       },
@@ -138,7 +138,7 @@ const SHOTS: Shot[] = [
   },
   // Leaders: the approved leadership summary, its title, approval and first two key figures.
   { name: 'role-leader', role: 'leader', path: '/summary', captures: both(390, role('Engagement interventions', 48, 'teams with no meaningful change')) },
-  // The rules: Show your work for Team V's verdict, from its comparison group to what would change the result.
+  // The rules: Show your work for Investment Services's verdict, from its comparison group to what would change the result.
   {
     name: 'rules-work',
     role: 'hrbp',
@@ -158,7 +158,7 @@ const SHOTS: Shot[] = [
     role: 'hrbp',
     path: `/ask?c=${TEAM_H_ANSWER}`,
     before: async (page) => {
-      await page.getByText('Absenteeism fell on Team H').first().waitFor()
+      await page.getByText('Absenteeism fell on Small Business Banking').first().waitFor()
       await page.addStyleTag({ content: ASK_ON_PAGE })
     },
     captures: [...both(560, askAnswer(560)), { suffix: 'phone', width: 342, rect: askAnswer(342) }],

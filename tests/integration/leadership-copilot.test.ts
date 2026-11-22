@@ -99,14 +99,14 @@ describe('new wording for a draft, on a card (G4, contract section A)', () => {
   it('wording that fails the wording check never reaches a card: the rule-based wording stands in, and the card says so', async () => {
     const c = await as()
     await pageSave(c, { intro: NEW_INTRO })
-    script = WORDING(['intro'], () => ({ intro: 'Team C caused the gains, proving the routine works.' }))
+    script = WORDING(['intro'], () => ({ intro: 'Mortgage Servicing caused the gains, proving the routine works.' }))
     const r = await c.post('/api/ask', { question: QUESTION })
     expect(r.json.proposal, r.text).toBeDefined()
     const facts = readSummaryFacts((await app.db.leadershipSummary.findUniqueOrThrow({ where: { id: draftId } })).facts)
     expect(r.json.proposal.preview.rows).toEqual([{ label: 'Intro', before: NEW_INTRO, after: templateWording(facts).intro }])
     expect(r.json.proposal.preview.notes).toEqual([WORDING_TEXT.template, WORDING_TEXT.checked, WORDING_TEXT.approve])
     const card = await app.db.pendingAction.findUniqueOrThrow({ where: { id: r.json.proposal.actionId } })
-    expect(JSON.stringify(card)).not.toMatch(/caused|proving|Team C/)
+    expect(JSON.stringify(card)).not.toMatch(/caused|proving|Mortgage Servicing/)
   })
 
   it('a model that fails gives the rule-based wording; asked to sound stronger, the card says Loopy kept to the facts', async () => {

@@ -16,20 +16,20 @@ const STATES = ['verdict', 'descriptive', 'not-reportable', 'unreliable', 'not-c
 const UNKNOWN = { error: 'Send one known event with its listed fields.' }
 const DETAIL_VIEW = { event: 'verdict_viewed', source: 'detail', interventionId: 'IL-1042' }
 const SHOWN = { event: 'first_run_step', step: 'shown' }
-/** The AI fill's answer for the manager's description: Coaching on Team G. */
+/** The AI fill's answer for the manager's description: Coaching on Deposit Account Services. */
 const FILL = { type: 'Coaching', other_name: null, team_ids: ['G'], start_date: '2026-10-19', focus_item: 'Q06', intended_outcome: 'csat', owner: 'Manager', check_in_weeks: 4 }
 const COACHING_G = { teamIds: ['G'], type: 'Coaching', focusItem: 'Q06', outcome: 'csat', startDate: '2026-10-19', owner: 'Manager', checkInWeeks: 4 }
 
 const lastUser = (messages: { role: string; content: string | null }[]) => [...messages].reverse().find((m) => m.role === 'user')?.content ?? ''
 /** While set, the AI fill answers only once it resolves, so a test can act while the model is still working. */
 let slowFill: Promise<void> | undefined
-/** The default script, plus the AI fill and a decline that still carries Team K's not-reportable result. */
+/** The default script, plus the AI fill and a decline that still carries Identity Theft Response's not-reportable result. */
 const script: Script = async (req, n) => {
   if (req.jsonSchema?.name === 'log_form') {
     await slowFill
     return reply([], JSON.stringify(FILL))
   }
-  if (req.tools?.length && /^Rank Team K/.test(lastUser(req.messages)))
+  if (req.tools?.length && /^Rank Identity Theft Response/.test(lastUser(req.messages)))
     return reply([toolCall('final_answer', final({ answer_type: 'decline', explanation: 'ImpactLoop never ranks teams.', decline_reason: 'Rankings are not part of ImpactLoop.', alternative: 'Ask about one intervention.', intervention_ids: ['IL-1051'], team_ids: ['K'] }))])
   return defaultScript(req, n)
 }
@@ -93,7 +93,7 @@ describe('R-11 verdict views', () => {
     expect(Number.isInteger(secondsSinceSignIn)).toBe(true)
     expect(secondsSinceSignIn).toBeGreaterThanOrEqual(0)
     expect(secondsSinceSignIn).toBeLessThanOrEqual(600)
-    expect(JSON.stringify(row)).not.toMatch(/IL-1042|Team C/)
+    expect(JSON.stringify(row)).not.toMatch(/IL-1042|Mortgage Servicing/)
 
     // While reviewers pause verdicts the page shows no label, so none is recorded.
     expect((await c.reviewer.patch('/api/reviewer-modes', { pauseVerdicts: true })).status).toBe(200)
@@ -115,7 +115,7 @@ describe('R-11 verdict views', () => {
   })
 
   it('records an Ask answer that shows a result card on the server, and nothing for history or a decline', async () => {
-    const r = await c.manager.post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Team C?' })
+    const r = await c.manager.post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Mortgage Servicing?' })
     expect(r.status).toBe(200)
     const card = r.json.verdicts.find((v: { assessment: { label?: string } }) => v.assessment.label) ?? r.json.verdicts[0]
     expect(card.assessment.label).toBe('Meaningful improvement')
@@ -127,7 +127,7 @@ describe('R-11 verdict views', () => {
     const views = await count('verdict_viewed')
     expect((await c.manager.get(`/api/ask/history?conversationId=${r.json.conversationId}`)).status).toBe(200)
     // A decline shows no result card (src/components/ask/AskChat.tsx), even when it carries a not-reportable result.
-    const decline = await c.hrbp.post('/api/ask', { question: 'Rank Team K against the other teams.' })
+    const decline = await c.hrbp.post('/api/ask', { question: 'Rank Identity Theft Response against the other teams.' })
     expect(decline.status).toBe(200)
     expect(decline.json.answerType).toBe('decline')
     expect(decline.json.verdicts.map((v: { assessment: { state: string } }) => v.assessment.state)).toEqual(['not-reportable'])
@@ -139,7 +139,7 @@ describe('R-11 time to log', () => {
   it('times a save from the Log form opening in the same visit, with its device and whether the AI fill was used', async () => {
     expect((await c.manager.post('/api/events', { event: 'log_form_opened', device: 'phone' })).status).toBe(204)
     expect(detail(await latest('log_form_opened'))).toEqual({ device: 'phone', source: 'form', role: 'manager', visit: visit.manager })
-    expect((await c.manager.post('/api/interventions/parse', { description: 'Coaching on Team G from last Monday, checking in every four weeks.' })).status).toBe(200)
+    expect((await c.manager.post('/api/interventions/parse', { description: 'Coaching on Deposit Account Services from last Monday, checking in every four weeks.' })).status).toBe(200)
     // A refused save records nothing, and the corrected one is still timed from the opening.
     const saves = await count('log_saved')
     expect((await c.manager.post('/api/interventions', { ...COACHING_G, focusItem: undefined })).status).toBe(400)
@@ -174,7 +174,7 @@ describe('R-11 time to log', () => {
   it('never undoes a role switch or sign-out made while the AI fill waits on the model', async () => {
     const jordan = await app.as(EMAIL.hrbp)
     const sid = sidOf(jordan)
-    const description = 'Coaching on Team G from last Monday, checking in every four weeks.'
+    const description = 'Coaching on Deposit Account Services from last Monday, checking in every four weeks.'
     let release = () => {}
     /** Sends an AI fill and waits until it has reached the model, which then holds its answer until released. */
     const slowFillSent = async () => {
@@ -308,8 +308,8 @@ describe('I6 Loopy’s cards as quality signals', () => {
     expect(detail(await latest('action_cancel_reason'))).toEqual({ kind: 'log', reason: 'team', role: 'hrbp', visit: visit.hrbp })
     const rows = await metricRows()
     for (const bad of [
-      { event: 'action_edited', kind: 'Team C' },
-      { event: 'action_edited', kind: 'log', title: 'Coaching for Team C' },
+      { event: 'action_edited', kind: 'Mortgage Servicing' },
+      { event: 'action_edited', kind: 'log', title: 'Coaching for Mortgage Servicing' },
       { event: 'action_cancel_reason', kind: 'log', reason: 'Wrong team, should be C' },
       { event: 'action_cancel_reason', kind: 'log' },
       { event: 'action_saved', kind: 'log' },
@@ -331,13 +331,13 @@ describe('R-11 what a page may send', () => {
       // Recorded by the server only.
       { event: 'checkin_recorded', response: 'Done as planned' },
       { event: 'verdict_viewed', source: 'ask', interventionId: 'IL-1042' },
-      { ...DETAIL_VIEW, team: 'Team C' },
-      { ...DETAIL_VIEW, interventionId: 'Team C' },
+      { ...DETAIL_VIEW, team: 'Mortgage Servicing' },
+      { ...DETAIL_VIEW, interventionId: 'Mortgage Servicing' },
       { event: 'log_form_opened', device: 'tablet' },
-      { ...filtered, type: 'Team C huddles' },
+      { ...filtered, type: 'Mortgage Servicing huddles' },
       { ...filtered, result: 'Great' },
       { ...filtered, view: 'teams' },
-      { ...filtered, searched: 'Team C' },
+      { ...filtered, searched: 'Mortgage Servicing' },
       { event: 'first_run_step', step: 'Jordan clicked' },
       { ...SHOWN, note: 'free text' },
       [SHOWN],

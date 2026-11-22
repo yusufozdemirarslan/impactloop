@@ -10,6 +10,7 @@ import type { AgendaDto, PreviewDto } from '../../shared/api'
 import { NO_VERDICT_DATE, PREDICTED_FLAGS } from '../../server/analysis/engine'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 import { defaultScript, FakeLlm, final, reply, toolCall } from '../helpers/fake-llm'
+import { teamName } from '../../server/data/org'
 
 /** Questions naming an IL id get compute_impact on it and a verdict on that card; anything else, the default script. */
 const llm = new FakeLlm((req, n) => {
@@ -113,15 +114,15 @@ describe('POST /api/interventions/preview warnings (F13)', () => {
     expect(Object.keys(p)).toEqual(expect.arrayContaining(['baseline', 'skipped', 'earliestVerdictDate', 'finalVerdictDate']))
     // Logged 14 days after its start: that line comes after Save (H1), not here.
     expect(p.warnings).toEqual([PREDICTED_FLAGS.overlap(IL1042, 'intended outcome')])
-    expect(p.teams).toEqual([{ teamId: 'C', teamName: 'Team C', earliestVerdictDate: p.earliestVerdictDate, reason: null, warnings: [] }])
+    expect(p.teams).toEqual([{ teamId: 'C', teamName: 'Mortgage Servicing', earliestVerdictDate: p.earliestVerdictDate, reason: null, warnings: [] }])
   })
 
   it('says once what every team shares, then each team’s own, by team name', async () => {
     const p = await preview(c.hrbp, { startDate: '2026-10-12', focusItem: 'Q12', outcome: 'productivity', teamIds: ['G', 'C'] })
     expect(p.warnings).toEqual([PREDICTED_FLAGS.q12])
     expect(p.teams.map((t) => [t.teamId, t.warnings])).toEqual([
-      ['C', []],
       ['G', [PREDICTED_FLAGS.overlap('Recognition routine (IL-1050)', 'intended outcome')]],
+      ['C', []],
     ])
   })
 
@@ -129,8 +130,8 @@ describe('POST /api/interventions/preview warnings (F13)', () => {
     const p = await preview(c.hrbp, { startDate: '2026-10-19', focusItem: 'Q05', outcome: 'turnover', teamIds: ['K', 'C'] })
     expect(p.warnings).toEqual([])
     expect(p.teams).toEqual([
+      { teamId: 'K', teamName: 'Identity Theft Response', earliestVerdictDate: null, reason: NO_VERDICT_DATE.privacy, warnings: [] },
       expect.objectContaining({ teamId: 'C', reason: null, warnings: [PREDICTED_FLAGS.overlap(IL1042, 'intended outcome')] }),
-      { teamId: 'K', teamName: 'Team K', earliestVerdictDate: null, reason: NO_VERDICT_DATE.privacy, warnings: [] },
     ])
     expect(JSON.stringify(p)).not.toContain('IL-1051')
   })
@@ -140,7 +141,7 @@ describe('POST /api/interventions/preview warnings (F13)', () => {
     expect(q12).toMatchObject({ warnings: [PREDICTED_FLAGS.q12], teams: [] })
     const outside = await preview(c.manager, { startDate: '2026-10-12', focusItem: 'Q05', outcome: 'turnover', teamIds: ['D'] })
     expect(outside).toMatchObject({ warnings: [], teams: [] })
-    expect(JSON.stringify(outside)).not.toContain('Team D')
+    expect(JSON.stringify(outside)).not.toContain('Card Fraud Detection')
     // Logged too late for any verdict, the reason says it all.
     const late = await preview(c.manager, { startDate: '2026-09-03', focusItem: 'Q12', teamIds: ['C'] })
     expect(late).toMatchObject({ reason: NO_VERDICT_DATE.late, warnings: [], teams: [expect.objectContaining({ warnings: [] })] })
@@ -154,7 +155,7 @@ describe('POST /api/interventions/preview warnings (F13)', () => {
     // Without the type, no duplicate can be told.
     expect((await preview(c.manager, plan)).warnings.join(' ')).not.toContain(same.id)
     const p = await preview(c.manager, { ...plan, type: same.type })
-    expect(p.warnings[0]).toMatch(new RegExp(`^Team ${same.teamId} already has this intervention starting .+ \\(${same.id}\\)\\. Open it to correct it instead\\.$`))
+    expect(p.warnings[0]).toMatch(new RegExp(`^${teamName(same.teamId)} already has this intervention starting .+ \\(${same.id}\\)\\. Open it to correct it instead\\.$`))
     // The save refuses it in the same sentence.
     const saved = await c.manager.post('/api/interventions', { ...plan, type: same.type, owner: 'Manager', checkInWeeks: 4 })
     expect(saved.status).toBe(409)
@@ -175,8 +176,8 @@ describe('GET /api/ask/suggestions?at= (P5)', () => {
   it('asks about the intervention in view: completion, its outcome, its own focus item and the playbook, with no figures', async () => {
     const list = await suggest(c.manager, '/interventions/IL-1050')
     expect(list).toEqual([
-      'Was the recognition routine on Team G carried out as planned?',
-      'Did the recognition routine on Team G make a difference to productivity?',
+      'Was the recognition routine on Deposit Account Services carried out as planned?',
+      'Did the recognition routine on Deposit Account Services make a difference to productivity?',
       "What does Q04 cover, and what are Gallup's discussion questions for it?",
       'What has worked for similar teams to raise productivity?',
     ])
@@ -186,13 +187,13 @@ describe('GET /api/ask/suggestions?at= (P5)', () => {
   it('names an "Other" entry by its id, never by its typed name (I2)', async () => {
     const other = await app.db.intervention.findUniqueOrThrow({ where: { id: 'IL-0995' } })
     const list = await suggest(c.manager, '/interventions/IL-0995')
-    expect(list[0]).toBe('Was IL-0995 on Team G carried out as planned?')
+    expect(list[0]).toBe('Was IL-0995 on Deposit Account Services carried out as planned?')
     expect(list.join(' ')).not.toContain(other.otherName!)
   })
 
   it('puts a trend first on a team’s page, except below the privacy minimum, and ignores pages outside the scope', async () => {
     const plain = await suggest(c.manager)
-    expect((await suggest(c.manager, '/teams/G'))[0]).toMatch(/^How has .+ moved on Team G over the past year\?$/)
+    expect((await suggest(c.manager, '/teams/G'))[0]).toMatch(/^How has .+ moved on Deposit Account Services over the past year\?$/)
     expect(await suggest(c.manager, '/interventions/IL-0984')).toEqual(plain)
     expect(await suggest(c.manager, '/teams/D')).toEqual(plain)
     expect(await suggest(c.manager, '/library')).toEqual(plain)

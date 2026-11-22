@@ -35,7 +35,7 @@ describe('chart tables (R-17)', () => {
   it('separate thousands, as in the weekly work-completed chart, and give a negative the minus sign of ranges (UX-15)', () => {
     expect(chartValue(4405, 0)).toBe('4,405')
     expect(chartValue(12345.678, 1, '%')).toBe('12,345.7%')
-    expect(trendTable({ label: 'Team C Work completed by week', seriesLabel: 'Team C', data: [{ label: '10-12', value: 4405 }], decimals: 0, suffix: '' }).rows).toEqual([{ header: '10-12', cells: ['4,405'] }])
+    expect(trendTable({ label: 'Mortgage Servicing Work completed by week', seriesLabel: 'Mortgage Servicing', data: [{ label: '10-12', value: 4405 }], decimals: 0, suffix: '' }).rows).toEqual([{ header: '10-12', cells: ['4,405'] }])
     expect(formatNumber(-1.5, 1)).toBe('−1.5')
     expect(formatNumber(-0, 2)).toBe('0.00')
     expect(formatNumber(1234.5, 2)).toBe('1,234.50')
@@ -46,9 +46,9 @@ describe('chart tables (R-17)', () => {
   })
 
   it('give a before/after chart one row per plotted quarter, with similar teams only when the chart draws them', () => {
-    const t = beforeAfterTable(chart, 'Team C')
-    expect(t.caption).toBe("Voluntary turnover by quarter, Team C and similar teams (combined average). The start is marked at Q4 '25. Baseline average 21.0%.")
-    expect(t.columns).toEqual(['Quarter', 'Period', 'Team C', 'Similar teams'])
+    const t = beforeAfterTable(chart, 'Mortgage Servicing')
+    expect(t.caption).toBe("Voluntary turnover by quarter, Mortgage Servicing and similar teams (combined average). The start is marked at Q4 '25. Baseline average 21.0%.")
+    expect(t.columns).toEqual(['Quarter', 'Period', 'Mortgage Servicing', 'Similar teams'])
     expect(t.rows).toEqual([
       { header: "Q2 '25", cells: ['Baseline', '21.0%', '19.5%'] },
       { header: "Q3 '25", cells: ['Baseline', 'Not reportable', '18.0%'] },
@@ -56,36 +56,36 @@ describe('chart tables (R-17)', () => {
       { header: "Q1 '26", cells: ['After quarter', '12.2%', 'Not reportable'] },
       { header: "Q2 '26", cells: ['Later, not used', '12.0%', '17.5%'] },
     ])
-    const own = beforeAfterTable({ ...chart, hasComparison: false, baselineAverage: null, points: chart.points.map((p) => ({ ...p, comparison: null })) }, 'Team C')
-    expect(own.caption).toBe("Voluntary turnover by quarter, Team C. The start is marked at Q4 '25.")
-    expect(own.columns).toEqual(['Quarter', 'Period', 'Team C'])
+    const own = beforeAfterTable({ ...chart, hasComparison: false, baselineAverage: null, points: chart.points.map((p) => ({ ...p, comparison: null })) }, 'Mortgage Servicing')
+    expect(own.caption).toBe("Voluntary turnover by quarter, Mortgage Servicing. The start is marked at Q4 '25.")
+    expect(own.columns).toEqual(['Quarter', 'Period', 'Mortgage Servicing'])
     expect(own.rows.every((r) => r.cells.length === 2)).toBe(true)
   })
 
   it('say where the start falls when no quarter after it has arrived, as the drawing then marks none', () => {
-    const early = beforeAfterTable({ ...chart, points: chart.points.slice(0, 2), startQuarter: "Q4 '25" }, 'Team C')
-    expect(early.caption).toBe("Voluntary turnover by quarter, Team C and similar teams (combined average). Started in Q4 '25, after the last quarter shown. Baseline average 21.0%.")
+    const early = beforeAfterTable({ ...chart, points: chart.points.slice(0, 2), startQuarter: "Q4 '25" }, 'Mortgage Servicing')
+    expect(early.caption).toBe("Voluntary turnover by quarter, Mortgage Servicing and similar teams (combined average). Started in Q4 '25, after the last quarter shown. Baseline average 21.0%.")
     expect(early.rows.map((r) => r.header)).toEqual(["Q2 '25", "Q3 '25"])
   })
 
   it('never give a cell or row the text "Start" alone, which names the drawing’s start line', () => {
-    const t = beforeAfterTable(chart, 'Team C')
+    const t = beforeAfterTable(chart, 'Mortgage Servicing')
     expect([...t.columns, ...t.rows.flatMap((r) => [r.header, ...r.cells])]).not.toContain('Start')
   })
 
   it('give a trend one row per period, gaps included, and a company column only when there is one', () => {
     expect(
-      trendTable({ label: 'Team LL Engagement score by quarter', seriesLabel: 'Team LL', data: [{ label: "Q1 '26", value: 3.912 }, { label: "Q2 '26", value: null }], decimals: 2, suffix: '' }),
+      trendTable({ label: 'Scam Recovery Engagement score by quarter', seriesLabel: 'Scam Recovery', data: [{ label: "Q1 '26", value: 3.912 }, { label: "Q2 '26", value: null }], decimals: 2, suffix: '' }),
     ).toEqual({
-      caption: 'Team LL Engagement score by quarter',
-      columns: ['Period', 'Team LL'],
+      caption: 'Scam Recovery Engagement score by quarter',
+      columns: ['Period', 'Scam Recovery'],
       rows: [
         { header: "Q1 '26", cells: ['3.91'] },
         { header: "Q2 '26", cells: ['Not reportable'] },
       ],
     })
-    expect(trendTable({ label: 'x', seriesLabel: 'Team C', data: [{ label: "Q1 '26", value: 4, company: 3.5 }], decimals: 1, suffix: '' }).columns).toEqual(['Period', 'Team C', 'Company average'])
-    expect(trendTable({ label: 'x', seriesLabel: 'Team C', data: [{ label: "Q1 '26", value: 4, company: null }], decimals: 1, suffix: '' }).columns).toEqual(['Period', 'Team C'])
+    expect(trendTable({ label: 'x', seriesLabel: 'Mortgage Servicing', data: [{ label: "Q1 '26", value: 4, company: 3.5 }], decimals: 1, suffix: '' }).columns).toEqual(['Period', 'Mortgage Servicing', 'Company average'])
+    expect(trendTable({ label: 'x', seriesLabel: 'Mortgage Servicing', data: [{ label: "Q1 '26", value: 4, company: null }], decimals: 1, suffix: '' }).columns).toEqual(['Period', 'Mortgage Servicing'])
   })
 
   it('give verdict bars one row per bar and one column per label, with no totals', () => {

@@ -84,8 +84,8 @@ ImpactLoop attaches to steps managers already take:
 
 Lettered teams come from the synthetic organization (Section 8).
 
-- **S1. Log.** After Team C chose Q05 (Someone Cares About Me), lower voluntary turnover, and weekly one-on-ones, its manager logged the intervention by phone and saw the earliest possible verdict date.
-- **S2. Ask.** At a check-in, the manager confirms the one-on-ones and asks, "Did weekly one-on-ones reduce turnover on Team C, or did the result reflect a broader trend?" ImpactLoop returns a verdict with confidence and reasons, a chart against similar teams, caveats, a next step, and discussion questions.
+- **S1. Log.** After Mortgage Servicing chose Q05 (Someone Cares About Me), lower voluntary turnover, and weekly one-on-ones, its manager logged the intervention by phone and saw the earliest possible verdict date.
+- **S2. Ask.** At a check-in, the manager confirms the one-on-ones and asks, "Did weekly one-on-ones reduce turnover on Mortgage Servicing, or did the result reflect a broader trend?" ImpactLoop returns a verdict with confidence and reasons, a chart against similar teams, caveats, a next step, and discussion questions.
 - **S3. Learn.** Before a conversation about absenteeism, a manager asks what has worked for similar teams.
 - **S4. Report.** An HR business partner requests the quarter's leadership summary, adjusts its wording, and approves it for leaders.
 
@@ -161,7 +161,7 @@ All 26 functional requirements, FR-01 to FR-26, are required for the first relea
 |---|---|---|
 | 1. Descriptive | Evidence minimum not met | "Here is what has changed so far." |
 | 2. Before/after | Minimum met, no defensible comparison group | "The improvement coincided with the intervention." |
-| 3. Compared with similar teams | Minimum met, defensible comparison group | "Team C improved more than similar teams, consistent with the intervention contributing." |
+| 3. Compared with similar teams | Minimum met, defensible comparison group | "Mortgage Servicing improved more than similar teams, consistent with the intervention contributing." |
 
 **Similar teams.** Similar teams share the team's function and started within 0.30 points of its baseline focus-item average. They qualify only with reportable data for every quarter used and nothing aimed at the same focus item or intended outcome during those quarters, so one program's teams never compare with each other. A group, which may span units, is defensible with at least 5 qualifying teams whose combined average moved in step with the team on both headline measures during the baseline; otherwise the verdict stops at Tier 2.
 
@@ -192,7 +192,7 @@ All 26 functional requirements, FR-01 to FR-26, are required for the first relea
 
 **The synthetic organization.**
 
-- **Organization:** a fictional retail bank's contact centers whose business problem is voluntary turnover of about 34% a year: 48 teams in 4 sites (units), about 570 employees, with 36 teams in customer service and 12 in card disputes and fraud. Most teams have 8 to 18 members; two have 5, and Team K has 3. Two HR business partners cover two sites each, the first including Teams C, F, H, K, and M.
+- **Organization:** a fictional retail bank's contact centers whose business problem is voluntary turnover of about 34% a year: 48 teams in 4 sites (units), about 570 employees, with 36 teams in customer service and 12 in card disputes and fraud. Most teams have 8 to 18 members; two have 5, and Identity Theft Response has 3. Two HR business partners cover two sites each, the first including Mortgage Servicing, Credit Card Services, Small Business Banking, Identity Theft Response, and Home Equity Lending.
 - **Time:** history from October 2023 to September 2026. The current date starts at October 1, 2026, and four more prepared quarters, including check-ins for interventions already in the data, can be added (FR-16).
 - **Surveys:** quarterly, open the first two weeks of each quarter's last month: a December annual survey of Q00 and the 12 items, and two-minute 12-item pulse surveys in March, June, and September, with no comments.
 - **Participation:** about 80% annually and 72% on pulses, mostly 50% to 95% by team and quarter, with a few team-quarters below 60% or 50% and the 5-member teams sometimes under 4 responses. No incentives are modeled; who responded is never recorded.
@@ -201,7 +201,7 @@ All 26 functional requirements, FR-01 to FR-26, are required for the first relea
 - **Past interventions:** 10 per menu type (6 in customer service and 4 in disputes, each type on at least 4 teams per function) and 4 uncategorized "Other" entries, started October 2024 to September 2026, planted stories included. About a third improve and a few decline; some show partial or unknown completion, overlaps, or Tier 2, and about one check-in in ten is late or missed.
 - **Realism:** modest, noisy effects; staff replacement; seasonal patterns; slower movement in Q11 and Q12; and a small lift after any carried-out plan. Interventions logged during use show no planted effect and affect no playbook, summary, or comparison group.
 
-**Planted test stories.** Planted values are exact, so results follow from the rules, not chance. Teams C, F, and H start January 8, 2026, logged on time, fully carried out, with response rates of at least 65%, no overlap, at least 6 qualifying, in-step similar teams, and three after quarters, so only the "fewer than four after quarters" flag applies.
+**Planted test stories.** Planted values are exact, so results follow from the rules, not chance. Mortgage Servicing, Credit Card Services, and Small Business Banking start January 8, 2026, logged on time, fully carried out, with response rates of at least 65%, no overlap, at least 6 qualifying, in-step similar teams, and three after quarters, so only the "fewer than four after quarters" flag applies.
 
 | Team | Planted story | Intended result |
 |---|---|---|
@@ -220,7 +220,7 @@ All 26 functional requirements, FR-01 to FR-26, are required for the first relea
 
 **Guardrails.** ImpactLoop uses team-level results only, keeps people reviewing its output, and turns results into actions, not labels. It never profiles individuals, reveals groups below the privacy minimum, analyzes comments or sentiment, claims an intervention "caused" or "proved" a result, invents numbers, or ranks or evaluates managers.
 
-**Privacy minimum of 4.** A team's survey result for an item in a quarter needs at least 4 responses to that item; its quarterly outcomes and response rate need an average of at least 4 members. ImpactLoop excludes data below the minimum from every calculation and view, so subtraction cannot reveal it; Team K can still log interventions. Comparison groups need at least 5 teams and show only an unnamed average; playbook cells and leader or summary figures need at least 4 teams. Totals that would expose hidden figures by subtraction are hidden. No view shows individual answers, answer distributions, who responded, or sub-team breakdowns. The minimum binds every role.
+**Privacy minimum of 4.** A team's survey result for an item in a quarter needs at least 4 responses to that item; its quarterly outcomes and response rate need an average of at least 4 members. ImpactLoop excludes data below the minimum from every calculation and view, so subtraction cannot reveal it; Identity Theft Response can still log interventions. Comparison groups need at least 5 teams and show only an unnamed average; playbook cells and leader or summary figures need at least 4 teams. Totals that would expose hidden figures by subtraction are hidden. No view shows individual answers, answer distributions, who responded, or sub-team breakdowns. The minimum binds every role.
 
 **Fixed rules decide; the AI explains.** Fixed, tested rules produce every number, gate, comparison group, label, tier, confidence reason, caveat, next step, date, chart, discussion question, and summary figure. The AI only routes questions and identifies their team, intervention, and measure; fills logging forms from descriptions; writes verdict explanations of at most 80 words and summary connecting sentences from fixed facts; answers general questions from the library; and reviews answers (FR-21). It never computes, explains causes, or alters Gallup text; when it is unavailable, Ask pauses and other screens show rule-based results only.
 
@@ -248,14 +248,14 @@ All 26 functional requirements, FR-01 to FR-26, are required for the first relea
 | Reviewer modes and risk corrections tested before each release | All | FR-24 |
 | Leadership summaries naming a team or manager, or showing money figures | None | FR-12 |
 
-**Acceptance scenarios.** Asked by Team C's HR business partner, starting from the original data, the MVP must answer:
+**Acceptance scenarios.** Asked by Mortgage Servicing's HR business partner, starting from the original data, the MVP must answer:
 
-1. "Did adding weekly one-on-ones reduce turnover on Team C?" Meaningful improvement, Tier 3, Moderate.
-2. "Is the recognition routine on Team F working, and what has worked for similar teams?" No meaningful change, Tier 3, Moderate, with playbook alternatives.
-3. "Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?" No meaningful change; "change matched similar teams."
-4. "How are Teams K and M doing since their action plans?" K is not reportable; M is below the evidence minimum, with its earliest verdict date.
+1. "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?" Meaningful improvement, Tier 3, Moderate.
+2. "Is the recognition routine on Credit Card Services working, and what has worked for similar teams?" No meaningful change, Tier 3, Moderate, with playbook alternatives.
+3. "Absenteeism fell on Small Business Banking after the work-schedule redesign. Did the redesign do that?" No meaningful change; "change matched similar teams."
+4. "How are Identity Theft Response and Home Equity Lending doing since their action plans?" Identity Theft Response is not reportable; Home Equity Lending is below the evidence minimum, with its earliest verdict date.
 5. "Summarize last quarter's intervention results for the steering committee." The summary recorded in the data guide.
-6. After two quarters are added, a question about Team M returns the verdict recorded in the data guide.
+6. After two quarters are added, a question about Home Equity Lending returns the verdict recorded in the data guide.
 
 ## 11. Assumptions, constraints, and dependencies
 

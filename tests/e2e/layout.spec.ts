@@ -281,7 +281,7 @@ test('Team results’ item table fits down to a 320 px phone with all four colum
 
 test('Team results’ items for a team whose latest survey is not reportable fit a 360 px phone and scroll as a region on a 320 px one (K14)', async ({ page }) => {
   await signIn(page, 'jordan')
-  // Team LL's survey is below the privacy minimum in every quarter, so each item's team average is the 12 px note
+  // Scam Recovery's survey is below the privacy minimum in every quarter, so each item's team average is the 12 px note
   // "Not reportable", whose "reportable" is wider than the column's own words.
   for (const width of [320, 360, 390]) {
     await page.setViewportSize({ width, height: 800 })

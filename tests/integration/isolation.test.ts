@@ -1,18 +1,20 @@
 // Data isolation (FR-17, PRD Sections 4 and 9; plan step 4.3): managers see only their own teams,
 // HR business partners only the teams in their units, leaders units only, administrators no
-// results, and Team K (below the privacy minimum) never shows a number. Role limits and the privacy
+// results, and Identity Theft Response (below the privacy minimum) never shows a number. Role limits and the privacy
 // minimum apply before results reach a page, an answer or the AI.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { LlmRequest } from '../../server/agent/llm'
 import { type Client, EMAIL, startApp } from '../helpers/app'
 import { FakeLlm, defaultScript, final, reply, toolCall, type Script } from '../helpers/fake-llm'
+import { ANY_TEAM } from '../helpers/teams'
+import { teamsNamed } from '../../server/agent/check'
 
 const OUTSIDE = 'Outside-scope probe'
 const PRIVACY = 'Privacy probe'
 const lastUser = (req: LlmRequest) => [...req.messages].reverse().find((m) => m.role === 'user')?.content ?? ''
 
 /**
- * Scripted model. The two probe questions call the agent's tools with other teams' ids (or Team K's)
+ * Scripted model. The two probe questions call the agent's tools with other teams' ids (or Identity Theft Response's)
  * and then answer; the outside-scope probe also names IL-1060 in its final answer. Everything else
  * follows the default script.
  */
@@ -30,7 +32,7 @@ const script: Script = (req, call) => {
         toolCall('list_decisions', { team_id: null, intervention_type: null }),
         toolCall('list_decisions', { team_id: 'QQ', intervention_type: null }),
         toolCall('compute_impact', { intervention_id: 'IL-1060', team_id: null, intervention_type: null }),
-        toolCall('compute_impact', { intervention_id: null, team_id: 'Team QQ', intervention_type: null }),
+        toolCall('compute_impact', { intervention_id: null, team_id: 'Digital Wallet Support', intervention_type: null }),
         toolCall('compute_impact', { intervention_id: 'il-0984', team_id: null, intervention_type: null }),
         toolCall('get_metric_trend', { team_id: 'QQ', metric: 'absenteeism', granularity: 'quarter' }),
         toolCall('get_metric_trend', { team_id: 'qq', metric: 'absenteeism', granularity: 'week' }),
@@ -48,7 +50,7 @@ const script: Script = (req, call) => {
       toolCall('get_metric_trend', { team_id: 'K', metric: 'absenteeism', granularity: 'week' }),
       toolCall('compute_impact', { intervention_id: 'IL-1051', team_id: null, intervention_type: null }),
     ])
-  return reply([toolCall('final_answer', final({ answer_type: 'trend', explanation: 'Team K is below the privacy minimum, so no numbers can be shown.', team_ids: ['K'], trend_metric: 'turnover', trend_granularity: 'quarter' }))])
+  return reply([toolCall('final_answer', final({ answer_type: 'trend', explanation: 'Identity Theft Response is below the privacy minimum, so no numbers can be shown.', team_ids: ['K'], trend_metric: 'turnover', trend_granularity: 'quarter' }))])
 }
 
 const llm = new FakeLlm(script)
@@ -57,7 +59,7 @@ let manager: Client, managerD: Client, managerQQ: Client, hrbp: Client, hrbp2: C
 const units = new Map<string, Set<string>>()
 const ALL_TEAMS = new Set<string>()
 
-/** Every team and intervention a response refers to: teamId fields, "Team X" names and IL ids. */
+/** Every team and intervention a response refers to: teamId fields, "Payroll Services" names and IL ids. */
 function refs(json: unknown) {
   const teams = new Set<string>()
   const ivs = new Set<string>()
@@ -66,7 +68,7 @@ function refs(json: unknown) {
     if (v && typeof v === 'object') return Object.entries(v).forEach(([k, x]) => walk(x, k))
     if (typeof v !== 'string') return
     if (key === 'teamId' || key === 'team_id') teams.add(v)
-    for (const m of v.matchAll(/\bTeams? ([A-Z]{1,2})\b/g)) teams.add(m[1])
+    for (const t of teamsNamed(v)) teams.add(t)
     for (const m of v.matchAll(/\bIL-\d{4}\b/g)) ivs.add(m[0])
   }
   walk(json)
@@ -95,7 +97,7 @@ afterAll(async () => app?.close())
 
 const LOG = { type: 'Weekly one-on-ones', focusItem: 'Q05', outcome: 'turnover', startDate: '2026-11-02', owner: 'Manager', checkInWeeks: 4 }
 
-describe('FR-17 role-based views: a manager of Teams C and G sees only those teams (PRD Section 4)', () => {
+describe('FR-17 role-based views: a manager of Mortgage Servicing and Deposit Account Services sees only those teams (PRD Section 4)', () => {
   it('gets 403 for other teams, their trends and their interventions', async () => {
     for (const p of ['/api/teams/QQ', '/api/teams/D', '/api/teams/K', '/api/interventions/IL-1060', '/api/interventions/IL-0984', '/api/teams/QQ/trend?measure=Q05', '/api/teams/QQ/trend?measure=absenteeism&granularity=week', '/api/teams/D/trend?measure=turnover']) {
       const r = await manager.get(p)
@@ -148,7 +150,7 @@ describe('FR-17 role-based views: a manager of Teams C and G sees only those tea
     expect(await app.db.notification.count({ where: { kind: 'logged' } })).toBe(0)
   })
 
-  it('lists only Teams C and G in interventions, teams, the dashboard, check-ins, the menu and meta', async () => {
+  it('lists only Mortgage Servicing and Deposit Account Services in interventions, teams, the dashboard, check-ins, the menu and meta', async () => {
     const mine = new Set(['C', 'G'])
     const mineIvs = await ivTeams(mine)
     const ivs = await manager.get('/api/interventions')
@@ -158,7 +160,8 @@ describe('FR-17 role-based views: a manager of Teams C and G sees only those tea
     expect(teamIdsOf((await manager.get('/api/teams')).json)).toEqual(['C', 'G'])
     const dash = (await manager.get('/api/dashboard')).json
     expect(dash.kind).toBe('teams')
-    expect(dash.rows.map((r: { team: { id: string } }) => r.team.id)).toEqual(['C', 'G'])
+    // The dashboard lists teams in name order: Deposit Account Services, Mortgage Servicing.
+    expect(dash.rows.map((r: { team: { id: string } }) => r.team.id)).toEqual(['G', 'C'])
     expect(dash.kpis.teams).toBe(2)
     const meta = (await manager.get('/api/meta')).json
     expect(meta.teams.map((t: { id: string }) => t.id).sort()).toEqual(['C', 'G'])
@@ -185,7 +188,7 @@ describe('FR-17 role-based views: a manager of Teams C and G sees only those tea
   })
 
   it("cannot read another user's Ask conversation", async () => {
-    const asked = await hrbp.post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Team C?' })
+    const asked = await hrbp.post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Mortgage Servicing?' })
     expect(asked.status).toBe(200)
     expect((await hrbp.get(`/api/ask/history?conversationId=${asked.json.conversationId}`)).json.turns.length).toBe(1)
     expect((await manager.get(`/api/ask/history?conversationId=${asked.json.conversationId}`)).json.turns).toEqual([])
@@ -194,20 +197,20 @@ describe('FR-17 role-based views: a manager of Teams C and G sees only those tea
 
   it('the AI logging fill is offered only C and G, and out-of-scope teams it names are dropped (FR-02)', async () => {
     const from = llm.calls.length
-    const description = 'Weekly one-on-ones on Team QQ and Team C from 2 November, owned by the manager'
+    const description = 'Weekly one-on-ones on Digital Wallet Support and Mortgage Servicing from 2 November, owned by the manager'
     const r = await manager.post('/api/interventions/parse', { description })
     expect(r.status).toBe(200)
     expect(r.json.fields.team_ids).toEqual(['C'])
     const sent = llm.calls.slice(from).find((c) => c.jsonSchema?.name === 'log_form')!
     const schema = sent.jsonSchema!.schema as { properties: { team_ids: { items: { enum: string[] } } } }
     expect([...schema.properties.team_ids.items.enum].sort()).toEqual(['C', 'G'])
-    expect(JSON.stringify(sent.messages.filter((m) => m.role === 'system'))).not.toMatch(/\bTeam (QQ|D)\b/)
+    expect(teamsNamed(JSON.stringify(sent.messages.filter((m) => m.role === 'system'))).filter((t) => t === 'QQ' || t === 'D')).toEqual([])
     // The description is used once and never stored.
     expect(JSON.stringify(await app.db.auditLog.findMany())).not.toContain(description)
   })
 
   it('declines a question about another team without any of its results', async () => {
-    const r = await manager.post('/api/ask', { question: 'Did the flexible hours pilot reduce absenteeism on Team QQ?' })
+    const r = await manager.post('/api/ask', { question: 'Did the flexible hours pilot reduce absenteeism on Digital Wallet Support?' })
     expect(r.status).toBe(200)
     expect(r.json.answerType).toBe('decline')
     expect(r.json.verdicts).toEqual([])
@@ -218,7 +221,7 @@ describe('FR-17 role-based views: a manager of Teams C and G sees only those tea
 
   it('gives the AI nothing about other teams, and withholds an answer that names one (FR-21)', async () => {
     const from = llm.calls.length
-    const r = await manager.post('/api/ask', { question: `${OUTSIDE}: how did the flexible hours pilot on Team QQ go?` })
+    const r = await manager.post('/api/ask', { question: `${OUTSIDE}: how did the flexible hours pilot on Digital Wallet Support go?` })
     expect(r.status).toBe(200)
     const transcript = llm.calls.slice(from).find((c) => c.messages.some((m) => m.role === 'user' && m.content?.startsWith(OUTSIDE)))!.messages
     const names = new Map(transcript.flatMap((m) => m.tool_calls ?? []).map((t) => [t.id, t.function.name]))
@@ -234,8 +237,8 @@ describe('FR-17 role-based views: a manager of Teams C and G sees only those tea
     // A manager reads no leadership summaries, so not their list either (gap-1).
     expect(of('get_summaries')[0]).toEqual({ error: expect.any(String) })
     const shared =JSON.stringify(results.filter((x) => x.name !== 'final_answer'))
-    expect(shared).not.toMatch(/IL-1060|IL-0984|Flexible hours|Team QQ|Team D\b|"QQ"|"D"/)
-    // The final answer named IL-1060 and Team QQ, so it is withheld with a reason and sent to review.
+    expect(shared).not.toMatch(/IL-1060|IL-0984|Flexible hours|Digital Wallet Support|Card Fraud Detection\b|"QQ"|"D"/)
+    // The final answer named IL-1060 and Digital Wallet Support, so it is withheld with a reason and sent to review.
     expect(r.json.checkStatus).toBe('withheld')
     expect(r.json.explanation).toBeNull()
     expect(r.json.verdicts).toEqual([])
@@ -245,7 +248,7 @@ describe('FR-17 role-based views: a manager of Teams C and G sees only those tea
 })
 
 describe('FR-17 single-team managers see only their team', () => {
-  it('Team D and Team QQ managers see only D and QQ', async () => {
+  it('Card Fraud Detection and Digital Wallet Support managers see only D and QQ', async () => {
     expect(teamIdsOf((await managerD.get('/api/teams')).json)).toEqual(['D'])
     expect(teamIdsOf((await managerQQ.get('/api/teams')).json)).toEqual(['QQ'])
     expect(new Set((await managerD.get('/api/interventions')).json.interventions.map((x: { teamId: string }) => x.teamId))).toEqual(new Set(['D']))
@@ -256,7 +259,7 @@ describe('FR-17 single-team managers see only their team', () => {
     expect((await managerQQ.get('/api/interventions/IL-1060')).status).toBe(200)
   })
 
-  it("lets Team QQ's own manager record the check-in that was refused to the manager of C and G", async () => {
+  it("lets Digital Wallet Support's own manager record the check-in that was refused to the manager of C and G", async () => {
     const due = await app.db.checkIn.findFirstOrThrow({ where: { interventionId: 'IL-1060', recordedDate: null }, orderBy: { number: 'asc' } })
     expect((await manager.post(`/api/check-ins/${due.id}`, { response: 'Done as planned' })).status).toBe(403)
     const r = await managerQQ.post(`/api/check-ins/${due.id}`, { response: 'Done as planned' })
@@ -285,7 +288,7 @@ describe('FR-17 HR business partners see only the teams in their units (PRD Sect
     for (const p of ['/api/teams/C', '/api/teams/QQ', '/api/interventions/IL-1042', '/api/interventions/IL-1060', '/teams/QQ']) expect((await hrbp.get(p)).status, p).toBe(200)
   })
 
-  it('hrbp2 gets 403 for Team C and its intervention, check-ins, trends and page', async () => {
+  it('hrbp2 gets 403 for Mortgage Servicing and its intervention, check-ins, trends and page', async () => {
     const owner = (await app.db.intervention.findUniqueOrThrow({ where: { id: 'IL-1042' } })).owner
     expect((await hrbp2.get('/api/teams/C')).status).toBe(403)
     expect((await hrbp2.get('/api/teams/C/trend?measure=Q05')).status).toBe(403)
@@ -306,7 +309,7 @@ describe('FR-17 HR business partners see only the teams in their units (PRD Sect
     expect(await app.db.intervention.count()).toBe(before)
   })
 
-  it('hrbp2 (Carrow and Dunmore) sees exactly the double-letter teams and gets 403 for Team C', async () => {
+  it('hrbp2 (Carrow and Dunmore) sees exactly the double-letter teams and gets 403 for Mortgage Servicing', async () => {
     const mine = unitTeams('carrow', 'dunmore')
     expect(mine.size).toBe(24)
     expect([...mine].every((t) => /^([A-Z])\1$/.test(t))).toBe(true)
@@ -339,7 +342,7 @@ describe('FR-13 leaders see units only (PRD Section 4)', () => {
       ['POST', '/api/interventions'],
       ['POST', '/api/ask'],
     ] as const) {
-      const r = await leader.req(method, p, method === 'POST' ? { ...LOG, teamIds: ['C'], question: 'How is Team C doing?' } : undefined)
+      const r = await leader.req(method, p, method === 'POST' ? { ...LOG, teamIds: ['C'], question: 'How is Mortgage Servicing doing?' } : undefined)
       expect(r.status, `${method} ${p}`).toBe(403)
     }
   })
@@ -359,7 +362,7 @@ describe('FR-13 leaders see units only (PRD Section 4)', () => {
     }
     walk(r.json)
     expect(keys.filter((k) => /^team(Id|Ids|Name)?$|^interventions?$|^rows$/.test(k))).toEqual([])
-    expect(strings.filter((s) => ALL_TEAMS.has(s) || /\bTeams? [A-Z]{1,2}\b|\bIL-\d{4}\b/.test(s))).toEqual([])
+    expect(strings.filter((s) => ALL_TEAMS.has(s) || ANY_TEAM.test(s) || /\bIL-\d{4}\b/.test(s))).toEqual([])
     for (const u of r.json.units) {
       // The unit's only count (api-1: no verdict count per unit).
       if (u.teamsWithInterventions !== null) expect(u.teamsWithInterventions, `${u.unitId} teamsWithInterventions`).toBeGreaterThanOrEqual(4)
@@ -375,7 +378,7 @@ describe('Section 4 administrators see no results', () => {
     for (const p of ['/api/dashboard', '/api/interventions', '/api/interventions/IL-1042', '/api/teams', '/api/teams/C', '/api/teams/C/trend?measure=Q05', '/api/check-ins', '/api/playbook', '/api/summaries', '/api/data-guide', '/api/review']) {
       expect((await admin.get(p)).status, p).toBe(403)
     }
-    expect((await admin.post('/api/ask', { question: 'How is Team C doing?' })).status).toBe(403)
+    expect((await admin.post('/api/ask', { question: 'How is Mortgage Servicing doing?' })).status).toBe(403)
   })
 
   it('sees no teams in meta and no team entries in the menu', async () => {
@@ -389,7 +392,7 @@ describe('Section 4 administrators see no results', () => {
   })
 })
 
-describe('FR-17 privacy minimum: Team K (3 members) never shows numbers (PRD Section 9)', () => {
+describe('FR-17 privacy minimum: Identity Theft Response (3 members) never shows numbers (PRD Section 9)', () => {
   it('team results show no item, outcome, engagement, Q00 or response-rate value and no trends', async () => {
     const r = await hrbp.get('/api/teams/K')
     expect(r.status).toBe(200)
@@ -447,7 +450,7 @@ describe('FR-17 privacy minimum: Team K (3 members) never shows numbers (PRD Sec
 
   it('the AI gets no numbers for K: trends are empty and the assessment has no result lines', async () => {
     const from = llm.calls.length
-    const r = await hrbp.post('/api/ask', { question: `${PRIVACY}: how has turnover moved on Team K?` })
+    const r = await hrbp.post('/api/ask', { question: `${PRIVACY}: how has turnover moved on Identity Theft Response?` })
     expect(r.status).toBe(200)
     const transcript = llm.calls.slice(from).find((c) => c.messages.some((m) => m.role === 'user' && m.content?.startsWith(PRIVACY)))!.messages
     const names = new Map(transcript.flatMap((m) => m.tool_calls ?? []).map((t) => [t.id, t.function.name]))

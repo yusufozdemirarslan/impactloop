@@ -320,7 +320,7 @@ test.describe('C6, N1 and N3 (a): what closes, typed check-ins, and what Loopy c
     await page.goto('/app')
     await typed(page, `Record the check-in for ${meta.menu[0].type} on ${outside.name}`)
     const refusal = newest(page).getByRole('alert')
-    await expect(refusal).toContainText(`${outside.name} is outside your scope.`)
+    await expect(refusal).toContainText('This team is outside your scope.')
     await expect(refusal.getByRole('link', { name: 'Go to check-ins', exact: true })).toHaveAttribute('href', '/check-ins')
     await expect(refusal.getByRole('link', { name: 'Edit in the form' })).toHaveCount(0)
     await axeAtBothSizes(page)

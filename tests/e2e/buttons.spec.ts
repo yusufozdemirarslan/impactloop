@@ -98,7 +98,7 @@ test('every solid teal button turns white under the pointer, and white outline b
   await page.getByRole('button', { name: 'Open Loopy' }).click()
   const ask = page.getByRole('dialog', { name: 'Loopy', exact: true })
   const question = ask.getByLabel('Your question')
-  await question.fill('How is Team C doing?')
+  await question.fill('How is Mortgage Servicing doing?')
   const send = ask.getByRole('button', { name: 'Ask', exact: true })
   await looks(send, SOLID, 'Ask')
   await send.hover()

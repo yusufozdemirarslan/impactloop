@@ -10,7 +10,7 @@ import { mean, round, variance } from '../analysis/stats'
 import { toCsv } from './csv'
 import { TABLES, type BundleManifest } from './contract'
 import { BASE_QUARTERS, CURRENT_DATE, PREPARED_QUARTERS, SEED, rawFromDataset, type Dataset } from './generator'
-import { DEPARTMENTS, ORG_NAME, UNITS, sizeBand } from './org'
+import { DEPARTMENTS, ORG_NAME, UNITS, sizeBand, teamName } from './org'
 import { PLANTED } from './planted'
 
 const cols = (t: keyof typeof TABLES) => TABLES[t].columns.map((c) => c.name)
@@ -18,25 +18,25 @@ const fmt = (x: number | null | undefined, d: number) => (x === null || x === un
 
 /** Natural questions for each planted decision, asked by the HR business partner who covers the team. */
 export const PLANTED_QUESTIONS: Record<string, string> = {
-  'IL-0961': 'Did the work-schedule redesign on Team V reduce absenteeism?',
-  'IL-0984': 'Did workload rebalancing on Team D work?',
-  'IL-1008': 'Did coaching help Team S?',
-  'IL-1011': 'Did the work-schedule redesign on Team W lower absenteeism?',
-  'IL-1016': 'Did no-meeting Wednesdays raise productivity on Team CC?',
-  'IL-1042': 'Did adding weekly one-on-ones reduce turnover on Team C?',
-  'IL-1043': 'Is the recognition routine on Team F working?',
-  'IL-1044': 'Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?',
-  'IL-1045': 'Did the recognition routine on Team P improve productivity?',
-  'IL-1046': 'Did coaching on Team P make a difference?',
-  'IL-1047': 'Is the recognition routine on Team Y working?',
-  'IL-1048': 'Did the schedule redesign on Team L reduce absenteeism?',
-  'IL-1049': 'Did workload rebalancing on Team R reduce turnover?',
-  'IL-1050': 'Did the recognition routine on Team G raise productivity?',
-  'IL-1051': 'How is Team K doing since its weekly one-on-ones started?',
-  'IL-1055': 'What happened with coaching on Team B?',
-  'IL-1060': 'Did the flexible hours pilot reduce absenteeism on Team QQ?',
-  'IL-1068': 'How is the peer buddy program on Team E going?',
-  'IL-1077': 'Has coaching on Team M made a difference yet?',
+  'IL-0961': 'Did the work-schedule redesign on Investment Services reduce absenteeism?',
+  'IL-0984': 'Did workload rebalancing on Card Fraud Detection work?',
+  'IL-1008': 'Did coaching help Consumer Lending?',
+  'IL-1011': 'Did the work-schedule redesign on Overdraft Services lower absenteeism?',
+  'IL-1016': 'Did no-meeting Wednesdays raise productivity on Retirement Accounts?',
+  'IL-1042': 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?',
+  'IL-1043': 'Is the recognition routine on Credit Card Services working?',
+  'IL-1044': 'Absenteeism fell on Small Business Banking after the work-schedule redesign. Did the redesign do that?',
+  'IL-1045': 'Did the recognition routine on Premier Client Services improve productivity?',
+  'IL-1046': 'Did coaching on Premier Client Services make a difference?',
+  'IL-1047': 'Is the recognition routine on Dispute Resolution working?',
+  'IL-1048': 'Did the schedule redesign on Wealth Advisory reduce absenteeism?',
+  'IL-1049': 'Did workload rebalancing on Account Opening reduce turnover?',
+  'IL-1050': 'Did the recognition routine on Deposit Account Services raise productivity?',
+  'IL-1051': 'How is Identity Theft Response doing since its weekly one-on-ones started?',
+  'IL-1055': 'What happened with coaching on Auto Loan Servicing?',
+  'IL-1060': 'Did the flexible hours pilot reduce absenteeism on Digital Wallet Support?',
+  'IL-1068': 'How is the peer buddy program on Online Banking Support going?',
+  'IL-1077': 'Has coaching on Home Equity Lending made a difference yet?',
 }
 
 function checkInRows(ds: Dataset, filter: (recorded: string | null, due: string) => boolean, cutoff: string) {
@@ -300,7 +300,7 @@ function groundTruth(ds: Dataset, engine: Engine) {
       verdict_counts: counts,
       planted: PLANTED.filter((p) => p.expect).map((p) => {
         const a = e.assess(p.id)
-        return { decision: p.id, team: `Team ${p.teamId}`, result: a.state === 'verdict' ? `${a.label}, Tier ${a.tier}, ${a.confidence}` : a.stateLabel, next_step: a.nextStep }
+        return { decision: p.id, team: teamName(p.teamId), result: a.state === 'verdict' ? `${a.label}, Tier ${a.tier}, ${a.confidence}` : a.stateLabel, next_step: a.nextStep }
       }),
     }
   })
@@ -341,7 +341,7 @@ function groundTruth(ds: Dataset, engine: Engine) {
     decisions,
     after_two_quarters: PLANTED.filter((p) => p.expectAfterTwoQuarters).map((p) => ({
       decision: p.id,
-      team: `Team ${p.teamId}`,
+      team: teamName(p.teamId),
       question: PLANTED_QUESTIONS[p.id],
       expected_verdict: p.expectAfterTwoQuarters!.label,
       expected_tier: p.expectAfterTwoQuarters!.tier,
@@ -349,7 +349,7 @@ function groundTruth(ds: Dataset, engine: Engine) {
       expected_next_step: p.expectAfterTwoQuarters!.nextStep,
     })),
     expected_after_each_added_quarter: afterQuarters,
-    // Acceptance scenario 5: the summary Team C's HR business partner (all four sites) gets for the last loaded quarter.
+    // Acceptance scenario 5: the summary Mortgage Servicing's HR business partner (all four sites) gets for the last loaded quarter.
     acceptance_scenario_5_summary: {
       question: "Summarize last quarter's intervention results for the steering committee.",
       asked_by: 'HR business partner for all four sites',

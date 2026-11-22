@@ -87,11 +87,11 @@ export const EMAIL = {
   // Test-only accounts with one role each (seeded when APP_ENV=test).
   /** Carrow and Dunmore. */
   hrbp2: 'priya.raman@example.com',
-  /** Teams C and G. */
+  /** Mortgage Servicing and Deposit Account Services. */
   manager: 'sam.whitlock@example.com',
-  /** Team D. */
+  /** Card Fraud Detection. */
   managerD: 'dana.okafor@example.com',
-  /** Team QQ. */
+  /** Digital Wallet Support. */
   managerQQ: 'luis.ortega@example.com',
   leader: 'avery.lindqvist@example.com',
   reviewer: 'morgan.adeyemi@example.com',

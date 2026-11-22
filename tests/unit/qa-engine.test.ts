@@ -24,7 +24,7 @@ const datesIn = (text: string) =>
 describe('a verdict is final once its fourth after quarter arrives (home-5, PRD Section 7)', () => {
   for (const e of engines) {
     describe(`on ${e.currentDate}`, () => {
-      it('makes Team GG’s verdicts final, with the reason saying three of four were reportable', () => {
+      it('makes Merchant Services’s verdicts final, with the reason saying three of four were reportable', () => {
         for (const id of ['IL-0932', 'IL-0942']) {
           const a = e.assess(id)
           expect([a.state, a.plan.after.length, a.lines.map((l) => l.quartersUsed)], id).toEqual(['verdict', 4, [3, 3]])
@@ -67,7 +67,7 @@ describe('a verdict is final once its fourth after quarter arrives (home-5, PRD 
 })
 
 describe('a verdict counts the after quarters its lines use, as the chart note and Ask do (engine-1)', () => {
-  // Coaching for Team GG logged on October 26, 2026, each check-in recorded Done as planned when due. Q1 2027 is
+  // Coaching for Merchant Services logged on October 26, 2026, each check-in recorded Done as planned when due. Q1 2027 is
   // reportable, but its same-season baseline quarter, Q1 2026, had under half the team answering, so it has no pair.
   const iv: RawIntervention = { id: 'IL-team-gg', teamId: 'GG', type: 'Coaching', otherName: null, playbookCategory: 'Coaching', focusItem: 'Q01', outcome: 'absenteeism', startDate: '2026-09-28', loggedDate: '2026-10-26', owner: 'Manager', checkInWeeks: 4, stoppedDate: null, assessedFocusItem: 'Q01', assessedOutcome: 'absenteeism', assessedStartDate: '2026-09-28', loggedDuringUse: true }
   const assess = (e: Engine) => {
@@ -85,7 +85,7 @@ describe('a verdict counts the after quarters its lines use, as the chart note a
       const e = engines[n]
       const a = assess(e)
       expect([a.state, a.plan.after.length, a.lines.map((l) => l.quartersUsed)], e.currentDate).toEqual(['verdict', arrived, [used, used]])
-      expect(a.explanation, e.currentDate).toContain(`Team GG's Q01 Know What's Expected and absenteeism moved no more than at 9 similar teams ${over}`)
+      expect(a.explanation, e.currentDate).toContain(`Merchant Services's Q01 Know What's Expected and absenteeism moved no more than at 9 similar teams ${over}`)
       // Every reportable after quarter counts toward the evidence minimum (PRD Section 7), paired or not.
       expect(a.confidenceReasons.filter((r) => r.startsWith('Fewer than four')), e.currentDate).toEqual(reason ? [reason] : [])
     }
@@ -149,7 +149,7 @@ describe('a stop saved after the final verdict (home-4)', () => {
 describe('weekly points follow the privacy minimum per week and per quarter (teams-4, PRD Section 9, D26)', () => {
   const NONE = { members: null, leavers: null, hires: null, absenteeism: null, productivity: null, csat: null, workCompleted: null }
 
-  it('shows no weekly figure for Team U’s two weeks of 3 members, and keeps the weeks around them', () => {
+  it('shows no weekly figure for Account Takeover Response’s two weeks of 3 members, and keeps the weeks around them', () => {
     const points = new Map(engines[0].panel.weeks('U').map((w) => [w.weekStart, w]))
     for (const week of ['2024-02-05', '2024-02-12']) expect(points.get(week), week).toMatchObject({ weekStart: week, ...NONE })
     expect(points.get('2024-01-29')!.members).toBeGreaterThanOrEqual(PRIVACY_MIN)
@@ -179,7 +179,7 @@ describe('weekly points follow the privacy minimum per week and per quarter (tea
 
   it('hides a hidden quarter’s weeks even when the team averages 4 or more over its history', () => {
     const raw = rawFromCsv()
-    // Team LL with one more member from 2026: its history now averages 4 or more, while 2025Q4 still averages under 4.
+    // Scam Recovery with one more member from 2026: its history now averages 4 or more, while 2025Q4 still averages under 4.
     const panel = new Panel({ ...raw, weeks: raw.weeks.map((w) => (w.teamId === 'LL' && w.quarterId >= '2026Q1' ? { ...w, headcount: w.headcount + 1 } : w)) })
     expect(panel.cell('LL', '2025Q4')!.members!).toBeLessThan(PRIVACY_MIN)
     const points = panel.weeks('LL')
@@ -187,7 +187,7 @@ describe('weekly points follow the privacy minimum per week and per quarter (tea
     expect(q4.length).toBeGreaterThan(0)
     for (const p of q4) expect(p, p.weekStart).toMatchObject(NONE)
     expect(points.some((p) => p.quarterId === '2026Q1' && p.absenteeism !== null)).toBe(true)
-    // A team below the minimum over its whole history still has no weekly points at all (Team K).
+    // A team below the minimum over its whole history still has no weekly points at all (Identity Theft Response).
     expect(panel.weeks('K')).toEqual([])
   })
 

@@ -72,12 +72,12 @@ test.describe('P6: the team review scene', () => {
     await signIn(page, 'sam')
     const model = countModelCalls(page)
     const brief = await get<TeamBriefDto>(page, '/api/ask/team-brief/G?in=loopy')
-    expect(brief.completion.length, 'Team G has an active entry').toBeGreaterThan(0)
+    expect(brief.completion.length, 'Deposit Account Services has an active entry').toBeGreaterThan(0)
     await page.goto('/teams/G')
     await openLoopy(page)
-    await widget(page).getByRole('button', { name: SCENE_TEXT.starter('Team G'), exact: true }).click()
+    await widget(page).getByRole('button', { name: SCENE_TEXT.starter('Deposit Account Services'), exact: true }).click()
     const turn = newest(page)
-    await expect(turn.getByText(SCENE_TEXT.intro('Team G'), { exact: true })).toBeVisible()
+    await expect(turn.getByText(SCENE_TEXT.intro('Deposit Account Services'), { exact: true })).toBeVisible()
     for (const c of brief.completion) {
       await expect(turn.getByRole('link', { name: `${c.typeLabel} (${c.interventionId})`, exact: true })).toBeVisible()
       await expect(turn.getByRole('link', { name: SCENE_TEXT.checkIns(c.interventionId), exact: true })).toHaveAttribute('href', `/check-ins?intervention=${c.interventionId}`)
@@ -86,9 +86,9 @@ test.describe('P6: the team review scene', () => {
     }
     for (const [i, q] of brief.reviewQuestions.entries()) await expect(turn.getByText(`${i + 1}. “${q}”`, { exact: true })).toBeVisible()
     await expect(turn.getByText(brief.gallupNotice, { exact: true })).toBeVisible()
-    await expect(turn.getByRole('link', { name: SCENE_TEXT.brief('Team G'), exact: true })).toHaveAttribute('href', '/interventions?team=G&view=review')
-    await expect(turn.getByRole('link', { name: SCENE_TEXT.meeting('Team G'), exact: true })).toHaveAttribute('href', '/interventions?team=G&view=meeting')
-    const discussion = turn.getByRole('link', { name: SCENE_TEXT.discussion('Team G'), exact: true })
+    await expect(turn.getByRole('link', { name: SCENE_TEXT.brief('Deposit Account Services'), exact: true })).toHaveAttribute('href', '/interventions?team=G&view=review')
+    await expect(turn.getByRole('link', { name: SCENE_TEXT.meeting('Deposit Account Services'), exact: true })).toHaveAttribute('href', '/interventions?team=G&view=meeting')
+    const discussion = turn.getByRole('link', { name: SCENE_TEXT.discussion('Deposit Account Services'), exact: true })
     await expect(discussion).toHaveAttribute('href', '/teams/G#discussion')
     await axeAtBothSizes(page)
 
@@ -109,11 +109,12 @@ test.describe('P6: the team review scene', () => {
     await page.goto('/app')
     await openLoopy(page)
     const box = widget(page).getByLabel('Your question', { exact: true })
-    await box.fill('Prepare Team C’s review')
+    await box.fill('Prepare Mortgage Servicing’s review')
     await box.press('Enter')
-    await expect(newest(page).getByText(SCENE_TEXT.intro('Team C'), { exact: true })).toBeVisible()
+    await expect(newest(page).getByText(SCENE_TEXT.intro('Mortgage Servicing'), { exact: true })).toBeVisible()
     await expect(box).toHaveValue('')
-    // Team D is not Sam's: the server's own sentence, and nothing about the team.
+    // Team D is not Sam's: the server's own sentence, and nothing about the team. Sam's list holds no other team's name
+    // (D201), so another team is read here by its id only; by its name the request goes to Ask, which declines it.
     allowed.statuses.add('403 /api/ask/team-brief/D')
     await box.fill('Get me ready for Team D’s team review')
     await box.press('Enter')
@@ -194,10 +195,10 @@ test.describe('E3 and E5: the evidence calendar and the notes for the team', () 
     expect(preview.calendar.length).toBeGreaterThan(0)
     await page.goto('/log')
     await page.getByRole('radio', { name: /^Coaching/ }).check()
-    await page.getByRole('group', { name: 'Team' }).getByRole('button', { name: 'Team G' }).click()
+    await page.getByRole('group', { name: 'Team' }).getByRole('button', { name: 'Deposit Account Services' }).click()
     await page.getByLabel('Focus item').selectOption('Q06')
     await page.getByLabel('Intended outcome').selectOption('csat')
-    // Its own start, so no other test's Coaching for Team G is the same plan.
+    // Its own start, so no other test's Coaching for Deposit Account Services is the same plan.
     const start = new Date(Date.parse(`${currentDate}T00:00:00Z`) + 3 * 86_400_000).toISOString().slice(0, 10)
     await page.getByLabel('Start date').fill(start)
     const calendar = (await (await page.request.post('/api/interventions/preview', { data: { startDate: start, focusItem: 'Q06', outcome: 'csat', teamIds: ['G'] } })).json()) as PreviewDto
@@ -214,23 +215,23 @@ test.describe('E3 and E5: the evidence calendar and the notes for the team', () 
     await page.getByRole('button', { name: 'Save intervention' }).click()
     const { created } = await (await saved).json()
     await expect(page.getByRole('heading', { name: 'Intervention logged' })).toBeVisible()
-    await page.getByText('A plan note for Team G', { exact: true }).click()
-    const note = page.getByLabel('Plan note for Team G', { exact: true })
+    await page.getByText('A plan note for Deposit Account Services', { exact: true }).click()
+    const note = page.getByLabel('Plan note for Deposit Account Services', { exact: true })
     await expect(note).toBeVisible()
     const team = await get<TeamResultsDto>(page, '/api/teams/G')
     const focus = team.interventions.find((iv) => iv.id === created[0].id)!.focusItem
     const actions = team.interventions.filter((iv) => iv.status === 'Active' && iv.focusItem === focus)
-    await expect(note).toHaveValue(teamNote('Team G', focus, actions))
+    await expect(note).toHaveValue(teamNote('Deposit Account Services', focus, actions))
     await expect(note).toHaveValue(new RegExp(`${SYNTHETIC_NOTICE}$`))
     // Each action can be left out; the last one left keeps the note.
     for (const a of actions) await expect(page.getByRole('checkbox', { name: `${a.typeLabel} (${a.id})`, exact: true })).toBeChecked()
     if (actions.length > 1) {
       await page.getByRole('checkbox', { name: `${actions[0].typeLabel} (${actions[0].id})`, exact: true }).uncheck()
-      await expect(note).toHaveValue(teamNote('Team G', focus, actions.slice(1)))
+      await expect(note).toHaveValue(teamNote('Deposit Account Services', focus, actions.slice(1)))
     }
     await axeAtBothSizes(page, 'main')
     if (browserName === 'chromium') {
-      await page.getByRole('button', { name: 'Copy: Plan note for Team G', exact: true }).click()
+      await page.getByRole('button', { name: 'Copy: Plan note for Deposit Account Services', exact: true }).click()
       await expect(page.getByRole('status').getByText('Copied.', { exact: true })).toBeVisible()
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await note.inputValue())
     }
@@ -239,11 +240,11 @@ test.describe('E3 and E5: the evidence calendar and the notes for the team', () 
     const brief = await get<TeamBriefDto>(page, '/api/ask/team-brief/G')
     const details = await Promise.all(brief.completion.map((c) => get<InterventionDetailDto>(page, `/api/interventions/${c.interventionId}`)))
     await page.goto('/interventions?team=G&view=review')
-    await page.getByText('A progress note for Team G', { exact: true }).click()
-    const progress = page.getByLabel('Progress note for Team G', { exact: true })
+    await page.getByText('A progress note for Deposit Account Services', { exact: true }).click()
+    const progress = page.getByLabel('Progress note for Deposit Account Services', { exact: true })
     await expect(progress).toHaveValue(
       progressNote(
-        'Team G',
+        'Deposit Account Services',
         details.map(({ intervention: iv, checkIns }) => ({ typeLabel: iv.typeLabel, owner: iv.owner, startDate: iv.startDate, nextDue: iv.nextDue, recorded: checkIns.flatMap((c) => (c.recordedDate && c.response ? [{ dueDate: c.dueDate, response: c.response }] : [])) })),
       ),
     )

@@ -1,7 +1,7 @@
 // Rules-only Loopy's own sentences (F7, C1, A5, C2, C5, C6, N1, N3, E1, G1, G3, E4, P6, E2, E3): built by code from the engine's results, never by the
 // model, and checked against the banned causal phrases in tests/unit/briefing.test.ts, since the content check reads only src/.
 import type { AnswerDto, CheckInRowDto } from './api'
-import { LOCK_DAYS, LOG_CAUTION_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS } from './domain'
+import { LOCK_DAYS, LOG_CAUTION_DAYS, LOG_LIMIT_DAYS, MAX_FUTURE_START_DAYS, namesAsIds } from './domain'
 
 /** The agenda's order of due check-ins (C1, S4-2): overdue first, then by team name and due date; the server and Loopy share it. */
 export const byAgendaDue = (a: CheckInRowDto, b: CheckInRowDto) =>
@@ -75,9 +75,9 @@ export const SCENE_TEXT = {
   meeting: (team: string) => `Start ${team}’s review meeting`,
 }
 
-/** P6: the scene's own requests, read whole with no model ("Get me ready for Team C’s team review", "Prepare Team C’s review"); any other wording goes to Ask. */
+/** P6: the scene's own requests, read whole with no model ("Get me ready for Mortgage Servicing’s team review", "Prepare Team C’s review"), a team by its name in `teams` or its id; any other wording goes to Ask. */
 const SCENE_REQUEST = /^(?:please )?(?:get (?:me |us )?ready for|prepare(?: for)?) team ([a-z]{1,2})['’]s (?:team )?review$/i
-export const sceneTeam = (text: string) => SCENE_REQUEST.exec(text.replace(/[?.!\s]+$/, '').replace(/\s+/g, ' ').trim())?.[1].toUpperCase() ?? null
+export const sceneTeam = (text: string, teams: readonly { id: string; name: string }[]) => SCENE_REQUEST.exec(namesAsIds(text, teams, true).replace(/[?.!\s]+$/, '').replace(/\s+/g, ' ').trim())?.[1].toUpperCase() ?? null
 
 /** The review meeting (E2): its steps, in the order of the two review questions, then the team's own actions. */
 export const MEETING_TEXT = {

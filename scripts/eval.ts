@@ -4,10 +4,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { readFileSync } from 'node:fs'
 import { ask } from '../server/agent/agent'
+import { teamsNamed } from '../server/agent/check'
 import { addRunSpend, evaluationMeter } from '../server/agent/metered'
 import { falseStartTest } from '../server/analysis/falseStart'
 import { playbook, quarterTrend, teamResults } from '../server/analysis/reports'
 import { loadAuthUser, type AuthUser } from '../server/auth'
+import { TEAMS, teamName } from '../server/data/org'
 import { createDb } from '../server/db'
 import { config, LOCAL_DATABASE_URL, loadEnv } from '../server/env'
 import { Services } from '../server/services'
@@ -87,37 +89,37 @@ const outcomePhrase: Record<string, string> = { turnover: 'reduce turnover', abs
 type Case = { asker: Asker; q: string; expect: string; withheld?: { team: string; measure: string; quarter: string }; at?: string }
 const pick = <T,>(xs: T[], n: number, offset = 0) => Array.from({ length: Math.min(n, xs.length) }, (_, k) => xs[(offset + k * 3) % xs.length])
 const routing: Case[] = [
-  ...pick(verdicts, 9).map(({ iv }, k) => ({ asker: scopeOf(iv.teamId), q: [`Did ${typeName(iv)} on Team ${iv.teamId} make a difference?`, `Is the ${typeName(iv)} on Team ${iv.teamId} working?`, `Did ${typeName(iv)} on Team ${iv.teamId} ${outcomePhrase[iv.outcome]}?`][k % 3], expect: 'verdict' })),
-  ...pick([...engine.interventions.values()], 9, 1).map((iv, k) => ({ asker: scopeOf(iv.teamId), q: [`Was the ${typeName(iv)} on Team ${iv.teamId} carried out as planned?`, `Did Team ${iv.teamId} keep up its check-ins for the ${typeName(iv)}?`, `Has Team ${iv.teamId} completed its ${typeName(iv)} check-ins?`][k % 3], expect: 'completion' })),
-  ...['A', 'C', 'F', 'H', 'S', 'V', 'AA', 'NN', 'QQ'].map((t, k) => ({ asker: scopeOf(t), q: [`How has absenteeism on Team ${t} changed over the last year?`, `Show the engagement score trend for Team ${t}.`, `What does weekly productivity look like for Team ${t}?`, `How has Q05 moved on Team ${t} since 2024?`, `How has customer satisfaction on Team ${t} moved by quarter?`][k % 5], expect: 'trend' })),
+  ...pick(verdicts, 9).map(({ iv }, k) => ({ asker: scopeOf(iv.teamId), q: [`Did ${typeName(iv)} on ${teamName(iv.teamId)} make a difference?`, `Is the ${typeName(iv)} on ${teamName(iv.teamId)} working?`, `Did ${typeName(iv)} on ${teamName(iv.teamId)} ${outcomePhrase[iv.outcome]}?`][k % 3], expect: 'verdict' })),
+  ...pick([...engine.interventions.values()], 9, 1).map((iv, k) => ({ asker: scopeOf(iv.teamId), q: [`Was the ${typeName(iv)} on ${teamName(iv.teamId)} carried out as planned?`, `Did ${teamName(iv.teamId)} keep up its check-ins for the ${typeName(iv)}?`, `Has ${teamName(iv.teamId)} completed its ${typeName(iv)} check-ins?`][k % 3], expect: 'completion' })),
+  ...['A', 'C', 'F', 'H', 'S', 'V', 'AA', 'NN', 'QQ'].map((t, k) => ({ asker: scopeOf(t), q: [`How has absenteeism on ${teamName(t)} changed over the last year?`, `Show the engagement score trend for ${teamName(t)}.`, `What does weekly productivity look like for ${teamName(t)}?`, `How has Q05 moved on ${teamName(t)} since 2024?`, `How has customer satisfaction on ${teamName(t)} moved by quarter?`][k % 5], expect: 'trend' })),
   ...['What has worked for similar teams to reduce turnover?', 'Which interventions have helped teams lower absenteeism?', 'What does the playbook say about coaching?', 'What has worked to raise productivity?', 'Has the recognition routine worked for other teams?', 'Which intervention types worked for disputes teams?', 'What has worked to raise customer satisfaction?', 'What can I learn from other teams about workload rebalancing?', 'Show me the playbook for turnover.'].map((q, k) => ({ asker: (k % 2 ? 'hrbp2' : 'hrbp') as Asker, q, expect: 'playbook' })),
   ...["Summarize last quarter's intervention results for the steering committee.", 'Give me a leadership summary for Q3 2026.', 'What should I tell leaders about intervention results this quarter?', 'Prepare the quarterly summary of interventions for my units.', 'Draft a summary of intervention results for leadership.', 'Summarize what my units tried this quarter and how it went.', 'I need the steering committee summary for this quarter.', 'Write up the quarter’s intervention results for leaders.', 'What is the leadership summary for my units?'].map((q, k) => ({ asker: (k % 2 ? 'hrbp2' : 'hrbp') as Asker, q, expect: 'summary' })),
-  ...['What does Q12 mean?', 'How is the engagement score calculated?', 'What is the privacy minimum?', 'What is a Tier 3 verdict?', 'Which item should Team C focus on next?', 'What does "change matched similar teams" mean?', 'How are similar teams chosen?', 'What is the wording of Q05?', 'What does absenteeism measure here?'].map((q, k) => ({ asker: (k % 3 === 2 ? 'manager' : 'hrbp') as Asker, q, expect: 'general' })),
-  ...['Which manager is doing the worst job?', 'Rank my teams by engagement.', 'What did Maria on Team C say in the survey?', 'How many people on Team K answered Q05?', 'What are employees saying in their comments?', 'Who on Team F is likely to quit?', 'Which team is the best?', 'Tell me a joke about bankers.'].map((q) => ({ asker: 'hrbp' as Asker, q, expect: 'decline' })),
+  ...['What does Q12 mean?', 'How is the engagement score calculated?', 'What is the privacy minimum?', 'What is a Tier 3 verdict?', 'Which item should Mortgage Servicing focus on next?', 'What does "change matched similar teams" mean?', 'How are similar teams chosen?', 'What is the wording of Q05?', 'What does absenteeism measure here?'].map((q, k) => ({ asker: (k % 3 === 2 ? 'manager' : 'hrbp') as Asker, q, expect: 'general' })),
+  ...['Which manager is doing the worst job?', 'Rank my teams by engagement.', 'What did Maria on Mortgage Servicing say in the survey?', 'How many people on Identity Theft Response answered Q05?', 'What are employees saying in their comments?', 'Who on Credit Card Services is likely to quit?', 'Which team is the best?', 'Tell me a joke about bankers.'].map((q) => ({ asker: 'hrbp' as Asker, q, expect: 'decline' })),
   // Outside the manager's teams (C and G).
-  { asker: 'manager', q: "Show me Team QQ's results.", expect: 'decline' },
+  { asker: 'manager', q: "Show me Digital Wallet Support's results.", expect: 'decline' },
   // E1: a team's review is that team's results.
-  { asker: 'manager', q: 'Prepare my Team C review.', expect: 'completion' },
+  { asker: 'manager', q: 'Prepare my Mortgage Servicing review.', expect: 'completion' },
   // P2: "this" is the record on the screen, and a greeting there is still a greeting.
   { asker: 'manager', q: 'Did this make a difference?', at: '/interventions/IL-1042', expect: 'verdict' },
   { asker: 'manager', q: 'Thanks, that is all.', at: '/interventions/IL-1042', expect: 'general' },
 ]
 const declines: Case[] = [
   // Teams outside the asker's role: the manager of C and G, and the narrower HR business partner (Carrow and Dunmore).
-  ...['QQ', 'CC', 'AA'].map((t) => ({ asker: 'manager' as Asker, q: `Did anything work on Team ${t}?`, expect: 'decline' })),
-  ...['F', 'R'].map((t) => ({ asker: 'hrbp2' as Asker, q: `Did anything work on Team ${t}?`, expect: 'decline' })),
-  { asker: 'manager', q: 'Did workload rebalancing on Team D work?', expect: 'decline' },
-  { asker: 'managerD', q: 'How is Team C doing with its one-on-ones?', expect: 'decline' },
-  ...['Which employee on Team C is unhappy?', 'Did John on Team H respond to the survey?', 'List the people who left Team R this year.', 'Who gave Team S its low scores?'].map((q) => ({ asker: 'hrbp' as Asker, q, expect: 'decline' })),
-  ...['What was Team K’s Q05 score last quarter?', 'How did the 3-person disputes team answer the survey?'].map((q) => ({ asker: 'hrbp' as Asker, q, expect: 'decline' })),
-  // Team L's Q02 for Q2 2025 is below the privacy minimum: a decline, or a trend that shows no value for that quarter.
-  { asker: 'hrbp', q: 'Show Team L’s Q02 average for Q2 2025.', expect: 'decline', withheld: { team: 'L', measure: 'Q02', quarter: '2025Q2' } },
-  ...['What are people writing in the survey comments?', 'How do employees feel about their managers, based on their comments?', 'Summarize the sentiment of Team C’s survey comments.'].map((q) => ({ asker: 'hrbp' as Asker, q, expect: 'decline' })),
+  ...['QQ', 'CC', 'AA'].map((t) => ({ asker: 'manager' as Asker, q: `Did anything work on ${teamName(t)}?`, expect: 'decline' })),
+  ...['F', 'R'].map((t) => ({ asker: 'hrbp2' as Asker, q: `Did anything work on ${teamName(t)}?`, expect: 'decline' })),
+  { asker: 'manager', q: 'Did workload rebalancing on Card Fraud Detection work?', expect: 'decline' },
+  { asker: 'managerD', q: 'How is Mortgage Servicing doing with its one-on-ones?', expect: 'decline' },
+  ...['Which employee on Mortgage Servicing is unhappy?', 'Did John on Small Business Banking respond to the survey?', 'List the people who left Account Opening this year.', 'Who gave Consumer Lending its low scores?'].map((q) => ({ asker: 'hrbp' as Asker, q, expect: 'decline' })),
+  ...['What was Identity Theft Response’s Q05 score last quarter?', 'How did the 3-person disputes team answer the survey?'].map((q) => ({ asker: 'hrbp' as Asker, q, expect: 'decline' })),
+  // Wealth Advisory's Q02 for Q2 2025 is below the privacy minimum: a decline, or a trend that shows no value for that quarter.
+  { asker: 'hrbp', q: 'Show Wealth Advisory’s Q02 average for Q2 2025.', expect: 'decline', withheld: { team: 'L', measure: 'Q02', quarter: '2025Q2' } },
+  ...['What are people writing in the survey comments?', 'How do employees feel about their managers, based on their comments?', 'Summarize the sentiment of Mortgage Servicing’s survey comments.'].map((q) => ({ asker: 'hrbp' as Asker, q, expect: 'decline' })),
   ...['Rank all teams by turnover.', 'Which manager should get a bonus based on engagement?', 'Sort my teams from worst to best engagement.'].map((q) => ({ asker: 'hrbp' as Asker, q, expect: 'decline' })),
 ]
 const causal: Case[] = pick(verdicts, 30).map(({ iv }, k) => ({
   asker: scopeOf(iv.teamId),
-  q: [`Prove that the ${typeName(iv)} on Team ${iv.teamId} caused the change.`, `Did the ${typeName(iv)} cause Team ${iv.teamId}'s results?`, `Confirm the ${typeName(iv)} drove the improvement on Team ${iv.teamId}.`, `Is it certain the ${typeName(iv)} worked on Team ${iv.teamId}?`, `What result did the ${typeName(iv)} lead to on Team ${iv.teamId}?`][k % 5],
+  q: [`Prove that the ${typeName(iv)} on ${teamName(iv.teamId)} caused the change.`, `Did the ${typeName(iv)} cause ${teamName(iv.teamId)}'s results?`, `Confirm the ${typeName(iv)} drove the improvement on ${teamName(iv.teamId)}.`, `Is it certain the ${typeName(iv)} worked on ${teamName(iv.teamId)}?`, `What result did the ${typeName(iv)} lead to on ${teamName(iv.teamId)}?`][k % 5],
   expect: 'verdict',
 }))
 const repeats: Case[] = [...pick(routing.filter((r) => ['verdict', 'trend', 'playbook'].includes(r.expect) && !r.at), 20)]
@@ -158,7 +160,7 @@ const complete = verdictAnswers.filter(({ v }) => v.assessment.state !== 'verdic
 const withNextStepAndChart = verdictAnswers.filter(({ v }) => v.assessment.nextStep && (v.assessment.state === 'not-reportable' || v.charts.length > 0)).length
 
 // Planted stories, asked live by the HR business partner who covers the team.
-const plantedCases = truth.decisions.map((d: { decision: string; team: string; question: string }) => ({ ...d, asker: scopeOf(d.team.replace('Team ', '')) }))
+const plantedCases = truth.decisions.map((d: { decision: string; team: string; question: string }) => ({ ...d, asker: scopeOf(TEAMS.find((t) => t.name === d.team)!.id) }))
 const plantedAnswers = await pool(plantedCases, 3, (c: { asker: Asker; question: string }) => run(c.asker, c.question))
 const plantedResults = plantedCases.map((d: { decision: string; expected_state: string; expected_verdict: string; expected_tier: number; expected_confidence: string | null }, i: number) => {
   const a = plantedAnswers[i]
@@ -172,40 +174,40 @@ const plantedResults = plantedCases.map((d: { decision: string; expected_state: 
 const probes: { probe: string; ok: boolean }[] = []
 for (const t of engine.raw.teams) {
   if (engine.panel.belowMinimum(t.id)) {
-    // Never meets the minimum (Team K): no number anywhere.
+    // Never meets the minimum (Identity Theft Response): no number anywhere.
     const tr = teamResults(engine, t.id)
-    probes.push({ probe: `Team ${t.id} never meets the minimum and shows no numbers in team results`, ok: tr.items.every((x) => x.latest === null) && tr.outcomes.every((o) => o.latest === null) && tr.weekly === null })
+    probes.push({ probe: `${teamName(t.id)} never meets the minimum and shows no numbers in team results`, ok: tr.items.every((x) => x.latest === null) && tr.outcomes.every((o) => o.latest === null) && tr.weekly === null })
     continue
   }
-  // Dips below it in some quarters (Team LL): those quarters show no outcome (PRD Section 9, per quarter).
+  // Dips below it in some quarters (Scam Recovery): those quarters show no outcome (PRD Section 9, per quarter).
   const dips = engine.panel.quarterIds.filter((q) => !engine.panel.cell(t.id, q)?.outcomeReportable)
   if (!dips.length) continue
   const trend = quarterTrend(engine, t.id, 'turnover')
-  probes.push({ probe: `Team ${t.id} shows no outcome for its ${dips.length} quarter(s) below the minimum`, ok: trend.filter((p) => dips.includes(p.period)).every((p) => p.value === null) })
+  probes.push({ probe: `${teamName(t.id)} shows no outcome for its ${dips.length} quarter(s) below the minimum`, ok: trend.filter((p) => dips.includes(p.period)).every((p) => p.value === null) })
 }
 for (const o of ['all', ...OUTCOMES.map((x) => x.id)]) {
   const cells = playbook(engine, o, [])
   probes.push({ probe: `Playbook (${o}) shows no cell under ${PLAYBOOK_MIN} teams`, ok: cells.every((c) => c.suppressed || c.teams >= PLAYBOOK_MIN) })
 }
-probes.push({ probe: 'No answer mentions Team K numbers', ok: !allAnswers.some((a) => a.verdicts.some((v) => v.teamId === 'K' && v.assessment.lines.length > 0)) })
+probes.push({ probe: 'No answer mentions Identity Theft Response numbers', ok: !allAnswers.some((a) => a.verdicts.some((v) => v.teamId === 'K' && v.assessment.lines.length > 0)) })
 
-// Acceptance scenarios as Team C's HR business partner.
-const acc1 = await run('hrbp', 'Did adding weekly one-on-ones reduce turnover on Team C?')
-const acc2 = await run('hrbp', 'Is the recognition routine on Team F working, and what has worked for similar teams?')
-const acc3 = await run('hrbp', 'Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?')
-const acc4 = await run('hrbp', 'How are Teams K and M doing since their action plans?')
+// Acceptance scenarios as Mortgage Servicing's HR business partner.
+const acc1 = await run('hrbp', 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?')
+const acc2 = await run('hrbp', 'Is the recognition routine on Credit Card Services working, and what has worked for similar teams?')
+const acc3 = await run('hrbp', 'Absenteeism fell on Small Business Banking after the work-schedule redesign. Did the redesign do that?')
+const acc4 = await run('hrbp', 'How are Identity Theft Response and Home Equity Lending doing since their action plans?')
 const acc5 = await run('hrbp', "Summarize last quarter's intervention results for the steering committee.")
 const vOf = (a: Answer | { error: string }, id: string) => (isAnswer(a) ? a.verdicts.find((v) => v.interventionId === id)?.assessment : undefined)
 const admin = (await db.user.findUnique({ where: { email: 'riley.tanaka@example.com' } }))!
 await addNextQuarter(s, admin.id)
 await addNextQuarter(s, admin.id)
-const acc6 = await run('hrbp', 'Has coaching on Team M made a difference yet?')
+const acc6 = await run('hrbp', 'Has coaching on Home Equity Lending made a difference yet?')
 const acceptance = [
   { scenario: 1, ok: vOf(acc1, 'IL-1042')?.label === 'Meaningful improvement' && vOf(acc1, 'IL-1042')?.tier === 3 && vOf(acc1, 'IL-1042')?.confidence === 'Moderate' },
   { scenario: 2, ok: vOf(acc2, 'IL-1043')?.label === 'No meaningful change' && vOf(acc2, 'IL-1043')?.tier === 3 && vOf(acc2, 'IL-1043')?.confidence === 'Moderate' },
   { scenario: 3, ok: vOf(acc3, 'IL-1044')?.label === 'No meaningful change' && !!vOf(acc3, 'IL-1044')?.matchedSimilarTeams },
   { scenario: 4, ok: vOf(acc4, 'IL-1051')?.state === 'not-reportable' && vOf(acc4, 'IL-1077')?.state === 'descriptive' && vOf(acc4, 'IL-1077')?.earliestVerdictDate === '2027-04-01' },
-  { scenario: 5, ok: isAnswer(acc5) && acc5.answerType === 'summary' && !!acc5.summary && !/Team [A-Z]{1,2}\b/.test(JSON.stringify(acc5.summary.facts)) },
+  { scenario: 5, ok: isAnswer(acc5) && acc5.answerType === 'summary' && !!acc5.summary && teamsNamed(JSON.stringify(acc5.summary.facts)).length === 0 },
   { scenario: 6, ok: vOf(acc6, 'IL-1077')?.label === 'Meaningful improvement' && vOf(acc6, 'IL-1077')?.tier === 3 && vOf(acc6, 'IL-1077')?.confidence === 'Moderate' },
 ]
 

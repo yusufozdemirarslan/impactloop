@@ -242,7 +242,7 @@ describe('Confirm', () => {
   })
 
   it('refuses a card whose team left the asker’s scope since it was made, in the same role: failed, and nothing written (gap-3)', async () => {
-    // The manager of Teams C and G makes a card for Team G; an administrator then leaves them Team C alone.
+    // The manager of Mortgage Servicing and Deposit Account Services makes a card for Deposit Account Services; an administrator then leaves them Mortgage Servicing alone.
     const admin = await app.as(EMAIL.admin)
     const userId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.manager } })).id
     const id = (await app.db.checkIn.findFirstOrThrow({ where: { id: { in: free }, intervention: { teamId: 'G' } } })).id

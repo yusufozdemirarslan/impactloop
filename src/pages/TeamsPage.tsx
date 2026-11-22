@@ -25,8 +25,7 @@ export default function TeamsPage() {
 
 function TeamsView({ d }: { d: TeamsDto }) {
   const { user } = useAuth()
-  // Units by name, as on Interventions: the teams come in name order, which reaches Team AA (Carrow) before Team N
-  // (Bellmont) (teams-3).
+  // Units by name, as on Interventions: the teams come in name order, which mixes the units (teams-3).
   const units = [...new Map(d.teams.map((t) => [t.team.unitId, t.team.unitName])).entries()].sort((a, b) => a[1].localeCompare(b[1]))
   const unitFilter = user.role === 'hrbp' && units.length > 1
   const searchable = d.teams.length > TEAM_SEARCH_ABOVE
@@ -59,7 +58,7 @@ function TeamsView({ d }: { d: TeamsDto }) {
             d.teams.length > 0 && (
               // On phones the filters stack at full width.
               <div className="flex w-full flex-wrap gap-4 sm:w-auto">
-                {searchable && <SearchField label="Team" value={search.text} onChange={narrow(search.type)} onBlur={search.flush} placeholder="For example, Team C" className="w-full sm:w-56" />}
+                {searchable && <SearchField label="Team" value={search.text} onChange={narrow(search.type)} onBlur={search.flush} placeholder="For example, Mortgage Servicing" className="w-full sm:w-56" />}
                 {unitFilter && (
                   <Select label="Unit" value={unit} onChange={narrow(setUnit)} options={[{ value: 'all', label: 'All units' }, ...units.map(([id, name]) => ({ value: id, label: name }))]} className="w-full sm:w-56" inAddress />
                 )}

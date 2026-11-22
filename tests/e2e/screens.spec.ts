@@ -41,9 +41,9 @@ const TITLES: Record<string, string> = {
   '/admin': 'Administration',
   '/interventions/IL-1042': 'IL-1042 · Interventions',
   '/interventions/IL-1050': 'IL-1050 · Interventions',
-  '/teams/C': 'Team C · Team results',
-  '/teams/G': 'Team G · Team results',
-  '/teams/K': 'Team K · Team results',
+  '/teams/C': 'Mortgage Servicing · Team results',
+  '/teams/G': 'Deposit Account Services · Team results',
+  '/teams/K': 'Identity Theft Response · Team results',
 }
 
 async function expectScreen(page: Page, path: string) {

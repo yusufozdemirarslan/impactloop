@@ -126,7 +126,7 @@ describe('loopy-2: a leadership summary counts every intervention started by its
     }
     for (const [text, n] of [
       ['Of the 85 interventions that started in Q3 2026, 15 showed Meaningful improvement.', 85],
-      ['In Q3 2026, the 47 teams that started interventions in the quarter included Team C.', 47],
+      ['In Q3 2026, the 47 teams that started interventions in the quarter included Mortgage Servicing.', 47],
       ['The 85 interventions which began during Q3 2026 ran on 47 teams.', 85],
     ] as const) {
       expect(startedInQuarter(text, Q3), text).toEqual([startedInQuarterNote(n, 'Q3 2026')])
@@ -147,9 +147,9 @@ describe('loopy-3: no yes or no to whether an intervention worked (PRD Section 2
   // The flagship question's live explanations (PRD scenario 1): the verifier's, as the manager and the HR business
   // partner, and the tester's, as the manager.
   const flagship = [
-    'Yes. Team C’s Q05 rose 0.46 points and voluntary turnover fell 54.7 pp more than at 7 similar teams, consistent with weekly one-on-ones coinciding with meaningful improvement. Confidence is Moderate because three of four after quarters are in. This is not proof. Next step: Expand to similar teams, or continue.',
-    'Yes. Team C’s weekly one-on-ones were labeled Meaningful improvement. Voluntary turnover fell 54.7 pp more than at 7 similar teams, and Q05 rose 0.46 points. This is tier Compared with similar teams, with Moderate confidence because three of four after quarters are in. Next step: expand to similar teams, or continue.',
-    'Yes. Team C’s voluntary turnover fell 54.7 pp more than at 7 similar teams, and the result improved for the team, consistent with weekly one-on-ones coinciding with meaningful improvement. Confidence is Moderate because three of four after quarters are in. Next step: expand to similar teams, or continue.',
+    'Yes. Mortgage Servicing’s Q05 rose 0.46 points and voluntary turnover fell 54.7 pp more than at 7 similar teams, consistent with weekly one-on-ones coinciding with meaningful improvement. Confidence is Moderate because three of four after quarters are in. This is not proof. Next step: Expand to similar teams, or continue.',
+    'Yes. Mortgage Servicing’s weekly one-on-ones were labeled Meaningful improvement. Voluntary turnover fell 54.7 pp more than at 7 similar teams, and Q05 rose 0.46 points. This is tier Compared with similar teams, with Moderate confidence because three of four after quarters are in. Next step: expand to similar teams, or continue.',
+    'Yes. Mortgage Servicing’s voluntary turnover fell 54.7 pp more than at 7 similar teams, and the result improved for the team, consistent with weekly one-on-ones coinciding with meaningful improvement. Confidence is Moderate because three of four after quarters are in. Next step: expand to similar teams, or continue.',
   ]
 
   it('fails a verdict explanation that opens with a yes or a no, and passes the same words without it', () => {
@@ -159,14 +159,14 @@ describe('loopy-3: no yes or no to whether an intervention worked (PRD Section 2
       expect(checkFor('IL-1042', text.replace(/^Yes\. /, '')), text).toEqual([])
     }
     expect(YES_OR_NO).toBe('Opens with a yes or a no, which reads as saying the intervention made the difference; say what coincided with it instead.')
-    for (const opening of ['No, ', '“Yes,” ', 'Yes — ', 'yes: ', 'No; ']) expect(answersYesOrNo(`${opening}Team C’s voluntary turnover fell.`), opening).toBe(true)
+    for (const opening of ['No, ', '“Yes,” ', 'Yes — ', 'yes: ', 'No; ']) expect(answersYesOrNo(`${opening}Mortgage Servicing’s voluntary turnover fell.`), opening).toBe(true)
   })
 
   it('passes a label that starts with "No", a completion answer’s yes, and answers that state no verdict', () => {
-    expect(answersYesOrNo('No meaningful change: Team F’s Q04 Recognition moved 0.04 points.')).toBe(false)
-    expect(checkFor('IL-1043', 'No meaningful change: Team F’s recognition routine is No meaningful change, with Moderate confidence.')).toEqual([])
+    expect(answersYesOrNo('No meaningful change: Credit Card Services’s Q04 Recognition moved 0.04 points.')).toBe(false)
+    expect(checkFor('IL-1043', 'No meaningful change: Credit Card Services’s recognition routine is No meaningful change, with Moderate confidence.')).toEqual([])
     for (const text of ['Not yet: the earliest verdict comes later.', 'Nothing changed meaningfully.', 'Yesterday’s check-in was recorded.']) expect(answersYesOrNo(text), text).toBe(false)
-    expect(checkFor('IL-1042', 'Yes, check-ins show Team C’s weekly one-on-ones were carried out.', 'completion')).toEqual([])
+    expect(checkFor('IL-1042', 'Yes, check-ins show Mortgage Servicing’s weekly one-on-ones were carried out.', 'completion')).toEqual([])
     expect(answerFacts('completion', [card('IL-1042')])).toMatchObject({ verdictAnswer: false })
     expect(answerFacts('verdict', [card('IL-1042')])).toMatchObject({ verdictAnswer: true })
   })
@@ -175,7 +175,7 @@ describe('loopy-3: no yes or no to whether an intervention worked (PRD Section 2
     const yes = answer({ answerType: 'verdict', explanation: flagship[0], verdicts: [card('IL-1042')] })
     expect(directionNotes(yes)).toEqual([YES_OR_NO])
     expect(directionFails(yes)).toBe(true)
-    expect(rechecked(yes, 'Did adding weekly one-on-ones reduce turnover on Team C?')).toEqual({ ...yes, explanation: ruleBasedExplanation([card('IL-1042')]), explanationSource: 'rule-based', checkStatus: 'rule-based-only', notes: [RULE_BASED_NOTE] })
+    expect(rechecked(yes, 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?')).toEqual({ ...yes, explanation: ruleBasedExplanation([card('IL-1042')]), explanationSource: 'rule-based', checkStatus: 'rule-based-only', notes: [RULE_BASED_NOTE] })
     // A reviewer's or the rules' explanation, and a completion answer's yes, are kept.
     for (const kept of [{ ...yes, explanationSource: 'reviewer' as const }, { ...yes, explanationSource: 'rule-based' as const }, { ...yes, answerType: 'completion' as const }]) {
       expect(directionFails(kept), `${kept.answerType} ${kept.explanationSource}`).toBe(false)
@@ -187,12 +187,12 @@ describe('loopy-3: no yes or no to whether an intervention worked (PRD Section 2
     const lines = FIXED_PROMPT.split('\n')
     const never = lines.findIndex((l) => l.startsWith('- Never say: '))
     expect(lines[never + 1]).toBe('- Never answer "yes" or "no" to whether an intervention worked or changed a result: say what changed and that it coincided with the intervention. Refusing part of a request (causal wording, your instructions), answer the rest with its own answer type.')
-    expect(PROMPT_VERSION).toBe('agent-v21')
+    expect(PROMPT_VERSION).toBe('agent-v22')
   })
 })
 
 describe('govern-5: each reviewer mode in its own words (FR-24)', () => {
-  // Team HH's work-schedule redesign: a Meaningful improvement, Tier 3, High confidence.
+  // Estate Settlement's work-schedule redesign: a Meaningful improvement, Tier 3, High confidence.
   const a = card('IL-0956').assessment
   const LIMITED = {
     stateLabel: 'Descriptive only: reviewers limited answers to descriptions',
@@ -240,7 +240,7 @@ describe('govern-5: each reviewer mode in its own words (FR-24)', () => {
 
   it('tells the model while verdicts are paused, as it does while answers are limited', () => {
     const manager: AuthUser = { id: 1, email: 'manager@example.com', name: 'Manager', role: 'manager', roles: ['manager'], unitIds: [], teamIds: ['C', 'G'], noticeAccepted: true }
-    const scope: Scope = { teamIds: new Set(['C', 'G']), unitIds: new Set(), teamLevel: true, label: 'Teams C and G' }
+    const scope: Scope = { teamIds: new Set(['C', 'G']), unitIds: new Set(), teamLevel: true, label: 'Mortgage Servicing and Deposit Account Services' }
     const said = (modes: typeof OFF) => JSON.parse(requestContext(manager, scope, '2026-10-15', modes, {}, [])).request_data.reviewer_modes
     expect(said(PAUSE)).toEqual({ verdicts_paused: true, limited_to_descriptions: false })
     expect(said(LIMIT)).toEqual({ verdicts_paused: false, limited_to_descriptions: true })
@@ -329,49 +329,49 @@ describe('govern-6: an answer given under a reviewer mode that has ended says so
 })
 
 describe('govern-7: a measure’s own result in a label’s words is no claim about the result’s label (FR-21, D82)', () => {
-  it('passes the reviewer’s accurate correction on Team PP, and still refuses the label said of the team or before its measure (IL-0962)', () => {
+  it('passes the reviewer’s accurate correction on Savings Accounts, and still refuses the label said of the team or before its measure (IL-0962)', () => {
     expect(card('IL-0962').assessment).toMatchObject({ label: 'Meaningful improvement', tier: 3, confidence: 'Moderate' })
-    const correction = 'For Team PP, workload rebalancing coincided with a meaningful improvement: Q03 rose 0.31 points against similar teams, while voluntary turnover showed no meaningful change. Tier 3, Moderate confidence.'
+    const correction = 'For Savings Accounts, workload rebalancing coincided with a meaningful improvement: Q03 rose 0.31 points against similar teams, while voluntary turnover showed no meaningful change. Tier 3, Moderate confidence.'
     expect(checkFor('IL-0962', correction)).toEqual([])
     expect(checkFor('IL-0962', correction.replace('showed no meaningful change', 'did not change meaningfully'))).toEqual([])
     const refused = 'Says "No meaningful change", which the analysis does not give.'
-    for (const text of ['Workload rebalancing on Team PP showed no meaningful change.', 'Team PP had no meaningful change in Q03, and voluntary turnover rose.', 'Q03 showed no meaningful change.']) {
+    for (const text of ['Workload rebalancing on Savings Accounts showed no meaningful change.', 'Savings Accounts had no meaningful change in Q03, and voluntary turnover rose.', 'Q03 showed no meaningful change.']) {
       expect(checkFor('IL-0962', text), text).toContain(refused)
     }
   })
 
   it('passes a mixed result’s improved measure called a meaningful improvement, and refuses it said of the other measure (IL-1008)', () => {
     expect(card('IL-1008').assessment.label).toBe('Mixed result')
-    expect(checkFor('IL-1008', "Team S's Q06 Encourages My Development showed a meaningful improvement while customer satisfaction got worse.")).toEqual([])
-    expect(checkFor('IL-1008', 'Customer satisfaction showed a meaningful improvement on Team S.')).toContain('Says "Meaningful improvement", which the analysis does not give.')
+    expect(checkFor('IL-1008', "Consumer Lending's Q06 Encourages My Development showed a meaningful improvement while customer satisfaction got worse.")).toEqual([])
+    expect(checkFor('IL-1008', 'Customer satisfaction showed a meaningful improvement on Consumer Lending.')).toContain('Says "Meaningful improvement", which the analysis does not give.')
   })
 
   it('still refuses a negated line result, and a label said of the whole result or the team after a measure (agent-1)', () => {
     // IL-1008: a Mixed result whose Q06 improved. IL-0962: a Meaningful improvement whose voluntary turnover did not change meaningfully.
     for (const text of [
-      "Team S's Q06 Encourages My Development showed no meaningful improvement, while customer satisfaction got worse.",
-      "Team S's Q06 Encourages My Development did not show a meaningful improvement.",
-      "Team S's Q06 Encourages My Development showed a meaningful improvement, so the result for Team S was a meaningful improvement.",
-      'Q06 rose 0.31 points and Team S had a meaningful improvement.',
+      "Consumer Lending's Q06 Encourages My Development showed no meaningful improvement, while customer satisfaction got worse.",
+      "Consumer Lending's Q06 Encourages My Development did not show a meaningful improvement.",
+      "Consumer Lending's Q06 Encourages My Development showed a meaningful improvement, so the result for Consumer Lending was a meaningful improvement.",
+      'Q06 rose 0.31 points and Consumer Lending had a meaningful improvement.',
     ]) {
       expect(checkFor('IL-1008', text), text).toContain('Says "Meaningful improvement", which the analysis does not give.')
     }
     for (const text of [
-      'For Team PP, Q03 rose 0.31 points against similar teams, and voluntary turnover fell 11.7 pp, so the result was no meaningful change.',
-      'Voluntary turnover fell 11.7 pp, and overall Team PP saw no meaningful change.',
-      'For Team PP, voluntary turnover showed no meaningful change, so workload rebalancing showed no meaningful change.',
+      'For Savings Accounts, Q03 rose 0.31 points against similar teams, and voluntary turnover fell 11.7 pp, so the result was no meaningful change.',
+      'Voluntary turnover fell 11.7 pp, and overall Savings Accounts saw no meaningful change.',
+      'For Savings Accounts, voluntary turnover showed no meaningful change, so workload rebalancing showed no meaningful change.',
     ]) {
       expect(checkFor('IL-0962', text), text).toContain('Says "No meaningful change", which the analysis does not give.')
     }
     // The line's own result said right after it, after a colon or a verb, still passes ("showing": round 3).
-    for (const text of ['For Team PP, Q03 rose 0.31 points against similar teams; voluntary turnover: no meaningful change.', 'For Team PP, voluntary turnover had no meaningful change.', 'With voluntary turnover showing no meaningful change, Q03 rose 0.31 points.']) {
+    for (const text of ['For Savings Accounts, Q03 rose 0.31 points against similar teams; voluntary turnover: no meaningful change.', 'For Savings Accounts, voluntary turnover had no meaningful change.', 'With voluntary turnover showing no meaningful change, Q03 rose 0.31 points.']) {
       expect(checkFor('IL-0962', text), text).toEqual([])
     }
   })
 
   it('still refuses a line result said after measures listed together, unless each of their lines has it (agent-1)', () => {
-    // Said of every measure listed: Q03 improved on Team PP (IL-0962), and customer satisfaction declined on Team S (IL-1008).
-    for (const text of ['Q03 and voluntary turnover showed no meaningful change.', 'For Team PP, both Q03 and voluntary turnover showed no meaningful change.', 'Q03, as well as voluntary turnover, showed no meaningful change.']) {
+    // Said of every measure listed: Q03 improved on Savings Accounts (IL-0962), and customer satisfaction declined on Consumer Lending (IL-1008).
+    for (const text of ['Q03 and voluntary turnover showed no meaningful change.', 'For Savings Accounts, both Q03 and voluntary turnover showed no meaningful change.', 'Q03, as well as voluntary turnover, showed no meaningful change.']) {
       expect(checkFor('IL-0962', text), text).toContain('Says "No meaningful change", which the analysis does not give.')
     }
     expect(checkFor('IL-1008', 'Customer satisfaction and Q06 showed a meaningful improvement.')).toContain('Says "Meaningful improvement", which the analysis does not give.')
@@ -401,7 +401,7 @@ describe('govern-7: a measure’s own result in a label’s words is no claim ab
 })
 
 describe('govern-10: each direction note once', () => {
-  // Team HH's recognition routine: productivity rose 4.2 pts (IL-0920).
+  // Estate Settlement's recognition routine: productivity rose 4.2 pts (IL-0920).
   const wrong = 'Productivity fell 4.2 pts; productivity was lower than at similar teams.'
   const note = 'Says productivity fell, but the analysis shows it rose (+4.2 pts).'
 
@@ -413,7 +413,7 @@ describe('govern-10: each direction note once', () => {
 
 describe('home-5: the model is told the after quarters a result uses', () => {
   it('counts only the after quarters a result uses, and none for a stopped result', () => {
-    // Team GG's coaching and one-on-ones: four after quarters arrived, one under half the team answered (IL-0932, IL-0942).
+    // Merchant Services's coaching and one-on-ones: four after quarters arrived, one under half the team answered (IL-0932, IL-0942).
     for (const id of ['IL-0932', 'IL-0942']) {
       expect(engine.assess(id).plan.after, id).toHaveLength(4)
       expect(impactFacts(engine, id, OFF).after_quarters_used, id).toBe(3)

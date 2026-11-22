@@ -28,19 +28,19 @@ test('Team results keeps its function filter and team search through opening a t
   const fn = page.getByLabel('Function')
   const search = page.getByLabel('Team', { exact: true })
   await fn.selectOption('Card disputes and fraud')
-  await search.fill('Team D')
-  await expect.poll(() => query(page)).toEqual({ fn: 'Card disputes and fraud', team: 'Team D' })
+  await search.fill('Card Fraud Detection')
+  await expect.poll(() => query(page)).toEqual({ fn: 'Card disputes and fraud', team: 'Card Fraud Detection' })
   const cards = page.locator('main a[href^="/teams/"]')
   await expect(cards).toHaveCount(1)
   await cards.click()
   await expect(page).toHaveURL(/\/teams\/D$/)
   await page.goBack()
   await expect(fn).toHaveValue('Card disputes and fraud')
-  await expect(search).toHaveValue('Team D')
+  await expect(search).toHaveValue('Card Fraud Detection')
   await expect(cards).toHaveCount(1)
   await page.reload()
   await expect(fn).toHaveValue('Card disputes and fraud')
-  await expect(search).toHaveValue('Team D')
+  await expect(search).toHaveValue('Card Fraud Detection')
   // Show all teams clears every filter, and the defaults leave the address plain.
   await search.fill('Team XYZ')
   await page.getByRole('button', { name: 'Show all teams' }).click()
@@ -102,7 +102,7 @@ test('a value a screen does not offer reads as its default and leaves the addres
   // Tabs and selects kept by the other screens' choices follow the same rule.
   for (const [path, kept] of [
     ['/library?tab=bogus', {}],
-    ['/teams?unit=Mars&fn=Nope&team=Team+C', { team: 'Team C' }],
+    ['/teams?unit=Mars&fn=Nope&team=Mortgage+Servicing', { team: 'Mortgage Servicing' }],
     ['/playbook?fn=Nope&outcome=nothing', {}],
     ['/teams/C?period=year', {}],
   ] as const) {
@@ -198,13 +198,13 @@ test('a team search typed just before following a link reaches the address, so B
   await signIn(page, 'jordan')
   await page.goto('/interventions')
   const search = page.getByLabel('Team', { exact: true })
-  await search.fill('Team C')
+  await search.fill('Mortgage Servicing')
   // Followed at once, well inside the 300 ms the address waits for typing to pause (UX-16).
   await page.locator('main tbody a[href^="/interventions/IL-"]').first().click()
   await expect(page).toHaveURL(/\/interventions\/IL-\d+$/)
   await page.goBack()
-  await expect(page).toHaveURL(/\/interventions\?team=Team(\+|%20)C$/)
-  await expect(search).toHaveValue('Team C')
+  await expect(page).toHaveURL(/\/interventions\?team=Mortgage(\+|%20)Servicing$/)
+  await expect(search).toHaveValue('Mortgage Servicing')
 })
 
 test('Back returns to where the reader was on a page, a link opens the next page at its top, and a tab keeps the place', async ({ page }) => {

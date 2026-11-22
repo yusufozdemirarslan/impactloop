@@ -12,13 +12,14 @@ import type { FieldSource, MetaDto, PendingActionDto } from '../../shared/api'
 import { addDays, formatLongDate } from '../../shared/dates'
 import { measureName } from '../../shared/domain'
 import { ACCOUNT, allowed, expect, signIn, test } from './fixtures'
+import { teamName } from '../../server/data/org'
 
 const SIZES = [
   { width: 1280, height: 800 },
   { width: 390, height: 844 },
 ]
 const NOTE = 'Check each field before saving. Your description was not stored.'
-const SENTENCE = 'Team G starts workload rebalancing from today, check-ins every four weeks.'
+const SENTENCE = 'Deposit Account Services starts workload rebalancing from today, check-ins every four weeks.'
 const widget = (page: Page) => page.getByRole('dialog', { name: 'Loopy', exact: true })
 const cardOf = (page: Page) => widget(page).getByRole('group', { name: 'Log this intervention?', exact: true })
 const get = async <T,>(page: Page, path: string) => (await (await page.request.get(path)).json()) as T
@@ -172,7 +173,7 @@ test('Log an intervention takes descriptions; one becomes a card with every fiel
   }
   await page.setViewportSize(SIZES[0])
   // A description too short to fill anything is said under the box, and nothing is sent.
-  await widget(page).getByLabel('Your description', { exact: true }).fill('Team G')
+  await widget(page).getByLabel('Your description', { exact: true }).fill('Coaching')
   await widget(page).getByRole('button', { name: 'Send', exact: true }).click()
   await expect(widget(page).getByText('Describe the intervention in a sentence or two.', { exact: true })).toBeVisible()
   expect(sent).toEqual([])
@@ -187,7 +188,7 @@ test('Log an intervention takes descriptions; one becomes a card with every fiel
   const option = meta.menu.find((m) => m.type === 'Workload rebalancing')!
   const row = (name: string) => card.locator(`dt:text-is("${name}") + dd`)
   await expect(row('Intervention')).toHaveText('Workload rebalancing')
-  await expect(row('Team')).toHaveText(`Team G (${unit}, ${g.function})`)
+  await expect(row('Team')).toHaveText(`Deposit Account Services (${unit}, ${g.function})`)
   await expect(row('Start date')).toHaveText(formatLongDate(today))
   await expect(row('Focus item')).toHaveText(measureName('Q03'))
   await expect(row('Intended outcome')).toHaveText(measureName('turnover'))
@@ -196,8 +197,8 @@ test('Log an intervention takes descriptions; one becomes a card with every fiel
   await expect(row('Done means')).toHaveText(option.definitionOfDone)
   await expect(row('Earliest verdict date')).not.toBeEmpty()
   await expect(card.getByText('After 14 days, changes to the start date, focus item, or outcome no longer alter what is assessed.', { exact: true })).toBeVisible()
-  await expect(card.getByRole('button', { name: 'Save: Workload rebalancing for Team G', exact: true })).toBeVisible()
-  await expect(card.getByRole('button', { name: 'Cancel: Workload rebalancing for Team G', exact: true })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Save: Workload rebalancing for Deposit Account Services', exact: true })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Cancel: Workload rebalancing for Deposit Account Services', exact: true })).toBeVisible()
   await expect(card.getByRole('link', { name: 'Edit in the form' })).toHaveAttribute('href', formOf(WORKLOAD()))
   // A card in a reply never takes focus; the box gives questions again.
   await expect(card).not.toBeFocused()
@@ -205,7 +206,7 @@ test('Log an intervention takes descriptions; one becomes a card with every fiel
   expect(logged).toEqual([])
   await axeAtBothSizes(page)
 
-  await card.getByRole('button', { name: 'Cancel: Workload rebalancing for Team G', exact: true }).click()
+  await card.getByRole('button', { name: 'Cancel: Workload rebalancing for Deposit Account Services', exact: true }).click()
   await expect(card.getByText('Cancelled. Nothing changed.', { exact: true })).toBeVisible()
   expect(logged).toEqual([])
   expect(model).toEqual([])
@@ -217,8 +218,8 @@ test('Save logs it; the receipt opens the entry, Remove this log takes it back, 
   await page.goto('/interventions')
   await describe(page)
   const card = cardOf(page)
-  await card.getByRole('button', { name: 'Save: Workload rebalancing for Team G', exact: true }).click()
-  const receipt = card.getByText('Intervention logged: Workload rebalancing for Team G.', { exact: true })
+  await card.getByRole('button', { name: 'Save: Workload rebalancing for Deposit Account Services', exact: true }).click()
+  const receipt = card.getByText('Intervention logged: Workload rebalancing for Deposit Account Services.', { exact: true })
   await expect(receipt).toBeVisible()
   await expect(receipt.locator('xpath=ancestor-or-self::p[1]')).toBeFocused()
   await expect.poll(() => logged.length).toBe(1)
@@ -231,9 +232,9 @@ test('Save logs it; the receipt opens the entry, Remove this log takes it back, 
   await axeAtBothSizes(page)
 
   // H3: one confirmation names the entry first; Keep it and Escape each leave it logged and give focus back.
-  const removeButton = card.getByRole('button', { name: 'Remove this log: Workload rebalancing for Team G', exact: true })
+  const removeButton = card.getByRole('button', { name: 'Remove this log: Workload rebalancing for Deposit Account Services', exact: true })
   await removeButton.click()
-  const confirm = card.getByRole('group', { name: `Remove ${id}, Workload rebalancing for Team G?`, exact: true })
+  const confirm = card.getByRole('group', { name: `Remove ${id}, Workload rebalancing for Deposit Account Services?`, exact: true })
   await expect(confirm.getByRole('button', { name: `Remove ${id}`, exact: true })).toBeFocused()
   await expect(confirm.getByText('It leaves every list and result, and a record of the removal is kept. Removal is open until the next quarter is added.', { exact: true })).toBeVisible()
   await axeAtBothSizes(page)
@@ -248,7 +249,7 @@ test('Save logs it; the receipt opens the entry, Remove this log takes it back, 
   allowed.statuses.add(`404 /api/interventions/${id}`)
   await removeButton.click()
   await confirm.getByRole('button', { name: `Remove ${id}`, exact: true }).click()
-  const removed = card.getByText(`Removed: ${id} (Workload rebalancing, Team G). It no longer counts, and a record of the removal is kept.`, { exact: true })
+  const removed = card.getByText(`Removed: ${id} (Workload rebalancing, Deposit Account Services). It no longer counts, and a record of the removal is kept.`, { exact: true })
   await expect(removed).toBeVisible()
   await expect(removed.locator('xpath=ancestor-or-self::p[1]')).toBeFocused()
   expect((await page.request.get(`/api/interventions/${id}`)).status()).toBe(404)
@@ -262,8 +263,8 @@ test('a removal the rules refuse says why and opens the entry, never the Log for
   await describe(page)
   const card = cardOf(page)
   const confirmed = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/confirm'))
-  await card.getByRole('button', { name: 'Save: Workload rebalancing for Team G', exact: true }).click()
-  await expect(card.getByText('Intervention logged: Workload rebalancing for Team G.', { exact: true })).toBeVisible()
+  await card.getByRole('button', { name: 'Save: Workload rebalancing for Deposit Account Services', exact: true }).click()
+  await expect(card.getByText('Intervention logged: Workload rebalancing for Deposit Account Services.', { exact: true })).toBeVisible()
   const [id] = logged
   // The server's refusal of the removal, as a recorded check-in gets it (tests/integration/log-request.test.ts), answered
   // here so the entry stays removable by the cleanup after this test.
@@ -281,7 +282,7 @@ test('a removal the rules refuse says why and opens the entry, never the Log for
   )
   allowed.statuses.add(`409 ${undo}`)
   for (const { error } of refusals) {
-    await card.getByRole('button', { name: 'Remove this log: Workload rebalancing for Team G', exact: true }).click()
+    await card.getByRole('button', { name: 'Remove this log: Workload rebalancing for Deposit Account Services', exact: true }).click()
     await card.getByRole('button', { name: `Remove ${id}`, exact: true }).click()
     // X6: a page's "Reload the page ..." goes, as the refusal's link already opens the entry as it is now.
     const refusal = card.getByRole('alert').filter({ hasText: error.replace(' Reload the page to see it as it is now.', '') })
@@ -291,7 +292,7 @@ test('a removal the rules refuse says why and opens the entry, never the Log for
     await expect(refusal.getByRole('link')).toHaveCount(1)
     await expect(refusal.getByRole('link', { name: `Open ${id}`, exact: true })).toHaveAttribute('href', `/interventions/${id}`)
     // Still logged, and Remove this log is offered again.
-    await expect(card.getByRole('button', { name: 'Remove this log: Workload rebalancing for Team G', exact: true })).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Remove this log: Workload rebalancing for Deposit Account Services', exact: true })).toBeVisible()
     if (n === 1) await axeAtBothSizes(page)
   }
 })
@@ -306,7 +307,7 @@ test('a card whose plan was saved meanwhile is refused at Save, and opens that e
   const [{ id }] = ((await saved.json()) as { created: { id: string }[] }).created
   logged.push(id)
   const card = cardOf(page)
-  await card.getByRole('button', { name: 'Save: Workload rebalancing for Team G', exact: true }).click()
+  await card.getByRole('button', { name: 'Save: Workload rebalancing for Deposit Account Services', exact: true }).click()
   const refusal = card.getByRole('alert').filter({ hasText: `(${id}). Open it to correct it instead.` })
   await expect(refusal).toBeFocused()
   await expect(refusal.getByRole('link')).toHaveCount(1)
@@ -319,31 +320,31 @@ test('Same for another team makes a card for a team chosen from a list built by 
   await begin(page, 'sam')
   const sent = await serveFill(page, () => WORKLOAD())
   await describe(page)
-  await cardOf(page).first().getByRole('button', { name: 'Save: Workload rebalancing for Team G', exact: true }).click()
-  await expect(widget(page).getByText('Intervention logged: Workload rebalancing for Team G.', { exact: true })).toBeVisible()
+  await cardOf(page).first().getByRole('button', { name: 'Save: Workload rebalancing for Deposit Account Services', exact: true }).click()
+  await expect(widget(page).getByText('Intervention logged: Workload rebalancing for Deposit Account Services.', { exact: true })).toBeVisible()
   const model = countModelCalls(page)
 
-  await widget(page).getByRole('button', { name: 'Same for another team: Workload rebalancing for Team G', exact: true }).click()
+  await widget(page).getByRole('button', { name: 'Same for another team: Workload rebalancing for Deposit Account Services', exact: true }).click()
   const picker = widget(page).getByRole('group', { name: 'Same for another team', exact: true })
   const team = picker.getByLabel('Team')
   await expect(team).toBeFocused()
   // The manager's other team only: the card's own team is not offered.
-  expect(await team.locator('option').allTextContents()).toEqual(['Team C'])
+  expect(await team.locator('option').allTextContents()).toEqual(['Mortgage Servicing'])
   await axeAtBothSizes(page)
   // Cancel gives focus back to the button that opened it.
   await picker.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(widget(page).getByRole('button', { name: 'Same for another team: Workload rebalancing for Team G', exact: true })).toBeFocused()
+  await expect(widget(page).getByRole('button', { name: 'Same for another team: Workload rebalancing for Deposit Account Services', exact: true })).toBeFocused()
 
-  await widget(page).getByRole('button', { name: 'Same for another team: Workload rebalancing for Team G', exact: true }).click()
+  await widget(page).getByRole('button', { name: 'Same for another team: Workload rebalancing for Deposit Account Services', exact: true }).click()
   const made = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/ask/actions' && r.request().method() === 'POST')
   await widget(page).getByRole('button', { name: 'Prepare the card', exact: true }).click()
   expect((await made).status()).toBe(201)
   const second = widget(page).getByRole('group', { name: 'Log this intervention?', exact: true }).last()
-  await expect(second.getByText('Workload rebalancing for Team C', { exact: true })).toBeVisible()
+  await expect(second.getByText('Workload rebalancing for Mortgage Servicing', { exact: true })).toBeVisible()
   await expect(second).toBeFocused()
   await expect(second.locator('dt:text-is("Start date") + dd')).toHaveText(formatLongDate(today))
-  await second.getByRole('button', { name: 'Save: Workload rebalancing for Team C', exact: true }).click()
-  await expect(second.getByText('Intervention logged: Workload rebalancing for Team C.', { exact: true })).toBeVisible()
+  await second.getByRole('button', { name: 'Save: Workload rebalancing for Mortgage Servicing', exact: true }).click()
+  await expect(second.getByText('Intervention logged: Workload rebalancing for Mortgage Servicing.', { exact: true })).toBeVisible()
   await expect.poll(() => logged.length).toBe(2)
   expect(sent).toEqual([SENTENCE])
   expect(model).toEqual([])
@@ -354,7 +355,7 @@ test('a manager’s description naming two teams gets the one-team rule and the 
   allowed.statuses.add('400 /api/ask/log-request')
   const two = WORKLOAD({ teamIds: ['C', 'G'] })
   await serveFill(page, () => two)
-  await describe(page, 'Teams C and G start workload rebalancing today.')
+  await describe(page, 'Mortgage Servicing and Deposit Account Services start workload rebalancing today.')
   const refusal = widget(page).getByRole('alert').filter({ hasText: 'Log one team at a time.' })
   await expect(refusal).toBeVisible()
   await expect(refusal.getByRole('link', { name: 'Edit in the form' })).toHaveAttribute('href', formOf(two))
@@ -395,7 +396,7 @@ test('an unclear start date gets a button for each reading; the one tapped makes
       return route.fulfill({ status: 201, json: { kind: 'card', action: (await made.json()).action, note: NOTE } })
     },
   )
-  await describe(page, 'Team G starts workload rebalancing on Monday.')
+  await describe(page, 'Deposit Account Services starts workload rebalancing on Monday.')
   const question = widget(page).getByRole('group', { name: `Today is ${formatLongDate(today)}. Which start date do you mean?`, exact: true })
   await expect(question.getByRole('button')).toHaveText([`${formatLongDate(today)} (today)`, formatLongDate(monday)])
   await expect(cardOf(page)).toHaveCount(0)
@@ -405,7 +406,7 @@ test('an unclear start date gets a button for each reading; the one tapped makes
   expect(chosen).toBe(monday)
   await expect(cardOf(page).locator('dt:text-is("Start date") + dd')).toHaveText(formatLongDate(monday))
   await expect(question).toHaveCount(0)
-  await cardOf(page).getByRole('button', { name: 'Cancel: Workload rebalancing for Team G', exact: true }).click()
+  await cardOf(page).getByRole('button', { name: 'Cancel: Workload rebalancing for Deposit Account Services', exact: true }).click()
 })
 
 test('a date pick or a card past its time says so and saves nothing', async ({ page }) => {
@@ -425,7 +426,7 @@ test('a date pick or a card past its time says so and saves nothing', async ({ p
       return route.fulfill({ status: 201, json: { kind: 'card', action: { ...action, expiresAt: new Date(Date.parse(action.createdAt) + 1500).toISOString() }, note: NOTE } })
     },
   )
-  await describe(page, 'Team G starts workload rebalancing on Monday.')
+  await describe(page, 'Deposit Account Services starts workload rebalancing on Monday.')
   await widget(page).getByRole('button', { name: 'Today', exact: true }).click()
   const expired = widget(page).getByRole('alert').filter({ hasText: 'This card expired.' })
   await expect(expired).toBeVisible()
@@ -449,7 +450,7 @@ test('Edit in the form fills every field through router state, never the address
   await cardOf(page).getByRole('link', { name: 'Edit in the form' }).click()
   await expect(page).toHaveURL(/\/log\?team=G&type=Workload\+rebalancing&focus=Q03&outcome=turnover$/)
   await expect(page.getByRole('radio', { name: /^Workload rebalancing/ })).toBeChecked()
-  await expect(page.getByRole('group', { name: 'Team', exact: true }).getByRole('button', { name: 'Team G', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('group', { name: 'Team', exact: true }).getByRole('button', { name: 'Deposit Account Services', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByLabel('Start date')).toHaveValue(next)
   await expect(page.getByRole('group', { name: 'Owner', exact: true }).getByRole('button', { name: 'Team member', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByLabel('Check-in interval')).toHaveValue('2')
@@ -478,7 +479,7 @@ test('the Log page offers Remove this log after a save, with its own confirmatio
   await begin(page, 'sam')
   await page.goto('/log')
   await page.getByRole('radio', { name: /^Coaching/ }).check()
-  await page.getByRole('group', { name: 'Team', exact: true }).getByRole('button', { name: 'Team G', exact: true }).click()
+  await page.getByRole('group', { name: 'Team', exact: true }).getByRole('button', { name: 'Deposit Account Services', exact: true }).click()
   await page.getByLabel('Start date').fill(addDays(today, 3))
   await page.getByRole('button', { name: 'Save intervention' }).click()
   await expect(page.getByRole('heading', { name: 'Intervention logged' })).toBeVisible()
@@ -487,7 +488,7 @@ test('the Log page offers Remove this log after a save, with its own confirmatio
 
   const remove = page.getByRole('button', { name: 'Remove this log', exact: true })
   await remove.click()
-  const confirm = page.getByRole('group', { name: `Remove ${id}, Coaching on Team G?`, exact: true })
+  const confirm = page.getByRole('group', { name: `Remove ${id}, Coaching on Deposit Account Services?`, exact: true })
   await expect(confirm.getByRole('button', { name: `Remove ${id}`, exact: true })).toBeFocused()
   await axeAtBothSizes(page, 'main')
   await confirm.getByRole('button', { name: 'Keep it', exact: true }).click()
@@ -498,7 +499,7 @@ test('the Log page offers Remove this log after a save, with its own confirmatio
   await remove.click()
   await page.getByRole('button', { name: `Remove ${id}`, exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Log removed' })).toBeVisible()
-  await expect(page.getByText(`Removed: ${id} (Coaching, Team G). It no longer counts, and a record of the removal is kept.`, { exact: true })).toBeFocused()
+  await expect(page.getByText(`Removed: ${id} (Coaching, Deposit Account Services). It no longer counts, and a record of the removal is kept.`, { exact: true })).toBeFocused()
   expect((await page.request.get(`/api/interventions/${id}`)).status()).toBe(404)
   await axeAtBothSizes(page, 'main')
 })
@@ -519,7 +520,7 @@ test('a field Loopy read is tagged so and named on a Check: line, and the others
       return route.fulfill({ status: 201, json: { kind: 'card', action, note: NOTE, readBy: 'fill' } })
     },
   )
-  await describe(page, 'Team G shares out the heavy cases from today.')
+  await describe(page, 'Deposit Account Services shares out the heavy cases from today.')
   const card = cardOf(page)
   await expect(card.getByText('Check: Intervention.', { exact: true })).toBeVisible()
   await expect(field(card, 'Intervention')).toContainText('Loopy’s reading')
@@ -532,7 +533,7 @@ test('a field Loopy read is tagged so and named on a Check: line, and the others
   await expect(widget(page).getByText(NOTE, { exact: true })).toBeVisible()
   await expect(widget(page).getByText(/^Read by fixed rules/)).toHaveCount(0)
   await axeAtBothSizes(page)
-  await card.getByRole('button', { name: 'Cancel: Workload rebalancing for Team G', exact: true }).click()
+  await card.getByRole('button', { name: 'Cancel: Workload rebalancing for Deposit Account Services', exact: true }).click()
 })
 
 test('a date tapped for several interventions makes each card, and the first card takes focus, or the first refusal when none was made (B2)', async ({ page }) => {
@@ -550,15 +551,15 @@ test('a date tapped for several interventions makes each card, and the first car
       return route.fulfill({ status: 201, json: { kind: 'cards', items, note: NOTE, readBy: 'fill' } })
     },
   )
-  await describe(page, 'Team G starts three things on Monday.')
+  await describe(page, 'Deposit Account Services starts three things on Monday.')
   await widget(page).getByRole('button', { name: 'Today', exact: true }).click()
-  await expect(cardOf(page).filter({ hasText: 'Workload rebalancing for Team G' })).toBeFocused()
+  await expect(cardOf(page).filter({ hasText: 'Workload rebalancing for Deposit Account Services' })).toBeFocused()
   await expect(cardOf(page)).toHaveCount(2)
   const coaching = widget(page).getByRole('alert').filter({ hasText: 'Choose an active menu option or Other.' })
   await expect(coaching.getByText('Coaching', { exact: true })).toBeVisible()
   await axeAtBothSizes(page)
 
-  await describe(page, 'Team G starts two things on Monday.')
+  await describe(page, 'Deposit Account Services starts two things on Monday.')
   const turn = widget(page).locator('article').last()
   await turn.getByRole('button', { name: 'Today', exact: true }).click()
   await expect(turn.getByRole('alert').first()).toBeFocused()
@@ -597,29 +598,29 @@ test.describe('requests read by fixed rules', () => {
     page.on('request', (r) => {
       if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/events') events.push(r.postDataJSON())
     })
-    await byRules(page, 'Log weekly one-on-ones for Team G from next Monday.')
+    await byRules(page, 'Log weekly one-on-ones for Deposit Account Services from next Monday.')
     const card = cardOf(page)
-    await card.getByRole('button', { name: 'Cancel: Weekly one-on-ones for Team G', exact: true }).click()
+    await card.getByRole('button', { name: 'Cancel: Weekly one-on-ones for Deposit Account Services', exact: true }).click()
     const why = card.getByRole('group', { name: 'What was wrong? (optional)', exact: true })
     await expect(why.getByRole('button')).toHaveCount(4)
     await axeAtBothSizes(page)
-    await why.getByRole('button', { name: 'Team was wrong: Weekly one-on-ones for Team G', exact: true }).click()
+    await why.getByRole('button', { name: 'Team was wrong: Weekly one-on-ones for Deposit Account Services', exact: true }).click()
     await expect(why.getByRole('status')).toHaveText('Noted: Team. Reviewers see only a count.')
     await expect.poll(() => events).toContainEqual({ event: 'action_cancel_reason', kind: 'log', reason: 'team' })
     // Sending it to reviewers is its own labelled choice, which says it notifies them and shows its outcome (I6, I4).
-    const tell = card.getByRole('button', { name: 'Tell reviewers: Weekly one-on-ones for Team G', exact: true })
+    const tell = card.getByRole('button', { name: 'Tell reviewers: Weekly one-on-ones for Deposit Account Services', exact: true })
     await expect(tell).toHaveAccessibleDescription('Sends this card to the reviewers’ list and notifies them.')
     await tell.click()
     await expect(card.getByRole('status').filter({ hasText: 'Sent.' })).toHaveText('Sent. Reviewers will look at this card in their list.')
     await expect(tell).toHaveCount(0)
     // No saved change yet: no list to open.
     await expect(widget(page).getByRole('button', { name: 'What I changed through Loopy', exact: true })).toHaveCount(0)
-    await byRules(page, 'Log weekly one-on-ones for Team G from November 20.')
+    await byRules(page, 'Log weekly one-on-ones for Deposit Account Services from November 20.')
     const saved = cardOf(page).last()
-    await saved.getByRole('button', { name: 'Save: Weekly one-on-ones for Team G', exact: true }).click()
-    await expect(saved.getByText('Intervention logged: Weekly one-on-ones for Team G.', { exact: true })).toBeVisible()
+    await saved.getByRole('button', { name: 'Save: Weekly one-on-ones for Deposit Account Services', exact: true }).click()
+    await expect(saved.getByText('Intervention logged: Weekly one-on-ones for Deposit Account Services.', { exact: true })).toBeVisible()
     await widget(page).getByRole('button', { name: 'What I changed through Loopy', exact: true }).click()
-    const open = widget(page).getByRole('link', { name: 'Open Weekly one-on-ones for Team G', exact: true })
+    const open = widget(page).getByRole('link', { name: 'Open Weekly one-on-ones for Deposit Account Services', exact: true })
     await expect(open).toHaveAttribute('href', `/interventions/${logged.at(-1)}`)
     // A log's removal stays on its own card, which names every entry first (H3).
     await expect(widget(page).getByRole('button', { name: /^Undo: Weekly one-on-ones/ })).toHaveCount(0)
@@ -636,10 +637,10 @@ test.describe('requests read by fixed rules', () => {
     expect((await reviewer.post('/api/auth/login', { data: { email: ACCOUNT.morgan.email, password: ACCOUNT.morgan.password } })).ok()).toBe(true)
     await reviewer.post('/api/auth/accept-notice', { data: {} })
     try {
-      await byRules(page, `Log weekly one-on-ones for Team G from ${spoken(addDays(today, 24))}.`)
-      await byRules(page, `Log weekly one-on-ones for Team G from ${spoken(addDays(today, 25))}.`)
+      await byRules(page, `Log weekly one-on-ones for Deposit Account Services from ${spoken(addDays(today, 24))}.`)
+      await byRules(page, `Log weekly one-on-ones for Deposit Account Services from ${spoken(addDays(today, 25))}.`)
       const [first, second] = [cardOf(page).first(), cardOf(page).last()]
-      const save = (card: Locator) => card.getByRole('button', { name: 'Save: Weekly one-on-ones for Team G', exact: true })
+      const save = (card: Locator) => card.getByRole('button', { name: 'Save: Weekly one-on-ones for Deposit Account Services', exact: true })
       await expect(save(second)).toBeEnabled()
       expect((await reviewer.patch('/api/reviewer-modes', { data: { pauseActions: true } })).ok()).toBe(true)
       // This browser has not heard of the pause yet: the server refuses the Save, and nothing is saved.
@@ -649,7 +650,7 @@ test.describe('requests read by fixed rules', () => {
       await expect(save(second)).toBeDisabled()
       await expect(save(second)).toHaveAccessibleDescription(ACTIONS_PAUSED)
       await expect(second.getByText(ACTIONS_PAUSED, { exact: true })).toBeVisible()
-      await expect(second.getByRole('button', { name: 'Cancel: Weekly one-on-ones for Team G', exact: true })).toBeEnabled()
+      await expect(second.getByRole('button', { name: 'Cancel: Weekly one-on-ones for Deposit Account Services', exact: true })).toBeEnabled()
       await axeAtBothSizes(page)
       expect(logged).toEqual([])
       await second.getByRole('link', { name: 'Edit in the form', exact: true }).click()
@@ -667,7 +668,7 @@ test.describe('requests read by fixed rules', () => {
     // X15: what Loopy can do is one tap away, under the greeting.
     await widget(page).locator('summary', { hasText: 'What I can do' }).click()
     await expect(widget(page).getByText('For your teams I can also record check-ins and prepare log entries for you to check. Nothing changes until you confirm.', { exact: false })).toBeVisible()
-    await byRules(page, 'Log weekly one-on-ones for Team G from next Monday.')
+    await byRules(page, 'Log weekly one-on-ones for Deposit Account Services from next Monday.')
     await expect(widget(page).getByText(`Read by fixed rules, with no AI. ${NOTE}`, { exact: true })).toBeVisible()
     const card = cardOf(page)
     await expect(field(card, 'Intervention')).toContainText('Weekly one-on-ones')
@@ -680,7 +681,7 @@ test.describe('requests read by fixed rules', () => {
     // Nothing here was Loopy's reading, so there is nothing to check first.
     await expect(card.getByText(/^Check:/)).toHaveCount(0)
     await axeAtBothSizes(page)
-    await card.getByRole('button', { name: 'Cancel: Weekly one-on-ones for Team G', exact: true }).click()
+    await card.getByRole('button', { name: 'Cancel: Weekly one-on-ones for Deposit Account Services', exact: true }).click()
     await expect(card.getByText('Cancelled. Nothing changed.', { exact: true })).toBeVisible()
   })
 
@@ -695,14 +696,14 @@ test.describe('requests read by fixed rules', () => {
     await expect(card.getByText('Check: Teams.', { exact: true })).toBeVisible()
     await expect(field(card, 'Teams')).toContainText('from the group you named')
     await expect(field(card, 'Teams').getByRole('listitem')).toHaveCount(11)
-    await expect(field(card, 'Teams')).not.toContainText('Team G (')
+    await expect(field(card, 'Teams')).not.toContainText('Deposit Account Services (')
     await expect(card.getByText('Earliest verdict date by team', { exact: true })).toBeVisible()
-    for (const t of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M']) await expect(field(card, `Team ${t}`)).toHaveCount(1)
-    await expect(field(card, 'Team G')).toContainText(`(${id}). Open it to correct it instead.`)
-    await expect(field(card, 'Team G').getByRole('link', { name: `Open ${id}`, exact: true })).toHaveAttribute('href', `/interventions/${id}`)
-    await expect(field(card, 'Team K')).toHaveText(/^None: .*privacy minimum/)
-    await expect(field(card, 'Team A')).toHaveText(/^[A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}, \d{4}$/)
-    await expect(field(card, 'Team A').getByRole('link')).toHaveCount(0)
+    for (const t of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M']) await expect(field(card, teamName(t))).toHaveCount(1)
+    await expect(field(card, 'Deposit Account Services')).toContainText(`(${id}). Open it to correct it instead.`)
+    await expect(field(card, 'Deposit Account Services').getByRole('link', { name: `Open ${id}`, exact: true })).toHaveAttribute('href', `/interventions/${id}`)
+    await expect(field(card, 'Identity Theft Response')).toHaveText(/^None: .*privacy minimum/)
+    await expect(field(card, 'Retail Lending Operations')).toHaveText(/^[A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}, \d{4}$/)
+    await expect(field(card, 'Retail Lending Operations').getByRole('link')).toHaveCount(0)
     await expect(card.getByRole('button', { name: 'Save: Coaching for 11 teams', exact: true })).toBeVisible()
     await axeAtBothSizes(page)
     await card.getByRole('button', { name: 'Cancel: Coaching for 11 teams', exact: true }).click()
@@ -712,22 +713,22 @@ test.describe('requests read by fixed rules', () => {
     await begin(page, 'sam')
     const start = addDays(today, 14)
     const id = await logNow(page, 'C', start)
-    await byRules(page, `Log coaching, a recognition routine and workload rebalancing for Team C from ${spoken(start)}.`)
+    await byRules(page, `Log coaching, a recognition routine and workload rebalancing for Mortgage Servicing from ${spoken(start)}.`)
     const refusal = widget(page).getByRole('alert').filter({ hasText: `(${id}). Open it to correct it instead.` })
     await expect(refusal.getByText('Coaching', { exact: true })).toBeVisible()
     await expect(refusal.getByRole('link', { name: `Open ${id}`, exact: true })).toHaveAttribute('href', `/interventions/${id}`)
     await expect(cardOf(page)).toHaveCount(2)
-    const recognition = cardOf(page).filter({ hasText: 'Recognition routine for Team C' })
-    const workload = cardOf(page).filter({ hasText: 'Workload rebalancing for Team C' })
+    const recognition = cardOf(page).filter({ hasText: 'Recognition routine for Mortgage Servicing' })
+    const workload = cardOf(page).filter({ hasText: 'Workload rebalancing for Mortgage Servicing' })
     await expect(field(recognition, 'Start date')).toContainText(`from your words: “${spoken(start)}”`)
     await axeAtBothSizes(page)
-    await recognition.getByRole('button', { name: 'Save: Recognition routine for Team C', exact: true }).click()
-    await expect(recognition.getByText('Intervention logged: Recognition routine for Team C.', { exact: true })).toBeVisible()
+    await recognition.getByRole('button', { name: 'Save: Recognition routine for Mortgage Servicing', exact: true }).click()
+    await expect(recognition.getByText('Intervention logged: Recognition routine for Mortgage Servicing.', { exact: true })).toBeVisible()
     await expect.poll(() => logged.length).toBe(2)
     // The other card still waits for its own Save or Cancel.
-    await expect(workload.getByRole('button', { name: 'Save: Workload rebalancing for Team C', exact: true })).toBeVisible()
+    await expect(workload.getByRole('button', { name: 'Save: Workload rebalancing for Mortgage Servicing', exact: true })).toBeVisible()
     await axeAtBothSizes(page)
-    await workload.getByRole('button', { name: 'Cancel: Workload rebalancing for Team C', exact: true }).click()
+    await workload.getByRole('button', { name: 'Cancel: Workload rebalancing for Mortgage Servicing', exact: true }).click()
     await expect(workload.getByText('Cancelled. Nothing changed.', { exact: true })).toBeVisible()
     await expect.poll(() => logged.length).toBe(2)
   })
@@ -740,7 +741,7 @@ test.describe('requests read by fixed rules', () => {
 test.describe('Loopy fills the Log form beside it', () => {
   const FILLED = 'Filled the intervention, team, start date, focus item, intended outcome, owner and check-in interval in the Log form.'
   const REPLACE = 'Replace what is in the Log form with the card’s fields? Changes you have not saved will be lost.'
-  const fillButton = (page: Page) => cardOf(page).last().getByRole('button', { name: 'Put these in the form: Workload rebalancing for Team G', exact: true })
+  const fillButton = (page: Page) => cardOf(page).last().getByRole('button', { name: 'Put these in the form: Workload rebalancing for Deposit Account Services', exact: true })
   const back = (page: Page) => page.getByRole('button', { name: 'Back to Loopy', exact: true })
 
   /** Requests that would save or reach the model. */
@@ -793,7 +794,7 @@ test.describe('Loopy fills the Log form beside it', () => {
     await expect(cardOf(page).getByText(FILLED, { exact: true })).toBeAttached()
     await expect(fillButton(page)).toBeFocused()
     await expect(page.getByRole('radio', { name: /^Workload rebalancing/ })).toBeChecked()
-    await expect(page.getByRole('group', { name: 'Team', exact: true }).getByRole('button', { name: 'Team G', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('group', { name: 'Team', exact: true }).getByRole('button', { name: 'Deposit Account Services', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByLabel('Start date')).toHaveValue(next)
     await expect(page.getByRole('group', { name: 'Owner', exact: true }).getByRole('button', { name: 'Team member', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByLabel('Check-in interval')).toHaveValue('2')
@@ -801,7 +802,7 @@ test.describe('Loopy fills the Log form beside it', () => {
     await expect(page.getByLabel('Intended outcome')).toHaveValue('turnover')
     // In place: the address holds no field, and the card still waits.
     await expect(page).toHaveURL(/\/log$/)
-    await expect(cardOf(page).getByRole('button', { name: 'Save: Workload rebalancing for Team G', exact: true })).toBeVisible()
+    await expect(cardOf(page).getByRole('button', { name: 'Save: Workload rebalancing for Deposit Account Services', exact: true })).toBeVisible()
     // Docked: the page keeps clear of the window, at 1280 px and at 1024 px.
     expect(await underLoopy(page)).toEqual([])
     await axePage(page, 'docked at 1280 px')

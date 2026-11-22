@@ -136,7 +136,7 @@ test.describe('E1: one team’s review brief', () => {
     expect(k.team.suppressed).toBe(true)
     await page.goto('/interventions?team=K&view=review')
     const main = page.getByRole('main')
-    await expect(main.getByText(BRIEF_TEXT.privacy('Team K'), { exact: true })).toBeVisible()
+    await expect(main.getByText(BRIEF_TEXT.privacy('Identity Theft Response'), { exact: true })).toBeVisible()
     for (const r of k.results) await expect(main.getByText(resultLine(r), { exact: true }).first()).toBeVisible()
     await expect(main.getByText(/Tier \d/)).toHaveCount(0)
     await axeAtBothSizes(page, 'main')
@@ -161,7 +161,7 @@ test.describe('E1: one team’s review brief', () => {
     await signIn(page, 'sam')
     const list = (await get<InterventionsDto>(page, '/api/interventions')).interventions
     const team = list[0]
-    // The answer E1's prompt line gives "Prepare my Team C review": completion, from compute_impact on that team.
+    // The answer E1's prompt line gives "Prepare my Mortgage Servicing review": completion, from compute_impact on that team.
     await serveVerdicts(page, list.filter((iv) => iv.teamId === team.teamId), 'completion')
     await page.goto('/app')
     await ask(page, `Prepare my ${team.teamName} review`)

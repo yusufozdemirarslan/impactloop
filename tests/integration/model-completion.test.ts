@@ -49,9 +49,9 @@ const recorded = () => app.db.checkIn.count({ where: { recordedById: { not: null
 const GENERAL = { answer_type: 'general', explanation: 'Here it is.' }
 
 describe('P6 phase 2: open_scene opens the review set for a team the asker named, in the scope', () => {
-  it('shows Team G’s review set beside the answer, and reopens it with the turn', async () => {
+  it('shows Deposit Account Services’s review set beside the answer, and reopens it with the turn', async () => {
     script = scripted([['open_scene', { team_id: 'G' }]], GENERAL)
-    const a = await ask(manager, 'Help me get ready for Team G’s review meeting on Thursday.')
+    const a = await ask(manager, 'Help me get ready for Deposit Account Services’s review meeting on Thursday.')
     expect(a.scene).toEqual({ teamId: 'G' })
     const history = await manager.get(`/api/ask/history?conversationId=${a.conversationId}`)
     expect(history.json.turns.at(-1).scene).toEqual({ teamId: 'G' })
@@ -62,21 +62,21 @@ describe('P6 phase 2: open_scene opens the review set for a team the asker named
     expect((await ask(manager, 'Get me ready for my next review.')).scene).toBeUndefined()
     expect(toolResults()[0]).toEqual({ error: SCENE_TOOL_TEXT.notNamed })
     script = scripted([['open_scene', { team_id: 'D' }]], GENERAL)
-    expect((await ask(manager, 'Help me get ready for Team D’s review.')).scene).toBeUndefined()
+    expect((await ask(manager, 'Help me get ready for Card Fraud Detection’s review.')).scene).toBeUndefined()
     // Named beside one of the asker's own, so code's decline for a question about other teams only does not apply.
-    expect((await ask(manager, 'Help me get ready for the reviews of Team G and Team D.')).scene).toBeUndefined()
+    expect((await ask(manager, 'Help me get ready for the reviews of Deposit Account Services and Card Fraud Detection.')).scene).toBeUndefined()
     expect(toolResults()[0]).toEqual({ error: OUTSIDE_SCOPE })
     script = scripted([['open_scene', { team_id: 'G' }]], GENERAL)
-    expect((await ask(manager, 'How is Team G doing lately?')).scene).toBeUndefined()
+    expect((await ask(manager, 'How is Deposit Account Services doing lately?')).scene).toBeUndefined()
     // One team's set only: two teams' reviews open neither.
     script = scripted([['open_scene', { team_id: 'G' }], ['open_scene', { team_id: 'C' }]], GENERAL)
-    expect((await ask(manager, 'Help me get ready for the reviews of Team G and Team C.')).scene).toBeUndefined()
+    expect((await ask(manager, 'Help me get ready for the reviews of Deposit Account Services and Mortgage Servicing.')).scene).toBeUndefined()
   })
 })
 
 describe('S11’s blocks and cards only on an answer that shows results or none, never a withheld, declined or clarifying one', () => {
   // Words that pass every new tool's gate: a report on check-ins, a review, and a start with a menu option.
-  const WORDS = 'Team G did the recognition routine as planned in July, though September went partly done, so get me ready for Team G’s review, with the dates if Team G starts coaching on November 2.'
+  const WORDS = 'Deposit Account Services did the recognition routine as planned in July, though September went partly done, so get me ready for Deposit Account Services’s review, with the dates if Deposit Account Services starts coaching on November 2.'
   const TOOLS: [string, Record<string, unknown>][] = [
     ['propose_check_ins', { intervention_id: 'IL-1050', parts: [{ response: 'Done as planned', check_ins: 'month', value: 'July' }, { response: 'Partly done', check_ins: 'month', value: 'September' }] }],
     ['open_scene', { team_id: 'G' }],
@@ -87,7 +87,7 @@ describe('S11’s blocks and cards only on an answer that shows results or none,
     const made = await cards()
     for (const [answer, status] of [
       [{ answer_type: 'decline', decline_reason: 'Loopy cannot do that.', alternative: 'Ask about one team.' }, 'passed'],
-      [{ answer_type: 'general', explanation: 'Team D is doing well.' }, 'withheld'],
+      [{ answer_type: 'general', explanation: 'Card Fraud Detection is doing well.' }, 'withheld'],
     ] as const) {
       script = scripted(TOOLS, answer)
       const a = await ask(manager, WORDS)
@@ -112,9 +112,9 @@ describe('S11’s blocks and cards only on an answer that shows results or none,
 
 describe('a statement that only asks to read check-ins keeps the model’s checked answer (F3)', () => {
   it('neither claims nor declines become a change request when propose_check_ins never ran', async () => {
-    script = scripted([], { answer_type: 'general', explanation: 'Team C recorded some check-ins as Partly done.' })
-    const read = await ask(manager, 'Show Team C’s check-ins that were partly done')
-    expect(read.explanation).toBe('Team C recorded some check-ins as Partly done.')
+    script = scripted([], { answer_type: 'general', explanation: 'Mortgage Servicing recorded some check-ins as Partly done.' })
+    const read = await ask(manager, 'Show Mortgage Servicing’s check-ins that were partly done')
+    expect(read.explanation).toBe('Mortgage Servicing recorded some check-ins as Partly done.')
     expect(read.restatement).not.toMatch(/^Change request/)
     // A word a report may hold ("nearly") makes no change request until propose_check_ins reads the sentence.
     script = scripted([], { answer_type: 'decline', decline_reason: 'ImpactLoop never ranks teams.', alternative: 'Ask about one team.' })
@@ -123,7 +123,7 @@ describe('a statement that only asks to read check-ins keeps the model’s check
 })
 
 describe('A3’s model path: propose_check_ins, placed by code, one card per check-in', () => {
-  const SAID = 'Team G did the recognition routine as planned every month except September, which was only partly done.'
+  const SAID = 'Deposit Account Services did the recognition routine as planned every month except September, which was only partly done.'
   const PARTS = [
     { response: 'Partly done', check_ins: 'month', value: 'September' },
     { response: 'Done as planned', check_ins: 'rest', value: null },
@@ -137,7 +137,7 @@ describe('A3’s model path: propose_check_ins, placed by code, one card per che
     const [before, made] = [await recorded(), await cards()]
     script = scripted([['propose_check_ins', { intervention_id: 'IL-1050', parts: PARTS }]], { answer_type: 'general', explanation: 'I recorded them all.' })
     const a = await ask(manager, SAID)
-    expect(a.explanation).toBe(CATCH_UP_TEXT.placed(4, 'Recognition routine', 'Team G'))
+    expect(a.explanation).toBe(CATCH_UP_TEXT.placed(4, 'Recognition routine', 'Deposit Account Services'))
     expect(a.checkIns).toMatchObject({ interventionId: 'IL-1050', teamId: 'G', ids: rows.map((r) => r.id) })
     // The rest are the overdue ones the month did not name; today's stays blank.
     expect(a.checkIns!.placed!.map((p) => [p.row.id, p.action.preview.rows[0].after])).toEqual([
@@ -151,7 +151,7 @@ describe('A3’s model path: propose_check_ins, placed by code, one card per che
     expect(stored.every((x) => x.kind === 'check-in.record' && x.status === 'pending' && x.source === 'model' && x.agentQueryId === a.id)).toBe(true)
     // F3: the turn keeps code's summary, and the stored answer no cards, which a reopened turn shows as its rows then are.
     const row = await app.db.agentQuery.findUniqueOrThrow({ where: { id: a.id } })
-    expect(row.question).toBe('Change request: Check-ins for IL-1050 on Team G')
+    expect(row.question).toBe('Change request: Check-ins for IL-1050 on Deposit Account Services')
     expect(JSON.stringify(row)).not.toMatch(/except September|only partly/)
     expect(JSON.parse(row.answer).checkIns).toEqual({ interventionId: 'IL-1050', teamId: 'G', ids: rows.map((r) => r.id) })
 
@@ -180,7 +180,7 @@ describe('A3’s model path: propose_check_ins, placed by code, one card per che
     ]) {
       script = scripted([['propose_check_ins', { intervention_id: 'IL-1050', parts }]], GENERAL)
       // Words readCatchUp does not read whole ("though", "went"), so the model reads them.
-      const a = await ask(manager, 'Team G did the recognition routine as planned last time, though September went partly done.')
+      const a = await ask(manager, 'Deposit Account Services did the recognition routine as planned last time, though September went partly done.')
       // Nothing placed: the entry's rows, blank, under the rules' words, as in logging mode.
       expect(a.checkIns, JSON.stringify(parts)).toEqual({ interventionId: 'IL-1050', teamId: 'G', ids: rows.map((r) => r.id), placed: [] })
       expect(a.explanation).toBe(CATCH_UP_TEXT.unplaced)
@@ -191,7 +191,7 @@ describe('A3’s model path: propose_check_ins, placed by code, one card per che
   it('pairs each answer with the check-ins its own clause names, never as the model swaps them', async () => {
     const rows = await open()
     const made = await cards()
-    const said = 'Team G did the recognition routine as planned in September, though July went only partly done.'
+    const said = 'Deposit Account Services did the recognition routine as planned in September, though July went only partly done.'
     const july = { check_ins: 'month', value: 'July' }
     const september = { check_ins: 'month', value: 'September' }
     script = scripted([['propose_check_ins', { intervention_id: 'IL-1050', parts: [{ ...september, response: 'Partly done' }, { ...july, response: 'Done as planned' }] }]], GENERAL)
@@ -222,10 +222,10 @@ describe('E3: plan_dates, every date from the rules, never a date to chase a res
 
   it('shows the Log preview’s own dates for each start the asker wrote, conditionally worded, with the Log form one tap away', async () => {
     script = scripted([['plan_dates', PLAN]], GENERAL)
-    const a = await ask(manager, 'If Team G starts a recognition routine next Monday, when could we have a verdict? And if it starts January 18?')
+    const a = await ask(manager, 'If Deposit Account Services starts a recognition routine next Monday, when could we have a verdict? And if it starts January 18?')
     const menu = await app.db.menuOption.findUniqueOrThrow({ where: { type: 'Recognition routine' } })
     const rows = a.timeline!.rows
-    expect(rows.map((r) => r.title)).toEqual([PLAN_TEXT.ifStarts('Team G', formatLongDate('2026-11-02')), PLAN_TEXT.ifStarts('Team G', formatLongDate('2027-01-18'))])
+    expect(rows.map((r) => r.title)).toEqual([PLAN_TEXT.ifStarts('Deposit Account Services', formatLongDate('2026-11-02')), PLAN_TEXT.ifStarts('Deposit Account Services', formatLongDate('2027-01-18'))])
     for (const [i, startDate] of ['2026-11-02', '2027-01-18'].entries()) {
       const preview = (await manager.post('/api/interventions/preview', { startDate, focusItem: menu.focusItem, outcome: menu.outcome, teamIds: ['G'], type: menu.type })).json
       const t = preview.teams[0]
@@ -239,23 +239,23 @@ describe('E3: plan_dates, every date from the rules, never a date to chase a res
 
   it('gives no dates for a start chosen so a result reads better, a vague start, or a team the asker did not name', async () => {
     script = scripted([['plan_dates', { ...PLAN, start_dates: ['next Monday'] }]], GENERAL)
-    expect((await ask(manager, 'Which start should we log for Team G’s recognition routine, next Monday, so the result shows an improvement?')).timeline).toBeUndefined()
+    expect((await ask(manager, 'Which start should we log for Deposit Account Services’s recognition routine, next Monday, so the result shows an improvement?')).timeline).toBeUndefined()
     expect(toolResults()[0]).toEqual({ error: PLAN_TEXT.chasing })
     script = scripted([['plan_dates', { ...PLAN, start_dates: ['mid-January'] }]], GENERAL)
-    expect((await ask(manager, 'If Team G starts a recognition routine in mid-January, when could we have a verdict?')).timeline).toBeUndefined()
+    expect((await ask(manager, 'If Deposit Account Services starts a recognition routine in mid-January, when could we have a verdict?')).timeline).toBeUndefined()
     expect(toolResults()[0]).toEqual({ error: PLAN_TEXT.date })
     script = scripted([['plan_dates', { ...PLAN, team_ids: ['C'] }]], GENERAL)
-    expect((await ask(manager, 'If Team G starts a recognition routine next Monday, when could we have a verdict?')).timeline).toBeUndefined()
+    expect((await ask(manager, 'If Deposit Account Services starts a recognition routine next Monday, when could we have a verdict?')).timeline).toBeUndefined()
   })
 
   it('gives no dates for a named team outside the scope, an option the words do not name, a start past the Log form’s limit, or too many teams or starts', async () => {
     const cases: [string, Record<string, unknown>, string][] = [
-      ['If Team G and Team D start a recognition routine next Monday, when could we have verdicts?', { ...PLAN, team_ids: ['G', 'D'], start_dates: ['next Monday'] }, OUTSIDE_SCOPE],
+      ['If Deposit Account Services and Card Fraud Detection start a recognition routine next Monday, when could we have verdicts?', { ...PLAN, team_ids: ['G', 'D'], start_dates: ['next Monday'] }, OUTSIDE_SCOPE],
       // Worded apart from the questions above, whose stored answers would be served again (FR-19).
-      ['If Team G starts a recognition routine next Monday, when would a verdict be possible?', { ...PLAN, intervention_type: 'Coaching', start_dates: ['next Monday'] }, PLAN_TEXT.option],
-      ['If Team G starts a recognition routine on February 15, when could we have a verdict?', { ...PLAN, start_dates: ['February 15'] }, PLAN_TEXT.range],
-      ['If Teams A, B, C, D, E, F and G start a recognition routine next Monday, when could we have verdicts?', { ...PLAN, team_ids: ['A', 'B', 'C', 'D', 'E', 'F', 'G'], start_dates: ['next Monday'] }, PROPOSE_TEXT.notNamed],
-      ['If Team G starts a recognition routine on November 2, November 9, November 16 or November 23, when could we have a verdict?', { ...PLAN, start_dates: ['November 2', 'November 9', 'November 16', 'November 23'] }, PLAN_TEXT.date],
+      ['If Deposit Account Services starts a recognition routine next Monday, when would a verdict be possible?', { ...PLAN, intervention_type: 'Coaching', start_dates: ['next Monday'] }, PLAN_TEXT.option],
+      ['If Deposit Account Services starts a recognition routine on February 15, when could we have a verdict?', { ...PLAN, start_dates: ['February 15'] }, PLAN_TEXT.range],
+      ['If Retail Lending Operations, Auto Loan Servicing, Mortgage Servicing, Card Fraud Detection, Online Banking Support, Credit Card Services and Deposit Account Services start a recognition routine next Monday, when could we have verdicts?', { ...PLAN, team_ids: ['A', 'B', 'C', 'D', 'E', 'F', 'G'], start_dates: ['next Monday'] }, PROPOSE_TEXT.notNamed],
+      ['If Deposit Account Services starts a recognition routine on November 2, November 9, November 16 or November 23, when could we have a verdict?', { ...PLAN, start_dates: ['November 2', 'November 9', 'November 16', 'November 23'] }, PLAN_TEXT.date],
     ]
     for (const [question, args, error] of cases) {
       script = scripted([['plan_dates', args]], GENERAL)
@@ -266,7 +266,7 @@ describe('E3: plan_dates, every date from the rules, never a date to chase a res
 
   it('never shows a date the model worked out in its clarifying question', async () => {
     script = scripted([['plan_dates', { ...PLAN, start_dates: ['mid-January'] }]], { answer_type: 'clarify', clarifying_question: 'Do you mean Monday, January 11, 2027 or Tuesday, January 19, 2027?' })
-    const a = await ask(manager, 'And if Team G started the recognition routine around mid-January, when is the verdict?')
+    const a = await ask(manager, 'And if Deposit Account Services started the recognition routine around mid-January, when is the verdict?')
     expect(a.clarifyingQuestion).toBe(CLARIFY_DEFAULT)
     const row = await app.db.agentQuery.findUniqueOrThrow({ where: { id: a.id } })
     expect(JSON.parse(row.checkNotes!)).toContain('The clarifying question mentions a date (January 11, 2027) that is not in the analysis or the question.')
@@ -276,7 +276,7 @@ describe('E3: plan_dates, every date from the rules, never a date to chase a res
 describe('FR-21 for dates: a date in the explanation comes from code', () => {
   it('rewrites an explanation naming a date no tool or fact gave, and passes one the tools gave', async () => {
     script = scripted([], { answer_type: 'general', explanation: 'A verdict could come on March 3, 2027.' })
-    const made = await ask(manager, 'When could a recognition routine on Team G give a verdict?')
+    const made = await ask(manager, 'When could a recognition routine on Deposit Account Services give a verdict?')
     expect(made.checkStatus).toBe('rewritten')
     const row = await app.db.agentQuery.findUniqueOrThrow({ where: { id: made.id } })
     expect(JSON.parse(row.checkNotes!)).toContain('Mentions a date (March 3, 2027) that is not in the analysis.')
@@ -287,7 +287,7 @@ describe('FR-21 for dates: a date in the explanation comes from code', () => {
     expect(date).toBeTruthy()
     script = scripted([['plan_dates', { team_ids: ['G'], intervention_type: 'Recognition routine', start_dates: ['next Monday'] }]], { answer_type: 'general', explanation: `The earliest verdict date would be ${formatDate(date)}.` })
     // Worded apart from the question above, whose stored answer would be served again (FR-19).
-    const passed = await ask(manager, 'If Team G starts a recognition routine next Monday, when is its earliest verdict date?')
+    const passed = await ask(manager, 'If Deposit Account Services starts a recognition routine next Monday, when is its earliest verdict date?')
     expect(passed.checkStatus).toBe('passed')
     expect(passed.explanation).toBe(`The earliest verdict date would be ${formatDate(date)}.`)
   })

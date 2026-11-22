@@ -5,7 +5,7 @@
 // cut. Teams leave a set only when the asker names them ("except Team K"). HR business partners only (B4).
 import { MAX_LOG_TEAMS, type FunctionName, type Role } from '../../shared/domain'
 import { TEAMS, UNITS } from '../data/org'
-import { KNOWN_TEAMS, teamsSaid } from './check'
+import { KNOWN_TEAMS, teamsSaid, withTeamIds } from './check'
 
 /** New copy (decisions.md S5b). */
 export const TEAM_SET_TEXT = {
@@ -55,6 +55,7 @@ const functionOf = (words: string) => FUNCTIONS.find(([re]) => re.test(words.toL
  * functions that disagree), which is never guessed.
  */
 export function teamSetSaid(text: string): { set: TeamSet; start: number; end: number } | 'results' | null {
+  text = withTeamIds(text)
   if (BY_RESULTS.test(text)) return 'results'
   const m = SET.exec(text)
   // "every team in Springfield" names a place no site matches.

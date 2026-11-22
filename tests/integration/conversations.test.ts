@@ -26,10 +26,10 @@ afterEach(() => {
 })
 afterAll(async () => app?.close())
 
-const C = 'Did weekly one-on-ones reduce turnover on Team C?'
-const F = 'Did the recognition routine on Team F work?'
-const G = 'Did weekly one-on-ones on Team G work?'
-const K = 'How is Team K doing since its weekly one-on-ones started?'
+const C = 'Did weekly one-on-ones reduce turnover on Mortgage Servicing?'
+const F = 'Did the recognition routine on Credit Card Services work?'
+const G = 'Did weekly one-on-ones on Deposit Account Services work?'
+const K = 'How is Identity Theft Response doing since its weekly one-on-ones started?'
 const SUMMARY = "Summarize last quarter's intervention results for the steering committee."
 
 /** Answers the agent's turns with one final answer (no tools); reviews and rewrites as the default script does. */
@@ -96,22 +96,22 @@ describe('R-13 Ask conversations', () => {
     expect(questions(await history(jordan, c))).toEqual([C, F])
     expect(await app.db.auditLog.count({ where: { action: 'verdict_viewed' } })).toBe(views)
 
-    // Another asker sees none of them, even a manager whose teams include Team C.
+    // Another asker sees none of them, even a manager whose teams include Mortgage Servicing.
     const sam = await app.as(EMAIL.manager)
     expect((await list(sam)).map((x) => x.id)).not.toContain(c)
     expect(await history(sam, c)).toEqual({ conversationId: c, turns: [], hidden: 0 })
   })
 
   it('shows only what the active role may see after a role switch (D35), and gives the AI only that as context', async () => {
-    // A general answer has no result card: only its words show that it describes Team F, the team the question named.
-    script = answering({ answer_type: 'general', explanation: 'Team F logged a recognition routine this year.' })
-    const general = (await ask(jordan, 'What has Team F logged so far?')).conversationId
+    // A general answer has no result card: only its words show that it describes Credit Card Services, the team the question named.
+    script = answering({ answer_type: 'general', explanation: 'Credit Card Services logged a recognition routine this year.' })
+    const general = (await ask(jordan, 'What has Credit Card Services logged so far?')).conversationId
     script = defaultScript
     expect((await jordan.post('/api/auth/role', { role: 'manager' })).status).toBe(200)
     try {
-      // As a manager of Teams C and G: every turn read from the data under the HR business partner's 48 teams is left out,
-      // Team C's verdict too, since its words could cite any of them (S4); so are Team F's follow-up and general answer,
-      // Team K and the leadership summary.
+      // As a manager of Mortgage Servicing and Deposit Account Services: every turn read from the data under the HR business partner's 48 teams is left out,
+      // Mortgage Servicing's verdict too, since its words could cite any of them (S4); so are Credit Card Services's follow-up and general answer,
+      // Identity Theft Response and the leadership summary.
       expect(await list(jordan)).toEqual([])
       const reopened = await history(jordan, c)
       expect(questions(reopened)).toEqual([])
@@ -125,7 +125,7 @@ describe('R-13 Ask conversations', () => {
       const sent = JSON.stringify(llm.calls.slice(from).map((r) => r.messages.filter((m) => m.role !== 'system')))
       expect(sent).toContain(G)
       expect(sent).not.toContain(C)
-      expect(sent).not.toContain('Team F')
+      expect(sent).not.toContain('Credit Card Services')
       expect((await list(jordan))[0]).toEqual({ id: c, title: G, questions: 1 })
     } finally {
       expect((await jordan.post('/api/auth/role', { role: 'hrbp' })).status).toBe(200)
@@ -138,14 +138,14 @@ describe('R-13 Ask conversations', () => {
     const casey = app.client()
     await casey.login(added.email, added.password)
     const g = (await ask(casey, G)).conversationId
-    script = answering({ answer_type: 'decline', explanation: 'Team QQ is outside your teams.', decline_reason: 'That team is outside your scope.', alternative: 'Ask about one of your own teams.' })
-    const declined = await ask(casey, 'How did the flexible hours pilot on Team QQ go?')
+    script = answering({ answer_type: 'decline', explanation: 'Digital Wallet Support is outside your teams.', decline_reason: 'That team is outside your scope.', alternative: 'Ask about one of your own teams.' })
+    const declined = await ask(casey, 'How did the flexible hours pilot on Digital Wallet Support go?')
     expect(declined.checkStatus).toBe('passed')
     const qq = declined.conversationId
     expect((await list(casey)).map((x) => x.id)).toEqual([qq, g])
 
     await app.db.managerTeam.delete({ where: { userId_teamId: { userId: added.id, teamId: 'G' } } })
-    // The decline named a team, so it was read under Teams C and G too, and goes with Team G; a decline read from no
+    // The decline named a team, so it was read under Mortgage Servicing and Deposit Account Services too, and goes with Deposit Account Services; a decline read from no
     // data keeps the teams the asker named as their own words (D129, tests/unit/ask-history.test.ts).
     expect(await list(casey)).toEqual([])
     expect(await history(casey, g)).toMatchObject({ turns: [], hidden: 1 })
@@ -153,10 +153,10 @@ describe('R-13 Ask conversations', () => {
   })
 
   it('reopens a reviewer’s correction and retraction as they are now, with the asker’s flag, and links the notice to the conversation (FR-22, FR-23)', async () => {
-    const q = 'Did workload rebalancing on Team D work?'
+    const q = 'Did workload rebalancing on Card Fraud Detection work?'
     const a = await ask(jordan, q)
     const item = await flag(jordan, a.id)
-    const fixed = "Team D's Q03 and voluntary turnover moved in an unfavorable direction compared with similar teams. Confidence is Moderate. This is learning about the intervention, not about the manager."
+    const fixed = "Card Fraud Detection's Q03 and voluntary turnover moved in an unfavorable direction compared with similar teams. Confidence is Moderate. This is learning about the intervention, not about the manager."
     expect((await reviewer.post(`/api/review/${item.id}`, { action: 'correct', explanation: fixed })).status).toBe(200)
     const notices = (await jordan.get('/api/notifications')).json.notifications.filter((n: { kind: string }) => n.kind === 'review')
     expect(notices[0].link).toBe(`/ask?c=${a.conversationId}&turn=${a.id}`)
@@ -172,9 +172,9 @@ describe('R-13 Ask conversations', () => {
     expect((await jordan.post(`/api/answers/${again.id}/rate`, { helpful: true })).status).toBe(200)
     expect((await history(jordan, again.conversationId)).turns[0]).toMatchObject({ explanation: fixed, explanationSource: 'reviewer', rating: 'helpful', flagged: false })
 
-    const R = 'Did workload rebalancing on Team R reduce turnover?'
+    const R = 'Did workload rebalancing on Account Opening reduce turnover?'
     const r = await ask(jordan, R)
-    expect(r.explanation).toMatch(/Team R/)
+    expect(r.explanation).toMatch(/Account Opening/)
     const retract = await flag(jordan, r.id)
     expect((await reviewer.post(`/api/review/${retract.id}`, { action: 'retract' })).status).toBe(200)
     // A retracted turn reopens with its question and none of its answer (UX-01): Ask shows the retraction notice there.
@@ -196,7 +196,7 @@ describe('R-13 Ask conversations', () => {
   })
 
   it('never carries a retracted answer’s correction to a fresh answer to the same question, on screen or for the AI (UX-01)', async () => {
-    const q = 'Did workload rebalancing on Team E work?'
+    const q = 'Did workload rebalancing on Online Banking Support work?'
     const a = await ask(jordan, q)
     const item = await flag(jordan, a.id)
     const fixed = 'This result is learning about the intervention, not about the manager, and the team decides what to do next.'

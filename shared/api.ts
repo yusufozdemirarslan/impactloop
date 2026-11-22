@@ -241,7 +241,7 @@ export interface AnswerDto {
   mode?: 'log' | 'checkins'
 }
 
-/** E3: one row per team and start ("If Team G starts Monday, November 2, 2026"), and the Log form with the plan (D48). */
+/** E3: one row per team and start ("If Deposit Account Services starts Monday, November 2, 2026"), and the Log form with the plan (D48). */
 export interface AnswerTimeline {
   rows: { teamId: string; title: string; lines: string[] }[]
   form: string

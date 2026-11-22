@@ -36,7 +36,7 @@ const wrapDb = (db: Db) =>
 let script: Script = defaultScript
 const llm = new FakeLlm((req, n) => script(req, n))
 let app: Awaited<ReturnType<typeof startApp>>
-/** The demo account (HR business partner of every site) and a manager of Teams C and G. */
+/** The demo account (HR business partner of every site) and a manager of Mortgage Servicing and Deposit Account Services. */
 let hrbp: Client
 let manager: Client
 beforeAll(async () => {
@@ -102,7 +102,7 @@ describe('H4: undoing a stop saved today', () => {
     const rev = await revision()
     const r = await undoStop(manager, id)
     expect(r.status, r.text).toBe(200)
-    expect(r.json.message).toBe(`Stop undone: Coaching on Team G (${id}) runs again; its history shows both steps.`)
+    expect(r.json.message).toBe(`Stop undone: Coaching on Deposit Account Services (${id}) runs again; its history shows both steps.`)
     expect((await entry(id)).stoppedDate).toBeNull()
     expect(await checkIns(id)).toEqual(before)
     expect(await kinds(id)).toEqual(['stop', 'unstop'])
@@ -121,7 +121,7 @@ describe('H4: undoing a stop saved today', () => {
     expect((await checkIns('IL-1050')).filter((c) => c.dueDate < TODAY && !c.recordedDate).length).toBeLessThan(before.filter((c) => c.dueDate < TODAY && !c.recordedDate).length)
     expect((await undoStop(hrbp, 'IL-1050')).status).toBe(200)
     expect(await checkIns('IL-1050')).toEqual(before)
-    // IL-1055 (Team B) came stopped with the original data, so it has no kept record.
+    // IL-1055 (Auto Loan Servicing) came stopped with the original data, so it has no kept record.
     expect(await undoStop(hrbp, 'IL-1055')).toMatchObject({ status: 409, json: { error: STOP_UNDO_TEXT.noRecord } })
     expect(await undoStop(hrbp, 'IL-1050')).toMatchObject({ status: 409, json: { error: STOP_UNDO_TEXT.notStopped } })
   })
@@ -324,12 +324,12 @@ describe('H4: undoing a stop saved today', () => {
     await stop(manager, 'IL-1050')
     script = scripted([['propose_resume', { intervention_id: 'IL-1050' }]])
     const p = await card(manager, 'Wrong one. Undo that.', '/interventions/IL-1050')
-    expect(p).toMatchObject({ kind: 'stop.undo', targetTeams: ['G'], preview: { question: 'Undo the stop?', title: 'IL-1050, Recognition routine on Team G', form: '/interventions/IL-1050' } })
+    expect(p).toMatchObject({ kind: 'stop.undo', targetTeams: ['G'], preview: { question: 'Undo the stop?', title: 'IL-1050, Recognition routine on Deposit Account Services', form: '/interventions/IL-1050' } })
     expect(p.preview.rows).toEqual([{ label: 'Stop date', before: 'Monday, October 26, 2026', after: 'None: it runs again' }])
     expect(p.preview.notes.at(-1)).toBe(ACTION_TEXT.noUndo)
     const done = await act(manager, p.actionId, 'confirm')
     expect(done.status, done.text).toBe(200)
-    expect(done.json).toMatchObject({ message: 'Stop undone: Recognition routine on Team G (IL-1050) runs again; its history shows both steps.', action: { status: 'done', canUndo: false } })
+    expect(done.json).toMatchObject({ message: 'Stop undone: Recognition routine on Deposit Account Services (IL-1050) runs again; its history shows both steps.', action: { status: 'done', canUndo: false } })
     expect((await entry('IL-1050')).stoppedDate).toBeNull()
     expect(await act(manager, p.actionId, 'undo')).toMatchObject({ status: 409, json: { code: 'ACTION_NO_UNDO' } })
     // Not stopped now, so no card.
@@ -345,7 +345,7 @@ describe('H2: a correction by sentence', () => {
     script = scripted([correction(id, { start_date: '2026-10-19', check_in_weeks: 2, owner: 'Manager' })])
     // "owned by the manager" is what it already holds, so the card leaves it out.
     const p = await card(manager, `Fix ${id}: it started last Monday, owned by the manager, and check-ins every two weeks.`)
-    expect(p).toMatchObject({ kind: 'correct', targetTeams: ['G'], preview: { title: `${id}, Coaching on Team G`, question: 'Save this correction?', form: `/interventions/${id}?panel=correct` } })
+    expect(p).toMatchObject({ kind: 'correct', targetTeams: ['G'], preview: { title: `${id}, Coaching on Deposit Account Services`, question: 'Save this correction?', form: `/interventions/${id}?panel=correct` } })
     expect(p.preview.rows).toEqual([
       { label: 'Start date', before: 'Monday, October 26, 2026', after: 'Monday, October 19, 2026' },
       { label: 'Check-ins', before: 'Every 4 weeks', after: 'Every 2 weeks' },
@@ -452,7 +452,7 @@ describe('H2: a correction by sentence', () => {
     script = scripted([correction(ids[0], { whole_log: true, start_date: '2026-10-19' })])
     const p = await card(hrbp, `Fix the whole log of ${ids[0]}: it started last Monday.`)
     expect(p).toMatchObject({ kind: 'correct', targetTeams: ['C', 'G'], preview: { title: `Weekly one-on-ones for 2 teams (${ids[0]} and 1 more)` } })
-    expect(p.preview.notes[0]).toBe(CORRECT_TEXT.entries([`${ids[0]} on Team C`, `${ids[1]} on Team G`]))
+    expect(p.preview.notes[0]).toBe(CORRECT_TEXT.entries([`${ids[0]} on Mortgage Servicing`, `${ids[1]} on Deposit Account Services`]))
     // One entry changed since the card: neither is saved.
     expect((await hrbp.patch(`/api/interventions/${ids[1]}`, { startDate: '2026-10-20' })).status).toBe(200)
     expect((await act(hrbp, p.actionId, 'confirm')).status).toBe(409)
@@ -500,9 +500,9 @@ describe('H2: a correction by sentence', () => {
     // IL-0995's check-ins ended long after it was logged: the page offers no Correct, though the route would take one.
     script = scripted([correction('IL-0995', { start_date: '2026-10-19' })])
     expect((await noCard(manager, 'Fix IL-0995: it started last Monday.')).explanation).toBe(HANDOFF_TEXT.correctEnded)
-    // Team CC is not Team C (asked by the HR business partner, whose scope holds both).
+    // Retirement Accounts is not Mortgage Servicing (asked by the HR business partner, whose scope holds both).
     script = scripted([correction('IL-1042', { start_date: '2026-10-19' })])
-    expect((await noCard(hrbp, "Fix Team CC's start: it started last Monday.")).explanation).toBe(PROPOSE_TEXT.notNamed)
+    expect((await noCard(hrbp, "Fix Retirement Accounts's start: it started last Monday.")).explanation).toBe(PROPOSE_TEXT.notNamed)
     const [open] = await logged(manager)
     script = scripted([correction(open, { owner: 'Team member' })])
     expect((await noCard(manager, `Fix ${open}: it started last Monday.`)).explanation).toBe(CORRECT_TEXT.owner)
@@ -534,11 +534,11 @@ describe('questions that only use a change’s words', () => {
     script = scripted([], { answer_type: 'general', restatement: 'You asked whether a stop can be undone.', explanation })
     const a = (await manager.post('/api/ask', { question: 'Can I undo a stop?' })).json
     expect(a).toMatchObject({ explanation, restatement: 'You asked whether a stop can be undone.', explanationSource: 'ai' })
-    const clarifying = 'Do you mean the weekly one-on-ones on Team C or the recognition routine on Team G?'
+    const clarifying = 'Do you mean the weekly one-on-ones on Mortgage Servicing or the recognition routine on Deposit Account Services?'
     script = scripted([['list_decisions', { team_id: null, intervention_type: null }]], { answer_type: 'clarify', explanation: 'Which one?', clarifying_question: clarifying, intervention_ids: ['IL-1050', 'IL-1042'] })
     const b = (await manager.post('/api/ask', { question: 'What went wrong with the recognition routine?' })).json
     expect(b.clarifyingQuestion).toBe(clarifying)
-    expect(b.options.map((o: { id: string }) => o.id)).toEqual(['IL-1042', 'IL-1050'])
+    expect(b.options.map((o: { id: string }) => o.id)).toEqual(['IL-1050', 'IL-1042'])
   })
 })
 

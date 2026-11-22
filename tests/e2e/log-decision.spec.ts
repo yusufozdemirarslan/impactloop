@@ -2,7 +2,7 @@
 // timeline, and stays "too early to tell" (Below the evidence minimum) until after quarters arrive.
 import { expect, signIn, test } from './fixtures'
 
-test('a manager logs coaching for Team G; it appears on the timeline as too early to tell', async ({ page }) => {
+test('a manager logs coaching for Deposit Account Services; it appears on the timeline as too early to tell', async ({ page }) => {
   await signIn(page, 'sam')
   await page.goto('/log')
   // On its own page the header shortcut is the current page, and keeps its solid teal as on every screen (D166).
@@ -10,7 +10,7 @@ test('a manager logs coaching for Team G; it appears on the timeline as too earl
   await expect(shortcut).toHaveAttribute('aria-current', 'page')
   await expect(shortcut).toHaveCSS('background-color', 'rgb(0, 127, 115)')
   await page.getByRole('radio', { name: /^Coaching/ }).check()
-  await page.getByRole('group', { name: 'Team' }).getByRole('button', { name: 'Team G' }).click()
+  await page.getByRole('group', { name: 'Team' }).getByRole('button', { name: 'Deposit Account Services' }).click()
   await page.getByLabel('Focus item').selectOption('Q06')
   await page.getByLabel('Intended outcome').selectOption('csat')
   // Each browser project logs its own entry: an identical second entry is refused (one per team, type and start).
@@ -66,7 +66,7 @@ test.describe('problems show at their fields', () => {
     await expect(types).toHaveAccessibleDescription('Choose an intervention.')
     await expect(teams).toHaveAttribute('aria-invalid', 'true')
     await expect(teams).toHaveAccessibleDescription('Choose a team.')
-    await expect(teams.getByRole('button', { name: 'Team G' })).toHaveAccessibleDescription('Choose a team.')
+    await expect(teams.getByRole('button', { name: 'Deposit Account Services' })).toHaveAccessibleDescription('Choose a team.')
     // Until an intervention is chosen, its problem stands for the focus item's and the outcome's (D193).
     await expect(page.getByLabel('Focus item')).toHaveAttribute('aria-invalid', 'false')
     await expect(page.getByRole('alert')).toHaveText('Check the form: Choose an intervention. Choose a team.')
@@ -81,7 +81,7 @@ test.describe('problems show at their fields', () => {
     await expect(types).toHaveAttribute('aria-invalid', 'false')
     await expect(page.getByLabel('Focus item')).toHaveAttribute('aria-invalid', 'false')
     await expect(page.getByRole('alert')).toHaveText('Choose a team.')
-    await teams.getByRole('button', { name: 'Team G' }).click()
+    await teams.getByRole('button', { name: 'Deposit Account Services' }).click()
     await expect(teams).toHaveAttribute('aria-invalid', 'false')
     await expect(page.getByRole('alert')).toHaveCount(0)
 
@@ -112,7 +112,7 @@ test.describe('problems show at their fields', () => {
     await page.getByRole('radio', { name: /^Other/ }).check()
     const name = page.getByRole('textbox', { name: /^Short name/ })
     await name.fill('Huddle!')
-    await page.getByRole('group', { name: 'Team', exact: true }).getByRole('button', { name: 'Team G' }).click()
+    await page.getByRole('group', { name: 'Team', exact: true }).getByRole('button', { name: 'Deposit Account Services' }).click()
     await page.getByLabel('Focus item').selectOption('Q10')
     await page.getByLabel('Intended outcome').selectOption('turnover')
     await page.getByRole('button', { name: 'Save intervention' }).click()
@@ -136,12 +136,12 @@ test.describe('links into Log carry their context', () => {
     await page.locator('a[href="/log?team=C"]').first().click()
     await expect(page).toHaveURL(/\/log\?team=C$/)
     const teams = page.getByRole('group', { name: 'Team', exact: true })
-    await expect(teams.getByRole('button', { name: 'Team C' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(teams.getByRole('button', { name: 'Team G' })).toHaveAttribute('aria-pressed', 'false')
+    await expect(teams.getByRole('button', { name: 'Mortgage Servicing' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(teams.getByRole('button', { name: 'Deposit Account Services' })).toHaveAttribute('aria-pressed', 'false')
 
-    // Team D is outside Sam's scope, "Nope" is not on the menu, Q00 and engagement cannot be logged, and a name needs "Other".
+    // Card Fraud Detection is outside Sam's scope, "Nope" is not on the menu, Q00 and engagement cannot be logged, and a name needs "Other".
     await page.goto('/log?team=D&type=Nope&focus=Q00&outcome=engagement&name=Huddle')
-    await expect(teams.getByRole('button', { name: 'Team C' })).toHaveAttribute('aria-pressed', 'false')
+    await expect(teams.getByRole('button', { name: 'Mortgage Servicing' })).toHaveAttribute('aria-pressed', 'false')
     await expect(teams.locator('button[aria-pressed="true"]')).toHaveCount(0)
     await expect(page.getByRole('radio', { checked: true })).toHaveCount(0)
     await expect(page.getByLabel('Focus item')).toHaveValue('')
@@ -167,7 +167,7 @@ test.describe('links into Log carry their context', () => {
     // Similar teams stay unnamed (FR-06), so the HR business partner chooses the teams, listed behind Show all (D193).
     const teams = page.getByRole('group', { name: 'Teams', exact: true })
     await teams.getByRole('button', { name: /^Show all \d+ teams$/ }).click()
-    await expect(teams.getByRole('button', { name: 'Team C', exact: true })).toBeVisible()
+    await expect(teams.getByRole('button', { name: 'Mortgage Servicing', exact: true })).toBeVisible()
     await expect(teams.locator('button[aria-pressed="true"]')).toHaveCount(0)
   })
 
@@ -261,7 +261,7 @@ test.describe('problems at phone width', () => {
     await page.goto('/log')
     await page.getByRole('radio', { name: /^Coaching/ }).check()
     await page.getByRole('button', { name: 'Save intervention' }).click()
-    await expect(page.getByRole('group', { name: 'Team', exact: true }).getByRole('button', { name: 'Team C' })).toBeFocused()
+    await expect(page.getByRole('group', { name: 'Team', exact: true }).getByRole('button', { name: 'Deposit Account Services' })).toBeFocused()
     await expect(page.locator('#log-error-teams')).toBeInViewport()
     const label = (await page.locator('#log-teams').boundingBox())!
     const nav = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!

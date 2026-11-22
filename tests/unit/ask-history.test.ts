@@ -10,7 +10,7 @@ import type { AnswerVerdict, PlaybookCell, SummaryFacts } from '../../shared/api
 
 const engine = new Engine(rawFromCsv())
 
-/** A result card as Ask shows it: IL-1042 is Team C's verdict, IL-0984 Team D's (a Decline), IL-1051 Team K's (below the privacy minimum). */
+/** A result card as Ask shows it: IL-1042 is Mortgage Servicing's verdict, IL-0984 Card Fraud Detection's (a Decline), IL-1051 Identity Theft Response's (below the privacy minimum). */
 function card(id: 'IL-1042' | 'IL-0984' | 'IL-1051'): AnswerVerdict {
   const s = interventionSummary(engine, engine.interventions.get(id)!)
   return { interventionId: id, teamId: s.teamId, teamName: s.teamName, typeLabel: s.typeLabel, status: s.status, assessment: s.assessment, charts: [], discussion: null }
@@ -39,8 +39,8 @@ const answer = (over: Partial<StoredAnswer> = {}): StoredAnswer => ({
 /** A leadership summary covering the given units (only its unit names matter here). */
 const summaryFor = (...units: string[]) => ({ facts: { units } as SummaryFacts, approvedId: null })
 
-const C = 'Did weekly one-on-ones reduce turnover on Team C?'
-/** A manager of Teams C and G (Ashford Center): the active role's scope. */
+const C = 'Did weekly one-on-ones reduce turnover on Mortgage Servicing?'
+/** A manager of Mortgage Servicing and Deposit Account Services (Ashford Center): the active role's scope. */
 const VIEW: AskerView = { teamIds: new Set(['C', 'G']), unitNames: new Set(['Ashford Center']), summaries: false }
 const OFF = { pauseVerdicts: false, limitToDescriptions: false }
 
@@ -73,10 +73,10 @@ describe('visibleTurn', () => {
     const general = answer({ answerType: 'general', explanation: '21 of your 24 teams have logged an intervention.', scopeTeams: ['C', 'D', 'G'] })
     expect(visibleTurn('How many of my teams logged interventions?', general, VIEW)).toBe(false)
     expect(visibleTurn('How many of my teams logged interventions?', { ...general, scopeTeams: ['C', 'G'] }, VIEW)).toBe(true)
-    // Every request carries the scope summary, so a trend, a playbook, a decline or a verdict on a Team C card may cite
+    // Every request carries the scope summary, so a trend, a playbook, a decline or a verdict on a Mortgage Servicing card may cite
     // another team's entry by IL id and label in its words: each is hidden from a narrower role too.
-    const trend = { teamId: 'C', teamName: 'Team C', measure: 'engagement', measureName: 'Engagement', granularity: 'quarter' as const, suppressed: false, points: [] }
-    expect(visibleTurn('How is Team C doing?', answer({ answerType: 'trend', trend, explanation: 'IL-0984 was a Decline.', scopeTeams: ['C', 'D', 'G'] }), VIEW)).toBe(false)
+    const trend = { teamId: 'C', teamName: 'Mortgage Servicing', measure: 'engagement', measureName: 'Engagement', granularity: 'quarter' as const, suppressed: false, points: [] }
+    expect(visibleTurn('How is Mortgage Servicing doing?', answer({ answerType: 'trend', trend, explanation: 'IL-0984 was a Decline.', scopeTeams: ['C', 'D', 'G'] }), VIEW)).toBe(false)
     expect(visibleTurn('What works for turnover?', answer({ answerType: 'playbook', scopeTeams: ['C', 'D', 'G'] }), VIEW)).toBe(false)
     expect(visibleTurn('Rank my teams.', answer({ answerType: 'decline', scopeTeams: ['C', 'D', 'G'] }), VIEW)).toBe(false)
     expect(visibleTurn(C, answer({ answerType: 'verdict', verdicts: [card('IL-1042')], scopeTeams: ['C', 'D', 'G'] }), VIEW)).toBe(false)
@@ -88,29 +88,29 @@ describe('visibleTurn', () => {
   it('hides a turn with a result or a trend for a team outside them', () => {
     // The questions name no team, so the result card or the trend alone decides.
     expect(visibleTurn('How are the newest one-on-ones doing?', answer({ answerType: 'verdict', verdicts: [card('IL-1051')] }), VIEW)).toBe(false)
-    const trend = { teamId: 'K', teamName: 'Team K', measure: 'engagement', measureName: 'Engagement', granularity: 'quarter' as const, suppressed: true, points: [] }
+    const trend = { teamId: 'K', teamName: 'Identity Theft Response', measure: 'engagement', measureName: 'Engagement', granularity: 'quarter' as const, suppressed: true, points: [] }
     expect(visibleTurn('How is engagement moving?', answer({ answerType: 'trend', trend }), VIEW)).toBe(false)
-    expect(visibleTurn('How is Team C doing?', answer({ answerType: 'trend', trend: { ...trend, teamId: 'C', teamName: 'Team C', suppressed: false } }), VIEW)).toBe(true)
+    expect(visibleTurn('How is Mortgage Servicing doing?', answer({ answerType: 'trend', trend: { ...trend, teamId: 'C', teamName: 'Mortgage Servicing', suppressed: false } }), VIEW)).toBe(true)
   })
 
   it('treats a team named in a declined question as the asker’s own words, and hides a team the answer names unasked', () => {
-    const decline = answer({ answerType: 'decline', explanation: 'Team QQ is outside your teams.', decline: { reason: 'That team is outside your scope.', alternative: 'Ask about one of your own teams.' } })
-    expect(visibleTurn('How did the flexible hours pilot on Team QQ go?', decline, VIEW)).toBe(true)
-    expect(visibleTurn('How did the flexible hours pilot go?', answer({ restatement: 'You asked how the flexible hours pilot on Team QQ went.' }), VIEW)).toBe(false)
-    // A decline's result cards are still checked: Team K's not-reportable card hides the turn, its words alone do not.
-    const k = answer({ answerType: 'decline', explanation: 'Team K is below the privacy minimum, so its numbers are not shown.', decline: { reason: 'Team K has fewer than 4 members.', alternative: 'Ask how its one-on-ones are going.' } })
-    expect(visibleTurn('Show the turnover numbers for Team K.', k, VIEW)).toBe(true)
-    expect(visibleTurn('Show the turnover numbers for Team K.', { ...k, verdicts: [card('IL-1051')] }, VIEW)).toBe(false)
+    const decline = answer({ answerType: 'decline', explanation: 'Digital Wallet Support is outside your teams.', decline: { reason: 'That team is outside your scope.', alternative: 'Ask about one of your own teams.' } })
+    expect(visibleTurn('How did the flexible hours pilot on Digital Wallet Support go?', decline, VIEW)).toBe(true)
+    expect(visibleTurn('How did the flexible hours pilot go?', answer({ restatement: 'You asked how the flexible hours pilot on Digital Wallet Support went.' }), VIEW)).toBe(false)
+    // A decline's result cards are still checked: Identity Theft Response's not-reportable card hides the turn, its words alone do not.
+    const k = answer({ answerType: 'decline', explanation: 'Identity Theft Response is below the privacy minimum, so its numbers are not shown.', decline: { reason: 'Identity Theft Response has fewer than 4 members.', alternative: 'Ask how its one-on-ones are going.' } })
+    expect(visibleTurn('Show the turnover numbers for Identity Theft Response.', k, VIEW)).toBe(true)
+    expect(visibleTurn('Show the turnover numbers for Identity Theft Response.', { ...k, verdicts: [card('IL-1051')] }, VIEW)).toBe(false)
   })
 
   it('treats a team the asker named earlier in the conversation as their own words in a decline, and only there (D129)', () => {
-    const why = answer({ answerType: 'decline', restatement: 'You asked why ImpactLoop shows nothing about Team QQ.', explanation: 'Team QQ is outside your teams.', decline: { reason: 'Team QQ is not one of your teams.', alternative: 'Ask about Team C or Team G.' } })
-    const earlier = ['How did the flexible hours pilot on Team QQ go?']
+    const why = answer({ answerType: 'decline', restatement: 'You asked why ImpactLoop shows nothing about Digital Wallet Support.', explanation: 'Digital Wallet Support is outside your teams.', decline: { reason: 'Digital Wallet Support is not one of your teams.', alternative: 'Ask about Mortgage Servicing or Deposit Account Services.' } })
+    const earlier = ['How did the flexible hours pilot on Digital Wallet Support go?']
     expect(visibleTurn('Why not?', why, VIEW)).toBe(false)
     expect(visibleTurn('Why not?', why, VIEW, earlier)).toBe(true)
     // Any other answer still needs every team it names in the scope (D73), and a team nobody named stays hidden.
     expect(visibleTurn('Why not?', { ...why, answerType: 'general', decline: null }, VIEW, earlier)).toBe(false)
-    expect(visibleTurn('Why not?', { ...why, restatement: 'You asked about Teams QQ and AA.' }, VIEW, earlier)).toBe(false)
+    expect(visibleTurn('Why not?', { ...why, restatement: 'You asked about Digital Wallet Support and Commercial Banking.' }, VIEW, earlier)).toBe(false)
   })
 
   it('lists each turn’s earlier questions in its own conversation, by the time asked', () => {
@@ -126,10 +126,10 @@ describe('visibleTurn', () => {
   })
 
   it('hides any other answer about a team the question named once that team is outside the scope, even with no result card', () => {
-    // Asked as an HR business partner, reopened as a manager of Teams C and G: the answer describes Team F without naming it.
+    // Asked as an HR business partner, reopened as a manager of Mortgage Servicing and Deposit Account Services: the answer describes Credit Card Services without naming it.
     const general = answer({ restatement: 'You asked what this team has logged.', explanation: 'It logged a recognition routine in March, and its check-ins show it was carried out.' })
-    expect(visibleTurn('What has Team F logged?', general, VIEW)).toBe(false)
-    expect(visibleTurn('What has Team F logged?', general, { ...VIEW, teamIds: new Set(['C', 'F', 'G']) })).toBe(true)
+    expect(visibleTurn('What has Credit Card Services logged?', general, VIEW)).toBe(false)
+    expect(visibleTurn('What has Credit Card Services logged?', general, { ...VIEW, teamIds: new Set(['C', 'F', 'G']) })).toBe(true)
   })
 
   it('shows a leadership summary only to a role that requests them, for units still in its scope', () => {
@@ -141,7 +141,7 @@ describe('visibleTurn', () => {
 })
 
 describe('currentAnswer', () => {
-  const fixed = "Team C's Q05 and voluntary turnover improved more than at similar teams. Confidence is Moderate."
+  const fixed = "Mortgage Servicing's Q05 and voluntary turnover improved more than at similar teams. Confidence is Moderate."
   const row = { answer: JSON.stringify(answer()), cacheKey: 'key-1', correctedExplanation: null }
 
   it('keeps the stored explanation when no reviewer corrected it', () => {
@@ -160,17 +160,17 @@ describe('currentAnswer', () => {
 })
 
 describe('rechecked', () => {
-  // As a live run once stored it: Team D's voluntary turnover rose 78 pp against similar teams (IL-0984, E2E-01).
-  const wrong = 'Team D’s workload rebalancing is assessed as a Decline. Q03 Do What I Do Best declined 0.4 points and voluntary turnover declined 78 pp compared with 5 similar teams.'
+  // As a live run once stored it: Card Fraud Detection's voluntary turnover rose 78 pp against similar teams (IL-0984, E2E-01).
+  const wrong = 'Card Fraud Detection’s workload rebalancing is assessed as a Decline. Q03 Do What I Do Best declined 0.4 points and voluntary turnover declined 78 pp compared with 5 similar teams.'
   const teamD = answer({ answerType: 'verdict', explanation: wrong, verdicts: [card('IL-0984')] })
-  const D = 'Did workload rebalancing on Team D work?'
+  const D = 'Did workload rebalancing on Card Fraud Detection work?'
 
   it('reopens an AI-written explanation that fails today’s direction check as its results’ rule-based explanation, with the answer check’s note', () => {
     expect(directionFails(teamD)).toBe(true)
     expect(rechecked(teamD, D)).toEqual({ ...teamD, explanation: ruleBasedExplanation([card('IL-0984')]), explanationSource: 'rule-based', checkStatus: 'rule-based-only', notes: [RULE_BASED_NOTE] })
     expect(RULE_BASED_NOTE).toBe('The AI explanation did not pass the answer check, so the rule-based explanation is shown. A reviewer will look at it.')
     // Several results show their rule-based explanations one after another, and a note already there is not repeated.
-    const two = 'Team D’s voluntary turnover declined 78 pp compared with 5 similar teams. Team C’s voluntary turnover fell 54.7 pp compared with 7 similar teams.'
+    const two = 'Card Fraud Detection’s voluntary turnover declined 78 pp compared with 5 similar teams. Mortgage Servicing’s voluntary turnover fell 54.7 pp compared with 7 similar teams.'
     const both = answer({ answerType: 'verdict', explanation: two, verdicts: [card('IL-0984'), card('IL-1042')], notes: [RULE_BASED_NOTE] })
     expect(rechecked(both, D)).toMatchObject({ explanation: `${ruleBasedExplanation([card('IL-0984'), card('IL-1042')])}`, notes: [RULE_BASED_NOTE] })
     // Only what is read changes.
@@ -188,28 +188,28 @@ describe('rechecked', () => {
   })
 
   it('reopens a decline’s or a clarifying question’s words that hold a figure from neither the analysis nor the asker’s questions as a new answer shows them (D133)', () => {
-    const asked = 'List the 15 people who left Team R in 2025.'
-    const decline = answer({ answerType: 'decline', explanation: 'ImpactLoop never lists people.', decline: { reason: 'ImpactLoop covers 47 teams; ask about any of the 47.', alternative: 'Ask how Team C’s voluntary turnover fell 54.7 pp.' }, allowedNumbers: [-54.67] })
+    const asked = 'List the 15 people who left Account Opening in 2025.'
+    const decline = answer({ answerType: 'decline', explanation: 'ImpactLoop never lists people.', decline: { reason: 'ImpactLoop covers 47 teams; ask about any of the 47.', alternative: 'Ask how Mortgage Servicing’s voluntary turnover fell 54.7 pp.' }, allowedNumbers: [-54.67] })
     expect(wordsFail(decline, asked)).toBe(true)
     // The reason takes its default wording; the alternative repeats a figure the tools gave, so it stays.
     expect(rechecked(decline, asked)).toEqual({ ...decline, decline: { reason: DECLINE_DEFAULTS.reason, alternative: decline.decline!.alternative } })
     expect(DECLINE_DEFAULTS).toEqual({ reason: 'ImpactLoop cannot answer that.', alternative: 'Ask about an intervention on one of your teams.' })
-    expect(rechecked({ ...decline, decline: { reason: 'ImpactLoop never lists people.', alternative: 'Ask about Team C’s 54 interventions.' } }, asked).decline).toEqual({ reason: 'ImpactLoop never lists people.', alternative: DECLINE_DEFAULTS.alternative })
+    expect(rechecked({ ...decline, decline: { reason: 'ImpactLoop never lists people.', alternative: 'Ask about Mortgage Servicing’s 54 interventions.' } }, asked).decline).toEqual({ reason: 'ImpactLoop never lists people.', alternative: DECLINE_DEFAULTS.alternative })
     // A figure from the asker's own questions, this one or one asked before it in the conversation, may be repeated.
-    const fifteen = { ...decline, decline: { reason: 'ImpactLoop never names the 15 people who left Team R.', alternative: DECLINE_DEFAULTS.alternative } }
+    const fifteen = { ...decline, decline: { reason: 'ImpactLoop never names the 15 people who left Account Opening.', alternative: DECLINE_DEFAULTS.alternative } }
     expect(wordsFail(fifteen, asked)).toBe(false)
     expect(rechecked(fifteen, asked)).toBe(fifteen)
     expect(rechecked(fifteen, 'Why not?', [asked])).toBe(fifteen)
     expect(rechecked(fifteen, 'Why not?').decline).toEqual(DECLINE_DEFAULTS)
     // A clarifying question shows the explanation where that passed the check, else the general question.
     const meetings = 'Did our new meetings make a difference?'
-    const clarify = answer({ answerType: 'clarify', explanation: 'Do you mean Team C’s weekly one-on-ones or Team G’s weekly team huddle?', clarifyingQuestion: 'Which of the 47 teams do you mean?' })
+    const clarify = answer({ answerType: 'clarify', explanation: 'Do you mean Mortgage Servicing’s weekly one-on-ones or Deposit Account Services’s weekly team huddle?', clarifyingQuestion: 'Which of the 47 teams do you mean?' })
     expect(rechecked(clarify, meetings)).toEqual({ ...clarify, clarifyingQuestion: clarify.explanation })
     expect(rechecked({ ...clarify, checkStatus: 'rule-based-only' }, meetings).clarifyingQuestion).toBe(CLARIFY_DEFAULT)
-    expect(rechecked({ ...clarify, explanation: 'Team C has 23 members.' }, meetings).clarifyingQuestion).toBe(CLARIFY_DEFAULT)
+    expect(rechecked({ ...clarify, explanation: 'Mortgage Servicing has 23 members.' }, meetings).clarifyingQuestion).toBe(CLARIFY_DEFAULT)
     expect(CLARIFY_DEFAULT).toBe('Which team and intervention do you mean?')
     // Dates, years and small counts need no source, as when the answer was made.
-    const dated = { ...clarify, clarifyingQuestion: 'Do you mean Team C’s weekly one-on-ones, started in January 2026, or Team G’s weekly team huddle, started in March 2025?' }
+    const dated = { ...clarify, clarifyingQuestion: 'Do you mean Mortgage Servicing’s weekly one-on-ones, started in January 2026, or Deposit Account Services’s weekly team huddle, started in March 2025?' }
     expect(rechecked(dated, meetings)).toBe(dated)
     // Only what is read changes.
     expect(decline.decline!.reason).toBe('ImpactLoop covers 47 teams; ask about any of the 47.')
@@ -229,7 +229,7 @@ describe('rechecked', () => {
 })
 
 describe('withModes', () => {
-  const verdict = answer({ answerType: 'verdict', explanation: "Team C's result is Meaningful improvement.", verdicts: [card('IL-1042')] })
+  const verdict = answer({ answerType: 'verdict', explanation: "Mortgage Servicing's result is Meaningful improvement.", verdicts: [card('IL-1042')] })
 
   it('takes a card’s state, label and tier rows out under either mode, and adds nothing to an answer stored before cards', () => {
     const stored = answer({ proposal: proposal(['C']) })
@@ -263,7 +263,7 @@ describe('withModes', () => {
   })
 
   it('keeps an explanation with no verdict to restate, and hides playbook counts and summaries while verdicts are paused', () => {
-    const k = answer({ answerType: 'verdict', explanation: "Team K's results are not reportable.", verdicts: [card('IL-1051')] })
+    const k = answer({ answerType: 'verdict', explanation: "Identity Theft Response's results are not reportable.", verdicts: [card('IL-1051')] })
     expect(withModes(k, { ...OFF, pauseVerdicts: true })).toMatchObject({ explanation: k.explanation, explanationSource: 'ai', verdicts: [{ assessment: { state: 'not-reportable' } }] })
 
     const cell: PlaybookCell = { type: 'Coaching', function: 'Customer service', teams: 6, suppressed: false, withdrawn: false, counts: { 'Meaningful improvement': 3, 'No meaningful change': 2, 'Mixed result': 1, Decline: 0 }, tier3: 4, tier2: 2, overlaps: 0 }
@@ -277,10 +277,10 @@ describe('withModes', () => {
 
   it('leaves out a general or trend explanation that names a verdict label, as it may state a verdict in words alone (UX-01)', () => {
     const paused = { ...OFF, pauseVerdicts: true }
-    expect(withModes(answer({ explanation: 'Coaching on Team C was a Meaningful improvement.' }), paused)).toMatchObject({ explanation: null, explanationSource: 'rule-based' })
-    expect(withModes(answer({ answerType: 'trend', explanation: 'Engagement on Team C shows a Decline since March.' }), { ...OFF, limitToDescriptions: true })).toMatchObject({ explanation: null, explanationSource: 'rule-based' })
+    expect(withModes(answer({ explanation: 'Coaching on Mortgage Servicing was a Meaningful improvement.' }), paused)).toMatchObject({ explanation: null, explanationSource: 'rule-based' })
+    expect(withModes(answer({ answerType: 'trend', explanation: 'Engagement on Mortgage Servicing shows a Decline since March.' }), { ...OFF, limitToDescriptions: true })).toMatchObject({ explanation: null, explanationSource: 'rule-based' })
     // Only the explanation decides: the restatement repeats the question in the asker's own words, and stays.
-    const asked = answer({ restatement: 'You asked whether coaching brought a meaningful improvement on Team C.', explanation: 'Coaching was logged for Team C in March.' })
+    const asked = answer({ restatement: 'You asked whether coaching brought a meaningful improvement on Mortgage Servicing.', explanation: 'Coaching was logged for Mortgage Servicing in March.' })
     expect(withModes(asked, paused)).toMatchObject({ restatement: asked.restatement, explanation: asked.explanation, explanationSource: 'ai' })
     // The verb "decline" is not the label, and a declined question states no result.
     expect(withModes(answer({ explanation: 'Absence tends to decline in summer.' }), paused).explanation).toBe('Absence tends to decline in summer.')

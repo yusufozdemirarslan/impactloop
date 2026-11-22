@@ -9,8 +9,9 @@ import { SYNTHETIC_NOTICE } from '../../shared/domain'
 import { summaryVersion } from '../../shared/summaries'
 import { addAccount, EMAIL, startApp, type Client } from '../helpers/app'
 import { FakeLlm } from '../helpers/fake-llm'
+import { ANY_TEAM } from '../helpers/teams'
 
-const TEAM_NAME = /Team [A-Z]{1,2}\b/
+const TEAM_NAME = ANY_TEAM
 const MONEY = /[$€£¥]|\b(?:USD|EUR|GBP|dollars?)\b/i
 const LABELS = ['Meaningful improvement', 'No meaningful change', 'Mixed result', 'Decline']
 const PARTS = ['intro', 'results', 'caveats', 'closing'] as const
@@ -156,7 +157,7 @@ describe('FR-12 leadership summary', () => {
     expect(f.followThrough.map((u: any) => u.unit)).toEqual(ALL_UNITS)
     expect(f.verdictCounts.map((v: any) => v.label)).toEqual(LABELS)
     expect(f.caveats.some((c: string) => /not proof/i.test(c))).toBe(true)
-    // Acceptance scenario 5: Team C's HR business partner gets the summary recorded in the data guide.
+    // Acceptance scenario 5: Mortgage Servicing's HR business partner gets the summary recorded in the data guide.
     expect(normalized(f)).toEqual(normalized(JSON.parse(readFileSync('data/ground_truth.json', 'utf8')).acceptance_scenario_5_summary.facts))
 
     // Every intervention started by the quarter's end in these units, with its current verdict.
@@ -347,7 +348,7 @@ describe('FR-12 leadership summary', () => {
     const managerName = people.find((p) => p.email === EMAIL.manager)!.name
     const bogus = numberNotIn(s.facts)
     const bad: [string, Partial<Wording>][] = [
-      ['a team name', { results: 'Weekly one-on-ones on Team C coincided with lower turnover.' }],
+      ['a team name', { results: 'Weekly one-on-ones on Mortgage Servicing coincided with lower turnover.' }],
       ['a person’s name', { intro: `${managerName} asked for this summary of the quarter.` }],
       ['a first name alone', { closing: `${hrbpName.split(' ')[0]} recommends wider use of coaching.` }],
       ['a dollar figure', { closing: 'Wider use of coaching would save about $12,000 a quarter.' }],

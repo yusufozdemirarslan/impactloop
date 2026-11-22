@@ -28,7 +28,7 @@ test('a team or intervention outside the scope reads Not available, with the ser
     ['/interventions/IL-1051', 'This intervention is outside your teams.'],
   ]
   for (const [path] of outside) allowed.statuses.add(`403 ${path}`).add(`403 /api${path}`)
-  // A people manager of Teams C and G; Team K and its IL-1051 belong to another manager.
+  // A people manager of Mortgage Servicing and Deposit Account Services; Identity Theft Response and its IL-1051 belong to another manager.
   await signIn(page, 'sam')
   for (const [path, reason] of outside) {
     await page.goto(path)
@@ -40,8 +40,8 @@ test('a team or intervention outside the scope reads Not available, with the ser
   }
   // A team in scope keeps its own title, and the Log shortcut its solid teal.
   await page.goto('/teams/C')
-  await expect(page.getByRole('heading', { level: 1, name: 'Team C' })).toBeVisible()
-  await expect(page).toHaveTitle('Team C · Team results · ImpactLoop')
+  await expect(page.getByRole('heading', { level: 1, name: 'Mortgage Servicing' })).toBeVisible()
+  await expect(page).toHaveTitle('Mortgage Servicing · Team results · ImpactLoop')
   await expect(logShortcut(page)).toHaveCSS('background-color', 'rgb(0, 127, 115)')
 })
 
@@ -90,6 +90,6 @@ unguarded('a screen that fails to draw shows the app’s error page, and Try aga
 
   await page.unrouteAll()
   await page.getByRole('button', { name: 'Try again' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Weekly one-on-ones on Team C' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Weekly one-on-ones on Mortgage Servicing' })).toBeVisible()
   await expect(page).toHaveTitle('IL-1042 · Interventions · ImpactLoop')
 })

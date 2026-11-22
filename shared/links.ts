@@ -18,11 +18,11 @@ export interface ListFilters {
 export const listed = (iv: { unitName: string; type: string; playbookCategory: string | null; teamId: string; assessment: { label?: string } }, f: ListFilters) =>
   (!f.unit || iv.unitName === f.unit) && (!f.type || iv.type === f.type || iv.playbookCategory === f.type) && (!f.result || iv.assessment.label === f.result) && (!f.teamId || iv.teamId === f.teamId)
 
-/** P3: Interventions filtered as an answer found its entries, `of` of them; a result filter only while no reviewer mode is on (FR-24). */
-export function interventionsLink(f: ListFilters, modesOn: boolean, of: number): AnswerLink {
+/** P3: Interventions filtered as an answer found its entries, `of` of them, its team said by `teamName`; a result filter only while no reviewer mode is on (FR-24). */
+export function interventionsLink(f: ListFilters, modesOn: boolean, of: number, teamName = f.teamId): AnswerLink {
   const kept: ListFilters = { ...f, result: modesOn ? undefined : f.result }
   const q = new URLSearchParams(Object.entries(kept).filter((e): e is [string, string] => !!e[1]))
-  const said = [kept.teamId && `Team ${kept.teamId}`, kept.type && `type: ${kept.type}`, kept.unit && `unit: ${kept.unit}`, kept.result && `result: ${kept.result}`].filter(Boolean)
+  const said = [kept.teamId && teamName, kept.type && `type: ${kept.type}`, kept.unit && `unit: ${kept.unit}`, kept.result && `result: ${kept.result}`].filter(Boolean)
   return { kind: 'interventions', text: `Open all on Interventions (${said.join(', ')})`, to: `/interventions?${q}`, of }
 }
 

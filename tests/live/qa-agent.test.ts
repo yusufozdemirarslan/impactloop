@@ -35,7 +35,7 @@ async function ask(who: keyof typeof clients, question: string) {
 describe('QA fixes through the live agent (loopy-2, loopy-3)', () => {
   for (const who of ['manager', 'hrbp'] as const) {
     it(`answers the flagship question as the ${who === 'manager' ? 'people manager' : 'HR business partner'} with what changed, never a yes or a no`, async () => {
-      const { answer, notes } = await ask(who, 'Did adding weekly one-on-ones reduce turnover on Team C?')
+      const { answer, notes } = await ask(who, 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?')
       const seen = JSON.stringify({ explanation: answer.explanation, checkStatus: answer.checkStatus, notes })
       expect(answer.answerType, seen).toBe('verdict')
       expect(answer.explanationSource, seen).toBe('ai')

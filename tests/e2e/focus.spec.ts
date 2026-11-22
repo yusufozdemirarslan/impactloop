@@ -32,7 +32,7 @@ const openAnswer = (id: number, question: string) => ({
     answerType: 'verdict',
     checkStatus: 'passed',
     checkNotes: [],
-    explanation: 'Weekly one-on-ones on Team C coincided with a meaningful improvement.',
+    explanation: 'Weekly one-on-ones on Mortgage Servicing coincided with a meaningful improvement.',
     restatement: null,
     verdicts: [],
     flagReason: 'Checking where focus goes once the answer is reviewed.',
@@ -260,7 +260,7 @@ test('Withdraw an entry and the risk register’s Edit focus their first field, 
 
 test('an answer that leaves the review queue hands focus to the next open answer, then to the empty state', async ({ page }) => {
   // Two open answers, served by the test, and reviews that confirm them.
-  let items = [openAnswer(9001, 'Did weekly one-on-ones help Team C?'), openAnswer(9002, 'Is recognition working on Team F?')]
+  let items = [openAnswer(9001, 'Did weekly one-on-ones help Mortgage Servicing?'), openAnswer(9002, 'Is recognition working on Credit Card Services?')]
   await page.route('**/api/review', (route) => route.fulfill({ json: { items } }))
   await page.route('**/api/review/*', (route) => {
     const id = Number(new URL(route.request().url()).pathname.split('/').pop())
@@ -275,9 +275,9 @@ test('an answer that leaves the review queue hands focus to the next open answer
     await answer(question).getByRole('button', { name: 'Confirm answer' }).click()
     await expect(answer(question)).toHaveCount(0)
   }
-  await confirm('Did weekly one-on-ones help Team C?')
-  await expect(answer('Is recognition working on Team F?').getByRole('button', { name: 'Confirm', exact: true })).toBeFocused()
-  await confirm('Is recognition working on Team F?')
+  await confirm('Did weekly one-on-ones help Mortgage Servicing?')
+  await expect(answer('Is recognition working on Credit Card Services?').getByRole('button', { name: 'Confirm', exact: true })).toBeFocused()
+  await confirm('Is recognition working on Credit Card Services?')
   await expect(queue.getByRole('button', { name: 'Check the risk register' })).toBeFocused()
 })
 
@@ -349,8 +349,8 @@ test('a saved log hands focus to what was logged, and Log another intervention t
   await page.goto('/log')
   await page.getByRole('radio', { name: /^Recognition routine/ }).focus()
   await page.keyboard.press('Space')
-  await page.getByRole('searchbox', { name: 'Find a team' }).fill('Team G')
-  await page.getByRole('group', { name: /^Teams/ }).getByRole('button', { name: 'Team G', exact: true }).focus()
+  await page.getByRole('searchbox', { name: 'Find a team' }).fill('Deposit Account Services')
+  await page.getByRole('group', { name: /^Teams/ }).getByRole('button', { name: 'Deposit Account Services', exact: true }).focus()
   await page.keyboard.press('Space')
   await page.getByRole('button', { name: 'Save intervention' }).focus()
   await page.keyboard.press('Enter')
@@ -358,7 +358,7 @@ test('a saved log hands focus to what was logged, and Log another intervention t
   await expect(logged).toBeFocused()
   // The title holds focus only while it has it: Tab moves on to the entry, and the title leaves the Tab order.
   await page.keyboard.press('Tab')
-  await expect(page.getByRole('link', { name: /^Team G · Recognition routine/ })).toBeFocused()
+  await expect(page.getByRole('link', { name: /^Deposit Account Services · Recognition routine/ })).toBeFocused()
   await expect(logged).not.toHaveAttribute('tabindex')
   await page.getByRole('button', { name: 'Log another intervention' }).focus()
   await page.keyboard.press('Enter')
@@ -383,7 +383,7 @@ test('Fill the form hands focus to what it filled, to why the AI fill is paused,
   await page.getByText('Prefer to describe it?').click()
   const fill = page.getByRole('button', { name: 'Fill the form' })
   const describe = async () => {
-    await page.getByLabel('Describe it in a sentence').fill('Starting a recognition routine on Team G next week')
+    await page.getByLabel('Describe it in a sentence').fill('Starting a recognition routine on Deposit Account Services next week')
     await fill.focus()
     await page.keyboard.press('Enter')
   }
@@ -524,9 +524,9 @@ test('choosing another summary keeps focus on the Summary select, also while the
 })
 
 test('Cancel in a review form hands focus back to the action that opened it (K2)', async ({ page }) => {
-  await page.route('**/api/review', (route) => route.fulfill({ json: { items: [openAnswer(9003, 'Did weekly one-on-ones help Team C?')] } }))
+  await page.route('**/api/review', (route) => route.fulfill({ json: { items: [openAnswer(9003, 'Did weekly one-on-ones help Mortgage Servicing?')] } }))
   await signIn(page, 'morgan')
-  const answer = page.getByRole('tabpanel', { name: /^Answers to review/ }).getByRole('listitem').filter({ hasText: 'Did weekly one-on-ones help Team C?' })
+  const answer = page.getByRole('tabpanel', { name: /^Answers to review/ }).getByRole('listitem').filter({ hasText: 'Did weekly one-on-ones help Mortgage Servicing?' })
   for (const action of ['Confirm', 'Correct', 'Retract']) {
     const button = answer.getByRole('button', { name: action, exact: true })
     await button.focus()
@@ -538,7 +538,7 @@ test('Cancel in a review form hands focus back to the action that opened it (K2)
 })
 
 test('a sent flag hands focus to “Flagged for review”, which replaces the flag’s button and form (E2E-07)', async ({ page }) => {
-  const question = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+  const question = 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?'
   const conversationId = await storeAnswer('jordan', question)
   await page.route('**/api/answers/*/flag', async (route) => {
     await pause()

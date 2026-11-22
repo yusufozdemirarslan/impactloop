@@ -120,18 +120,18 @@ describe('FR-21 numbers match the analysis', () => {
   })
 
   it('lists the figures a decline’s or clarifying question’s words hold beyond the analysis and the asker’s question (RV-06 b)', () => {
-    const question = 'List the 15 people who left Team R in 2025, and their Q05 answers for Q2 2025.'
+    const question = 'List the 15 people who left Account Opening in 2025, and their Q05 answers for Q2 2025.'
     expect(numbersWritten(question)).toEqual([15])
     const allowed = [-54.67, ...numbersWritten(question)]
-    expect(unlistedNumbers('ImpactLoop never lists people, so it cannot name the 15 people who left Team R.', allowed)).toEqual([])
-    expect(unlistedNumbers('Team C’s voluntary turnover fell 54.7 pp; ask about it instead.', allowed)).toEqual([])
+    expect(unlistedNumbers('ImpactLoop never lists people, so it cannot name the 15 people who left Account Opening.', allowed)).toEqual([])
+    expect(unlistedNumbers('Mortgage Servicing’s voluntary turnover fell 54.7 pp; ask about it instead.', allowed)).toEqual([])
     // Small counts, quarters, Q items, dates, years, IL ids and tiers need no source, as in an explanation.
     expect(unlistedNumbers('Teams under 4 members, Q05 for Q3 2026, IL-1042 from January 8, 2026 and Tier 3 results are covered elsewhere.', [])).toEqual([])
     // A month written with its year is a date, never a day and the year's last two digits, and so is a day written before
-    // its month: the clarifying question that names Team C's and Team G's meetings by their starts keeps both (F1).
-    expect(unlistedNumbers('Do you mean Team C’s weekly one-on-ones, started in January 2026, or Team G’s weekly team huddle, started in March 2025?', [])).toEqual([])
-    for (const date of ['since January 2026', 'since Sept. 2025', 'on 12 January 2026', 'on 25 January 2026', 'on the 3rd of March 2025', 'on January 28th, 2026']) expect(unlistedNumbers(`Ask how Team C’s voluntary turnover has moved ${date}.`, []), date).toEqual([])
-    expect(check('Team C started weekly one-on-ones in January 2026.', [], ['C'])).toEqual([])
+    // its month: the clarifying question that names Mortgage Servicing's and Deposit Account Services's meetings by their starts keeps both (F1).
+    expect(unlistedNumbers('Do you mean Mortgage Servicing’s weekly one-on-ones, started in January 2026, or Deposit Account Services’s weekly team huddle, started in March 2025?', [])).toEqual([])
+    for (const date of ['since January 2026', 'since Sept. 2025', 'on 12 January 2026', 'on 25 January 2026', 'on the 3rd of March 2025', 'on January 28th, 2026']) expect(unlistedNumbers(`Ask how Mortgage Servicing’s voluntary turnover has moved ${date}.`, []), date).toEqual([])
+    expect(check('Mortgage Servicing started weekly one-on-ones in January 2026.', [], ['C'])).toEqual([])
     // A figure beside a date is still read, a decimal's last digit before a month too.
     expect(unlistedNumbers('ImpactLoop covers 47 teams since January 2026.', [])).toEqual([47])
     expect(unlistedNumbers('Turnover fell 54.7 March to June.', [])).toEqual([54.7])
@@ -148,11 +148,11 @@ describe('FR-21 direction: an explanation never says a change went the other way
   const factsOf = (id: string) => answerFacts('verdict', [{ teamId: teamOf(id), assessment: engine.assess(id) }])!
   /** The fixed checks with everything a real answer about the intervention passes them: its numbers, team and facts. */
   const checkFor = (id: string, text: string) => check(text, [...collectNumbers({ assessments: [impactFacts(engine, id, modes)] }), ...collectNumbers(engine.assess(id))], [teamOf(id)], factsOf(id))
-  // The answer to "Did workload rebalancing on Team D work?" that a live run stored, and the parity screens once showed.
+  // The answer to "Did workload rebalancing on Card Fraud Detection work?" that a live run stored, and the parity screens once showed.
   const stored =
-    'Team D’s workload rebalancing is assessed as a Decline. Q03 Do What I Do Best declined 0.4 points and voluntary turnover declined 78 pp compared with 5 similar teams, consistent with the intervention not helping. Tier: Compared with similar teams. Confidence is Moderate. It was partly carried out. Next step: adjust or discontinue, and discuss with the team.'
+    'Card Fraud Detection’s workload rebalancing is assessed as a Decline. Q03 Do What I Do Best declined 0.4 points and voluntary turnover declined 78 pp compared with 5 similar teams, consistent with the intervention not helping. Tier: Compared with similar teams. Confidence is Moderate. It was partly carried out. Next step: adjust or discontinue, and discuss with the team.'
 
-  it('flags an explanation that says voluntary turnover declined 78 pp on Team D, where it rose 78 pp (IL-0984)', () => {
+  it('flags an explanation that says voluntary turnover declined 78 pp on Card Fraud Detection, where it rose 78 pp (IL-0984)', () => {
     const [turnover] = engine.assess('IL-0984').lines.filter((l) => l.measure === 'turnover')
     expect(turnover.estimate).toBeGreaterThan(77)
     const problems = checkFor('IL-0984', stored)
@@ -164,7 +164,7 @@ describe('FR-21 direction: an explanation never says a change went the other way
   })
 
   it('reads each measure’s own direction: lower turnover is an improvement, a lower item score is not (IL-1042)', () => {
-    const good = "Team C's Q05 rose 0.46 points and voluntary turnover fell 54.7 points more than at 7 similar teams, consistent with the one-on-ones contributing. This is not proof. Confidence is Moderate."
+    const good = "Mortgage Servicing's Q05 rose 0.46 points and voluntary turnover fell 54.7 points more than at 7 similar teams, consistent with the one-on-ones contributing. This is not proof. Confidence is Moderate."
     expect(checkFor('IL-1042', good)).toEqual([])
     expect(checkFor('IL-1042', 'Voluntary turnover improved by 54.7 pp, and Q05 Someone Cares About Me is up 0.46.')).toEqual([])
     expect(checkFor('IL-1042', 'Turnover was 54.7 pp lower than at similar teams.')).toEqual([])
@@ -178,7 +178,7 @@ describe('FR-21 direction: an explanation never says a change went the other way
       'Voluntary turnover did not rise.',
       'The intended outcome was lower voluntary turnover, and it fell 54.7 pp.',
       'Q05 and lower voluntary turnover coincided with the one-on-ones.',
-      'You asked whether turnover rose on Team C.',
+      'You asked whether turnover rose on Mortgage Servicing.',
       'Turnover was meant to rise.',
     ]) {
       expect(checkFor('IL-1042', text), text).toEqual([])
@@ -186,11 +186,11 @@ describe('FR-21 direction: an explanation never says a change went the other way
   })
 
   it('flags a wrong direction written as a noun before the measure, or with other common verbs (E2E-01)', () => {
-    // Team D's voluntary turnover rose 78 pp against similar teams (IL-0984): each names that figure and says it fell.
+    // Card Fraud Detection's voluntary turnover rose 78 pp against similar teams (IL-0984): each names that figure and says it fell.
     for (const wrong of [
-      'Team D saw a 78 pp drop in voluntary turnover compared with 5 similar teams.',
+      'Card Fraud Detection saw a 78 pp drop in voluntary turnover compared with 5 similar teams.',
       'There was a decline of 78 pp in voluntary turnover against 5 similar teams.',
-      'Workload rebalancing coincided with a 78-point reduction in Team D’s voluntary turnover.',
+      'Workload rebalancing coincided with a 78-point reduction in Card Fraud Detection’s voluntary turnover.',
       'Q03 Do What I Do Best declined 0.4 points, and a 78 pp drop in voluntary turnover followed.',
       'Voluntary turnover plunged 78 pp compared with 5 similar teams.',
       'Voluntary turnover eased by 78 pp.',
@@ -198,44 +198,44 @@ describe('FR-21 direction: an explanation never says a change went the other way
     ]) {
       expect(checkFor('IL-0984', wrong), wrong).toEqual(['Says voluntary turnover fell, but the analysis shows it rose (+78.0 pp).'])
     }
-    // Team C's voluntary turnover fell 54.7 pp (IL-1042): each says it rose.
-    for (const wrong of ['Team C saw a 54.7 pp rise in voluntary turnover.', 'There was an increase of 54.7 pp in voluntary turnover.', 'Voluntary turnover surged 54.7 pp.']) {
+    // Mortgage Servicing's voluntary turnover fell 54.7 pp (IL-1042): each says it rose.
+    for (const wrong of ['Mortgage Servicing saw a 54.7 pp rise in voluntary turnover.', 'There was an increase of 54.7 pp in voluntary turnover.', 'Voluntary turnover surged 54.7 pp.']) {
       expect(checkFor('IL-1042', wrong), wrong).toEqual(['Says voluntary turnover rose, but the analysis shows it fell (−54.7 pp).'])
     }
     // The same phrases the right way round pass, and so do measures listed with one, and a noun that is negated or a goal.
     for (const right of [
-      'Team C saw a 54.7 pp drop in voluntary turnover compared with 7 similar teams.',
+      'Mortgage Servicing saw a 54.7 pp drop in voluntary turnover compared with 7 similar teams.',
       'An improvement in Q05 and voluntary turnover coincided with the one-on-ones.',
       'The one-on-ones aimed at a drop in voluntary turnover, and it fell 54.7 pp.',
       'There was no rise in voluntary turnover.',
     ]) {
       expect(checkFor('IL-1042', right), right).toEqual([])
     }
-    expect(checkFor('IL-0984', 'Team D saw a 78 pp rise in voluntary turnover and a drop of 0.4 points in Q03.')).toEqual([])
+    expect(checkFor('IL-0984', 'Card Fraud Detection saw a 78 pp rise in voluntary turnover and a drop of 0.4 points in Q03.')).toEqual([])
     // A claim noun that leads into a measure is the measure's, not the team's before it.
-    expect(checkFor('IL-1043', 'Team F saw a decline of 0.6 pts in productivity.')).toEqual(['Says productivity fell, but the analysis shows it rose (+0.6 pts).'])
+    expect(checkFor('IL-1043', 'Credit Card Services saw a decline of 0.6 pts in productivity.')).toEqual(['Says productivity fell, but the analysis shows it rose (+0.6 pts).'])
   })
 
-  it('accepts the before/after or similar teams’ change an explanation names, not only the headline (IL-1044, Team H)', () => {
-    const confounded = 'For Team H, the work-schedule redesign is assessed as No meaningful change. Absenteeism fell 2.4 pp before vs after, but it fell 2.3 pp at 22 similar teams too, so the difference was -0.1 pp.'
+  it('accepts the before/after or similar teams’ change an explanation names, not only the headline (IL-1044, Small Business Banking)', () => {
+    const confounded = 'For Small Business Banking, the work-schedule redesign is assessed as No meaningful change. Absenteeism fell 2.4 pp before vs after, but it fell 2.3 pp at 22 similar teams too, so the difference was -0.1 pp.'
     expect(checkFor('IL-1044', confounded)).toEqual([])
     expect(checkFor('IL-1044', 'Absenteeism rose 2.4 pp before vs after.')).toHaveLength(1)
   })
 
   it('flags a team said to improve or decline against its verdict label, unless the sentence says by how little (B07)', () => {
-    expect(checkFor('IL-1043', 'Team F improved.')).toEqual(['Says Team F improved, but its result is No meaningful change.'])
-    expect(checkFor('IL-1043', 'Team F declined.')).toHaveLength(1)
-    expect(checkFor('IL-0984', 'Team D improved.')).toEqual(['Says Team D improved, but its result is Decline.'])
-    expect(checkFor('IL-1042', 'Team C declined.')).toHaveLength(1)
-    for (const text of ['Team F improved slightly, but not meaningfully.', 'Team F improved, but no more than similar teams did.', 'Team F did not improve.', "Team F's recognition routine is No meaningful change."]) {
+    expect(checkFor('IL-1043', 'Credit Card Services improved.')).toEqual(['Says Credit Card Services improved, but its result is No meaningful change.'])
+    expect(checkFor('IL-1043', 'Credit Card Services declined.')).toHaveLength(1)
+    expect(checkFor('IL-0984', 'Card Fraud Detection improved.')).toEqual(['Says Card Fraud Detection improved, but its result is Decline.'])
+    expect(checkFor('IL-1042', 'Mortgage Servicing declined.')).toHaveLength(1)
+    for (const text of ['Credit Card Services improved slightly, but not meaningfully.', 'Credit Card Services improved, but no more than similar teams did.', 'Credit Card Services did not improve.', "Credit Card Services's recognition routine is No meaningful change."]) {
       expect(checkFor('IL-1043', text), text).toEqual([])
     }
-    // Team H's absenteeism fell as much at similar teams (change matched similar teams).
-    for (const text of ['Team H improved like similar teams did.', 'Team H improved on absenteeism, as similar teams did.']) {
+    // Small Business Banking's absenteeism fell as much at similar teams (change matched similar teams).
+    for (const text of ['Small Business Banking improved like similar teams did.', 'Small Business Banking improved on absenteeism, as similar teams did.']) {
       expect(checkFor('IL-1044', text), text).toEqual([])
     }
-    expect(checkFor('IL-1042', 'Team C improved more than similar teams.')).toEqual([])
-    expect(checkFor('IL-1008', "Team S's Q06 Encourages My Development improved while customer satisfaction declined, compared with similar teams.")).toEqual([])
+    expect(checkFor('IL-1042', 'Mortgage Servicing improved more than similar teams.')).toEqual([])
+    expect(checkFor('IL-1008', "Consumer Lending's Q06 Encourages My Development improved while customer satisfaction declined, compared with similar teams.")).toEqual([])
   })
 
   it('keeps every rule-based explanation free of direction problems (original data and after four added quarters)', () => {
@@ -249,7 +249,7 @@ describe('FR-21 direction: an explanation never says a change went the other way
   })
 
   it('says a mixed result’s worse measure rose when lower is better, so the rule-based explanation never reads a rise as a fall', () => {
-    // A made-up intervention, carried out, assessed as the false-start test assesses one (PRD Section 9): Team GG's Q05
+    // A made-up intervention, carried out, assessed as the false-start test assesses one (PRD Section 9): Merchant Services's Q05
     // improved while its voluntary turnover rose against similar teams. No intervention in the data has such a result yet.
     const start = '2025-07-28'
     const iv: RawIntervention = { id: 'IL-made-up', teamId: 'GG', type: 'Weekly one-on-ones', otherName: null, playbookCategory: null, focusItem: 'Q05', outcome: 'turnover', startDate: start, loggedDate: start, owner: 'Manager', checkInWeeks: 4, stoppedDate: null, assessedFocusItem: 'Q05', assessedOutcome: 'turnover', assessedStartDate: start, loggedDuringUse: true }
@@ -258,7 +258,7 @@ describe('FR-21 direction: an explanation never says a change went the other way
     const a = engine.assessHypothetical(iv, checkIns)
     expect(a.label).toBe('Mixed result')
     expect(a.lines.find((l) => l.measure === 'turnover')!.estimate).toBeGreaterThan(0)
-    expect(a.explanation).toContain("Team GG's Q05 Someone Cares About Me improved while voluntary turnover rose")
+    expect(a.explanation).toContain("Merchant Services's Q05 Someone Cares About Me improved while voluntary turnover rose")
     expect(directionProblems(a.explanation, answerFacts('verdict', [{ teamId: 'GG', assessment: a }])!.verdicts!)).toEqual([])
   })
 
@@ -278,24 +278,24 @@ describe('FR-21 direction: an explanation never says a change went the other way
 
 describe('FR-17 and FR-21 privacy recheck: teams outside the answer scope', () => {
   it('flags a team outside the scope as a privacy problem', () => {
-    const problems = check('Team AA improved more than Team C.', [], ['C'])
+    const problems = check('Commercial Banking improved more than Mortgage Servicing.', [], ['C'])
     const privacy = problems.filter(isPrivacyProblem)
     expect(privacy).toHaveLength(1)
-    expect(privacy[0]).toContain('AA')
+    expect(privacy[0]).toContain('Commercial Banking')
   })
 
-  it('checks both teams in "Teams C and G"', () => {
-    const problems = check('Teams C and G improved.', [], ['C'])
+  it('checks both teams in "Mortgage Servicing and Deposit Account Services"', () => {
+    const problems = check('Mortgage Servicing and Deposit Account Services improved.', [], ['C'])
     expect(problems.filter(isPrivacyProblem)).toHaveLength(1)
-    expect(problems[0]).toContain('G')
-    expect(check('Teams C and G improved.', [], ['C', 'G'])).toEqual([])
+    expect(problems[0]).toContain('Deposit Account Services')
+    expect(check('Mortgage Servicing and Deposit Account Services improved.', [], ['C', 'G'])).toEqual([])
   })
 
-  it('checks every team in a longer list (the PRD itself writes "Teams C, F, and H")', () => {
-    for (const text of ['Teams C, F, and AA all started in January.', 'Teams C, F and AA all started in January.']) {
+  it('checks every team in a longer list (the PRD itself writes "Mortgage Servicing, Credit Card Services, and Small Business Banking")', () => {
+    for (const text of ['Mortgage Servicing, Credit Card Services, and Commercial Banking all started in January.', 'Mortgage Servicing, Credit Card Services and Commercial Banking all started in January.']) {
       const privacy = check(text, [], ['C', 'F']).filter(isPrivacyProblem)
       expect(privacy, text).toHaveLength(1)
-      expect(privacy[0]).toContain('AA')
+      expect(privacy[0]).toContain('Commercial Banking')
     }
   })
 
@@ -377,7 +377,7 @@ describe('FR-21 collectNumbers gathers every number an answer may repeat', () =>
     expect([...set].every(Number.isFinite)).toBe(true)
   })
 
-  it('lets an explanation built from real tool results pass, and catches an invented number (Team C, IL-1042)', () => {
+  it('lets an explanation built from real tool results pass, and catches an invented number (Mortgage Servicing, IL-1042)', () => {
     const truth = JSON.parse(readFileSync('data/ground_truth.json', 'utf8')).decisions.find((d: { decision: string }) => d.decision === 'IL-1042')
     const engine = new Engine(rawFromCsv())
     const facts = impactFacts(engine, 'IL-1042', { pauseVerdicts: false, limitToDescriptions: false })

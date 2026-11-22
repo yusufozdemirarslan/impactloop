@@ -25,22 +25,22 @@ test('Home lists the meaningful improvements in one click, and the team search n
     expect(cell).toMatch(/Next step:\s+\S/)
   }
 
-  await page.getByLabel('Team', { exact: true }).fill('Team C')
-  await expect(page).toHaveURL(/team=Team(%20|\+)C/)
+  await page.getByLabel('Team', { exact: true }).fill('Mortgage Servicing')
+  await expect(page).toHaveURL(/team=Mortgage(%20|\+)Servicing/)
   // Each row's header is its team (A11Y-05).
   const teams = new Set((await rows.locator('th[scope="row"] > span').allInnerTexts()).map((t) => t.trim()))
-  expect([...teams].every((t) => t === 'Team C' || t === 'Team CC'), [...teams].join(', ')).toBe(true)
-  expect(teams.has('Team C')).toBe(true)
+  expect([...teams].every((t) => t === 'Mortgage Servicing' || t === 'Retirement Accounts'), [...teams].join(', ')).toBe(true)
+  expect(teams.has('Mortgage Servicing')).toBe(true)
   // The filters survive a reload, so the list can be shared as a link.
   await page.reload()
-  await expect(page.getByLabel('Team', { exact: true })).toHaveValue('Team C')
+  await expect(page.getByLabel('Team', { exact: true })).toHaveValue('Mortgage Servicing')
   await expect(page.getByRole('combobox', { name: 'Result', exact: true })).toHaveValue('Meaningful improvement')
   // The main navigation opens the whole list again: the team search follows the address.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Interventions', exact: true }).click()
   await expect(page).toHaveURL(/\/interventions$/)
   await expect(page.getByLabel('Team', { exact: true })).toHaveValue('')
   await page.goBack()
-  await expect(page.getByLabel('Team', { exact: true })).toHaveValue('Team C')
+  await expect(page.getByLabel('Team', { exact: true })).toHaveValue('Mortgage Servicing')
 })
 
 test('a filter or search change is read out once it settles: how many interventions show, or that none match', async ({ page }) => {
@@ -52,7 +52,7 @@ test('a filter or search change is read out once it settles: how many interventi
   const status = page.locator('main div[aria-live="polite"][aria-atomic="true"]')
   await expect(status).toHaveText('')
   const search = page.getByLabel('Team', { exact: true })
-  await search.fill('Team C')
+  await search.fill('Mortgage Servicing')
   await expect(status).toHaveText(/^\d+ interventions? shown$/)
   await expect(rows).toHaveCount(Number(/^\d+/.exec((await status.textContent())!)![0]))
   await search.fill('Team XYZ')
@@ -117,7 +117,7 @@ test('the logging tile opens the team dashboard, which shows each team’s loggi
 test('a verdict page offers Record check-ins only while one can be recorded: overdue, or due within 14 days (D193)', async ({ page }) => {
   await signIn(page, 'jordan')
   const today = ((await (await page.request.get('/api/meta')).json()) as MetaDto).currentDate
-  // IL-1049 (Team R, check-ins all recorded so far) and IL-1050 (overdue check-ins), each against the rule itself.
+  // IL-1049 (Account Opening, check-ins all recorded so far) and IL-1050 (overdue check-ins), each against the rule itself.
   for (const id of ['IL-1049', 'IL-1050']) {
     const d = (await (await page.request.get(`/api/interventions/${id}`)).json()) as InterventionDetailDto
     const recordable = d.intervention.checkInsOpen && d.checkIns.some((c) => !c.recordedDate && (c.overdue || daysBetween(today, c.dueDate) <= 14))

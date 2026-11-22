@@ -19,6 +19,7 @@ import { changeSession } from '../services/metrics'
 import { peoplePatterns } from '../routes/summaries'
 import { checkInSchedule, duplicateTeams, logIntervention, logSchema, previewLog } from '../routes/write'
 import { dueCheckIns } from '../routes/read'
+import { teamName } from '../data/org'
 import { plainError } from '../validation'
 import { entryNamed, HANDOFF_TEXT, logFormLink, PROPOSE_TEXT, type Gate, type Handoff } from './actions'
 import { inWords, teamsSaid } from './check'
@@ -97,7 +98,7 @@ export async function fillLogForm(s: Services, user: AuthUser, description: unkn
   try {
     const out = await s.llm.chat({
       messages: [
-        { role: 'system', content: `Fill an intervention-logging form from a manager's description. Today is ${st.currentDate}. Menu: ${JSON.stringify(menu.map((m) => ({ stored_name: m.type, focus: m.focusItem, outcome: m.outcome })))}. Use null when the description does not say. ${several ? EACH : ONE}${now ? ` ${CHANGE} Form now: ${JSON.stringify(now)}.` : ''} Never copy people's names. ${STORED_TEXT_RULE}` },
+        { role: 'system', content: `Fill an intervention-logging form from a manager's description. Today is ${st.currentDate}. Menu: ${JSON.stringify(menu.map((m) => ({ stored_name: m.type, focus: m.focusItem, outcome: m.outcome })))}. Teams: ${JSON.stringify([...scope.teamIds].map((id) => ({ team_id: id, name: teamName(id) })))}. Use null when the description does not say. ${several ? EACH : ONE}${now ? ` ${CHANGE} Form now: ${JSON.stringify(now)}.` : ''} Never copy people's names. ${STORED_TEXT_RULE}` },
         { role: 'user', content: text },
       ],
       jsonSchema: { name: 'log_form', schema },
@@ -378,7 +379,7 @@ async function checkInRequest(s: Services, req: Request, text: string): Promise<
   if (!read && !said) return null
   const teamId = (read ?? said)!.teamId
   // The save's own refusal, so a team outside the scope is never looked up.
-  if (!(await s.scope(user)).teamIds.has(teamId)) return { status: 403, body: { error: `Team ${teamId} is outside your scope.`, form: '/check-ins', formState: {}, note: CHECK_IN_NOTE } }
+  if (!(await s.scope(user)).teamIds.has(teamId)) return { status: 403, body: { error: 'This team is outside your scope.', form: '/check-ins', formState: {}, note: CHECK_IN_NOTE } }
   const list = await dueCheckIns(s, user)
   if (!read) return catchUp(s, req, said!, list)
   const row = list.due.find((c) => c.intervention.teamId === read.teamId && c.intervention.typeLabel === read.type) ?? null

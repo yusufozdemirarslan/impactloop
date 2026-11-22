@@ -116,7 +116,7 @@ test('Undo and Cancel on a row’s card leave a receipt in the row until the nex
   const reloaded = rowsLoaded()
   await undoOf(page).click()
   await expect(answersOf(page).first()).toBeFocused()
-  const undone = /^Undone: Done as planned for .+ on Team \w+ is no longer recorded\.$/
+  const undone = /^Undone: Done as planned for .+ on .+ is no longer recorded\.$/
   const receipt = widget(page).getByRole('listitem').getByText(undone)
   await expect(receipt).toBeVisible()
   const item = widget(page).getByRole('listitem').filter({ hasText: /Undone: Done as planned for .+ is no longer recorded\./ })
@@ -587,13 +587,13 @@ async function formatted(r: CheckInRowDto) {
 test('a card reopened with its conversation is inert: a receipt, or This card expired', async ({ page }) => {
   await serveAnswer(page)
   const conversationId = randomUUID()
-  const preview = { title: 'Check-in 1 for IL-1 on Team C', question: 'Record this check-in?', form: null, rows: [{ label: 'Answer', before: 'Not recorded', after: 'Done as planned' }], notes: [] }
+  const preview = { title: 'Check-in 1 for IL-1 on Mortgage Servicing', question: 'Record this check-in?', form: null, rows: [{ label: 'Answer', before: 'Not recorded', after: 'Done as planned' }], notes: [] }
   const turn = (id: number, status: string, message: string | null) => ({ id, conversationId, question: `Turn ${id}`, answerType: 'general', explanation: 'Here is a card.', notes: [], checkStatus: 'passed', fromCache: false, latencyMs: 1, retracted: false, proposal: { actionId: randomUUID(), kind: 'check-in.record', targetTeams: ['C'], preview, outcome: { status, message } } })
-  await page.route((url) => url.pathname === '/api/ask/history', (route) => route.fulfill({ json: { conversationId, turns: [turn(800_001, 'done', 'Recorded on time: Done as planned for Coaching on Team C.'), turn(800_002, 'pending', null), turn(800_003, 'cancelled', null)], hidden: 0 } }))
+  await page.route((url) => url.pathname === '/api/ask/history', (route) => route.fulfill({ json: { conversationId, turns: [turn(800_001, 'done', 'Recorded on time: Done as planned for Coaching on Mortgage Servicing.'), turn(800_002, 'pending', null), turn(800_003, 'cancelled', null)], hidden: 0 } }))
   await page.goto(`/ask?c=${conversationId}`)
   const cards = cardOf(page)
   await expect(cards).toHaveCount(3)
-  await expect(cards.nth(0)).toContainText('Recorded on time: Done as planned for Coaching on Team C.')
+  await expect(cards.nth(0)).toContainText('Recorded on time: Done as planned for Coaching on Mortgage Servicing.')
   await expect(cards.nth(1)).toContainText('This card expired.')
   await expect(cards.nth(2)).toContainText('Cancelled. Nothing changed.')
   // 7b: settled, none is tinted; a saved one keeps the teal rule, one that changed nothing a slate one.

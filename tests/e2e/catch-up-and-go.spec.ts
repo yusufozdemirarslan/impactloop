@@ -78,7 +78,7 @@ test.describe('A3: a catch-up of check-ins in one sentence', () => {
     const model = countModelCalls(page)
     const due = (await (await page.request.get('/api/check-ins')).json() as CheckInsDto).due.filter((c) => c.intervention.id === 'IL-1050')
     const overdue = due.filter((c) => c.overdue)
-    expect(overdue.length, 'Team G’s recognition routine has three overdue check-ins').toBeGreaterThanOrEqual(3)
+    expect(overdue.length, 'Deposit Account Services’s recognition routine has three overdue check-ins').toBeGreaterThanOrEqual(3)
     // "The last two times" are the newest two overdue ones; "the time before" the one before them.
     const placed = overdue.slice(-3)
     const blank = due.filter((c) => !placed.includes(c))
@@ -87,17 +87,17 @@ test.describe('A3: a catch-up of check-ins in one sentence', () => {
     await openLoopy(page)
     await widget(page).getByRole('button', { name: 'Log an intervention', exact: true }).first().click()
     const box = widget(page).getByLabel('Your description', { exact: true })
-    await box.fill("Team G's routine was done as planned the last two times, partly the time before")
+    await box.fill("Deposit Account Services's routine was done as planned the last two times, partly the time before")
     await box.press('Enter')
     const turn = newest(page)
-    await expect(turn.getByText(/^Your words give answers for 3 check-ins of Recognition routine on Team G\. /)).toBeVisible()
+    await expect(turn.getByText(/^Your words give answers for 3 check-ins of Recognition routine on Deposit Account Services\. /)).toBeVisible()
     await expect(turn.getByText('Read by fixed rules, with no AI. Your description was not stored.', { exact: true })).toBeVisible()
-    const confirm = (c: (typeof due)[number]) => turn.getByRole('button', { name: `Confirm: Check-in ${c.number} for IL-1050 on Team G`, exact: true })
+    const confirm = (c: (typeof due)[number]) => turn.getByRole('button', { name: `Confirm: Check-in ${c.number} for IL-1050 on Deposit Account Services`, exact: true })
     for (const c of placed) {
       await expect(confirm(c)).toBeVisible()
-      await expect(turn.getByRole('button', { name: `Cancel: Check-in ${c.number} for IL-1050 on Team G`, exact: true })).toBeVisible()
+      await expect(turn.getByRole('button', { name: `Cancel: Check-in ${c.number} for IL-1050 on Deposit Account Services`, exact: true })).toBeVisible()
     }
-    for (const c of blank) await expect(turn.getByRole('group', { name: `Record the check-in due ${formatDate(c.dueDate)} for Recognition routine, Team G`, exact: true })).toBeVisible()
+    for (const c of blank) await expect(turn.getByRole('group', { name: `Record the check-in due ${formatDate(c.dueDate)} for Recognition routine, Deposit Account Services`, exact: true })).toBeVisible()
     // Never all at once (FR-03).
     await expect(turn.getByRole('button', { name: /\ball\b/i })).toHaveCount(0)
     await axeAtBothSizes(page)
@@ -105,7 +105,7 @@ test.describe('A3: a catch-up of check-ins in one sentence', () => {
     // One Confirm records its one check-in: the other cards still wait.
     const newestOne = placed[2]
     await confirm(newestOne).click()
-    const undo = turn.getByRole('button', { name: `Undo: Check-in ${newestOne.number} for IL-1050 on Team G`, exact: true })
+    const undo = turn.getByRole('button', { name: `Undo: Check-in ${newestOne.number} for IL-1050 on Deposit Account Services`, exact: true })
     await expect(undo).toBeVisible()
     const open = (await (await page.request.get('/api/check-ins')).json() as CheckInsDto).due.map((c) => c.id)
     expect(open).not.toContain(newestOne.id)
@@ -113,7 +113,7 @@ test.describe('A3: a catch-up of check-ins in one sentence', () => {
     await axeAtBothSizes(page)
     await undo.click()
     await expect(undo).toHaveCount(0)
-    for (const c of placed.slice(0, 2)) await turn.getByRole('button', { name: `Cancel: Check-in ${c.number} for IL-1050 on Team G`, exact: true }).click()
+    for (const c of placed.slice(0, 2)) await turn.getByRole('button', { name: `Cancel: Check-in ${c.number} for IL-1050 on Deposit Account Services`, exact: true }).click()
     await expect(confirm(placed[0])).toHaveCount(0)
     expect((await (await page.request.get('/api/check-ins')).json() as CheckInsDto).due.map((c) => c.id)).toEqual(expect.arrayContaining(due.map((c) => c.id)))
     expect(model).toEqual([])
@@ -163,7 +163,7 @@ test.describe('P4: links for a plain request to go somewhere', () => {
     expect(asked).toEqual(['open IL-9999', 'open IL-9998'])
   })
 
-  test('while Ask is paused, "open Team C" gets links with no model call; a question still goes to Ask, with no links', async ({ page }) => {
+  test('while Ask is paused, "open Mortgage Servicing" gets links with no model call; a question still goes to Ask, with no links', async ({ page }) => {
     // Ask's paused reply, as at the spending limit: expected here.
     allowed.statuses.add('503 /api/ask')
     await page.route('**/api/ai/status', (r) => r.fulfill({ json: { paused: true, reason: 'limit' } }))
@@ -174,29 +174,29 @@ test.describe('P4: links for a plain request to go somewhere', () => {
     await openLoopy(page)
     await expect(widget(page).getByText('Ask is paused', { exact: true })).toBeVisible()
     const box = widget(page).getByLabel('Your question', { exact: true })
-    await box.fill('open Team C')
+    await box.fill('open Mortgage Servicing')
     await box.press('Enter')
     const turn = newest(page)
     await expect(turn.getByText(GO_TEXT.intro, { exact: true })).toBeVisible()
-    await expect(turn.getByRole('link', { name: 'Open Team results for Team C', exact: true })).toHaveAttribute('href', '/teams/C')
-    await expect(turn.getByRole('link', { name: 'Open Team C’s interventions', exact: true })).toHaveAttribute('href', '/interventions?teamId=C')
+    await expect(turn.getByRole('link', { name: 'Open Team results for Mortgage Servicing', exact: true })).toHaveAttribute('href', '/teams/C')
+    await expect(turn.getByRole('link', { name: 'Open Mortgage Servicing’s interventions', exact: true })).toHaveAttribute('href', '/interventions?teamId=C')
     await expect(box).toHaveValue('')
     expect(model).toEqual([])
     await axeAtBothSizes(page)
 
     // The links never move by themselves; a tap opens the page.
     await expect(page).toHaveURL(/\/app$/)
-    await turn.getByRole('link', { name: 'Open Team results for Team C', exact: true }).click()
+    await turn.getByRole('link', { name: 'Open Team results for Mortgage Servicing', exact: true }).click()
     await expect(page).toHaveURL(/\/teams\/C$/)
 
     // A request that needs data goes to Ask (paused here), with no links.
     await openLoopy(page)
-    await box.fill('Show the engagement trend for Team C')
+    await box.fill('Show the engagement trend for Mortgage Servicing')
     await box.press('Enter')
     await expect.poll(() => model.length).toBe(1)
     // No Go turn for it; the paused panel links the team it names, by the same rules (X12), beside the first turn's two.
     await expect(widget(page).getByRole('region', { name: 'Conversation', exact: true }).getByText(GO_TEXT.intro, { exact: true })).toHaveCount(1)
-    await expect(widget(page).getByRole('region', { name: 'Conversation', exact: true }).getByRole('link', { name: /^Open Team/ })).toHaveCount(4)
+    await expect(widget(page).getByRole('region', { name: 'Conversation', exact: true }).getByRole('link', { name: /^Open (?:Team results for )?Mortgage Servicing/ })).toHaveCount(4)
     // "Ask Loopy instead" sends the request itself to Ask.
     await widget(page).getByRole('button', { name: GO_TEXT.ask, exact: true }).click()
     await expect.poll(() => model.length).toBe(2)

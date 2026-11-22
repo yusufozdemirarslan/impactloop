@@ -9,7 +9,7 @@ import { ASK_PAUSED, FILL_PAUSED } from '../../shared/ai'
 import { EMAIL, startApp, type Client } from '../helpers/app'
 import { FakeLlm, defaultScript, reply } from '../helpers/fake-llm'
 
-/** What the fill's reply fills: one menu option on Team C. */
+/** What the fill's reply fills: one menu option on Mortgage Servicing. */
 const FIELDS = { type: 'Weekly one-on-ones', other_name: null, team_ids: ['C'], start_date: null, focus_item: null, intended_outcome: null, owner: null, check_in_weeks: null }
 const NOT_PAUSED = { paused: false, reason: null }
 
@@ -49,7 +49,7 @@ async function status(c: Client) {
   return r.json
 }
 /** One AI fill, which makes one model call. */
-const fill = (c: Client) => c.post('/api/interventions/parse', { description: 'Weekly one-on-ones on Team C from next Monday, to help with turnover.' })
+const fill = (c: Client) => c.post('/api/interventions/parse', { description: 'Weekly one-on-ones on Mortgage Servicing from next Monday, to help with turnover.' })
 
 describe('B17 the AI’s status, read before anything is asked or described', () => {
   it('reports no pause while the AI service answers, says nothing else, and calls no model', async () => {
@@ -80,7 +80,7 @@ describe('B17 the AI’s status, read before anything is asked or described', ()
 
   it('remembers the failure of any call: a question’s, as Ask words it, and a summary’s wording, which falls back to the rule-based one', async () => {
     failWith = 'server'
-    expect((await hrbp.post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Team C?' })).json).toEqual({ error: ASK_PAUSED.down, code: 'AI_UNAVAILABLE' })
+    expect((await hrbp.post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Mortgage Servicing?' })).json).toEqual({ error: ASK_PAUSED.down, code: 'AI_UNAVAILABLE' })
     expect(await status(hrbp)).toEqual({ paused: true, reason: 'down' })
     failWith = 'auth'
     const summary = await hrbp.post('/api/summaries', {})
@@ -96,14 +96,14 @@ describe('B17 the AI’s status, read before anything is asked or described', ()
     // The AI review fails after the client's retries and fallback model: Ask shows the explanation the fixed checks passed.
     failWith = 'timeout'
     failing = (req) => req.jsonSchema?.name === 'review'
-    const reviewed = await hrbp.post('/api/ask', { question: 'Have the weekly one-on-ones on Team C made a difference to turnover?' })
+    const reviewed = await hrbp.post('/api/ask', { question: 'Have the weekly one-on-ones on Mortgage Servicing made a difference to turnover?' })
     expect(reviewed.status).toBe(200)
     expect(reviewed.json).toMatchObject({ checkStatus: 'passed', explanationSource: 'ai' })
     expect(await status(hrbp)).toEqual(NOT_PAUSED)
     // The review finds a problem and the rewrite fails: Ask shows the rule-based explanation.
     reviewPasses = false
     failing = (req) => !req.tools?.length && !req.jsonSchema
-    const rewritten = await hrbp.post('/api/ask', { question: 'Did turnover on Team C fall after the weekly one-on-ones began?' })
+    const rewritten = await hrbp.post('/api/ask', { question: 'Did turnover on Mortgage Servicing fall after the weekly one-on-ones began?' })
     expect(rewritten.status).toBe(200)
     expect(rewritten.json).toMatchObject({ checkStatus: 'rule-based-only', explanationSource: 'rule-based' })
     expect(await status(hrbp)).toEqual(NOT_PAUSED)
@@ -162,7 +162,7 @@ describe('B17 the AI’s status, read before anything is asked or described', ()
       const reader = await off.as(EMAIL.manager)
       expect(await status(reader)).toEqual({ paused: true, reason: 'limit' })
       expect((await fill(reader)).json).toEqual({ error: FILL_PAUSED.limit, code: 'AI_UNAVAILABLE' })
-      expect((await reader.post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Team C?' })).json).toEqual({ error: ASK_PAUSED.limit, code: 'AI_UNAVAILABLE' })
+      expect((await reader.post('/api/ask', { question: 'Did weekly one-on-ones reduce turnover on Mortgage Servicing?' })).json).toEqual({ error: ASK_PAUSED.limit, code: 'AI_UNAVAILABLE' })
       expect(offLlm.calls).toHaveLength(0)
     } finally {
       await off.close()

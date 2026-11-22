@@ -138,6 +138,24 @@ const CAUSAL = new RegExp(`\\b(${BANNED_PHRASES.join('|')})\\b`, 'gi')
 /** The causal phrases a text uses (whole words, any case), each once: the one rule for Ask, summaries and the checks. */
 export const causalPhrasesIn = (text: string) => [...new Set([...text.matchAll(CAUSAL)].map((m) => m[1].toLowerCase()))]
 
+/**
+ * Text with each of the teams' names, with "the" before it and "team" after it or not ("Mortgage Servicing", "the
+ * mortgage servicing team's"), written as "Team <id>", so every reader of "Team C" reads a name too (D201). A name with
+ * "team" after it is read in any letter case; a bare one only as written, so everyday words ("complaint resolution",
+ * "account opening") are never a team, unless `anyCase` (a role's own teams, read only to offer links). Each name keeps
+ * its length, padded with spaces before it, so positions found in the result hold in the text; a possessive stays.
+ */
+export function namesAsIds(text: string, teams: readonly { id: string; name: string }[], anyCase = false) {
+  if (!teams.length) return text
+  const byName = new Map(teams.map((t) => [t.name.toLowerCase(), t.id]))
+  // Longest first, so a name is always read whole.
+  const names = teams.map((t) => t.name).sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')).join('|')
+  const asId = (m: string, name: string) => `Team ${byName.get(name.toLowerCase().replace(/\s+/g, ' '))}`.padStart(m.length)
+  const withTeam = new RegExp(`(?:\\bthe\\s+)?\\b(${names})\\s+team\\b`, 'gi')
+  const bare = new RegExp(`(?:\\b[Tt]he\\s+)?\\b(${names})\\b`, anyCase ? 'gi' : 'g')
+  return text.replace(withTeam, asId).replace(bare, asId)
+}
+
 export const SYNTHETIC_NOTICE = 'Synthetic data: a fictional bank’s contact centers with no real employees.'
 
 /** The seven checks every quarterly data load runs (FR-16), in order. */

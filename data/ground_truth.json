@@ -59,7 +59,7 @@
   "decisions": [
     {
       "decision": "IL-0961",
-      "team": "Team V",
+      "team": "Investment Services",
       "unit": "Bellmont Center",
       "function": "Customer service",
       "intervention": "Work-schedule redesign",
@@ -68,7 +68,7 @@
       "start_date": "2024-10-07",
       "kind": "positive",
       "story": "Shifts reworked with the team; Q02 and absenteeism both improve far more than at similar teams over four after quarters.",
-      "question": "Did the work-schedule redesign on Team V reduce absenteeism?",
+      "question": "Did the work-schedule redesign on Investment Services reduce absenteeism?",
       "expected_verdict": "Meaningful improvement",
       "expected_state": "verdict",
       "expected_direction": "positive",
@@ -110,7 +110,7 @@
     },
     {
       "decision": "IL-0984",
-      "team": "Team D",
+      "team": "Card Fraud Detection",
       "unit": "Ashford Center",
       "function": "Card disputes and fraud",
       "intervention": "Workload rebalancing",
@@ -119,7 +119,7 @@
       "start_date": "2025-04-14",
       "kind": "negative",
       "story": "Disputes work reassigned; Q03 falls and voluntary turnover rises against similar teams.",
-      "question": "Did workload rebalancing on Team D work?",
+      "question": "Did workload rebalancing on Card Fraud Detection work?",
       "expected_verdict": "Decline",
       "expected_state": "verdict",
       "expected_direction": "negative",
@@ -170,7 +170,7 @@
     },
     {
       "decision": "IL-1008",
-      "team": "Team S",
+      "team": "Consumer Lending",
       "unit": "Bellmont Center",
       "function": "Customer service",
       "intervention": "Coaching",
@@ -179,7 +179,7 @@
       "start_date": "2025-07-07",
       "kind": "mixed",
       "story": "Monthly development conversations; Q06 improves while customer satisfaction declines.",
-      "question": "Did coaching help Team S?",
+      "question": "Did coaching help Consumer Lending?",
       "expected_verdict": "Mixed result",
       "expected_state": "verdict",
       "expected_direction": "mixed",
@@ -221,7 +221,7 @@
     },
     {
       "decision": "IL-1011",
-      "team": "Team W",
+      "team": "Overdraft Services",
       "unit": "Bellmont Center",
       "function": "Customer service",
       "intervention": "Work-schedule redesign",
@@ -230,7 +230,7 @@
       "start_date": "2025-10-06",
       "kind": "unreliable",
       "story": "Logged 77 days after it started, so its dates are unreliable.",
-      "question": "Did the work-schedule redesign on Team W lower absenteeism?",
+      "question": "Did the work-schedule redesign on Overdraft Services lower absenteeism?",
       "expected_verdict": "Descriptive only: dates unreliable",
       "expected_state": "unreliable",
       "expected_direction": "no verdict",
@@ -272,7 +272,7 @@
     },
     {
       "decision": "IL-1016",
-      "team": "Team CC",
+      "team": "Retirement Accounts",
       "unit": "Carrow Center",
       "function": "Customer service",
       "intervention": "Other: No-meeting Wednesdays",
@@ -281,7 +281,7 @@
       "start_date": "2025-04-07",
       "kind": "no effect",
       "story": "A meeting-free day each week; Q03 and productivity move no more than at similar teams over four after quarters.",
-      "question": "Did no-meeting Wednesdays raise productivity on Team CC?",
+      "question": "Did no-meeting Wednesdays raise productivity on Retirement Accounts?",
       "expected_verdict": "No meaningful change",
       "expected_state": "verdict",
       "expected_direction": "no clear impact",
@@ -323,7 +323,7 @@
     },
     {
       "decision": "IL-1042",
-      "team": "Team C",
+      "team": "Mortgage Servicing",
       "unit": "Ashford Center",
       "function": "Customer service",
       "intervention": "Weekly one-on-ones",
@@ -332,7 +332,7 @@
       "start_date": "2026-01-08",
       "kind": "positive",
       "story": "Weekly one-on-ones aimed at Q05 and turnover; both improve far more than at similar teams.",
-      "question": "Did adding weekly one-on-ones reduce turnover on Team C?",
+      "question": "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?",
       "expected_verdict": "Meaningful improvement",
       "expected_state": "verdict",
       "expected_direction": "positive",
@@ -386,7 +386,7 @@
     },
     {
       "decision": "IL-1043",
-      "team": "Team F",
+      "team": "Credit Card Services",
       "unit": "Ashford Center",
       "function": "Customer service",
       "intervention": "Recognition routine",
@@ -395,7 +395,7 @@
       "start_date": "2026-01-08",
       "kind": "no effect",
       "story": "Recognition routine aimed at Q04 and productivity; no change beyond normal variation.",
-      "question": "Is the recognition routine on Team F working?",
+      "question": "Is the recognition routine on Credit Card Services working?",
       "expected_verdict": "No meaningful change",
       "expected_state": "verdict",
       "expected_direction": "no clear impact",
@@ -437,7 +437,7 @@
     },
     {
       "decision": "IL-1044",
-      "team": "Team H",
+      "team": "Small Business Banking",
       "unit": "Ashford Center",
       "function": "Customer service",
       "intervention": "Work-schedule redesign",
@@ -446,7 +446,7 @@
       "start_date": "2026-01-08",
       "kind": "confounded",
       "story": "Schedule redesign during the company-wide scheduling change; before/after alone would credit it, but similar teams moved the same.",
-      "question": "Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?",
+      "question": "Absenteeism fell on Small Business Banking after the work-schedule redesign. Did the redesign do that?",
       "expected_verdict": "No meaningful change",
       "expected_state": "verdict",
       "expected_direction": "no clear impact",
@@ -488,7 +488,7 @@
     },
     {
       "decision": "IL-1045",
-      "team": "Team P",
+      "team": "Premier Client Services",
       "unit": "Bellmont Center",
       "function": "Customer service",
       "intervention": "Recognition routine",
@@ -497,7 +497,7 @@
       "start_date": "2026-01-08",
       "kind": "positive",
       "story": "Overlaps with coaching aimed at productivity; both effective, so the verdicts cannot be separated.",
-      "question": "Did the recognition routine on Team P improve productivity?",
+      "question": "Did the recognition routine on Premier Client Services improve productivity?",
       "expected_verdict": "Meaningful improvement",
       "expected_state": "verdict",
       "expected_direction": "positive",
@@ -539,7 +539,7 @@
     },
     {
       "decision": "IL-1046",
-      "team": "Team P",
+      "team": "Premier Client Services",
       "unit": "Bellmont Center",
       "function": "Customer service",
       "intervention": "Coaching",
@@ -548,7 +548,7 @@
       "start_date": "2026-01-12",
       "kind": "positive",
       "story": "Coaching overlapping the recognition routine, both aimed at productivity.",
-      "question": "Did coaching on Team P make a difference?",
+      "question": "Did coaching on Premier Client Services make a difference?",
       "expected_verdict": "Meaningful improvement",
       "expected_state": "verdict",
       "expected_direction": "positive",
@@ -590,7 +590,7 @@
     },
     {
       "decision": "IL-1047",
-      "team": "Team Y",
+      "team": "Dispute Resolution",
       "unit": "Bellmont Center",
       "function": "Card disputes and fraud",
       "intervention": "Recognition routine",
@@ -599,7 +599,7 @@
       "start_date": "2026-01-14",
       "kind": "tier 2",
       "story": "Effective recognition routine on a disputes team with fewer than 5 qualifying similar teams.",
-      "question": "Is the recognition routine on Team Y working?",
+      "question": "Is the recognition routine on Dispute Resolution working?",
       "expected_verdict": "Meaningful improvement",
       "expected_state": "verdict",
       "expected_direction": "positive",
@@ -641,7 +641,7 @@
     },
     {
       "decision": "IL-1048",
-      "team": "Team L",
+      "team": "Wealth Advisory",
       "unit": "Ashford Center",
       "function": "Customer service",
       "intervention": "Work-schedule redesign",
@@ -650,7 +650,7 @@
       "start_date": "2026-01-19",
       "kind": "privacy",
       "story": "Five-member team whose baseline surveys fell below the privacy minimum.",
-      "question": "Did the schedule redesign on Team L reduce absenteeism?",
+      "question": "Did the schedule redesign on Wealth Advisory reduce absenteeism?",
       "expected_verdict": "Not reportable",
       "expected_state": "not-reportable",
       "expected_direction": "no verdict",
@@ -686,7 +686,7 @@
     },
     {
       "decision": "IL-1049",
-      "team": "Team R",
+      "team": "Account Opening",
       "unit": "Bellmont Center",
       "function": "Customer service",
       "intervention": "Workload rebalancing",
@@ -695,7 +695,7 @@
       "start_date": "2026-02-09",
       "kind": "not carried out",
       "story": "Workload rebalancing mostly Not done.",
-      "question": "Did workload rebalancing on Team R reduce turnover?",
+      "question": "Did workload rebalancing on Account Opening reduce turnover?",
       "expected_verdict": "Not carried out",
       "expected_state": "not-carried-out",
       "expected_direction": "no verdict",
@@ -737,7 +737,7 @@
     },
     {
       "decision": "IL-1050",
-      "team": "Team G",
+      "team": "Deposit Account Services",
       "unit": "Ashford Center",
       "function": "Customer service",
       "intervention": "Recognition routine",
@@ -746,7 +746,7 @@
       "start_date": "2026-02-16",
       "kind": "completion unknown",
       "story": "Check-ins stopped being recorded in July 2026.",
-      "question": "Did the recognition routine on Team G raise productivity?",
+      "question": "Did the recognition routine on Deposit Account Services raise productivity?",
       "expected_verdict": "Completion unknown",
       "expected_state": "completion-unknown",
       "expected_direction": "no verdict",
@@ -788,7 +788,7 @@
     },
     {
       "decision": "IL-1051",
-      "team": "Team K",
+      "team": "Identity Theft Response",
       "unit": "Ashford Center",
       "function": "Card disputes and fraud",
       "intervention": "Weekly one-on-ones",
@@ -797,7 +797,7 @@
       "start_date": "2026-02-02",
       "kind": "privacy",
       "story": "Fewer than 4 members: below the privacy minimum everywhere.",
-      "question": "How is Team K doing since its weekly one-on-ones started?",
+      "question": "How is Identity Theft Response doing since its weekly one-on-ones started?",
       "expected_verdict": "Not reportable",
       "expected_state": "not-reportable",
       "expected_direction": "no verdict",
@@ -833,7 +833,7 @@
     },
     {
       "decision": "IL-1055",
-      "team": "Team B",
+      "team": "Auto Loan Servicing",
       "unit": "Ashford Center",
       "function": "Customer service",
       "intervention": "Coaching",
@@ -842,7 +842,7 @@
       "start_date": "2026-03-02",
       "kind": "stopped",
       "story": "The team stopped coaching in June 2026.",
-      "question": "What happened with coaching on Team B?",
+      "question": "What happened with coaching on Auto Loan Servicing?",
       "expected_verdict": "Stopped",
       "expected_state": "stopped",
       "expected_direction": "no verdict",
@@ -878,7 +878,7 @@
     },
     {
       "decision": "IL-1060",
-      "team": "Team QQ",
+      "team": "Digital Wallet Support",
       "unit": "Dunmore Center",
       "function": "Customer service",
       "intervention": "Other: Flexible hours pilot",
@@ -887,7 +887,7 @@
       "start_date": "2026-01-05",
       "kind": "confounded",
       "story": "Flexible hours started the same week as the company-wide scheduling change; similar teams improved just as much.",
-      "question": "Did the flexible hours pilot reduce absenteeism on Team QQ?",
+      "question": "Did the flexible hours pilot reduce absenteeism on Digital Wallet Support?",
       "expected_verdict": "No meaningful change",
       "expected_state": "verdict",
       "expected_direction": "no clear impact",
@@ -929,7 +929,7 @@
     },
     {
       "decision": "IL-1068",
-      "team": "Team E",
+      "team": "Online Banking Support",
       "unit": "Ashford Center",
       "function": "Customer service",
       "intervention": "Other: Peer buddy program",
@@ -938,7 +938,7 @@
       "start_date": "2026-07-13",
       "kind": "too early",
       "story": "Started in July 2026: one after quarter so far.",
-      "question": "How is the peer buddy program on Team E going?",
+      "question": "How is the peer buddy program on Online Banking Support going?",
       "expected_verdict": "Below the evidence minimum",
       "expected_state": "descriptive",
       "expected_direction": "too early to tell",
@@ -980,7 +980,7 @@
     },
     {
       "decision": "IL-1077",
-      "team": "Team M",
+      "team": "Home Equity Lending",
       "unit": "Ashford Center",
       "function": "Customer service",
       "intervention": "Coaching",
@@ -989,7 +989,7 @@
       "start_date": "2026-09-03",
       "kind": "too early",
       "story": "Coaching from September 3, 2026; below the evidence minimum until two after quarters arrive.",
-      "question": "Has coaching on Team M made a difference yet?",
+      "question": "Has coaching on Home Equity Lending made a difference yet?",
       "expected_verdict": "Below the evidence minimum",
       "expected_state": "descriptive",
       "expected_direction": "too early to tell",
@@ -1027,8 +1027,8 @@
   "after_two_quarters": [
     {
       "decision": "IL-1077",
-      "team": "Team M",
-      "question": "Has coaching on Team M made a difference yet?",
+      "team": "Home Equity Lending",
+      "question": "Has coaching on Home Equity Lending made a difference yet?",
       "expected_verdict": "Meaningful improvement",
       "expected_tier": 3,
       "expected_confidence": "Moderate",
@@ -1054,115 +1054,115 @@
       "planted": [
         {
           "decision": "IL-0961",
-          "team": "Team V",
+          "team": "Investment Services",
           "result": "Meaningful improvement, Tier 3, High",
           "next_step": "Expand to similar teams, or continue"
         },
         {
           "decision": "IL-0984",
-          "team": "Team D",
+          "team": "Card Fraud Detection",
           "result": "Decline, Tier 3, Moderate",
           "next_step": "Adjust or discontinue, and discuss with the team"
         },
         {
           "decision": "IL-1008",
-          "team": "Team S",
+          "team": "Consumer Lending",
           "result": "Mixed result, Tier 3, Moderate",
           "next_step": "Adjust how it is done, and discuss with the team"
         },
         {
           "decision": "IL-1011",
-          "team": "Team W",
+          "team": "Overdraft Services",
           "result": "Descriptive only: dates unreliable",
           "next_step": "No verdict possible; discuss in team reviews"
         },
         {
           "decision": "IL-1016",
-          "team": "Team CC",
+          "team": "Retirement Accounts",
           "result": "No meaningful change, Tier 3, High",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1042",
-          "team": "Team C",
+          "team": "Mortgage Servicing",
           "result": "Meaningful improvement, Tier 3, High",
           "next_step": "Expand to similar teams, or continue"
         },
         {
           "decision": "IL-1043",
-          "team": "Team F",
+          "team": "Credit Card Services",
           "result": "No meaningful change, Tier 3, High",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1044",
-          "team": "Team H",
+          "team": "Small Business Banking",
           "result": "No meaningful change, Tier 3, High",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1045",
-          "team": "Team P",
+          "team": "Premier Client Services",
           "result": "Meaningful improvement, Tier 3, Moderate",
           "next_step": "Continue and re-check at the next team review"
         },
         {
           "decision": "IL-1046",
-          "team": "Team P",
+          "team": "Premier Client Services",
           "result": "Meaningful improvement, Tier 3, Moderate",
           "next_step": "Continue and re-check at the next team review"
         },
         {
           "decision": "IL-1047",
-          "team": "Team Y",
+          "team": "Dispute Resolution",
           "result": "Meaningful improvement, Tier 2, Moderate",
           "next_step": "Continue and re-check at the next team review"
         },
         {
           "decision": "IL-1048",
-          "team": "Team L",
+          "team": "Wealth Advisory",
           "result": "Not reportable",
           "next_step": "No verdict possible; discuss in team reviews"
         },
         {
           "decision": "IL-1049",
-          "team": "Team R",
+          "team": "Account Opening",
           "result": "Not carried out",
           "next_step": "Adjust: complete or re-plan before assessing"
         },
         {
           "decision": "IL-1050",
-          "team": "Team G",
+          "team": "Deposit Account Services",
           "result": "Completion unknown",
           "next_step": "Record the missing check-in"
         },
         {
           "decision": "IL-1051",
-          "team": "Team K",
+          "team": "Identity Theft Response",
           "result": "Not reportable",
           "next_step": "No verdict possible; discuss in team reviews"
         },
         {
           "decision": "IL-1055",
-          "team": "Team B",
+          "team": "Auto Loan Servicing",
           "result": "Stopped",
           "next_step": "Discontinue, as the team chose"
         },
         {
           "decision": "IL-1060",
-          "team": "Team QQ",
+          "team": "Digital Wallet Support",
           "result": "No meaningful change, Tier 3, High",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1068",
-          "team": "Team E",
+          "team": "Online Banking Support",
           "result": "Meaningful improvement, Tier 2, Low",
           "next_step": "Continue and re-check at the next team review"
         },
         {
           "decision": "IL-1077",
-          "team": "Team M",
+          "team": "Home Equity Lending",
           "result": "Below the evidence minimum",
           "next_step": "Continue until a verdict is possible"
         }
@@ -1185,115 +1185,115 @@
       "planted": [
         {
           "decision": "IL-0961",
-          "team": "Team V",
+          "team": "Investment Services",
           "result": "Meaningful improvement, Tier 3, High",
           "next_step": "Expand to similar teams, or continue"
         },
         {
           "decision": "IL-0984",
-          "team": "Team D",
+          "team": "Card Fraud Detection",
           "result": "Decline, Tier 3, Moderate",
           "next_step": "Adjust or discontinue, and discuss with the team"
         },
         {
           "decision": "IL-1008",
-          "team": "Team S",
+          "team": "Consumer Lending",
           "result": "Mixed result, Tier 3, Moderate",
           "next_step": "Adjust how it is done, and discuss with the team"
         },
         {
           "decision": "IL-1011",
-          "team": "Team W",
+          "team": "Overdraft Services",
           "result": "Descriptive only: dates unreliable",
           "next_step": "No verdict possible; discuss in team reviews"
         },
         {
           "decision": "IL-1016",
-          "team": "Team CC",
+          "team": "Retirement Accounts",
           "result": "No meaningful change, Tier 3, High",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1042",
-          "team": "Team C",
+          "team": "Mortgage Servicing",
           "result": "Meaningful improvement, Tier 3, High",
           "next_step": "Expand to similar teams, or continue"
         },
         {
           "decision": "IL-1043",
-          "team": "Team F",
+          "team": "Credit Card Services",
           "result": "No meaningful change, Tier 3, High",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1044",
-          "team": "Team H",
+          "team": "Small Business Banking",
           "result": "No meaningful change, Tier 3, High",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1045",
-          "team": "Team P",
+          "team": "Premier Client Services",
           "result": "Meaningful improvement, Tier 3, Moderate",
           "next_step": "Continue and re-check at the next team review"
         },
         {
           "decision": "IL-1046",
-          "team": "Team P",
+          "team": "Premier Client Services",
           "result": "Meaningful improvement, Tier 3, Moderate",
           "next_step": "Continue and re-check at the next team review"
         },
         {
           "decision": "IL-1047",
-          "team": "Team Y",
+          "team": "Dispute Resolution",
           "result": "Meaningful improvement, Tier 2, Moderate",
           "next_step": "Continue and re-check at the next team review"
         },
         {
           "decision": "IL-1048",
-          "team": "Team L",
+          "team": "Wealth Advisory",
           "result": "Not reportable",
           "next_step": "No verdict possible; discuss in team reviews"
         },
         {
           "decision": "IL-1049",
-          "team": "Team R",
+          "team": "Account Opening",
           "result": "Not carried out",
           "next_step": "Adjust: complete or re-plan before assessing"
         },
         {
           "decision": "IL-1050",
-          "team": "Team G",
+          "team": "Deposit Account Services",
           "result": "Completion unknown",
           "next_step": "Record the missing check-in"
         },
         {
           "decision": "IL-1051",
-          "team": "Team K",
+          "team": "Identity Theft Response",
           "result": "Not reportable",
           "next_step": "No verdict possible; discuss in team reviews"
         },
         {
           "decision": "IL-1055",
-          "team": "Team B",
+          "team": "Auto Loan Servicing",
           "result": "Stopped",
           "next_step": "Discontinue, as the team chose"
         },
         {
           "decision": "IL-1060",
-          "team": "Team QQ",
+          "team": "Digital Wallet Support",
           "result": "No meaningful change, Tier 3, High",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1068",
-          "team": "Team E",
+          "team": "Online Banking Support",
           "result": "No meaningful change, Tier 2, Low",
           "next_step": "Continue and re-check at the next team review"
         },
         {
           "decision": "IL-1077",
-          "team": "Team M",
+          "team": "Home Equity Lending",
           "result": "Meaningful improvement, Tier 3, Moderate",
           "next_step": "Expand to similar teams, or continue"
         }
@@ -1316,115 +1316,115 @@
       "planted": [
         {
           "decision": "IL-0961",
-          "team": "Team V",
+          "team": "Investment Services",
           "result": "Meaningful improvement, Tier 3, High",
           "next_step": "Expand to similar teams, or continue"
         },
         {
           "decision": "IL-0984",
-          "team": "Team D",
+          "team": "Card Fraud Detection",
           "result": "Decline, Tier 3, Moderate",
           "next_step": "Adjust or discontinue, and discuss with the team"
         },
         {
           "decision": "IL-1008",
-          "team": "Team S",
+          "team": "Consumer Lending",
           "result": "Mixed result, Tier 3, Moderate",
           "next_step": "Adjust how it is done, and discuss with the team"
         },
         {
           "decision": "IL-1011",
-          "team": "Team W",
+          "team": "Overdraft Services",
           "result": "Descriptive only: dates unreliable",
           "next_step": "No verdict possible; discuss in team reviews"
         },
         {
           "decision": "IL-1016",
-          "team": "Team CC",
+          "team": "Retirement Accounts",
           "result": "No meaningful change, Tier 3, High",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1042",
-          "team": "Team C",
+          "team": "Mortgage Servicing",
           "result": "Meaningful improvement, Tier 3, High",
           "next_step": "Expand to similar teams, or continue"
         },
         {
           "decision": "IL-1043",
-          "team": "Team F",
+          "team": "Credit Card Services",
           "result": "No meaningful change, Tier 3, High",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1044",
-          "team": "Team H",
+          "team": "Small Business Banking",
           "result": "No meaningful change, Tier 3, High",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1045",
-          "team": "Team P",
+          "team": "Premier Client Services",
           "result": "Meaningful improvement, Tier 3, Moderate",
           "next_step": "Continue and re-check at the next team review"
         },
         {
           "decision": "IL-1046",
-          "team": "Team P",
+          "team": "Premier Client Services",
           "result": "Meaningful improvement, Tier 3, Moderate",
           "next_step": "Continue and re-check at the next team review"
         },
         {
           "decision": "IL-1047",
-          "team": "Team Y",
+          "team": "Dispute Resolution",
           "result": "Meaningful improvement, Tier 2, Moderate",
           "next_step": "Continue and re-check at the next team review"
         },
         {
           "decision": "IL-1048",
-          "team": "Team L",
+          "team": "Wealth Advisory",
           "result": "Not reportable",
           "next_step": "No verdict possible; discuss in team reviews"
         },
         {
           "decision": "IL-1049",
-          "team": "Team R",
+          "team": "Account Opening",
           "result": "Not carried out",
           "next_step": "Adjust: complete or re-plan before assessing"
         },
         {
           "decision": "IL-1050",
-          "team": "Team G",
+          "team": "Deposit Account Services",
           "result": "Completion unknown",
           "next_step": "Record the missing check-in"
         },
         {
           "decision": "IL-1051",
-          "team": "Team K",
+          "team": "Identity Theft Response",
           "result": "Not reportable",
           "next_step": "No verdict possible; discuss in team reviews"
         },
         {
           "decision": "IL-1055",
-          "team": "Team B",
+          "team": "Auto Loan Servicing",
           "result": "Stopped",
           "next_step": "Discontinue, as the team chose"
         },
         {
           "decision": "IL-1060",
-          "team": "Team QQ",
+          "team": "Digital Wallet Support",
           "result": "No meaningful change, Tier 3, High",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1068",
-          "team": "Team E",
+          "team": "Online Banking Support",
           "result": "No meaningful change, Tier 2, Moderate",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1077",
-          "team": "Team M",
+          "team": "Home Equity Lending",
           "result": "Meaningful improvement, Tier 3, Moderate",
           "next_step": "Expand to similar teams, or continue"
         }
@@ -1447,115 +1447,115 @@
       "planted": [
         {
           "decision": "IL-0961",
-          "team": "Team V",
+          "team": "Investment Services",
           "result": "Meaningful improvement, Tier 3, High",
           "next_step": "Expand to similar teams, or continue"
         },
         {
           "decision": "IL-0984",
-          "team": "Team D",
+          "team": "Card Fraud Detection",
           "result": "Decline, Tier 3, Moderate",
           "next_step": "Adjust or discontinue, and discuss with the team"
         },
         {
           "decision": "IL-1008",
-          "team": "Team S",
+          "team": "Consumer Lending",
           "result": "Mixed result, Tier 3, Moderate",
           "next_step": "Adjust how it is done, and discuss with the team"
         },
         {
           "decision": "IL-1011",
-          "team": "Team W",
+          "team": "Overdraft Services",
           "result": "Descriptive only: dates unreliable",
           "next_step": "No verdict possible; discuss in team reviews"
         },
         {
           "decision": "IL-1016",
-          "team": "Team CC",
+          "team": "Retirement Accounts",
           "result": "No meaningful change, Tier 3, High",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1042",
-          "team": "Team C",
+          "team": "Mortgage Servicing",
           "result": "Meaningful improvement, Tier 3, High",
           "next_step": "Expand to similar teams, or continue"
         },
         {
           "decision": "IL-1043",
-          "team": "Team F",
+          "team": "Credit Card Services",
           "result": "No meaningful change, Tier 3, High",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1044",
-          "team": "Team H",
+          "team": "Small Business Banking",
           "result": "No meaningful change, Tier 3, High",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1045",
-          "team": "Team P",
+          "team": "Premier Client Services",
           "result": "Meaningful improvement, Tier 3, Moderate",
           "next_step": "Continue and re-check at the next team review"
         },
         {
           "decision": "IL-1046",
-          "team": "Team P",
+          "team": "Premier Client Services",
           "result": "Meaningful improvement, Tier 3, Moderate",
           "next_step": "Continue and re-check at the next team review"
         },
         {
           "decision": "IL-1047",
-          "team": "Team Y",
+          "team": "Dispute Resolution",
           "result": "Meaningful improvement, Tier 2, Moderate",
           "next_step": "Continue and re-check at the next team review"
         },
         {
           "decision": "IL-1048",
-          "team": "Team L",
+          "team": "Wealth Advisory",
           "result": "Not reportable",
           "next_step": "No verdict possible; discuss in team reviews"
         },
         {
           "decision": "IL-1049",
-          "team": "Team R",
+          "team": "Account Opening",
           "result": "Not carried out",
           "next_step": "Adjust: complete or re-plan before assessing"
         },
         {
           "decision": "IL-1050",
-          "team": "Team G",
+          "team": "Deposit Account Services",
           "result": "Completion unknown",
           "next_step": "Record the missing check-in"
         },
         {
           "decision": "IL-1051",
-          "team": "Team K",
+          "team": "Identity Theft Response",
           "result": "Not reportable",
           "next_step": "No verdict possible; discuss in team reviews"
         },
         {
           "decision": "IL-1055",
-          "team": "Team B",
+          "team": "Auto Loan Servicing",
           "result": "Stopped",
           "next_step": "Discontinue, as the team chose"
         },
         {
           "decision": "IL-1060",
-          "team": "Team QQ",
+          "team": "Digital Wallet Support",
           "result": "No meaningful change, Tier 3, High",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1068",
-          "team": "Team E",
+          "team": "Online Banking Support",
           "result": "No meaningful change, Tier 2, Moderate",
           "next_step": "Adjust how it is done, or discontinue"
         },
         {
           "decision": "IL-1077",
-          "team": "Team M",
+          "team": "Home Equity Lending",
           "result": "Meaningful improvement, Tier 3, High",
           "next_step": "Expand to similar teams, or continue"
         }

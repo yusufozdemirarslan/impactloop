@@ -105,8 +105,8 @@ describe('the fixed prefix', () => {
     expect(hrbp.messages[1].role).toBe('user')
     expect(manager.messages.filter((m) => m.role === 'user').at(-1)).toEqual({ role: 'user', content: 'What does Tier 2 mean?' })
     expect(dataOf(hrbp)).toMatchObject({ role: 'HR business partner' })
-    expect(dataOf(manager)).toMatchObject({ role: 'People manager', scope: 'Teams C and G' })
-    expect(FIXED_PROMPT).not.toMatch(/People manager|Teams C and G|verdicts_paused: true/)
+    expect(dataOf(manager)).toMatchObject({ role: 'People manager', scope: 'Mortgage Servicing and Deposit Account Services' })
+    expect(FIXED_PROMPT).not.toMatch(/People manager|Mortgage Servicing and Deposit Account Services|verdicts_paused: true/)
   })
 
   it('sends one tool list on every round, and forces final_answer on the last', async () => {
@@ -212,7 +212,7 @@ describe('the scope summary', () => {
     expect(afterCard.json.fromCache).toBe(false)
     expect(afterCard.calls.filter(isAgent).length).toBeGreaterThan(0)
     expect(names(afterCard.calls)).toContain('Standing hour')
-    // Both removed the same day, so the tests after this one see Team G as it was.
+    // Both removed the same day, so the tests after this one see Deposit Account Services as it was.
     for (const id of [logged.json.created[0].id, confirmed.json.created[0].id]) expect((await c.manager.post('/api/interventions/remove', { ids: [id] })).status).toBe(200)
   })
 
@@ -241,12 +241,12 @@ describe('the scope summary', () => {
 
   it('honours the reviewer modes in the summary and the focus facts, and goes back when they end', async () => {
     const modes = async (body: Record<string, boolean>) => expect((await c.reviewer.patch('/api/reviewer-modes', body)).status).toBe(200)
-    const open = dataOf(agentCall((await ask(c.manager, 'How did Team C do overall?')).calls))
+    const open = dataOf(agentCall((await ask(c.manager, 'How did Mortgage Servicing do overall?')).calls))
     expect(open.reviewer_modes).toEqual({ verdicts_paused: false, limited_to_descriptions: false })
     expect(open.interventions.some((i: { result: string }) => /Meaningful improvement/.test(i.result))).toBe(true)
     await modes({ limitToDescriptions: true })
     try {
-      const limited = (await ask(c.manager, 'How did Team C do overall, please?')).calls
+      const limited = (await ask(c.manager, 'How did Mortgage Servicing do overall, please?')).calls
       const text = limited.find(isAgent)!.messages[1].content!
       expect(text).toContain('Descriptive only: reviewers limited answers to descriptions')
       expect(text).not.toMatch(/Meaningful improvement/)
@@ -257,14 +257,14 @@ describe('the scope summary', () => {
     }
     await modes({ pauseVerdicts: true })
     try {
-      const paused = dataOf(agentCall((await ask(c.manager, 'And how did Team C do now?')).calls))
+      const paused = dataOf(agentCall((await ask(c.manager, 'And how did Mortgage Servicing do now?')).calls))
       expect(paused.interventions.some((i: { result: string }) => i.result === 'Verdicts paused by reviewers')).toBe(true)
       expect(JSON.stringify(paused)).not.toMatch(/Meaningful improvement/)
       expect(paused.focus_facts[0].label).toBeNull()
     } finally {
       await modes({ pauseVerdicts: false })
     }
-    const again = dataOf(agentCall((await ask(c.manager, 'One more time, how did Team C do?')).calls))
+    const again = dataOf(agentCall((await ask(c.manager, 'One more time, how did Mortgage Servicing do?')).calls))
     expect(again.interventions.some((i: { result: string }) => /Meaningful improvement/.test(i.result))).toBe(true)
   })
 })
@@ -301,10 +301,10 @@ describe('focus facts', () => {
     script = scripted({
       answer: (req) => {
         const g = dataOf(req).focus_facts.find((x: { team_id: string }) => x.team_id === 'G')
-        return { answer_type: 'verdict', restatement: 'You asked about Team G.', explanation: `The result is ${g.result}. Next step: ${g.next_step}.` }
+        return { answer_type: 'verdict', restatement: 'You asked about Deposit Account Services.', explanation: `The result is ${g.result}. Next step: ${g.next_step}.` }
       },
     })
-    const { json, calls } = await ask(c.manager, "Did Team G's interventions coincide with a change?", first.json.conversationId)
+    const { json, calls } = await ask(c.manager, "Did Deposit Account Services's interventions coincide with a change?", first.json.conversationId)
     // The last turn's entry still goes as context; only the cards and what the check allows are the question's own.
     expect(dataOf(agentCall(calls)).focus_facts.map((f: { intervention_id: string }) => f.intervention_id)).toContain('IL-1042')
     expect(json.verdicts.length).toBeGreaterThan(0)
@@ -312,9 +312,9 @@ describe('focus facts', () => {
   })
 
   it('sends nothing for an entry or team outside the scope, and leaves the check to refuse it', async () => {
-    const out = dataOf(agentCall((await ask(c.manager, 'What happened on IL-1060 and Team QQ?')).calls))
+    const out = dataOf(agentCall((await ask(c.manager, 'What happened on IL-1060 and Digital Wallet Support?')).calls))
     expect(out.focus_facts).toEqual([])
-    expect(JSON.stringify(out)).not.toMatch(/IL-1060|Team QQ/)
+    expect(JSON.stringify(out)).not.toMatch(/IL-1060|Digital Wallet Support/)
   })
 
   it('uses the focus ids only for a verdict or a completion answer', async () => {
@@ -369,35 +369,35 @@ describe('the answer check on what was sent', () => {
   })
 
   it('still withholds a scripted answer that names a team outside the scope', async () => {
-    script = scripted({ answer: { explanation: 'Team QQ went up.' } })
+    script = scripted({ answer: { explanation: 'Digital Wallet Support went up.' } })
     const { json } = await ask(c.manager, 'How is my team doing?')
     expect(json.checkStatus).toBe('withheld')
     expect(json.explanation).toBeNull()
-    expect(await storedNotes(json.id)).toContain("Mentions Team QQ, which is outside this answer's scope.")
+    expect(await storedNotes(json.id)).toContain("Mentions Digital Wallet Support, which is outside this answer's scope.")
   })
 
   it('lets a general answer name one of the asker’s own teams from the scope list, unlike a verdict', async () => {
-    script = scripted({ answer: { explanation: 'Team G is one of your teams.' } })
+    script = scripted({ answer: { explanation: 'Deposit Account Services is one of your teams.' } })
     expect((await ask(c.manager, 'Which of my teams can you see?')).json.checkStatus).toBe('passed')
   })
 
   it('reviews an answer that states a team or a figure read from the data message, against what was sent', async () => {
-    script = scripted({ answer: { explanation: 'Team G is one of your teams.' } })
-    let { calls } = await ask(c.manager, 'Tell me about Team G please')
+    script = scripted({ answer: { explanation: 'Deposit Account Services is one of your teams.' } })
+    let { calls } = await ask(c.manager, 'Tell me about Deposit Account Services please')
     const review = calls.find(isReview)!
     expect(review).toBeDefined()
     expect(review.messages[1].content).toContain('"focus_item"')
     script = scripted({ answer: { explanation: 'ImpactLoop tracks interventions.' } })
     ;({ calls } = await ask(c.manager, 'Hello there'))
     expect(calls.some(isReview)).toBe(false)
-    script = scripted({ answer: { answer_type: 'decline', explanation: 'Team G is yours.', decline_reason: 'No.', alternative: 'Ask about Team G.' } })
+    script = scripted({ answer: { answer_type: 'decline', explanation: 'Deposit Account Services is yours.', decline_reason: 'No.', alternative: 'Ask about Deposit Account Services.' } })
     ;({ calls } = await ask(c.manager, 'Rank my teams please'))
     expect(calls.some(isReview)).toBe(false)
   })
 
   it('shows such an answer again only to a role that still sees the same teams', async () => {
-    script = scripted({ answer: { explanation: 'Team G is one of your teams.' } })
-    const named = (await ask(c.hrbp, 'Tell me about Team G now')).json.id
+    script = scripted({ answer: { explanation: 'Deposit Account Services is one of your teams.' } })
+    const named = (await ask(c.hrbp, 'Tell me about Deposit Account Services now')).json.id
     expect((await storedAnswer(named)).scopeTeams.length).toBeGreaterThan(1)
     script = scripted({ answer: { explanation: 'There are 2 kinds.' } })
     expect((await storedAnswer((await ask(c.hrbp, 'How many kinds are there?')).json.id)).scopeTeams.length).toBeGreaterThan(1)
@@ -418,7 +418,7 @@ describe('the answer check on what was sent', () => {
     const asked = await ask(c.hrbp, 'Which of my interventions show a meaningful improvement?')
     expect(asked.json.checkStatus).toBe('passed')
     expect(asked.json.explanation).toContain(outside)
-    // The same person as a manager of Teams C and G (D35): neither the reopened conversation nor the AI's context has it.
+    // The same person as a manager of Mortgage Servicing and Deposit Account Services (D35): neither the reopened conversation nor the AI's context has it.
     expect((await c.hrbp.post('/api/auth/role', { role: 'manager' })).status).toBe(200)
     try {
       expect((await c.hrbp.get(`/api/ask/history?conversationId=${asked.json.conversationId}`)).json).toMatchObject({ turns: [], hidden: 1 })
@@ -440,7 +440,7 @@ describe('the answer check on what was sent', () => {
         return { answer_type: 'trend', team_ids: ['C'], trend_metric: 'engagement', explanation: `Engagement on this team moved; ${far.intervention_id} was a ${far.result}.` }
       },
     })
-    const asked = await ask(c.hrbp, 'How has engagement moved on Team C this year?')
+    const asked = await ask(c.hrbp, 'How has engagement moved on Mortgage Servicing this year?')
     expect(asked.json).toMatchObject({ answerType: 'trend', checkStatus: 'passed', trend: { teamId: 'C' } })
     expect(asked.json.explanation).toContain(outside)
     expect((await c.hrbp.post('/api/auth/role', { role: 'manager' })).status).toBe(200)
@@ -460,8 +460,8 @@ describe('the answer check on what was sent', () => {
       return `${far.intervention_id} (${far.result})`
     }
     const turns = [
-      { question: 'Rank Team C against Team D', type: 'decline', field: 'decline', answer: (req: LlmRequest) => ({ answer_type: 'decline', explanation: '', decline_reason: 'Teams are never ranked.', alternative: `Ask about ${cite(req)} on its own.` }) },
-      { question: 'Which one on Team C?', type: 'clarify', field: 'clarifyingQuestion', answer: (req: LlmRequest) => ({ answer_type: 'clarify', explanation: '', clarifying_question: `Do you mean ${cite(req)}?` }) },
+      { question: 'Rank Mortgage Servicing against Card Fraud Detection', type: 'decline', field: 'decline', answer: (req: LlmRequest) => ({ answer_type: 'decline', explanation: '', decline_reason: 'Teams are never ranked.', alternative: `Ask about ${cite(req)} on its own.` }) },
+      { question: 'Which one on Mortgage Servicing?', type: 'clarify', field: 'clarifyingQuestion', answer: (req: LlmRequest) => ({ answer_type: 'clarify', explanation: '', clarifying_question: `Do you mean ${cite(req)}?` }) },
     ]
     for (const t of turns) {
       script = scripted({ answer: t.answer })
@@ -490,8 +490,8 @@ describe('the answer check on what was sent', () => {
     expect(await storedNotes(inText.json.id)).toContain(NOTE)
     expect(inText.json.checkStatus).toBe('rewritten')
     expect(await notesFor('What did that entry show overall?', { explanation: 'The result was Decline.', intervention_ids: ['IL-1042'] })).toContain(NOTE)
-    expect(await notesFor('What did Team C show overall?', { explanation: 'Team C showed Decline.' })).toContain(NOTE)
-    expect(await notesFor('And in Team C, by the ids?', { explanation: 'The result was Decline.', team_ids: ['C'] })).toContain(NOTE)
+    expect(await notesFor('What did Mortgage Servicing show overall?', { explanation: 'Mortgage Servicing showed Decline.' })).toContain(NOTE)
+    expect(await notesFor('And in Mortgage Servicing, by the ids?', { explanation: 'The result was Decline.', team_ids: ['C'] })).toContain(NOTE)
     // An IL id in the words holds any answer that states a result, not only a general one.
     expect(await notesFor('A trend for IL-1042?', { answer_type: 'trend', explanation: 'On IL-1042 the result was Decline.' })).toContain(NOTE)
     // What the analysis does give passes, and a decline states no result to hold it to.
@@ -501,9 +501,9 @@ describe('the answer check on what was sent', () => {
   })
 
   it('does not hold a trend to an intervention’s results when it names only the team', async () => {
-    // Team C's voluntary turnover line fell at IL-1042; a trend of the same team may still say it rose over a year.
-    script = scripted({ answer: { answer_type: 'trend', explanation: 'Team C voluntary turnover rose this year.', team_ids: ['C'], trend_metric: 'turnover' } })
-    expect((await ask(c.manager, 'How has Team C turnover moved?')).json.checkStatus).toBe('passed')
+    // Mortgage Servicing's voluntary turnover line fell at IL-1042; a trend of the same team may still say it rose over a year.
+    script = scripted({ answer: { answer_type: 'trend', explanation: 'Mortgage Servicing voluntary turnover rose this year.', team_ids: ['C'], trend_metric: 'turnover' } })
+    expect((await ask(c.manager, 'How has Mortgage Servicing turnover moved?')).json.checkStatus).toBe('passed')
   })
 
   it('leaves a definition alone that names labels but no team or entry', async () => {

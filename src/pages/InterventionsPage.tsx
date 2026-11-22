@@ -213,7 +213,7 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                   <X className="h-4 w-4 shrink-0" aria-hidden />
                 </button>
               )}
-              {searchable &&<SearchField label="Team" value={team} onChange={searchTeam} onBlur={search.flush} placeholder="For example, Team C" className="w-full lg:w-56" />}
+              {searchable &&<SearchField label="Team" value={team} onChange={searchTeam} onBlur={search.flush} placeholder="For example, Mortgage Servicing" className="w-full lg:w-56" />}
               {!paused && (
                 <Select
                   label="Result"
@@ -299,7 +299,8 @@ function InterventionsView({ rows }: { rows: ShownIntervention[] }) {
                         <tr key={iv.id} data-highlight={iv.id === marked || undefined} aria-current={iv.id === marked || undefined} className={cx('align-top', iv.id === marked && 'bg-brand-tint')}>
                           {/* The row's header (A11Y-05). On phones the table scrolls sideways under this pinned Team column. */}
                           <th scope="row" className={cx('sticky left-0 z-10 py-4 pr-3 text-left font-normal max-sm:shadow-edge-r', iv.id === marked ? 'border-l-3 border-l-brand bg-brand-tint pl-3' : 'bg-canvas pl-0')}>
-                            <span className="whitespace-nowrap font-semibold text-ink">{iv.teamName}</span>
+                            {/* A long team name wraps on phones and tablets, so the pinned column leaves the intervention its room (D201). */}
+                            <span className="font-semibold text-ink lg:whitespace-nowrap">{iv.teamName}</span>
                             {!oneUnit && <div className="whitespace-nowrap text-xs text-muted">{iv.unitName}</div>}
                           </th>
                           <td className="text-pretty px-3 py-4">

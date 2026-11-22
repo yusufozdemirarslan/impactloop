@@ -22,7 +22,7 @@ const redrawn = (locator: Locator) =>
   locator.evaluate((el) => (window as unknown as { watched: WeakMap<Element, unknown> }).watched.get(el) !== Object.entries(el).find(([key]) => key.startsWith('__reactProps$'))?.[1])
 
 test('typing a question leaves the answers above it as they were drawn', async ({ page }) => {
-  const question = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+  const question = 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?'
   const conversationId = await storeAnswer('jordan', question)
   await signIn(page, 'jordan')
   await page.goto(`/ask?c=${conversationId}`)
@@ -32,7 +32,7 @@ test('typing a question leaves the answers above it as they were drawn', async (
   const box = page.getByLabel('Your question')
   await watch(chip)
   await watch(box)
-  await box.pressSequentially('Is Team G on track')
+  await box.pressSequentially('Is Deposit Account Services on track')
   // The box is drawn again on every keystroke; the answer is not.
   expect(await redrawn(box)).toBe(true)
   expect(await redrawn(chip)).toBe(false)
@@ -72,11 +72,11 @@ test('the team search writes the address once typing pauses, and never after a l
     }
   })
   await page.clock.pauseAt(Date.now() + 5_000)
-  await search.pressSequentially('Team C')
+  await search.pressSequentially('Mortgage Servicing')
   await page.waitForTimeout(400)
   expect(await page.evaluate(() => (window as unknown as { writes: number }).writes)).toBe(0)
   await page.clock.runFor(300)
-  await expect(page).toHaveURL(/\/interventions\?team=Team(%20|\+)C$/)
+  await expect(page).toHaveURL(/\/interventions\?team=Mortgage(%20|\+)Servicing$/)
   expect(await page.evaluate(() => (window as unknown as { writes: number }).writes)).toBe(1)
   await page.clock.resume()
 
@@ -84,7 +84,7 @@ test('the team search writes the address once typing pauses, and never after a l
   // that was waiting never brings it back.
   await page.evaluate(() => {
     const box = document.querySelector<HTMLInputElement>('main input[type="search"]')!
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, 'Team G')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, 'Deposit Account Services')
     box.dispatchEvent(new Event('input', { bubbles: true }))
     document.querySelector<HTMLAnchorElement>('nav[aria-label="Main"] a[href="/interventions"]')!.click()
   })

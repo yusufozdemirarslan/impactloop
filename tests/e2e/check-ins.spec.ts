@@ -15,7 +15,7 @@ async function recordAndUndo(page: Page) {
   const group = main.getByRole('group', { name: /^Record the check-in due / }).first()
   const label = (await group.getAttribute('aria-label'))!
   // Each name carries its due date, since one intervention can have several check-ins due.
-  const [, due, typeLabel, team] = /^Record the check-in due (.+?) for (.+), (Team \w+)$/.exec(label)!
+  const [, due, typeLabel, team] = /^Record the check-in due (.+?) for (.+), ([^,]+)$/.exec(label)!
   // No answer is styled as the expected one.
   const styles = await group.getByRole('button').evaluateAll((buttons) => buttons.map((b) => b.className))
   expect(styles).toHaveLength(3)

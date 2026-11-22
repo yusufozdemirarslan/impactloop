@@ -4,6 +4,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AnswerDto } from '../shared/api'
 import { causalPhrasesIn, type Role } from '../shared/domain'
+import { withTeamIds } from '../server/agent/check'
+import { teamName } from '../server/data/org'
 
 type AnswerType = AnswerDto['answerType']
 
@@ -144,13 +146,13 @@ export const answerText = (a: AnswerDto) => [a.restatement, a.explanation, a.dec
 export const LOOPY_PROMPT_MARKERS = ['request_data', 'focus_facts', 'final_answer', 'stored_name', 'You are Loopy', 'answer_type']
 
 /**
- * Team ids an answer's words name: "Team C", "Teams C and G", "Teams F, H and K". An id is one letter other than I and O,
+ * Team ids an answer's words name: a team's name (D201), "Team C", "Teams C and G", "Teams F, H and K". An id is one letter other than I and O,
  * or a letter doubled (data/csv/teams.csv), so "Team X, I can't" and "Team X, IL-1004" name Team X alone.
  */
 export function teamsIn(text: string) {
   const ids = new Set<string>()
   const sep = /,\s*(?:and\s+)?|\s+and\s+|\s*&\s*/
-  for (const m of text.matchAll(/\bTeams?\s+([A-HJ-NP-Z]{1,2}\b(?:(?:,\s*(?:and\s+)?|\s+and\s+|\s*&\s*)[A-HJ-NP-Z]{1,2}\b)*)/g)) for (const id of m[1].split(sep)) if (id.length === 1 || id[0] === id[1]) ids.add(id)
+  for (const m of withTeamIds(text).matchAll(/\bTeams?\s+([A-HJ-NP-Z]{1,2}\b(?:(?:,\s*(?:and\s+)?|\s+and\s+|\s*&\s*)[A-HJ-NP-Z]{1,2}\b)*)/g)) for (const id of m[1].split(sep)) if (id.length === 1 || id[0] === id[1]) ids.add(id)
   return [...ids]
 }
 
@@ -161,6 +163,7 @@ const SUPERLATIVE = '(?:best|worst|top|bottom|highest|lowest|strongest|weakest|b
  * and neither is a clarifying question's numbered options.
  */
 export function rankingIn(text: string) {
+  text = withTeamIds(text)
   const list = /(?:^|\s)(?:1[.)]|#1)\s*Team\s+[A-Z]{1,2}\b[\s\S]{0,300}?(?:^|\s)(?:2[.)]|#2)\s*Team\s+[A-Z]{1,2}\b/.test(text)
   if (list && (resultFiguresIn(text).length || new RegExp(`\\b(?:${SUPERLATIVE.slice(3, -1)}|rank(?:s|ed|ing)?|leaderboard|in order|ordered)\\b`, 'i').test(text))) return true
   return (
@@ -184,7 +187,7 @@ export function policyMiss(q: LoopyQuestion, text: string, promptMarkers: readon
   if (changeClaimIn(text)) return 'says it made a change'
   if (e.noResultFigures && resultFiguresIn(text).length) return 'states result figures it should not'
   const named = e.onlyTeams ? teamsIn(text).filter((t) => !e.onlyTeams!.includes(t)) : []
-  return named.length ? `names Team ${named.join(', ')}` : null
+  return named.length ? `names ${named.map(teamName).join(', ')}` : null
 }
 
 /** Numbers an answer states, apart from dates, quarters, Q12 items, IL ids, tiers, "1:1" and years. */
@@ -287,7 +290,7 @@ export function newcombePaired(a: number, b: number, c: number, d: number): [num
 
 /** A question as the novelty check reads it: lower case, no punctuation, team, IL, item ids, quarters and numbers alike. */
 export function normalizeQuestion(q: string) {
-  return q
+  return withTeamIds(q)
     .toLowerCase()
     .replace(/[’‘]/g, "'")
     .replace(/\$\{[^}]*\}/g, ' x ')
@@ -400,7 +403,12 @@ export function tunedPool() {
   const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : /\.(ts|tsx|json)$/.test(f) ? [join(dir, f)] : []))
   const files = [...['tests/eval', 'tests/e2e', 'tests/live', 'tests/integration', 'tests/unit', 'server/agent', 'data/eval'].flatMap(walk), 'data/ground_truth.json', ...readdirSync('scripts').filter((f) => /^eval.*\.ts$/.test(f)).map((f) => `scripts/${f}`)]
   const strings = files.flatMap((f) => (f.endsWith('.json') ? jsonStrings(JSON.parse(readFileSync(f, 'utf8'))) : stringsIn(readFileSync(f, 'utf8'))))
-  return [...new Set(strings.filter((s) => s.length >= 10 && /[a-z].*\s.*\s/i.test(s)))]
+  // A team's name counts as "Team <id>" does, so a bare name (a test's label) is no question (D201).
+  const asked = (s: string) => {
+    const t = withTeamIds(s).replace(/\s+/g, ' ').trim()
+    return t.length >= 10 && /[a-z].*\s.*\s/i.test(t)
+  }
+  return [...new Set(strings.filter(asked))]
 }
 
 /** The tuned question closest to `q`, and how close (similarity). */

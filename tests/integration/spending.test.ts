@@ -12,7 +12,7 @@ let app: Awaited<ReturnType<typeof startApp>>
 let hrbp: Client
 let admin: Client
 const month = spendMonth()
-const QUESTION = 'Did weekly one-on-ones on Team C reduce turnover?'
+const QUESTION = 'Did weekly one-on-ones on Mortgage Servicing reduce turnover?'
 
 const spend = async () => (await app.db.aiSpend.findUnique({ where: { month } }))?.usd ?? 0
 const setSpend = (usd: number) => app.db.aiSpend.upsert({ where: { month }, update: { usd }, create: { month, usd } })
@@ -42,10 +42,10 @@ describe('PRD Section 11 AI spending limit', () => {
 
   it('alerts administrators once at 50% and once at 80% of the limit', async () => {
     await setSpend(49.99)
-    expect((await hrbp.post('/api/ask', { question: 'Did coaching on Team S make a difference?' })).status).toBe(200)
+    expect((await hrbp.post('/api/ask', { question: 'Did coaching on Consumer Lending make a difference?' })).status).toBe(200)
     await setSpend(79.99)
-    expect((await hrbp.post('/api/ask', { question: 'Did the recognition routine on Team F work?' })).status).toBe(200)
-    expect((await hrbp.post('/api/ask', { question: 'Did the work-schedule redesign on Team H work?' })).status).toBe(200)
+    expect((await hrbp.post('/api/ask', { question: 'Did the recognition routine on Credit Card Services work?' })).status).toBe(200)
+    expect((await hrbp.post('/api/ask', { question: 'Did the work-schedule redesign on Small Business Banking work?' })).status).toBe(200)
     expect(await alerts()).toEqual(['AI spending reached 50% of this month\'s US$100 limit.', 'AI spending reached 80% of this month\'s US$100 limit.'])
     // Every account holding the administrator role: the administrator and the all-roles demo account (D35).
     const adminId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.admin } })).id
@@ -64,11 +64,11 @@ describe('PRD Section 11 AI spending limit', () => {
     expect((await alerts()).at(-1)).toMatch(/reached this month's US\$100 limit\. Ask is paused/)
 
     const calls = llm.calls.length
-    const paused = await hrbp.post('/api/ask', { question: 'Did coaching on Team M make a difference?' })
+    const paused = await hrbp.post('/api/ask', { question: 'Did coaching on Home Equity Lending make a difference?' })
     expect(paused.status).toBe(503)
     expect(paused.json).toMatchObject({ code: 'AI_UNAVAILABLE' })
     expect(paused.json.error).toMatch(/spending limit is reached/)
-    const fill = await hrbp.post('/api/interventions/parse', { description: 'Team C started weekly one-on-ones last Monday to improve turnover.' })
+    const fill = await hrbp.post('/api/interventions/parse', { description: 'Mortgage Servicing started weekly one-on-ones last Monday to improve turnover.' })
     expect(fill.status).toBe(503)
     expect(fill.json.error).toMatch(/spending limit/)
     expect(llm.calls.length).toBe(calls)
@@ -84,7 +84,7 @@ describe('PRD Section 11 AI spending limit', () => {
 
   it('resumes when a new month starts (the total is per calendar month)', async () => {
     await app.db.aiSpend.update({ where: { month }, data: { month: '2000-01' } })
-    expect((await hrbp.post('/api/ask', { question: 'Did coaching on Team M make a difference?' })).status).toBe(200)
+    expect((await hrbp.post('/api/ask', { question: 'Did coaching on Home Equity Lending make a difference?' })).status).toBe(200)
   })
 })
 

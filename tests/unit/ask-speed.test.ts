@@ -56,9 +56,9 @@ describe('scopeSummary', () => {
       if (v && typeof v === 'object') Object.values(v).forEach(noNumbers)
     }
     noNumbers(s)
-    // Team D, on no list of this scope.
+    // Card Fraud Detection, on no list of this scope.
     expect(text).not.toMatch(/"D"/)
-    expect(text).not.toContain('Team D"')
+    expect(text).not.toContain('Card Fraud Detection"')
   })
 
   it('gives no team another manager’s rows, nor an HR business partner another unit’s', () => {
@@ -86,24 +86,24 @@ describe('focus facts', () => {
 
   it('finds the IL ids and teams named, ids first, newest entry first, in any case', () => {
     expect(focusEntries(engine, CG, 'What about il-1042?', '')).toEqual(['IL-1042'])
-    expect(focusEntries(engine, CG, 'Did Team C improve?', '')).toEqual(ofTeam('C').slice(0, 4))
-    expect(entriesNamed(engine, CG, ['IL-1042 and Team G'])).toEqual(['IL-1042', ...ofTeam('G')])
+    expect(focusEntries(engine, CG, 'Did Mortgage Servicing improve?', '')).toEqual(ofTeam('C').slice(0, 4))
+    expect(entriesNamed(engine, CG, ['IL-1042 and Deposit Account Services'])).toEqual(['IL-1042', ...ofTeam('G')])
   })
 
   it('reads the current question before the last turn, and the last turn when the question names nothing', () => {
-    expect(focusEntries(engine, CG, 'and its confidence?', 'Did Team G improve?')).toEqual(ofTeam('G').slice(0, 4))
-    expect(focusEntries(engine, CG, 'IL-1042 again', 'Did Team G improve?')[0]).toBe('IL-1042')
+    expect(focusEntries(engine, CG, 'and its confidence?', 'Did Deposit Account Services improve?')).toEqual(ofTeam('G').slice(0, 4))
+    expect(focusEntries(engine, CG, 'IL-1042 again', 'Did Deposit Account Services improve?')[0]).toBe('IL-1042')
   })
 
   it('never carries an entry outside the scope, and a name outside it takes no place', () => {
-    expect(focusEntries(engine, CG, 'IL-1060 and Team QQ', '')).toEqual([])
-    // Four entries on Team G would not fit behind an out-of-scope id, were it counted.
-    expect(focusEntries(engine, CG, 'IL-1060 and Team G', '')).toEqual(ofTeam('G').slice(0, 4))
-    expect(focusEntries(engine, CG, 'Teams C and G', '').length).toBeLessThanOrEqual(4)
+    expect(focusEntries(engine, CG, 'IL-1060 and Digital Wallet Support', '')).toEqual([])
+    // Four entries on Deposit Account Services would not fit behind an out-of-scope id, were it counted.
+    expect(focusEntries(engine, CG, 'IL-1060 and Deposit Account Services', '')).toEqual(ofTeam('G').slice(0, 4))
+    expect(focusEntries(engine, CG, 'Mortgage Servicing and Deposit Account Services', '').length).toBeLessThanOrEqual(4)
   })
 
   it('stops at 4', () => {
-    expect(focusEntries(engine, scope(...engine.teams.keys()), 'Team A, Team C, Team D, Team G and Team K', '').length).toBe(4)
+    expect(focusEntries(engine, scope(...engine.teams.keys()), 'Retail Lending Operations, Mortgage Servicing, Card Fraud Detection, Deposit Account Services and Identity Theft Response', '').length).toBe(4)
   })
 })
 
@@ -131,22 +131,22 @@ describe('SP: what each call sends', () => {
 
 describe('the fixed format', () => {
   it('passes one last sentence that begins "Next step:"', () => {
-    expect(endsWithNextStep('Team C improved. Next step: Expand to similar teams, or continue.')).toBe(true)
+    expect(endsWithNextStep('Mortgage Servicing improved. Next step: Expand to similar teams, or continue.')).toBe(true)
     expect(endsWithNextStep('Next step: Record the missing check-in.')).toBe(true)
-    expect(endsWithNextStep('Team C improved. Next step: continue')).toBe(true)
+    expect(endsWithNextStep('Mortgage Servicing improved. Next step: continue')).toBe(true)
   })
 
   it('fails with no next step, one mid-text, or one with nothing after it', () => {
-    expect(endsWithNextStep('Team C improved.')).toBe(false)
-    expect(endsWithNextStep('Next step: continue. Team C improved.')).toBe(false)
-    expect(endsWithNextStep('Team C improved. Next step:')).toBe(false)
-    expect(endsWithNextStep('Team C improved in the next step: continue.')).toBe(false)
+    expect(endsWithNextStep('Mortgage Servicing improved.')).toBe(false)
+    expect(endsWithNextStep('Next step: continue. Mortgage Servicing improved.')).toBe(false)
+    expect(endsWithNextStep('Mortgage Servicing improved. Next step:')).toBe(false)
+    expect(endsWithNextStep('Mortgage Servicing improved in the next step: continue.')).toBe(false)
   })
 
   it('checks it only when the answer has the format to keep', () => {
-    expect(checkExplanation('Team C improved.', [], ['C'], { fixedFormat: true })).toEqual([NO_NEXT_STEP])
-    expect(checkExplanation('Team C improved.', [], ['C'])).toEqual([])
-    expect(checkExplanation('Team C improved. Next step: continue.', [], ['C'], { fixedFormat: true })).toEqual([])
+    expect(checkExplanation('Mortgage Servicing improved.', [], ['C'], { fixedFormat: true })).toEqual([NO_NEXT_STEP])
+    expect(checkExplanation('Mortgage Servicing improved.', [], ['C'])).toEqual([])
+    expect(checkExplanation('Mortgage Servicing improved. Next step: continue.', [], ['C'], { fixedFormat: true })).toEqual([])
   })
 })
 

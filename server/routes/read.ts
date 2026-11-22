@@ -186,10 +186,10 @@ async function visibleNotices(s: Services, user: AuthUser) {
     .slice(0, 30)
 }
 
-/** Home's "Start here" example (R-08): the PRD's flagship story, weekly one-on-ones on Team C (Section 5, acceptance scenario 1). */
-const START_HERE = { teamId: 'C', type: 'Weekly one-on-ones', question: 'Did adding weekly one-on-ones reduce turnover on Team C?' }
+/** Home's "Start here" example (R-08): the PRD's flagship story, weekly one-on-ones on Mortgage Servicing (Section 5, acceptance scenario 1). */
+const START_HERE = { teamId: 'C', type: 'Weekly one-on-ones', question: 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?' }
 
-/** The original intervention behind it (never one logged during use) and the question Ask opens with; null when Team C is outside the scope. */
+/** The original intervention behind it (never one logged during use) and the question Ask opens with; null when Mortgage Servicing is outside the scope. */
 export function startHere(engine: Engine, teamIds: Set<string>) {
   if (!teamIds.has(START_HERE.teamId)) return null
   const iv = [...engine.interventions.values()]

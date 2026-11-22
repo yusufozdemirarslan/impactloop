@@ -10,8 +10,8 @@ import { keepAskReply, storeAnswer } from './helpers'
 
 test.use({ baseURL: 'http://localhost:3101' })
 
-const QUESTION = 'Did weekly one-on-ones on Team C lower turnover?'
-const DESCRIPTION = 'Weekly one-on-ones on Team C from next Monday, to help with turnover.'
+const QUESTION = 'Did weekly one-on-ones on Mortgage Servicing lower turnover?'
+const DESCRIPTION = 'Weekly one-on-ones on Mortgage Servicing from next Monday, to help with turnover.'
 
 /** Ask's pause: its heading, why, and where to go instead. */
 const askPause = (page: Page) => page.getByRole('status').filter({ hasText: /^Ask is paused/ })
@@ -38,13 +38,13 @@ test('model unavailable: friendly error on Ask while other screens keep working'
   allowed.statuses.add('503 /api/ask')
   await signIn(page, 'sam')
   await page.goto('/ask')
-  await page.getByRole('textbox').first().fill('Did weekly one-on-ones on Team C lower turnover?')
+  await page.getByRole('textbox').first().fill('Did weekly one-on-ones on Mortgage Servicing lower turnover?')
   await page.getByRole('button', { name: /^Ask/ }).click()
   await expect(page.getByText(/Ask is paused/i).first()).toBeVisible()
   await page.goto('/interventions')
   await expect(page.getByRole('link', { name: /Weekly one-on-ones/ }).first()).toBeVisible()
   await page.goto('/teams/C')
-  await expect(page.getByText(/Team C/).first()).toBeVisible()
+  await expect(page.getByText(/Mortgage Servicing/).first()).toBeVisible()
 })
 
 test('model unavailable: the AI fill says it is paused, beside the description, and the form still works (B17)', async ({ page }) => {
@@ -53,7 +53,7 @@ test('model unavailable: the AI fill says it is paused, beside the description, 
   await page.goto('/log')
   const describe = page.locator('details').filter({ hasText: 'Prefer to describe it?' })
   await describe.getByText('Prefer to describe it?').click()
-  await describe.getByLabel('Describe it in a sentence').fill('Weekly one-on-ones on Team C from next Monday, to help with turnover.')
+  await describe.getByLabel('Describe it in a sentence').fill('Weekly one-on-ones on Mortgage Servicing from next Monday, to help with turnover.')
   // The server may already report the pause the earlier test's question met, so this waits for the fill's own answer.
   const filled = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/interventions/parse')
   await describe.getByRole('button', { name: 'Fill the form' }).click()
@@ -126,7 +126,7 @@ test.describe('as the server reports it (B17)', () => {
     await reportStatus(page, () => ({ paused: true, reason: 'down' }))
     await signIn(page, 'sam')
     // A stored answer stands in for the model's, so nothing reaches it.
-    const question = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+    const question = 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?'
     const conversation = await storeAnswer('sam', question)
     const reply = (await (await page.request.get(`/api/ask/history?conversationId=${conversation}`)).json()).turns.at(-1)
     await page.route(

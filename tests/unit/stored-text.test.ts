@@ -76,7 +76,7 @@ describe('a stored name the text quotes (I2)', () => {
 
   it('reopens a decline or a clarifying question that quotes it unchanged', () => {
     const reason = 'There is nothing yet on 360 feedback.'
-    const a = { answerType: 'decline', explanation: null, verdicts: [], decline: { reason, alternative: 'Ask about Team C.' }, clarifyingQuestion: null, storedNames: NAMES } as unknown as StoredAnswer
+    const a = { answerType: 'decline', explanation: null, verdicts: [], decline: { reason, alternative: 'Ask about Mortgage Servicing.' }, clarifyingQuestion: null, storedNames: NAMES } as unknown as StoredAnswer
     expect(wordsFail(a, 'How is it going?')).toBe(false)
     expect(rechecked(a, 'How is it going?').decline?.reason).toBe(reason)
     expect(wordsFail({ ...a, storedNames: [] }, 'How is it going?')).toBe(true)

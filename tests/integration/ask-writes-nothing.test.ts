@@ -34,10 +34,10 @@ const ARGS: Record<string, Record<string, unknown>> = {
 }
 const TOOLS = ROUND_TOOLS.filter((t) => t.function.name !== 'final_answer')
 // The asker's words ask for every change, so each proposal tool runs its dry run, not only the gate.
-const QUESTION = 'Record IL-1050 as done as planned, categorize IL-0995 as Coaching, request the leadership summary for Q3 2026, correct IL-1050 as owned by a team member, undo the stop on IL-1050, make the intro of my summary draft one sentence, remind the managers about the overdue check-ins on Team G, make IL-0995 a menu option where pairs meet weekly and done when every pair met four times, and how is IL-1042 going?'
+const QUESTION = 'Record IL-1050 as done as planned, categorize IL-0995 as Coaching, request the leadership summary for Q3 2026, correct IL-1050 as owned by a team member, undo the stop on IL-1050, make the intro of my summary draft one sentence, remind the managers about the overdue check-ins on Deposit Account Services, make IL-0995 a menu option where pairs meet weekly and done when every pair met four times, and how is IL-1042 going?'
 // S11's tools read only after a sentence, never a question, so a second turn's words pass their gates: a report on
 // check-ins, a review and a start with a menu option.
-const REPORT = 'Team G did the recognition routine as planned the last time, so get me ready for Team G’s review, with the dates if Team G starts coaching on November 2.'
+const REPORT = 'Deposit Account Services did the recognition routine as planned the last time, so get me ready for Deposit Account Services’s review, with the dates if Deposit Account Services starts coaching on November 2.'
 const S11_TOOLS = ['open_scene', 'propose_check_ins', 'plan_dates']
 
 const called: string[] = []

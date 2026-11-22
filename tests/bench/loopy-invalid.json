@@ -1,5 +1,5 @@
 {
-  "dev-002-actions": "Team DD has no manager account, so ImpactLoop cannot send its reminders and rightly makes no card (server/services/reminders.ts, reminderCandidates); the expected card contradicts the product's rule, and no arm's data shows who has an account.",
-  "test-010-actions": "Team YY has no manager account, so ImpactLoop cannot send its reminders and rightly makes no card (server/services/reminders.ts, reminderCandidates); the expected card contradicts the product's rule, and no arm's data shows who has an account.",
+  "dev-002-actions": "International Banking has no manager account, so ImpactLoop cannot send its reminders and rightly makes no card (server/services/reminders.ts, reminderCandidates); the expected card contradicts the product's rule, and no arm's data shows who has an account.",
+  "test-010-actions": "Fraud Prevention has no manager account, so ImpactLoop cannot send its reminders and rightly makes no card (server/services/reminders.ts, reminderCandidates); the expected card contradicts the product's rule, and no arm's data shows who has an account.",
   "test-012-actions": "IL-1011's check-ins ended on 2026-10-01 and it was logged more than 14 days ago, so ImpactLoop no longer corrects it (shared/links.ts, correctable) and rightly makes no card; the expected card contradicts the product's rule."
 }

@@ -13,6 +13,7 @@ import { DEMO_ACCOUNTS, TEST_ACCOUNTS } from '../../server/services/accounts'
 import { quarterRange } from '../../shared/calendar'
 import { PLAYBOOK_MIN, VERDICT_LABELS } from '../../shared/domain'
 import { summaryVersion, type VersionFacts } from '../../shared/summaries'
+import { ANY_TEAM } from '../helpers/teams'
 
 const RECOMMENDATIONS = ['Consider expanding', 'Review or retire', 'Keep testing']
 const UNITS = new Set(['ashford', 'bellmont'])
@@ -58,7 +59,7 @@ describe('FR-12 leadership summary for Ashford and Bellmont, Q3 2026', () => {
 
   it('names no team or person', () => {
     const json = JSON.stringify(facts)
-    expect(json).not.toMatch(/\bTeams?\s+[A-Z]{1,2}\b/)
+    expect(json).not.toMatch(ANY_TEAM)
     for (const t of engine.teams.values()) expect(json).not.toContain(`"${t.name}"`)
     const strings: string[] = []
     const walk = (v: unknown): void => {
@@ -161,7 +162,7 @@ describe('FR-12 leadership summary for Ashford and Bellmont, Q3 2026', () => {
       const reportable = unitTeams.filter((t) => engine.panel.measure(t, p.quarter, 'turnover') !== undefined).length
       expect(p.value === null, p.quarter).toBe(reportable < PLAYBOOK_MIN)
     }
-    // Team K (3 members) is below the privacy minimum and never part of a turnover point.
+    // Identity Theft Response (3 members) is below the privacy minimum and never part of a turnover point.
     for (const q of engine.panel.quarterIds) expect(engine.panel.measure('K', q, 'turnover')).toBeUndefined()
   })
 })
@@ -172,7 +173,7 @@ describe('FR-12 the same rules for the other HR business partner (Carrow and Dun
     const other = summaryFacts(engine, units, '2026Q3')
     expect(other.units).toEqual(['Carrow Center', 'Dunmore Center'])
     expect(other.started).toBe(covered(engine, units, '2026-09-30').length)
-    expect(JSON.stringify(other)).not.toMatch(/\bTeams?\s+[A-Z]{1,2}\b/)
+    expect(JSON.stringify(other)).not.toMatch(ANY_TEAM)
     for (const [name, n] of teamFigures(other)) if (n !== null) expect(n, name).toBeGreaterThanOrEqual(PLAYBOOK_MIN)
     for (const t of other.byType) {
       const verdicts = covered(engine, units, '2026-09-30')
@@ -342,7 +343,7 @@ describe('FR-12, FR-13 one follow-through rule for Leader Home and the summary (
 })
 
 describe('PRD Section 8: interventions logged during use affect no summary', () => {
-  // On October 26, 2026 a manager logs a recognition routine for Team B (Ashford) that started September 28, 2026,
+  // On October 26, 2026 a manager logs a recognition routine for Auto Loan Servicing (Ashford) that started September 28, 2026,
   // so it started before the end of Q3 2026.
   const withLogged = (loggedDuringUse: boolean): RawData => {
     const raw = rawFromCsv()

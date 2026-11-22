@@ -12,7 +12,7 @@ test('the team list reads out how many teams a filter or search leaves, or that 
   const status = page.locator('main div[aria-live="polite"][aria-atomic="true"]')
   await expect(status).toHaveText('')
   const search = page.getByLabel('Team', { exact: true })
-  await search.fill('Team C')
+  await search.fill('Mortgage Servicing')
   await expect(status).toHaveText(/^\d+ teams? shown$/)
   await expect(cards).toHaveCount(Number(/^\d+/.exec((await status.textContent())!)![0]))
   await search.fill('Team XYZ')
@@ -21,7 +21,7 @@ test('the team list reads out how many teams a filter or search leaves, or that 
   await expect(status).toHaveText(/^\d+ teams shown$/)
 })
 
-test('Team C names the change column, says how verdicts compare, and links its focus item to the verdict', async ({ page }) => {
+test('Mortgage Servicing names the change column, says how verdicts compare, and links its focus item to the verdict', async ({ page }) => {
   await signIn(page, 'jordan')
   await page.goto('/teams/C')
   await expect(page.getByRole('columnheader', { name: /^change since q\d \d{4}\s+\(last quarter\)$/i })).toBeVisible()

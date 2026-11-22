@@ -11,6 +11,7 @@ import { RESULT_CHANGED_NOTE } from '../../shared/briefing'
 import { START_TOO_EARLY } from '../../shared/corrections'
 import { addDays, formatDate } from '../../shared/dates'
 import { allowed, expect, signIn, test } from './fixtures'
+import { teamName } from '../../server/data/org'
 
 const SIZES = [
   { width: 1280, height: 800 },
@@ -83,17 +84,17 @@ test.describe('P7: links land on the exact row', () => {
     await signIn(page, 'jordan')
   })
 
-  test('Interventions: ?teamId=C lists Team C only, never Team CC, behind a control that removes it', async ({ page }) => {
+  test('Interventions: ?teamId=C lists Mortgage Servicing only, never Retirement Accounts, behind a control that removes it', async ({ page }) => {
     const all = (await get<InterventionsDto>(page, '/api/interventions')).interventions
     const teamC = all.filter((iv) => iv.teamId === 'C')
     expect(teamC.length).toBeGreaterThan(0)
-    expect(all.some((iv) => iv.teamId === 'CC'), 'Team CC is in scope, so a prefix search would list it').toBe(true)
+    expect(all.some((iv) => iv.teamId === 'CC'), 'Retirement Accounts is in scope, so a prefix search would list it').toBe(true)
     await page.goto('/interventions?teamId=C')
-    const only = page.getByRole('button', { name: 'Team C only', exact: true })
+    const only = page.getByRole('button', { name: 'Mortgage Servicing only', exact: true })
     await expect(only).toHaveAttribute('aria-pressed', 'true')
     const teams = page.locator('main tbody th')
     await expect(teams).toHaveCount(teamC.length)
-    for (const name of await teams.locator('span.font-semibold').allInnerTexts()) expect(name).toBe('Team C')
+    for (const name of await teams.locator('span.font-semibold').allInnerTexts()) expect(name).toBe('Mortgage Servicing')
     // Pressing it lists every team again, and the address no longer names the team.
     await only.click()
     await expect(page).toHaveURL(/\/interventions$/)
@@ -123,12 +124,12 @@ test.describe('P7: links land on the exact row', () => {
     await expect(page.getByRole('button', { name: /only$/ })).toHaveCount(0)
   })
 
-  test('Home: #team-C opens the dashboard with Team C’s row marked and its link focused; an unknown team leaves the address', async ({ page }) => {
+  test('Home: #team-C opens the dashboard with Mortgage Servicing’s row marked and its link focused; an unknown team leaves the address', async ({ page }) => {
     await page.goto('/app#team-C')
     const marked = page.locator('#intervention-dashboard tr[aria-current="true"]')
     await expect(marked).toHaveCount(1)
     await expect(page.locator('#intervention-dashboard')).toHaveAttribute('open', '')
-    await expect(marked.getByRole('link', { name: 'Team C', exact: true })).toBeFocused()
+    await expect(marked.getByRole('link', { name: 'Mortgage Servicing', exact: true })).toBeFocused()
     await axeAtBothSizes(page, 'main')
 
     await page.goto('/app#team-I')
@@ -147,14 +148,14 @@ test.describe('B4 and H1: the Log form', () => {
     const ashford = groups.getByRole('button', { name: 'Ashford Center · Customer service · 10 teams', exact: true })
     await ashford.click()
     await expect(ashford).toHaveAttribute('aria-pressed', 'true')
-    await expect(teams.getByRole('button', { pressed: true })).toHaveText(['A', 'B', 'C', 'E', 'F', 'G', 'H', 'J', 'L', 'M'].map((t) => `Team ${t}`))
+    await expect(teams.getByRole('button', { pressed: true })).toHaveText(['A', 'B', 'C', 'E', 'F', 'G', 'H', 'J', 'L', 'M'].map(teamName).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })))
     await expect(page.getByText('10 selected', { exact: true })).toBeVisible()
     await groups.getByRole('button', { name: /^Ashford Center · Card disputes and fraud/ }).click()
     await expect(page.getByText('12 selected', { exact: true })).toBeVisible()
     await axeAtBothSizes(page, 'main')
     await ashford.click()
     await expect(ashford).toHaveAttribute('aria-pressed', 'false')
-    await expect(teams.getByRole('button', { pressed: true })).toHaveText(['Team D', 'Team K'])
+    await expect(teams.getByRole('button', { pressed: true })).toHaveText(['Card Fraud Detection', 'Identity Theft Response'])
     expect(sent).toEqual([])
   })
 
@@ -175,10 +176,10 @@ test.describe('B4 and H1: the Log form', () => {
     const teams = page.getByRole('group', { name: /^Teams/ })
     // More than eight teams wait behind the search or Show all (D193).
     await teams.getByRole('button', { name: /^Show all \d+ teams$/ }).click()
-    await teams.getByRole('button', { name: 'Team C', exact: true }).click()
-    await teams.getByRole('button', { name: 'Team D', exact: true }).click()
-    // Team K is below the privacy minimum, so it gets only the privacy reason, and C and D share no line with it.
-    await teams.getByRole('button', { name: 'Team K', exact: true }).click()
+    await teams.getByRole('button', { name: 'Mortgage Servicing', exact: true }).click()
+    await teams.getByRole('button', { name: 'Card Fraud Detection', exact: true }).click()
+    // Identity Theft Response is below the privacy minimum, so it gets only the privacy reason, and the other two share no line with it.
+    await teams.getByRole('button', { name: 'Identity Theft Response', exact: true }).click()
     await page.getByLabel('Start date').fill(start)
     await page.getByLabel('Focus item').selectOption('Q12')
     const preview = (await (await page.request.post('/api/interventions/preview', { data: { startDate: start, focusItem: 'Q12', outcome: option.outcome, teamIds: ['C', 'D', 'K'], type: option.type } })).json()) as PreviewDto
@@ -187,8 +188,8 @@ test.describe('B4 and H1: the Log form', () => {
     const names = (xs: string[]) => (xs.length === 1 ? xs[0] : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`)
     const expected = [...preview.warnings, ...[...teamsOf].map(([w, teams]) => `${names(teams)}: ${w}`)]
     // A line two teams share is said once, after both names.
-    expect(expected.some((w) => /^Team C and Team D: Q12 needs four reportable after quarters/.test(w))).toBe(true)
-    expect(expected.some((w) => w.startsWith('Team K: '))).toBe(true)
+    expect(expected.some((w) => /^Card Fraud Detection and Mortgage Servicing: Q12 needs four reportable after quarters/.test(w))).toBe(true)
+    expect(expected.some((w) => w.startsWith('Identity Theft Response: '))).toBe(true)
     const checks = page.locator('main div').filter({ has: page.getByText('Rule checks', { exact: true }) }).last().getByRole('listitem')
     await expect(checks).toHaveText(expected)
     // The rules state what follows; they never suggest a date. Logging 14 days after the start is said after Save (H1).
@@ -224,7 +225,7 @@ test.describe('B4 and H1: the Log form', () => {
     )
     await page.goto('/log')
     await page.getByRole('radio', { name: new RegExp(`^${option.type}`) }).check()
-    await page.getByRole('group', { name: /^Team/ }).getByRole('button', { name: 'Team C', exact: true }).click()
+    await page.getByRole('group', { name: /^Team/ }).getByRole('button', { name: 'Mortgage Servicing', exact: true }).click()
     await page.getByLabel('Start date').fill(addDays(meta.currentDate, -14))
     await page.getByRole('button', { name: 'Save intervention' }).click()
     await expect(page.getByRole('heading', { name: 'Intervention logged' })).toBeVisible()
@@ -235,7 +236,7 @@ test.describe('B4 and H1: the Log form', () => {
   test('the Correct panel says before Save when a new start leaves the result descriptive for good (H1)', async ({ page }) => {
     await signIn(page, 'sam')
     const meta = await get<MetaDto>(page, '/api/meta')
-    const iv = (await get<InterventionsDto>(page, '/api/interventions')).interventions.find((x) => x.status !== 'Stopped')!
+    const iv = (await get<InterventionsDto>(page, '/api/interventions')).interventions.find((x) => x.status !== 'Stopped' && x.teamId === 'C')!
     // As if logged today, so a new start still changes what is assessed.
     await page.route(
       (url) => url.pathname === `/api/interventions/${iv.id}`,
@@ -610,7 +611,7 @@ test.describe('N2: paused, but still useful', () => {
     )
     await page.goto('/app')
     await openLoopy(page)
-    await widget(page).getByLabel('Your question').fill('Did weekly one-on-ones on Team C lower turnover?')
+    await widget(page).getByLabel('Your question').fill('Did weekly one-on-ones on Mortgage Servicing lower turnover?')
     await widget(page).getByRole('button', { name: 'Ask', exact: true }).click()
     await expect(askPause(page)).toContainText(ASK_PAUSED.day.replace(/^Ask is paused:\s*/, ''), { ignoreCase: true })
     await expect(widget(page).getByText('The question could not be answered')).toHaveCount(0)
@@ -748,7 +749,7 @@ test.describe('a Loopy block while it loads and when it could not', () => {
       'Loading the review set',
       async (page: Page) => {
         const box = widget(page).getByLabel('Your question', { exact: true })
-        await box.fill('Get ready for Team C’s review')
+        await box.fill('Get ready for Mortgage Servicing’s review')
         await box.press('Enter')
       },
     ],
@@ -789,7 +790,7 @@ test.describe('a Loopy block while it loads and when it could not', () => {
     for (const c of brief.completion) allowed.statuses.add(`500 /api/interventions/${c.interventionId}`)
     const details = await gate(page, (p) => brief.completion.some((c) => p === `/api/interventions/${c.interventionId}`))
     await page.goto('/interventions?team=G&view=review')
-    await loadsFailsAndRetries(page, details, 'Building the progress note', () => page.getByText('A progress note for Team G', { exact: true }).click(), 'main')
-    await expect(page.getByLabel('Progress note for Team G', { exact: true })).toBeVisible()
+    await loadsFailsAndRetries(page, details, 'Building the progress note', () => page.getByText('A progress note for Deposit Account Services', { exact: true }).click(), 'main')
+    await expect(page.getByLabel('Progress note for Deposit Account Services', { exact: true })).toBeVisible()
   })
 })

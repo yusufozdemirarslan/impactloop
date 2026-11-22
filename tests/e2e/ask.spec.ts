@@ -8,8 +8,8 @@ test('New conversation points back to the earlier conversation only when Your co
   const toast = page.getByRole('status').filter({ hasText: 'New conversation started' })
   const conversation = page.getByRole('region', { name: 'Conversation', exact: true })
 
-  // Listed: the demo account's own Team C answer.
-  const question = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+  // Listed: the demo account's own Mortgage Servicing answer.
+  const question = 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?'
   const listed = await storeAnswer('jordan', question)
   await signIn(page, 'jordan')
   await page.goto(`/ask?c=${listed}`)
@@ -22,13 +22,13 @@ test('New conversation points back to the earlier conversation only when Your co
   await page.getByRole('button', { name: 'Collapse', exact: true }).click()
   await signOut(page)
 
-  // Not listed: the manager of Teams C and G asked about Team F, so the answer stays hidden in that role.
-  const unlisted = await storeAnswer('sam', 'Is the recognition routine on Team F working?')
+  // Not listed: the manager of Mortgage Servicing and Deposit Account Services asked about Credit Card Services, so the answer stays hidden in that role.
+  const unlisted = await storeAnswer('sam', 'Is the recognition routine on Credit Card Services working?')
   await signIn(page, 'sam')
   await page.goto(`/ask?c=${unlisted}`)
   const hidden = page.getByText('Answers your current role cannot see are not shown here.', { exact: true })
   await expect(hidden).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Your conversations' }).getByText(/Team F/)).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Your conversations' }).getByText(/Credit Card Services/)).toHaveCount(0)
   await page.getByRole('button', { name: 'New conversation' }).click()
   await expect(toast).toHaveText('New conversation started.')
   await expect(hidden).toHaveCount(0)

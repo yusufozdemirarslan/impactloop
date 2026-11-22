@@ -1,4 +1,5 @@
 // Deterministic stand-in for the Azure model in integration tests: scripted tool calls and answers.
+import { withTeamIds } from '../../server/agent/check'
 import { LlmError, type LlmClient, type LlmRequest, type LlmResponse, type ToolCall } from '../../server/agent/llm'
 
 export type Script = (req: LlmRequest, call: number) => LlmResponse | Promise<LlmResponse>
@@ -40,7 +41,7 @@ const lastUser = (req: LlmRequest) => [...req.messages].reverse().find((m) => m.
 const toolMessages = (req: LlmRequest) => req.messages.filter((m) => m.role === 'tool')
 
 /**
- * Default script: answers "Did <type> on Team X ..." with compute_impact then a final verdict,
+ * Default script: answers "Did <type> on Payroll Services ..." with compute_impact then a final verdict,
  * declines rankings, and asks a clarifying question for "meetings". Review and rewrite calls pass.
  */
 export const defaultScript: Script = (req) => {
@@ -49,9 +50,10 @@ export const defaultScript: Script = (req) => {
   if (!req.tools?.length) return reply([], 'Rewritten explanation.')
   const q = lastUser(req)
   const tools = toolMessages(req)
-  const team = /Team ([A-Z]{1,2})\b/.exec(q)?.[1]
+  // A team by its name or its id, as the model reads the data block's pairs.
+  const team = /Team ([A-Z]{1,2})\b/.exec(withTeamIds(q))?.[1]
   if (/rank|worst|best manager/i.test(q)) return reply([toolCall('final_answer', final({ answer_type: 'decline', explanation: 'ImpactLoop never ranks teams or managers.', decline_reason: 'Rankings are not part of ImpactLoop.', alternative: 'Ask about one intervention.' }))])
-  if (/meetings/i.test(q)) return reply([toolCall('final_answer', final({ answer_type: 'clarify', explanation: 'More than one meeting intervention matches.', clarifying_question: 'Do you mean the weekly one-on-ones on Team C or the weekly team huddle on Team G?' }))])
+  if (/meetings/i.test(q)) return reply([toolCall('final_answer', final({ answer_type: 'clarify', explanation: 'More than one meeting intervention matches.', clarifying_question: 'Do you mean the weekly one-on-ones on Mortgage Servicing or the weekly team huddle on Deposit Account Services?' }))])
   if (!tools.length && team) return reply([toolCall('compute_impact', { intervention_id: null, team_id: team, intervention_type: null })])
   if (tools.length) {
     const result = JSON.parse(tools[tools.length - 1].content ?? '{}')

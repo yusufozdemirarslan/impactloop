@@ -578,7 +578,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 function Shell({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
+  const { user, meta } = useAuth()
   const { pathname } = useLocation()
   const ask = useAskWidget()
   const covering = !!ask?.covering
@@ -594,16 +594,16 @@ function Shell({ children }: { children: ReactNode }) {
     const pathChanged = t.path !== pathname
     t.path = pathname
     if (covering) {
-      if (t.saved === null) t.saved = pathChanged ? pageTitle(pathname, user.screens) : document.title
+      if (t.saved === null) t.saved = pathChanged ? pageTitle(pathname, user.screens, meta.teams) : document.title
       document.title = pageTitle('/ask', user.screens)
     } else if (t.saved !== null && !pathChanged) {
       document.title = t.saved
       t.saved = null
     } else {
       t.saved = null
-      if (pathChanged) document.title = pageTitle(pathname, user.screens)
+      if (pathChanged) document.title = pageTitle(pathname, user.screens, meta.teams)
     }
-  }, [pathname, user.screens, covering])
+  }, [pathname, user.screens, meta.teams, covering])
   useEffect(() => {
     const previous = shown.current
     // The same path again (React StrictMode runs this twice on the first load) changes nothing more.

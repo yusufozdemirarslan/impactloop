@@ -10,9 +10,9 @@ import type { AgendaDto, CapabilitiesDto, ConversationsDto } from '../../shared/
 import { BELL, expect, signIn, signOut, test } from './fixtures'
 import { askQuestion, storeAnswer } from './helpers'
 
-const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?'
 const DECLINED = 'Tell me a joke about bankers.'
-const DRAFT = 'Is Team G on track?'
+const DRAFT = 'Is Deposit Account Services on track?'
 const REASON = 'The comparison group looks too small.'
 const LEAVE = 'Leave this page? Changes you have not saved will be lost.'
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']

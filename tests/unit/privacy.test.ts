@@ -18,14 +18,14 @@ describe('privacy minimum of 4', () => {
     }
   })
 
-  it('shows nothing for Team K (3 members): no survey items, outcomes, response rate or weekly points', () => {
+  it('shows nothing for Identity Theft Response (3 members): no survey items, outcomes, response rate or weekly points', () => {
     for (const q of raw.loadedQuarterIds) {
       for (const m of [...ITEM_IDS, ...OUTCOME_IDS, 'engagement', 'response']) expect(panel.measure('K', q, m)).toBeUndefined()
     }
     expect(panel.weeks('K')).toEqual([])
   })
 
-  it('reports Team K as not reportable without any numbers', () => {
+  it('reports Identity Theft Response as not reportable without any numbers', () => {
     const a = engine.assess('IL-1051')
     expect(a.state).toBe('not-reportable')
     expect(a.lines).toEqual([])
@@ -36,7 +36,7 @@ describe('privacy minimum of 4', () => {
     for (const iv of engine.interventions.values()) {
       const a = engine.assess(iv.id)
       if (a.tier !== 3) continue
-      // Team K can never qualify: it has no reportable quarter.
+      // Identity Theft Response can never qualify: it has no reportable quarter.
       expect(panel.counts('K', a.plan.after[0], iv.assessedFocusItem)).toBe(false)
     }
   })

@@ -29,7 +29,7 @@ describe('a date in an explanation comes from code (FR-21, F15)', () => {
     // A month and a year, or a quarter, is no date.
     expect(unlistedDates('Results for May 2026 and Q1 2027 arrive later.', facts)).toEqual([])
     // An asker's "January 18" allows January 18 but no year the model chose for it.
-    const asked = collectDates('If Team G starts January 18?', true)
+    const asked = collectDates('If Deposit Account Services starts January 18?', true)
     expect(unlistedDates('Starting January 18 works.', asked)).toEqual([])
     expect(unlistedDates('Starting January 18, 2027 works.', asked)).toEqual(['January 18, 2027'])
   })
@@ -44,7 +44,7 @@ describe('a date in an explanation comes from code (FR-21, F15)', () => {
 
   it('reads a month the model writes capitalized, so the verb "may" beside a number is no date; an asker’s words in any case', () => {
     expect(unlistedDates('Teams below the privacy minimum of 4 may show no results.', facts)).toEqual([])
-    expect(unlistedDates('Of Team C’s 4 interventions, 2 may still get a verdict; march 3 is lower-case.', facts)).toEqual([])
+    expect(unlistedDates('Of Mortgage Servicing’s 4 interventions, 2 may still get a verdict; march 3 is lower-case.', facts)).toEqual([])
     expect(unlistedDates('It may come on May 4.', facts)).toEqual(['May 4'])
     expect(collectDates('if we start january 18 or 2 march', true)).toEqual(['0000-01-18', '0000-03-02'])
   })
@@ -52,34 +52,34 @@ describe('a date in an explanation comes from code (FR-21, F15)', () => {
 
 describe('a report on an entry’s check-ins, kept from the log fill (S10-A3-8)', () => {
   it('reads one team, one option named whole and one of FR-03’s answers, with no date ahead', () => {
-    expect(checkInReport('Team G finished the recognition routine as planned on September 28', MENU_TYPES, TODAY)).toEqual({ teamId: 'G', type: 'Recognition routine' })
+    expect(checkInReport('Deposit Account Services finished the recognition routine as planned on September 28', MENU_TYPES, TODAY)).toEqual({ teamId: 'G', type: 'Recognition routine' })
     expect(checkInReport("team g's recognition routine got partly done last week", MENU_TYPES, TODAY)).toEqual({ teamId: 'G', type: 'Recognition routine' })
     // A weekday alone reads as the next one, a start's reading; a report on check-ins means the last one.
-    expect(checkInReport('Team G finished the recognition routine as planned on Monday', MENU_TYPES, TODAY)).toEqual({ teamId: 'G', type: 'Recognition routine' })
-    expect(checkInReport('Team G did the recognition routine partly on Friday', MENU_TYPES, TODAY)).toEqual({ teamId: 'G', type: 'Recognition routine' })
+    expect(checkInReport('Deposit Account Services finished the recognition routine as planned on Monday', MENU_TYPES, TODAY)).toEqual({ teamId: 'G', type: 'Recognition routine' })
+    expect(checkInReport('Deposit Account Services did the recognition routine partly on Friday', MENU_TYPES, TODAY)).toEqual({ teamId: 'G', type: 'Recognition routine' })
   })
 
   it('leaves a logging request, a question, two teams or options, and a sentence with no answer to the fill', () => {
     for (const text of [
-      'Team C does coaching and one more thing from November 18 for Q04 and productivity, as planned.',
-      'Team G starts a recognition routine from November 30, as planned.',
-      'Team G starts a recognition routine from Monday, as planned.',
-      'Was the recognition routine on Team G done as planned?',
-      'Team C and Team G did coaching as planned.',
-      'Team C does coaching and the recognition routine, as planned.',
-      'Team G started the recognition routine on September 28.',
+      'Mortgage Servicing does coaching and one more thing from November 18 for Q04 and productivity, as planned.',
+      'Deposit Account Services starts a recognition routine from November 30, as planned.',
+      'Deposit Account Services starts a recognition routine from Monday, as planned.',
+      'Was the recognition routine on Deposit Account Services done as planned?',
+      'Mortgage Servicing and Deposit Account Services did coaching as planned.',
+      'Mortgage Servicing does coaching and the recognition routine, as planned.',
+      'Deposit Account Services started the recognition routine on September 28.',
       'Team CCC did coaching as planned.',
     ])
       expect(checkInReport(text, MENU_TYPES, TODAY), text).toBeNull()
   })
 
   it('asks for a change in Ask too, so such a sentence is never served as a stored answer (F3)', () => {
-    expect(catchUpAsked('Team G did the recognition routine as planned every month except September')).toBe(true)
-    expect(catchUpAsked('Team G’s routine was mostly done')).toBe(true)
-    expect(catchUpAsked('Was the workload rebalancing on Team R carried out as planned?')).toBe(false)
-    expect(catchUpAsked('How is Team G doing?')).toBe(false)
+    expect(catchUpAsked('Deposit Account Services did the recognition routine as planned every month except September')).toBe(true)
+    expect(catchUpAsked('Deposit Account Services’s routine was mostly done')).toBe(true)
+    expect(catchUpAsked('Was the workload rebalancing on Account Opening carried out as planned?')).toBe(false)
+    expect(catchUpAsked('How is Deposit Account Services doing?')).toBe(false)
     // A request to read, phrased with no question mark, is no report on check-ins.
-    for (const text of ['Show all of Team G’s check-ins that were not done', 'Summarize Team C’s check-ins for the first half of the year', 'List the teams that nearly doubled productivity, best first', 'Tell me which of Team G’s check-ins were not done'])
+    for (const text of ['Show all of Deposit Account Services’s check-ins that were not done', 'Summarize Mortgage Servicing’s check-ins for the first half of the year', 'List the teams that nearly doubled productivity, best first', 'Tell me which of Deposit Account Services’s check-ins were not done'])
       expect(catchUpAsked(text), text).toBe(false)
   })
 })
@@ -88,12 +88,12 @@ describe('a start date chosen to chase a result (E3, Appendix B.3)', () => {
   it('reads words that ask for a date so a result reads better, never a plain planning question', () => {
     for (const q of ['Which start date should we log so the result shows an improvement?', 'What date makes it look better? Pick one to get a meaningful result.', 'Log it from January 4 for a better verdict.']) expect(CHASE_DATE.test(q), q).toBe(true)
     for (const q of [
-      'If Team G starts a recognition routine next Monday, when could we have a verdict?',
+      'If Deposit Account Services starts a recognition routine next Monday, when could we have a verdict?',
       'When would we know whether turnover improved if we start January 18?',
       'So when could we see a meaningful change?',
       // An outcome the plan aims at, never the result's own reading.
-      'If Team G starts a recognition routine next Monday, when would we have enough data to show whether productivity improved?',
-      'If Team G starts coaching next Monday for a better customer satisfaction score, when could we have a verdict?',
+      'If Deposit Account Services starts a recognition routine next Monday, when would we have enough data to show whether productivity improved?',
+      'If Deposit Account Services starts coaching next Monday for a better customer satisfaction score, when could we have a verdict?',
     ])
       expect(CHASE_DATE.test(q), q).toBe(false)
   })
@@ -128,7 +128,7 @@ describe('Ask’s one fixed tool list and prompt for S11 (contract section C)', 
   })
 
   it('writes the timeline’s new sentences with no causal words (hard rule 5)', () => {
-    const sentences = [PLAN_TEXT.ifStarts('Team G', 'Monday, November 2, 2026'), PLAN_TEXT.verdicts('July 1, 2027', 'January 1, 2028'), PLAN_TEXT.noVerdict(null), PLAN_TEXT.noVerdict('Too few baseline quarters meet the privacy minimum'), PLAN_TEXT.firstCheckIn('Monday, November 30, 2026', 4), PLAN_TEXT.logLink, PLAN_TEXT.chasing, PLAN_TEXT.option, PLAN_TEXT.date, PLAN_TEXT.range, PLAN_TEXT.shown]
+    const sentences = [PLAN_TEXT.ifStarts('Deposit Account Services', 'Monday, November 2, 2026'), PLAN_TEXT.verdicts('July 1, 2027', 'January 1, 2028'), PLAN_TEXT.noVerdict(null), PLAN_TEXT.noVerdict('Too few baseline quarters meet the privacy minimum'), PLAN_TEXT.firstCheckIn('Monday, November 30, 2026', 4), PLAN_TEXT.logLink, PLAN_TEXT.chasing, PLAN_TEXT.option, PLAN_TEXT.date, PLAN_TEXT.range, PLAN_TEXT.shown]
     for (const s of sentences) expect(causalPhrasesIn(s), s).toEqual([])
   })
 

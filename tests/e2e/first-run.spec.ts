@@ -1,8 +1,8 @@
 // First run: the sign-in page says where the demo sign-in is, and Home's "Start here" card takes a new user from
-// Team C's verdict to Ask (the question typed in, not sent) and to Log, until that person dismisses it.
+// Mortgage Servicing's verdict to Ask (the question typed in, not sent) and to Log, until that person dismisses it.
 import { ACCOUNT, expect, signIn, signOut, test } from './fixtures'
 
-const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?'
 
 test('the sign-in page points to ACCOUNTS.md and shows no password', async ({ page }) => {
   await page.goto('/login')
@@ -12,10 +12,10 @@ test('the sign-in page points to ACCOUNTS.md and shows no password', async ({ pa
   for (const a of Object.values(ACCOUNT)) expect(html.includes(a.password), `${a.email}'s password is on the page`).toBe(false)
 })
 
-test('Start here opens Team C’s verdict, Ask with its question typed in but not sent, and Log', async ({ page }) => {
+test('Start here opens Mortgage Servicing’s verdict, Ask with its question typed in but not sent, and Log', async ({ page }) => {
   await signIn(page, 'jordan')
   const card = page.getByRole('region', { name: 'Start here' })
-  await card.getByRole('link', { name: 'Weekly one-on-ones on Team C' }).click()
+  await card.getByRole('link', { name: 'Weekly one-on-ones on Mortgage Servicing' }).click()
   await expect(page).toHaveURL(/\/interventions\/IL-1042$/)
   await expect(page.getByRole('heading', { level: 2, name: 'Meaningful improvement', exact: true })).toBeVisible()
 
@@ -54,7 +54,7 @@ test('one dismissal hides Start here for that person in this browser, in every d
   await expect(card).toHaveCount(0)
 })
 
-test('Start here shows only where Team C is in scope, and never on a leader’s Home', async ({ page }) => {
+test('Start here shows only where Mortgage Servicing is in scope, and never on a leader’s Home', async ({ page }) => {
   await signIn(page, 'priya')
   await expect(page.getByRole('heading', { level: 1, name: 'Interventions across your units' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Start here' })).toHaveCount(0)

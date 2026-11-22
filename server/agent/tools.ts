@@ -7,6 +7,7 @@ import type { AuthUser } from '../auth'
 import { typeLabel, type Engine } from '../analysis/engine'
 import { interventionSummary, playbook, quarterTrend, summaryFacts, teamSummary, weekTrend, type SummaryFacts } from '../analysis/reports'
 import type { Scope } from '../scope'
+import { teamName } from '../data/org'
 import type { Services } from '../services'
 import { summaryList } from '../routes/summaries'
 import { teamsNamed, type SummaryCounts } from './check'
@@ -318,7 +319,7 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
           .map((iv) => interventionSummary(engine, iv))
           .filter((x) => !type || norm(x.typeLabel).includes(type) || type.includes(norm(x.type)))
           .map((x) => x.id)
-        if (!ids.length) return { error: `Team ${team} has no matching intervention. Use list_decisions.` }
+        if (!ids.length) return { error: `${teamName(team)} has no matching intervention. Use list_decisions.` }
       } else return { error: 'Pass intervention_id, or team_id with intervention_type.' }
       return { assessments: ids.map((id) => impactFacts(engine, id, modes)) }
     }

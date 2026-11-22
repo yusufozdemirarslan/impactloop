@@ -10,6 +10,7 @@ import { loadAuthUser } from '../../server/auth'
 import type { Db } from '../../server/db'
 import { addDays } from '../../shared/dates'
 import { EMAIL, startApp, type Client } from '../helpers/app'
+import { ANY_TEAM } from '../helpers/teams'
 
 /** Fails the `left`-th read of the app state from now, as a dropped connection would. */
 let failing: { left: number } | null = null
@@ -105,7 +106,7 @@ describe('I5: a pause switch for Loopy’s actions', () => {
       // No new card, from a tap or a sentence the rules read; the reply names the page to use instead.
       const rows = await app.db.pendingAction.count()
       expect(await checkInCard(asker)).toMatchObject({ status: 409, json: { error: ACTION_TEXT.paused, code: 'ACTION_PAUSED', nextStep: 'Open the check-in to see it as it is now.' } })
-      const typed = await asker.post('/api/ask/log-request', { text: 'Coaching for Team C from November 20.' })
+      const typed = await asker.post('/api/ask/log-request', { text: 'Coaching for Mortgage Servicing from November 20.' })
       expect(typed.status, typed.text).toBe(409)
       expect(typed.json).toMatchObject({ error: ACTION_TEXT.paused, code: 'ACTION_PAUSED', form: expect.stringMatching(/^\/log\?/) })
       expect(await app.db.pendingAction.count()).toBe(rows)
@@ -233,7 +234,8 @@ describe('I4: what Loopy changed', () => {
     ])
     // No team, entry, person or card title.
     const names = (await app.db.user.findMany({ select: { name: true } })).flatMap((u) => u.name.split(/\s+/))
-    expect(r.text).not.toMatch(/Team [A-Z]{1,2}\b|IL-\d+|Coaching/)
+    expect(r.text).not.toMatch(ANY_TEAM)
+    expect(r.text).not.toMatch(/IL-\d+|Coaching/)
     for (const name of names) expect(r.text).not.toContain(name)
 
     // One outcome: noted, audited, gone from the list; a second time, or a card never decided, is 404.

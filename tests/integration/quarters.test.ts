@@ -1,6 +1,6 @@
 // Quarterly data updates (FR-16) and acceptance scenario 6: the seven load checks reject bad bundles
 // with plain errors; adding 2026Q4 and then 2027Q1 moves the current date, notifies every active user
-// and reassesses every intervention (Team M then has its recorded verdict); reset restores the original
+// and reassesses every intervention (Home Equity Lending then has its recorded verdict); reset restores the original
 // data and the risk register, and keeps accounts, test reports and audit logs.
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -48,7 +48,7 @@ beforeAll(async () => {
   adminId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.admin } })).id
   scratch = mkdtempSync(join(tmpdir(), 'impactloop-quarters-'))
   original = await snapshot()
-  // An intervention logged during use, on Team LL (which has none), with check-ins every two weeks.
+  // An intervention logged during use, on Scam Recovery (which has none), with check-ins every two weeks.
   const logged = await c.hrbp2.post('/api/interventions', { teamIds: ['LL'], type: 'Coaching', focusItem: 'Q06', outcome: 'csat', startDate: '2026-10-26', owner: 'Manager', checkInWeeks: 2 })
   if (logged.status !== 201) throw new Error(`Logging failed: ${logged.status} ${logged.text}`)
   loggedId = logged.json.created[0].id
@@ -224,7 +224,7 @@ describe('FR-16 add next quarter', () => {
     expect.soft(history.late, 'late flag in the check-in history').toBe(false)
   })
 
-  it('loads 2027Q1 next: the date becomes 2027-04-01 and Team M has the verdict recorded in the data guide (acceptance scenario 6)', async () => {
+  it('loads 2027Q1 next: the date becomes 2027-04-01 and Home Equity Lending has the verdict recorded in the data guide (acceptance scenario 6)', async () => {
     const r = await c.admin.post('/api/admin/quarters/next')
     expect(r.status).toBe(200)
     expect(r.json).toMatchObject({ ok: true, quarter: '2027Q1', currentDate: '2027-04-01' })
@@ -236,12 +236,12 @@ describe('FR-16 add next quarter', () => {
     const guide = (await c.reviewer.get('/api/data-guide')).json.truth.after_two_quarters
     expect(guide).toEqual(truth.after_two_quarters)
     const exp = truth.after_two_quarters.find((g: { decision: string }) => g.decision === 'IL-1077')
-    expect(exp).toMatchObject({ team: 'Team M', expected_verdict: 'Meaningful improvement', expected_tier: 3, expected_confidence: 'Moderate' })
+    expect(exp).toMatchObject({ team: 'Home Equity Lending', expected_verdict: 'Meaningful improvement', expected_tier: 3, expected_confidence: 'Moderate' })
     const want = { label: exp.expected_verdict, tier: exp.expected_tier, confidence: exp.expected_confidence, nextStep: exp.expected_next_step }
 
     const a = (await c.hrbp.get('/api/interventions/IL-1077')).json.intervention.assessment
     expect({ label: a.label, tier: a.tier, confidence: a.confidence, nextStep: a.nextStep }).toEqual(want)
-    // Asked about Team M, Ask returns the same verdict.
+    // Asked about Home Equity Lending, Ask returns the same verdict.
     const asked = await c.hrbp.post('/api/ask', { question: exp.question })
     expect(asked.status).toBe(200)
     const v = asked.json.verdicts.find((x: { interventionId: string }) => x.interventionId === 'IL-1077')
@@ -267,7 +267,7 @@ describe('FR-16 reset', () => {
     await app.db.notification.create({ data: { userId: reviewerId, kind: 'flag', text: 'An answer was flagged for review.', link: '/review' } })
     await app.db.notification.create({ data: { userId: reviewerId, kind: 'review', text: 'An answer was reviewed.', link: '/ask' } })
     const managerId = (await app.db.user.findUniqueOrThrow({ where: { email: EMAIL.manager } })).id
-    await app.db.notification.create({ data: { userId: managerId, kind: 'reminder', text: 'Recognition routine on Team G has overdue check-ins. Open Check-ins to record them.', link: '/check-ins?intervention=IL-1050' } })
+    await app.db.notification.create({ data: { userId: managerId, kind: 'reminder', text: 'Recognition routine on Deposit Account Services has overdue check-ins. Open Check-ins to record them.', link: '/check-ins?intervention=IL-1050' } })
     const spend = await app.db.notification.create({ data: { userId: adminId, kind: 'ai-spend', text: "AI spending reached 80% of this month's limit.", link: '/admin' } })
     const kinds = async () => new Set((await app.db.notification.findMany({ select: { kind: true } })).map((n) => n.kind))
     expect([...(await kinds())]).toEqual(expect.arrayContaining([...RESET_REMOVES, 'ai-spend']))

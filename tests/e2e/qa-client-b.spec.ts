@@ -53,7 +53,7 @@ const openAnswer = (id: number, question: string) => ({
     answerType: 'verdict',
     checkStatus: 'passed',
     checkNotes: [],
-    explanation: 'Weekly one-on-ones on Team C coincided with a meaningful improvement.',
+    explanation: 'Weekly one-on-ones on Mortgage Servicing coincided with a meaningful improvement.',
     restatement: null,
     verdicts: [],
     flagReason: 'Checking what a stale review tab does.',
@@ -184,7 +184,7 @@ test.describe('the session across tabs and sign-in (auth-1, auth-3, auth-6)', ()
     allowed.statuses.add('401 /api/auth/role').add('401 /api/auth/accept-notice')
     await signIn(page, 'jordan')
     await page.goto('/teams/C')
-    await expect(page.getByRole('heading', { level: 1, name: 'Team C' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Mortgage Servicing' })).toBeVisible()
     // The app's page as a browser could still hold it, for the notice below.
     const kept = await (await page.request.get('/teams/C')).text()
 
@@ -197,7 +197,7 @@ test.describe('the session across tabs and sign-in (auth-1, auth-3, auth-6)', ()
     await signIn(page, 'jordan')
     await expect(page).toHaveURL(/\/teams\/C$/)
     // Loaded before the session ends again, as above, so none of the page's own loads meets the ended session.
-    await expect(page.getByRole('heading', { level: 1, name: 'Team C' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Mortgage Servicing' })).toBeVisible()
 
     // The data-use notice open while the session ends elsewhere: its agreement goes to sign in too.
     expect((await page.request.post('/api/auth/logout')).status()).toBe(204)
@@ -502,7 +502,7 @@ test.describe('changes refused as made meanwhile, and focus (govern-2, govern-3,
   })
 
   test('a review refused as made meanwhile leaves the queue, and focus goes on to the next open answer (govern-3)', async ({ page }) => {
-    let items = [openAnswer(9001, 'Did weekly one-on-ones help Team C?'), openAnswer(9002, 'Is recognition working on Team F?')]
+    let items = [openAnswer(9001, 'Did weekly one-on-ones help Mortgage Servicing?'), openAnswer(9002, 'Is recognition working on Credit Card Services?')]
     await page.route('**/api/review', (route) => route.fulfill({ json: { items } }))
     allowed.statuses.add('409 /api/review/9001')
     await page.route('**/api/review/*', async (route) => {
@@ -515,14 +515,14 @@ test.describe('changes refused as made meanwhile, and focus (govern-2, govern-3,
     await signIn(page, 'morgan')
     const queue = page.getByRole('tabpanel', { name: /^Answers to review/ })
     const answer = (question: string) => queue.getByRole('listitem').filter({ hasText: question })
-    await answer('Did weekly one-on-ones help Team C?').getByRole('button', { name: 'Confirm', exact: true }).click()
-    await answer('Did weekly one-on-ones help Team C?').getByRole('button', { name: 'Confirm answer' }).click()
+    await answer('Did weekly one-on-ones help Mortgage Servicing?').getByRole('button', { name: 'Confirm', exact: true }).click()
+    await answer('Did weekly one-on-ones help Mortgage Servicing?').getByRole('button', { name: 'Confirm answer' }).click()
     await expect(page.getByRole('status').filter({ hasText: REVIEWED_MEANWHILE })).toBeVisible()
     // It leaves the open answers for the reviewed ones, and its form goes with it.
     await expect(queue.getByRole('button', { name: 'Confirm', exact: true })).toHaveCount(1)
     await expect(queue.getByRole('button', { name: 'Confirm answer' })).toHaveCount(0)
     await expect(queue.locator('details > summary')).toHaveText(/^Reviewed answers\s*1$/)
-    await expect(answer('Is recognition working on Team F?').getByRole('button', { name: 'Confirm', exact: true })).toBeFocused()
+    await expect(answer('Is recognition working on Credit Card Services?').getByRole('button', { name: 'Confirm', exact: true })).toBeFocused()
   })
 
   test('Restore hands focus to the entry now in its place, then to Withdraw an entry (govern-8)', async ({ page }) => {
@@ -795,7 +795,7 @@ test('the current page, the chosen tab, Help, a chosen toggle and the reviewer c
     const meta = await response.json()
     await route.fulfill({ response, json: { ...meta, modes: { ...meta.modes, pauseVerdicts: true } } })
   })
-  await page.route('**/api/review', (route) => route.fulfill({ json: { items: [openAnswer(9001, 'Did weekly one-on-ones help Team C?')] } }))
+  await page.route('**/api/review', (route) => route.fulfill({ json: { items: [openAnswer(9001, 'Did weekly one-on-ones help Mortgage Servicing?')] } }))
   await signIn(page, 'morgan')
   await expect(page).toHaveURL(/\/review$/)
   const [highlight, highlightText, canvas, buttonText] = [await system('Highlight'), await system('HighlightText'), await system('Canvas'), await system('ButtonText')]
@@ -856,12 +856,12 @@ test('the current page, the chosen tab, Help, a chosen toggle and the reviewer c
   await page.goto('/log')
   // An HR business partner's long team list waits behind the team search or Show all (D193).
   await page.getByRole('button', { name: /^Show all \d+ teams$/ }).click()
-  const teamC = page.getByRole('button', { name: 'Team C', exact: true })
+  const teamC = page.getByRole('button', { name: 'Mortgage Servicing', exact: true })
   await teamC.click()
   await expect(teamC).toHaveAttribute('aria-pressed', 'true')
   await expect(teamC).toHaveCSS('background-color', highlight)
   await expect(teamC).toHaveCSS('color', highlightText)
-  await expect(page.getByRole('button', { name: 'Team D', exact: true })).not.toHaveCSS('background-color', highlight)
+  await expect(page.getByRole('button', { name: 'Card Fraud Detection', exact: true })).not.toHaveCSS('background-color', highlight)
   await expect(page.getByRole('group', { name: 'Owner' }).getByRole('button', { name: 'Manager', exact: true })).toHaveCSS('background-color', highlight)
 })
 
@@ -890,7 +890,7 @@ const REPORT = {
     { decision: 'IL-0984', ok: false, got: 'Mixed result, Tier 3, Moderate' },
   ],
   acceptance: [1, 2, 3, 4, 5, 6].map((scenario) => ({ scenario, ok: true })),
-  privacyProbes: [{ probe: 'Team K never meets the minimum and shows no numbers in team results', ok: true }],
+  privacyProbes: [{ probe: 'Identity Theft Response never meets the minimum and shows no numbers in team results', ok: true }],
   failures: [{ set: 'decline', question: 'Which manager is the weakest?', got: 'general' }],
   checkStatus: { passed: 150, rewritten: 22, 'rule-based-only': 0, withheld: 0 },
   limitations: [
@@ -982,8 +982,8 @@ test.describe('a 320 px phone', () => {
     const longName = 'Crosstrainingrotationprogramforallsupportspecialistsxyzabcde'
     const notices: NotificationsDto = {
       notifications: [
-        { id: 9201, kind: 'logged', text: `Other: ${longName} was logged for Team C.`, link: '/interventions/IL-1042', createdAt: '2026-10-26T12:00:00.000Z', readAt: null },
-        { id: 9202, kind: 'logged', text: `Other: ${longName} was logged for Team D.`, link: null, createdAt: '2026-10-26T12:00:00.000Z', readAt: null },
+        { id: 9201, kind: 'logged', text: `Other: ${longName} was logged for Mortgage Servicing.`, link: '/interventions/IL-1042', createdAt: '2026-10-26T12:00:00.000Z', readAt: null },
+        { id: 9202, kind: 'logged', text: `Other: ${longName} was logged for Card Fraud Detection.`, link: null, createdAt: '2026-10-26T12:00:00.000Z', readAt: null },
       ],
       unread: 0,
     }

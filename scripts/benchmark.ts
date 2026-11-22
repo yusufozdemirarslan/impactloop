@@ -28,7 +28,7 @@ const TARGETS: Record<Role, { pages: string[]; api: string[] }> = {
   reviewer: { pages: ['/review', '/data-guide', '/playbook'], api: ['/api/meta', '/api/review', '/api/risks', '/api/data-guide', '/api/playbook'] },
   admin: { pages: ['/admin', '/menu'], api: ['/api/meta', '/api/admin/data', '/api/admin/users', '/api/menu'] },
 }
-const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Team C?'
+const QUESTION = 'Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?'
 
 loadEnv()
 const repeats = Number(process.argv.find((a) => a.startsWith('--repeats='))?.split('=')[1] ?? 10)

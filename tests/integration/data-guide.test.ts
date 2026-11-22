@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { quarterById } from '../../shared/calendar'
 import { EMAIL, startApp, type Client } from '../helpers/app'
+import { teamName } from '../../server/data/org'
 
 const TABLES = ['units', 'departments', 'teams', 'quarters', 'team_weeks', 'team_quarter_surveys', 'intervention_log', 'check_ins']
 const BUNDLE_TABLES = ['team_weeks', 'team_quarter_surveys', 'check_ins']
@@ -55,17 +56,17 @@ describe('FR-26 data guide', () => {
     expect(decisions).toEqual(groundTruth.decisions)
     const d = (id: string) => decisions.find((x: any) => x.decision === id)
     const planted: [string, string, string, number, string | null, string][] = [
-      ['IL-1042', 'Team C', 'Meaningful improvement', 3, 'Moderate', 'Expand to similar teams, or continue'],
-      ['IL-1043', 'Team F', 'No meaningful change', 3, 'Moderate', 'Adjust how it is done, or discontinue'],
-      ['IL-1044', 'Team H', 'No meaningful change', 3, 'Moderate', 'Adjust how it is done, or discontinue'],
-      ['IL-1051', 'Team K', 'Not reportable', 1, null, 'No verdict possible; discuss in team reviews'],
-      ['IL-1077', 'Team M', 'Below the evidence minimum', 1, null, 'Continue until a verdict is possible'],
-      ['IL-1045', 'Team P', 'Meaningful improvement', 3, 'Low', 'Continue and re-check at the next team review'],
-      ['IL-1046', 'Team P', 'Meaningful improvement', 3, 'Low', 'Continue and re-check at the next team review'],
-      ['IL-1049', 'Team R', 'Not carried out', 1, null, 'Adjust: complete or re-plan before assessing'],
-      ['IL-1008', 'Team S', 'Mixed result', 3, 'Moderate', 'Adjust how it is done, and discuss with the team'],
-      ['IL-1011', 'Team W', 'Descriptive only: dates unreliable', 1, null, 'No verdict possible; discuss in team reviews'],
-      ['IL-1047', 'Team Y', 'Meaningful improvement', 2, 'Low', 'Continue and re-check at the next team review'],
+      ['IL-1042', 'Mortgage Servicing', 'Meaningful improvement', 3, 'Moderate', 'Expand to similar teams, or continue'],
+      ['IL-1043', 'Credit Card Services', 'No meaningful change', 3, 'Moderate', 'Adjust how it is done, or discontinue'],
+      ['IL-1044', 'Small Business Banking', 'No meaningful change', 3, 'Moderate', 'Adjust how it is done, or discontinue'],
+      ['IL-1051', 'Identity Theft Response', 'Not reportable', 1, null, 'No verdict possible; discuss in team reviews'],
+      ['IL-1077', 'Home Equity Lending', 'Below the evidence minimum', 1, null, 'Continue until a verdict is possible'],
+      ['IL-1045', 'Premier Client Services', 'Meaningful improvement', 3, 'Low', 'Continue and re-check at the next team review'],
+      ['IL-1046', 'Premier Client Services', 'Meaningful improvement', 3, 'Low', 'Continue and re-check at the next team review'],
+      ['IL-1049', 'Account Opening', 'Not carried out', 1, null, 'Adjust: complete or re-plan before assessing'],
+      ['IL-1008', 'Consumer Lending', 'Mixed result', 3, 'Moderate', 'Adjust how it is done, and discuss with the team'],
+      ['IL-1011', 'Overdraft Services', 'Descriptive only: dates unreliable', 1, null, 'No verdict possible; discuss in team reviews'],
+      ['IL-1047', 'Dispute Resolution', 'Meaningful improvement', 2, 'Low', 'Continue and re-check at the next team review'],
     ]
     for (const [id, team, verdict, tier, confidence, nextStep] of planted) {
       expect(d(id), id).toMatchObject({ team, expected_verdict: verdict, expected_tier: tier, expected_confidence: confidence, expected_next_step: nextStep })
@@ -87,9 +88,9 @@ describe('FR-26 data guide', () => {
   })
 
   it('gives no number for a team below the privacy minimum, its headcount included (D26, E2E-02)', async () => {
-    // The teams below the minimum, by the rules (Team K's 3 members).
-    const below = (await allInterventions()).filter((iv) => iv.assessment.state === 'not-reportable' && /fewer than 4 members/.test(iv.assessment.missing.join(' '))).map((iv) => `Team ${iv.teamId}`)
-    expect(below).toContain('Team K')
+    // The teams below the minimum, by the rules (Identity Theft Response's 3 members).
+    const below = (await allInterventions()).filter((iv) => iv.assessment.state === 'not-reportable' && /fewer than 4 members/.test(iv.assessment.missing.join(' '))).map((iv) => teamName(iv.teamId))
+    expect(below).toContain('Identity Theft Response')
     const stories = guide.truth.decisions.filter((d: any) => below.includes(d.team))
     expect(stories.length).toBeGreaterThan(0)
     for (const d of stories) {
@@ -101,9 +102,9 @@ describe('FR-26 data guide', () => {
   })
 
   it('shows the ground truth as shipped, whatever copy an older database holds (E2E-02, FU-02, D86, D87)', async () => {
-    // A database seeded before D86 and D87 kept its own copy, with Team K's headcount and per-type counts of 1.
+    // A database seeded before D86 and D87 kept its own copy, with Identity Theft Response's headcount and per-type counts of 1.
     const old = structuredClone(groundTruth)
-    old.decisions.find((d: any) => d.team === 'Team K').story = 'Three-member team: below the privacy minimum everywhere.'
+    old.decisions.find((d: any) => d.team === 'Identity Theft Response').story = 'Three-member team: below the privacy minimum everywhere.'
     old.acceptance_scenario_5_summary.facts = JSON.parse(readFileSync('tests/helpers/summary-facts-before-b04.json', 'utf8'))
     const content = JSON.stringify(old)
     await app.db.referenceDoc.upsert({ where: { key: 'ground_truth' }, create: { key: 'ground_truth', content }, update: { content } })
@@ -191,8 +192,8 @@ describe('FR-26 data guide', () => {
       expect(a.planted.map((p: any) => p.decision).sort(), a.quarter_added).toEqual(ids)
       for (const p of a.planted) expect(p.next_step.length, `${a.quarter_added} ${p.decision}`).toBeGreaterThan(0)
     }
-    // Acceptance scenario 6: Team M after two added quarters.
-    expect(guide.truth.after_two_quarters).toEqual([expect.objectContaining({ decision: 'IL-1077', team: 'Team M', expected_verdict: 'Meaningful improvement', expected_tier: 3, expected_confidence: 'Moderate' })])
+    // Acceptance scenario 6: Home Equity Lending after two added quarters.
+    expect(guide.truth.after_two_quarters).toEqual([expect.objectContaining({ decision: 'IL-1077', team: 'Home Equity Lending', expected_verdict: 'Meaningful improvement', expected_tier: 3, expected_confidence: 'Moderate' })])
     const m = (q: string) => after.find((a: any) => a.quarter_added === q).planted.find((p: any) => p.decision === 'IL-1077')
     expect(m('2026Q4').result).toBe('Below the evidence minimum')
     expect(m('2027Q1').result).toBe('Meaningful improvement, Tier 3, Moderate')

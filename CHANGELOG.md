@@ -4,6 +4,21 @@ Production releases of ImpactLoop at https://impactloop-app.vercel.app, newest f
 [EXECUTION_PLAN.md](EXECUTION_PLAN.md), the commit it was built from and its Vercel deployment. Rolling back:
 [DEPLOYMENT.md](DEPLOYMENT.md) and `design-review/ROLLBACK.md` (archived; `git show v1-live:design-review/ROLLBACK.md`).
 
+## 2026-11-21: Bank team names (D201)
+
+Commit `200bdc1` on `main`, deployment `dpl_DQWdTzkXqyhqLCczg7HiVMsoCNzw` (previous: `dpl_xKsUexH62GbcDT3QK5tqDttgubkt`, tag
+`pre-release-2026-11-21`). Migration `20261121120000_bank_team_names` renames the 48 teams (rolling back past it:
+DEPLOYMENT.md).
+
+- **Changed:** the synthetic teams have bank team names (Mortgage Servicing, Identity Theft Response, Wire Fraud
+  Investigations ...) instead of "Team A" to "Team ZZ"; ids, data and every result are as before. Loopy, the answer
+  check, the summary wording check, the Log readers, the command bar and the team search read the names; a refusal
+  never names a team the reader did not name. `PROMPT_VERSION` agent-v22. The landing page's pictures show the names.
+- **Checks:** `npm run verify:full`: type, content, data, unit (746), integration (1129), live model (26), end-to-end on
+  Chromium and Firefox (1077 of 1078; the one, a summary link timing out on Chromium, passed run again), parity after two
+  flow tests were fixed (112 of 112, run again), and the evaluation (all targets but one decline lost to an AI service
+  outage, which declined when asked again). The production check read the 48 names through the API and three screens.
+
 ## 2026-11-16: Loopy's benchmark v2 and the fixes it found (D198)
 
 Commit `df09869` on `main`, deployment `dpl_xKsUexH62GbcDT3QK5tqDttgubkt` (previous: `dpl_D1hR3DKkBjmtK5R3WMR6wZGkSoRE`, tag

@@ -149,7 +149,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Log intervention for Team K",
+  "name": "Log intervention for Identity Theft Response",
   "attributes": {
    "href": "/log?team=K",
    "data-discover": "true"
@@ -158,7 +158,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Open Team K’s review brief",
+  "name": "Open Identity Theft Response’s review brief",
   "attributes": {
    "href": "/interventions?team=K&view=review",
    "data-discover": "true"

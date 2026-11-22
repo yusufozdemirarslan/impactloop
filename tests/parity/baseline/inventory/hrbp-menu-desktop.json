@@ -247,53 +247,18 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "No-meeting Wednesdays",
+  "name": "Return-to-office Tuesdays",
   "attributes": {
-   "href": "/interventions/IL-1016",
+   "href": "/interventions/IL-0938",
    "data-discover": "true"
   }
  },
  {
   "tag": "select",
   "role": "combobox",
-  "name": "Category for No-meeting Wednesdays, Team CC",
+  "name": "Category for Return-to-office Tuesdays, Client Onboarding",
   "attributes": {
-   "aria-label": "Category for No-meeting Wednesdays, Team CC"
-  },
-  "value": "",
-  "options": [
-   " = Categorize as…",
-   "Weekly one-on-ones = Weekly one-on-ones",
-   "Recognition routine = Recognition routine",
-   "Coaching = Coaching",
-   "Workload rebalancing = Workload rebalancing",
-   "Work-schedule redesign = Work-schedule redesign"
-  ]
- },
- {
-  "tag": "button",
-  "role": "button",
-  "name": "Categorize",
-  "attributes": {
-   "type": "button",
-   "disabled": ""
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Peer buddy program",
-  "attributes": {
-   "href": "/interventions/IL-1068",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "select",
-  "role": "combobox",
-  "name": "Category for Peer buddy program, Team E",
-  "attributes": {
-   "aria-label": "Category for Peer buddy program, Team E"
+   "aria-label": "Category for Return-to-office Tuesdays, Client Onboarding"
   },
   "value": "",
   "options": [
@@ -326,9 +291,9 @@
  {
   "tag": "select",
   "role": "combobox",
-  "name": "Category for Weekly team huddle, Team G",
+  "name": "Category for Weekly team huddle, Deposit Account Services",
   "attributes": {
-   "aria-label": "Category for Weekly team huddle, Team G"
+   "aria-label": "Category for Weekly team huddle, Deposit Account Services"
   },
   "value": "",
   "options": [
@@ -352,18 +317,53 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Return-to-office Tuesdays",
+  "name": "Peer buddy program",
   "attributes": {
-   "href": "/interventions/IL-0938",
+   "href": "/interventions/IL-1068",
    "data-discover": "true"
   }
  },
  {
   "tag": "select",
   "role": "combobox",
-  "name": "Category for Return-to-office Tuesdays, Team NN",
+  "name": "Category for Peer buddy program, Online Banking Support",
   "attributes": {
-   "aria-label": "Category for Return-to-office Tuesdays, Team NN"
+   "aria-label": "Category for Peer buddy program, Online Banking Support"
+  },
+  "value": "",
+  "options": [
+   " = Categorize as…",
+   "Weekly one-on-ones = Weekly one-on-ones",
+   "Recognition routine = Recognition routine",
+   "Coaching = Coaching",
+   "Workload rebalancing = Workload rebalancing",
+   "Work-schedule redesign = Work-schedule redesign"
+  ]
+ },
+ {
+  "tag": "button",
+  "role": "button",
+  "name": "Categorize",
+  "attributes": {
+   "type": "button",
+   "disabled": ""
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "No-meeting Wednesdays",
+  "attributes": {
+   "href": "/interventions/IL-1016",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "select",
+  "role": "combobox",
+  "name": "Category for No-meeting Wednesdays, Retirement Accounts",
+  "attributes": {
+   "aria-label": "Category for No-meeting Wednesdays, Retirement Accounts"
   },
   "value": "",
   "options": [

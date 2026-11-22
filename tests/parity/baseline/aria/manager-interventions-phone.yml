@@ -64,17 +64,8 @@
           - columnheader "Started"
           - columnheader "Carried out?"
       - rowgroup:
-        - 'row "Team C Weekly one-on-ones IL-1042 · Active Meaningful improvement Next step: Expand to similar teams, or continue Moderate confidence Q05 Someone Cares About Me Voluntary turnover Jan 8, 2026 Carried out"':
-          - rowheader "Team C"
-          - 'cell "Weekly one-on-ones IL-1042 · Active Meaningful improvement Next step: Expand to similar teams, or continue Moderate confidence"':
-            - link "Weekly one-on-ones":
-              - /url: /interventions/IL-1042
-            - text: "IL-1042 · Active Meaningful improvement Next step: Expand to similar teams, or continue Moderate confidence"
-          - cell "Q05 Someone Cares About Me Voluntary turnover"
-          - cell "Jan 8, 2026"
-          - cell "Carried out"
-        - 'row "Team G Other: Weekly team huddle IL-0995 · Final verdict No meaningful change Next step: Adjust how it is done, or discontinue High confidence Q07 Opinions Count Customer satisfaction Mar 3, 2025 Carried out"':
-          - rowheader "Team G"
+        - 'row "Deposit Account Services Other: Weekly team huddle IL-0995 · Final verdict No meaningful change Next step: Adjust how it is done, or discontinue High confidence Q07 Opinions Count Customer satisfaction Mar 3, 2025 Carried out"':
+          - rowheader "Deposit Account Services"
           - 'cell "Other: Weekly team huddle IL-0995 · Final verdict No meaningful change Next step: Adjust how it is done, or discontinue High confidence"':
             - 'link "Other: Weekly team huddle"':
               - /url: /interventions/IL-0995
@@ -82,8 +73,8 @@
           - cell "Q07 Opinions Count Customer satisfaction"
           - cell "Mar 3, 2025"
           - cell "Carried out"
-        - row "Team G Recognition routine IL-1050 · Active Completion unknown Q04 Recognition or Praise Productivity Feb 16, 2026 Completion unknown 4 check-ins overdue":
-          - rowheader "Team G"
+        - row "Deposit Account Services Recognition routine IL-1050 · Active Completion unknown Q04 Recognition or Praise Productivity Feb 16, 2026 Completion unknown 4 check-ins overdue":
+          - rowheader "Deposit Account Services"
           - cell "Recognition routine IL-1050 · Active Completion unknown":
             - link "Recognition routine":
               - /url: /interventions/IL-1050
@@ -94,6 +85,15 @@
             - text: Completion unknown
             - link "4 check-ins overdue":
               - /url: /check-ins?intervention=IL-1050
+        - 'row "Mortgage Servicing Weekly one-on-ones IL-1042 · Active Meaningful improvement Next step: Expand to similar teams, or continue Moderate confidence Q05 Someone Cares About Me Voluntary turnover Jan 8, 2026 Carried out"':
+          - rowheader "Mortgage Servicing"
+          - 'cell "Weekly one-on-ones IL-1042 · Active Meaningful improvement Next step: Expand to similar teams, or continue Moderate confidence"':
+            - link "Weekly one-on-ones":
+              - /url: /interventions/IL-1042
+            - text: "IL-1042 · Active Meaningful improvement Next step: Expand to similar teams, or continue Moderate confidence"
+          - cell "Q05 Someone Cares About Me Voluntary turnover"
+          - cell "Jan 8, 2026"
+          - cell "Carried out"
 - contentinfo:
   - text: ImpactLoop
   - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

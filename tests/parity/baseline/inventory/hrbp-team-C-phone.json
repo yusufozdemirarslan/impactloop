@@ -149,7 +149,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Log intervention for Team C",
+  "name": "Log intervention for Mortgage Servicing",
   "attributes": {
    "href": "/log?team=C",
    "data-discover": "true"
@@ -158,7 +158,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Open Team C’s review brief",
+  "name": "Open Mortgage Servicing’s review brief",
   "attributes": {
    "href": "/interventions?team=C&view=review",
    "data-discover": "true"

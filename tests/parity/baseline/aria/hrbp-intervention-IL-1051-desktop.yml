@@ -40,7 +40,7 @@
           - /url: /interventions
       - listitem: IL-1051
   - paragraph: Card disputes and fraud · Ashford Center
-  - heading "Weekly one-on-ones on Team K" [level=1]
+  - heading "Weekly one-on-ones on Identity Theft Response" [level=1]
   - paragraph:
     - text: Focus item
     - strong: Q05 Someone Cares About Me
@@ -53,7 +53,7 @@
   - text: Tier 1 · Descriptive
   - heading "Not reportable" [level=2]
   - paragraph: "Not reportable: below the privacy minimum"
-  - paragraph: Team K has fewer than 4 members, so its survey results, outcomes, and response rate are excluded from every view and calculation, including totals. The team can still log interventions and record check-ins.
+  - paragraph: Identity Theft Response has fewer than 4 members, so its survey results, outcomes, and response rate are excluded from every view and calculation, including totals. The team can still log interventions and record check-ins.
   - heading "Show your work" [level=2]
   - group: Show your work
   - heading "Change history" [level=2]
@@ -65,7 +65,7 @@
     - heading "Intervention details" [level=2]
     - term: Team
     - definition:
-      - link "Team K":
+      - link "Identity Theft Response":
         - /url: /teams/K
     - term: Owner
     - definition: Manager

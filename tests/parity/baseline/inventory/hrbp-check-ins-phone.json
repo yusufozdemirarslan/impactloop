@@ -149,11 +149,11 @@
  {
   "tag": "div",
   "role": "group",
-  "name": "Record the check-in due April 27, 2026 for Work-schedule redesign, Team DD",
+  "name": "Record the check-in due April 27, 2026 for Work-schedule redesign, International Banking",
   "attributes": {
    "tabindex": "-1",
    "role": "group",
-   "aria-label": "Record the check-in due April 27, 2026 for Work-schedule redesign, Team DD"
+   "aria-label": "Record the check-in due April 27, 2026 for Work-schedule redesign, International Banking"
   }
  },
  {
@@ -192,11 +192,11 @@
  {
   "tag": "div",
   "role": "group",
-  "name": "Record the check-in due June 15, 2026 for Recognition routine, Team MM",
+  "name": "Record the check-in due June 15, 2026 for Recognition routine, Merchant Disputes",
   "attributes": {
    "tabindex": "-1",
    "role": "group",
-   "aria-label": "Record the check-in due June 15, 2026 for Recognition routine, Team MM"
+   "aria-label": "Record the check-in due June 15, 2026 for Recognition routine, Merchant Disputes"
   }
  },
  {
@@ -235,11 +235,11 @@
  {
   "tag": "div",
   "role": "group",
-  "name": "Record the check-in due June 22, 2026 for Workload rebalancing, Team N",
+  "name": "Record the check-in due June 22, 2026 for Workload rebalancing, Chargeback Operations",
   "attributes": {
    "tabindex": "-1",
    "role": "group",
-   "aria-label": "Record the check-in due June 22, 2026 for Workload rebalancing, Team N"
+   "aria-label": "Record the check-in due June 22, 2026 for Workload rebalancing, Chargeback Operations"
   }
  },
  {
@@ -278,11 +278,11 @@
  {
   "tag": "div",
   "role": "group",
-  "name": "Record the check-in due July 6, 2026 for Recognition routine, Team G",
+  "name": "Record the check-in due July 6, 2026 for Recognition routine, Deposit Account Services",
   "attributes": {
    "tabindex": "-1",
    "role": "group",
-   "aria-label": "Record the check-in due July 6, 2026 for Recognition routine, Team G"
+   "aria-label": "Record the check-in due July 6, 2026 for Recognition routine, Deposit Account Services"
   }
  },
  {
@@ -321,11 +321,11 @@
  {
   "tag": "div",
   "role": "group",
-  "name": "Record the check-in due August 3, 2026 for Recognition routine, Team G",
+  "name": "Record the check-in due August 3, 2026 for Recognition routine, Deposit Account Services",
   "attributes": {
    "tabindex": "-1",
    "role": "group",
-   "aria-label": "Record the check-in due August 3, 2026 for Recognition routine, Team G"
+   "aria-label": "Record the check-in due August 3, 2026 for Recognition routine, Deposit Account Services"
   }
  },
  {
@@ -364,11 +364,11 @@
  {
   "tag": "div",
   "role": "group",
-  "name": "Record the check-in due August 31, 2026 for Recognition routine, Team G",
+  "name": "Record the check-in due August 31, 2026 for Recognition routine, Deposit Account Services",
   "attributes": {
    "tabindex": "-1",
    "role": "group",
-   "aria-label": "Record the check-in due August 31, 2026 for Recognition routine, Team G"
+   "aria-label": "Record the check-in due August 31, 2026 for Recognition routine, Deposit Account Services"
   }
  },
  {
@@ -407,11 +407,11 @@
  {
   "tag": "div",
   "role": "group",
-  "name": "Record the check-in due September 7, 2026 for Coaching, Team YY",
+  "name": "Record the check-in due September 7, 2026 for Coaching, Fraud Prevention",
   "attributes": {
    "tabindex": "-1",
    "role": "group",
-   "aria-label": "Record the check-in due September 7, 2026 for Coaching, Team YY"
+   "aria-label": "Record the check-in due September 7, 2026 for Coaching, Fraud Prevention"
   }
  },
  {
@@ -450,11 +450,11 @@
  {
   "tag": "div",
   "role": "group",
-  "name": "Record the check-in due September 28, 2026 for Recognition routine, Team G",
+  "name": "Record the check-in due September 28, 2026 for Recognition routine, Deposit Account Services",
   "attributes": {
    "tabindex": "-1",
    "role": "group",
-   "aria-label": "Record the check-in due September 28, 2026 for Recognition routine, Team G"
+   "aria-label": "Record the check-in due September 28, 2026 for Recognition routine, Deposit Account Services"
   }
  },
  {
@@ -490,7 +490,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Team XX · Work-schedule redesignDue Oct 12, 2026 · recorded Oct 22, 2026Done as plannedLate",
+  "name": "Wire Fraud Investigations · Work-schedule redesignDue Oct 12, 2026 · recorded Oct 22, 2026Done as plannedLate",
   "attributes": {
    "href": "/interventions/IL-1006",
    "data-discover": "true"
@@ -499,7 +499,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Team MM · Recognition routineDue Oct 19, 2026 · recorded Oct 22, 2026Done as planned",
+  "name": "Merchant Disputes · Recognition routineDue Oct 19, 2026 · recorded Oct 22, 2026Done as planned",
   "attributes": {
    "href": "/interventions/IL-0982",
    "data-discover": "true"
@@ -508,7 +508,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Team R · Workload rebalancingDue Oct 19, 2026 · recorded Oct 22, 2026Not done",
+  "name": "Account Opening · Workload rebalancingDue Oct 19, 2026 · recorded Oct 22, 2026Not done",
   "attributes": {
    "href": "/interventions/IL-1049",
    "data-discover": "true"
@@ -517,7 +517,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Team Y · Recognition routineDue Oct 21, 2026 · recorded Oct 22, 2026Done as planned",
+  "name": "Dispute Resolution · Recognition routineDue Oct 21, 2026 · recorded Oct 22, 2026Done as planned",
   "attributes": {
    "href": "/interventions/IL-1047",
    "data-discover": "true"
@@ -526,7 +526,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Team X · Weekly one-on-onesDue Oct 19, 2026 · recorded Oct 21, 2026Done as planned",
+  "name": "Payroll Services · Weekly one-on-onesDue Oct 19, 2026 · recorded Oct 21, 2026Done as planned",
   "attributes": {
    "href": "/interventions/IL-0996",
    "data-discover": "true"
@@ -535,7 +535,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Team ZZ · CoachingDue Oct 19, 2026 · recorded Oct 21, 2026Done as planned",
+  "name": "Stolen Card Services · CoachingDue Oct 19, 2026 · recorded Oct 21, 2026Done as planned",
   "attributes": {
    "href": "/interventions/IL-1014",
    "data-discover": "true"

@@ -191,7 +191,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Weekly one-on-ones on Team C",
+  "name": "Weekly one-on-ones on Mortgage Servicing",
   "attributes": {
    "href": "/interventions/IL-1042",
    "data-discover": "true"
@@ -200,9 +200,9 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "“Did adding weekly one-on-ones reduce turnover on Team C?”",
+  "name": "“Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?”",
   "attributes": {
-   "href": "/ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Team%20C%3F",
+   "href": "/ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Mortgage%20Servicing%3F",
    "data-discover": "true"
   }
  },
@@ -254,7 +254,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Work-schedule redesign · Team BB No meaningful changeModerate confidence Next step: Adjust how it is done, or discontinue",
+  "name": "Work-schedule redesign · Treasury Services No meaningful changeModerate confidence Next step: Adjust how it is done, or discontinue",
   "attributes": {
    "href": "/interventions/IL-1002",
    "data-discover": "true"
@@ -263,7 +263,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Workload rebalancing · Team N No meaningful changeLow confidence Next step: Continue and re-check at the next team review",
+  "name": "Workload rebalancing · Chargeback Operations No meaningful changeLow confidence Next step: Continue and re-check at the next team review",
   "attributes": {
    "href": "/interventions/IL-1000",
    "data-discover": "true"
@@ -272,7 +272,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Weekly one-on-ones · Team X No meaningful changeLow confidence Next step: Continue and re-check at the next team review",
+  "name": "Weekly one-on-ones · Payroll Services No meaningful changeLow confidence Next step: Continue and re-check at the next team review",
   "attributes": {
    "href": "/interventions/IL-0996",
    "data-discover": "true"
@@ -281,7 +281,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Coaching · Team N No meaningful changeLow confidence Next step: Continue and re-check at the next team review",
+  "name": "Coaching · Chargeback Operations No meaningful changeLow confidence Next step: Continue and re-check at the next team review",
   "attributes": {
    "href": "/interventions/IL-0993",
    "data-discover": "true"
@@ -290,34 +290,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "1 overdue check-inWork-schedule redesign on Team DD, started Feb 2, 2026.",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-0985",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "4 overdue check-insRecognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-1050",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "1 overdue check-inRecognition routine on Team MM, started Jan 26, 2026.",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-0982",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "1 overdue check-inWorkload rebalancing on Team N, started Apr 13, 2026.",
+  "name": "1 overdue check-inWorkload rebalancing on Chargeback Operations, started Apr 13, 2026.",
   "attributes": {
    "href": "/check-ins?intervention=IL-1000",
    "data-discover": "true"
@@ -326,9 +299,36 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "1 overdue check-inCoaching on Team YY, started Jul 13, 2026. Completion stays unknown until it is recorded.",
+  "name": "4 overdue check-insRecognition routine on Deposit Account Services, started Feb 16, 2026. Completion stays unknown until it is recorded.",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "1 overdue check-inCoaching on Fraud Prevention, started Jul 13, 2026. Completion stays unknown until it is recorded.",
   "attributes": {
    "href": "/check-ins?intervention=IL-1019",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "1 overdue check-inWork-schedule redesign on International Banking, started Feb 2, 2026.",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-0985",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "1 overdue check-inRecognition routine on Merchant Disputes, started Jan 26, 2026.",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-0982",
    "data-discover": "true"
   }
  },

@@ -37,15 +37,15 @@
       - listitem:
         - link "Team results":
           - /url: /teams
-      - listitem: Team K
+      - listitem: Identity Theft Response
   - paragraph: Card disputes and fraud
-  - heading "Team K" [level=1]
-  - link "Log intervention for Team K":
+  - heading "Identity Theft Response" [level=1]
+  - link "Log intervention for Identity Theft Response":
     - /url: /log?team=K
-  - link "Open Team K’s review brief":
+  - link "Open Identity Theft Response’s review brief":
     - /url: /interventions?team=K&view=review
   - paragraph: "Not reportable: below the privacy minimum"
-  - paragraph: Team K has fewer than 4 members, so its survey results, outcomes, and response rate are excluded from every view and calculation, including totals. The team can still log interventions and record check-ins.
+  - paragraph: Identity Theft Response has fewer than 4 members, so its survey results, outcomes, and response rate are excluded from every view and calculation, including totals. The team can still log interventions and record check-ins.
   - heading "Interventions on this team" [level=2]
   - list:
     - listitem:

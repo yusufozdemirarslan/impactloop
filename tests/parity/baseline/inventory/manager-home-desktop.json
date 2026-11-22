@@ -167,7 +167,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Weekly one-on-ones on Team C",
+  "name": "Weekly one-on-ones on Mortgage Servicing",
   "attributes": {
    "href": "/interventions/IL-1042",
    "data-discover": "true"
@@ -176,9 +176,9 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "“Did adding weekly one-on-ones reduce turnover on Team C?”",
+  "name": "“Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?”",
   "attributes": {
-   "href": "/ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Team%20C%3F",
+   "href": "/ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Mortgage%20Servicing%3F",
    "data-discover": "true"
   }
  },
@@ -230,7 +230,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Weekly one-on-ones · Team C Meaningful improvementModerate confidence Next step: Expand to similar teams, or continue",
+  "name": "Weekly one-on-ones · Mortgage Servicing Meaningful improvementModerate confidence Next step: Expand to similar teams, or continue",
   "attributes": {
    "href": "/interventions/IL-1042",
    "data-discover": "true"
@@ -239,7 +239,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Other: Weekly team huddle · Team G No meaningful changeHigh confidence Next step: Adjust how it is done, or discontinue",
+  "name": "Other: Weekly team huddle · Deposit Account Services No meaningful changeHigh confidence Next step: Adjust how it is done, or discontinue",
   "attributes": {
    "href": "/interventions/IL-0995",
    "data-discover": "true"
@@ -248,7 +248,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "4 overdue check-insRecognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.",
+  "name": "4 overdue check-insRecognition routine on Deposit Account Services, started Feb 16, 2026. Completion stays unknown until it is recorded.",
   "attributes": {
    "href": "/check-ins?intervention=IL-1050",
    "data-discover": "true"
@@ -257,7 +257,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Uncategorized “Other” entryOther: Weekly team huddle on Team G can join the playbook once an HR business partner categorizes it.",
+  "name": "Uncategorized “Other” entryOther: Weekly team huddle on Deposit Account Services can join the playbook once an HR business partner categorizes it.",
   "attributes": {
    "href": "/interventions/IL-0995",
    "data-discover": "true"
@@ -272,25 +272,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Team C",
-  "attributes": {
-   "href": "/teams/C",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Weekly one-on-ones",
-  "attributes": {
-   "href": "/interventions/IL-1042",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team G",
+  "name": "Deposit Account Services",
   "attributes": {
    "href": "/teams/G",
    "data-discover": "true"
@@ -311,6 +293,24 @@
   "name": "Recognition routine",
   "attributes": {
    "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Mortgage Servicing",
+  "attributes": {
+   "href": "/teams/C",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones",
+  "attributes": {
+   "href": "/interventions/IL-1042",
    "data-discover": "true"
   }
  }

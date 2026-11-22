@@ -51,11 +51,11 @@
       - heading "Suggested questions" [level=2]
       - list:
         - listitem:
-          - button "Did adding weekly one-on-ones reduce turnover on Team C?"
+          - button "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?"
         - listitem:
-          - button "Absenteeism changed on Team BB after work-schedule redesign. Did that make the difference?"
+          - button "Absenteeism changed on Treasury Services after work-schedule redesign. Did that make the difference?"
         - listitem:
-          - button "How is weekly one-on-ones on Team UU going so far?"
+          - button "How is weekly one-on-ones on Priority Client Care going so far?"
     - button "Log an intervention"
     - list:
       - listitem:
@@ -66,35 +66,35 @@
       - heading "Your conversations" [level=2]
       - list:
         - listitem:
-          - link "Did adding weekly one-on-ones reduce turnover on Team C?":
+          - link "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?":
             - /url: /ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65
-          - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?"'
+          - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?"'
         - listitem:
-          - link "Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?":
+          - link "Absenteeism fell on Small Business Banking after the work-schedule redesign. Did the redesign do that?":
             - /url: /ask?c=e3a6bbe2-645d-43dd-b7ab-47950da7139c
-          - 'button "Delete conversation: Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?"'
+          - 'button "Delete conversation: Absenteeism fell on Small Business Banking after the work-schedule redesign. Did the redesign do that?"'
         - listitem:
-          - link "Is the recognition routine on Team F working?":
+          - link "Is the recognition routine on Credit Card Services working?":
             - /url: /ask?c=786b7241-3528-455b-a717-7dcf0cc13c63
-          - 'button "Delete conversation: Is the recognition routine on Team F working?"'
+          - 'button "Delete conversation: Is the recognition routine on Credit Card Services working?"'
         - listitem:
-          - link "Did workload rebalancing on Team D work?":
+          - link "Did workload rebalancing on Card Fraud Detection work?":
             - /url: /ask?c=d86d6ba3-4386-45a0-be04-c938c7e22aea
-          - 'button "Delete conversation: Did workload rebalancing on Team D work?"'
+          - 'button "Delete conversation: Did workload rebalancing on Card Fraud Detection work?"'
         - listitem:
-          - link "Did adding weekly one-on-ones reduce turnover on Team C?":
+          - link "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?":
             - /url: /ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743
-          - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?"'
+          - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?"'
       - button "Show 3 more"
     - article:
-      - paragraph: Did adding weekly one-on-ones reduce turnover on Team C?
-      - paragraph: You asked whether weekly one-on-ones on Team C coincided with a meaningful change in voluntary turnover.
-      - region "Weekly one-on-ones on Team C":
-        - paragraph: Team C · Weekly one-on-ones
+      - paragraph: Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?
+      - paragraph: You asked whether weekly one-on-ones on Mortgage Servicing coincided with a meaningful change in voluntary turnover.
+      - region "Weekly one-on-ones on Mortgage Servicing":
+        - paragraph: Mortgage Servicing · Weekly one-on-ones
         - text: Tier 3 · Compared with similar teams
         - heading "Meaningful improvement" [level=2]
         - text: Moderate confidence
-        - paragraph: "Team C’s weekly one-on-ones are assessed as Meaningful improvement. Voluntary turnover fell 54.7 pp more than at 7 similar teams, consistent with the intervention coinciding with improvement. This is not proof. Confidence is Moderate because three of four after quarters are in. Next step: Expand to similar teams, or continue."
+        - paragraph: "Mortgage Servicing’s weekly one-on-ones are assessed as Meaningful improvement. Voluntary turnover fell 54.7 pp more than at 7 similar teams, consistent with the intervention coinciding with improvement. This is not proof. Confidence is Moderate because three of four after quarters are in. Next step: Expand to similar teams, or continue."
         - paragraph: AI-written · passed the answer check
         - paragraph: Focus item
         - paragraph: Q05 Someone Cares About Me
@@ -115,13 +115,13 @@
         - tabpanel "Intended outcome":
           - figure "Voluntary turnover by quarter":
             - text: Voluntary turnover by quarter
-            - table "Voluntary turnover by quarter, Team C and similar teams (combined average). The start is marked at Q1 '26. Baseline average 65.3%.":
-              - caption: Voluntary turnover by quarter, Team C and similar teams (combined average). The start is marked at Q1 '26. Baseline average 65.3%.
+            - table "Voluntary turnover by quarter, Mortgage Servicing and similar teams (combined average). The start is marked at Q1 '26. Baseline average 65.3%.":
+              - caption: Voluntary turnover by quarter, Mortgage Servicing and similar teams (combined average). The start is marked at Q1 '26. Baseline average 65.3%.
               - rowgroup:
-                - row "Quarter Period Team C Similar teams":
+                - row "Quarter Period Mortgage Servicing Similar teams":
                   - columnheader "Quarter"
                   - columnheader "Period"
-                  - columnheader "Team C"
+                  - columnheader "Mortgage Servicing"
                   - columnheader "Similar teams"
               - rowgroup:
                 - row "Q1 '25 Baseline 71.5% 52.8%":
@@ -169,7 +169,7 @@
         - group: Discussion questions
         - link "Open intervention":
           - /url: /interventions/IL-1042
-        - link "Open Team C’s review brief":
+        - link "Open Mortgage Servicing’s review brief":
           - /url: /interventions?team=C&view=review
       - text: Was this answer helpful?
       - button "Helpful"
@@ -195,12 +195,12 @@
     - list:
       - listitem:
         - text: See a verdict
-        - link "Weekly one-on-ones on Team C":
+        - link "Weekly one-on-ones on Mortgage Servicing":
           - /url: /interventions/IL-1042
       - listitem:
         - text: Ask about it
-        - link "“Did adding weekly one-on-ones reduce turnover on Team C?”":
-          - /url: /ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Team%20C%3F
+        - link "“Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?”":
+          - /url: /ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Mortgage%20Servicing%3F
       - listitem:
         - text: Log your own
         - link "Log intervention":
@@ -225,47 +225,47 @@
     - /url: /interventions
   - list:
     - listitem:
-      - 'link "Work-schedule redesign · Team BB No meaningful change Moderate confidence Next step: Adjust how it is done, or discontinue"':
+      - 'link "Work-schedule redesign · Treasury Services No meaningful change Moderate confidence Next step: Adjust how it is done, or discontinue"':
         - /url: /interventions/IL-1002
-        - paragraph: Work-schedule redesign · Team BB
+        - paragraph: Work-schedule redesign · Treasury Services
         - text: No meaningful change Moderate confidence
         - paragraph: "Next step: Adjust how it is done, or discontinue"
     - listitem:
-      - 'link "Workload rebalancing · Team N No meaningful change Low confidence Next step: Continue and re-check at the next team review"':
+      - 'link "Workload rebalancing · Chargeback Operations No meaningful change Low confidence Next step: Continue and re-check at the next team review"':
         - /url: /interventions/IL-1000
-        - paragraph: Workload rebalancing · Team N
+        - paragraph: Workload rebalancing · Chargeback Operations
         - text: No meaningful change Low confidence
         - paragraph: "Next step: Continue and re-check at the next team review"
     - listitem:
-      - 'link "Weekly one-on-ones · Team X No meaningful change Low confidence Next step: Continue and re-check at the next team review"':
+      - 'link "Weekly one-on-ones · Payroll Services No meaningful change Low confidence Next step: Continue and re-check at the next team review"':
         - /url: /interventions/IL-0996
-        - paragraph: Weekly one-on-ones · Team X
+        - paragraph: Weekly one-on-ones · Payroll Services
         - text: No meaningful change Low confidence
         - paragraph: "Next step: Continue and re-check at the next team review"
     - listitem:
-      - 'link "Coaching · Team N No meaningful change Low confidence Next step: Continue and re-check at the next team review"':
+      - 'link "Coaching · Chargeback Operations No meaningful change Low confidence Next step: Continue and re-check at the next team review"':
         - /url: /interventions/IL-0993
-        - paragraph: Coaching · Team N
+        - paragraph: Coaching · Chargeback Operations
         - text: No meaningful change Low confidence
         - paragraph: "Next step: Continue and re-check at the next team review"
   - heading "Needs attention" [level=2]
   - text: 13 items
   - list:
     - listitem:
-      - link "1 overdue check-in Work-schedule redesign on Team DD, started Feb 2, 2026.":
-        - /url: /check-ins?intervention=IL-0985
-    - listitem:
-      - link "4 overdue check-ins Recognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.":
-        - /url: /check-ins?intervention=IL-1050
-    - listitem:
-      - link "1 overdue check-in Recognition routine on Team MM, started Jan 26, 2026.":
-        - /url: /check-ins?intervention=IL-0982
-    - listitem:
-      - link "1 overdue check-in Workload rebalancing on Team N, started Apr 13, 2026.":
+      - link "1 overdue check-in Workload rebalancing on Chargeback Operations, started Apr 13, 2026.":
         - /url: /check-ins?intervention=IL-1000
     - listitem:
-      - link "1 overdue check-in Coaching on Team YY, started Jul 13, 2026. Completion stays unknown until it is recorded.":
+      - link "4 overdue check-ins Recognition routine on Deposit Account Services, started Feb 16, 2026. Completion stays unknown until it is recorded.":
+        - /url: /check-ins?intervention=IL-1050
+    - listitem:
+      - link "1 overdue check-in Coaching on Fraud Prevention, started Jul 13, 2026. Completion stays unknown until it is recorded.":
         - /url: /check-ins?intervention=IL-1019
+    - listitem:
+      - link "1 overdue check-in Work-schedule redesign on International Banking, started Feb 2, 2026.":
+        - /url: /check-ins?intervention=IL-0985
+    - listitem:
+      - link "1 overdue check-in Recognition routine on Merchant Disputes, started Jan 26, 2026.":
+        - /url: /check-ins?intervention=IL-0982
   - button "Show 8 more"
   - heading "Intervention dashboard" [level=2]
   - group: Intervention dashboard 48 teams, A to Z · never ranked or scored Show

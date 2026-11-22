@@ -53,120 +53,120 @@
     - table "Planted stories and their results in the original data":
       - caption: Planted stories and their results in the original data
       - rowgroup:
-        - 'row "Team B Intervention: Coaching Result: Stopped Tier 1 Next step: Discontinue, as the team chose"':
-          - rowheader "Team B"
-          - 'cell "Intervention: Coaching"'
-          - 'cell "Result: Stopped"'
-          - cell "Tier 1"
-          - 'cell "Next step: Discontinue, as the team chose"'
-        - 'row "Team C Intervention: Weekly one-on-ones Result: Meaningful improvement Tier 3 · Moderate Next step: Expand to similar teams, or continue"':
-          - rowheader "Team C"
-          - 'cell "Intervention: Weekly one-on-ones"'
-          - 'cell "Result: Meaningful improvement"'
-          - cell "Tier 3 · Moderate"
-          - 'cell "Next step: Expand to similar teams, or continue"'
-        - 'row "Team CC Intervention: Other: No-meeting Wednesdays Result: No meaningful change Tier 3 · High Next step: Adjust how it is done, or discontinue"':
-          - rowheader "Team CC"
-          - 'cell "Intervention: Other: No-meeting Wednesdays"'
-          - 'cell "Result: No meaningful change"'
-          - cell "Tier 3 · High"
-          - 'cell "Next step: Adjust how it is done, or discontinue"'
-        - 'row "Team D Intervention: Workload rebalancing Result: Decline Tier 3 · Moderate Next step: Adjust or discontinue, and discuss with the team"':
-          - rowheader "Team D"
-          - 'cell "Intervention: Workload rebalancing"'
-          - 'cell "Result: Decline"'
-          - cell "Tier 3 · Moderate"
-          - 'cell "Next step: Adjust or discontinue, and discuss with the team"'
-        - 'row "Team E Intervention: Other: Peer buddy program Result: Below the evidence minimum Tier 1 Next step: Continue until a verdict is possible"':
-          - rowheader "Team E"
-          - 'cell "Intervention: Other: Peer buddy program"'
-          - 'cell "Result: Below the evidence minimum"'
-          - cell "Tier 1"
-          - 'cell "Next step: Continue until a verdict is possible"'
-        - 'row "Team F Intervention: Recognition routine Result: No meaningful change Tier 3 · Moderate Next step: Adjust how it is done, or discontinue"':
-          - rowheader "Team F"
-          - 'cell "Intervention: Recognition routine"'
-          - 'cell "Result: No meaningful change"'
-          - cell "Tier 3 · Moderate"
-          - 'cell "Next step: Adjust how it is done, or discontinue"'
-        - 'row "Team G Intervention: Recognition routine Result: Completion unknown Tier 1 Next step: Record the missing check-in"':
-          - rowheader "Team G"
-          - 'cell "Intervention: Recognition routine"'
-          - 'cell "Result: Completion unknown"'
-          - cell "Tier 1"
-          - 'cell "Next step: Record the missing check-in"'
-        - 'row "Team H Intervention: Work-schedule redesign Result: No meaningful change Tier 3 · Moderate Next step: Adjust how it is done, or discontinue"':
-          - rowheader "Team H"
-          - 'cell "Intervention: Work-schedule redesign"'
-          - 'cell "Result: No meaningful change"'
-          - cell "Tier 3 · Moderate"
-          - 'cell "Next step: Adjust how it is done, or discontinue"'
-        - 'row "Team K Intervention: Weekly one-on-ones Result: Not reportable Tier 1 Next step: No verdict possible; discuss in team reviews"':
-          - rowheader "Team K"
-          - 'cell "Intervention: Weekly one-on-ones"'
-          - 'cell "Result: Not reportable"'
-          - cell "Tier 1"
-          - 'cell "Next step: No verdict possible; discuss in team reviews"'
-        - 'row "Team L Intervention: Work-schedule redesign Result: Not reportable Tier 1 Next step: No verdict possible; discuss in team reviews"':
-          - rowheader "Team L"
-          - 'cell "Intervention: Work-schedule redesign"'
-          - 'cell "Result: Not reportable"'
-          - cell "Tier 1"
-          - 'cell "Next step: No verdict possible; discuss in team reviews"'
-        - 'row "Team M Intervention: Coaching Result: Below the evidence minimum Tier 1 Next step: Continue until a verdict is possible"':
-          - rowheader "Team M"
-          - 'cell "Intervention: Coaching"'
-          - 'cell "Result: Below the evidence minimum"'
-          - cell "Tier 1"
-          - 'cell "Next step: Continue until a verdict is possible"'
-        - 'row "Team P Intervention: Recognition routine Result: Meaningful improvement Tier 3 · Low Next step: Continue and re-check at the next team review"':
-          - rowheader "Team P"
-          - 'cell "Intervention: Recognition routine"'
-          - 'cell "Result: Meaningful improvement"'
-          - cell "Tier 3 · Low"
-          - 'cell "Next step: Continue and re-check at the next team review"'
-        - 'row "Team P Intervention: Coaching Result: Meaningful improvement Tier 3 · Low Next step: Continue and re-check at the next team review"':
-          - rowheader "Team P"
-          - 'cell "Intervention: Coaching"'
-          - 'cell "Result: Meaningful improvement"'
-          - cell "Tier 3 · Low"
-          - 'cell "Next step: Continue and re-check at the next team review"'
-        - 'row "Team QQ Intervention: Other: Flexible hours pilot Result: No meaningful change Tier 3 · Moderate Next step: Adjust how it is done, or discontinue"':
-          - rowheader "Team QQ"
-          - 'cell "Intervention: Other: Flexible hours pilot"'
-          - 'cell "Result: No meaningful change"'
-          - cell "Tier 3 · Moderate"
-          - 'cell "Next step: Adjust how it is done, or discontinue"'
-        - 'row "Team R Intervention: Workload rebalancing Result: Not carried out Tier 1 Next step: Adjust: complete or re-plan before assessing"':
-          - rowheader "Team R"
+        - 'row "Account Opening Intervention: Workload rebalancing Result: Not carried out Tier 1 Next step: Adjust: complete or re-plan before assessing"':
+          - rowheader "Account Opening"
           - 'cell "Intervention: Workload rebalancing"'
           - 'cell "Result: Not carried out"'
           - cell "Tier 1"
           - 'cell "Next step: Adjust: complete or re-plan before assessing"'
-        - 'row "Team S Intervention: Coaching Result: Mixed result Tier 3 · Moderate Next step: Adjust how it is done, and discuss with the team"':
-          - rowheader "Team S"
+        - 'row "Auto Loan Servicing Intervention: Coaching Result: Stopped Tier 1 Next step: Discontinue, as the team chose"':
+          - rowheader "Auto Loan Servicing"
+          - 'cell "Intervention: Coaching"'
+          - 'cell "Result: Stopped"'
+          - cell "Tier 1"
+          - 'cell "Next step: Discontinue, as the team chose"'
+        - 'row "Card Fraud Detection Intervention: Workload rebalancing Result: Decline Tier 3 · Moderate Next step: Adjust or discontinue, and discuss with the team"':
+          - rowheader "Card Fraud Detection"
+          - 'cell "Intervention: Workload rebalancing"'
+          - 'cell "Result: Decline"'
+          - cell "Tier 3 · Moderate"
+          - 'cell "Next step: Adjust or discontinue, and discuss with the team"'
+        - 'row "Consumer Lending Intervention: Coaching Result: Mixed result Tier 3 · Moderate Next step: Adjust how it is done, and discuss with the team"':
+          - rowheader "Consumer Lending"
           - 'cell "Intervention: Coaching"'
           - 'cell "Result: Mixed result"'
           - cell "Tier 3 · Moderate"
           - 'cell "Next step: Adjust how it is done, and discuss with the team"'
-        - 'row "Team V Intervention: Work-schedule redesign Result: Meaningful improvement Tier 3 · High Next step: Expand to similar teams, or continue"':
-          - rowheader "Team V"
-          - 'cell "Intervention: Work-schedule redesign"'
-          - 'cell "Result: Meaningful improvement"'
-          - cell "Tier 3 · High"
-          - 'cell "Next step: Expand to similar teams, or continue"'
-        - 'row "Team W Intervention: Work-schedule redesign Result: Descriptive only: dates unreliable Tier 1 Next step: No verdict possible; discuss in team reviews"':
-          - rowheader "Team W"
-          - 'cell "Intervention: Work-schedule redesign"'
-          - 'cell "Result: Descriptive only: dates unreliable"'
+        - 'row "Credit Card Services Intervention: Recognition routine Result: No meaningful change Tier 3 · Moderate Next step: Adjust how it is done, or discontinue"':
+          - rowheader "Credit Card Services"
+          - 'cell "Intervention: Recognition routine"'
+          - 'cell "Result: No meaningful change"'
+          - cell "Tier 3 · Moderate"
+          - 'cell "Next step: Adjust how it is done, or discontinue"'
+        - 'row "Deposit Account Services Intervention: Recognition routine Result: Completion unknown Tier 1 Next step: Record the missing check-in"':
+          - rowheader "Deposit Account Services"
+          - 'cell "Intervention: Recognition routine"'
+          - 'cell "Result: Completion unknown"'
           - cell "Tier 1"
-          - 'cell "Next step: No verdict possible; discuss in team reviews"'
-        - 'row "Team Y Intervention: Recognition routine Result: Meaningful improvement Tier 2 · Low Next step: Continue and re-check at the next team review"':
-          - rowheader "Team Y"
+          - 'cell "Next step: Record the missing check-in"'
+        - 'row "Digital Wallet Support Intervention: Other: Flexible hours pilot Result: No meaningful change Tier 3 · Moderate Next step: Adjust how it is done, or discontinue"':
+          - rowheader "Digital Wallet Support"
+          - 'cell "Intervention: Other: Flexible hours pilot"'
+          - 'cell "Result: No meaningful change"'
+          - cell "Tier 3 · Moderate"
+          - 'cell "Next step: Adjust how it is done, or discontinue"'
+        - 'row "Dispute Resolution Intervention: Recognition routine Result: Meaningful improvement Tier 2 · Low Next step: Continue and re-check at the next team review"':
+          - rowheader "Dispute Resolution"
           - 'cell "Intervention: Recognition routine"'
           - 'cell "Result: Meaningful improvement"'
           - cell "Tier 2 · Low"
           - 'cell "Next step: Continue and re-check at the next team review"'
+        - 'row "Home Equity Lending Intervention: Coaching Result: Below the evidence minimum Tier 1 Next step: Continue until a verdict is possible"':
+          - rowheader "Home Equity Lending"
+          - 'cell "Intervention: Coaching"'
+          - 'cell "Result: Below the evidence minimum"'
+          - cell "Tier 1"
+          - 'cell "Next step: Continue until a verdict is possible"'
+        - 'row "Identity Theft Response Intervention: Weekly one-on-ones Result: Not reportable Tier 1 Next step: No verdict possible; discuss in team reviews"':
+          - rowheader "Identity Theft Response"
+          - 'cell "Intervention: Weekly one-on-ones"'
+          - 'cell "Result: Not reportable"'
+          - cell "Tier 1"
+          - 'cell "Next step: No verdict possible; discuss in team reviews"'
+        - 'row "Investment Services Intervention: Work-schedule redesign Result: Meaningful improvement Tier 3 · High Next step: Expand to similar teams, or continue"':
+          - rowheader "Investment Services"
+          - 'cell "Intervention: Work-schedule redesign"'
+          - 'cell "Result: Meaningful improvement"'
+          - cell "Tier 3 · High"
+          - 'cell "Next step: Expand to similar teams, or continue"'
+        - 'row "Mortgage Servicing Intervention: Weekly one-on-ones Result: Meaningful improvement Tier 3 · Moderate Next step: Expand to similar teams, or continue"':
+          - rowheader "Mortgage Servicing"
+          - 'cell "Intervention: Weekly one-on-ones"'
+          - 'cell "Result: Meaningful improvement"'
+          - cell "Tier 3 · Moderate"
+          - 'cell "Next step: Expand to similar teams, or continue"'
+        - 'row "Online Banking Support Intervention: Other: Peer buddy program Result: Below the evidence minimum Tier 1 Next step: Continue until a verdict is possible"':
+          - rowheader "Online Banking Support"
+          - 'cell "Intervention: Other: Peer buddy program"'
+          - 'cell "Result: Below the evidence minimum"'
+          - cell "Tier 1"
+          - 'cell "Next step: Continue until a verdict is possible"'
+        - 'row "Overdraft Services Intervention: Work-schedule redesign Result: Descriptive only: dates unreliable Tier 1 Next step: No verdict possible; discuss in team reviews"':
+          - rowheader "Overdraft Services"
+          - 'cell "Intervention: Work-schedule redesign"'
+          - 'cell "Result: Descriptive only: dates unreliable"'
+          - cell "Tier 1"
+          - 'cell "Next step: No verdict possible; discuss in team reviews"'
+        - 'row "Premier Client Services Intervention: Recognition routine Result: Meaningful improvement Tier 3 · Low Next step: Continue and re-check at the next team review"':
+          - rowheader "Premier Client Services"
+          - 'cell "Intervention: Recognition routine"'
+          - 'cell "Result: Meaningful improvement"'
+          - cell "Tier 3 · Low"
+          - 'cell "Next step: Continue and re-check at the next team review"'
+        - 'row "Premier Client Services Intervention: Coaching Result: Meaningful improvement Tier 3 · Low Next step: Continue and re-check at the next team review"':
+          - rowheader "Premier Client Services"
+          - 'cell "Intervention: Coaching"'
+          - 'cell "Result: Meaningful improvement"'
+          - cell "Tier 3 · Low"
+          - 'cell "Next step: Continue and re-check at the next team review"'
+        - 'row "Retirement Accounts Intervention: Other: No-meeting Wednesdays Result: No meaningful change Tier 3 · High Next step: Adjust how it is done, or discontinue"':
+          - rowheader "Retirement Accounts"
+          - 'cell "Intervention: Other: No-meeting Wednesdays"'
+          - 'cell "Result: No meaningful change"'
+          - cell "Tier 3 · High"
+          - 'cell "Next step: Adjust how it is done, or discontinue"'
+        - 'row "Small Business Banking Intervention: Work-schedule redesign Result: No meaningful change Tier 3 · Moderate Next step: Adjust how it is done, or discontinue"':
+          - rowheader "Small Business Banking"
+          - 'cell "Intervention: Work-schedule redesign"'
+          - 'cell "Result: No meaningful change"'
+          - cell "Tier 3 · Moderate"
+          - 'cell "Next step: Adjust how it is done, or discontinue"'
+        - 'row "Wealth Advisory Intervention: Work-schedule redesign Result: Not reportable Tier 1 Next step: No verdict possible; discuss in team reviews"':
+          - rowheader "Wealth Advisory"
+          - 'cell "Intervention: Work-schedule redesign"'
+          - 'cell "Result: Not reportable"'
+          - cell "Tier 1"
+          - 'cell "Next step: No verdict possible; discuss in team reviews"'
     - paragraph: Intended results under rules v1.0; sizes and added quarters are in Planted stories.
 - contentinfo:
   - text: ImpactLoop

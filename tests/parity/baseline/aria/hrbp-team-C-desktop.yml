@@ -38,13 +38,13 @@
       - listitem:
         - link "Team results":
           - /url: /teams
-      - listitem: Team C
+      - listitem: Mortgage Servicing
   - paragraph: Customer service · 17 members
-  - heading "Team C" [level=1]
+  - heading "Mortgage Servicing" [level=1]
   - paragraph: Q3 2026 results for the State of the Team conversation.
-  - link "Log intervention for Team C":
+  - link "Log intervention for Mortgage Servicing":
     - /url: /log?team=C
-  - link "Open Team C’s review brief":
+  - link "Open Mortgage Servicing’s review brief":
     - /url: /interventions?team=C&view=review
   - heading "Item averages" [level=2]
   - text: Foundation item
@@ -178,12 +178,12 @@
     - tabpanel "By quarter":
       - figure "Engagement score Average of the 12 item averages":
         - text: Engagement score Average of the 12 item averages
-        - table "Team C Engagement score by quarter":
-          - caption: Team C Engagement score by quarter
+        - table "Mortgage Servicing Engagement score by quarter":
+          - caption: Mortgage Servicing Engagement score by quarter
           - rowgroup:
-            - row "Period Team C":
+            - row "Period Mortgage Servicing":
               - columnheader "Period"
-              - columnheader "Team C"
+              - columnheader "Mortgage Servicing"
           - rowgroup:
             - row "Q4 '23 4.50":
               - rowheader "Q4 '23"
@@ -223,12 +223,12 @@
               - cell "4.60"
       - figure "Q00 Overall satisfaction December annual survey only":
         - text: Q00 Overall satisfaction December annual survey only
-        - table "Team C Q00 Overall satisfaction by quarter":
-          - caption: Team C Q00 Overall satisfaction by quarter
+        - table "Mortgage Servicing Q00 Overall satisfaction by quarter":
+          - caption: Mortgage Servicing Q00 Overall satisfaction by quarter
           - rowgroup:
-            - row "Period Team C":
+            - row "Period Mortgage Servicing":
               - columnheader "Period"
-              - columnheader "Team C"
+              - columnheader "Mortgage Servicing"
           - rowgroup:
             - row "Q4 '23 4.44":
               - rowheader "Q4 '23"
@@ -241,12 +241,12 @@
               - cell "4.66"
       - figure "Voluntary turnover":
         - text: Voluntary turnover
-        - table "Team C Voluntary turnover by quarter":
-          - caption: Team C Voluntary turnover by quarter
+        - table "Mortgage Servicing Voluntary turnover by quarter":
+          - caption: Mortgage Servicing Voluntary turnover by quarter
           - rowgroup:
-            - row "Period Team C":
+            - row "Period Mortgage Servicing":
               - columnheader "Period"
-              - columnheader "Team C"
+              - columnheader "Mortgage Servicing"
           - rowgroup:
             - row "Q4 '23 0.0%":
               - rowheader "Q4 '23"
@@ -286,12 +286,12 @@
               - cell "0.0%"
       - figure "Absenteeism":
         - text: Absenteeism
-        - table "Team C Absenteeism by quarter":
-          - caption: Team C Absenteeism by quarter
+        - table "Mortgage Servicing Absenteeism by quarter":
+          - caption: Mortgage Servicing Absenteeism by quarter
           - rowgroup:
-            - row "Period Team C":
+            - row "Period Mortgage Servicing":
               - columnheader "Period"
-              - columnheader "Team C"
+              - columnheader "Mortgage Servicing"
           - rowgroup:
             - row "Q4 '23 8.8%":
               - rowheader "Q4 '23"
@@ -331,12 +331,12 @@
               - cell "6.7%"
       - figure "Productivity":
         - text: Productivity
-        - table "Team C Productivity by quarter":
-          - caption: Team C Productivity by quarter
+        - table "Mortgage Servicing Productivity by quarter":
+          - caption: Mortgage Servicing Productivity by quarter
           - rowgroup:
-            - row "Period Team C":
+            - row "Period Mortgage Servicing":
               - columnheader "Period"
-              - columnheader "Team C"
+              - columnheader "Mortgage Servicing"
           - rowgroup:
             - row "Q4 '23 98.7":
               - rowheader "Q4 '23"
@@ -376,12 +376,12 @@
               - cell "100.1"
       - figure "Customer satisfaction":
         - text: Customer satisfaction
-        - table "Team C Customer satisfaction by quarter":
-          - caption: Team C Customer satisfaction by quarter
+        - table "Mortgage Servicing Customer satisfaction by quarter":
+          - caption: Mortgage Servicing Customer satisfaction by quarter
           - rowgroup:
-            - row "Period Team C":
+            - row "Period Mortgage Servicing":
               - columnheader "Period"
-              - columnheader "Team C"
+              - columnheader "Mortgage Servicing"
           - rowgroup:
             - row "Q4 '23 80.8":
               - rowheader "Q4 '23"
@@ -421,12 +421,12 @@
               - cell "81.6"
       - figure "Response rate A data-quality signal only":
         - text: Response rate A data-quality signal only
-        - table "Team C Response rate by quarter":
-          - caption: Team C Response rate by quarter
+        - table "Mortgage Servicing Response rate by quarter":
+          - caption: Mortgage Servicing Response rate by quarter
           - rowgroup:
-            - row "Period Team C":
+            - row "Period Mortgage Servicing":
               - columnheader "Period"
-              - columnheader "Team C"
+              - columnheader "Mortgage Servicing"
           - rowgroup:
             - row "Q4 '23 89%":
               - rowheader "Q4 '23"

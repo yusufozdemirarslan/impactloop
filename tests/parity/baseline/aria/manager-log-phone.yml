@@ -53,8 +53,8 @@
     - text: 2. Team and timing
     - paragraph: Team
     - group "Team":
-      - button "Team C"
-      - button "Team G"
+      - button "Deposit Account Services"
+      - button "Mortgage Servicing"
     - text: Start date
     - textbox "Start date": 2026-10-26
     - text: Check-in interval

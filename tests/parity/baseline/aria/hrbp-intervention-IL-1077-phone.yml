@@ -39,7 +39,7 @@
           - /url: /interventions
       - listitem: IL-1077
   - paragraph: Customer service · Ashford Center
-  - heading "Coaching on Team M" [level=1]
+  - heading "Coaching on Home Equity Lending" [level=1]
   - paragraph:
     - text: Focus item
     - strong: Q06 Encourages My Development
@@ -59,20 +59,20 @@
   - paragraph: Recommended next step
   - paragraph: Continue until a verdict is possible
   - paragraph: The evidence minimum is not met yet. The manager and team decide.
-  - heading "Team M vs its own baseline" [level=2]
+  - heading "Home Equity Lending vs its own baseline" [level=2]
   - tablist "Headline measure":
     - tab "Customer satisfaction" [selected]
     - tab "Q06 Encourages My Development"
   - tabpanel "Customer satisfaction":
     - figure "Customer satisfaction by quarter":
       - text: Customer satisfaction by quarter
-      - table "Customer satisfaction by quarter, Team M. The start is marked at Q3 '26. Baseline average 77.5.":
-        - caption: Customer satisfaction by quarter, Team M. The start is marked at Q3 '26. Baseline average 77.5.
+      - table "Customer satisfaction by quarter, Home Equity Lending. The start is marked at Q3 '26. Baseline average 77.5.":
+        - caption: Customer satisfaction by quarter, Home Equity Lending. The start is marked at Q3 '26. Baseline average 77.5.
         - rowgroup:
-          - row "Quarter Period Team M":
+          - row "Quarter Period Home Equity Lending":
             - columnheader "Quarter"
             - columnheader "Period"
-            - columnheader "Team M"
+            - columnheader "Home Equity Lending"
         - rowgroup:
           - row "Q3 '25 Baseline 77.2":
             - rowheader "Q3 '25"
@@ -98,7 +98,7 @@
   - heading "Intervention details" [level=2]
   - term: Team
   - definition:
-    - link "Team M":
+    - link "Home Equity Lending":
       - /url: /teams/M
   - term: Owner
   - definition: Manager

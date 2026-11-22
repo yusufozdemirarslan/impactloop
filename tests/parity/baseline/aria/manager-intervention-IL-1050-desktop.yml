@@ -40,7 +40,7 @@
           - /url: /interventions
       - listitem: IL-1050
   - paragraph: Customer service · Ashford Center
-  - heading "Recognition routine on Team G" [level=1]
+  - heading "Recognition routine on Deposit Account Services" [level=1]
   - paragraph:
     - text: Focus item
     - strong: Q04 Recognition or Praise
@@ -64,20 +64,20 @@
   - paragraph: What is missing
   - list:
     - listitem: No check-in recorded in Q3 2026. A verdict is possible once it is recorded.
-  - heading "Team G vs its own baseline" [level=2]
+  - heading "Deposit Account Services vs its own baseline" [level=2]
   - tablist "Headline measure":
     - tab "Productivity" [selected]
     - tab "Q04 Recognition or Praise"
   - tabpanel "Productivity":
     - figure "Productivity by quarter":
       - text: Productivity by quarter
-      - table "Productivity by quarter, Team G. The start is marked at Q1 '26. Baseline average 100.9.":
-        - caption: Productivity by quarter, Team G. The start is marked at Q1 '26. Baseline average 100.9.
+      - table "Productivity by quarter, Deposit Account Services. The start is marked at Q1 '26. Baseline average 100.9.":
+        - caption: Productivity by quarter, Deposit Account Services. The start is marked at Q1 '26. Baseline average 100.9.
         - rowgroup:
-          - row "Quarter Period Team G":
+          - row "Quarter Period Deposit Account Services":
             - columnheader "Quarter"
             - columnheader "Period"
-            - columnheader "Team G"
+            - columnheader "Deposit Account Services"
         - rowgroup:
           - row "Q1 '25 Baseline 101.7":
             - rowheader "Q1 '25"
@@ -121,7 +121,7 @@
     - heading "Intervention details" [level=2]
     - term: Team
     - definition:
-      - link "Team G":
+      - link "Deposit Account Services":
         - /url: /teams/G
     - term: Owner
     - definition: Manager

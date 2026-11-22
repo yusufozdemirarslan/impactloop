@@ -35,7 +35,7 @@
 - main:
   - paragraph: Home
   - heading "Your teams’ interventions" [level=1]
-  - paragraph: Verdicts and follow-through as of the Q3 2026 results. Teams C and G
+  - paragraph: Verdicts and follow-through as of the Q3 2026 results. Mortgage Servicing and Deposit Account Services
   - link "Ask Loopy":
     - /url: /ask
   - region "Start here":
@@ -44,12 +44,12 @@
     - list:
       - listitem:
         - text: See a verdict
-        - link "Weekly one-on-ones on Team C":
+        - link "Weekly one-on-ones on Mortgage Servicing":
           - /url: /interventions/IL-1042
       - listitem:
         - text: Ask about it
-        - link "“Did adding weekly one-on-ones reduce turnover on Team C?”":
-          - /url: /ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Team%20C%3F
+        - link "“Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?”":
+          - /url: /ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Mortgage%20Servicing%3F
       - listitem:
         - text: Log your own
         - link "Log intervention":
@@ -74,25 +74,25 @@
     - /url: /interventions
   - list:
     - listitem:
-      - 'link "Weekly one-on-ones · Team C Meaningful improvement Moderate confidence Next step: Expand to similar teams, or continue"':
+      - 'link "Weekly one-on-ones · Mortgage Servicing Meaningful improvement Moderate confidence Next step: Expand to similar teams, or continue"':
         - /url: /interventions/IL-1042
-        - paragraph: Weekly one-on-ones · Team C
+        - paragraph: Weekly one-on-ones · Mortgage Servicing
         - text: Meaningful improvement Moderate confidence
         - paragraph: "Next step: Expand to similar teams, or continue"
     - listitem:
-      - 'link "Other: Weekly team huddle · Team G No meaningful change High confidence Next step: Adjust how it is done, or discontinue"':
+      - 'link "Other: Weekly team huddle · Deposit Account Services No meaningful change High confidence Next step: Adjust how it is done, or discontinue"':
         - /url: /interventions/IL-0995
-        - paragraph: "Other: Weekly team huddle · Team G"
+        - paragraph: "Other: Weekly team huddle · Deposit Account Services"
         - text: No meaningful change High confidence
         - paragraph: "Next step: Adjust how it is done, or discontinue"
   - heading "Needs attention" [level=2]
   - text: 2 items
   - list:
     - listitem:
-      - link "4 overdue check-ins Recognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.":
+      - link "4 overdue check-ins Recognition routine on Deposit Account Services, started Feb 16, 2026. Completion stays unknown until it is recorded.":
         - /url: /check-ins?intervention=IL-1050
     - listitem:
-      - 'link "Uncategorized “Other” entry Other: Weekly team huddle on Team G can join the playbook once an HR business partner categorizes it."':
+      - 'link "Uncategorized “Other” entry Other: Weekly team huddle on Deposit Account Services can join the playbook once an HR business partner categorizes it."':
         - /url: /interventions/IL-0995
   - heading "Intervention dashboard" [level=2]
   - group:
@@ -109,22 +109,9 @@
           - columnheader "Check-ins on time"
           - columnheader "Overdue"
       - rowgroup:
-        - row "Team C Ashford Center · Customer service Weekly one-on-ones Carried out Meaningful improvement Yes 100% 0":
-          - rowheader "Team C Ashford Center · Customer service":
-            - link "Team C":
-              - /url: /teams/C
-            - text: Ashford Center · Customer service
-          - cell "Weekly one-on-ones":
-            - link "Weekly one-on-ones":
-              - /url: /interventions/IL-1042
-          - cell "Carried out"
-          - cell "Meaningful improvement"
-          - cell "Yes"
-          - cell "100%"
-          - cell "0"
-        - 'row "Team G Ashford Center · Customer service Other: Weekly team huddle Recognition routine Carried out No meaningful change Yes 94% 4"':
-          - rowheader "Team G Ashford Center · Customer service":
-            - link "Team G":
+        - 'row "Deposit Account Services Ashford Center · Customer service Other: Weekly team huddle Recognition routine Carried out No meaningful change Yes 94% 4"':
+          - rowheader "Deposit Account Services Ashford Center · Customer service":
+            - link "Deposit Account Services":
               - /url: /teams/G
             - text: Ashford Center · Customer service
           - 'cell "Other: Weekly team huddle Recognition routine"':
@@ -137,6 +124,19 @@
           - cell "Yes"
           - cell "94%"
           - cell "4"
+        - row "Mortgage Servicing Ashford Center · Customer service Weekly one-on-ones Carried out Meaningful improvement Yes 100% 0":
+          - rowheader "Mortgage Servicing Ashford Center · Customer service":
+            - link "Mortgage Servicing":
+              - /url: /teams/C
+            - text: Ashford Center · Customer service
+          - cell "Weekly one-on-ones":
+            - link "Weekly one-on-ones":
+              - /url: /interventions/IL-1042
+          - cell "Carried out"
+          - cell "Meaningful improvement"
+          - cell "Yes"
+          - cell "100%"
+          - cell "0"
 - contentinfo:
   - text: ImpactLoop
   - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

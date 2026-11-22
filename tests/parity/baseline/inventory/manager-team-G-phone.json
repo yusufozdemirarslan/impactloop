@@ -149,7 +149,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Log intervention for Team G",
+  "name": "Log intervention for Deposit Account Services",
   "attributes": {
    "href": "/log?team=G",
    "data-discover": "true"
@@ -158,7 +158,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Open Team G’s review brief",
+  "name": "Open Deposit Account Services’s review brief",
   "attributes": {
    "href": "/interventions?team=G&view=review",
    "data-discover": "true"

@@ -51,34 +51,34 @@
       - heading "Suggested questions" [level=2]
       - list:
         - listitem:
-          - button "Did adding weekly one-on-ones reduce turnover on Team C?"
+          - button "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?"
         - listitem:
-          - button "How is recognition routine on Team G going so far?"
+          - button "How is recognition routine on Deposit Account Services going so far?"
         - listitem:
           - button "What has worked for similar teams to reduce turnover?"
     - button "Log an intervention"
     - list:
       - listitem:
-        - button "Record the check-in for Recognition routine on Team G"
+        - button "Record the check-in for Recognition routine on Deposit Account Services"
     - region "Your conversations":
       - heading "Your conversations" [level=2]
       - list:
         - listitem:
-          - link "Did adding weekly one-on-ones reduce turnover on Team C?":
+          - link "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?":
             - /url: /ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65
-          - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?"'
+          - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?"'
         - listitem:
-          - link "Did adding weekly one-on-ones reduce turnover on Team C?":
+          - link "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?":
             - /url: /ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743
-          - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?"'
+          - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?"'
         - listitem:
           - link "Tell me a joke about bankers.":
             - /url: /ask?c=5019a4c9-dcb8-46c0-b706-3e18fc4f8f00
           - 'button "Delete conversation: Tell me a joke about bankers."'
     - article:
       - paragraph: Was this carried out?
-      - region "Recognition routine on Team G":
-        - paragraph: Team G · Recognition routine
+      - region "Recognition routine on Deposit Account Services":
+        - paragraph: Deposit Account Services · Recognition routine
         - text: Tier 1 · Descriptive
         - heading "Completion unknown" [level=2]
         - paragraph: Completion is unknown.
@@ -112,27 +112,27 @@
             - paragraph:
               - link "Recognition routine":
                 - /url: /interventions/IL-1050
-              - text: · Team G
+              - text: · Deposit Account Services
             - paragraph: Due July 6, 2026 112 days overdue
             - group "Record this check-in?":
-              - paragraph: "Card ready: Record this check-in? Check-in 5 for IL-1050 on Team G. Confirm or cancel it."
+              - paragraph: "Card ready: Record this check-in? Check-in 5 for IL-1050 on Deposit Account Services. Confirm or cancel it."
               - paragraph: Record this check-in?
-              - paragraph: Check-in 5 for IL-1050 on Team G
+              - paragraph: Check-in 5 for IL-1050 on Deposit Account Services
               - term: Answer
               - definition: Not recorded changes to Done as planned
               - list:
                 - listitem: "Counts, but marked late: more than 7 days past due."
-              - 'button "Confirm: Check-in 5 for IL-1050 on Team G"': Confirm
-              - 'button "Cancel: Check-in 5 for IL-1050 on Team G"': Cancel
+              - 'button "Confirm: Check-in 5 for IL-1050 on Deposit Account Services"': Confirm
+              - 'button "Cancel: Check-in 5 for IL-1050 on Deposit Account Services"': Cancel
               - link "Edit in the form":
                 - /url: /check-ins?intervention=IL-1050
           - listitem:
             - paragraph:
               - link "Recognition routine":
                 - /url: /interventions/IL-1050
-              - text: · Team G
+              - text: · Deposit Account Services
             - paragraph: Due August 3, 2026 84 days overdue
-            - group "Record the check-in due August 3, 2026 for Recognition routine, Team G":
+            - group "Record the check-in due August 3, 2026 for Recognition routine, Deposit Account Services":
               - button "Done as planned"
               - button "Partly done"
               - button "Not done"
@@ -140,9 +140,9 @@
             - paragraph:
               - link "Recognition routine":
                 - /url: /interventions/IL-1050
-              - text: · Team G
+              - text: · Deposit Account Services
             - paragraph: Due August 31, 2026 56 days overdue
-            - group "Record the check-in due August 31, 2026 for Recognition routine, Team G":
+            - group "Record the check-in due August 31, 2026 for Recognition routine, Deposit Account Services":
               - button "Done as planned"
               - button "Partly done"
               - button "Not done"
@@ -150,9 +150,9 @@
             - paragraph:
               - link "Recognition routine":
                 - /url: /interventions/IL-1050
-              - text: · Team G
+              - text: · Deposit Account Services
             - paragraph: Due September 28, 2026 28 days overdue
-            - group "Record the check-in due September 28, 2026 for Recognition routine, Team G":
+            - group "Record the check-in due September 28, 2026 for Recognition routine, Deposit Account Services":
               - button "Done as planned"
               - button "Partly done"
               - button "Not done"
@@ -160,9 +160,9 @@
             - paragraph:
               - link "Recognition routine":
                 - /url: /interventions/IL-1050
-              - text: · Team G
+              - text: · Deposit Account Services
             - paragraph: Due October 26, 2026
-            - group "Record the check-in due October 26, 2026 for Recognition routine, Team G":
+            - group "Record the check-in due October 26, 2026 for Recognition routine, Deposit Account Services":
               - button "Done as planned"
               - button "Partly done"
               - button "Not done"
@@ -170,7 +170,7 @@
         - group: Show your work
         - link "Open intervention":
           - /url: /interventions/IL-1050
-        - link "Open Team G’s review brief":
+        - link "Open Deposit Account Services’s review brief":
           - /url: /interventions?team=G&view=review
       - text: Was this answer helpful?
       - button "Helpful"
@@ -187,7 +187,7 @@
 - main:
   - paragraph: Home
   - heading "Your teams’ interventions" [level=1]
-  - paragraph: Verdicts and follow-through as of the Q3 2026 results. Teams C and G
+  - paragraph: Verdicts and follow-through as of the Q3 2026 results. Mortgage Servicing and Deposit Account Services
   - link "Ask Loopy":
     - /url: /ask
   - region "Start here":
@@ -196,12 +196,12 @@
     - list:
       - listitem:
         - text: See a verdict
-        - link "Weekly one-on-ones on Team C":
+        - link "Weekly one-on-ones on Mortgage Servicing":
           - /url: /interventions/IL-1042
       - listitem:
         - text: Ask about it
-        - link "“Did adding weekly one-on-ones reduce turnover on Team C?”":
-          - /url: /ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Team%20C%3F
+        - link "“Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?”":
+          - /url: /ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Mortgage%20Servicing%3F
       - listitem:
         - text: Log your own
         - link "Log intervention":
@@ -226,25 +226,25 @@
     - /url: /interventions
   - list:
     - listitem:
-      - 'link "Weekly one-on-ones · Team C Meaningful improvement Moderate confidence Next step: Expand to similar teams, or continue"':
+      - 'link "Weekly one-on-ones · Mortgage Servicing Meaningful improvement Moderate confidence Next step: Expand to similar teams, or continue"':
         - /url: /interventions/IL-1042
-        - paragraph: Weekly one-on-ones · Team C
+        - paragraph: Weekly one-on-ones · Mortgage Servicing
         - text: Meaningful improvement Moderate confidence
         - paragraph: "Next step: Expand to similar teams, or continue"
     - listitem:
-      - 'link "Other: Weekly team huddle · Team G No meaningful change High confidence Next step: Adjust how it is done, or discontinue"':
+      - 'link "Other: Weekly team huddle · Deposit Account Services No meaningful change High confidence Next step: Adjust how it is done, or discontinue"':
         - /url: /interventions/IL-0995
-        - paragraph: "Other: Weekly team huddle · Team G"
+        - paragraph: "Other: Weekly team huddle · Deposit Account Services"
         - text: No meaningful change High confidence
         - paragraph: "Next step: Adjust how it is done, or discontinue"
   - heading "Needs attention" [level=2]
   - text: 2 items
   - list:
     - listitem:
-      - link "4 overdue check-ins Recognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.":
+      - link "4 overdue check-ins Recognition routine on Deposit Account Services, started Feb 16, 2026. Completion stays unknown until it is recorded.":
         - /url: /check-ins?intervention=IL-1050
     - listitem:
-      - 'link "Uncategorized “Other” entry Other: Weekly team huddle on Team G can join the playbook once an HR business partner categorizes it."':
+      - 'link "Uncategorized “Other” entry Other: Weekly team huddle on Deposit Account Services can join the playbook once an HR business partner categorizes it."':
         - /url: /interventions/IL-0995
   - heading "Intervention dashboard" [level=2]
   - group:
@@ -261,22 +261,9 @@
           - columnheader "Check-ins on time"
           - columnheader "Overdue"
       - rowgroup:
-        - row "Team C Ashford Center · Customer service Weekly one-on-ones Carried out Meaningful improvement Yes 100% 0":
-          - rowheader "Team C Ashford Center · Customer service":
-            - link "Team C":
-              - /url: /teams/C
-            - text: Ashford Center · Customer service
-          - cell "Weekly one-on-ones":
-            - link "Weekly one-on-ones":
-              - /url: /interventions/IL-1042
-          - cell "Carried out"
-          - cell "Meaningful improvement"
-          - cell "Yes"
-          - cell "100%"
-          - cell "0"
-        - 'row "Team G Ashford Center · Customer service Other: Weekly team huddle Recognition routine Carried out No meaningful change Yes 94% 4"':
-          - rowheader "Team G Ashford Center · Customer service":
-            - link "Team G":
+        - 'row "Deposit Account Services Ashford Center · Customer service Other: Weekly team huddle Recognition routine Carried out No meaningful change Yes 94% 4"':
+          - rowheader "Deposit Account Services Ashford Center · Customer service":
+            - link "Deposit Account Services":
               - /url: /teams/G
             - text: Ashford Center · Customer service
           - 'cell "Other: Weekly team huddle Recognition routine"':
@@ -289,6 +276,19 @@
           - cell "Yes"
           - cell "94%"
           - cell "4"
+        - row "Mortgage Servicing Ashford Center · Customer service Weekly one-on-ones Carried out Meaningful improvement Yes 100% 0":
+          - rowheader "Mortgage Servicing Ashford Center · Customer service":
+            - link "Mortgage Servicing":
+              - /url: /teams/C
+            - text: Ashford Center · Customer service
+          - cell "Weekly one-on-ones":
+            - link "Weekly one-on-ones":
+              - /url: /interventions/IL-1042
+          - cell "Carried out"
+          - cell "Meaningful improvement"
+          - cell "Yes"
+          - cell "100%"
+          - cell "0"
 - contentinfo:
   - text: ImpactLoop
   - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."

@@ -224,7 +224,7 @@
  {
   "tag": "input",
   "role": "searchbox",
-  "name": "TeamFor example, Team C",
+  "name": "TeamFor example, Mortgage Servicing",
   "attributes": {
    "type": "search"
   },
@@ -277,6 +277,15 @@
  {
   "tag": "a",
   "role": "link",
+  "name": "Work-schedule redesign",
+  "attributes": {
+   "href": "/interventions/IL-0918",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
   "name": "Workload rebalancing",
   "attributes": {
    "href": "/interventions/IL-0960",
@@ -286,27 +295,18 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Weekly one-on-ones",
+  "name": "Other: Mentoring circles",
   "attributes": {
-   "href": "/interventions/IL-1042",
+   "href": "/interventions/IL-0936",
    "data-discover": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Coaching",
+  "name": "Recognition routine",
   "attributes": {
-   "href": "/interventions/IL-0932",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Weekly one-on-ones",
-  "attributes": {
-   "href": "/interventions/IL-0942",
+   "href": "/interventions/IL-1047",
    "data-discover": "true"
   }
  },
@@ -333,6 +333,33 @@
   "role": "link",
   "name": "Recognition routine",
   "attributes": {
+   "href": "/interventions/IL-0930",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Work-schedule redesign",
+  "attributes": {
+   "href": "/interventions/IL-0961",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Workload rebalancing",
+  "attributes": {
+   "href": "/interventions/IL-0926",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
    "href": "/interventions/IL-0982",
    "data-discover": "true"
   }
@@ -349,9 +376,36 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Work-schedule redesign",
+  "name": "Coaching",
   "attributes": {
-   "href": "/interventions/IL-0918",
+   "href": "/interventions/IL-0932",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones",
+  "attributes": {
+   "href": "/interventions/IL-0942",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: Shift-swap app",
+  "attributes": {
+   "href": "/interventions/IL-0944",
    "data-discover": "true"
   }
  },
@@ -385,63 +439,9 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Workload rebalancing",
-  "attributes": {
-   "href": "/interventions/IL-0926",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Work-schedule redesign",
-  "attributes": {
-   "href": "/interventions/IL-0961",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Other: Mentoring circles",
-  "attributes": {
-   "href": "/interventions/IL-0936",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Other: Shift-swap app",
-  "attributes": {
-   "href": "/interventions/IL-0944",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
   "name": "Coaching",
   "attributes": {
    "href": "/interventions/IL-0916",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Recognition routine",
-  "attributes": {
-   "href": "/interventions/IL-1047",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Recognition routine",
-  "attributes": {
-   "href": "/interventions/IL-0930",
    "data-discover": "true"
   }
  }

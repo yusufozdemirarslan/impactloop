@@ -222,7 +222,7 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Team C",
+  "name": "Deposit Account Services",
   "attributes": {
    "type": "button",
    "aria-pressed": "false"
@@ -231,7 +231,7 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Team G",
+  "name": "Mortgage Servicing",
   "attributes": {
    "type": "button",
    "aria-pressed": "false"

@@ -224,7 +224,7 @@
  {
   "tag": "input",
   "role": "searchbox",
-  "name": "TeamFor example, Team C",
+  "name": "TeamFor example, Mortgage Servicing",
   "attributes": {
    "type": "search"
   },
@@ -277,159 +277,6 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Other: Flexible start times",
-  "attributes": {
-   "href": "/interventions/IL-0976",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Weekly one-on-ones",
-  "attributes": {
-   "href": "/interventions/IL-0978",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Recognition routine",
-  "attributes": {
-   "href": "/interventions/IL-0950",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Workload rebalancing",
-  "attributes": {
-   "href": "/interventions/IL-0960",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Coaching",
-  "attributes": {
-   "href": "/interventions/IL-1055",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Workload rebalancing",
-  "attributes": {
-   "href": "/interventions/IL-0910",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Coaching",
-  "attributes": {
-   "href": "/interventions/IL-0964",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Work-schedule redesign",
-  "attributes": {
-   "href": "/interventions/IL-1002",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Weekly one-on-ones",
-  "attributes": {
-   "href": "/interventions/IL-1042",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Other: No-meeting Wednesdays",
-  "attributes": {
-   "href": "/interventions/IL-1016",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Workload rebalancing",
-  "attributes": {
-   "href": "/interventions/IL-0984",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Work-schedule redesign",
-  "attributes": {
-   "href": "/interventions/IL-0922",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Workload rebalancing",
-  "attributes": {
-   "href": "/interventions/IL-0948",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Work-schedule redesign",
-  "attributes": {
-   "href": "/interventions/IL-0985",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "1 check-in overdue",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-0985",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Other: Stay conversations",
-  "attributes": {
-   "href": "/interventions/IL-1025",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Other: Peer buddy program",
-  "attributes": {
-   "href": "/interventions/IL-1068",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
   "name": "Work-schedule redesign",
   "attributes": {
    "href": "/interventions/IL-0904",
@@ -448,9 +295,81 @@
  {
   "tag": "a",
   "role": "link",
+  "name": "Workload rebalancing",
+  "attributes": {
+   "href": "/interventions/IL-1049",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Workload rebalancing",
+  "attributes": {
+   "href": "/interventions/IL-0906",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones",
+  "attributes": {
+   "href": "/interventions/IL-1009",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Coaching",
+  "attributes": {
+   "href": "/interventions/IL-1055",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Work-schedule redesign",
+  "attributes": {
+   "href": "/interventions/IL-0970",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones",
+  "attributes": {
+   "href": "/interventions/IL-0972",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
   "name": "Recognition routine",
   "attributes": {
-   "href": "/interventions/IL-1043",
+   "href": "/interventions/IL-0928",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Workload rebalancing",
+  "attributes": {
+   "href": "/interventions/IL-0954",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Workload rebalancing",
+  "attributes": {
+   "href": "/interventions/IL-0984",
    "data-discover": "true"
   }
  },
@@ -460,213 +379,6 @@
   "name": "Workload rebalancing",
   "attributes": {
    "href": "/interventions/IL-0991",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Other: Weekly team huddle",
-  "attributes": {
-   "href": "/interventions/IL-0995",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Recognition routine",
-  "attributes": {
-   "href": "/interventions/IL-1050",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "4 check-ins overdue",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-1050",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Coaching",
-  "attributes": {
-   "href": "/interventions/IL-0932",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Weekly one-on-ones",
-  "attributes": {
-   "href": "/interventions/IL-0942",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Other: Quiet focus hours",
-  "attributes": {
-   "href": "/interventions/IL-1021",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Work-schedule redesign",
-  "attributes": {
-   "href": "/interventions/IL-1044",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Recognition routine",
-  "attributes": {
-   "href": "/interventions/IL-0920",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Work-schedule redesign",
-  "attributes": {
-   "href": "/interventions/IL-0956",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Recognition routine",
-  "attributes": {
-   "href": "/interventions/IL-0912",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Workload rebalancing",
-  "attributes": {
-   "href": "/interventions/IL-0946",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Weekly one-on-ones",
-  "attributes": {
-   "href": "/interventions/IL-0974",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Recognition routine",
-  "attributes": {
-   "href": "/interventions/IL-1023",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Weekly one-on-ones",
-  "attributes": {
-   "href": "/interventions/IL-1051",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Recognition routine",
-  "attributes": {
-   "href": "/interventions/IL-0900",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Work-schedule redesign",
-  "attributes": {
-   "href": "/interventions/IL-0940",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Other: Case-management tool",
-  "attributes": {
-   "href": "/interventions/IL-1004",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Work-schedule redesign",
-  "attributes": {
-   "href": "/interventions/IL-1048",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Coaching",
-  "attributes": {
-   "href": "/interventions/IL-1077",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Work-schedule redesign",
-  "attributes": {
-   "href": "/interventions/IL-0924",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Recognition routine",
-  "attributes": {
-   "href": "/interventions/IL-0982",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "1 check-in overdue",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-0982",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Workload rebalancing",
-  "attributes": {
-   "href": "/interventions/IL-1027",
    "data-discover": "true"
   }
  },
@@ -729,16 +441,7 @@
   "role": "link",
   "name": "Recognition routine",
   "attributes": {
-   "href": "/interventions/IL-1045",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Coaching",
-  "attributes": {
-   "href": "/interventions/IL-1046",
+   "href": "/interventions/IL-0950",
    "data-discover": "true"
   }
  },
@@ -747,16 +450,16 @@
   "role": "link",
   "name": "Workload rebalancing",
   "attributes": {
-   "href": "/interventions/IL-0962",
+   "href": "/interventions/IL-0960",
    "data-discover": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Recognition routine",
+  "name": "Weekly one-on-ones",
   "attributes": {
-   "href": "/interventions/IL-1017",
+   "href": "/interventions/IL-0908",
    "data-discover": "true"
   }
  },
@@ -765,7 +468,61 @@
   "role": "link",
   "name": "Coaching",
   "attributes": {
-   "href": "/interventions/IL-1033",
+   "href": "/interventions/IL-1008",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-1043",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: Mentoring circles",
+  "attributes": {
+   "href": "/interventions/IL-0936",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones",
+  "attributes": {
+   "href": "/interventions/IL-1031",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: Weekly team huddle",
+  "attributes": {
+   "href": "/interventions/IL-0995",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "4 check-ins overdue",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1050",
    "data-discover": "true"
   }
  },
@@ -781,9 +538,153 @@
  {
   "tag": "a",
   "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-1047",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-0920",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Work-schedule redesign",
+  "attributes": {
+   "href": "/interventions/IL-0956",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones",
+  "attributes": {
+   "href": "/interventions/IL-0974",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-1023",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-0930",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: Peer case reviews",
+  "attributes": {
+   "href": "/interventions/IL-0989",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Coaching",
+  "attributes": {
+   "href": "/interventions/IL-1019",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "1 check-in overdue",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1019",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Coaching",
+  "attributes": {
+   "href": "/interventions/IL-1077",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones",
+  "attributes": {
+   "href": "/interventions/IL-1051",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Work-schedule redesign",
+  "attributes": {
+   "href": "/interventions/IL-0922",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
   "name": "Workload rebalancing",
   "attributes": {
-   "href": "/interventions/IL-1049",
+   "href": "/interventions/IL-0948",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Work-schedule redesign",
+  "attributes": {
+   "href": "/interventions/IL-0985",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "1 check-in overdue",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-0985",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: Stay conversations",
+  "attributes": {
+   "href": "/interventions/IL-1025",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Work-schedule redesign",
+  "attributes": {
+   "href": "/interventions/IL-0961",
    "data-discover": "true"
   }
  },
@@ -817,9 +718,9 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Coaching",
+  "name": "Work-schedule redesign",
   "attributes": {
-   "href": "/interventions/IL-1008",
+   "href": "/interventions/IL-0924",
    "data-discover": "true"
   }
  },
@@ -828,7 +729,16 @@
   "role": "link",
   "name": "Recognition routine",
   "attributes": {
-   "href": "/interventions/IL-0928",
+   "href": "/interventions/IL-0982",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "1 check-in overdue",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-0982",
    "data-discover": "true"
   }
  },
@@ -837,16 +747,16 @@
   "role": "link",
   "name": "Workload rebalancing",
   "attributes": {
-   "href": "/interventions/IL-0954",
+   "href": "/interventions/IL-1027",
    "data-discover": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Work-schedule redesign",
+  "name": "Coaching",
   "attributes": {
-   "href": "/interventions/IL-0970",
+   "href": "/interventions/IL-0932",
    "data-discover": "true"
   }
  },
@@ -855,7 +765,142 @@
   "role": "link",
   "name": "Weekly one-on-ones",
   "attributes": {
-   "href": "/interventions/IL-0972",
+   "href": "/interventions/IL-0942",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: Quiet focus hours",
+  "attributes": {
+   "href": "/interventions/IL-1021",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Coaching",
+  "attributes": {
+   "href": "/interventions/IL-1033",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones",
+  "attributes": {
+   "href": "/interventions/IL-1042",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: Peer buddy program",
+  "attributes": {
+   "href": "/interventions/IL-1068",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Work-schedule redesign",
+  "attributes": {
+   "href": "/interventions/IL-1011",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: Team shout-out board",
+  "attributes": {
+   "href": "/interventions/IL-0914",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: Shift-swap app",
+  "attributes": {
+   "href": "/interventions/IL-0944",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones",
+  "attributes": {
+   "href": "/interventions/IL-0996",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-1045",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Coaching",
+  "attributes": {
+   "href": "/interventions/IL-1046",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones",
+  "attributes": {
+   "href": "/interventions/IL-0902",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: Skills training sessions",
+  "attributes": {
+   "href": "/interventions/IL-0987",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: Flexible start times",
+  "attributes": {
+   "href": "/interventions/IL-0976",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones",
+  "attributes": {
+   "href": "/interventions/IL-0978",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Other: No-meeting Wednesdays",
+  "attributes": {
+   "href": "/interventions/IL-1016",
    "data-discover": "true"
   }
  },
@@ -891,34 +936,16 @@
   "role": "link",
   "name": "Workload rebalancing",
   "attributes": {
-   "href": "/interventions/IL-0906",
+   "href": "/interventions/IL-0962",
    "data-discover": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Weekly one-on-ones",
+  "name": "Recognition routine",
   "attributes": {
-   "href": "/interventions/IL-1009",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Weekly one-on-ones",
-  "attributes": {
-   "href": "/interventions/IL-0902",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Other: Skills training sessions",
-  "attributes": {
-   "href": "/interventions/IL-0987",
+   "href": "/interventions/IL-1017",
    "data-discover": "true"
   }
  },
@@ -927,16 +954,7 @@
   "role": "link",
   "name": "Work-schedule redesign",
   "attributes": {
-   "href": "/interventions/IL-0961",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Other: Mentoring circles",
-  "attributes": {
-   "href": "/interventions/IL-0936",
+   "href": "/interventions/IL-1044",
    "data-discover": "true"
   }
  },
@@ -945,7 +963,43 @@
   "role": "link",
   "name": "Weekly one-on-ones",
   "attributes": {
-   "href": "/interventions/IL-1031",
+   "href": "/interventions/IL-0958",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Coaching",
+  "attributes": {
+   "href": "/interventions/IL-1014",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-0912",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Workload rebalancing",
+  "attributes": {
+   "href": "/interventions/IL-0946",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Recognition routine",
+  "attributes": {
+   "href": "/interventions/IL-0900",
    "data-discover": "true"
   }
  },
@@ -954,43 +1008,52 @@
   "role": "link",
   "name": "Work-schedule redesign",
   "attributes": {
-   "href": "/interventions/IL-1011",
+   "href": "/interventions/IL-0940",
    "data-discover": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Weekly one-on-ones",
+  "name": "Other: Case-management tool",
   "attributes": {
-   "href": "/interventions/IL-0908",
+   "href": "/interventions/IL-1004",
    "data-discover": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Other: Team shout-out board",
+  "name": "Workload rebalancing",
   "attributes": {
-   "href": "/interventions/IL-0914",
+   "href": "/interventions/IL-0910",
    "data-discover": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Other: Shift-swap app",
+  "name": "Coaching",
   "attributes": {
-   "href": "/interventions/IL-0944",
+   "href": "/interventions/IL-0964",
    "data-discover": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Weekly one-on-ones",
+  "name": "Work-schedule redesign",
   "attributes": {
-   "href": "/interventions/IL-0996",
+   "href": "/interventions/IL-1002",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Work-schedule redesign",
+  "attributes": {
+   "href": "/interventions/IL-1048",
    "data-discover": "true"
   }
  },
@@ -1018,69 +1081,6 @@
   "name": "Work-schedule redesign",
   "attributes": {
    "href": "/interventions/IL-1006",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Recognition routine",
-  "attributes": {
-   "href": "/interventions/IL-1047",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Coaching",
-  "attributes": {
-   "href": "/interventions/IL-1019",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "1 check-in overdue",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-1019",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Recognition routine",
-  "attributes": {
-   "href": "/interventions/IL-0930",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Other: Peer case reviews",
-  "attributes": {
-   "href": "/interventions/IL-0989",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Weekly one-on-ones",
-  "attributes": {
-   "href": "/interventions/IL-0958",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Coaching",
-  "attributes": {
-   "href": "/interventions/IL-1014",
    "data-discover": "true"
   }
  }

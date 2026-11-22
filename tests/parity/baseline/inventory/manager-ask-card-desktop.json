@@ -207,7 +207,7 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
+  "name": "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?",
   "attributes": {
    "type": "button"
   }
@@ -215,7 +215,7 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "How is recognition routine on Team G going so far?",
+  "name": "How is recognition routine on Deposit Account Services going so far?",
   "attributes": {
    "type": "button"
   }
@@ -239,7 +239,7 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Record the check-in for Recognition routine on Team G",
+  "name": "Record the check-in for Recognition routine on Deposit Account Services",
   "attributes": {
    "type": "button"
   }
@@ -247,7 +247,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
+  "name": "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?",
   "attributes": {
    "href": "/ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65",
    "data-discover": "true"
@@ -256,17 +256,17 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?",
+  "name": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?",
   "attributes": {
    "type": "button",
-   "aria-label": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?",
+   "aria-label": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?",
    "title": "Delete conversation"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
+  "name": "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?",
   "attributes": {
    "href": "/ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743",
    "data-discover": "true"
@@ -275,10 +275,10 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?",
+  "name": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?",
   "attributes": {
    "type": "button",
-   "aria-label": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?",
+   "aria-label": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?",
    "title": "Delete conversation"
   }
  },
@@ -313,19 +313,19 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Confirm: Check-in 5 for IL-1050 on Team G",
+  "name": "Confirm: Check-in 5 for IL-1050 on Deposit Account Services",
   "attributes": {
    "type": "button",
-   "aria-label": "Confirm: Check-in 5 for IL-1050 on Team G"
+   "aria-label": "Confirm: Check-in 5 for IL-1050 on Deposit Account Services"
   }
  },
  {
   "tag": "button",
   "role": "button",
-  "name": "Cancel: Check-in 5 for IL-1050 on Team G",
+  "name": "Cancel: Check-in 5 for IL-1050 on Deposit Account Services",
   "attributes": {
    "type": "button",
-   "aria-label": "Cancel: Check-in 5 for IL-1050 on Team G"
+   "aria-label": "Cancel: Check-in 5 for IL-1050 on Deposit Account Services"
   }
  },
  {
@@ -349,11 +349,11 @@
  {
   "tag": "div",
   "role": "group",
-  "name": "Record the check-in due August 3, 2026 for Recognition routine, Team G",
+  "name": "Record the check-in due August 3, 2026 for Recognition routine, Deposit Account Services",
   "attributes": {
    "tabindex": "-1",
    "role": "group",
-   "aria-label": "Record the check-in due August 3, 2026 for Recognition routine, Team G"
+   "aria-label": "Record the check-in due August 3, 2026 for Recognition routine, Deposit Account Services"
   }
  },
  {
@@ -392,11 +392,11 @@
  {
   "tag": "div",
   "role": "group",
-  "name": "Record the check-in due August 31, 2026 for Recognition routine, Team G",
+  "name": "Record the check-in due August 31, 2026 for Recognition routine, Deposit Account Services",
   "attributes": {
    "tabindex": "-1",
    "role": "group",
-   "aria-label": "Record the check-in due August 31, 2026 for Recognition routine, Team G"
+   "aria-label": "Record the check-in due August 31, 2026 for Recognition routine, Deposit Account Services"
   }
  },
  {
@@ -435,11 +435,11 @@
  {
   "tag": "div",
   "role": "group",
-  "name": "Record the check-in due September 28, 2026 for Recognition routine, Team G",
+  "name": "Record the check-in due September 28, 2026 for Recognition routine, Deposit Account Services",
   "attributes": {
    "tabindex": "-1",
    "role": "group",
-   "aria-label": "Record the check-in due September 28, 2026 for Recognition routine, Team G"
+   "aria-label": "Record the check-in due September 28, 2026 for Recognition routine, Deposit Account Services"
   }
  },
  {
@@ -478,11 +478,11 @@
  {
   "tag": "div",
   "role": "group",
-  "name": "Record the check-in due October 26, 2026 for Recognition routine, Team G",
+  "name": "Record the check-in due October 26, 2026 for Recognition routine, Deposit Account Services",
   "attributes": {
    "tabindex": "-1",
    "role": "group",
-   "aria-label": "Record the check-in due October 26, 2026 for Recognition routine, Team G"
+   "aria-label": "Record the check-in due October 26, 2026 for Recognition routine, Deposit Account Services"
   }
  },
  {
@@ -533,7 +533,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Open Team G’s review brief",
+  "name": "Open Deposit Account Services’s review brief",
   "attributes": {
    "href": "/interventions?team=G&view=review",
    "data-discover": "true"
@@ -604,7 +604,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Weekly one-on-ones on Team C",
+  "name": "Weekly one-on-ones on Mortgage Servicing",
   "attributes": {
    "href": "/interventions/IL-1042",
    "data-discover": "true"
@@ -613,9 +613,9 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "“Did adding weekly one-on-ones reduce turnover on Team C?”",
+  "name": "“Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?”",
   "attributes": {
-   "href": "/ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Team%20C%3F",
+   "href": "/ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Mortgage%20Servicing%3F",
    "data-discover": "true"
   }
  },
@@ -667,7 +667,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Weekly one-on-ones · Team C Meaningful improvementModerate confidence Next step: Expand to similar teams, or continue",
+  "name": "Weekly one-on-ones · Mortgage Servicing Meaningful improvementModerate confidence Next step: Expand to similar teams, or continue",
   "attributes": {
    "href": "/interventions/IL-1042",
    "data-discover": "true"
@@ -676,7 +676,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Other: Weekly team huddle · Team G No meaningful changeHigh confidence Next step: Adjust how it is done, or discontinue",
+  "name": "Other: Weekly team huddle · Deposit Account Services No meaningful changeHigh confidence Next step: Adjust how it is done, or discontinue",
   "attributes": {
    "href": "/interventions/IL-0995",
    "data-discover": "true"
@@ -685,7 +685,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "4 overdue check-insRecognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.",
+  "name": "4 overdue check-insRecognition routine on Deposit Account Services, started Feb 16, 2026. Completion stays unknown until it is recorded.",
   "attributes": {
    "href": "/check-ins?intervention=IL-1050",
    "data-discover": "true"
@@ -694,7 +694,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Uncategorized “Other” entryOther: Weekly team huddle on Team G can join the playbook once an HR business partner categorizes it.",
+  "name": "Uncategorized “Other” entryOther: Weekly team huddle on Deposit Account Services can join the playbook once an HR business partner categorizes it.",
   "attributes": {
    "href": "/interventions/IL-0995",
    "data-discover": "true"
@@ -709,25 +709,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Team C",
-  "attributes": {
-   "href": "/teams/C",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Weekly one-on-ones",
-  "attributes": {
-   "href": "/interventions/IL-1042",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "Team G",
+  "name": "Deposit Account Services",
   "attributes": {
    "href": "/teams/G",
    "data-discover": "true"
@@ -748,6 +730,24 @@
   "name": "Recognition routine",
   "attributes": {
    "href": "/interventions/IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Mortgage Servicing",
+  "attributes": {
+   "href": "/teams/C",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "Weekly one-on-ones",
+  "attributes": {
+   "href": "/interventions/IL-1042",
    "data-discover": "true"
   }
  }

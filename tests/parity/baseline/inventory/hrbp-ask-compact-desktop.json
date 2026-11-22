@@ -207,7 +207,7 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
+  "name": "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?",
   "attributes": {
    "type": "button"
   }
@@ -215,7 +215,7 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Absenteeism changed on Team BB after work-schedule redesign. Did that make the difference?",
+  "name": "Absenteeism changed on Treasury Services after work-schedule redesign. Did that make the difference?",
   "attributes": {
    "type": "button"
   }
@@ -223,7 +223,7 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "How is weekly one-on-ones on Team UU going so far?",
+  "name": "How is weekly one-on-ones on Priority Client Care going so far?",
   "attributes": {
    "type": "button"
   }
@@ -255,7 +255,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
+  "name": "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?",
   "attributes": {
    "href": "/ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65",
    "data-discover": "true"
@@ -264,17 +264,17 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?",
+  "name": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?",
   "attributes": {
    "type": "button",
-   "aria-label": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?",
+   "aria-label": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?",
    "title": "Delete conversation"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?",
+  "name": "Absenteeism fell on Small Business Banking after the work-schedule redesign. Did the redesign do that?",
   "attributes": {
    "href": "/ask?c=e3a6bbe2-645d-43dd-b7ab-47950da7139c",
    "data-discover": "true"
@@ -283,17 +283,17 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Delete conversation: Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?",
+  "name": "Delete conversation: Absenteeism fell on Small Business Banking after the work-schedule redesign. Did the redesign do that?",
   "attributes": {
    "type": "button",
-   "aria-label": "Delete conversation: Absenteeism fell on Team H after the work-schedule redesign. Did the redesign do that?",
+   "aria-label": "Delete conversation: Absenteeism fell on Small Business Banking after the work-schedule redesign. Did the redesign do that?",
    "title": "Delete conversation"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Is the recognition routine on Team F working?",
+  "name": "Is the recognition routine on Credit Card Services working?",
   "attributes": {
    "href": "/ask?c=786b7241-3528-455b-a717-7dcf0cc13c63",
    "data-discover": "true"
@@ -302,17 +302,17 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Delete conversation: Is the recognition routine on Team F working?",
+  "name": "Delete conversation: Is the recognition routine on Credit Card Services working?",
   "attributes": {
    "type": "button",
-   "aria-label": "Delete conversation: Is the recognition routine on Team F working?",
+   "aria-label": "Delete conversation: Is the recognition routine on Credit Card Services working?",
    "title": "Delete conversation"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Did workload rebalancing on Team D work?",
+  "name": "Did workload rebalancing on Card Fraud Detection work?",
   "attributes": {
    "href": "/ask?c=d86d6ba3-4386-45a0-be04-c938c7e22aea",
    "data-discover": "true"
@@ -321,17 +321,17 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Delete conversation: Did workload rebalancing on Team D work?",
+  "name": "Delete conversation: Did workload rebalancing on Card Fraud Detection work?",
   "attributes": {
    "type": "button",
-   "aria-label": "Delete conversation: Did workload rebalancing on Team D work?",
+   "aria-label": "Delete conversation: Did workload rebalancing on Card Fraud Detection work?",
    "title": "Delete conversation"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Did adding weekly one-on-ones reduce turnover on Team C?",
+  "name": "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?",
   "attributes": {
    "href": "/ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743",
    "data-discover": "true",
@@ -341,10 +341,10 @@
  {
   "tag": "button",
   "role": "button",
-  "name": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?",
+  "name": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?",
   "attributes": {
    "type": "button",
-   "aria-label": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?",
+   "aria-label": "Delete conversation: Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?",
    "title": "Delete conversation"
   }
  },
@@ -530,7 +530,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Open Team C’s review brief",
+  "name": "Open Mortgage Servicing’s review brief",
   "attributes": {
    "href": "/interventions?team=C&view=review",
    "data-discover": "true"
@@ -601,7 +601,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Weekly one-on-ones on Team C",
+  "name": "Weekly one-on-ones on Mortgage Servicing",
   "attributes": {
    "href": "/interventions/IL-1042",
    "data-discover": "true"
@@ -610,9 +610,9 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "“Did adding weekly one-on-ones reduce turnover on Team C?”",
+  "name": "“Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?”",
   "attributes": {
-   "href": "/ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Team%20C%3F",
+   "href": "/ask?q=Did%20adding%20weekly%20one-on-ones%20reduce%20turnover%20on%20Mortgage%20Servicing%3F",
    "data-discover": "true"
   }
  },
@@ -664,7 +664,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Work-schedule redesign · Team BB No meaningful changeModerate confidence Next step: Adjust how it is done, or discontinue",
+  "name": "Work-schedule redesign · Treasury Services No meaningful changeModerate confidence Next step: Adjust how it is done, or discontinue",
   "attributes": {
    "href": "/interventions/IL-1002",
    "data-discover": "true"
@@ -673,7 +673,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Workload rebalancing · Team N No meaningful changeLow confidence Next step: Continue and re-check at the next team review",
+  "name": "Workload rebalancing · Chargeback Operations No meaningful changeLow confidence Next step: Continue and re-check at the next team review",
   "attributes": {
    "href": "/interventions/IL-1000",
    "data-discover": "true"
@@ -682,7 +682,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Weekly one-on-ones · Team X No meaningful changeLow confidence Next step: Continue and re-check at the next team review",
+  "name": "Weekly one-on-ones · Payroll Services No meaningful changeLow confidence Next step: Continue and re-check at the next team review",
   "attributes": {
    "href": "/interventions/IL-0996",
    "data-discover": "true"
@@ -691,7 +691,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Coaching · Team N No meaningful changeLow confidence Next step: Continue and re-check at the next team review",
+  "name": "Coaching · Chargeback Operations No meaningful changeLow confidence Next step: Continue and re-check at the next team review",
   "attributes": {
    "href": "/interventions/IL-0993",
    "data-discover": "true"
@@ -700,34 +700,7 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "1 overdue check-inWork-schedule redesign on Team DD, started Feb 2, 2026.",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-0985",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "4 overdue check-insRecognition routine on Team G, started Feb 16, 2026. Completion stays unknown until it is recorded.",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-1050",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "1 overdue check-inRecognition routine on Team MM, started Jan 26, 2026.",
-  "attributes": {
-   "href": "/check-ins?intervention=IL-0982",
-   "data-discover": "true"
-  }
- },
- {
-  "tag": "a",
-  "role": "link",
-  "name": "1 overdue check-inWorkload rebalancing on Team N, started Apr 13, 2026.",
+  "name": "1 overdue check-inWorkload rebalancing on Chargeback Operations, started Apr 13, 2026.",
   "attributes": {
    "href": "/check-ins?intervention=IL-1000",
    "data-discover": "true"
@@ -736,9 +709,36 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "1 overdue check-inCoaching on Team YY, started Jul 13, 2026. Completion stays unknown until it is recorded.",
+  "name": "4 overdue check-insRecognition routine on Deposit Account Services, started Feb 16, 2026. Completion stays unknown until it is recorded.",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-1050",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "1 overdue check-inCoaching on Fraud Prevention, started Jul 13, 2026. Completion stays unknown until it is recorded.",
   "attributes": {
    "href": "/check-ins?intervention=IL-1019",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "1 overdue check-inWork-schedule redesign on International Banking, started Feb 2, 2026.",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-0985",
+   "data-discover": "true"
+  }
+ },
+ {
+  "tag": "a",
+  "role": "link",
+  "name": "1 overdue check-inRecognition routine on Merchant Disputes, started Jan 26, 2026.",
+  "attributes": {
+   "href": "/check-ins?intervention=IL-0982",
    "data-discover": "true"
   }
  },

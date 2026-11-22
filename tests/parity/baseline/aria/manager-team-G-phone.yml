@@ -37,13 +37,13 @@
       - listitem:
         - link "Team results":
           - /url: /teams
-      - listitem: Team G
+      - listitem: Deposit Account Services
   - paragraph: Customer service · 10 members
-  - heading "Team G" [level=1]
+  - heading "Deposit Account Services" [level=1]
   - paragraph: Q3 2026 results for the State of the Team conversation.
-  - link "Log intervention for Team G":
+  - link "Log intervention for Deposit Account Services":
     - /url: /log?team=G
-  - link "Open Team G’s review brief":
+  - link "Open Deposit Account Services’s review brief":
     - /url: /interventions?team=G&view=review
   - paragraph: Engagement and outcomes
   - term: Engagement score
@@ -183,12 +183,12 @@
     - tabpanel "By quarter":
       - figure "Engagement score Average of the 12 item averages":
         - text: Engagement score Average of the 12 item averages
-        - table "Team G Engagement score by quarter":
-          - caption: Team G Engagement score by quarter
+        - table "Deposit Account Services Engagement score by quarter":
+          - caption: Deposit Account Services Engagement score by quarter
           - rowgroup:
-            - row "Period Team G":
+            - row "Period Deposit Account Services":
               - columnheader "Period"
-              - columnheader "Team G"
+              - columnheader "Deposit Account Services"
           - rowgroup:
             - row "Q4 '23 4.46":
               - rowheader "Q4 '23"
@@ -228,12 +228,12 @@
               - cell "4.44"
       - figure "Q00 Overall satisfaction December annual survey only":
         - text: Q00 Overall satisfaction December annual survey only
-        - table "Team G Q00 Overall satisfaction by quarter":
-          - caption: Team G Q00 Overall satisfaction by quarter
+        - table "Deposit Account Services Q00 Overall satisfaction by quarter":
+          - caption: Deposit Account Services Q00 Overall satisfaction by quarter
           - rowgroup:
-            - row "Period Team G":
+            - row "Period Deposit Account Services":
               - columnheader "Period"
-              - columnheader "Team G"
+              - columnheader "Deposit Account Services"
           - rowgroup:
             - row "Q4 '23 4.29":
               - rowheader "Q4 '23"
@@ -246,12 +246,12 @@
               - cell "4.80"
       - figure "Voluntary turnover":
         - text: Voluntary turnover
-        - table "Team G Voluntary turnover by quarter":
-          - caption: Team G Voluntary turnover by quarter
+        - table "Deposit Account Services Voluntary turnover by quarter":
+          - caption: Deposit Account Services Voluntary turnover by quarter
           - rowgroup:
-            - row "Period Team G":
+            - row "Period Deposit Account Services":
               - columnheader "Period"
-              - columnheader "Team G"
+              - columnheader "Deposit Account Services"
           - rowgroup:
             - row "Q4 '23 41.1%":
               - rowheader "Q4 '23"
@@ -291,12 +291,12 @@
               - cell "0.0%"
       - figure "Absenteeism":
         - text: Absenteeism
-        - table "Team G Absenteeism by quarter":
-          - caption: Team G Absenteeism by quarter
+        - table "Deposit Account Services Absenteeism by quarter":
+          - caption: Deposit Account Services Absenteeism by quarter
           - rowgroup:
-            - row "Period Team G":
+            - row "Period Deposit Account Services":
               - columnheader "Period"
-              - columnheader "Team G"
+              - columnheader "Deposit Account Services"
           - rowgroup:
             - row "Q4 '23 10.6%":
               - rowheader "Q4 '23"
@@ -336,12 +336,12 @@
               - cell "8.7%"
       - figure "Productivity":
         - text: Productivity
-        - table "Team G Productivity by quarter":
-          - caption: Team G Productivity by quarter
+        - table "Deposit Account Services Productivity by quarter":
+          - caption: Deposit Account Services Productivity by quarter
           - rowgroup:
-            - row "Period Team G":
+            - row "Period Deposit Account Services":
               - columnheader "Period"
-              - columnheader "Team G"
+              - columnheader "Deposit Account Services"
           - rowgroup:
             - row "Q4 '23 101.6":
               - rowheader "Q4 '23"
@@ -381,12 +381,12 @@
               - cell "101.7"
       - figure "Customer satisfaction":
         - text: Customer satisfaction
-        - table "Team G Customer satisfaction by quarter":
-          - caption: Team G Customer satisfaction by quarter
+        - table "Deposit Account Services Customer satisfaction by quarter":
+          - caption: Deposit Account Services Customer satisfaction by quarter
           - rowgroup:
-            - row "Period Team G":
+            - row "Period Deposit Account Services":
               - columnheader "Period"
-              - columnheader "Team G"
+              - columnheader "Deposit Account Services"
           - rowgroup:
             - row "Q4 '23 78.5":
               - rowheader "Q4 '23"
@@ -426,12 +426,12 @@
               - cell "79.4"
       - figure "Response rate A data-quality signal only":
         - text: Response rate A data-quality signal only
-        - table "Team G Response rate by quarter":
-          - caption: Team G Response rate by quarter
+        - table "Deposit Account Services Response rate by quarter":
+          - caption: Deposit Account Services Response rate by quarter
           - rowgroup:
-            - row "Period Team G":
+            - row "Period Deposit Account Services":
               - columnheader "Period"
-              - columnheader "Team G"
+              - columnheader "Deposit Account Services"
           - rowgroup:
             - row "Q4 '23 80%":
               - rowheader "Q4 '23"

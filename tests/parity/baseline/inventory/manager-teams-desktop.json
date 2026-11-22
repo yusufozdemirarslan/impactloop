@@ -162,18 +162,18 @@
  {
   "tag": "a",
   "role": "link",
-  "name": "Team C",
+  "name": "Deposit Account Services",
   "attributes": {
-   "href": "/teams/C",
+   "href": "/teams/G",
    "data-discover": "true"
   }
  },
  {
   "tag": "a",
   "role": "link",
-  "name": "Team G",
+  "name": "Mortgage Servicing",
   "attributes": {
-   "href": "/teams/G",
+   "href": "/teams/C",
    "data-discover": "true"
   }
  }

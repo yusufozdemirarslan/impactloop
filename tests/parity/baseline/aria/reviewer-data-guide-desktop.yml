@@ -60,120 +60,120 @@
           - columnheader "Tier · confidence"
           - columnheader "Next step"
       - rowgroup:
-        - row "Team B Coaching Stopped Tier 1 Discontinue, as the team chose":
-          - rowheader "Team B"
-          - cell "Coaching"
-          - cell "Stopped"
-          - cell "Tier 1"
-          - cell "Discontinue, as the team chose"
-        - row "Team C Weekly one-on-ones Meaningful improvement Tier 3 · Moderate Expand to similar teams, or continue":
-          - rowheader "Team C"
-          - cell "Weekly one-on-ones"
-          - cell "Meaningful improvement"
-          - cell "Tier 3 · Moderate"
-          - cell "Expand to similar teams, or continue"
-        - 'row "Team CC Other: No-meeting Wednesdays No meaningful change Tier 3 · High Adjust how it is done, or discontinue"':
-          - rowheader "Team CC"
-          - 'cell "Other: No-meeting Wednesdays"'
-          - cell "No meaningful change"
-          - cell "Tier 3 · High"
-          - cell "Adjust how it is done, or discontinue"
-        - row "Team D Workload rebalancing Decline Tier 3 · Moderate Adjust or discontinue, and discuss with the team":
-          - rowheader "Team D"
-          - cell "Workload rebalancing"
-          - cell "Decline"
-          - cell "Tier 3 · Moderate"
-          - cell "Adjust or discontinue, and discuss with the team"
-        - 'row "Team E Other: Peer buddy program Below the evidence minimum Tier 1 Continue until a verdict is possible"':
-          - rowheader "Team E"
-          - 'cell "Other: Peer buddy program"'
-          - cell "Below the evidence minimum"
-          - cell "Tier 1"
-          - cell "Continue until a verdict is possible"
-        - row "Team F Recognition routine No meaningful change Tier 3 · Moderate Adjust how it is done, or discontinue":
-          - rowheader "Team F"
-          - cell "Recognition routine"
-          - cell "No meaningful change"
-          - cell "Tier 3 · Moderate"
-          - cell "Adjust how it is done, or discontinue"
-        - row "Team G Recognition routine Completion unknown Tier 1 Record the missing check-in":
-          - rowheader "Team G"
-          - cell "Recognition routine"
-          - cell "Completion unknown"
-          - cell "Tier 1"
-          - cell "Record the missing check-in"
-        - row "Team H Work-schedule redesign No meaningful change Tier 3 · Moderate Adjust how it is done, or discontinue":
-          - rowheader "Team H"
-          - cell "Work-schedule redesign"
-          - cell "No meaningful change"
-          - cell "Tier 3 · Moderate"
-          - cell "Adjust how it is done, or discontinue"
-        - row "Team K Weekly one-on-ones Not reportable Tier 1 No verdict possible; discuss in team reviews":
-          - rowheader "Team K"
-          - cell "Weekly one-on-ones"
-          - cell "Not reportable"
-          - cell "Tier 1"
-          - cell "No verdict possible; discuss in team reviews"
-        - row "Team L Work-schedule redesign Not reportable Tier 1 No verdict possible; discuss in team reviews":
-          - rowheader "Team L"
-          - cell "Work-schedule redesign"
-          - cell "Not reportable"
-          - cell "Tier 1"
-          - cell "No verdict possible; discuss in team reviews"
-        - row "Team M Coaching Below the evidence minimum Tier 1 Continue until a verdict is possible":
-          - rowheader "Team M"
-          - cell "Coaching"
-          - cell "Below the evidence minimum"
-          - cell "Tier 1"
-          - cell "Continue until a verdict is possible"
-        - row "Team P Recognition routine Meaningful improvement Tier 3 · Low Continue and re-check at the next team review":
-          - rowheader "Team P"
-          - cell "Recognition routine"
-          - cell "Meaningful improvement"
-          - cell "Tier 3 · Low"
-          - cell "Continue and re-check at the next team review"
-        - row "Team P Coaching Meaningful improvement Tier 3 · Low Continue and re-check at the next team review":
-          - rowheader "Team P"
-          - cell "Coaching"
-          - cell "Meaningful improvement"
-          - cell "Tier 3 · Low"
-          - cell "Continue and re-check at the next team review"
-        - 'row "Team QQ Other: Flexible hours pilot No meaningful change Tier 3 · Moderate Adjust how it is done, or discontinue"':
-          - rowheader "Team QQ"
-          - 'cell "Other: Flexible hours pilot"'
-          - cell "No meaningful change"
-          - cell "Tier 3 · Moderate"
-          - cell "Adjust how it is done, or discontinue"
-        - 'row "Team R Workload rebalancing Not carried out Tier 1 Adjust: complete or re-plan before assessing"':
-          - rowheader "Team R"
+        - 'row "Account Opening Workload rebalancing Not carried out Tier 1 Adjust: complete or re-plan before assessing"':
+          - rowheader "Account Opening"
           - cell "Workload rebalancing"
           - cell "Not carried out"
           - cell "Tier 1"
           - 'cell "Adjust: complete or re-plan before assessing"'
-        - row "Team S Coaching Mixed result Tier 3 · Moderate Adjust how it is done, and discuss with the team":
-          - rowheader "Team S"
+        - row "Auto Loan Servicing Coaching Stopped Tier 1 Discontinue, as the team chose":
+          - rowheader "Auto Loan Servicing"
+          - cell "Coaching"
+          - cell "Stopped"
+          - cell "Tier 1"
+          - cell "Discontinue, as the team chose"
+        - row "Card Fraud Detection Workload rebalancing Decline Tier 3 · Moderate Adjust or discontinue, and discuss with the team":
+          - rowheader "Card Fraud Detection"
+          - cell "Workload rebalancing"
+          - cell "Decline"
+          - cell "Tier 3 · Moderate"
+          - cell "Adjust or discontinue, and discuss with the team"
+        - row "Consumer Lending Coaching Mixed result Tier 3 · Moderate Adjust how it is done, and discuss with the team":
+          - rowheader "Consumer Lending"
           - cell "Coaching"
           - cell "Mixed result"
           - cell "Tier 3 · Moderate"
           - cell "Adjust how it is done, and discuss with the team"
-        - row "Team V Work-schedule redesign Meaningful improvement Tier 3 · High Expand to similar teams, or continue":
-          - rowheader "Team V"
-          - cell "Work-schedule redesign"
-          - cell "Meaningful improvement"
-          - cell "Tier 3 · High"
-          - cell "Expand to similar teams, or continue"
-        - 'row "Team W Work-schedule redesign Descriptive only: dates unreliable Tier 1 No verdict possible; discuss in team reviews"':
-          - rowheader "Team W"
-          - cell "Work-schedule redesign"
-          - 'cell "Descriptive only: dates unreliable"'
+        - row "Credit Card Services Recognition routine No meaningful change Tier 3 · Moderate Adjust how it is done, or discontinue":
+          - rowheader "Credit Card Services"
+          - cell "Recognition routine"
+          - cell "No meaningful change"
+          - cell "Tier 3 · Moderate"
+          - cell "Adjust how it is done, or discontinue"
+        - row "Deposit Account Services Recognition routine Completion unknown Tier 1 Record the missing check-in":
+          - rowheader "Deposit Account Services"
+          - cell "Recognition routine"
+          - cell "Completion unknown"
           - cell "Tier 1"
-          - cell "No verdict possible; discuss in team reviews"
-        - row "Team Y Recognition routine Meaningful improvement Tier 2 · Low Continue and re-check at the next team review":
-          - rowheader "Team Y"
+          - cell "Record the missing check-in"
+        - 'row "Digital Wallet Support Other: Flexible hours pilot No meaningful change Tier 3 · Moderate Adjust how it is done, or discontinue"':
+          - rowheader "Digital Wallet Support"
+          - 'cell "Other: Flexible hours pilot"'
+          - cell "No meaningful change"
+          - cell "Tier 3 · Moderate"
+          - cell "Adjust how it is done, or discontinue"
+        - row "Dispute Resolution Recognition routine Meaningful improvement Tier 2 · Low Continue and re-check at the next team review":
+          - rowheader "Dispute Resolution"
           - cell "Recognition routine"
           - cell "Meaningful improvement"
           - cell "Tier 2 · Low"
           - cell "Continue and re-check at the next team review"
+        - row "Home Equity Lending Coaching Below the evidence minimum Tier 1 Continue until a verdict is possible":
+          - rowheader "Home Equity Lending"
+          - cell "Coaching"
+          - cell "Below the evidence minimum"
+          - cell "Tier 1"
+          - cell "Continue until a verdict is possible"
+        - row "Identity Theft Response Weekly one-on-ones Not reportable Tier 1 No verdict possible; discuss in team reviews":
+          - rowheader "Identity Theft Response"
+          - cell "Weekly one-on-ones"
+          - cell "Not reportable"
+          - cell "Tier 1"
+          - cell "No verdict possible; discuss in team reviews"
+        - row "Investment Services Work-schedule redesign Meaningful improvement Tier 3 · High Expand to similar teams, or continue":
+          - rowheader "Investment Services"
+          - cell "Work-schedule redesign"
+          - cell "Meaningful improvement"
+          - cell "Tier 3 · High"
+          - cell "Expand to similar teams, or continue"
+        - row "Mortgage Servicing Weekly one-on-ones Meaningful improvement Tier 3 · Moderate Expand to similar teams, or continue":
+          - rowheader "Mortgage Servicing"
+          - cell "Weekly one-on-ones"
+          - cell "Meaningful improvement"
+          - cell "Tier 3 · Moderate"
+          - cell "Expand to similar teams, or continue"
+        - 'row "Online Banking Support Other: Peer buddy program Below the evidence minimum Tier 1 Continue until a verdict is possible"':
+          - rowheader "Online Banking Support"
+          - 'cell "Other: Peer buddy program"'
+          - cell "Below the evidence minimum"
+          - cell "Tier 1"
+          - cell "Continue until a verdict is possible"
+        - 'row "Overdraft Services Work-schedule redesign Descriptive only: dates unreliable Tier 1 No verdict possible; discuss in team reviews"':
+          - rowheader "Overdraft Services"
+          - cell "Work-schedule redesign"
+          - 'cell "Descriptive only: dates unreliable"'
+          - cell "Tier 1"
+          - cell "No verdict possible; discuss in team reviews"
+        - row "Premier Client Services Recognition routine Meaningful improvement Tier 3 · Low Continue and re-check at the next team review":
+          - rowheader "Premier Client Services"
+          - cell "Recognition routine"
+          - cell "Meaningful improvement"
+          - cell "Tier 3 · Low"
+          - cell "Continue and re-check at the next team review"
+        - row "Premier Client Services Coaching Meaningful improvement Tier 3 · Low Continue and re-check at the next team review":
+          - rowheader "Premier Client Services"
+          - cell "Coaching"
+          - cell "Meaningful improvement"
+          - cell "Tier 3 · Low"
+          - cell "Continue and re-check at the next team review"
+        - 'row "Retirement Accounts Other: No-meeting Wednesdays No meaningful change Tier 3 · High Adjust how it is done, or discontinue"':
+          - rowheader "Retirement Accounts"
+          - 'cell "Other: No-meeting Wednesdays"'
+          - cell "No meaningful change"
+          - cell "Tier 3 · High"
+          - cell "Adjust how it is done, or discontinue"
+        - row "Small Business Banking Work-schedule redesign No meaningful change Tier 3 · Moderate Adjust how it is done, or discontinue":
+          - rowheader "Small Business Banking"
+          - cell "Work-schedule redesign"
+          - cell "No meaningful change"
+          - cell "Tier 3 · Moderate"
+          - cell "Adjust how it is done, or discontinue"
+        - row "Wealth Advisory Work-schedule redesign Not reportable Tier 1 No verdict possible; discuss in team reviews":
+          - rowheader "Wealth Advisory"
+          - cell "Work-schedule redesign"
+          - cell "Not reportable"
+          - cell "Tier 1"
+          - cell "No verdict possible; discuss in team reviews"
     - paragraph: Intended results under rules v1.0; sizes and added quarters are in Planted stories.
 - contentinfo:
   - text: ImpactLoop

@@ -52,9 +52,9 @@
       - paragraph:
         - link "Recognition routine":
           - /url: /interventions/IL-1050
-        - text: · Team G
+        - text: · Deposit Account Services
       - paragraph: Due July 6, 2026 112 days overdue
-      - group "Record the check-in due July 6, 2026 for Recognition routine, Team G":
+      - group "Record the check-in due July 6, 2026 for Recognition routine, Deposit Account Services":
         - button "Done as planned"
         - button "Partly done"
         - button "Not done"
@@ -62,9 +62,9 @@
       - paragraph:
         - link "Recognition routine":
           - /url: /interventions/IL-1050
-        - text: · Team G
+        - text: · Deposit Account Services
       - paragraph: Due August 3, 2026 84 days overdue
-      - group "Record the check-in due August 3, 2026 for Recognition routine, Team G":
+      - group "Record the check-in due August 3, 2026 for Recognition routine, Deposit Account Services":
         - button "Done as planned"
         - button "Partly done"
         - button "Not done"
@@ -72,9 +72,9 @@
       - paragraph:
         - link "Recognition routine":
           - /url: /interventions/IL-1050
-        - text: · Team G
+        - text: · Deposit Account Services
       - paragraph: Due August 31, 2026 56 days overdue
-      - group "Record the check-in due August 31, 2026 for Recognition routine, Team G":
+      - group "Record the check-in due August 31, 2026 for Recognition routine, Deposit Account Services":
         - button "Done as planned"
         - button "Partly done"
         - button "Not done"
@@ -82,9 +82,9 @@
       - paragraph:
         - link "Recognition routine":
           - /url: /interventions/IL-1050
-        - text: · Team G
+        - text: · Deposit Account Services
       - paragraph: Due September 28, 2026 28 days overdue
-      - group "Record the check-in due September 28, 2026 for Recognition routine, Team G":
+      - group "Record the check-in due September 28, 2026 for Recognition routine, Deposit Account Services":
         - button "Done as planned"
         - button "Partly done"
         - button "Not done"
@@ -93,22 +93,22 @@
   - heading "Recently recorded" [level=2]
   - list:
     - listitem:
-      - link "Team C · Weekly one-on-ones Due Oct 15, 2026 · recorded Oct 15, 2026 Done as planned":
+      - link "Mortgage Servicing · Weekly one-on-ones Due Oct 15, 2026 · recorded Oct 15, 2026 Done as planned":
         - /url: /interventions/IL-1042
     - listitem:
-      - link "Team C · Weekly one-on-ones Due Sep 17, 2026 · recorded Sep 17, 2026 Done as planned":
+      - link "Mortgage Servicing · Weekly one-on-ones Due Sep 17, 2026 · recorded Sep 17, 2026 Done as planned":
         - /url: /interventions/IL-1042
     - listitem:
-      - link "Team C · Weekly one-on-ones Due Aug 20, 2026 · recorded Aug 20, 2026 Done as planned":
+      - link "Mortgage Servicing · Weekly one-on-ones Due Aug 20, 2026 · recorded Aug 20, 2026 Done as planned":
         - /url: /interventions/IL-1042
     - listitem:
-      - link "Team C · Weekly one-on-ones Due Jul 23, 2026 · recorded Jul 23, 2026 Done as planned":
+      - link "Mortgage Servicing · Weekly one-on-ones Due Jul 23, 2026 · recorded Jul 23, 2026 Done as planned":
         - /url: /interventions/IL-1042
     - listitem:
-      - link "Team C · Weekly one-on-ones Due Jun 25, 2026 · recorded Jun 25, 2026 Done as planned":
+      - link "Mortgage Servicing · Weekly one-on-ones Due Jun 25, 2026 · recorded Jun 25, 2026 Done as planned":
         - /url: /interventions/IL-1042
     - listitem:
-      - link "Team G · Recognition routine Due Jun 8, 2026 · recorded Jun 8, 2026 Done as planned":
+      - link "Deposit Account Services · Recognition routine Due Jun 8, 2026 · recorded Jun 8, 2026 Done as planned":
         - /url: /interventions/IL-1050
   - paragraph: The 6 most recent of 28. Each intervention’s page lists all of its check-ins.
 - contentinfo:

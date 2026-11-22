@@ -50,41 +50,41 @@
       - heading "Suggested questions" [level=2]
       - list:
         - listitem:
-          - button "Did adding weekly one-on-ones reduce turnover on Team C?"
+          - button "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?"
         - listitem:
-          - button "How is recognition routine on Team G going so far?"
+          - button "How is recognition routine on Deposit Account Services going so far?"
         - listitem:
           - button "What has worked for similar teams to reduce turnover?"
     - button "Log an intervention"
     - list:
       - listitem:
-        - button "Record the check-in for Recognition routine on Team G"
+        - button "Record the check-in for Recognition routine on Deposit Account Services"
     - region "Your conversations":
       - heading "Your conversations" [level=2]
       - list:
         - listitem:
-          - link "Did adding weekly one-on-ones reduce turnover on Team C?":
+          - link "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?":
             - /url: /ask?c=d993ba37-90eb-4d59-bf4a-3b3705e19f65
-          - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?"'
+          - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?"'
         - listitem:
-          - link "Did adding weekly one-on-ones reduce turnover on Team C?":
+          - link "Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?":
             - /url: /ask?c=a87dfcae-74b8-4342-a043-05c64e7f2743
-          - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Team C?"'
+          - 'button "Delete conversation: Did adding weekly one-on-ones reduce turnover on Mortgage Servicing?"'
         - listitem:
           - link "Tell me a joke about bankers.":
             - /url: /ask?c=5019a4c9-dcb8-46c0-b706-3e18fc4f8f00
           - 'button "Delete conversation: Tell me a joke about bankers."'
     - article:
-      - paragraph: Team G starts workload rebalancing from today, check-ins every four weeks.
+      - paragraph: Deposit Account Services starts workload rebalancing from today, check-ins every four weeks.
       - paragraph: Read by fixed rules, with no AI. Check each field before saving. Your description was not stored.
       - group "Log this intervention?":
-        - paragraph: "Card ready: Log this intervention? Workload rebalancing for Team G. Save or cancel it."
+        - paragraph: "Card ready: Log this intervention? Workload rebalancing for Deposit Account Services. Save or cancel it."
         - paragraph: Log this intervention?
-        - paragraph: Workload rebalancing for Team G
+        - paragraph: Workload rebalancing for Deposit Account Services
         - term: Intervention
         - definition: Workload rebalancing , from your words
         - term: Team
-        - definition: Team G (Ashford Center, Customer service) , from your words
+        - definition: Deposit Account Services (Ashford Center, Customer service) , from your words
         - term: Start date
         - definition: "Monday, October 26, 2026 , from your words: “today”"
         - term: Focus item
@@ -101,8 +101,8 @@
         - definition: Thursday, July 1, 2027
         - list:
           - listitem: After 14 days, changes to the start date, focus item, or outcome no longer alter what is assessed.
-        - 'button "Save: Workload rebalancing for Team G"'
-        - 'button "Cancel: Workload rebalancing for Team G"': Cancel
+        - 'button "Save: Workload rebalancing for Deposit Account Services"'
+        - 'button "Cancel: Workload rebalancing for Deposit Account Services"': Cancel
         - link "Edit in the form":
           - /url: /log?team=G&type=Workload+rebalancing&focus=Q03&outcome=turnover
     - paragraph: "All data shown is synthetic: a fictional bank’s contact centers with no real employees. Q12 item wording, review questions and discussion questions copyright © 1993-1998, 2016, 2023 Gallup, Inc. All rights reserved. Gallup® and Q¹²® are trademarks of Gallup, Inc. The engagement score is an ImpactLoop measure."
@@ -134,8 +134,8 @@
     - text: 2. Team and timing
     - paragraph: Team
     - group "Team":
-      - button "Team C"
-      - button "Team G"
+      - button "Deposit Account Services"
+      - button "Mortgage Servicing"
     - text: Start date
     - textbox "Start date": 2026-10-26
     - text: Check-in interval

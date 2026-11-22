@@ -78,23 +78,10 @@
   - list:
     - listitem:
       - paragraph:
-        - link "No-meeting Wednesdays":
-          - /url: /interventions/IL-1016
-      - paragraph: Team CC · started Apr 7, 2025 · Q03 Do What I Do Best
-      - combobox "Category for No-meeting Wednesdays, Team CC":
-        - option "Categorize as…" [selected]
-        - option "Weekly one-on-ones"
-        - option "Recognition routine"
-        - option "Coaching"
-        - option "Workload rebalancing"
-        - option "Work-schedule redesign"
-      - button "Categorize" [disabled]
-    - listitem:
-      - paragraph:
-        - link "Peer buddy program":
-          - /url: /interventions/IL-1068
-      - paragraph: Team E · started Jul 13, 2026 · Q10 Best Friend at Work
-      - combobox "Category for Peer buddy program, Team E":
+        - link "Return-to-office Tuesdays":
+          - /url: /interventions/IL-0938
+      - paragraph: Client Onboarding · started Mar 10, 2025 · Q10 Best Friend at Work
+      - combobox "Category for Return-to-office Tuesdays, Client Onboarding":
         - option "Categorize as…" [selected]
         - option "Weekly one-on-ones"
         - option "Recognition routine"
@@ -106,8 +93,8 @@
       - paragraph:
         - link "Weekly team huddle":
           - /url: /interventions/IL-0995
-      - paragraph: Team G · started Mar 3, 2025 · Q07 Opinions Count
-      - combobox "Category for Weekly team huddle, Team G":
+      - paragraph: Deposit Account Services · started Mar 3, 2025 · Q07 Opinions Count
+      - combobox "Category for Weekly team huddle, Deposit Account Services":
         - option "Categorize as…" [selected]
         - option "Weekly one-on-ones"
         - option "Recognition routine"
@@ -117,10 +104,23 @@
       - button "Categorize" [disabled]
     - listitem:
       - paragraph:
-        - link "Return-to-office Tuesdays":
-          - /url: /interventions/IL-0938
-      - paragraph: Team NN · started Mar 10, 2025 · Q10 Best Friend at Work
-      - combobox "Category for Return-to-office Tuesdays, Team NN":
+        - link "Peer buddy program":
+          - /url: /interventions/IL-1068
+      - paragraph: Online Banking Support · started Jul 13, 2026 · Q10 Best Friend at Work
+      - combobox "Category for Peer buddy program, Online Banking Support":
+        - option "Categorize as…" [selected]
+        - option "Weekly one-on-ones"
+        - option "Recognition routine"
+        - option "Coaching"
+        - option "Workload rebalancing"
+        - option "Work-schedule redesign"
+      - button "Categorize" [disabled]
+    - listitem:
+      - paragraph:
+        - link "No-meeting Wednesdays":
+          - /url: /interventions/IL-1016
+      - paragraph: Retirement Accounts · started Apr 7, 2025 · Q03 Do What I Do Best
+      - combobox "Category for No-meeting Wednesdays, Retirement Accounts":
         - option "Categorize as…" [selected]
         - option "Weekly one-on-ones"
         - option "Recognition routine"

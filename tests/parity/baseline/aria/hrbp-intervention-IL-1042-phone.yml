@@ -39,7 +39,7 @@
           - /url: /interventions
       - listitem: IL-1042
   - paragraph: Customer service · Ashford Center
-  - heading "Weekly one-on-ones on Team C" [level=1]
+  - heading "Weekly one-on-ones on Mortgage Servicing" [level=1]
   - paragraph:
     - text: Focus item
     - strong: Q05 Someone Cares About Me
@@ -52,7 +52,7 @@
   - text: Tier 3 · Compared with similar teams
   - heading "Meaningful improvement" [level=2]
   - text: Moderate confidence
-  - paragraph: "Team C's Q05 Someone Cares About Me and voluntary turnover improved more than at 7 similar teams over three after quarters, consistent with weekly one-on-ones contributing. This does not prove the intervention made the difference. Confidence is Moderate: fewer than four after quarters (three of four so far)."
+  - paragraph: "Mortgage Servicing's Q05 Someone Cares About Me and voluntary turnover improved more than at 7 similar teams over three after quarters, consistent with weekly one-on-ones contributing. This does not prove the intervention made the difference. Confidence is Moderate: fewer than four after quarters (three of four so far)."
   - paragraph: Focus item
   - paragraph: Q05 Someone Cares About Me
   - paragraph: Likely range +0.23 to +0.69
@@ -71,20 +71,20 @@
   - paragraph: Both headline measures improved against similar teams with Moderate confidence and no overlap. The manager and team decide.
   - link "Log the same intervention for more teams":
     - /url: /log?type=Weekly+one-on-ones&focus=Q05&outcome=turnover
-  - heading "Team C vs similar teams" [level=2]
+  - heading "Mortgage Servicing vs similar teams" [level=2]
   - tablist "Headline measure":
     - tab "Voluntary turnover" [selected]
     - tab "Q05 Someone Cares About Me"
   - tabpanel "Voluntary turnover":
     - figure "Voluntary turnover by quarter":
       - text: Voluntary turnover by quarter
-      - table "Voluntary turnover by quarter, Team C and similar teams (combined average). The start is marked at Q1 '26. Baseline average 65.3%.":
-        - caption: Voluntary turnover by quarter, Team C and similar teams (combined average). The start is marked at Q1 '26. Baseline average 65.3%.
+      - table "Voluntary turnover by quarter, Mortgage Servicing and similar teams (combined average). The start is marked at Q1 '26. Baseline average 65.3%.":
+        - caption: Voluntary turnover by quarter, Mortgage Servicing and similar teams (combined average). The start is marked at Q1 '26. Baseline average 65.3%.
         - rowgroup:
-          - row "Quarter Period Team C Similar teams":
+          - row "Quarter Period Mortgage Servicing Similar teams":
             - columnheader "Quarter"
             - columnheader "Period"
-            - columnheader "Team C"
+            - columnheader "Mortgage Servicing"
             - columnheader "Similar teams"
         - rowgroup:
           - row "Q1 '25 Baseline 71.5% 52.8%":
@@ -126,7 +126,7 @@
   - heading "Intervention details" [level=2]
   - term: Team
   - definition:
-    - link "Team C":
+    - link "Mortgage Servicing":
       - /url: /teams/C
   - term: Owner
   - definition: Manager

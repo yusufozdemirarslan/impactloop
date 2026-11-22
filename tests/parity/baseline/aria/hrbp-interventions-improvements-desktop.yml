@@ -81,8 +81,19 @@
           - columnheader "Current result · next step"
           - columnheader "Confidence"
       - rowgroup:
-        - 'row "Team AA Carrow Center Workload rebalancing IL-0960 · Final verdict Q03 Do What I Do Best Voluntary turnover Aug 4, 2025 Partly carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
-          - rowheader "Team AA Carrow Center"
+        - 'row "Chargeback Operations Bellmont Center Work-schedule redesign IL-0918 · Final verdict Q02 Materials and Equipment Absenteeism Dec 9, 2024 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
+          - rowheader "Chargeback Operations Bellmont Center"
+          - cell "Work-schedule redesign IL-0918 · Final verdict":
+            - link "Work-schedule redesign":
+              - /url: /interventions/IL-0918
+            - text: IL-0918 · Final verdict
+          - cell "Q02 Materials and Equipment Absenteeism"
+          - cell "Dec 9, 2024"
+          - cell "Carried out"
+          - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
+          - cell "Low confidence"
+        - 'row "Commercial Banking Carrow Center Workload rebalancing IL-0960 · Final verdict Q03 Do What I Do Best Voluntary turnover Aug 4, 2025 Partly carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
+          - rowheader "Commercial Banking Carrow Center"
           - cell "Workload rebalancing IL-0960 · Final verdict":
             - link "Workload rebalancing":
               - /url: /interventions/IL-0960
@@ -92,41 +103,30 @@
           - cell "Partly carried out"
           - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
           - cell "Low confidence"
-        - 'row "Team C Ashford Center Weekly one-on-ones IL-1042 · Active Q05 Someone Cares About Me Voluntary turnover Jan 8, 2026 Carried out Meaningful improvement Next step: Expand to similar teams, or continue Moderate confidence"':
-          - rowheader "Team C Ashford Center"
-          - cell "Weekly one-on-ones IL-1042 · Active":
-            - link "Weekly one-on-ones":
-              - /url: /interventions/IL-1042
-            - text: IL-1042 · Active
-          - cell "Q05 Someone Cares About Me Voluntary turnover"
-          - cell "Jan 8, 2026"
+        - 'row "Credit Limit Services Dunmore Center Other: Mentoring circles IL-0936 · Final verdict In the playbook as Coaching Q06 Encourages My Development Voluntary turnover Mar 3, 2025 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Moderate confidence"':
+          - rowheader "Credit Limit Services Dunmore Center"
+          - 'cell "Other: Mentoring circles IL-0936 · Final verdict In the playbook as Coaching"':
+            - 'link "Other: Mentoring circles"':
+              - /url: /interventions/IL-0936
+            - text: IL-0936 · Final verdict In the playbook as Coaching
+          - cell "Q06 Encourages My Development Voluntary turnover"
+          - cell "Mar 3, 2025"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Next step: Expand to similar teams, or continue"'
+          - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
           - cell "Moderate confidence"
-        - 'row "Team GG Carrow Center Coaching IL-0932 · Final verdict Q06 Encourages My Development Customer satisfaction Feb 10, 2025 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
-          - rowheader "Team GG Carrow Center"
-          - cell "Coaching IL-0932 · Final verdict":
-            - link "Coaching":
-              - /url: /interventions/IL-0932
-            - text: IL-0932 · Final verdict
-          - cell "Q06 Encourages My Development Customer satisfaction"
-          - cell "Feb 10, 2025"
+        - 'row "Dispute Resolution Bellmont Center Recognition routine IL-1047 · Active Q04 Recognition or Praise Productivity Jan 14, 2026 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
+          - rowheader "Dispute Resolution Bellmont Center"
+          - cell "Recognition routine IL-1047 · Active":
+            - link "Recognition routine":
+              - /url: /interventions/IL-1047
+            - text: IL-1047 · Active
+          - cell "Q04 Recognition or Praise Productivity"
+          - cell "Jan 14, 2026"
           - cell "Carried out"
           - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
           - cell "Low confidence"
-        - 'row "Team GG Carrow Center Weekly one-on-ones IL-0942 · Final verdict Q05 Someone Cares About Me Voluntary turnover Mar 24, 2025 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
-          - rowheader "Team GG Carrow Center"
-          - cell "Weekly one-on-ones IL-0942 · Final verdict":
-            - link "Weekly one-on-ones":
-              - /url: /interventions/IL-0942
-            - text: IL-0942 · Final verdict
-          - cell "Q05 Someone Cares About Me Voluntary turnover"
-          - cell "Mar 24, 2025"
-          - cell "Carried out"
-          - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
-          - cell "Low confidence"
-        - 'row "Team HH Carrow Center Recognition routine IL-0920 · Final verdict Q04 Recognition or Praise Productivity Dec 30, 2024 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Moderate confidence"':
-          - rowheader "Team HH Carrow Center"
+        - 'row "Estate Settlement Carrow Center Recognition routine IL-0920 · Final verdict Q04 Recognition or Praise Productivity Dec 30, 2024 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Moderate confidence"':
+          - rowheader "Estate Settlement Carrow Center"
           - cell "Recognition routine IL-0920 · Final verdict":
             - link "Recognition routine":
               - /url: /interventions/IL-0920
@@ -136,8 +136,8 @@
           - cell "Carried out"
           - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
           - cell "Moderate confidence"
-        - 'row "Team HH Carrow Center Work-schedule redesign IL-0956 · Final verdict Q02 Materials and Equipment Absenteeism Jun 23, 2025 Carried out Meaningful improvement Next step: Expand to similar teams, or continue High confidence"':
-          - rowheader "Team HH Carrow Center"
+        - 'row "Estate Settlement Carrow Center Work-schedule redesign IL-0956 · Final verdict Q02 Materials and Equipment Absenteeism Jun 23, 2025 Carried out Meaningful improvement Next step: Expand to similar teams, or continue High confidence"':
+          - rowheader "Estate Settlement Carrow Center"
           - cell "Work-schedule redesign IL-0956 · Final verdict":
             - link "Work-schedule redesign":
               - /url: /interventions/IL-0956
@@ -147,8 +147,41 @@
           - cell "Carried out"
           - 'cell "Meaningful improvement Next step: Expand to similar teams, or continue"'
           - cell "High confidence"
-        - 'row "Team MM Carrow Center Recognition routine IL-0982 · Active Q04 Recognition or Praise Productivity Jan 26, 2026 Partly carried out 1 check-in overdue Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
-          - rowheader "Team MM Carrow Center"
+        - 'row "Fraud Claims Bellmont Center Recognition routine IL-0930 · Final verdict Q04 Recognition or Praise Productivity Jan 27, 2025 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
+          - rowheader "Fraud Claims Bellmont Center"
+          - cell "Recognition routine IL-0930 · Final verdict":
+            - link "Recognition routine":
+              - /url: /interventions/IL-0930
+            - text: IL-0930 · Final verdict
+          - cell "Q04 Recognition or Praise Productivity"
+          - cell "Jan 27, 2025"
+          - cell "Carried out"
+          - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
+          - cell "Low confidence"
+        - 'row "Investment Services Bellmont Center Work-schedule redesign IL-0961 · Final verdict Q02 Materials and Equipment Absenteeism Oct 7, 2024 Carried out Meaningful improvement Next step: Expand to similar teams, or continue High confidence"':
+          - rowheader "Investment Services Bellmont Center"
+          - cell "Work-schedule redesign IL-0961 · Final verdict":
+            - link "Work-schedule redesign":
+              - /url: /interventions/IL-0961
+            - text: IL-0961 · Final verdict
+          - cell "Q02 Materials and Equipment Absenteeism"
+          - cell "Oct 7, 2024"
+          - cell "Carried out"
+          - 'cell "Meaningful improvement Next step: Expand to similar teams, or continue"'
+          - cell "High confidence"
+        - 'row "Loan Collections Dunmore Center Workload rebalancing IL-0926 · Final verdict Q03 Do What I Do Best Voluntary turnover Jan 13, 2025 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Moderate confidence"':
+          - rowheader "Loan Collections Dunmore Center"
+          - cell "Workload rebalancing IL-0926 · Final verdict":
+            - link "Workload rebalancing":
+              - /url: /interventions/IL-0926
+            - text: IL-0926 · Final verdict
+          - cell "Q03 Do What I Do Best Voluntary turnover"
+          - cell "Jan 13, 2025"
+          - cell "Carried out"
+          - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
+          - cell "Moderate confidence"
+        - 'row "Merchant Disputes Carrow Center Recognition routine IL-0982 · Active Q04 Recognition or Praise Productivity Jan 26, 2026 Partly carried out 1 check-in overdue Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
+          - rowheader "Merchant Disputes Carrow Center"
           - cell "Recognition routine IL-0982 · Active":
             - link "Recognition routine":
               - /url: /interventions/IL-0982
@@ -161,85 +194,41 @@
               - /url: /check-ins?intervention=IL-0982
           - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
           - cell "Low confidence"
-        - 'row "Team N Bellmont Center Work-schedule redesign IL-0918 · Final verdict Q02 Materials and Equipment Absenteeism Dec 9, 2024 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
-          - rowheader "Team N Bellmont Center"
-          - cell "Work-schedule redesign IL-0918 · Final verdict":
-            - link "Work-schedule redesign":
-              - /url: /interventions/IL-0918
-            - text: IL-0918 · Final verdict
-          - cell "Q02 Materials and Equipment Absenteeism"
-          - cell "Dec 9, 2024"
+        - 'row "Merchant Services Carrow Center Coaching IL-0932 · Final verdict Q06 Encourages My Development Customer satisfaction Feb 10, 2025 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
+          - rowheader "Merchant Services Carrow Center"
+          - cell "Coaching IL-0932 · Final verdict":
+            - link "Coaching":
+              - /url: /interventions/IL-0932
+            - text: IL-0932 · Final verdict
+          - cell "Q06 Encourages My Development Customer satisfaction"
+          - cell "Feb 10, 2025"
           - cell "Carried out"
           - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
           - cell "Low confidence"
-        - 'row "Team P Bellmont Center Recognition routine IL-1045 · Active Q04 Recognition or Praise Productivity Jan 8, 2026 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
-          - rowheader "Team P Bellmont Center"
-          - cell "Recognition routine IL-1045 · Active":
-            - link "Recognition routine":
-              - /url: /interventions/IL-1045
-            - text: IL-1045 · Active
-          - cell "Q04 Recognition or Praise Productivity"
+        - 'row "Merchant Services Carrow Center Weekly one-on-ones IL-0942 · Final verdict Q05 Someone Cares About Me Voluntary turnover Mar 24, 2025 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
+          - rowheader "Merchant Services Carrow Center"
+          - cell "Weekly one-on-ones IL-0942 · Final verdict":
+            - link "Weekly one-on-ones":
+              - /url: /interventions/IL-0942
+            - text: IL-0942 · Final verdict
+          - cell "Q05 Someone Cares About Me Voluntary turnover"
+          - cell "Mar 24, 2025"
+          - cell "Carried out"
+          - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
+          - cell "Low confidence"
+        - 'row "Mortgage Servicing Ashford Center Weekly one-on-ones IL-1042 · Active Q05 Someone Cares About Me Voluntary turnover Jan 8, 2026 Carried out Meaningful improvement Next step: Expand to similar teams, or continue Moderate confidence"':
+          - rowheader "Mortgage Servicing Ashford Center"
+          - cell "Weekly one-on-ones IL-1042 · Active":
+            - link "Weekly one-on-ones":
+              - /url: /interventions/IL-1042
+            - text: IL-1042 · Active
+          - cell "Q05 Someone Cares About Me Voluntary turnover"
           - cell "Jan 8, 2026"
           - cell "Carried out"
-          - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
-          - cell "Low confidence"
-        - 'row "Team P Bellmont Center Coaching IL-1046 · Active Q06 Encourages My Development Productivity Jan 12, 2026 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
-          - rowheader "Team P Bellmont Center"
-          - cell "Coaching IL-1046 · Active":
-            - link "Coaching":
-              - /url: /interventions/IL-1046
-            - text: IL-1046 · Active
-          - cell "Q06 Encourages My Development Productivity"
-          - cell "Jan 12, 2026"
-          - cell "Carried out"
-          - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
-          - cell "Low confidence"
-        - 'row "Team PP Dunmore Center Workload rebalancing IL-0962 · Final verdict Q03 Do What I Do Best Voluntary turnover Sep 8, 2025 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Moderate confidence"':
-          - rowheader "Team PP Dunmore Center"
-          - cell "Workload rebalancing IL-0962 · Final verdict":
-            - link "Workload rebalancing":
-              - /url: /interventions/IL-0962
-            - text: IL-0962 · Final verdict
-          - cell "Q03 Do What I Do Best Voluntary turnover"
-          - cell "Sep 8, 2025"
-          - cell "Carried out"
-          - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
-          - cell "Moderate confidence"
-        - 'row "Team RR Dunmore Center Workload rebalancing IL-0926 · Final verdict Q03 Do What I Do Best Voluntary turnover Jan 13, 2025 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Moderate confidence"':
-          - rowheader "Team RR Dunmore Center"
-          - cell "Workload rebalancing IL-0926 · Final verdict":
-            - link "Workload rebalancing":
-              - /url: /interventions/IL-0926
-            - text: IL-0926 · Final verdict
-          - cell "Q03 Do What I Do Best Voluntary turnover"
-          - cell "Jan 13, 2025"
-          - cell "Carried out"
-          - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
-          - cell "Moderate confidence"
-        - 'row "Team V Bellmont Center Work-schedule redesign IL-0961 · Final verdict Q02 Materials and Equipment Absenteeism Oct 7, 2024 Carried out Meaningful improvement Next step: Expand to similar teams, or continue High confidence"':
-          - rowheader "Team V Bellmont Center"
-          - cell "Work-schedule redesign IL-0961 · Final verdict":
-            - link "Work-schedule redesign":
-              - /url: /interventions/IL-0961
-            - text: IL-0961 · Final verdict
-          - cell "Q02 Materials and Equipment Absenteeism"
-          - cell "Oct 7, 2024"
-          - cell "Carried out"
           - 'cell "Meaningful improvement Next step: Expand to similar teams, or continue"'
-          - cell "High confidence"
-        - 'row "Team VV Dunmore Center Other: Mentoring circles IL-0936 · Final verdict In the playbook as Coaching Q06 Encourages My Development Voluntary turnover Mar 3, 2025 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Moderate confidence"':
-          - rowheader "Team VV Dunmore Center"
-          - 'cell "Other: Mentoring circles IL-0936 · Final verdict In the playbook as Coaching"':
-            - 'link "Other: Mentoring circles"':
-              - /url: /interventions/IL-0936
-            - text: IL-0936 · Final verdict In the playbook as Coaching
-          - cell "Q06 Encourages My Development Voluntary turnover"
-          - cell "Mar 3, 2025"
-          - cell "Carried out"
-          - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
           - cell "Moderate confidence"
-        - 'row "Team X Bellmont Center Other: Shift-swap app IL-0944 · Final verdict In the playbook as Work-schedule redesign Q02 Materials and Equipment Absenteeism Mar 24, 2025 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Moderate confidence"':
-          - rowheader "Team X Bellmont Center"
+        - 'row "Payroll Services Bellmont Center Other: Shift-swap app IL-0944 · Final verdict In the playbook as Work-schedule redesign Q02 Materials and Equipment Absenteeism Mar 24, 2025 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Moderate confidence"':
+          - rowheader "Payroll Services Bellmont Center"
           - 'cell "Other: Shift-swap app IL-0944 · Final verdict In the playbook as Work-schedule redesign"':
             - 'link "Other: Shift-swap app"':
               - /url: /interventions/IL-0944
@@ -249,8 +238,41 @@
           - cell "Carried out"
           - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
           - cell "Moderate confidence"
-        - 'row "Team XX Dunmore Center Coaching IL-0916 · Final verdict Q06 Encourages My Development Customer satisfaction Nov 18, 2024 Partly carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
-          - rowheader "Team XX Dunmore Center"
+        - 'row "Premier Client Services Bellmont Center Recognition routine IL-1045 · Active Q04 Recognition or Praise Productivity Jan 8, 2026 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
+          - rowheader "Premier Client Services Bellmont Center"
+          - cell "Recognition routine IL-1045 · Active":
+            - link "Recognition routine":
+              - /url: /interventions/IL-1045
+            - text: IL-1045 · Active
+          - cell "Q04 Recognition or Praise Productivity"
+          - cell "Jan 8, 2026"
+          - cell "Carried out"
+          - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
+          - cell "Low confidence"
+        - 'row "Premier Client Services Bellmont Center Coaching IL-1046 · Active Q06 Encourages My Development Productivity Jan 12, 2026 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
+          - rowheader "Premier Client Services Bellmont Center"
+          - cell "Coaching IL-1046 · Active":
+            - link "Coaching":
+              - /url: /interventions/IL-1046
+            - text: IL-1046 · Active
+          - cell "Q06 Encourages My Development Productivity"
+          - cell "Jan 12, 2026"
+          - cell "Carried out"
+          - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
+          - cell "Low confidence"
+        - 'row "Savings Accounts Dunmore Center Workload rebalancing IL-0962 · Final verdict Q03 Do What I Do Best Voluntary turnover Sep 8, 2025 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Moderate confidence"':
+          - rowheader "Savings Accounts Dunmore Center"
+          - cell "Workload rebalancing IL-0962 · Final verdict":
+            - link "Workload rebalancing":
+              - /url: /interventions/IL-0962
+            - text: IL-0962 · Final verdict
+          - cell "Q03 Do What I Do Best Voluntary turnover"
+          - cell "Sep 8, 2025"
+          - cell "Carried out"
+          - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
+          - cell "Moderate confidence"
+        - 'row "Wire Fraud Investigations Dunmore Center Coaching IL-0916 · Final verdict Q06 Encourages My Development Customer satisfaction Nov 18, 2024 Partly carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
+          - rowheader "Wire Fraud Investigations Dunmore Center"
           - cell "Coaching IL-0916 · Final verdict":
             - link "Coaching":
               - /url: /interventions/IL-0916
@@ -258,28 +280,6 @@
           - cell "Q06 Encourages My Development Customer satisfaction"
           - cell "Nov 18, 2024"
           - cell "Partly carried out"
-          - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
-          - cell "Low confidence"
-        - 'row "Team Y Bellmont Center Recognition routine IL-1047 · Active Q04 Recognition or Praise Productivity Jan 14, 2026 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
-          - rowheader "Team Y Bellmont Center"
-          - cell "Recognition routine IL-1047 · Active":
-            - link "Recognition routine":
-              - /url: /interventions/IL-1047
-            - text: IL-1047 · Active
-          - cell "Q04 Recognition or Praise Productivity"
-          - cell "Jan 14, 2026"
-          - cell "Carried out"
-          - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
-          - cell "Low confidence"
-        - 'row "Team Z Bellmont Center Recognition routine IL-0930 · Final verdict Q04 Recognition or Praise Productivity Jan 27, 2025 Carried out Meaningful improvement Next step: Continue and re-check at the next team review Low confidence"':
-          - rowheader "Team Z Bellmont Center"
-          - cell "Recognition routine IL-0930 · Final verdict":
-            - link "Recognition routine":
-              - /url: /interventions/IL-0930
-            - text: IL-0930 · Final verdict
-          - cell "Q04 Recognition or Praise Productivity"
-          - cell "Jan 27, 2025"
-          - cell "Carried out"
           - 'cell "Meaningful improvement Next step: Continue and re-check at the next team review"'
           - cell "Low confidence"
 - contentinfo:

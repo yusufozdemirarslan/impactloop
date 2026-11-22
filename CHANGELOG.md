@@ -8,7 +8,8 @@ Production releases of ImpactLoop at https://impactloop-app.vercel.app, newest f
 
 Commit `200bdc1` on `main`, deployment `dpl_DQWdTzkXqyhqLCczg7HiVMsoCNzw` (previous: `dpl_xKsUexH62GbcDT3QK5tqDttgubkt`, tag
 `pre-release-2026-11-21`). Migration `20261121120000_bank_team_names` renames the 48 teams (rolling back past it:
-DEPLOYMENT.md).
+DEPLOYMENT.md). Redeployed on November 22 from `main` at `bcb870a` (release notes only, the same code) as
+`dpl_B6Zh1iXUGL8FqjCLkUCwNY8nmTsu`, with `main` pushed to GitHub.
 
 - **Changed:** the synthetic teams have bank team names (Mortgage Servicing, Identity Theft Response, Wire Fraud
   Investigations ...) instead of "Team A" to "Team ZZ"; ids, data and every result are as before. Loopy, the answer
